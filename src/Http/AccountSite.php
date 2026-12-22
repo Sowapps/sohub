@@ -89,13 +89,17 @@ final readonly class AccountSite
         } elseif ($request->headers->get('Origin') !== $this->issuer->origin) {
             throw Fault::denied();
         }
-        if (!in_array($path, ['/', '/home', '/people', '/authorize', '/invite', '/password', '/sign-in'], true)) {
+        if (!in_array($path, ['/', '/home', '/people', '/authorize', '/invite', '/recover', '/password', '/sign-in'], true)) {
             throw Fault::hidden();
         }
         $app = $path === '/authorize' ? $this->issuer->client($query) : null;
         $login = $request->cookies->get(self::COOKIE, '');
         $action = $post ? $data->get('action') : null;
         $failed = false;
+        if ($path === '/recover' && $action === 'accept') {
+            $this->accounts->recover($data->get('code', ''), $data->get('password', ''));
+            return new RedirectResponse('/sign-in', 303);
+        }
         if ($path === '/invite' && $action === 'accept') {
             $this->accounts->accept($data->get('code', ''), $data->get('password', ''));
             return new RedirectResponse('/sign-in', 303);
@@ -116,7 +120,7 @@ final readonly class AccountSite
         } catch (Fault) {
             $person = null;
         }
-        $page = $path === '/invite' ? 'invite' : (!$person || $path === '/sign-in' ? 'sign-in' : 'home');
+        $page = in_array($path, ['/invite','/recover'], true) ? 'invite' : (!$person || $path === '/sign-in' ? 'sign-in' : 'home');
         if ($page === 'home') {
             $actor = $person['actor_id'];
             $organizations = $this->db->run('SELECT o.id, coalesce(n.name, o.id::text) AS name FROM organization o

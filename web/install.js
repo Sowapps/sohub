@@ -21,7 +21,7 @@
             } while (cursor);
         }
     }
-    if (!target || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+    if (!target || !rights.includes('messages.inbox') || !rights.includes('messages.receive') || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
     const label = target.querySelector('[role=status]');
     const control = target.querySelector('button');
     const registration = await navigator.serviceWorker.ready;

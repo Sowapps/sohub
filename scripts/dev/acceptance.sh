@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# @author Florent HAZARD <f.hazard@sowapps.com>
+set -euo pipefail
+
+cd -P -- "$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}")")/../.."
+if (( $# != 0 )) || [[ "${SOHUB_TEST_DSN:-}" != pgsql:* ]]; then
+    echo 'Set SOHUB_TEST_DSN to a dedicated PostgreSQL test database. Run without arguments.' >&2
+    exit 2
+fi
+if [[ -z "${PW:-}" ]]; then
+    executable="$(command -v playwright)" || { echo 'Set PW to the installed Playwright module.' >&2; exit 2; }
+    export PW="$(dirname -- "$(realpath -- "$executable")")"
+fi
+node -e 'require(process.env.PW).chromium.executablePath()'
+find tests src scripts public web -name '*.php' -print0 | xargs -0 -n1 php -l >/dev/null
+php tests/run.php --http
+php tests/access.php
+php tests/access.php --browser
+php tests/access.php --mobile
+php tests/access.php --mobile --browser
+php tests/account.php --browser
+node tests/access/worker.cjs
+php tests/tmux.php
+python3 -IB tests/planning.py
+php scripts/dev/plan.php

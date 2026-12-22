@@ -27,9 +27,6 @@ final readonly class Web
     private function notifications(Request $request): Response
     {
         $headers = ['Cache-Control' => 'no-store'];
-        if (!$this->push) {
-            return new Response('', 404, $headers);
-        }
         $id = $this->identity->authenticate($request, 'web');
         $data = json_decode($request->getContent(), true, 4);
         if (!$id || !is_string($data['action'] ?? null) || !is_string($data['endpoint'] ?? '')
@@ -39,6 +36,10 @@ final readonly class Web
         }
         try {
             $this->registry->admit($id);
+            if (!$this->push) {
+                return $data['action'] === 'status' ? new JsonResponse(['enabled' => false], 200, $headers)
+                    : new Response('', 404, $headers);
+            }
             $result = $this->push->change($id, $data['action'], $data['endpoint'] ?? '');
             if (isset($result['contact'])) {
                 $language = $request->getPreferredLanguage(['en', 'fr']);

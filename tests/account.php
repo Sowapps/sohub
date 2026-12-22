@@ -70,6 +70,19 @@ try {
     $accounts->logout($login);
     $f->check(!$browser->authenticate($request, 'web'), 'Logout cuts off app');
     $deny(fn () => $accounts->person($login));
+    $deny(fn () => $accounts->recoveryLink('sam@example.org'));
+    $previous = $accounts->signIn($email, $password, 'local');
+    $old = $accounts->recoveryLink($email);
+    $active = $accounts->recoveryLink($email);
+    $replacement = bin2hex(random_bytes(20));
+    $deny(fn () => $accounts->recover($old, $replacement));
+    $accounts->recover($active, $replacement);
+    $deny(fn () => $accounts->recover($active, $password));
+    $deny(fn () => $accounts->person($previous));
+    $f->check(!$accounts->signIn($email, $password, 'local') && $accounts->signIn($email, $replacement, 'local'),
+        'Password recovered once');
+    $f->check($f->sql("SELECT count(*) FROM login_event WHERE event = 'password_recovered'")->fetchColumn() === 1,
+        'Console recovery audited');
     echo "Account checks passed: $f->checks\n";
 } finally {
     $db->exec("DROP SCHEMA $schema CASCADE");

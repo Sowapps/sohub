@@ -10,6 +10,7 @@ Run from the repository root. These tools reuse the development environment. The
 | `php scripts/dev/plan.php proposal.json previous.json` | Sum sequential lots, compare two proposals on the same baseline and flag unexplained scope growth. The previous file is optional |
 | `python3 -IB scripts/dev/usage.py` | Read the bound supervisor's latest turn from local Codex counters. Use `--previous` for the preceding turn. Requires Python 3 and local Paris timezone data |
 | `bash scripts/dev/adp.sh --status` | Check the local supervisor binding. Omit the option for interactive resumption |
+| `bash scripts/dev/acceptance.sh` | Run PHP lint, database, HTTP, browser, notification worker, isolated tmux and planning checks. Requires SOHUB_TEST_DSN, Node, Chromium and Playwright. No live model or physical device. |
 | `bash scripts/dev/check-docker.sh` | Read-only local container preflight |
 | `bash scripts/dev/test-docker.sh --check` | Validate Compose. Without the option this runs and cleans up a disposable test stack |
 

@@ -27,6 +27,12 @@ try {
         throw new RuntimeException('Apply migrations before setup.');
     }
     $db = new Database($pdo);
+    if ($argc === 2 && $argv[1] === '--recover') {
+        fwrite(STDERR, "Installation administrator email\n");
+        $secret = (new Accounts($db))->recoveryLink((string) fgets(STDIN));
+        fwrite(STDOUT, $account.'/recover#'.$secret."\n");
+        exit;
+    }
     if ($argc === 4 && in_array($argv[1], ['--app','--assistant'], true)) {
         $kind = $argv[1] === '--app' ? 'app' : 'assistant';
         if ($kind === 'assistant' && !in_array($argv[2], ['Claude','ChatGPT','Codex'], true)) {

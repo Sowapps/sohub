@@ -152,6 +152,39 @@ final readonly class Accounts
         });
     }
 
+    // The local installation console is the only issuer of these links.
+    public function recoveryLink(string $email): string
+    {
+        return $this->db->transaction(function () use ($email) {
+            $actor = $this->db->run('SELECT actor_id FROM account JOIN person_access USING (actor_id)
+                WHERE email = ? AND usable AND super_administrator FOR UPDATE',
+                [strtolower(trim($email))])->fetchColumn() ?: throw Fault::denied();
+            $secret = bin2hex(random_bytes(32));
+            $this->db->run("INSERT INTO password_recovery VALUES (?, ?, now() + interval '10 minutes')
+                ON CONFLICT (actor_id) DO UPDATE SET digest = excluded.digest, deadline = excluded.deadline",
+                [$actor, hash('sha256', $secret)]);
+            $this->event($actor, 'recovery_requested');
+            return $secret;
+        });
+    }
+
+    public function recover(#[\SensitiveParameter] string $code, #[\SensitiveParameter] string $password): void
+    {
+        $this->db->transaction(function () use ($code, $password) {
+            $actor = $this->db->run('DELETE FROM password_recovery WHERE digest = ? AND deadline > clock_timestamp()
+                RETURNING actor_id', [hash('sha256', $code)])->fetchColumn() ?: throw Fault::denied();
+            $row = $this->db->run('SELECT email FROM account JOIN person_access USING (actor_id)
+                WHERE actor_id = ? AND usable AND super_administrator FOR UPDATE', [$actor])->fetch(PDO::FETCH_ASSOC);
+            if (!$row) {
+                throw Fault::denied();
+            }
+            $this->db->run('UPDATE account SET password_hash = ? WHERE actor_id = ?', [$this->password($password), $actor]);
+            $this->db->run('UPDATE login_session SET revoked_at = now() WHERE actor_id = ? AND revoked_at IS NULL', [$actor]);
+            $this->db->run('DELETE FROM sign_in_attempt WHERE bucket = ?', [hash('sha256', 'account:'.$row['email'])]);
+            $this->event($actor, 'password_recovered');
+        });
+    }
+
     public function changePassword(string $login, string $old, #[\SensitiveParameter] string $password): void
     {
         $this->db->transaction(function () use ($login, $old, $password) {
@@ -161,6 +194,7 @@ final readonly class Accounts
                 throw Fault::denied();
             }
             $this->db->run('UPDATE account SET password_hash = ? WHERE actor_id = ?', [$this->password($password), $actor]);
+            $this->db->run('DELETE FROM password_recovery WHERE actor_id = ?', [$actor]);
             $this->event($actor, 'password_changed');
             $this->logout($login);
         });

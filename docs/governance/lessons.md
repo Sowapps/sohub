@@ -35,3 +35,7 @@ The integration suite reused a simulated service after suspending and restoring 
 **Correction.** Assert denial after restoration, then isolate or explicitly reset only the disposable fixture. Repeat integration from the committed tree. A development checkout can contain unrelated changes and is insufficient release evidence.
 
 **22 December 2026 · Ask in product terms.** A question about the scope of consent was unclear when phrased as a design record number and a token rule. State who acts, what they may do and where access stops. Keep source identifiers in private records. Obtain decisions on one unresolved behavior at a time.
+
+## Test the first installation and the upgrade separately
+
+A fixture with a pre-existing server hid a missing first-host enrollment path. A single organization hid implicit selection of the first option. Start with an empty database, use the public front controller and add a second organization before testing access isolation. Repeat on the previous populated schema. Exercise browser redirects with HTTPS and a trusted test certificate. Keep synthetic delivery boundaries explicit.
