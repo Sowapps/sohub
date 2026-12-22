@@ -28,6 +28,7 @@ try {
     $run(__DIR__.'/integrity.php');
     $run(__DIR__.'/concurrent.php');
     $run(__DIR__.'/administration.php');
+    $run(__DIR__.'/pairing.php');
     $run(__DIR__.'/web.php');
     $resetDeliveries = static fn () => $db->exec(
         'TRUNCATE delivery_work, delivery_evidence, delivery_attempt, delivery, message, conversation, message_audit'

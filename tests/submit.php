@@ -15,6 +15,21 @@ $connection = new PDO(getenv('SOHUB_TEST_DSN'), getenv('PGUSER') ?: null, getenv
 $connection->exec("SET search_path TO $schema");
 $fixture = new Fixture($connection);
 $fixture->ids = $ids;
+if ($operation === 'pair') {
+    require __DIR__.'/Enrollment.php';
+    $service = (new Enrollment($fixture))->service();
+    echo "ready\n";
+    if (fgets(STDIN) !== "go\n") {
+        exit(1);
+    }
+    try {
+        $service->consume($ids['phone'], $write['id'], $ids['test-candidate']);
+        echo "[200,null]\n";
+    } catch (\Sowapps\SoHub\Protocol\Fault $error) {
+        echo json_encode([$error->status, null])."\n";
+    }
+    exit;
+}
 if (in_array($operation, ['remove_admin', 'remove_super'], true)) {
     $connection->beginTransaction();
     if ($operation === 'remove_admin') {

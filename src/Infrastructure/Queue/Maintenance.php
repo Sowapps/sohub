@@ -37,7 +37,7 @@ final readonly class Maintenance
                 ORDER BY d.id LIMIT 100 FOR UPDATE OF d SKIP LOCKED
                 ON CONFLICT DO NOTHING
                 SQL);
-            foreach (['list_cursor', 'mcp_session'] as $table) {
+            foreach (['list_cursor', 'mcp_session', 'device_challenge'] as $table) {
                 $this->db->run("DELETE FROM $table WHERE id IN (SELECT id FROM $table"
                     .' WHERE expires_at <= statement_timestamp() ORDER BY expires_at LIMIT 100 FOR UPDATE SKIP LOCKED)');
             }
