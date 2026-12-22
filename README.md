@@ -4,7 +4,7 @@ SoHub connects people, devices and agent sessions through a shared [protocol](do
 
 This development slice implements device and contact listing, direct text acceptance, message lookup and linked replies. An accepted message is stored. It has not yet been submitted to a terminal. The test suite simulates a handoff and uses synthetic authenticated contexts. No login, public endpoint or live delivery is enabled.
 
-[Governance and planning](docs/governance/README.md) · [Design decisions and mockups](docs/design/README.md)
+[Governance and planning](docs/governance/README.md) · [Lessons](docs/governance/lessons.md) · [V1 progress](docs/governance/v1.md) · [Tools](scripts/dev/README.md) · [Design decisions and mockups](docs/design/README.md)
 
 ## Development
 

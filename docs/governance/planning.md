@@ -1,0 +1,36 @@
+# Preparing and running a plan
+
+[Governance](README.md) · [Lessons](lessons.md) · [V1 register](v1.md) · [Planning tool](../../scripts/dev/README.md)
+
+## Before writing
+
+Identify the user's intended result and the starting revision. Check the existing design, code, tests, known dependencies and previous measurements. Resolve any ambiguity about the requested result with the operator. A known requirement stays in effect until changed.
+
+Design belongs **before the plan or inside an approved lot during execution**. If the approach still needs investigation, state the question, evidence needed, time allowance and consequence of failure. During drafting, summarize the work and its estimate. Keep design choices and implementation details out of the proposal.
+
+## What the operator sees
+
+Lead with the result the user will be able to observe. Show the few points that distinguish each lot. Each row answers what changes and how the team will know it works.
+
+| Lot | Observable outcome and acceptance | Estimated active time |
+| --- | --- | --- |
+| First useful change | State the behavior, including the most important refusal or failure case | Range |
+| Next dependent change | Explain what this adds to the same journey | Range |
+| Integration | Check the complete journey and report remaining gaps | Range |
+
+Mention decisions that affect scope, time or authority. End the plan with **total estimated time · V1 current → target**. Announce a finish time only once execution begins.
+
+## How to size it
+
+- Estimate each lot independently from comparable work, including any design still needed, implementation, acceptance, corrections and integration. State when evidence is weak. Distinguish active time, external waits and the operator's preferred check-in interval.
+- Sum sequential ranges. Count genuinely parallel work once for elapsed time. Describe constraints on simultaneous work. A two-hour autonomy window can be a checkpoint within a longer plan.
+- Derive progress from distinct pending [V1 outcomes](v1.md). Count each once, regardless of how many interfaces, tests or tasks it touches. Development plans should deliver a meaningful journey and target at least 5% of the full V1 scope. Go further when the work supports it. Research, documentation, tooling and verification alone earn no product credit.
+- When revising a plan, compare retained, added and removed outcomes and the time attributed to each. Explain changes in estimates with evidence. Preserve previous forecasts. Use the [calculator](../../scripts/dev/README.md) when helpful. Arithmetic cannot validate feasibility.
+
+## During execution and at closure
+
+Record the initial clock time, forecast, active assignments, session counters and available shared quotas. During execution, include active assignments and the estimated finish in each update. Use Paris time implicitly. Keep revised forecasts separate.
+
+Check each feature immediately with a successful journey and a meaningful counterexample. Record the evidence, fix failures and repeat the affected checks. Keep incomplete work open and continue independent work. Reserve the final review for interactions between features, regression risk and the actual change against the approved scope.
+
+Close with the outcome, original estimate, elapsed and active time, waits and causes of variance, actual percentage change, token usage including cache and output, observed shared quota movements and the recommended next step. Label unavailable values and keep private measurements out of Git. Update a reusable lesson or tool when the evidence warrants a change.

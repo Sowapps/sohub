@@ -1,0 +1,23 @@
+# Lessons from delivery
+
+Keep lessons close to the rule or tool they improve. Record the observation, the mistake and how to detect recurrence. Amend the existing entry when later evidence changes it. Store raw transcripts and private measurements separately.
+
+## Estimating to fit an autonomy window · 22 December 2026
+
+Two withdrawn proposals both claimed 120–180 minutes. The first planned three new outcomes on a 60-item baseline. The revision planned twelve. The number of headings stayed the same while the work inside them expanded. No measured improvement supported the unchanged estimate.
+
+The mistake was choosing a duration and fitting the work to it. An implementation percentage measures coverage. Dividing the time by the number of criteria would also be misleading because the criteria differ in effort.
+
+**Correction.** Estimate each lot and its acceptance work before adding the times. Compare both revisions on the same baseline. An unchanged duration after scope growth triggers a review. The [planning tool](../../scripts/dev/README.md) reproduces this check. A shorter estimate is defensible when a tested reusable component removes work or when actual parallel execution shortens the critical path.
+
+## Confusing implementation and acceptance · 22 December 2026
+
+Zero complete journeys coexisted with 33 behaviors present in source. A separate chat percentage also obscured the missing handoff to a real client.
+
+**Correction.** Use [one V1 register](v1.md) for implementation and describe the actual journey tested. An isolated driver can prove routing. Only a physical round trip proves that the operator can converse with a live session from the phone.
+
+## Assuming an empty terminal · 22 December 2026
+
+Two different clients displayed the same frame immediately before and after local input. A second producer appended to the draft. A native queue preserved the draft but processed the message with the draft present.
+
+**Correction.** Keep automatic typing disabled without an atomic input guarantee. Preserve the [counterexample](../../tests/tmux.php) and [client evidence](plan.md#terminal-feasibility-results). Reassess after a client capability or an operator requirement changes.

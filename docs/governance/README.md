@@ -4,10 +4,17 @@
 
 The operator owns outcomes, approval, changes of direction and publication. The project lead owns analysis, design, sequencing, estimates, evidence and follow-through. A requirement, example or question starts analysis. Get explicit approval for the proposed intervention, including documentation. Record the approved scope privately. A design mandate ends at the reviewed proposal. Development, publication and deployment require their own authority.
 
+## Working references
+
+- [Planning and reporting](planning.md) covers the operator view, scope changes and acceptance during each lot.
+- [Lessons](lessons.md) explain which mistakes changed the process.
+- [V1 register](v1.md) gives the common basis for every progress percentage.
+- [Development tools](../../scripts/dev/README.md) lists the available scripts and their limits.
+
 ## From request to release
 
 1. Preserve the source in its original language with its interpretation, date, origin, status and evidence. Keep external identifiers in the source register. Resolve contradictions with the operator. Record which decisions replace earlier ones. Keep hypotheses and examples separate.
-2. Compare the target to a named Git revision and local changes. Present the user journey, outcome, exclusions, risks, estimated active time and measurable change. Track reviewed cases, verified product capabilities and deployed environments separately. Record elapsed time and revise the forecast after each lot.
+2. Compare the target to a named Git revision and local changes. Present the user journey, outcome, exclusions, risks, estimated active time and measurable change. Distinguish reviewed cases from implemented capabilities and real end-to-end acceptance. Record elapsed time and revise the forecast after each lot.
 3. Within approved scope update the target first. For every interface change maintain the visual rules, components and responsive mockups **before implementation**. Record any difference between a preview and the approved release. Review the rendered result against the approved screens.
 4. Assign a short-lived branch from the agreed base and one owner per bounded task. Use the project launcher for supervision. If separate sessions are commissioned, specify the revision, allowed paths, tests and stop conditions. Keep the mounted development site isolated. No external backlog is required.
 5. Check the normal path and failure cases across web, API, MCP, storage, hosts and upgrades where affected. Review both callers and providers. Require an independent review of requirement, access, actual diff, tests and limitations before recommending delivery. Distinguish self-review from independent acceptance.

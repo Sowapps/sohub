@@ -1,0 +1,32 @@
+# Development tools
+
+Run from the repository root. These tools reuse the development environment. The planning tools do not require a database.
+
+| Command | Purpose and limits |
+| --- | --- |
+| `php scripts/dev/plan.php` | Read [V1 coverage](../../docs/governance/v1.md) without changing the register |
+| `php scripts/dev/plan.php proposal.json previous.json` | Sum sequential lots, compare two proposals on the same baseline and flag unexplained scope growth. The previous file is optional |
+| `python3 -IB scripts/dev/usage.py` | Read the bound supervisor's latest turn from local Codex counters. Use `--previous` for the preceding turn. Requires Python 3 and local Paris timezone data |
+| `bash scripts/dev/adp.sh --status` | Check the local supervisor binding. Omit the option for interactive resumption |
+| `bash scripts/dev/check-docker.sh` | Read-only local container preflight |
+| `bash scripts/dev/test-docker.sh --check` | Validate Compose. Without the option this runs and cleans up a disposable test stack |
+
+Example proposal input for the initial register. Keep real inputs and measurements private.
+
+```json
+[
+  {"name":"Host","minutes":[25,45],"outcomes":["service.enroll","service.authenticate"]},
+  {"name":"Session","minutes":[30,50],"outcomes":["host.register"]},
+  {"name":"Review","minutes":[10,20],"outcomes":[]}
+]
+```
+
+Use a time range for the elapsed work in each lot, including acceptance. For parallel tasks supply one lot covering the actual critical path. Unknown, repeated or completed outcomes and invalid ranges fail with exit 2. A review warning is advisory. Explain changes to the estimates. The tool cannot determine effort from a feature count. Compare historical proposals against the matching Git revision.
+
+Session counters are private observations. The live reading excludes the unfinished response. Input includes cached input. Shared limits can move because of other projects. Compare readings within one reset window only. Missing observations remain unknown. For a plan spanning multiple turns keep the first snapshot and reconcile completed turns. No credentials, claims on quota or reset operations are required.
+
+## Maintaining the tools
+
+When repeated work or a mistake justifies a helper, prototype it with disposable inputs. Check the useful case and likely failures, remove sensitive material and version the validated helper, examples and checks together. Improve the existing helper when the same need recurs. Keep approval for the work separate from an infrastructure permission. A helper is optional when direct evidence is sufficient.
+
+Run `python3 -IB tests/planning.py` to check the calculator and session reader with disposable records.

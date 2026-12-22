@@ -22,26 +22,24 @@ Eleven of eleven foundation scenarios reviewed below. No full scenario signed of
 
 The initial messaging tests cover direct acceptance, concurrent operations, linked replies, queue recovery, host dispatch and guarded simulations. Read-only tmux observations and discovery by real clients do not establish safe live input. The first release journey has **zero of one** verified physical phone round trips.
 
-## Proposed development order
+## Plan B · approved scope
 
-Active engineering time is a provisional planning range. Exclude waiting for inputs, infrastructure, external review, production and a new solution if the terminal experiment fails. Re-estimate from measured results after the first time box. These are milestones for approval, not authorization to implement.
+The initial baseline was 33 of 60 behaviors. The target is 45 of 60. The [register](v1.md) tracks delivered behavior. Historical estimates were withdrawn after [review](lessons.md).
 
-| Lot | Starting point → observable result | Estimate |
+| Lot | Outcome | Initial estimate |
 | --- | --- | --- |
-| A · Feasibility and baseline | Simulated submission → documented pass or no-go per real client in a disposable session. Establish the exact permissions and possible failure before any live use. Inspect container prerequisites via scoped scripts. | 30–60 min |
-| B · Identity and access | Test contexts → approved real account journeys, invitation, grants, scoped tokens and enforced access matrix on all three interfaces. Cases 2–6 and 9. | 2–4 h |
-| C · Devices and web | Challenge and limited shell → rendered approved screens, pairing, revocation, working phone session, languages and offline behavior. Cases 1, 8 and 11. | 1–2 h |
-| D · Data and operations | Storage primitives → installation, migration, rollback, restored withdrawals, export, erasure and retention. Cases 7 and 10. | 1–2 h |
-| E · First messaging path | Simulations → registered host, safe direct handoff, automatic refresh and one real phone round trip. Requires A to pass and the relevant B–D gates. | 1–2 h |
-| F · Development acceptance | Disposable composition → persistent isolated development site, independent review, counterexamples and recovery rehearsal. | 30–60 min |
+| B1 | Reusable supervision tools and lessons | 15–25 min |
+| B2 | Enroll and authenticate a host | 25–45 min |
+| B3 | Register and display a live session | 30–50 min |
+| B4 | Exercise the mobile round trip under the existing input rule | 30–55 min |
+| B5 | Remove a device and cut off its access | 25–40 min |
+| B6 | Manage membership, roles and installation locks | 40–65 min |
+| B7 | Issue, authenticate, constrain and withdraw personal tokens | 45–75 min |
+| B8 | Integration checks, actuals and follow-up | 20–35 min |
 
-Total conditional estimate **6–12 active hours**. A failed gate leaves that lot open. Do not equate time spent, prototypes or scenario coverage with acceptance.
+Administration is reserved for authorized people. Personal credentials are limited to one organization and fixed permissions. A safe real-world handoff remains an independent acceptance gate.
 
-### First autonomous lot · approved experiment
-
-Stop at one hour. First spend up to 10 minutes checking the approved branch, available host permissions and client versions. Spend up to 35 minutes looking for a single submission operation owned by the client that can prove the conditions in the [delivery review](../protocol/conversations.md). Spend the remainder recording the result, failure evidence, current estimate and recommendation. Stop early if a prerequisite is demonstrably unavailable. Use isolated synthetic accounts and sessions only. Never interact with an operator session.
-
-A development website requires a distinct persistent composition. Use a scoped script to check engine access, project isolation, PHP image and routes before starting services. Keep fixtures and private data outside the web root. Verify browser, API and MCP access through the development gateway, database persistence, worker recovery, update and rollback. Use the existing test launcher separately. No production credentials or deployment changes.
+**Total estimate 3 h 50 min–6 h 30 min · V1 55% → 75%.**
 
 ## Terminal feasibility results
 
@@ -56,23 +54,10 @@ A development website requires a distinct persistent composition. Use a scoped s
 
 The tested [tmux interface](https://man.openbsd.org/tmux.1#send-keys) sends keys to a pane. The installed Codex app-server schemas for starting, steering and queueing turns expose no atomic empty-editor precondition. A thread ID can identify a conversation across resumptions. It does not prove that the approved instance still owns the terminal. See [Codex app-server](https://developers.openai.com/codex/app-server/). These findings apply to the tested versions. Real permission dialogues, production credentials and other clients remain unverified. No production writer has been enabled.
 
-### Proposed next sequence · pending operator approval
-
-The previous estimate for the end-to-end messaging lot assumed successful guarded input. Re-estimate that lot after a viable route is approved. The following time boxes cover independent work that can proceed despite the two open dependencies.
-
-| Active budget | Work and evidence |
-| --- | --- |
-| 30–45 min | Design and test a separate Codex delivery path in disposable tmux sessions. Check instance replacement, local drafts, held permission prompts, cancellation, expiry, interruption and source attribution. Keep the native path experimental. Record a refusal wherever proof is missing. |
-| 45–75 min | Implement and test the approved direct-text path up to the safe delivery boundary in isolation. Bind a known host to the exact session, test revoked and stale bindings, reconcile pending or uncertain deliveries and correlated replies through web, API and MCP fixtures. Keep unsupported clients pending. |
-| 30–45 min | Verify isolation, device withdrawal and token scope on the three interfaces using existing test identities. Repair confirmed gaps in that scope. Keep any account-policy question open until the approved identity specification is available. |
-| 15 min | Re-run the focused checks, record evidence, estimate remaining work and prepare the next approval. |
-
-Total 2–3 hours of active work at most. Complete earlier when the evidence is sufficient. No change to the idle-only rule, client installation, production permissions, real sessions, interface design, publication or deployment. A native delivery route needs a separate decision before activation.
-
 ## Decisions and dependencies
 
-- Obtain the referenced approved account specification. It defines sign-in, consent, account and account administration. The received summary does not contain those complete pages and rules. Confirm organization selection, consent and personal-token scope, reserved actions and invitation delivery before B.
-- Confirm recovery policy, retention periods, acceptable data loss and recovery time before D. Verify the engine access path and development route before F. A test-only composition cannot provide that route.
+- Obtain the referenced approved account specification. It defines sign-in, consent, account and account administration. The received summary does not contain those complete pages and rules. Organization selection for interactive consent and invitation delivery remain open.
+- Confirm recovery policy, retention periods, acceptable data loss and recovery time before implementing recovery policy. A test-only composition cannot provide that route.
 - The messaging priority changes the original full second-release sequence. Start with existing sessions. Keep optional group policies, automatic pickup, question-specific input, detail filters, cross-organization sharing, free terminal use, session launch, native packaging and file transfer outside the pilot.
 - Reconcile two timing conflicts with the operator. Device revocation is foundational but a terminal appears later. A shared HTML file is mentioned in second-release tests while file storage comes later. Preserve both counterexamples for the first release that exposes the relevant surface.
 - Before a public service, validate final addresses and identity, real remote MCP clients, mobile notification delivery, operating capacity and recovery with infrastructure. Before third-party distribution, resolve product naming, licensing and redistribution review. These are separate decisions.
