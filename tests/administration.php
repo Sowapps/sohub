@@ -60,3 +60,5 @@ $f->api('other', 'devices.list.v1', 403, code: 'forbidden');
 $f->sql('UPDATE access_context SET revoked_at = NULL WHERE id = ?', [$f->id('other')]);
 $f->api('other', 'devices.list.v1', 403, code: 'forbidden');
 $f->sql('UPDATE person_access SET usable = true WHERE actor_id = ?', [$second]);
+
+require __DIR__.'/revocation.php';

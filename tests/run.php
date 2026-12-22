@@ -15,21 +15,24 @@ $db->exec("CREATE SCHEMA $schema");
 try {
     $db->exec("SET search_path TO $schema");
     $f = new Fixture($db);
-    require __DIR__.'/migrations.php';
+    $run = static function (string $file) use ($db, $schema, $f): void {
+        require $file;
+    };
+    $run(__DIR__.'/migrations.php');
     $f->seed();
-    require __DIR__.'/versioning.php';
-    require __DIR__.'/directory.php';
-    require __DIR__.'/mcp.php';
-    require __DIR__.'/integrity.php';
-    require __DIR__.'/concurrent.php';
-    require __DIR__.'/administration.php';
-    require __DIR__.'/web.php';
+    $run(__DIR__.'/versioning.php');
+    $run(__DIR__.'/directory.php');
+    $run(__DIR__.'/mcp.php');
+    $run(__DIR__.'/integrity.php');
+    $run(__DIR__.'/concurrent.php');
+    $run(__DIR__.'/administration.php');
+    $run(__DIR__.'/web.php');
     $db->exec('TRUNCATE delivery_work, delivery_evidence, delivery_attempt, delivery, message, conversation, message_audit');
     if (in_array('--http', $argv, true)) {
-        require __DIR__.'/http/run.php';
+        $run(__DIR__.'/http/run.php');
     }
     $db->exec('TRUNCATE delivery_work, delivery_evidence, delivery_attempt, delivery, message, conversation, message_audit');
-    require __DIR__.'/messages.php';
+    $run(__DIR__.'/messages.php');
     echo "Passed $f->checks checks\n";
 } finally {
     if ($db->inTransaction()) {

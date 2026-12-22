@@ -13,17 +13,17 @@ if (!mkdir($dir, 0700)) {
     throw new RuntimeException('Cannot initialize a private test journal.');
 }
 try {
-    $dispatch = ['request_id' => $try['request_id'], 'result' => $first];
-    $request = SubmissionRequest::fromDispatch($dispatch, $try['request_id']);
+    $dispatchPayload = ['request_id' => $try['request_id'], 'result' => $first];
+    $request = SubmissionRequest::fromDispatch($dispatchPayload, $try['request_id']);
     $point = $request->contact;
     $instance = $request->instance;
-    $next = function () use (&$dispatch): SubmissionRequest {
-        $dispatch['result']['attempt_id'] = (string) Uuid::v7();
-        $dispatch['result']['revision'] += 2;
-        $dispatch['request_id'] = (string) Uuid::v7();
-        return SubmissionRequest::fromDispatch($dispatch, $dispatch['request_id']);
+    $next = function () use (&$dispatchPayload): SubmissionRequest {
+        $dispatchPayload['result']['attempt_id'] = (string) Uuid::v7();
+        $dispatchPayload['result']['revision'] += 2;
+        $dispatchPayload['request_id'] = (string) Uuid::v7();
+        return SubmissionRequest::fromDispatch($dispatchPayload, $dispatchPayload['request_id']);
     };
-    $f->check(SubmissionRequest::fromDispatch($dispatch, $f->id('wrong-request')) === null, 'Wrong request');
+    $f->check(SubmissionRequest::fromDispatch($dispatchPayload, $f->id('wrong-request')) === null, 'Wrong request');
     $f->check(SubmissionRequest::fromDispatch(['request_id' => $try['request_id'], 'result' => $repeat],
         $try['request_id']) === null, 'Repeated response is not a submission');
     $prompt = new class implements GuardedPrompt {
@@ -46,7 +46,7 @@ try {
     $driver = new LocalDelivery($dir, $point, $instance, $prompt);
     $wrongSession = new LocalDelivery($dir, $point, $f->id('different-session'), $prompt);
     $f->check($wrongSession->submit($request) === Submission::Deferred, 'Cannot address another run');
-    $expired = $dispatch;
+    $expired = $dispatchPayload;
     $expired['result']['id'] = $f->id('expired-delivery');
     $expired['result']['submit_before'] = '2020-01-01T00:00:00Z';
     $f->check($driver->submit(SubmissionRequest::fromDispatch($expired, $try['request_id'])) === Submission::Deferred,
@@ -73,7 +73,7 @@ try {
     $f->check(!str_contains(file_get_contents($dir.'/'.$request->delivery), 'Test sample'), 'No message content in local journal');
 
     $prompt->state = 'interrupted';
-    $dispatch['result']['id'] = $f->id('interrupted-delivery');
+    $dispatchPayload['result']['id'] = $f->id('interrupted-delivery');
     $request = $next();
     $f->check($driver->submit($request) === Submission::Unknown, 'Uncertain after external effect');
     $f->check($restart->submit($request) === Submission::Unknown, 'Recovery still uncertain');

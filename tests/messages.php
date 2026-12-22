@@ -72,11 +72,31 @@ $f->sql("UPDATE delivery SET state = 'received', revision = 2 WHERE message_id =
 $incoming = $f->api('phone', $history.'&query=done', 200)['result']['items'];
 $f->check(count($incoming) === 1 && $incoming[0]['content']['text'] === 'Done' && $incoming[0]['direction'] === 'incoming'
     && $incoming[0]['contact_point_id'] === $f->id('agent.point'), 'Inbound answer and peer');
+$pendingBeforeRemoval = $f->api('phone', $send, 202, $f->write('before-removal'))['result'];
+$staleAttempt = [
+    'request_id' => $f->id('stale-attempt'), 'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 60),
+    'expected_revision' => 1,
+    'input' => ['delivery_id' => $pendingBeforeRemoval['deliveries'][0]['id'], 'instance' => $f->id('agent.run')],
+];
 $f->sql("UPDATE device SET revoked_at = clock_timestamp() WHERE id = ?", [$f->id('shared')]);
 $f->check($f->api('phone', $history, 200)['result']['items'] === [], 'Revoked peer absent from history');
 $f->api('agent', $send, 403, $reply, 'forbidden');
 $f->api('phone', $send, 404, $write, 'not_found');
 $f->api('phone', $get, 404, code: 'not_found');
 $f->check($f->api('phone', 'contacts.list.v1', 200)['result']['items'] === [], 'Revoked target hidden');
+// A newly authorized session with the same display name never inherits old deliveries.
+$f->sql(<<<'SQL'
+    INSERT INTO contact_point (id, organization_id, actor_id, instance_id, name, capabilities)
+    VALUES (?, ?, ?, ?, 'Assistant', '["text.receive.v1"]')
+    SQL, [$f->id('new.point'), $f->id('home'), $f->id('service'), $f->id('new.run')]);
+$f->sql('INSERT INTO allowed_contact VALUES (?, ?, ?)', [$f->id('home'), $f->id('phone'), $f->id('new.point')]);
+$f->sql('INSERT INTO host_binding (organization_id, context_id, target_id, instance_id) VALUES (?, ?, ?, ?)',
+    [$f->id('home'), $f->id('host'), $f->id('new.point'), $f->id('new.run')]);
+$f->api('host', $dispatch, 404, $staleAttempt, 'not_found');
+$staleAttempt['input']['instance'] = $f->id('new.run');
+$f->api('host', $dispatch, 404, $staleAttempt, 'not_found');
+$worker->reconcile();
+$f->check($f->api('host', $poll, 200)['result']['items'] === [], 'No transfer after replacement');
+$f->api('phone', $send, 404, $write, 'not_found');
 $f->sql("UPDATE access_context SET revoked_at = clock_timestamp() WHERE id = ?", [$f->id('phone')]);
 $f->api('phone', 'devices.list.v1', 403, code: 'forbidden');
