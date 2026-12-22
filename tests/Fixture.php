@@ -10,7 +10,7 @@ use Sowapps\SoHub\Protocol\Operation;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Uid\Uuid;
 
-final class Fixture implements IdentityProvider
+final class Fixture implements IdentityProvider, \Sowapps\SoHub\Infrastructure\AuditKeys
 {
     public readonly Registry $registry;
     public readonly Api $api;
@@ -19,8 +19,14 @@ final class Fixture implements IdentityProvider
 
     public function __construct(public readonly PDO $db)
     {
-        $this->registry = Services::registry($db);
+        $this->registry = Services::registry($db, $this);
         $this->api = new Api($this->registry, $this);
+    }
+
+    // Public, deterministic fixture data for independent test processes only.
+    public function forOrganization(string $organization): string
+    {
+        return hash('sha256', 'fixture:'.$organization, true);
     }
 
     public function id(string $key): string

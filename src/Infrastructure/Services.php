@@ -12,7 +12,7 @@ use Sowapps\SoHub\Application\Registry;
 
 final class Services
 {
-    public static function registry(PDO $pdo): Registry
+    public static function registry(PDO $pdo, AuditKeys $auditKeys): Registry
     {
         $db = new Database($pdo);
         $access = new CurrentAccess($db);
@@ -23,6 +23,7 @@ final class Services
             new DirectMessages($db, $access, $bus),
             new HostLink($db, $access, $bus),
             $db,
+            new OrganizationAudit($db, $auditKeys),
         );
     }
 }

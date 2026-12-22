@@ -35,6 +35,7 @@ try {
     }
     $db->exec('TRUNCATE delivery_work, delivery_evidence, delivery_attempt, delivery, message, conversation, message_audit');
     $run(__DIR__.'/messages.php');
+    $run(__DIR__.'/audit.php');
     echo "Passed $f->checks checks\n";
 } finally {
     if ($db->inTransaction()) {

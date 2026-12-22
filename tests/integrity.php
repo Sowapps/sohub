@@ -56,3 +56,8 @@ $request = \Symfony\Component\HttpFoundation\Request::create('/api/v1/messages.s
 $f->check($f->api->handle($request)->getStatusCode() === 413 && ftell($oversized) === Json::MAX_BYTES + 1,
     'Bounded stream even without a length header');
 fclose($oversized);
+
+$f->sql("ALTER TABLE audit_event ADD CONSTRAINT event_failure CHECK (false) NOT VALID");
+$f->api('phone', 'messages.send.v1', 503, $f->write('event-failure'), 'unavailable');
+$f->sql("ALTER TABLE audit_event DROP CONSTRAINT event_failure");
+$f->check(!$f->sql('SELECT count(*) FROM message')->fetchColumn(), 'Audit failure rolls back message acceptance');

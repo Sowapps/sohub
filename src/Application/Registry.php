@@ -17,6 +17,7 @@ final readonly class Registry
         private Mailbox $mailbox,
         private Link $link,
         private Transaction $transaction,
+        private AuditLog $audit,
     ) {}
 
     // Called once per authenticated HTTP request, independently of any
@@ -33,25 +34,35 @@ final readonly class Registry
 
     public function call(string $contextId, Operation $operation, stdClass $input): Outcome
     {
-        return $this->transaction->transaction(function () use ($contextId, $operation, $input) {
-            $caller = $this->access->current($contextId);
-            if (!in_array($operation, $caller->operations, true)) {
-                throw Fault::denied();
+        $caller = null;
+        try {
+            return $this->transaction->transaction(function () use ($contextId, $operation, $input, &$caller) {
+                $caller = $this->access->current($contextId);
+                if (!in_array($operation, $caller->operations, true)) {
+                    throw Fault::denied();
+                }
+                Contract::input($operation, $input);
+                $result = match ($operation) {
+                    Operation::Devices, Operation::Contacts => new Outcome($this->directory->page($caller, $operation, $input)),
+                    Operation::Poll => new Outcome($this->link->poll($caller, $input)),
+                    Operation::Dispatch => $this->link->dispatch($caller, $input),
+                    Operation::Acknowledge => $this->link->acknowledge($caller, $input),
+                    Operation::Send => $this->mailbox->send($caller, $input),
+                    Operation::History => new Outcome($this->mailbox->history($caller, $input)),
+                    Operation::Message => new Outcome($this->mailbox->get($caller, $input)),
+                };
+                Contract::output($operation, $result->payload());
+                // Do not return or commit a result if the context expired during the call.
+                $this->audit->record($caller, $operation, $result);
+                $this->access->current($contextId);
+                return $result;
+            });
+        } catch (Fault $fault) {
+            // Business refusals are recorded after rolling back any partial work.
+            if ($caller && $fault->status < 500) {
+                $this->transaction->transaction(fn () => $this->audit->record($caller, $operation, $fault));
             }
-            Contract::input($operation, $input);
-            $result = match ($operation) {
-                Operation::Devices, Operation::Contacts => new Outcome($this->directory->page($caller, $operation, $input)),
-                Operation::Poll => new Outcome($this->link->poll($caller, $input)),
-                Operation::Dispatch => $this->link->dispatch($caller, $input),
-                Operation::Acknowledge => $this->link->acknowledge($caller, $input),
-                Operation::Send => $this->mailbox->send($caller, $input),
-                Operation::History => new Outcome($this->mailbox->history($caller, $input)),
-                Operation::Message => new Outcome($this->mailbox->get($caller, $input)),
-            };
-            Contract::output($operation, $result->payload());
-            // Do not return or commit a result if the context expired during the call.
-            $this->access->current($contextId);
-            return $result;
-        });
+            throw $fault;
+        }
     }
 }

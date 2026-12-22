@@ -53,3 +53,9 @@ PGHOST=/run/postgresql PGDATABASE=empty_test php scripts/backup.php restore /bac
 Verification authenticates the archive. Test restoration separately into an empty database on an isolated local server, with clients and workers stopped. Roles, privileges, external secrets and installation configuration are separate. The command never starts the service. Reopening a restored installation requires a separate recovery decision.
 
 For local supervision run `php scripts/health.php` with `SOHUB_DSN`. This read-only check reports migration consistency and aggregate delivery counts. Exit 1 indicates an unavailable schema or queue drift. Failed and uncertain deliveries need separate review. This check does not attest to identity, worker liveness or network readiness.
+
+## Organization audit
+
+The registry records completed operations and business refusals after resolving a caller. The application must supply a dedicated audit key per organization through `AuditKeys`. Fixtures use public test keys. No production key provider is bundled.
+
+Audit records contain references, pseudonyms and outcomes. Verification checks the retained sequence and individual records in pages. The maintenance adapter can expire a verified prefix under an explicit retention period. No timer or default retention period is enabled. Replacement of the entire database by a valid earlier snapshot cannot be detected from the database alone. Authentication failures before context resolution and installation administration require separate logging.
