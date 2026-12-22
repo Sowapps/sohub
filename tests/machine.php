@@ -106,3 +106,28 @@ try {
     }
     rmdir($dir);
 }
+
+foreach (['http://hub.test', 'https://hub.test/path', 'https://user@hub.test', 'https://hub.test?url=other',
+    'https://hub.test:65536', "https://hub.test\n"] as $origin) {
+    try {
+        new \Sowapps\SoHub\Link\HttpsDeliveryTransport($origin, 'fixture');
+        throw new LogicException('Invalid origin accepted');
+    } catch (InvalidArgumentException) {
+        $f->check(true, 'Invalid host origin rejected');
+    }
+}
+foreach (['', "a\r\nAuthorization: Bearer another"] as $credential) {
+    try {
+        new \Sowapps\SoHub\Link\HttpsDeliveryTransport('https://hub.test', $credential);
+        throw new LogicException('Invalid credential accepted');
+    } catch (InvalidArgumentException) {
+        $f->check(true, 'Malformed host credential rejected');
+    }
+}
+$https = new \Sowapps\SoHub\Link\HttpsDeliveryTransport('https://hub.test', 'fixture');
+try {
+    $https->exchange(Operation::Devices, []);
+    throw new LogicException('Host transport attempted a regular operation');
+} catch (InvalidArgumentException) {
+    $f->check(true, 'Host transport limited to delivery operations');
+}
