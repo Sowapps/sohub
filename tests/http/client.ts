@@ -123,4 +123,34 @@ const conversation = (await api('messages.list.v1?conversation_id=' + reply.conv
 assert.equal(conversation[0].id, reply.id);
 assert.equal(conversation[0].content, undefined);
 assert.equal(conversation[1].deliveries[0].state, 'received');
-console.log('HTTP passed for JSON, both MCP revisions, simulated host and linked reply');
+// The phone driver is a separate simulated transport, never a browser credential.
+const inbound = (await api('deliveries.poll.v1', undefined, 'mobile-link')).result.items;
+assert.equal(inbound.length, 1);
+assert.equal(inbound[0].id, reply.deliveries[0].id);
+assert.equal((await api('deliveries.poll.v1', undefined, 'host')).result.items.length, 0);
+const response = (await api('deliveries.dispatch.v1', {
+    request_id: randomUUID(), expected_revision: inbound[0].revision,
+    expires_at: attempt.expires_at, input: { delivery_id: inbound[0].id, instance: inbound[0].instance },
+}, 'mobile-link')).result;
+assert.equal(response.message_id, reply.id);
+assert.equal(response.channel, 'mcp');
+await api('deliveries.ack.v1', {
+    request_id: randomUUID(), expected_revision: response.revision, expires_at: attempt.expires_at,
+    input: { delivery_id: response.id, attempt_id: response.attempt_id, evidence: 'transmitted' },
+}, 'mobile-link', 200);
+const browser = { ...fixture, Authorization: 'Bearer test-web-phone' };
+const shell = await fetch(base + '/app/', { headers: browser, signal: AbortSignal.timeout(5000) });
+assert.equal(shell.status, 200);
+const view = (await shell.text()).match(/data-scope="([a-f0-9-]+)"/);
+assert.ok(view);
+const history = await fetch(base + '/app/v1/messages.list.v1?contact_point_id=' + contacts.result.items[0].id, {
+    headers: { ...browser, 'X-SoHub-View': view[1] }, signal: AbortSignal.timeout(5000),
+});
+assert.equal(history.status, 200);
+const visible = (await history.json()).result.items;
+assert.equal(visible.length, 2);
+assert.equal(visible[0].direction, 'incoming');
+assert.equal(visible[0].content.text, 'Ready.');
+assert.equal(visible[0].deliveries[0].state, 'transmitted');
+assert.equal(visible[0].in_reply_to, visible[1].id);
+console.log('HTTP passed for JSON, both MCP revisions, two simulated drivers and web reply.');

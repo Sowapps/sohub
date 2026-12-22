@@ -30,7 +30,7 @@ final class Fixture implements IdentityProvider
 
     public function authenticate(Request $request, string $audience): ?string
     {
-        foreach (['phone', 'agent', 'other', 'limited', 'outsider', 'host'] as $name) {
+        foreach (['phone', 'agent', 'other', 'limited', 'outsider', 'host', 'mobile-link'] as $name) {
             if ($request->headers->get('Authorization') === "Bearer test-$audience-$name") {
                 return $this->id($name);
             }
@@ -87,6 +87,11 @@ final class Fixture implements IdentityProvider
         $this->sql('INSERT INTO host_binding (organization_id, context_id, target_id, instance_id) VALUES (?, ?, ?, ?)', [
             $this->id('home'), $this->id('host'), $this->id('agent.point'), $this->id('agent.run'),
         ]);
+        // Separate simulated inbound driver. Never give its grant to the browser or agent.
+        $this->context('mobile-link', $this->id('home'), 'service', null, Operation::cases());
+        $this->sql('INSERT INTO host_binding (organization_id, context_id, target_id, instance_id) VALUES (?, ?, ?, ?)', [
+            $this->id('home'), $this->id('mobile-link'), $this->id('phone.point'), $this->id('phone.run'),
+        ]);
         $this->context('limited', $this->id('home'), 'person', null, [Operation::Devices]);
         foreach (['phone', 'agent', 'other', 'limited'] as $name) {
             foreach ($name === 'limited' ? ['mobile'] : ['mobile', 'shared', 'private'] as $device) {
@@ -110,7 +115,7 @@ final class Fixture implements IdentityProvider
             SQL, [$this->id($name), $org, $this->id($actor), $this->id($name.'.client'), $this->id($name.'.session'),
                 $source ? $this->id($source) : null, $name === 'phone' ? 'phone' : 'mcp']);
         foreach ($operations as $operation) {
-            if ($operation->hostOnly() !== ($name === 'host')) {
+            if ($operation->hostOnly() !== in_array($name, ['host', 'mobile-link'], true)) {
                 continue;
             }
             $this->sql('INSERT INTO allowed_operation VALUES (?, ?, ?)', [$this->id($name), $operation->operation(), $operation->major()]);

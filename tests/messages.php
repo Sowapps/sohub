@@ -68,7 +68,23 @@ $cursor = $f->api('agent', $history.'&limit=1', 200)['result']['next_cursor'];
 $f->api('agent', 'messages.list.v1?cursor='.$cursor, 400, code: 'invalid_input');
 $page = $f->api('agent', $history.'&cursor='.$cursor, 200)['result'];
 $f->check(count($page['items']) === 1 && $page['items'][0]['id'] === $id && !isset($page['next_cursor']), 'History continuation');
-$f->sql("UPDATE delivery SET state = 'received', revision = 2 WHERE message_id = ?", [$answered['id']]);
+$inbound = $f->api('mobile-link', $poll, 200)['result']['items'];
+$f->check(count($inbound) === 1 && $inbound[0]['id'] === $answered['deliveries'][0]['id'], 'Only the phone reply');
+$receive = [
+    'request_id' => $f->id('inbound'), 'expected_revision' => $inbound[0]['revision'],
+    'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 60),
+    'input' => ['delivery_id' => $inbound[0]['id'], 'instance' => $inbound[0]['instance']],
+];
+$f->api('host', $dispatch, 404, $receive, 'not_found');
+$copy = $f->api('mobile-link', $dispatch, 202, $receive)['result'];
+$f->check($copy['message_id'] === $answered['id'] && $copy['content'] == $reply['input']['content']
+    && $copy['channel'] === 'mcp', 'Simulated phone driver received the linked reply');
+$f->check(!isset($f->api('phone', $history, 200)['result']['items'][0]['content']), 'Still awaiting evidence');
+$f->api('mobile-link', $ack, 200, [
+    'request_id' => $f->id('inbound-proof'), 'expected_revision' => $copy['revision'],
+    'expires_at' => $receive['expires_at'],
+    'input' => ['delivery_id' => $copy['id'], 'attempt_id' => $copy['attempt_id'], 'evidence' => 'transmitted'],
+]);
 $incoming = $f->api('phone', $history.'&query=done', 200)['result']['items'];
 $f->check(count($incoming) === 1 && $incoming[0]['content']['text'] === 'Done' && $incoming[0]['direction'] === 'incoming'
     && $incoming[0]['contact_point_id'] === $f->id('agent.point'), 'Inbound answer and peer');
