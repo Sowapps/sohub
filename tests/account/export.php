@@ -6,7 +6,8 @@ use Sowapps\SoHub\Identity\PersonalData;
 use Symfony\Component\HttpFoundation\Request;
 
 $deny(fn () => (new PersonalData($store))->export('unrecognized'));
-$export = $site->handle(Request::create('/home', 'POST', ['action' => 'export', 'actor' => $sam],
+$export = $site->handle(Request::create('/home', 'POST', ['action' => 'export', 'actor' => $sam,
+    'account_view' => $accounts->person($login)['id']],
     $loginJar, server: ['HTTP_ORIGIN' => $provider->origin]));
 $raw = $export->getContent();
 $archive = json_decode($raw, true, flags: JSON_THROW_ON_ERROR);

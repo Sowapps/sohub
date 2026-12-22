@@ -98,10 +98,11 @@ final readonly class Accounts
         });
     }
 
-    public function signIn(string $email, #[\SensitiveParameter] string $password, string $address): ?string
+    public function signIn(string $email, #[\SensitiveParameter] string $password, string $address,
+        #[\SensitiveParameter] string $previous = ''): ?string
     {
         $email = strtolower(trim($email));
-        return $this->db->transaction(function () use ($email, $password, $address) {
+        return $this->db->transaction(function () use ($email, $password, $address, $previous) {
             foreach (['address:'.$address => 40, 'account:'.$email => 8] as $bucket => $limit) {
                 $used = $this->db->run("INSERT INTO sign_in_attempt AS t VALUES (?, 1, now() + interval '5 minutes')
                     ON CONFLICT (bucket) DO UPDATE SET attempts = CASE WHEN t.until_at <= now() THEN 1 ELSE t.attempts + 1 END,
@@ -123,6 +124,14 @@ final readonly class Accounts
             $session = $this->db->insert("INSERT INTO login_session (id, digest, actor_id, deadline)
                 VALUES (:id, :digest, :actor, now() + interval '12 hours')",
                 ['actor' => $row['actor_id'], 'digest' => hash('sha256', $secret)]);
+            if ($previous !== '') {
+                $old = $this->db->run('UPDATE login_session SET revoked_at = now()
+                    WHERE digest = ? AND actor_id <> ? AND revoked_at IS NULL RETURNING actor_id, id',
+                    [hash('sha256', $previous), $row['actor_id']])->fetch(PDO::FETCH_ASSOC);
+                if ($old) {
+                    $this->event($old['actor_id'], 'account_switched', $old['id']);
+                }
+            }
             $this->event($row['actor_id'], 'signed_in', $session);
             return $secret;
         });

@@ -106,8 +106,9 @@ final readonly class AccountSite
         }
         if ($action === 'login') {
             $login = $this->accounts->signIn($data->get('email', ''), $data->get('password', ''),
-                (string) $request->server->get('REMOTE_ADDR'));
+                (string) $request->server->get('REMOTE_ADDR'), $login);
             if ($login) {
+                unset($query['switch']);
                 $next = $app ? '/authorize?'.http_build_query($query) : '/home';
                 $response = new RedirectResponse($next, 303);
                 $response->headers->setCookie(Browser::cookie(self::COOKIE, $login));
@@ -120,7 +121,12 @@ final readonly class AccountSite
         } catch (Fault) {
             $person = null;
         }
-        $page = in_array($path, ['/invite','/recover'], true) ? 'invite' : (!$person || $path === '/sign-in' ? 'sign-in' : 'home');
+        $signIn = !$person || $path === '/sign-in' || ($app && isset($query['switch']));
+        $page = in_array($path, ['/invite','/recover'], true) ? 'invite' : ($signIn ? 'sign-in' : 'home');
+        $viewId = $person['id'] ?? '';
+        if ($post && $page === 'home' && $data->get('account_view') !== $viewId) {
+            throw Fault::denied();
+        }
         if ($page === 'home') {
             $actor = $person['actor_id'];
             $organizations = $this->db->run('SELECT o.id, coalesce(n.name, o.id::text) AS name FROM organization o

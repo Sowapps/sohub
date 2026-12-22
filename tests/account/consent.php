@@ -22,8 +22,8 @@ $secondCode = $issuer->authorize($login, $flow, $otherOrg);
 $secondCookie = $secondStart->headers->getCookies()[0];
 $secondFinish = $browser->finish(Request::create($redirect, 'GET', ['code' => $secondCode, 'state' => $flow['state']],
     [$secondCookie->getName() => $secondCookie->getValue()]));
-$secondView = $browser->authenticate(Request::create('/', cookies: [
-    '__Host-sohub' => $secondFinish->headers->getCookies()[0]->getValue()]), 'web');
+$secondRequest = Request::create('/', cookies: ['__Host-sohub' => $secondFinish->headers->getCookies()[0]->getValue()]);
+$secondView = $browser->authenticate($secondRequest, 'web');
 $browser->computer($secondView, 'Other office');
 $resource = 'https://mcp.example.org/mcp';
 $assistant = $f->id('assistant');
@@ -34,9 +34,11 @@ $site = new AccountSite($store, $provider);
 $authorize = ['client_id' => $assistant, 'resource' => $resource, 'scope' => 'mcp', 'redirect_uri' => $callbackUrl] + $form;
 $consentUrl = '/authorize?'.http_build_query($authorize);
 $loginJar = ['__Host-account' => $login];
-$allow = fn ($fields) => $site->handle(Request::create($consentUrl, 'POST', $fields, $loginJar,
+$allow = fn ($fields) => $site->handle(Request::create($consentUrl, 'POST',
+    $fields + ['account_view' => $accounts->person($login)['id']], $loginJar,
     server: ['HTTP_ORIGIN' => $provider->origin]));
 $f->check(str_contains($site->handle(Request::create($consentUrl, cookies:$loginJar))->getContent(), 'page-allow'), 'Consent page');
+$f->check($allow(['action' => 'allow', 'account_view' => $f->id('stale')])->getStatusCode() === 403, 'Stale consent form');
 $f->check(str_contains($allow(['action' => 'refuse'])->headers->get('Location'), 'access_denied'), 'Explicit refusal');
 $deny(fn () => $provider->authorize($login, $authorize, $org, ['installation']));
 $deny(fn () => $provider->authorize($login, $authorize, $f->id('unrelated'), ['devices']));

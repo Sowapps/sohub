@@ -67,8 +67,15 @@ try {
         $f->check($f->sql('SELECT state FROM delivery WHERE message_id = ?', [$answer['id']])->fetchColumn()
             === 'received', 'Browser acknowledged receipt without a read claim');
     }
-    $accounts->logout($login);
-    $f->check(!$browser->authenticate($request, 'web'), 'Logout cuts off app');
+    $f->sql('DELETE FROM sign_in_attempt');
+    $badSwitch = $accounts->signIn('sam@example.org', 'incorrect', 'local', $login);
+    $f->check(!$badSwitch && $browser->authenticate($request, 'web') === $ctx, 'Failed switch leaves login intact');
+    $switched = $accounts->signIn('sam@example.org', strrev($password), 'local', $login);
+    $f->check($accounts->person($switched)['actor_id'] === $sam && !$browser->authenticate($request, 'web'),
+        'Switch disables previous browser session');
+    $accounts->logout($switched);
+    $deny(fn () => $accounts->person($switched));
+    $f->check($browser->authenticate($secondRequest, 'web') === null, 'Switch closes other app views of this login');
     $deny(fn () => $accounts->person($login));
     $deny(fn () => $accounts->recoveryLink('sam@example.org'));
     $previous = $accounts->signIn($email, $password, 'local');

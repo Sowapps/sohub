@@ -31,7 +31,7 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
         <div><p class="asked"><strong><?= $e($app['name']) ?></strong> <?= $t('requestsTools') ?></p>
         <p class="soft"><?= $t('viaMcp') ?></p></div>
         <p class="soft"><?= $t('signedAs') ?> <strong><?= $e($person['name']) ?></strong>.<br>
-        <a href="/sign-in"><?= $t('switchUser') ?></a></p>
+        <a href="/authorize?<?= $e(http_build_query(['switch' => 1] + $query)) ?>"><?= $t('switchUser') ?></a></p>
         <?php elseif ($page === 'people'): ?>
         <div class="people">
             <?php foreach ($people as $item): ?>
@@ -45,9 +45,9 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
         <div><h1><?= $e($person['name']) ?></h1><p class="soft"><?= $e($person['email']) ?></p></div>
         <div class="group">
             <?php if ($page === 'home'): ?>
-            <form method="post"><button class="quiet small" name="action" value="export"><?= $t('exportPersonal') ?></button></form>
+            <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>"><button class="quiet small" name="action" value="export"><?= $t('exportPersonal') ?></button></form>
             <form action="/password"><button class="quiet small"><?= $t('changePassword') ?></button></form>
-            <form method="post"><button class="quiet small" name="action" value="logout"><?= $t('logoutAll') ?></button></form>
+            <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>"><button class="quiet small" name="action" value="logout"><?= $t('logoutAll') ?></button></form>
             <?php if ($person['super_administrator']): ?><a href="/people"><?= $t('accountsTitle') ?></a><?php endif ?>
             <?php else: ?><a href="/home"><?= $t('accountTitle') ?></a><?php endif ?>
         </div>
@@ -59,13 +59,13 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
         <?php if ($page === 'sign-in'): ?>
         <div><h1><?= $t('welcome') ?></h1><p class="soft"><?= $t('signInFor') ?> <strong><?= $e($app['name'] ?? 'Sowapps') ?></strong>.</p></div>
         <?php if ($failed): ?><div class="msg" role="alert"><?= $t('loginFailed') ?></div><?php endif ?>
-        <form method="post">
+        <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>">
             <label class="field"><?= $t('loginEmail') ?><input type="email" name="email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
             <label class="field"><?= $t('password') ?><input type="password" name="password" autocomplete="current-password" required></label>
             <button name="action" value="login"><?= $t('signIn') ?></button>
         </form>
         <?php elseif ($page === 'allow'): ?>
-        <form method="post">
+        <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>">
             <div><h1><?= $e(str_replace('%s', $app['name'], $copy['grantHeading'])) ?></h1>
             <p class="soft"><?= $t('grantHelp') ?></p></div>
             <?php $organization() ?>
@@ -78,13 +78,13 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
             <button name="action" value="allow"><?= $t('allow') ?></button></div>
         </form>
         <?php elseif ($page === 'setup'): ?>
-        <form method="post">
+        <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>">
             <h1><?= $t('open') ?> <?= $e($app['name']) ?></h1>
             <?php $organization() ?>
             <button name="action" value="open"><?= $t('open') ?></button>
         </form>
         <?php elseif ($page === 'invite' || $page === 'password'): ?>
-        <form method="post">
+        <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>">
             <h1><?= $t('newPassword') ?></h1>
             <?php if ($page === 'invite'): ?><input type="hidden" name="code"><?php else: ?>
             <label class="field"><?= $t('password') ?><input type="password" name="old" autocomplete="current-password" required></label>
@@ -108,7 +108,7 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
                 <li><span><?= $e($grant['name']) ?><small><?= $e($grant['organization']) ?> ·
                     <?= $e(strtr($grant['tools'], ['devices.list' => $copy['listDevices'], 'contacts.list' => $copy['listContacts']])) ?>
                     · <?= $e($grant['last_used_at'] ?? $copy['neverUsed']) ?></small></span>
-                <form method="post"><input type="hidden" name="grant" value="<?= $e($grant['id']) ?>">
+                <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>"><input type="hidden" name="grant" value="<?= $e($grant['id']) ?>">
                     <button class="quiet small" name="action" value="withdraw"><?= $t('removeGrant') ?></button>
                 </form></li>
             <?php endforeach ?>
@@ -116,7 +116,7 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
         </div>
         <div class="group"><h2><?= $t('logins') ?></h2><ul class="rows">
         <?php foreach ($sessions as $item): ?>
-            <li><span><?= $e($item['created_at']) ?></span><form method="post">
+            <li><span><?= $e($item['created_at']) ?></span><form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>">
                 <input type="hidden" name="session" value="<?= $e($item['id']) ?>">
                 <button class="quiet small" name="action" value="logout"><?= $t('signOut') ?></button>
             </form></li>
@@ -125,7 +125,7 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
         <?php elseif (isset($link)): ?>
         <label class="field"><?= $t('invitationLink') ?><input readonly value="<?= $e($link) ?>"></label>
         <?php elseif (isset($query['add'])): ?>
-        <form method="post">
+        <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>">
             <div><h1><?= $t('addPerson') ?></h1><p class="soft"><?= $t('inviteHelp') ?></p></div>
             <?php $organization() ?>
             <label class="field"><?= $t('accessName') ?><input name="name" required></label>
@@ -134,7 +134,7 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
         </form>
         <?php else: ?>
         <div><h1><?= $e($person['name']) ?></h1><p class="soft"><?= $e($person['email']) ?></p></div>
-        <form method="post">
+        <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>">
             <div class="group"><h2><?= $t('personApps') ?></h2><div class="checks">
                 <?php foreach ($apps as $item): ?>
                 <label><input type="checkbox" name="apps[]" value="<?= $e($item['id']) ?>" <?= $item['allowed'] ? 'checked' : '' ?>><?= $e($item['name']) ?></label>
