@@ -12,6 +12,7 @@ enum Operation: string
     case History = 'messages.list.v1';
     case Message = 'messages.get.v1';
 
+    case RemoveDevice = 'devices.remove.v1';
     case Enroll = 'services.enroll.v1';
 
     case Register = 'sessions.register.v1';
@@ -54,7 +55,7 @@ enum Operation: string
 
     public function managed(): bool
     {
-        return in_array($this, [self::Enroll, self::Register, self::End], true);
+        return in_array($this, [self::RemoveDevice, self::Enroll, self::Register, self::End], true);
     }
 
     public function humanOnly(): bool

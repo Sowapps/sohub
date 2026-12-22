@@ -89,7 +89,7 @@ final readonly class CurrentAccess implements Access
         return new Context(
             $contextId, $row['organization_id'], $row['actor_id'], $row['represented_id'],
             $row['client_id'], $row['session_id'], $row['delegation_id'], $row['source_id'],
-            $row['channel'], $operations,
+            $row['channel'], $operations, $admin,
         );
     }
 

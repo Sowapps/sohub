@@ -18,5 +18,6 @@ final readonly class Context
         public ?string $source,
         public string $channel,
         public array $operations,
+        public bool $administrator = false,
     ) {}
 }

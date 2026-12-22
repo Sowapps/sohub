@@ -1,0 +1,62 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+const { chromium } = require(process.env.PW);
+const assert = require('node:assert/strict');
+const base = process.argv[2];
+assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
+(async () => {
+    const browser = await chromium.launch();
+    try {
+        const context = await browser.newContext({
+            locale: 'fr-FR', viewport: {width: 320, height: 760}, isMobile: true, hasTouch: true,
+            extraHTTPHeaders: {'X-Fixture-Key': process.env.SOHUB_FIXTURE_KEY, Authorization: 'Bearer test-web-phone'}
+        });
+        const page = await context.newPage();
+        page.setDefaultTimeout(5000);
+        const errors = [];
+        page.on('pageerror', e => { errors.push(e.message); console.error(e.message); });
+        let writes = 0;
+        await page.route('**/*', route => {
+            if (!route.request().url().startsWith(base + '/')) return route.abort();
+            if (route.request().method() === 'POST') writes++;
+            return route.continue();
+        });
+        await page.goto(base + '/app/');
+        await page.getByText('Administration', {exact: true}).click();
+        const item = name => page.locator('.row').filter({hasText: name});
+        const click = (region, name) => region.getByRole('button', {name, exact: true}).click();
+        const confirm = () => click(page.locator('dialog'), 'Confirmer');
+        const fit = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth
+            && [...document.querySelectorAll('dialog[open], #access')].every(e => e.scrollWidth <= e.clientWidth)), true);
+        await click(item('Shared'), 'Retirer');
+        await fit();
+        await click(page, 'Annuler');
+        assert.equal(writes, 0);
+        await click(item('Shared'), 'Enrôler un hôte');
+        await page.getByLabel('Nom', {exact: true}).fill('Test client');
+        const expiry = new Date(Date.now() + 1800000).toISOString().slice(0, 16);
+        await page.locator('[type=datetime-local]').fill(expiry);
+        await confirm();
+        await page.locator('textarea').waitFor();
+        assert.equal(/^sh_[0-9a-f]{64}$/.test(await page.locator('textarea').inputValue()), true);
+        await fit();
+        await click(page, 'Fermer');
+        await page.locator('textarea').waitFor({state: 'detached'});
+        await click(item('Shared'), 'Retirer');
+        await confirm();
+        await page.getByText('Modification enregistrée.').waitFor();
+        await item('Mobile').waitFor();
+        assert.equal(await item('Shared').count(), 0);
+        const idle = await page.context().newPage();
+        await idle.goto(base + '/app/access');
+        await idle.getByText('Mobile', {exact: true}).waitFor();
+        await click(item('Mobile'), 'Retirer');
+        await confirm();
+        await page.getByText('Accès indisponible').waitFor();
+        await idle.getByText('Accès indisponible').waitFor({timeout: 7500});
+        assert.equal((await page.reload()).status(), 403);
+        assert.deepEqual(errors, []);
+        console.log('Mobile access checks passed.');
+    } finally {
+        await browser.close();
+    }
+})().catch(error => { console.error(error); process.exitCode = 1; });

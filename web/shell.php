@@ -14,7 +14,10 @@ $label = static fn (string $key) => $escape($copy[$key]);
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>SoHub</title>
     <link rel="stylesheet" href="/app/app.css">
-    <script defer src="/app/app.js"></script>
+    <?php if ($management): ?>
+    <link rel="stylesheet" href="/app/manage.css">
+    <?php endif ?>
+    <script defer src="/app/<?= $managing ? 'manage' : 'app' ?>.js"></script>
 </head>
 <body data-scope="<?= $escape($context) ?>" data-copy="<?= $escape(json_encode($copy, JSON_THROW_ON_ERROR)) ?>"
       data-operations="<?= $escape(json_encode($operations, JSON_THROW_ON_ERROR)) ?>">
@@ -25,6 +28,19 @@ $label = static fn (string $key) => $escape($copy[$key]);
             <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
         </span>
     </header>
+    <?php if ($managing): ?>
+    <main id="access" data-admin="<?= (int) $viewer->administrator ?>">
+        <h1><?= $label('administration') ?></h1>
+        <p class="meta"><?= $label('organization') ?> · <?= $escape($viewer->organization) ?></p>
+        <p id="feedback" role="status"></p>
+        <div id="sections"></div>
+        <dialog aria-labelledby="actionTitle"><form method="dialog"></form></dialog>
+    </main>
+    <nav class="tabs" aria-label="<?= $label('navigation') ?>">
+        <a href="/app/"><?= $label('backToApp') ?></a>
+        <a aria-current="page" href="/app/access"><?= $label('administration') ?></a>
+    </nav>
+    <?php else: ?>
     <main>
         <div id="network" role="status" hidden></div>
         <section id="directory">
@@ -89,7 +105,12 @@ $label = static fn (string $key) => $escape($copy[$key]);
                 <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></svg>
                 <?= $label('devices') ?></button>
         <?php endif ?>
+        <?php if ($management): ?>
+            <a href="/app/access"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>
+                <?= $label('administration') ?></a>
+        <?php endif ?>
     </nav>
+    <?php endif ?>
 </div>
 </body>
 </html>

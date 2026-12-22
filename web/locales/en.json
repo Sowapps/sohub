@@ -40,5 +40,20 @@
     "waiting": "Pending delivery",
     "throttled": "Request limit reached. Try again shortly.",
     "inReplyTo": "In reply to",
-    "readOnly": "Read only"
+    "readOnly": "Read only",
+    "administration": "Administration",
+    "backToApp": "Back to SoHub",
+    "remove": "Remove",
+    "cutoff": "All sessions on this device will be disconnected. Its credentials will stop working.",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "close": "Close",
+    "saved": "Change saved.",
+    "stale": "The change was refused. Check the current permissions and revision.",
+    "lost": "Result uncertain. Check the current state before trying again.",
+    "enroll": "Enroll host",
+    "hostAccess": "The host can register its sessions and collect their messages.",
+    "accessName": "Name",
+    "validUntil": "Expires on (local time)",
+    "saveSecret": "Save this key now. It will be shown only once."
 }

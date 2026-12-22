@@ -28,9 +28,14 @@ final readonly class Registry
         $this->transaction->transaction(fn () => $this->access->admit($contextId));
     }
 
+    public function view(string $contextId): Context
+    {
+        return $this->transaction->transaction(fn () => $this->access->current($contextId));
+    }
+
     public function visible(string $contextId): array
     {
-        return $this->transaction->transaction(fn () => $this->access->current($contextId)->operations);
+        return $this->view($contextId)->operations;
     }
 
     public function call(string $contextId, Operation $operation, stdClass $input): Outcome
@@ -57,7 +62,10 @@ final readonly class Registry
                 Contract::output($operation, $result->payload());
                 // Do not return or commit a result if the context expired during the call.
                 $this->audit->record($caller, $operation, $result);
-                $this->access->current($contextId);
+                // A successful self-removal deliberately invalidates its own web context.
+                if ($operation !== Operation::RemoveDevice || !$result->result['disconnected']) {
+                    $this->access->current($contextId);
+                }
                 return $result;
             });
         } catch (Fault $fault) {

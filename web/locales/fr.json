@@ -40,5 +40,20 @@
     "waiting": "En attente de remise",
     "throttled": "Limite de requêtes atteinte. Réessaie dans un instant.",
     "inReplyTo": "En réponse à",
-    "readOnly": "Lecture seule"
+    "readOnly": "Lecture seule",
+    "administration": "Administration",
+    "backToApp": "Retour à SoHub",
+    "remove": "Retirer",
+    "cutoff": "Toutes les sessions de cet appareil seront déconnectées. Ses accès cesseront de fonctionner.",
+    "cancel": "Annuler",
+    "confirm": "Confirmer",
+    "close": "Fermer",
+    "saved": "Modification enregistrée.",
+    "stale": "La modification a été refusée. Vérifie les droits et la version en cours.",
+    "lost": "Résultat incertain. Vérifie l’état actuel avant de réessayer.",
+    "enroll": "Enrôler un hôte",
+    "hostAccess": "L’hôte pourra enregistrer ses sessions et récupérer leurs messages.",
+    "accessName": "Nom",
+    "validUntil": "Expiration (heure locale)",
+    "saveSecret": "Conserve cette clé maintenant. Elle ne sera affichée qu’une fois."
 }

@@ -16,7 +16,7 @@ final readonly class McpSessions implements LegacySessions
         return $this->db->insert(<<<'SQL'
             INSERT INTO mcp_session (id, context_id, expires_at)
             SELECT :id, id, expires_at FROM access_context
-            WHERE id = :context AND revoked_at IS NULL AND expires_at > clock_timestamp()
+            WHERE id = :context AND revoked_at IS NULL AND expires_at > clock_timestamp() FOR SHARE
             SQL, ['context' => $contextId]);
     }
 

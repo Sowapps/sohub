@@ -42,17 +42,24 @@ final readonly class Web
             return new Response('', 401, $headers);
         }
         try {
-            $visible = array_values(array_filter($this->registry->visible($context), static fn ($op) => !$op->hostOnly()));
+            $viewer = $this->registry->view($context);
+            $visible = array_values(array_filter($viewer->operations, static fn ($op) => !$op->hostOnly()));
         } catch (Fault $error) {
             return new Response('', $error->status, $headers);
         }
-        foreach (['app.css' => 'text/css', 'app.js' => 'text/javascript'] as $name => $type) {
+        foreach (['app.css' => 'text/css', 'app.js' => 'text/javascript',
+            'manage.css' => 'text/css', 'manage.js' => 'text/javascript'] as $name => $type) {
             if ($request->getPathInfo() === '/app/'.$name) {
                 return new Response(file_get_contents(self::ROOT.$name), 200, $headers + ['Content-Type' => $type]);
             }
         }
-        if ($request->getPathInfo() !== '/app/') {
+        $management = (bool) array_filter($visible, static fn ($op) => $op->humanOnly());
+        $managing = $management && $request->getPathInfo() === '/app/access';
+        if (!$managing && $request->getPathInfo() !== '/app/') {
             return new Response('', 404, $headers);
+        }
+        if ($managing && $request->headers->has('X-SoHub-View')) {
+            return new Response('', $request->headers->get('X-SoHub-View') === $context ? 204 : 403, $headers);
         }
         $language = $request->getPreferredLanguage(['en', 'fr']);
         $copy = json_decode(file_get_contents(self::ROOT.'locales/'.$language.'.json'), true, flags: JSON_THROW_ON_ERROR);

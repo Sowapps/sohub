@@ -41,6 +41,7 @@ final readonly class ManagedAccess implements Management
             return new Outcome(json_decode($old['result'], true, flags: JSON_THROW_ON_ERROR), $request);
         }
         $result = match ($operation) {
+            Operation::RemoveDevice => $this->removeDevice($caller, $input),
             Operation::Register => (new SessionAccess($this->db))->register($caller, $input->input),
             Operation::End => (new SessionAccess($this->db))->end($caller, $input->input),
             Operation::Enroll => $this->enroll($caller, $input->input),
@@ -50,6 +51,30 @@ final readonly class ManagedAccess implements Management
         $this->db->run('INSERT INTO management_receipt VALUES (?, ?, ?, ?, ?)',
             [$caller->id, $request, $operation->value, $intent, json_encode($receipt, JSON_THROW_ON_ERROR)]);
         return new Outcome($result, $request);
+    }
+
+    private function removeDevice(Context $caller, stdClass $write): array
+    {
+        $device = $this->db->run(<<<'SQL'
+            SELECT d.id, d.revision, d.owner_id,
+                EXISTS (SELECT 1 FROM contact_point p WHERE p.id = ? AND p.device_id = d.id) AS current_device
+            FROM device d JOIN allowed_device g ON g.device_id = d.id
+            WHERE g.context_id = ? AND d.organization_id = ? AND d.id = ? AND d.revoked_at IS NULL
+                AND (d.owner_id = ? OR d.owner_id IS NULL) FOR UPDATE OF d FOR SHARE OF g
+            SQL, [$caller->source, $caller->id, $caller->organization, $write->input->device_id, $caller->actor])
+            ->fetch(PDO::FETCH_ASSOC);
+        if (!$device) {
+            throw Fault::hidden();
+        }
+        if ($device['owner_id'] === null && !$this->db->run('SELECT 1 FROM organization_administrator
+            WHERE organization_id = ? AND actor_id = ? FOR SHARE', [$caller->organization, $caller->actor])->fetchColumn()) {
+            throw Fault::denied();
+        }
+        if ($device['revision'] !== $write->expected_revision) {
+            throw new Fault('stale_revision', 409, 'Review the current device before removing it.');
+        }
+        $this->db->run('UPDATE device SET revoked_at = clock_timestamp() WHERE id = ?', [$device['id']]);
+        return ['id' => $device['id'], 'disconnected' => $device['current_device']];
     }
 
     private function enroll(Context $caller, stdClass $data): array

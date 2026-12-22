@@ -11,3 +11,7 @@ An authorized person in the web client may enroll an organization host on a visi
 Only the host can register a locally selected pane. The host generates a fresh instance UUID for each binding and never sends screen text, socket paths or selection commands. `sessions.register.v1` accepts this UUID, a name and a deadline within the host lifetime. It returns a contact ID, the new context ID and a one-time MCP credential restricted to correlated replies. Only the interactive context that enrolled the host gets the new target. The host cannot select another user or device. A reply still requires dispatch evidence. No input writer is implied.
 
 Use `sessions.end.v1` with that exact contact and instance pair. End the binding on loss of the local observation. Never follow a replacement by name. An interrupted host must leave the session to expire if termination cannot be confirmed. Registration retries reuse the original request and never recover the secret.
+
+## Device withdrawal
+
+`devices.remove.v1` requires a device ID and the top-level expected revision from the directory. Only an authorized person may remove their own device or a visible shared device they administer. The same transaction ends contacts, active contexts, host assignments and MCP sessions. The result states whether the calling context itself was disconnected. An already revoked credential cannot authenticate to retrieve a receipt. Independent devices retain their access.

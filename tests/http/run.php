@@ -30,8 +30,16 @@ try {
         }
         usleep(20000);
     }
-    $client = proc_open(['node', __DIR__.'/client.ts', 'http://'.$address], [1 => STDOUT, 2 => STDERR], $clientPipes,
-        __DIR__, ['PATH' => getenv('PATH'), 'SOHUB_FIXTURE_KEY' => $key]);
+    $clientEnv = ['PATH' => getenv('PATH'), 'SOHUB_FIXTURE_KEY' => $key];
+    $script = __DIR__.'/client.ts';
+    if ($accessBrowser ?? false) {
+        $script = __DIR__.'/../access/browser.cjs';
+        foreach (['PW', 'HOME', 'PLAYWRIGHT_BROWSERS_PATH'] as $name) {
+            $clientEnv[$name] = getenv($name);
+        }
+    }
+    $client = proc_open(['node', $script, 'http://'.$address], [1 => STDOUT, 2 => STDERR], $clientPipes,
+        __DIR__, $clientEnv);
     $f->check(proc_close($client) === 0, 'Independent HTTP checks failed.');
 } finally {
     proc_terminate($server);

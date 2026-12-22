@@ -1,0 +1,203 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+
+const t = JSON.parse(document.body.dataset.copy);
+const rights = JSON.parse(document.body.dataset.operations);
+const scope = document.body.dataset.scope;
+const sections = document.querySelector('#sections');
+const feedback = document.querySelector('#feedback');
+const dialog = document.querySelector('dialog');
+const form = dialog.querySelector('form');
+const admin = document.querySelector('#access').dataset.admin === '1';
+const can = name => rights.includes(name);
+let stopped = false;
+let busy = false;
+let generation = 0;
+
+function node(tag, text = '', className = '') {
+    const value = document.createElement(tag);
+    value.textContent = text;
+    value.className = className;
+    return value;
+}
+
+function button(label, click) {
+    const control = node('button', label);
+    control.type = 'button';
+    control.addEventListener('click', click);
+    return control;
+}
+
+function disconnect() {
+    stopped = true;
+    form.replaceChildren();
+    document.body.replaceChildren(node('p', t.denied));
+}
+
+async function request(name, write, cursor) {
+    const url = new URL('/app/v1/' + name + '.v1', location.origin);
+    if (cursor) url.searchParams.set('cursor', cursor);
+    const response = await fetch(url, {
+        signal: AbortSignal.timeout(5000),
+        method: write ? 'POST' : 'GET', cache: 'no-store', redirect: 'error',
+        headers: {'X-SoHub-View': scope, 'Content-Type': 'application/json'},
+        body: write ? JSON.stringify(write) : undefined
+    });
+    if (response.status === 401 || response.status === 403) disconnect();
+    if (!response.ok || stopped) throw new Error(response.status >= 500 ? 'lost' : 'stale');
+    const data = await response.json();
+    if (!data.result || (write && data.request_id !== write.request_id)) throw new Error('lost');
+    return data.result;
+}
+
+function field(title, control) {
+    const label = node('label', title);
+    label.append(control);
+    return label;
+}
+
+function credentials() {
+    const name = node('input');
+    name.required = true;
+    name.maxLength = 100;
+    name.autocomplete = 'off';
+    const until = node('input');
+    until.type = 'datetime-local';
+    until.required = true;
+    until.min = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    return {
+        fields: [field(t.accessName, name), field(t.validUntil, until)],
+        data: () => ({name: name.value.trim(), valid_until: new Date(until.value).toISOString().replace('.000Z', 'Z')})
+    };
+}
+
+function panel(title, children, accept) {
+    const heading = node('h2', title);
+    heading.id = 'actionTitle';
+    const controls = node('div', '', 'actions');
+    controls.append(button(accept ? t.cancel : t.close, () => dialog.close()));
+    if (accept) {
+        const submit = node('button', t.confirm, 'primary');
+        submit.type = 'submit';
+        controls.append(submit);
+    }
+    form.replaceChildren(heading, ...children, controls);
+    form.onsubmit = event => {
+        event.preventDefault();
+        if (accept && !busy) accept();
+    };
+    dialog.showModal();
+}
+
+function action(title, description, operation, input, revision, fields = []) {
+    panel(title, [node('p', description), ...fields], async () => {
+        const write = {
+            request_id: crypto.randomUUID(), expires_at: new Date(Date.now() + 120000).toISOString().replace(/\.\d+Z$/, 'Z'),
+            input: input(), expected_revision: revision
+        };
+        busy = true;
+        sections.inert = true;
+        dialog.close();
+        feedback.textContent = t.pending;
+        try {
+            const result = await request(operation, write);
+            if (result.disconnected) return disconnect();
+            feedback.textContent = t.saved;
+            if (result.credential && !document.hidden && !stopped) {
+                const secret = node('textarea');
+                secret.readOnly = true;
+                secret.value = result.credential;
+                panel(t.saveSecret, [field(title, secret)]);
+                secret.select();
+            }
+        } catch (error) {
+            feedback.textContent = error.message === 'stale' ? t.stale : t.lost;
+        } finally {
+            busy = false;
+            sections.inert = false;
+            if (!stopped) load();
+        }
+    });
+}
+
+function row(title, detail, actions) {
+    const item = node('div', '', 'row');
+    const label = node('div', '', 'label');
+    label.append(node('strong', title), node('p', detail, 'meta'));
+    const controls = node('div', '', 'actions');
+    controls.append(...actions);
+    item.append(label, controls);
+    return item;
+}
+
+function device(item) {
+    const shared = item.owner_kind === 'organization';
+    const description = item.name + ' · ' + item.id;
+    const actions = [];
+    if (shared && can('services.enroll')) {
+        actions.push(button(t.enroll, () => {
+            const entry = credentials();
+            action(t.enroll, description + '. ' + t.hostAccess, 'services.enroll',
+                () => ({device_id: item.id, ...entry.data()}), undefined, entry.fields);
+        }));
+    }
+    if (can('devices.remove') && (!shared || admin)) {
+        actions.push(button(t.remove, () => action(t.remove, description + '. ' + t.cutoff,
+            'devices.remove', () => ({device_id: item.id}), item.revision)));
+    }
+    return row(item.name, t[item.owner_kind] + ' · ' + item.id, actions);
+}
+
+function list(title, operation, render) {
+    const container = node('section');
+    container.append(node('h2', title));
+    sections.append(container);
+    const version = generation;
+    async function page(cursor) {
+        const more = button(t.more, () => { more.remove(); page(next); });
+        let next;
+        try {
+            const data = await request(operation, null, cursor);
+            if (version !== generation || stopped) return;
+            container.append(...data.items.map(render));
+            if (!data.items.length && !cursor) container.append(node('p', t.blank, 'meta'));
+            next = data.next_cursor;
+            if (next) container.append(more);
+        } catch {
+            container.append(node('p', t.unavailable));
+        }
+    }
+    page();
+    return container;
+}
+
+function load() {
+    ++generation;
+    sections.replaceChildren();
+    if (can('devices.list')) list(t.devices, 'devices.list', device);
+}
+
+dialog.addEventListener('close', () => {
+    if (!dialog.open) {
+        form.replaceChildren();
+        form.onsubmit = null;
+    }
+});
+// An idle administration page must also notice a withdrawn device.
+window.setInterval(async () => {
+    if (busy || stopped || document.hidden || !navigator.onLine) return;
+    try {
+        const response = await fetch('/app/access', {headers: {'X-SoHub-View': scope},
+            cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(4500)});
+        if ([401, 403, 404].includes(response.status)) disconnect();
+    } catch {
+        // A network failure cannot acknowledge a change or re-enable a revoked view.
+    }
+}, 5000);
+window.addEventListener('pagehide', disconnect);
+window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden && dialog.open) dialog.close();
+    if (!document.hidden && !busy && !stopped) load();
+});
+load();

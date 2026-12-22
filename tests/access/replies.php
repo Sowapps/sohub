@@ -20,7 +20,7 @@ $tool = function (string $secret, Operation $op, array $arguments, int $status =
     ], content: json_encode(['jsonrpc' => '2.0', 'id' => 42, 'method' => 'tools/call',
         'params' => ['_meta' => $meta, 'name' => $op->tool(), 'arguments' => (object) $arguments]], JSON_THROW_ON_ERROR)));
     $f->check($response->getStatusCode() === $status, 'MCP status '.$response->getStatusCode());
-    return json_decode($response->getContent(), true, flags: JSON_THROW_ON_ERROR)['result'] ?? [];
+    return json_decode($response->getContent() ?: '{}', true, flags: JSON_THROW_ON_ERROR)['result'] ?? [];
 };
 $active = $call(Operation::Register, ['instance' => $f->id('live.run')] + $registration, bearer: $key);
 $text = fn (string $value) => ['type' => 'text', 'version' => 1, 'text' => $value];
