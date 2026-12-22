@@ -19,3 +19,9 @@ Append `--http` to run a separate TypeScript client with Node 24 against a short
 The HTTP adapter requires an identity provider. The provider in tests is for isolated fixtures only. Keep the project root, test files, local configuration and dependency directory outside any document root.
 
 Code files carry the header `@author Florent HAZARD <f.hazard@sowapps.com>`. Keep commit messages free of attribution trailers. The optional supervisor launcher reads its conversation binding from the untracked `local/supervisor/thread` file.
+
+## Docker tests
+
+Run `scripts/dev/test-docker.sh --check` to validate the test composition without a Docker daemon. Run `scripts/dev/test-docker.sh` on a Docker host with the web5 PHP 8.5 base image and local PHP CLI. Set `SOHUB_PHP_IMAGE` to use an equivalent web5 image from another registry.
+
+The launcher creates an isolated project, starts PostgreSQL on an internal network, runs the PHP suite and removes the project. It publishes no ports and mounts no host directories. The application stage excludes the fixtures. This is a development test composition. It does not configure a public installation.
