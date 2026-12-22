@@ -4,7 +4,9 @@
 
 [Device removal](index.html?p=24) · [Membership](index.html?p=25) · [Personal access](index.html?p=26) · [Host enrollment](index.html?p=27)
 
-The current web slice groups the device actions and administration controls under Administration. It uses identifiers for people and the active organization until account display names are available. The broader navigation and invitation pages remain design targets.
+[Sign in](account.html#sign-in) · [Assistant consent](account.html#allow) · [My account](account.html#home) · [Manage accounts](account.html#people)
+
+The web client groups device actions and membership controls under Administration. The membership list still shows identifiers. The separate account module shows names, invites people and manages app access. The original account preview toolbar is outside the product. The phone journey uses [association](index.html?p=28) and [installation](index.html?p=29).
 
 ## Decision record
 
@@ -38,7 +40,7 @@ No physical-device result is claimed. A wrapper cannot resolve a missing guarant
 
 ## Access checks for the first release
 
-This is a review matrix. The account specification and the open decisions on delegated credentials must be resolved before implementing the corresponding rows. Apply the same effective access check to discovery, direct calls, delayed work and release of results. An installation administrator has no implicit content role.
+This is a review matrix. The [account module](../protocol/identity.md) covers the registered application flow and the first two delegated tools. Each organization requires separate consent. Apply the same effective access check to discovery, direct calls, delayed work and release of results. An installation administrator has no implicit content role.
 
 | Resource and operation | Minimum context to verify | Refusal or interruption case |
 | --- | --- | --- |

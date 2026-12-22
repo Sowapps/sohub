@@ -40,3 +40,7 @@ Keep open ideas such as activity labels and message detail filters separate from
 Before each plan, check the target release and every unassigned item. At each release boundary, reconcile unfinished criteria and propose a release for each eligible need. If an item remains unassigned, retain its reason, next review and assignment criterion. When assigned, move it into the target release with a link to its acceptance criterion and preserve the decision history. At closure record evidence or the next destination. Only an explicit operator decision can retire a retained need.
 
 **22 December 2026 · operator decision.** An assistant allowed to use tools for one organization needs separate consent for another. Bind each authorization and its tokens to the selected organization. Exercise independent withdrawal. This decision covers that boundary only.
+
+## V1 follow-up after the integration run
+
+Retain the five open outcomes in the [implementation register](v1.md). Also carry forward acceptance on a physical phone, provider delivery with the app closed, real remote assistant compatibility, identity metadata and registration coverage, key protection review and the container run. These are dependencies or unverified parts of existing outcomes. Keep the installed web client and desktop browser in scope. A native wrapper remains a later release item until its assignment criterion is met.
