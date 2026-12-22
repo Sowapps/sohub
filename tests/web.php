@@ -39,3 +39,9 @@ $f->check(str_contains($readOnly, 'id="conversation"') && str_contains($readOnly
     && !str_contains($readOnly, '<form>'), 'History remains available without a composer');
 $f->check($browser('v1/messages.send.v1', body: $webWrite)->getStatusCode() === 403, 'Revoked send cannot be replayed');
 $f->sql("INSERT INTO allowed_operation VALUES (?, 'messages.send', 1)", [$f->id('phone')]);
+
+$html = $home->getContent();
+$f->check(strpos($html, '<nav class="tabs"') > strpos($html, '</main>'), 'Navigation follows the mobile screen');
+$f->check(str_contains($html, 'id="sync" title="Refresh" aria-label="Refresh"'), 'Accessible refresh icon');
+$f->check(str_contains($html, 'class="compose"') && str_contains($html, 'aria-label="Message"'),
+    'Compact composer retains an accessible name');

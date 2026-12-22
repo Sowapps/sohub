@@ -20,6 +20,10 @@ On a host with tmux, run `php tests/tmux.php` to check the read-only local adapt
 
 For the web adapter, mount the authenticated shell at `/app/`. The page uses the same operation registry and keeps drafts in memory for the open page. French and English translations are data in `web/locales/`.
 
+Use the existing SoHub mockups as the reference for each screen. Compare the rendered result with the matching mockup before delivery. Ask the operator before changing the layout or interaction model. Use Sowapps orange and white for branding and the mockup's darker orange for contrast.
+
+The development app checks the visible conversation or first directory page every five seconds while online. These refreshes only read data. The real-time service is not connected yet.
+
 The HTTP adapter requires an identity provider. The provider in tests is for isolated fixtures only. Keep the project root, test files, local configuration and dependency directory outside any document root.
 
 Code files carry the header `@author Florent HAZARD <f.hazard@sowapps.com>`. Keep commit messages free of attribution trailers. The optional supervisor launcher reads its conversation binding from the untracked `local/supervisor/thread` file.

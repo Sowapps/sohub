@@ -13,6 +13,10 @@ let next = null;
 let directoryUpdate;
 let blocked = false;
 let typing;
+let retryAt = 0;
+let loadingDirectory = false;
+let directoryExpanded = false;
+let directorySnapshot;
 
 function element(tag, text, className = '') {
     const node = document.createElement(tag);
@@ -25,6 +29,8 @@ function endAccess() {
     blocked = true;
     ++generation;
     chats.clear();
+    directorySnapshot = null;
+    next = null;
     active = null;
     document.body.replaceChildren(element('p', t.denied, 'end'));
 }
@@ -40,6 +46,10 @@ async function request(path, write) {
     if ([401, 403].includes(response.status)) {
         endAccess();
         throw new Error('denied');
+    }
+    if (response.status === 429 || response.status === 503) {
+        const wait = Number(response.headers.get('Retry-After')) || 30;
+        retryAt = Math.max(retryAt, Date.now() + wait * 1000);
     }
     const payload = await response.json();
     if (!response.ok || !payload.result) throw new Error(payload.error?.code || 'unavailable');
@@ -126,12 +136,13 @@ function select(point) {
     if (!active.sending && !active.checking) syncHistory();
 }
 
-async function syncHistory(older = false) {
+async function syncHistory(older = false, background = false) {
     const chat = active;
     if (!chat || !rights.includes('messages.list') || chat.syncing || !navigator.onLine) return;
     chat.syncing = true;
     const generation = chat.change || 0;
-    chat.syncNotice = t.loading;
+    if (!background) chat.syncNotice = t.loading;
+    let changed = false;
     controls();
     try {
         const query = new URLSearchParams({ contact_point_id: chat.point.id });
@@ -141,16 +152,36 @@ async function syncHistory(older = false) {
         const rows = result.items.filter(item => item.contact_point_id === chat.point.id).reverse().map(item => ({
             id: item.id, replyTo: item.in_reply_to, text: item.content?.text, state: item.deliveries[0].state, direction: item.direction,
         }));
-        chat.history = older ? [...rows, ...chat.history] : rows;
-        if (!older) chat.updated = Date.now();
-        chat.cursor = result.next_cursor;
+        let history = rows;
+        let cursor = result.next_cursor;
+        if (older) {
+            const known = new Set(chat.history.map(item => item.id));
+            history = [...rows.filter(item => !known.has(item.id)), ...chat.history];
+            chat.expanded = true;
+        } else {
+            chat.updated = Date.now();
+            // Keep earlier pages only when they overlap the new, authorized page.
+            const start = chat.history.findIndex(item => item.id === rows[0]?.id);
+            if (chat.expanded && cursor && start > 0) {
+                history = [...chat.history.slice(0, start), ...rows];
+                cursor = chat.cursor;
+            } else {
+                chat.expanded = false;
+            }
+        }
+        changed = JSON.stringify(chat.history) !== JSON.stringify(history);
+        chat.history = history;
+        chat.cursor = cursor;
         chat.syncNotice = '';
     } catch {
         chat.syncNotice = t.unavailable;
     } finally {
         if (chat.syncNotice === t.loading) chat.syncNotice = '';
         chat.syncing = false;
-        if (active === chat) renderChat();
+        if (active === chat) {
+            if (changed) renderChat();
+            else controls();
+        }
     }
 }
 
@@ -168,42 +199,74 @@ function row(item) {
     const device = view === 'devices';
     const enabled = !device && (canWrite(item) || rights.includes('messages.list'));
     const line = element(enabled ? 'button' : 'div', '', 'row');
-    const icon = element('span', device ? '' : item.name.slice(0, 1).toUpperCase(), 'avatar');
-    icon.setAttribute('aria-hidden', 'true');
-    if (device) icon.classList.add('device');
+    if (!device) {
+        const dot = element('span', '', 'dot');
+        dot.setAttribute('aria-hidden', 'true');
+        dot.dataset.state = item.availability;
+        line.append(dot);
+    }
     const body = element('span', '', 'detail');
     body.append(element('strong', item.name));
-    body.append(element('small', device ? t[item.owner_kind] : (canWrite(item) ? t.text : enabled ? t.readOnly : t.unsupported)));
-    if (!device) body.append(displayId(item.id));
-    line.append(icon, body);
-    if (enabled) {
-        line.append(element('span', '›', 'arrow'));
-        line.addEventListener('click', () => select(item));
+    line.append(body);
+    if (!device) {
+        body.append(element('small', canWrite(item) ? t.text : enabled ? t.readOnly : t.unsupported));
+        line.append(displayId(item.id));
     }
+    if (enabled) line.addEventListener('click', () => select(item));
     return line;
 }
 
-async function load(append = false) {
+async function load(append = false, background = false) {
     if (blocked || !view || !navigator.onLine) return;
     const revision = ++generation;
     const params = new URLSearchParams({ query: $('#search').value, limit: '25' });
     if (append && next) params.set('cursor', next);
-    $('#more').hidden = true;
-    $('#feedback').textContent = t.loading;
+    loadingDirectory = true;
+    if (!background) {
+        $('#more').hidden = true;
+        $('#feedback').textContent = t.loading;
+    }
     try {
         const page = await request(view + '.list.v1?' + params);
         if (revision !== generation) return;
         if (!append) {
             directoryUpdate = Date.now();
+            const snapshot = JSON.stringify([view, page.items]);
+            if (background && snapshot === directorySnapshot) {
+                next = page.next_cursor;
+                $('#more').hidden = !next;
+                $('#feedback').textContent = page.items.length ? '' : t.blank;
+                return;
+            }
+            directorySnapshot = snapshot;
+            directoryExpanded = false;
             $('#rows').replaceChildren();
+        } else {
+            directoryExpanded = true;
         }
-        for (const item of page.items) $('#rows').append(row(item));
+        for (const item of page.items) {
+            let group = $('#rows');
+            if (view === 'devices') {
+                const kind = item.owner_kind;
+                group = document.getElementById('devices-' + kind);
+                if (!group) {
+                    group = element('section', '');
+                    group.id = 'devices-' + kind;
+                    group.append(element('h2', t[kind]));
+                    if (kind === 'person') $('#rows').prepend(group);
+                    else $('#rows').append(group);
+                }
+            }
+            group.append(row(item));
+        }
         next = page.next_cursor;
         $('#more').hidden = !next;
         $('#feedback').textContent = $('#rows').childElementCount ? '' : t.blank;
     } catch {
         if (revision !== generation) return;
         $('#feedback').textContent = t.unavailable;
+    } finally {
+        if (revision === generation) loadingDirectory = false;
     }
 }
 
@@ -219,9 +282,10 @@ function directory(name) {
         if (button.dataset.view === view) button.setAttribute('aria-current', 'page');
         else button.removeAttribute('aria-current');
     }
-    $('#title').textContent = t[view];
+    $('#title').textContent = view === 'contacts' ? t.messages : t.devices;
     if (change) {
         directoryUpdate = null;
+        directorySnapshot = null;
         $('#search').value = '';
         $('#rows').replaceChildren();
     }
@@ -303,6 +367,8 @@ $('#refresh').addEventListener('click', () => load());
 $('#more').addEventListener('click', () => load(true));
 $('#search').addEventListener('input', () => {
     clearTimeout(typing);
+    directorySnapshot = null;
+    loadingDirectory = false;
     ++generation;
     $('#rows').replaceChildren();
     $('#more').hidden = true;
@@ -324,7 +390,21 @@ window.setInterval(() => {
     if (!navigator.onLine && !document.hidden) network();
 }, 10000);
 window.addEventListener('offline', network);
-window.addEventListener('online', network);
+// Read-only fallback until the installation supplies real-time change signals.
+function refreshVisible() {
+    if (blocked || document.hidden || !navigator.onLine || Date.now() < retryAt) return;
+    if (active) {
+        if (!active.sending && !active.checking) syncHistory(false, true);
+    } else if (!loadingDirectory && !directoryExpanded && document.activeElement !== $('#search')) {
+        load(false, true);
+    }
+}
+window.setInterval(refreshVisible, 5000);
+document.addEventListener('visibilitychange', refreshVisible);
+window.addEventListener('online', () => {
+    network();
+    refreshVisible();
+});
 window.addEventListener('pageshow', event => {
     if (event.persisted) location.reload();
 });

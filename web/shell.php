@@ -20,21 +20,10 @@ $label = static fn (string $key) => $escape($copy[$key]);
       data-operations="<?= $escape(json_encode($operations, JSON_THROW_ON_ERROR)) ?>">
 <div class="shell">
     <header>
-        <a class="brand" href="/app/" aria-label="SoHub">
-            <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-                <path d="M22 6H10a5 5 0 0 0 0 10h12a5 5 0 0 1 0 10H10" fill="none" stroke="currentColor" stroke-width="4"/>
-                <circle cx="23" cy="6" r="4"/><circle cx="9" cy="26" r="4"/>
-            </svg>
-            <b>So<span>Hub</span></b>
-        </a>
-        <nav aria-label="<?= $label('navigation') ?>">
-            <?php if ($can(Operation::Contacts)): ?>
-                <button data-view="contacts"><?= $label('messages') ?></button>
-            <?php endif ?>
-            <?php if ($can(Operation::Devices)): ?>
-                <button data-view="devices"><?= $label('devices') ?></button>
-            <?php endif ?>
-        </nav>
+        <a class="brand" href="/app/" aria-label="SoHub"><b>So</b><span>Hub</span></a>
+        <span class="who" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        </span>
     </header>
     <main>
         <div id="network" role="status" hidden></div>
@@ -64,7 +53,11 @@ $label = static fn (string $key) => $escape($copy[$key]);
             <div class="heading">
                 <h1 id="recipient" tabindex="-1"></h1>
                 <?php if ($can(Operation::History)): ?>
-                <button id="sync" type="button"><?= $label('refresh') ?></button>
+                <button id="sync" title="<?= $label('refresh') ?>" aria-label="<?= $label('refresh') ?>">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="M20 5v6h-6M20 11a8 8 0 1 0-2 7"/>
+                    </svg>
+                </button>
                 <?php endif ?>
             </div>
             <p class="identifier" id="binding"></p>
@@ -73,22 +66,30 @@ $label = static fn (string $key) => $escape($copy[$key]);
             <div id="history" role="log" aria-label="<?= $label('messages') ?>"></div>
             <?php if ($can(Operation::Send)): ?>
             <form>
-                <label for="draft"><?= $label('message') ?></label>
-                <textarea id="draft" rows="3" maxlength="16384" placeholder="<?= $label('placeholder') ?>" required></textarea>
-                <p id="notice" role="status"></p>
-                <div class="controls">
-                    <button id="check" type="button" hidden><?= $label('check') ?></button>
-                    <button class="primary" type="submit" disabled><?= $label('send') ?>
-                        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                            <path d="M3 10h14m-7-7 7 7-7 7"/>
-                        </svg>
-                    </button>
+                <div class="compose">
+                    <textarea id="draft" rows="1" maxlength="16384" aria-label="<?= $label('message') ?>"
+                              placeholder="<?= $label('placeholder') ?>" required></textarea>
+                    <button class="primary" type="submit" disabled><?= $label('send') ?></button>
                 </div>
+                <p id="notice" role="status"></p>
+                <button id="check" type="button" hidden><?= $label('check') ?></button>
             </form>
             <?php endif ?>
         </section>
         <?php endif ?>
     </main>
+    <nav class="tabs" aria-label="<?= $label('navigation') ?>">
+        <?php if ($can(Operation::Contacts)): ?>
+            <button data-view="contacts">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="1"/><path d="m3 6 9 7 9-7"/></svg>
+                <?= $label('messages') ?></button>
+        <?php endif ?>
+        <?php if ($can(Operation::Devices)): ?>
+            <button data-view="devices">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></svg>
+                <?= $label('devices') ?></button>
+        <?php endif ?>
+    </nav>
 </div>
 </body>
 </html>
