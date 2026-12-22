@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# @author Florent HAZARD <f.hazard@sowapps.com>
+set -eu
+
+# Inspect the message Git will keep, including multiline trailers.
+message=$(git stripspace --strip-comments < "$1")
+trailer='^[[:space:]]*((co-)?authored-by|signed-off-by|reviewed-by|acked-by|tested-by|helped-by|reported-by|generated-(by|with)|[[:alnum:]_-]*(agent|session|assistant|bot|codex|claude|conversation|gemini|opencode)[[:alnum:]_-]*)[[:space:]]*[:=]'
+credit='(generated|written|authored|implemented|created|assisted|produced)[[:space:]]+(by|with)[[:space:]]+.*(ai\b|agent|assistant|bot\b|codex|claude|gemini|opencode|copilot|chatgpt|session)'
+if LC_ALL=C grep -Eiq "$trailer|$credit" <<< "$message"; then
+    echo 'Remove attribution trailers and agent or session credits.' >&2
+    exit 1
+fi
