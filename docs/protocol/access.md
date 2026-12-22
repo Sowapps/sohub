@@ -1,0 +1,7 @@
+# Connected hosts and access management
+
+The [registry](README.md) is authoritative. All changes below require a fresh authorized context, a scoped request UUID and an unexpired write deadline. Use the same ID and body after response loss. A conflicting retry fails. Successful replays return the original reference without repeating an effect or disclosing a credential again. Keep the receipt and audit reference in the same transaction. Credentials are presented once, stored as digests, limited to a single organization, audience and expiry, and kept out of logs.
+
+An authorized person in the web client may enroll an organization host on a visible organization device. The caller must administer that organization and have the operation grant. The existing identity adapter is responsible for a genuine interactive login. API and MCP programs never inherit management operations.
+
+`services.enroll.v1` takes a device ID, name and credential expiry. The device must be active. A service has its own actor, host contact, access context and API credential. Its authority is limited to host operations for explicitly assigned sessions. It cannot inherit the enrolling user's grants. Revoking the device cuts off the host. A pinned pane is an observation only.

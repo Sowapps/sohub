@@ -74,8 +74,16 @@ final readonly class CurrentAccess implements Access
             'SELECT 1 FROM host_binding WHERE context_id = ? AND revoked_at IS NULL LIMIT 1 FOR SHARE',
             [$contextId],
         )->fetchColumn();
+        $kind = $this->db->run('SELECT kind FROM managed_credential WHERE context_id = ?', [$contextId])->fetchColumn();
+        $host = $host || $kind === 'host';
+        $human = !$kind && !$host && $people && $row['represented_id'] === null && $row['delegation_id'] === null
+            && in_array($row['channel'], ['web', 'phone'], true);
+        $admin = $human && $this->db->run('SELECT 1 FROM organization_administrator
+            WHERE organization_id = ? AND actor_id = ? FOR SHARE', [$row['organization_id'], $row['actor_id']])->fetchColumn();
         $operations = array_values(array_filter(Operation::cases(), static fn ($op) =>
             $op->hostOnly() === $host && in_array($op, $rights, true)
+            && (!$op->humanOnly() || $human)
+            && ($op !== Operation::Enroll || $admin)
             && ($row['source_id'] !== null || !in_array($op, [Operation::Send, Operation::Message, Operation::History], true))
         ));
         return new Context(

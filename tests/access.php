@@ -1,0 +1,77 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+use Sowapps\SoHub\Http\Api;
+use Sowapps\SoHub\Http\Web;
+use Sowapps\SoHub\Infrastructure\BearerIdentity;
+use Sowapps\SoHub\Infrastructure\Database;
+use Sowapps\SoHub\Infrastructure\Migrations;
+use Sowapps\SoHub\Protocol\Operation;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Uid\Uuid;
+
+require dirname(__DIR__).'/vendor/autoload.php';
+require __DIR__.'/Fixture.php';
+
+$dsn = getenv('SOHUB_TEST_DSN');
+if (!$dsn || !str_starts_with($dsn, 'pgsql:')) {
+    throw new RuntimeException('Use a dedicated PostgreSQL test database.');
+}
+$db = new PDO($dsn, getenv('PGUSER') ?: null, getenv('PGPASSWORD') ?: null);
+$schema = 'access_'.bin2hex(random_bytes(12));
+$db->exec("CREATE SCHEMA $schema");
+try {
+    $db->exec("SET search_path TO $schema");
+    (new Migrations($db))->apply();
+    $f = new Fixture($db);
+    $f->seed();
+    $origin = 'https://hub.test';
+    $web = new Web($f->registry, $f, $origin);
+    $identity = new BearerIdentity(new Database($db));
+    $api = new Api($f->registry, $identity);
+    $call = function (Operation $op, array $data, int $status = 200, string $actor = 'phone',
+        ?string $bearer = null, ?string $request = null) use ($f, $web, $api, $origin): array {
+        $headers = ['CONTENT_TYPE' => 'application/json', 'HTTP_ORIGIN' => $origin,
+            'HTTP_X_SOHUB_VIEW' => $f->id($actor), 'HTTP_AUTHORIZATION' => 'Bearer '.($bearer ?? 'test-web-'.$actor)];
+        $path = $bearer ? $op->path() : '/app/v1/'.$op->value;
+        $body = $op->writes() ? json_encode(['request_id' => $request ?? (string) Uuid::v7(),
+            'expires_at' => $f->ids['write_time'] ??= gmdate('Y-m-d\TH:i:s\Z', time() + 300),
+            'input' => (object) $data], JSON_THROW_ON_ERROR) : null;
+        $response = ($bearer ? $api : $web)->handle(Request::create($origin.$path, $body ? 'POST' : 'GET',
+            server: $headers, content: $body));
+        $f->check($response->getStatusCode() === $status,
+            $op->value." expected $status, received ".$response->getStatusCode());
+        return json_decode($response->getContent(), true, flags: JSON_THROW_ON_ERROR)['result'] ?? [];
+    };
+    $grant = function (string $actor, Operation $op) use ($f): void {
+        $f->sql('INSERT INTO allowed_operation VALUES (?, ?, ?)', [$f->id($actor), $op->operation(), $op->major()]);
+    };
+    $until = gmdate('Y-m-d\TH:i:s\Z', time() + 3600);
+    $enroll = ['name' => 'Test host', 'device_id' => $f->id('shared'), 'valid_until' => $until];
+    $call(Operation::Enroll, $enroll, 403);
+    $grant('phone', Operation::Enroll);
+    $grant('other', Operation::Enroll);
+    $call(Operation::Enroll, $enroll, 403, 'other');
+    $call(Operation::Enroll, ['device_id' => $f->id('remote')] + $enroll, 404);
+    $call(Operation::Enroll, ['device_id' => $f->id('mobile')] + $enroll, 404);
+    $call(Operation::Enroll, ['name' => '  '] + $enroll, 400);
+    $host = $call(Operation::Enroll, $enroll, request: $f->id('enroll'));
+    $copy = $call(Operation::Enroll, $enroll, request: $f->id('enroll'));
+    $f->check($copy['id'] === $host['id'] && !isset($copy['credential']), 'Secret returned once');
+    $call(Operation::Enroll, ['name' => 'Other'] + $enroll, 409, request: $f->id('enroll'));
+    $key = $host['credential'];
+    $call(Operation::Poll, [], bearer: $key);
+    $call(Operation::Poll, [], 401, bearer: $key.'0');
+    $call(Operation::Devices, [], 403, bearer: $key);
+    $call(Operation::Enroll, $enroll, 404, bearer: $key);
+    $request = Request::create('/', server: ['HTTP_AUTHORIZATION' => 'Bearer '.$key]);
+    $f->check(!$identity->authenticate($request, 'mcp') && !$identity->authenticate($request, 'web'), 'Audience enforced');
+    $f->check(!$f->sql("SELECT 1 FROM audit_event WHERE metadata::text LIKE ?", ['%'.$key.'%'])->fetchColumn(), 'No raw credential');
+    echo "Access checks passed: $f->checks\n";
+} finally {
+    if ($db->inTransaction()) {
+        $db->rollBack();
+    }
+    $db->exec("DROP SCHEMA $schema CASCADE");
+}

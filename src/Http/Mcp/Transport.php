@@ -63,7 +63,7 @@ final readonly class Transport
             return new Response('', 401, ['WWW-Authenticate' => 'Bearer']);
         }
         $this->registry->admit($context);
-        $visible = array_values(array_filter($this->registry->visible($context), static fn ($op) => !$op->hostOnly()));
+        $visible = array_values(array_filter($this->registry->visible($context), static fn ($op) => !$op->hostOnly() && !$op->humanOnly()));
         $session = $headers->get('Mcp-Session-Id');
         if ($request->getRealMethod() === 'DELETE' && $headers->get('MCP-Protocol-Version') === Metadata::LEGACY) {
             return new Response('', $session !== null && $this->sessions->close($context, $session) ? 204 : 404);

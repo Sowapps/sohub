@@ -1,0 +1,67 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Infrastructure;
+
+use PDO;
+use Sowapps\SoHub\Application\Context;
+use Sowapps\SoHub\Application\Management;
+use Sowapps\SoHub\Application\Outcome;
+use Sowapps\SoHub\Protocol\Fault;
+use Sowapps\SoHub\Protocol\Operation;
+use stdClass;
+
+final readonly class ManagedAccess implements Management
+{
+    private Credentials $credentials;
+
+    public function __construct(private Database $db)
+    {
+        $this->credentials = new Credentials($db);
+    }
+
+    // Runs inside Registry's transaction, after a fresh authorization check.
+    public function change(Context $caller, Operation $operation, stdClass $input): Outcome
+    {
+        $deadline = strtotime($input->expires_at);
+        if ($deadline <= time() || $deadline > time() + 86400) {
+            throw new Fault('expired', 410, 'A current write deadline is required.');
+        }
+        $request = $input->request_id;
+        $intent = json_encode($input, JSON_THROW_ON_ERROR);
+        $this->db->run('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$caller->id.$request]);
+        $old = $this->db->run('SELECT result, operation = ? AND intent = ?::jsonb AS identical
+            FROM management_receipt WHERE context_id = ? AND request_id = ?',
+            [$operation->value, $intent, $caller->id, $request])->fetch(PDO::FETCH_ASSOC);
+        if ($old) {
+            if (!$old['identical']) {
+                throw new Fault('request_conflict', 409, 'This request already has a different intent.');
+            }
+            return new Outcome(json_decode($old['result'], true, flags: JSON_THROW_ON_ERROR), $request);
+        }
+        $result = match ($operation) {
+            Operation::Enroll => $this->enroll($caller, $input->input),
+        };
+        $receipt = $result;
+        unset($receipt['credential']);
+        $this->db->run('INSERT INTO management_receipt VALUES (?, ?, ?, ?, ?)',
+            [$caller->id, $request, $operation->value, $intent, json_encode($receipt, JSON_THROW_ON_ERROR)]);
+        return new Outcome($result, $request);
+    }
+
+    private function enroll(Context $caller, stdClass $data): array
+    {
+        $device = $this->db->run(<<<'SQL'
+            SELECT d.id FROM device d JOIN allowed_device g ON g.device_id = d.id
+            WHERE g.context_id = ? AND d.organization_id = ? AND d.id = ?
+                AND d.revoked_at IS NULL AND d.owner_id IS NULL FOR SHARE OF d,g
+            SQL, [$caller->id, $caller->organization, $data->device_id])->fetchColumn();
+        if (!$device) {
+            throw Fault::hidden();
+        }
+        [$actor, $point] = $this->credentials->point($caller->organization, $device, $data->name);
+        return $this->credentials->issue($caller, 'host', 'api', $data->name, $data->valid_until, $actor, $point,
+            [Operation::Poll, Operation::Dispatch, Operation::Acknowledge]);
+    }
+}

@@ -24,6 +24,7 @@ final class Services
             new HostLink($db, $access, $bus),
             $db,
             new OrganizationAudit($db, $auditKeys),
+            new ManagedAccess($db),
         );
     }
 }

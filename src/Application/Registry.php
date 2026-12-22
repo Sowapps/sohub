@@ -18,6 +18,7 @@ final readonly class Registry
         private Link $link,
         private Transaction $transaction,
         private AuditLog $audit,
+        private Management $management,
     ) {}
 
     // Called once per authenticated HTTP request, independently of any
@@ -42,7 +43,9 @@ final readonly class Registry
                     throw Fault::denied();
                 }
                 Contract::input($operation, $input);
-                $result = match ($operation) {
+                $result = $operation->managed()
+                    ? $this->management->change($caller, $operation, $input)
+                    : match ($operation) {
                     Operation::Devices, Operation::Contacts => new Outcome($this->directory->page($caller, $operation, $input)),
                     Operation::Poll => new Outcome($this->link->poll($caller, $input)),
                     Operation::Dispatch => $this->link->dispatch($caller, $input),

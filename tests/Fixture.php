@@ -121,7 +121,7 @@ final class Fixture implements IdentityProvider, \Sowapps\SoHub\Infrastructure\A
             SQL, [$this->id($name), $org, $this->id($actor), $this->id($name.'.client'), $this->id($name.'.session'),
                 $source ? $this->id($source) : null, $name === 'phone' ? 'phone' : 'mcp']);
         foreach ($operations as $operation) {
-            if ($operation->hostOnly() !== in_array($name, ['host', 'mobile-link'], true)) {
+            if ($operation->managed() || $operation->hostOnly() !== in_array($name, ['host', 'mobile-link'], true)) {
                 continue;
             }
             $this->sql('INSERT INTO allowed_operation VALUES (?, ?, ?)', [$this->id($name), $operation->operation(), $operation->major()]);

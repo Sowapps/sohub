@@ -12,6 +12,8 @@ enum Operation: string
     case History = 'messages.list.v1';
     case Message = 'messages.get.v1';
 
+    case Enroll = 'services.enroll.v1';
+
     case Poll = 'deliveries.poll.v1';
     case Dispatch = 'deliveries.dispatch.v1';
     case Acknowledge = 'deliveries.ack.v1';
@@ -48,13 +50,26 @@ enum Operation: string
         return 'sohub_'.self::PROTOCOL.'_'.str_replace('.', '_', $this->value);
     }
 
+    public function managed(): bool
+    {
+        return in_array($this, [self::Enroll], true);
+    }
+
+    public function humanOnly(): bool
+    {
+        return $this->managed() && !$this->hostOnly();
+    }
+
     public function writes(): bool
     {
-        return in_array($this, [self::Send, self::Dispatch, self::Acknowledge], true);
+        return $this->managed() || in_array($this, [self::Send, self::Dispatch, self::Acknowledge], true);
     }
 
     public function input(): array
     {
+        if ($this->managed()) {
+            return ManagementContract::input($this);
+        }
         if ($this->hostOnly()) {
             return DeliveryContract::input($this);
         }
@@ -89,6 +104,9 @@ enum Operation: string
 
     public function output(): array
     {
+        if ($this->managed()) {
+            return ManagementContract::output($this);
+        }
         if ($this->hostOnly()) {
             return DeliveryContract::output($this);
         }
