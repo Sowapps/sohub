@@ -20,11 +20,14 @@ try {
     $db = new Database(new PDO($dsn, getenv('PGUSER') ?: null, getenv('PGPASSWORD') ?: null));
     $worker = new ScheduledWorker($db);
     $worker->reconcile();
+    $push = \Sowapps\SoHub\Infrastructure\WebPush::configured($db);
+    $push?->tick();
     if ($argc === 1) {
         // Recycle under the process supervisor.
         $stop = hrtime(true) + 3600_000_000_000;
         while (hrtime(true) < $stop) {
             $worker->tick();
+            $push?->tick();
             sleep(1);
         }
     }

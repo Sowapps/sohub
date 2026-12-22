@@ -1,0 +1,8 @@
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <rect width="100" height="100" fill="white"/>
+  <g stroke-width="8" fill="none" stroke-linecap="round">
+    <path stroke="#ff5f00" d="M41 32C20 20 9 44 31 50S42 81 18 68"/>
+    <path stroke="#222" d="M59 29V71M82 29V71M59 50H82"/>
+  </g>
+</svg>

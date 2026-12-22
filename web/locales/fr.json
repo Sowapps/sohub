@@ -96,5 +96,13 @@
     "phoneHelp": "Saisis le code de ton ordinateur sur le nouveau téléphone.",
     "noRequest": "Aucune demande à examiner. Réessaie ou demande un nouveau code.",
     "waitForReview": "Confirme sur ton ordinateur puis retourne à l’application.",
-    "invalidCode": "Code incorrect ou expiré. Demande un nouveau code."
+    "invalidCode": "Code incorrect ou expiré. Demande un nouveau code.",
+    "installTitle": "SoHub sur ce téléphone",
+    "installHelp": "Ouvre le menu du navigateur ou Partager, puis choisis Ajouter à l’écran d’accueil. Rouvre SoHub depuis son icône.",
+    "pushTitle": "Nouveau message",
+    "pushEnable": "Activer les notifications",
+    "pushDisable": "Désactiver les notifications",
+    "pushOff": "Notifications désactivées. La discussion reste disponible.",
+    "pushOn": "Activées. Seule une alerte générique apparaît sur l’écran verrouillé.",
+    "pushUnavailable": "Notifications indisponibles. Tu peux toujours discuter."
 }

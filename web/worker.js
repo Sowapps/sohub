@@ -1,0 +1,21 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+
+// No fetch handler or private cache. A wakeup is neither content nor a receipt.
+self.addEventListener('push', event => event.waitUntil((async () => {
+    const sub = await self.registration.pushManager.getSubscription();
+    if (!sub) return;
+    const response = await fetch('/app/push', {method: 'POST', credentials: 'same-origin',
+        cache: 'no-store', redirect: 'error', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({action: 'wake', endpoint: sub.endpoint})});
+    if (response.status !== 200) return;
+    const {view, contact, title} = await response.json();
+    if (view && contact) await self.registration.showNotification('SoHub',
+        {body: title, icon: '/app/icon-192.png', tag: contact, data: {view, contact}});
+})()));
+
+self.addEventListener('notificationclick', event => {
+    event.notification.close();
+    const {view, contact} = event.notification.data;
+    event.waitUntil(clients.openWindow('/app/#' + new URLSearchParams({view, contact})));
+});

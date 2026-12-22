@@ -36,3 +36,5 @@ Show only permitted controls. Use the existing form controls for host enrollment
 ## Association, installation and alerts
 
 Keep the existing device review card, list rows, title, labels and confirmation styles. Describe the phone and the current organization before activation. A one-use code is selectable, disappears when closed and never belongs in the address bar. Show waiting, expired or refused and confirmed states. A failed proof never displays account details. Show installation guidance near devices. Offer notifications separately after activation, with a specific user gesture and a way to turn them off. On account change clear the previous view, dialogs and drafts before showing the next account. Keep lock-screen alerts generic. Reopen only an authorized conversation.
+
+The home screen icon uses the orange and ink initials from the wordmark on white. Keep the installation help and optional notification controls together in the access view. Refusal and missing support leave the conversation available. The lock screen preview contains only the product and a generic message notice.

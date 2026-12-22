@@ -96,5 +96,13 @@
     "phoneHelp": "Enter the code from your computer on the new phone.",
     "noRequest": "No request to review. Try again or get a new code.",
     "waitForReview": "Confirm on your computer, then return to the app.",
-    "invalidCode": "Invalid or expired code. Request a new one."
+    "invalidCode": "Invalid or expired code. Request a new one.",
+    "installTitle": "SoHub on this phone",
+    "installHelp": "Open the browser menu or Share, then choose Add to Home Screen. Reopen SoHub from its icon.",
+    "pushTitle": "New message",
+    "pushEnable": "Enable notifications",
+    "pushDisable": "Disable notifications",
+    "pushOff": "Notifications are off. Chat is still available.",
+    "pushOn": "On. Only a generic alert appears on the lock screen.",
+    "pushUnavailable": "Notifications unavailable. You can still chat."
 }

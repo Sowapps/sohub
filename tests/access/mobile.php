@@ -13,7 +13,7 @@ foreach ([$start, $review, $confirm] as $op) {
     $grant('phone', $op);
 }
 $f->sql("UPDATE access_context SET channel = 'web' WHERE id = ?", [$f->id('limited')]);
-foreach ([$offer, Operation::Contacts, Operation::History, Operation::Send] as $op) {
+foreach ([$offer, Operation::Inbox, Operation::Receive, Operation::Contacts, Operation::History, Operation::Send] as $op) {
     $grant('limited', $op);
 }
 $grant('other', $offer);

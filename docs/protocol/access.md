@@ -35,3 +35,7 @@ The web client starts a one-use challenge from an authorized device. The phone s
 ### Web reception
 
 An authenticated browser with history and inbox access asks for up to 20 queued messages with `messages.inbox.v1` for one authorized contact. The receiver is always its own contact and current instance. Existing host assignments and previous attempts are excluded. Both sides must still be authorized. Reading this response alone changes nothing. After decoding the text, the browser sends `messages.receive.v1` with the delivery ID and expected revision. Recheck both sides before committing receipt, then refresh normal history. Never infer a read, terminal acceptance or user interaction.
+
+### Optional browser notifications
+
+The browser registers its endpoint at the same origin under the current view. Origin checks apply to every change. An opaque, sealed subscription binds one view. The worker sends a bodyless [Web Push](https://www.rfc-editor.org/rfc/rfc8030) request with [VAPID](https://www.rfc-editor.org/rfc/rfc8292) only to explicitly supported services. No user text leaves the installation on this path. A wakeup checks the signed-in context, subscription and pending delivery again. Clicks carry the view and contact in a fragment, cleared on arrival. The client must find the contact again in its authorized directory. Neither event means the message was received.

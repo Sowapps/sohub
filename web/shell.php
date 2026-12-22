@@ -12,6 +12,9 @@ $label = static fn (string $key) => $escape($copy[$key]);
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <link rel="manifest" href="/app/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/app/icon-192.png">
+    <meta name="theme-color" content="#ff5f00">
     <title>SoHub</title>
     <link rel="stylesheet" href="/app/app.css">
     <?php if ($management): ?>
@@ -19,6 +22,7 @@ $label = static fn (string $key) => $escape($copy[$key]);
     <?php endif ?>
     <script defer src="/app/<?= $managing ? 'manage' : 'app' ?>.js"></script>
     <script defer src="/app/scope.js"></script>
+    <script defer src="/app/install.js"></script>
 </head>
 <body data-scope="<?= $escape($context) ?>" data-copy="<?= $escape(json_encode($copy, JSON_THROW_ON_ERROR)) ?>"
       data-operations="<?= $escape(json_encode($operations, JSON_THROW_ON_ERROR)) ?>">
@@ -35,6 +39,13 @@ $label = static fn (string $key) => $escape($copy[$key]);
         <p class="meta"><?= $label('organization') ?> · <?= $escape($viewer->organization) ?></p>
         <p id="feedback" role="status"></p>
         <div id="sections"></div>
+        <section id="install">
+            <h2><?= $label('installTitle') ?></h2>
+            <p><?= $label('installHelp') ?></p>
+            <h2><?= $label('pushTitle') ?></h2>
+            <p role="status"><?= $label('pushUnavailable') ?></p>
+            <button type="button" hidden></button>
+        </section>
         <dialog aria-labelledby="actionTitle"><form method="dialog"></form></dialog>
     </main>
     <nav class="tabs" aria-label="<?= $label('navigation') ?>">

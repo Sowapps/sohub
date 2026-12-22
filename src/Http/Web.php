@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Sowapps\SoHub\Http;
 
 use Sowapps\SoHub\Application\Registry;
+use Sowapps\SoHub\Infrastructure\WebPush;
 use Sowapps\SoHub\Protocol\Fault;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Sowapps\SoHub\Protocol\Operation;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -18,7 +20,34 @@ final readonly class Web
         private Registry $registry,
         private IdentityProvider $identity,
         private string $origin,
+        private ?WebPush $push = null,
     ) {}
+
+    private function notifications(Request $request): Response
+    {
+        $headers = ['Cache-Control' => 'no-store'];
+        if (!$this->push) {
+            return new Response('', 404, $headers);
+        }
+        $id = $this->identity->authenticate($request, 'web');
+        $data = json_decode($request->getContent(), true, 4);
+        if (!$id || !is_string($data['action'] ?? null) || !is_string($data['endpoint'] ?? '')
+            || $request->getContentTypeFormat() !== 'json'
+            || ($data['action'] !== 'wake' && $request->headers->get('X-SoHub-View') !== $id)) {
+            return new Response('', 403, $headers);
+        }
+        try {
+            $this->registry->admit($id);
+            $result = $this->push->change($id, $data['action'], $data['endpoint'] ?? '');
+            if (isset($result['contact'])) {
+                $language = $request->getPreferredLanguage(['en', 'fr']);
+                $result['title'] = json_decode(file_get_contents(self::ROOT.'locales/'.$language.'.json'), true)['pushTitle'];
+            }
+            return new JsonResponse((object) $result, 200, $headers);
+        } catch (Fault $error) {
+            return new Response('', $error->status, $headers);
+        }
+    }
 
     public function handle(Request $request): Response
     {
@@ -28,6 +57,9 @@ final readonly class Web
         if (str_starts_with($request->getPathInfo(), '/app/v1/')) {
             return (new Api($this->registry, $this->identity, 'web'))->handle($request);
         }
+        if ($request->getPathInfo() === '/app/push' && $request->getRealMethod() === 'POST') {
+            return $this->notifications($request);
+        }
         if ($request->getRealMethod() !== 'GET') {
             return new Response('', 405);
         }
@@ -35,8 +67,15 @@ final readonly class Web
             'Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff',
             'Referrer-Policy' => 'no-referrer',
             'Content-Security-Policy' => "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self';"
-                ." base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+                ." manifest-src 'self'; worker-src 'self'; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
         ];
+        $assets = ['manifest.webmanifest' => 'application/manifest+json', 'worker.js' => 'text/javascript',
+            'icon-192.png' => 'image/png', 'icon-512.png' => 'image/png'];
+        foreach ($assets as $name => $type) {
+            if ($request->getPathInfo() === '/app/'.$name) {
+                return new Response(file_get_contents(self::ROOT.$name), 200, $headers + ['Content-Type' => $type]);
+            }
+        }
         $context = $this->identity->authenticate($request, 'web');
         if (!$context) {
             return new Response('', 401, $headers);
@@ -47,7 +86,7 @@ final readonly class Web
         } catch (Fault $error) {
             return new Response('', $error->status, $headers);
         }
-        foreach (['scope.js' => 'text/javascript', 'app.css' => 'text/css', 'app.js' => 'text/javascript',
+        foreach (['install.js' => 'text/javascript', 'scope.js' => 'text/javascript', 'app.css' => 'text/css', 'app.js' => 'text/javascript',
             'manage.css' => 'text/css', 'manage.js' => 'text/javascript'] as $name => $type) {
             if ($request->getPathInfo() === '/app/'.$name) {
                 return new Response(file_get_contents(self::ROOT.$name), 200, $headers + ['Content-Type' => $type]);
