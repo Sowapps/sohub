@@ -22,10 +22,14 @@ final readonly class PageCursor
         private stdClass $filter,
     ) {
         $this->limit = $filter->limit ?? 25;
+        $query = [$filter->query ?? '', $filter->conversation_id ?? null];
+        if (isset($filter->contact_point_id)) {
+            $query[] = $filter->contact_point_id;
+        }
         $this->scope = [
             'context' => $caller->id,
             'operation' => $operation->operation(), 'major' => $operation->major(),
-            'query' => json_encode([$filter->query ?? '', $filter->conversation_id ?? null], JSON_THROW_ON_ERROR),
+            'query' => json_encode($query, JSON_THROW_ON_ERROR),
         ];
     }
 

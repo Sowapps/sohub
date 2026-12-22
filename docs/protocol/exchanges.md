@@ -43,7 +43,7 @@ All operations below are proposed for the messaging increment, including those n
 | `contacts.list` | Same page parameters as devices | Visible contact IDs, display names, revision, capabilities and availability with observation time. No host paths or pane IDs |
 | `messages.send` | Write reference, expiry, destination and content, or a reply reference and content | Stored message reference. A reply is routed by the server |
 | `questions.ask` | Same addressing as a send, question text and optionally a supported form | Message and open question reference. The question uses its message ID |
-| `messages.list` | Page parameters, optionally a visible conversation ID | Authorized history or mailbox summaries with state. Listing pending work does not claim it |
+| `messages.list` | Page parameters, optionally a visible conversation ID and peer contact point ID | Authorized history or mailbox summaries with state. Listing pending work does not claim it |
 | `messages.fetch` | Delivery ID and write reference with expiry | The target agent requests pending content. Serialize with host dispatch. A fetch can reserve a handoff, never mark read |
 | `messages.get` | Exactly one of `message_id` or the originating caller's `original_request_id` | Current authorized view of the message, question if present and delivery evidence |
 | `deliveries.ack` | Delivery ID, evidence, expected delivery revision, write reference and expiry | Updated delivery revision. Validate observer, handoff and source before recording |

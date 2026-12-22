@@ -72,6 +72,20 @@ $f->sql("UPDATE delivery SET state = 'received', revision = 2 WHERE message_id =
 $incoming = $f->api('phone', $history.'&query=done', 200)['result']['items'];
 $f->check(count($incoming) === 1 && $incoming[0]['content']['text'] === 'Done' && $incoming[0]['direction'] === 'incoming'
     && $incoming[0]['contact_point_id'] === $f->id('agent.point'), 'Inbound answer and peer');
+// Newer messages with another peer must not displace this conversation.
+$f->sql('INSERT INTO allowed_contact VALUES (?, ?, ?)', [$f->id('home'), $f->id('phone'), $f->id('other.point')]);
+$unrelated = $f->write('another-contact');
+$unrelated['input']['target']['id'] = $f->id('other.point');
+$f->api('phone', $send, 202, $unrelated);
+$byPeer = 'messages.list.v1?contact_point_id=';
+$peer = $byPeer.$f->id('agent.point');
+$firstPage = $f->api('phone', $peer.'&limit=1', 200)['result'];
+$f->check($firstPage['items'][0]['id'] === $answered['id'], 'Peer applied before pagination');
+$continuation = '&cursor='.$firstPage['next_cursor'];
+$f->api('phone', $byPeer.$f->id('other.point').$continuation, 400, code: 'invalid_input');
+$f->check($f->api('phone', $peer.$continuation, 200)['result']['items'][0]['id'] === $id, 'Same peer next page');
+$f->check($f->api('phone', $byPeer.$f->id('outsider.point'), 200)['result']['items'] === [], 'Unavailable peer');
+$f->sql('DELETE FROM allowed_contact WHERE context_id = ? AND contact_id = ?', [$f->id('phone'), $f->id('other.point')]);
 $pendingBeforeRemoval = $f->api('phone', $send, 202, $f->write('before-removal'))['result'];
 $staleAttempt = [
     'request_id' => $f->id('stale-attempt'), 'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 60),

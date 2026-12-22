@@ -129,6 +129,10 @@ final readonly class DirectMessages implements Mailbox
             SQL;
         $params = ['org' => $caller->organization, 'source' => $caller->source,
             'context' => $caller->id, 'size' => $cursor->limit + 1];
+        if (isset($filter->contact_point_id)) {
+            $params['peer'] = $filter->contact_point_id;
+            $sql .= ' AND p.id = :peer';
+        }
         if (isset($filter->conversation_id)) {
             $params['conversation'] = $filter->conversation_id;
             $sql .= ' AND m.conversation_id = :conversation';

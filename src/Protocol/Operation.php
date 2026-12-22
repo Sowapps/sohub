@@ -64,7 +64,7 @@ enum Operation: string
                 'query' => ['type' => 'string', 'maxLength' => 256],
                 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 25],
                 'cursor' => $uuid,
-            ] + ($this === self::History ? ['conversation_id' => $uuid] : [])),
+            ] + ($this === self::History ? ['conversation_id' => $uuid, 'contact_point_id' => $uuid] : [])),
             self::Message => self::object(['message_id' => $uuid, 'original_request_id' => $uuid])
                 + ['oneOf' => [['required' => ['message_id']], ['required' => ['original_request_id']]]],
             self::Send => self::object([

@@ -111,8 +111,9 @@ async function syncHistory(older = false) {
     chat.syncNotice = t.loading;
     controls();
     try {
-        const query = older && chat.cursor ? '?cursor=' + chat.cursor : '';
-        const result = await request('messages.list.v1' + query);
+        const query = new URLSearchParams({ contact_point_id: chat.point.id });
+        if (older && chat.cursor) query.set('cursor', chat.cursor);
+        const result = await request('messages.list.v1?' + query);
         if (generation !== (chat.change || 0)) return;
         const rows = result.items.filter(item => item.contact_point_id === chat.point.id).reverse().map(item => ({
             id: item.id, text: item.content?.text, state: item.deliveries[0].state, direction: item.direction,
