@@ -113,7 +113,8 @@ final readonly class CurrentAccess implements Access
         $point = $this->db->run(<<<'SQL'
             SELECT p.* FROM contact_point p
             JOIN membership m ON m.organization_id = p.organization_id AND m.actor_id = p.actor_id AND m.enabled
-            WHERE p.organization_id = ? AND p.id = ? AND p.ended_at IS NULL FOR SHARE OF p, m
+            WHERE p.organization_id = ? AND p.id = ? AND p.ended_at IS NULL
+            AND NOT EXISTS (SELECT 1 FROM unavailable_session WHERE contact_id = p.id) FOR SHARE OF p, m
             SQL, [$organization, $id])->fetch(PDO::FETCH_ASSOC);
         if (!$point) {
             return null;

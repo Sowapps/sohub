@@ -1,0 +1,89 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Link;
+
+use Sowapps\SoHub\Protocol\Contract;
+use Sowapps\SoHub\Protocol\Json;
+use Sowapps\SoHub\Protocol\Operation;
+use Symfony\Component\Uid\Uuid;
+use UnexpectedValueException;
+
+// One local selection per object. A supervisor must check it on each poll.
+// A screen observation cannot establish readiness for input.
+final class TmuxSession
+{
+    private bool $closing = false;
+    private bool $ended = false;
+
+    private function __construct(
+        private readonly DeliveryTransport $host,
+        private readonly TmuxPane $pane,
+        public readonly string $instance,
+        public readonly string $contact,
+        private readonly int $until,
+    ) {}
+
+    /** @param callable(string): void $receiveSecret */
+    public static function register(DeliveryTransport $host, TmuxPane $pane, string $name, string $until,
+        callable $receiveSecret): ?self
+    {
+        if ($pane->snapshot() === null) {
+            return null;
+        }
+        $instance = (string) Uuid::v4();
+        $result = self::write($host, Operation::Register, ['instance' => $instance, 'name' => $name, 'valid_until' => $until]);
+        $session = new self($host, $pane, $instance, $result->contact_point_id, strtotime($until));
+        if (!$session->observe()) {
+            return null;
+        }
+        try {
+            $receiveSecret($result->credential ?? throw new UnexpectedValueException('Missing session credential.'));
+        } catch (\Throwable $error) {
+            $session->end();
+            throw $error;
+        }
+        return $session;
+    }
+
+    public function observe(): bool
+    {
+        if (time() >= $this->until) {
+            $this->ended = true;
+        }
+        if ($this->ended) {
+            return false;
+        }
+        if ($this->closing || $this->pane->snapshot() === null) {
+            $this->end();
+            return false;
+        }
+        return true;
+    }
+
+    public function end(): void
+    {
+        if (!$this->ended) {
+            $this->closing = true;
+            $result = self::write($this->host, Operation::End,
+                ['instance' => $this->instance, 'contact_point_id' => $this->contact]);
+            if ($result->id !== $this->contact) {
+                throw new UnexpectedValueException('Unexpected contact.');
+            }
+            $this->ended = true;
+        }
+    }
+
+    private static function write(DeliveryTransport $host, Operation $op, array $input): \stdClass
+    {
+        $request = (string) Uuid::v4();
+        $response = Json::object($host->exchange($op, ['request_id' => $request,
+            'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 30), 'input' => $input]));
+        Contract::received($op, $response);
+        if ($response->request_id !== $request) {
+            throw new UnexpectedValueException('Unrelated host response.');
+        }
+        return $response->result;
+    }
+}

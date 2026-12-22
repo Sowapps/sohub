@@ -1,0 +1,62 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Infrastructure;
+
+use PDO;
+use PDOException;
+use Sowapps\SoHub\Application\Context;
+use Sowapps\SoHub\Protocol\Fault;
+use Sowapps\SoHub\Protocol\Operation;
+use stdClass;
+
+final readonly class SessionAccess
+{
+    public function __construct(private Database $db) {}
+
+    public function register(Context $host, stdClass $data): array
+    {
+        $scope = $this->db->run(<<<'SQL'
+            SELECT p.device_id, owner.id, owner.source_id
+            FROM managed_credential k JOIN access_context h ON h.id = k.context_id
+            JOIN contact_point p ON p.id = h.source_id
+            JOIN access_context owner ON owner.id = k.issuer_id
+            JOIN allowed_device g ON g.context_id = owner.id AND g.device_id = p.device_id
+            WHERE k.kind = 'host' AND k.context_id = ? AND h.expires_at >= ?::timestamptz
+                AND owner.source_id IS NOT NULL FOR SHARE
+            SQL, [$host->id, $data->valid_until])->fetch(PDO::FETCH_ASSOC);
+        if (!$scope || !in_array(Operation::Enroll, (new CurrentAccess($this->db))->current($scope['id'])->operations, true)) {
+            throw Fault::denied();
+        }
+        $credentials = new Credentials($this->db);
+        $org = $host->organization;
+        try {
+            [$actor, $contact] = $credentials->point($org, $scope['device_id'], $data->name, $data->instance);
+        } catch (PDOException $error) {
+            if ($error->getCode() === '23505') {
+                throw new Fault('instance_conflict', 409, 'Choose a new instance identifier.');
+            }
+            throw $error;
+        }
+        $result = $credentials->issue($host, 'session', 'mcp', $data->name, $data->valid_until, $actor, $contact,
+            [Operation::Send]);
+        $this->db->run('INSERT INTO host_binding (organization_id, context_id, target_id, instance_id) VALUES (?, ?, ?, ?)',
+            [$org, $host->id, $contact, $data->instance]);
+        $this->db->run('INSERT INTO allowed_contact VALUES (?, ?, ?), (?, ?, ?)',
+            [$org, $scope['id'], $contact, $org, $result['id'], $scope['source_id']]);
+        return $result + ['contact_point_id' => $contact];
+    }
+
+    public function end(Context $host, stdClass $data): array
+    {
+        $id = $this->db->run(<<<'SQL'
+            UPDATE contact_point p SET ended_at = clock_timestamp()
+            FROM host_binding b, managed_credential k
+            WHERE b.target_id = p.id AND b.context_id = ? AND k.context_id = b.context_id AND k.kind = 'host'
+                AND b.revoked_at IS NULL AND p.ended_at IS NULL AND p.id = ?
+                AND b.instance_id = p.instance_id AND p.instance_id = ? RETURNING p.id
+            SQL, [$host->id, $data->contact_point_id, $data->instance])->fetchColumn();
+        return ['id' => $id ?: throw Fault::hidden()];
+    }
+}

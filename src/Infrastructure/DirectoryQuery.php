@@ -31,7 +31,8 @@ final readonly class DirectoryQuery implements Directory
                 FROM contact_point r JOIN allowed_contact g ON g.contact_id = r.id
                 JOIN membership m ON m.organization_id = r.organization_id AND m.actor_id = r.actor_id AND m.enabled
                 LEFT JOIN device d ON d.id = r.device_id
-                WHERE r.ended_at IS NULL AND d.revoked_at IS NULL
+                WHERE r.ended_at IS NULL
+                AND NOT EXISTS (SELECT 1 FROM unavailable_session WHERE contact_id = r.id) AND d.revoked_at IS NULL
                 AND NOT EXISTS (SELECT 1 FROM person_access WHERE actor_id = r.actor_id AND NOT usable)
                 SQL,
         };

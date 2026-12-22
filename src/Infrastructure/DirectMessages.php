@@ -23,6 +23,11 @@ final readonly class DirectMessages implements Mailbox
     public function send(Context $caller, stdClass $write): Outcome
     {
         $input = $write->input;
+        if (!isset($input->in_reply_to) && $this->db->run(
+            "SELECT 1 FROM managed_credential WHERE context_id = ? AND kind = 'session'", [$caller->id],
+        )->fetchColumn()) {
+            throw Fault::denied();
+        }
         $request = $write->request_id;
         // Concurrent submissions for one intent must observe the committed
         // result before creating a conversation. The unique constraint is final.
@@ -126,6 +131,7 @@ final readonly class DirectMessages implements Mailbox
             LEFT JOIN device host ON host.id = p.device_id
             WHERE m.organization_id = :org AND (m.source_id = s.source OR m.target_id = s.source)
                 AND p.ended_at IS NULL AND member.enabled AND host.revoked_at IS NULL
+                AND NOT EXISTS (SELECT 1 FROM unavailable_session WHERE contact_id = p.id)
                 AND NOT EXISTS (SELECT 1 FROM person_access WHERE actor_id = p.actor_id AND NOT usable)
             SQL;
         $params = ['org' => $caller->organization, 'source' => $caller->source,

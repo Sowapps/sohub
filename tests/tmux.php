@@ -2,6 +2,10 @@
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
 declare(strict_types=1);
 
+use Sowapps\SoHub\Link\DeliveryTransport;
+use Sowapps\SoHub\Link\TmuxSession;
+use Sowapps\SoHub\Protocol\Operation;
+use Symfony\Component\Uid\Uuid;
 use Sowapps\SoHub\Link\GuardedPrompt;
 use Sowapps\SoHub\Link\TmuxPane;
 
@@ -45,6 +49,21 @@ try {
     $check(TmuxPane::pin($socket, 'sample') === null, 'A name is not a pane identity');
     $check(TmuxPane::pin($socket, '%999999') === null, 'Missing target');
     $check($target !== $neighbor, 'Different panes');
+    $host = new class implements DeliveryTransport {
+        public array $calls = [];
+        public function exchange(Operation $operation, array $parameters): string
+        {
+            $this->calls[] = $parameters['input'];
+            $result = $operation === Operation::Register
+                ? ['id' => (string) Uuid::v7(), 'contact_point_id' => (string) Uuid::v7(),
+                    'valid_until' => $parameters['input']['valid_until'], 'credential' => 'sample']
+                : ['id' => $parameters['input']['contact_point_id']];
+            return json_encode(['request_id' => $parameters['request_id'], 'result' => $result], JSON_THROW_ON_ERROR);
+        }
+    };
+    $session = TmuxSession::register($host, $bound, 'Reader', gmdate('Y-m-d\TH:i:s\Z', time() + 60),
+        static function ($secret) use ($check) { $check($secret === 'sample', 'Session credential handed off'); });
+    $check($session->observe() && count($host->calls) === 1, 'Observe the registered reader');
     // Only disposable fixtures on this private socket receive test text.
     $tmux('send-keys', '-t', $target, '-l', '--', 'Local draft 42');
     usleep(100000);
@@ -90,6 +109,9 @@ try {
     $replacement = $start();
     $running = true;
     $check($replacement === $target && $bound->snapshot() === null, 'Reused coordinates are not continuity');
+    $check(!$session->observe() && !$session->observe() && count($host->calls) === 2
+        && $host->calls[1] === ['instance' => $host->calls[0]['instance'], 'contact_point_id' => $session->contact],
+        'Retire exactly the registered instance without following a reused pane');
     echo "Isolated tmux checks passed.\n";
 } finally {
     if ($running) {

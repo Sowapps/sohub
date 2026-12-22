@@ -5,3 +5,9 @@ The [registry](README.md) is authoritative. All changes below require a fresh au
 An authorized person in the web client may enroll an organization host on a visible organization device. The caller must administer that organization and have the operation grant. The existing identity adapter is responsible for a genuine interactive login. API and MCP programs never inherit management operations.
 
 `services.enroll.v1` takes a device ID, name and credential expiry. The device must be active. A service has its own actor, host contact, access context and API credential. Its authority is limited to host operations for explicitly assigned sessions. It cannot inherit the enrolling user's grants. Revoking the device cuts off the host. A pinned pane is an observation only.
+
+## Session lifetime
+
+Only the host can register a locally selected pane. The host generates a fresh instance UUID for each binding and never sends screen text, socket paths or selection commands. `sessions.register.v1` accepts this UUID, a name and a deadline within the host lifetime. It returns a contact ID, the new context ID and a one-time MCP credential restricted to correlated replies. Only the interactive context that enrolled the host gets the new target. The host cannot select another user or device. A reply still requires dispatch evidence. No input writer is implied.
+
+Use `sessions.end.v1` with that exact contact and instance pair. End the binding on loss of the local observation. Never follow a replacement by name. An interrupted host must leave the session to expire if termination cannot be confirmed. Registration retries reuse the original request and never recover the secret.

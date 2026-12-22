@@ -13,6 +13,8 @@ final class ManagementContract
     public static function input(Operation $op): array
     {
         $fields = match ($op) {
+            Operation::Register => ['instance' => self::ID, 'name' => self::NAME, 'valid_until' => self::TIME],
+            Operation::End => ['instance' => self::ID, 'contact_point_id' => self::ID],
             Operation::Enroll => ['device_id' => self::ID, 'name' => self::NAME, 'valid_until' => self::TIME],
         };
         return self::object(['request_id' => self::ID, 'expires_at' => self::TIME, 'input' => self::object($fields)]);
@@ -22,7 +24,10 @@ final class ManagementContract
     {
         $fields = ['id' => self::ID];
         $optional = [];
-        if (in_array($op, [Operation::Enroll], true)) {
+        if ($op === Operation::Register) {
+            $fields['contact_point_id'] = self::ID;
+        }
+        if (in_array($op, [Operation::Enroll, Operation::Register], true)) {
             $fields['valid_until'] = self::TIME;
             $optional['credential'] = ['type' => 'string'];
         }

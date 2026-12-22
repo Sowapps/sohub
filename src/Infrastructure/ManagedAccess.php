@@ -41,6 +41,8 @@ final readonly class ManagedAccess implements Management
             return new Outcome(json_decode($old['result'], true, flags: JSON_THROW_ON_ERROR), $request);
         }
         $result = match ($operation) {
+            Operation::Register => (new SessionAccess($this->db))->register($caller, $input->input),
+            Operation::End => (new SessionAccess($this->db))->end($caller, $input->input),
             Operation::Enroll => $this->enroll($caller, $input->input),
         };
         $receipt = $result;
@@ -62,6 +64,6 @@ final readonly class ManagedAccess implements Management
         }
         [$actor, $point] = $this->credentials->point($caller->organization, $device, $data->name);
         return $this->credentials->issue($caller, 'host', 'api', $data->name, $data->valid_until, $actor, $point,
-            [Operation::Poll, Operation::Dispatch, Operation::Acknowledge]);
+            [Operation::Register, Operation::End, Operation::Poll, Operation::Dispatch, Operation::Acknowledge]);
     }
 }

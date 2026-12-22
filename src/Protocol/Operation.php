@@ -14,6 +14,8 @@ enum Operation: string
 
     case Enroll = 'services.enroll.v1';
 
+    case Register = 'sessions.register.v1';
+    case End = 'sessions.end.v1';
     case Poll = 'deliveries.poll.v1';
     case Dispatch = 'deliveries.dispatch.v1';
     case Acknowledge = 'deliveries.ack.v1';
@@ -37,7 +39,7 @@ enum Operation: string
 
     public function hostOnly(): bool
     {
-        return in_array($this, [self::Poll, self::Dispatch, self::Acknowledge], true);
+        return in_array($this, [self::Register, self::End, self::Poll, self::Dispatch, self::Acknowledge], true);
     }
 
     public function path(): string
@@ -52,7 +54,7 @@ enum Operation: string
 
     public function managed(): bool
     {
-        return in_array($this, [self::Enroll], true);
+        return in_array($this, [self::Enroll, self::Register, self::End], true);
     }
 
     public function humanOnly(): bool

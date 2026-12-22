@@ -40,7 +40,8 @@ final readonly class HostLink implements Link
                 to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS expires_at
             SQL;
         $sql .= ' '.self::ASSIGNMENT.' '.<<<'SQL'
-            AND d.state = 'recorded' AND m.expires_at > clock_timestamp()
+            AND d.state = 'recorded'
+            AND NOT EXISTS (SELECT 1 FROM unavailable_session WHERE contact_id = p.id) AND m.expires_at > clock_timestamp()
             AND p.capabilities @> '["text.receive.v1"]'::jsonb
             AND NOT EXISTS (SELECT 1 FROM person_access WHERE actor_id = p.actor_id AND NOT usable)
             AND EXISTS (SELECT 1 FROM delivery_work q WHERE q.delivery_id = d.id)
