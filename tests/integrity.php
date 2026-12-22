@@ -37,6 +37,11 @@ $f->sql("UPDATE membership SET enabled = false WHERE actor_id = ?", [$f->id('ser
 $f->api('phone', 'messages.send.v1', 404, $f->write('disabled'), 'not_found');
 $f->api('agent', 'contacts.list.v1', 403, code: 'forbidden');
 $f->sql("UPDATE membership SET enabled = true WHERE actor_id = ?", [$f->id('service')]);
+$f->api('agent', 'contacts.list.v1', 403, code: 'forbidden');
+$f->api('host', 'deliveries.poll.v1', 403, code: 'forbidden');
+// Only this shared test fixture is reset for subsequent independent cases.
+$f->sql("UPDATE access_context SET revoked_at = NULL, session_id = gen_random_uuid() WHERE actor_id = ?",
+    [$f->id('service')]);
 $f->sql("UPDATE organization SET enabled = false WHERE id = ?", [$f->id('home')]);
 $f->api('phone', 'devices.list.v1', 403, code: 'forbidden');
 $f->sql("UPDATE organization SET enabled = true WHERE id = ?", [$f->id('home')]);

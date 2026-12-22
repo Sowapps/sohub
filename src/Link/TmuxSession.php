@@ -14,7 +14,7 @@ use UnexpectedValueException;
 // A screen observation cannot establish readiness for input.
 final class TmuxSession
 {
-    private bool $closing = false;
+    private ?array $closing = null;
     private bool $ended = false;
 
     private function __construct(
@@ -33,7 +33,8 @@ final class TmuxSession
             return null;
         }
         $instance = (string) Uuid::v4();
-        $result = self::write($host, Operation::Register, ['instance' => $instance, 'name' => $name, 'valid_until' => $until]);
+        $result = self::write($host, Operation::Register,
+            self::intent(['instance' => $instance, 'name' => $name, 'valid_until' => $until]));
         $session = new self($host, $pane, $instance, $result->contact_point_id, strtotime($until));
         if (!$session->observe()) {
             return null;
@@ -65,9 +66,8 @@ final class TmuxSession
     public function end(): void
     {
         if (!$this->ended) {
-            $this->closing = true;
-            $result = self::write($this->host, Operation::End,
-                ['instance' => $this->instance, 'contact_point_id' => $this->contact]);
+            $this->closing ??= self::intent(['instance' => $this->instance, 'contact_point_id' => $this->contact]);
+            $result = self::write($this->host, Operation::End, $this->closing);
             if ($result->id !== $this->contact) {
                 throw new UnexpectedValueException('Unexpected contact.');
             }
@@ -75,13 +75,17 @@ final class TmuxSession
         }
     }
 
-    private static function write(DeliveryTransport $host, Operation $op, array $input): \stdClass
+    private static function intent(array $input): array
     {
-        $request = (string) Uuid::v4();
-        $response = Json::object($host->exchange($op, ['request_id' => $request,
-            'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 30), 'input' => $input]));
+        return ['request_id' => (string) Uuid::v4(),
+            'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 30), 'input' => $input];
+    }
+
+    private static function write(DeliveryTransport $host, Operation $op, array $intent): \stdClass
+    {
+        $response = Json::object($host->exchange($op, $intent));
         Contract::received($op, $response);
-        if ($response->request_id !== $request) {
+        if ($response->request_id !== $intent['request_id']) {
             throw new UnexpectedValueException('Unrelated host response.');
         }
         return $response->result;

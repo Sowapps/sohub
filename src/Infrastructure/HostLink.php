@@ -102,6 +102,14 @@ final readonly class HostLink implements Link
             SQL, [$host->id, $row['context_id'], $write->expires_at])->fetchColumn()) {
             throw Fault::denied();
         }
+        // A host may outlive its registered session. Never grant a submission
+        // window beyond the target session's actual authority.
+        if ($this->db->run(<<<'SQL'
+            SELECT 1 FROM access_context c JOIN managed_credential k ON k.context_id = c.id
+            WHERE k.kind = 'session' AND c.source_id = ? AND (c.revoked_at IS NOT NULL OR c.expires_at < ?::timestamptz)
+            SQL, [$row['target_id'], $write->expires_at])->fetchColumn()) {
+            throw Fault::denied();
+        }
         if (!$this->db->run('DELETE FROM delivery_work WHERE delivery_id = ? RETURNING delivery_id',
             [$row['id']])->fetchColumn()) {
             throw Fault::unavailable();

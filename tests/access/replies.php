@@ -35,14 +35,15 @@ $direct['input'] = ['target' => ['kind' => 'contact_point', 'id' => $f->id('phon
 $f->check($tool($active['credential'], Operation::Send, $direct)['isError'], 'No independent outgoing message');
 
 // Simulate the input boundary only. This is not a terminal or phone receipt.
-$effect = function (Operation $operation, array $input, int $revision, ?string $bearer) use ($api, $f): array {
+$effect = function (Operation $operation, array $input, int $revision, ?string $bearer,
+    ?int $expected = null) use ($api, $f): array {
     $door = $bearer ? $api : $f->api;
     $result = $door->handle(Request::create($operation->path(), 'POST', server: [
         'HTTP_AUTHORIZATION' => 'Bearer '.($bearer ?? 'test-api-mobile-link'), 'CONTENT_TYPE' => 'application/json',
     ], content: json_encode(['request_id' => (string) Uuid::v7(), 'expected_revision' => $revision,
         'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 20), 'input' => $input], JSON_THROW_ON_ERROR)));
-    $f->check($result->getStatusCode() === ($operation === Operation::Dispatch ? 202 : 200), $operation->value.' '.$result->getStatusCode());
-    return json_decode($result->getContent(), true, flags: JSON_THROW_ON_ERROR)['result'];
+    $f->check($result->getStatusCode() === ($expected ?? ($operation === Operation::Dispatch ? 202 : 200)), $operation->value.' '.$result->getStatusCode());
+    return json_decode($result->getContent(), true, flags: JSON_THROW_ON_ERROR)['result'] ?? [];
 };
 $simulate = function (array $sent, string $instance, ?string $bearer) use ($effect, $f) {
     $delivery = $sent['deliveries'][0];
@@ -52,6 +53,10 @@ $simulate = function (array $sent, string $instance, ?string $bearer) use ($effe
     $effect(Operation::Acknowledge, ['delivery_id' => $delivery['id'], 'attempt_id' => $dispatch['attempt_id'],
         'evidence' => 'transmitted'], $dispatch['revision'], $bearer);
 };
+$f->sql("UPDATE access_context SET expires_at = now() + interval '10 seconds' WHERE id = ?", [$active['id']]);
+$effect(Operation::Dispatch, ['delivery_id' => $message['deliveries'][0]['id'], 'instance' => $f->id('live.run')],
+    $message['deliveries'][0]['revision'], $key, 403);
+$f->sql("UPDATE access_context SET expires_at = ? WHERE id = ?", [$until, $active['id']]);
 $simulate($message, $f->id('live.run'), $key);
 $answer = $tool($active['credential'], Operation::Send, $reply)['structuredContent']['result'];
 $copy = $tool($active['credential'], Operation::Send, $reply)['structuredContent']['result'];

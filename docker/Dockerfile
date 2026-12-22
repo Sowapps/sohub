@@ -28,4 +28,4 @@ FROM application AS test
 COPY tests/ tests/
 RUN chmod -R a+rX tests/
 USER www-data
-CMD ["php", "tests/run.php"]
+CMD ["sh", "-ec", "php tests/run.php && exec php tests/access.php"]

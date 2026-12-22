@@ -51,8 +51,18 @@ try {
     $check($target !== $neighbor, 'Different panes');
     $host = new class implements DeliveryTransport {
         public array $calls = [];
+        public ?array $lost = null;
         public function exchange(Operation $operation, array $parameters): string
         {
+            if ($operation === Operation::End) {
+                if ($this->lost === null) {
+                    $this->lost = $parameters;
+                    throw new RuntimeException('Lost close receipt');
+                }
+                if ($this->lost !== $parameters) {
+                    throw new LogicException('A close retry must reuse the entire request');
+                }
+            }
             $this->calls[] = $parameters['input'];
             $result = $operation === Operation::Register
                 ? ['id' => (string) Uuid::v7(), 'contact_point_id' => (string) Uuid::v7(),
@@ -109,6 +119,12 @@ try {
     $replacement = $start();
     $running = true;
     $check($replacement === $target && $bound->snapshot() === null, 'Reused coordinates are not continuity');
+    try {
+        $session->observe();
+        throw new LogicException('Expected simulated close failure');
+    } catch (RuntimeException $error) {
+        $check($error->getMessage() === 'Lost close receipt', 'Close receipt lost');
+    }
     $check(!$session->observe() && !$session->observe() && count($host->calls) === 2
         && $host->calls[1] === ['instance' => $host->calls[0]['instance'], 'contact_point_id' => $session->contact],
         'Retire exactly the registered instance without following a reused pane');
