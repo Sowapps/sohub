@@ -32,6 +32,21 @@ $f->check($f->api('host', $poll, 200)['result']['items'] === [], 'Removed grant 
 $f->sql('INSERT INTO allowed_contact VALUES (?, ?, ?)', [$f->id('home'), $f->id('phone'), $f->id('agent.point')]);
 $f->check(!$f->sql('SELECT count(*) FROM delivery_attempt')->fetchColumn(), 'Refusals before any handoff');
 
+// A provider must never be able to retarget an accepted message by
+// refreshing the same context in place under a different authority.
+foreach (['client_id', 'session_id', 'delegation_id', 'represented_id', 'channel'] as $column) {
+    $old = $f->sql("SELECT $column FROM access_context WHERE id = ?", [$f->id('phone')])->fetchColumn();
+    $change = $column === 'represented_id' ? $f->id('second') : $f->id('different-context');
+    $f->sql("UPDATE access_context SET $column = ? WHERE id = ?", [$change, $f->id('phone')]);
+    $f->check($f->api('host', $poll, 200)['result']['items'] === [], 'Changed sender binding hidden');
+    $f->api('host', $dispatch, 403, $try, 'forbidden');
+    $f->sql("UPDATE access_context SET $column = ? WHERE id = ?", [$old, $f->id('phone')]);
+}
+$f->sql("UPDATE contact_point SET capabilities = '[]' WHERE id = ?", [$f->id('agent.point')]);
+$f->check(!$f->api('host', $poll, 200)['result']['items'], 'No reference after text capability withdrawal');
+$f->api('host', $dispatch, 409, $try, 'unsupported_capability');
+$f->sql("UPDATE contact_point SET capabilities = '[\"text.receive.v1\"]' WHERE id = ?", [$f->id('agent.point')]);
+
 require __DIR__.'/queue.php';
 $competing = compete($f, $schema, array_fill(0, 5, $try), 'deliveries.dispatch');
 $statuses = array_column($competing, 0);

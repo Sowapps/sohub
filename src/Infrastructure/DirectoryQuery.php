@@ -32,6 +32,7 @@ final readonly class DirectoryQuery implements Directory
                 JOIN membership m ON m.organization_id = r.organization_id AND m.actor_id = r.actor_id AND m.enabled
                 LEFT JOIN device d ON d.id = r.device_id
                 WHERE r.ended_at IS NULL AND d.revoked_at IS NULL
+                AND NOT EXISTS (SELECT 1 FROM person_access WHERE actor_id = r.actor_id AND NOT usable)
                 SQL,
         };
         if ($operation === Operation::Devices) {

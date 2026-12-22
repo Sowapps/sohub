@@ -110,6 +110,10 @@ final readonly class CurrentAccess implements Access
         if (!$point) {
             return null;
         }
+        if ($this->db->run('SELECT usable FROM person_access WHERE actor_id = ? FOR SHARE',
+            [$point['actor_id']])->fetch(PDO::FETCH_ASSOC) === ['usable' => false]) {
+            return null;
+        }
         if ($point['device_id'] !== null && !$this->db->run(
             'SELECT 1 FROM device WHERE organization_id = ? AND id = ? AND revoked_at IS NULL FOR SHARE',
             [$organization, $point['device_id']],

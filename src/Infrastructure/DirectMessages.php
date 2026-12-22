@@ -126,6 +126,7 @@ final readonly class DirectMessages implements Mailbox
             LEFT JOIN device host ON host.id = p.device_id
             WHERE m.organization_id = :org AND (m.source_id = s.source OR m.target_id = s.source)
                 AND p.ended_at IS NULL AND member.enabled AND host.revoked_at IS NULL
+                AND NOT EXISTS (SELECT 1 FROM person_access WHERE actor_id = p.actor_id AND NOT usable)
             SQL;
         $params = ['org' => $caller->organization, 'source' => $caller->source,
             'context' => $caller->id, 'size' => $cursor->limit + 1];

@@ -41,6 +41,8 @@ final readonly class HostLink implements Link
             SQL;
         $sql .= ' '.self::ASSIGNMENT.' '.<<<'SQL'
             AND d.state = 'recorded' AND m.expires_at > clock_timestamp()
+            AND p.capabilities @> '["text.receive.v1"]'::jsonb
+            AND NOT EXISTS (SELECT 1 FROM person_access WHERE actor_id = p.actor_id AND NOT usable)
             AND EXISTS (SELECT 1 FROM delivery_work q WHERE q.delivery_id = d.id)
             AND NOT EXISTS (
                 SELECT 1 FROM delivery_attempt a WHERE a.delivery_id = d.id AND a.outcome IS DISTINCT FROM 'deferred'
@@ -50,9 +52,18 @@ final readonly class HostLink implements Link
                 JOIN allowed_operation op ON op.context_id = sender.id
                 JOIN allowed_contact g ON g.context_id = sender.id AND g.contact_id = m.target_id
                 JOIN membership sm ON sm.organization_id = sender.organization_id AND sm.actor_id = sender.actor_id
-                JOIN contact_point sp ON sp.id = sender.source_id
+                JOIN contact_point sp ON sp.id = sender.source_id AND sp.actor_id = sender.actor_id
+                LEFT JOIN membership represented ON represented.organization_id = sender.organization_id
+                    AND represented.actor_id = sender.represented_id
                 LEFT JOIN device sd ON sd.id = sp.device_id
                 WHERE sender.id = audit.context_id AND sender.revoked_at IS NULL AND sender.expires_at > clock_timestamp()
+                    AND sender.actor_id = m.actor_id AND sender.client_id = m.client_id AND sender.source_id = m.source_id
+                    AND sender.represented_id IS NOT DISTINCT FROM m.represented_id
+                    AND sender.session_id = audit.session_id AND sender.delegation_id IS NOT DISTINCT FROM audit.delegation_id
+                    AND sender.channel = m.channel AND (sender.represented_id IS NULL OR represented.enabled)
+                    AND NOT EXISTS (SELECT 1 FROM person_access pa
+                        WHERE pa.actor_id IN (sender.actor_id, sender.represented_id) AND NOT pa.usable)
+                    AND NOT EXISTS (SELECT 1 FROM host_binding b WHERE b.context_id = sender.id AND b.revoked_at IS NULL)
                     AND op.operation = m.operation AND op.major = m.major AND sm.enabled
                     AND sp.ended_at IS NULL AND sd.revoked_at IS NULL
             )
@@ -155,7 +166,8 @@ final readonly class HostLink implements Link
         $this->db->run('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$host->id.$write->request_id]);
         $select = <<<'SQL'
             SELECT d.id, d.revision, d.state, d.message_id, m.source_id, m.target_id, m.channel, m.operation, m.major,
-                m.content, h.instance_id, audit.context_id, to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline
+                m.content, m.actor_id, m.client_id, m.represented_id, audit.session_id, audit.delegation_id,
+                h.instance_id, audit.context_id, to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline
             SQL;
         $row = $this->db->run($select.' '.self::ASSIGNMENT.' AND d.id = :id FOR UPDATE OF d FOR SHARE OF h, p, member',
             ['org' => $host->organization, 'context' => $host->id, 'id' => $write->input->delivery_id])->fetch(PDO::FETCH_ASSOC);
@@ -169,7 +181,10 @@ final readonly class HostLink implements Link
     {
         $sender = $this->access->current($row['context_id']);
         if (Operation::resolve($row['operation'], $row['major']) !== Operation::Send
-            || !in_array(Operation::Send, $sender->operations, true) || $sender->source !== $row['source_id']) {
+            || !in_array(Operation::Send, $sender->operations, true) || $sender->source !== $row['source_id']
+            || $sender->actor !== $row['actor_id'] || $sender->represented !== $row['represented_id']
+            || $sender->session !== $row['session_id'] || $sender->client !== $row['client_id']
+            || $sender->channel !== $row['channel'] || $sender->delegation !== $row['delegation_id']) {
             throw Fault::denied();
         }
         $point = $this->access->target($sender, $row['target_id']);
