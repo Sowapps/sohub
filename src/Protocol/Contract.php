@@ -1,0 +1,103 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Protocol;
+
+use DateTimeImmutable;
+use stdClass;
+use Symfony\Component\Uid\Uuid;
+
+final class Contract
+{
+    public static function input(Operation $operation, stdClass $input): void
+    {
+        self::validate($operation->input(), $input);
+        if ($operation === Operation::Send) {
+            $text = $input->input->content->text;
+            if (strlen($text) > 16384 || !preg_match('/\S/u', $text)
+                || preg_match('/[\x00-\x08\x0B-\x1F\x7F-\x9F]/u', $text)) {
+                throw Fault::invalid();
+            }
+        }
+    }
+
+    public static function output(Operation $operation, array $response): void
+    {
+        try {
+            $wire = json_encode($response, JSON_THROW_ON_ERROR);
+            self::validate($operation->output(), json_decode($wire, flags: JSON_THROW_ON_ERROR));
+        } catch (Fault | \JsonException $error) {
+            throw new \UnexpectedValueException('Invalid operation result.', previous: $error);
+        }
+    }
+
+    // Only the closed set of contract keywords used by the built-in operations.
+    private static function validate(array $schema, mixed $value): void
+    {
+        if (isset($schema['enum'])) {
+            if (!in_array($value, $schema['enum'], true)) {
+                throw Fault::invalid();
+            }
+            return;
+        }
+        if (array_key_exists('const', $schema)) {
+            if ($schema['const'] !== $value) {
+                throw Fault::invalid();
+            }
+            return;
+        }
+        if ($schema['type'] === 'array') {
+            if (!is_array($value) || count($value) < ($schema['minItems'] ?? 0)
+                || count($value) > ($schema['maxItems'] ?? PHP_INT_MAX)) {
+                throw Fault::invalid();
+            }
+            foreach ($value as $element) {
+                self::validate($schema['items'], $element);
+            }
+            return;
+        }
+        if ($schema['type'] === 'object') {
+            if (!$value instanceof stdClass) {
+                throw Fault::invalid();
+            }
+            $keys = array_keys((array) $value);
+            if (array_diff($schema['required'], $keys) || array_diff($keys, array_keys($schema['properties']))) {
+                throw Fault::invalid();
+            }
+            if (isset($schema['oneOf'])) {
+                $matches = array_filter($schema['oneOf'], fn ($s) => !array_diff($s['required'], $keys));
+                if (count($matches) !== 1) {
+                    throw Fault::invalid();
+                }
+            }
+            foreach ($value as $key => $field) {
+                self::validate($schema['properties'][$key], $field);
+            }
+            return;
+        }
+        if ($schema['type'] === 'integer') {
+            if (!is_int($value) || $value < $schema['minimum'] || $value > ($schema['maximum'] ?? PHP_INT_MAX)) {
+                throw Fault::invalid();
+            }
+            return;
+        }
+        if ($schema['type'] !== 'string' || !is_string($value) || str_contains($value, "\0")
+            || !mb_check_encoding($value, 'UTF-8')
+            || mb_strlen($value, 'UTF-8') < ($schema['minLength'] ?? 0)
+            || mb_strlen($value, 'UTF-8') > ($schema['maxLength'] ?? PHP_INT_MAX)) {
+            throw Fault::invalid();
+        }
+        if (($schema['format'] ?? '') === 'uuid'
+            && (!Uuid::isValid($value) || $value !== strtolower($value) || strlen($value) !== 36)) {
+            throw Fault::invalid();
+        }
+        if (($schema['format'] ?? '') === 'date-time') {
+            $format = 'Y-m-d\TH:i:s\Z';
+            $time = DateTimeImmutable::createFromFormat('!'.$format, $value, new \DateTimeZone('UTC'));
+            if (!$time || $time->format($format) !== $value || $time->format('Y') === '0000') {
+                throw Fault::invalid();
+            }
+        }
+    }
+}

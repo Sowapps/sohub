@@ -1,0 +1,98 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Http;
+
+use Sowapps\SoHub\Application\Registry;
+use Sowapps\SoHub\Protocol\Fault;
+use Sowapps\SoHub\Protocol\Json;
+use Sowapps\SoHub\Protocol\Operation;
+use stdClass;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+
+final readonly class Api
+{
+    public function __construct(private Registry $registry, private IdentityProvider $identity) {}
+
+    public function handle(Request $request): JsonResponse
+    {
+        $headers = ['Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff'];
+        try {
+            $context = $this->identity->authenticate($request, 'api');
+            if ($context === null) {
+                throw new Fault('unauthenticated', 401, 'Authentication required.');
+            }
+            $op = $this->route($request->getPathInfo());
+            if ($request->getRealMethod() !== ($op->writes() ? 'POST' : 'GET')) {
+                throw new Fault('invalid_input', 405, 'Method not allowed.');
+            }
+            $query = $request->server->get('QUERY_STRING', '');
+            if ($op->writes()) {
+                if ($query !== '' || $request->getContentTypeFormat() !== 'json') {
+                    throw Fault::invalid();
+                }
+                $input = Json::object($request->getContent());
+            } else {
+                if ($request->getContent() !== '') {
+                    throw Fault::invalid();
+                }
+                $input = $this->query($query);
+            }
+            $outcome = $this->registry->call($context, $op, $input);
+            return new JsonResponse($outcome->payload(), $outcome->created ? 202 : 200, $headers);
+        } catch (Fault $fault) {
+            $payload = $fault->payload();
+            if (isset($input->request_id) && is_string($input->request_id)
+                && \Symfony\Component\Uid\Uuid::isValid($input->request_id)) {
+                $payload['request_id'] = $input->request_id;
+            }
+            return new JsonResponse($payload, $fault->status, $headers);
+        } catch (\PDOException | \UnexpectedValueException) {
+            return new JsonResponse(Fault::unavailable()->payload(), 503, $headers);
+        }
+    }
+
+    private function route(string $path): Operation
+    {
+        foreach (Operation::cases() as $op) {
+            if ($op->path() === $path) {
+                return $op;
+            }
+        }
+        if (preg_match('~^/api/v([0-9]+)/([a-z.]+)\.v([0-9]+)$~D', $path, $parts)
+            && ($parts[1] !== '1' || $parts[3] !== '1')) {
+            throw new Fault('unsupported_version', 400, 'Unsupported protocol or operation version.');
+        }
+        throw Fault::hidden();
+    }
+
+    private function query(string $query): stdClass
+    {
+        $input = [];
+        if ($query === '') {
+            return new stdClass();
+        }
+        if (strlen($query) > 4096 || preg_match('/%(?![0-9a-f]{2})/i', $query)) {
+            throw Fault::invalid();
+        }
+        foreach (explode('&', $query) as $pair) {
+            if (!str_contains($pair, '=')) {
+                throw Fault::invalid();
+            }
+            [$key, $value] = array_map('urldecode', explode('=', $pair, 2));
+            if (isset($input[$key]) || !preg_match('/^[a-z_]+$/D', $key)) {
+                throw Fault::invalid();
+            }
+            if ($key === 'limit') {
+                if (!preg_match('/^[1-9][0-9]{0,2}$/D', $value)) {
+                    throw Fault::invalid();
+                }
+                $value = (int) $value;
+            }
+            $input[$key] = $value;
+        }
+        return (object) $input;
+    }
+}

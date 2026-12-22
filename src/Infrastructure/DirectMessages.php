@@ -1,0 +1,168 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Infrastructure;
+
+use PDO;
+use Sowapps\SoHub\Application\Access;
+use Sowapps\SoHub\Application\Context;
+use Sowapps\SoHub\Application\Mailbox;
+use Sowapps\SoHub\Application\Outcome;
+use Sowapps\SoHub\Protocol\Fault;
+use Sowapps\SoHub\Protocol\Operation;
+use stdClass;
+
+// All calls run inside the same transaction as the authorization check.
+final readonly class DirectMessages implements Mailbox
+{
+    public function __construct(private Database $db, private Access $access) {}
+
+    public function send(Context $caller, stdClass $write): Outcome
+    {
+        $input = $write->input;
+        $request = $write->request_id;
+        // Concurrent submissions for one intent must observe the committed
+        // result before creating a conversation. The unique constraint is final.
+        $this->db->run('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [
+            $caller->organization.$caller->source.$request,
+        ]);
+        $existing = $this->byRequest($caller, $request);
+        if ($existing) {
+            $this->access->target($caller, $existing['target_id']);
+            if ($existing['operation'] !== Operation::Send->value || $existing['major'] !== 1
+                || $existing['deadline'] !== $write->expires_at
+                || $existing['in_reply_to'] !== ($input->in_reply_to ?? null)
+                || (isset($input->target) && $existing['target_id'] !== $input->target->id)
+                || $input->content->type !== $existing['body']->type
+                || $input->content->version !== $existing['body']->version
+                || $input->content->text !== $existing['body']->text) {
+                throw new Fault('request_conflict', 409, 'This request already has a different intent.');
+            }
+            return new Outcome($this->receipt($existing), $request);
+        }
+
+        $parent = null;
+        if (isset($input->in_reply_to)) {
+            $parent = $this->byId($caller, $input->in_reply_to, true);
+            if (!$parent || $parent['target_id'] !== $caller->source
+                || !in_array($parent['state'], ['transmitted', 'received', 'read'], true)) {
+                throw Fault::hidden();
+            }
+            $target = $parent['source_id'];
+        } else {
+            $target = $input->target->id;
+        }
+        $point = $this->access->target($caller, $target);
+        if (!in_array('text.receive.v1', $point['capabilities'], true)) {
+            throw new Fault('unsupported_capability', 409, 'The contact does not accept plain text.');
+        }
+        $seconds = $this->db->run(
+            'SELECT EXTRACT(epoch FROM (?::timestamptz - clock_timestamp()))',
+            [$write->expires_at],
+        )->fetchColumn();
+        if ($seconds <= 0) {
+            throw new Fault('expired', 410, 'The request has expired.');
+        }
+        if ($seconds > 86400) {
+            throw Fault::invalid();
+        }
+        $conversation = $parent['conversation_id'] ?? $this->db->insert(
+            'INSERT INTO conversation (id, organization_id) VALUES (:id, :org)',
+            ['org' => $caller->organization],
+        );
+        $id = $this->db->insert(<<<'SQL'
+            INSERT INTO message (id, organization_id, conversation_id, request_id, actor_id, represented_id,
+                client_id, source_id, target_id, in_reply_to, channel, operation, major, content, expires_at)
+            VALUES (:id, :org, :conversation, :request, :actor, :represented, :client, :source, :target,
+                :parent, :channel, :operation, 1, :content, :expires)
+            SQL, [
+                'org' => $caller->organization, 'conversation' => $conversation, 'request' => $request,
+                'actor' => $caller->actor, 'represented' => $caller->represented, 'client' => $caller->client,
+                'source' => $caller->source, 'target' => $target, 'parent' => $parent['id'] ?? null,
+                'channel' => $caller->channel, 'operation' => Operation::Send->value,
+                'content' => json_encode($input->content, JSON_THROW_ON_ERROR), 'expires' => $write->expires_at,
+            ]);
+        $this->db->insert(
+            'INSERT INTO delivery (id, organization_id, message_id) VALUES (:id, :org, :message)',
+            ['org' => $caller->organization, 'message' => $id],
+        );
+        $this->db->run(<<<'SQL'
+            INSERT INTO message_audit (organization_id, message_id, context_id, session_id, delegation_id)
+            VALUES (?, ?, ?, ?, ?)
+            SQL, [$caller->organization, $id, $caller->id, $caller->session, $caller->delegation]);
+        if ($parent && $parent['state'] === 'transmitted') {
+            $this->db->run(<<<'SQL'
+                UPDATE delivery SET state = 'received', revision = revision + 1, changed_at = clock_timestamp()
+                WHERE organization_id = ? AND message_id = ?
+                SQL, [$caller->organization, $parent['id']]);
+        }
+        return new Outcome($this->receipt($this->byId($caller, $id)), $request, true);
+    }
+
+    public function get(Context $caller, stdClass $lookup): array
+    {
+        $row = isset($lookup->message_id)
+            ? $this->byId($caller, $lookup->message_id)
+            : $this->byRequest($caller, $lookup->original_request_id);
+        if (!$row) {
+            throw Fault::hidden();
+        }
+        $sender = $caller->source === $row['source_id'];
+        $this->access->target($caller, $sender ? $row['target_id'] : $row['source_id']);
+        $view = $this->receipt($row);
+        if ($sender || in_array($row['state'], ['transmitted', 'received', 'read'], true)) {
+            $view['content'] = $row['body'];
+            $view['channel'] = $row['channel'];
+        }
+        return $view;
+    }
+
+    private function byRequest(Context $caller, string $key): ?array
+    {
+        return $this->find(<<<'SQL'
+            m.organization_id = ? AND m.actor_id = ? AND m.represented_id IS NOT DISTINCT FROM ?::uuid
+            AND m.client_id = ? AND m.source_id = ? AND m.request_id = ?
+            SQL, [$caller->organization, $caller->actor, $caller->represented, $caller->client, $caller->source, $key]);
+    }
+
+    private function byId(Context $caller, string $id, bool $lock = false): ?array
+    {
+        return $this->find(
+            'm.organization_id = ? AND m.id = ? AND (m.source_id = ? OR m.target_id = ?)',
+            [$caller->organization, $id, $caller->source, $caller->source],
+            $lock,
+        );
+    }
+
+    private function find(string $where, array $params, bool $lock = false): ?array
+    {
+        $query = <<<'SQL'
+            SELECT m.*, d.id AS delivery_id, d.revision AS delivery_revision, d.state,
+                to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline
+            FROM message m JOIN delivery d ON d.message_id = m.id AND d.organization_id = m.organization_id
+            SQL;
+        $row = $this->db->run($query.' WHERE '.$where.($lock ? ' FOR UPDATE OF d' : ''), $params)
+            ->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
+            return null;
+        }
+        $row['body'] = json_decode($row['content'], flags: JSON_THROW_ON_ERROR);
+        return $row;
+    }
+
+    private function receipt(array $row): array
+    {
+        $receipt = [
+            'id' => $row['id'], 'revision' => $row['revision'], 'conversation_id' => $row['conversation_id'],
+            'state' => 'recorded', 'expires_at' => $row['deadline'],
+            'deliveries' => [[
+                'id' => $row['delivery_id'], 'revision' => $row['delivery_revision'], 'state' => $row['state'],
+            ]],
+        ];
+        if ($row['in_reply_to'] !== null) {
+            $receipt['in_reply_to'] = $row['in_reply_to'];
+        }
+        return $receipt;
+    }
+}

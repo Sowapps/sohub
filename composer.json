@@ -1,0 +1,21 @@
+{
+    "name": "sowapps/sohub",
+    "description": "SoHub communication platform",
+    "type": "project",
+    "authors": [
+        {"name": "Florent HAZARD", "email": "f.hazard@sowapps.com"}
+    ],
+    "require": {
+        "php": "^8.5",
+        "ext-pdo_pgsql": "*",
+        "symfony/http-foundation": "^8.2",
+        "symfony/uid": "^8.2"
+    },
+    "autoload": {
+        "psr-4": {"Sowapps\\SoHub\\": "src/"}
+    },
+    "config": {
+        "allow-plugins": false,
+        "sort-packages": true
+    }
+}

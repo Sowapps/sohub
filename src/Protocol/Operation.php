@@ -1,0 +1,115 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Protocol;
+
+enum Operation: string
+{
+    case Devices = 'devices.list';
+    case Contacts = 'contacts.list';
+    case Send = 'messages.send';
+    case Message = 'messages.get';
+
+    public function path(): string
+    {
+        return '/api/v1/'.$this->value.'.v1';
+    }
+
+    public function tool(): string
+    {
+        return 'sohub_1_'.str_replace('.', '_', $this->value).'_v1';
+    }
+
+    public function writes(): bool
+    {
+        return $this === self::Send;
+    }
+
+    public function input(): array
+    {
+        $uuid = ['type' => 'string', 'format' => 'uuid'];
+        return match ($this) {
+            self::Devices, self::Contacts => self::object([
+                'query' => ['type' => 'string', 'maxLength' => 256],
+                'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 25],
+                'cursor' => $uuid,
+            ]),
+            self::Message => self::object(['message_id' => $uuid, 'original_request_id' => $uuid])
+                + ['oneOf' => [['required' => ['message_id']], ['required' => ['original_request_id']]]],
+            self::Send => self::object([
+                'request_id' => $uuid,
+                'expires_at' => ['type' => 'string', 'format' => 'date-time', 'pattern' => 'Z$'],
+                'input' => self::object([
+                    'target' => self::object([
+                        'kind' => ['const' => 'contact_point'],
+                        'id' => $uuid,
+                    ], ['kind', 'id']),
+                    'in_reply_to' => $uuid,
+                    'content' => self::object([
+                        'type' => ['const' => 'text'],
+                        'version' => ['const' => 1],
+                        'text' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 16384,
+                            'description' => 'Nonblank plain text, at most 16384 UTF-8 bytes.'],
+                    ], ['type', 'version', 'text']),
+                ], ['content']) + ['oneOf' => [['required' => ['target']], ['required' => ['in_reply_to']]]],
+            ], ['request_id', 'expires_at', 'input']),
+        };
+    }
+
+    public function output(): array
+    {
+        $uuid = ['type' => 'string', 'format' => 'uuid'];
+        $revision = ['type' => 'integer', 'minimum' => 1];
+        $string = ['type' => 'string'];
+        $time = ['type' => 'string', 'format' => 'date-time', 'pattern' => 'Z$'];
+        $object = ['id' => $uuid, 'revision' => $revision];
+        if ($this === self::Devices || $this === self::Contacts) {
+            $fields = $object + ['name' => $string];
+            if ($this === self::Devices) {
+                $fields['owner_kind'] = ['enum' => ['person', 'organization']];
+            } else {
+                $fields['capabilities'] = ['type' => 'array', 'items' => $string];
+                $fields['availability'] = $string;
+            }
+            $required = array_keys($fields);
+            if ($this === self::Contacts) {
+                $fields['observed_at'] = $time;
+            }
+            $result = self::object([
+                'items' => ['type' => 'array', 'items' => self::object($fields, $required), 'maxItems' => 100],
+                'next_cursor' => $uuid,
+            ], ['items']);
+        } else {
+            $delivery = self::object($object + ['state' => ['enum' => [
+                'recorded', 'transmitted', 'received', 'read', 'expired', 'rejected', 'failed', 'unknown',
+            ]]], ['id', 'revision', 'state']);
+            $fields = $object + [
+                'conversation_id' => $uuid, 'state' => ['const' => 'recorded'], 'expires_at' => $time,
+                'deliveries' => ['type' => 'array', 'items' => $delivery, 'minItems' => 1, 'maxItems' => 1],
+            ];
+            $required = array_keys($fields);
+            $fields['in_reply_to'] = $uuid;
+            if ($this === self::Message) {
+                $fields['content'] = self::Send->input()['properties']['input']['properties']['content'];
+                $fields['channel'] = $string;
+            }
+            $result = self::object($fields, $required);
+        }
+        $envelope = ['result' => $result];
+        if ($this->writes()) {
+            $envelope['request_id'] = $uuid;
+        }
+        return self::object($envelope, array_keys($envelope));
+    }
+
+    private static function object(array $properties, array $required = []): array
+    {
+        return [
+            'type' => 'object',
+            'properties' => $properties,
+            'required' => $required,
+            'additionalProperties' => false,
+        ];
+    }
+}

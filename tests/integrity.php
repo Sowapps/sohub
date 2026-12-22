@@ -1,0 +1,38 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+use Sowapps\SoHub\Protocol\Fault;
+use Sowapps\SoHub\Protocol\Json;
+
+foreach (['{"text":"a","text":"b"}', '{"outer":[{"x":true,"\u0078":1}]}', '{"0":{},"0":2}'] as $wire) {
+    try {
+        Json::object($wire);
+        throw new RuntimeException('Accepted a duplicate member.');
+    } catch (Fault $fault) {
+        $f->check($fault->reason === 'invalid_input', 'Duplicate key detection');
+    }
+}
+$escaped = ['one' => ['x' => '"}, {["name":4]', 'y' => '\\'], 'two' => ['x' => '{}']];
+$f->check(Json::object(json_encode($escaped, JSON_THROW_ON_ERROR))->one->x === $escaped['one']['x'], 'Escaped text');
+$f->api('phone', 'messages.send.v1', 413, str_repeat(' ', 131073), 'too_large');
+
+$f->sql("ALTER TABLE message_audit ADD CONSTRAINT simulated_failure CHECK (false) NOT VALID");
+$f->api('phone', 'messages.send.v1', 503, $f->write('interrupted'), 'unavailable');
+$f->sql('ALTER TABLE message_audit DROP CONSTRAINT simulated_failure');
+foreach (['message', 'delivery', 'conversation', 'message_audit'] as $table) {
+    $f->check($f->sql("SELECT count(*) FROM $table")->fetchColumn() === 0, 'Rollback includes '.$table);
+}
+
+$f->sql("UPDATE contact_point SET capabilities = '[]' WHERE id = ?", [$f->id('agent.point')]);
+$f->api('phone', 'messages.send.v1', 409, $f->write('no-capability'), 'unsupported_capability');
+$f->sql("UPDATE contact_point SET capabilities = '[\"text.receive.v1\"]' WHERE id = ?", [$f->id('agent.point')]);
+$f->sql('UPDATE access_context SET expires_at = now() WHERE id = ?', [$f->id('limited')]);
+$f->api('limited', 'devices.list.v1', 403, code: 'forbidden');
+$f->sql("UPDATE membership SET enabled = false WHERE actor_id = ?", [$f->id('service')]);
+$f->api('phone', 'messages.send.v1', 404, $f->write('disabled'), 'not_found');
+$f->api('agent', 'contacts.list.v1', 403, code: 'forbidden');
+$f->sql("UPDATE membership SET enabled = true WHERE actor_id = ?", [$f->id('service')]);
+$f->sql("UPDATE organization SET enabled = false WHERE id = ?", [$f->id('home')]);
+$f->api('phone', 'devices.list.v1', 403, code: 'forbidden');
+$f->sql("UPDATE organization SET enabled = true WHERE id = ?", [$f->id('home')]);

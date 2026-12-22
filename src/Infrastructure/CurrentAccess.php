@@ -1,0 +1,91 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Infrastructure;
+
+use PDO;
+use Sowapps\SoHub\Application\Access;
+use Sowapps\SoHub\Application\Context;
+use Sowapps\SoHub\Protocol\Fault;
+use Sowapps\SoHub\Protocol\Operation;
+
+final readonly class CurrentAccess implements Access
+{
+    public function __construct(private Database $db) {}
+
+    public function current(string $contextId): Context
+    {
+        $row = $this->db->run(<<<'SQL'
+            SELECT a.*
+            FROM access_context a
+            JOIN organization o ON o.id = a.organization_id AND o.enabled
+            JOIN membership m ON m.organization_id = a.organization_id AND m.actor_id = a.actor_id AND m.enabled
+            WHERE a.id = :id AND a.revoked_at IS NULL AND a.expires_at > clock_timestamp()
+            FOR SHARE OF a, o, m
+            SQL, ['id' => $contextId])->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
+            throw Fault::denied();
+        }
+        if ($row['represented_id'] !== null && !$this->db->run(
+            'SELECT 1 FROM membership WHERE organization_id = ? AND actor_id = ? AND enabled FOR SHARE',
+            [$row['organization_id'], $row['represented_id']],
+        )->fetchColumn()) {
+            throw Fault::denied();
+        }
+        if ($row['source_id'] !== null) {
+            $source = $this->livePoint($row['organization_id'], $row['source_id']);
+            if (!$source || $source['actor_id'] !== $row['actor_id']) {
+                throw Fault::denied();
+            }
+        }
+        $rights = $this->db->run(
+            'SELECT operation FROM allowed_operation WHERE context_id = ? AND major = 1 FOR SHARE',
+            [$contextId],
+        )->fetchAll(PDO::FETCH_COLUMN);
+        $operations = array_values(array_filter(Operation::cases(), static fn ($op) =>
+            in_array($op->value, $rights, true)
+            && ($row['source_id'] !== null || !in_array($op, [Operation::Send, Operation::Message], true))
+        ));
+        return new Context(
+            $contextId, $row['organization_id'], $row['actor_id'], $row['represented_id'],
+            $row['client_id'], $row['session_id'], $row['delegation_id'], $row['source_id'],
+            $row['channel'], $operations,
+        );
+    }
+
+    public function target(Context $caller, string $contactId): array
+    {
+        if (!$this->db->run(
+            'SELECT 1 FROM allowed_contact WHERE context_id = ? AND contact_id = ? FOR SHARE',
+            [$caller->id, $contactId],
+        )->fetchColumn()) {
+            throw Fault::hidden();
+        }
+        $point = $this->livePoint($caller->organization, $contactId);
+        if (!$point) {
+            throw Fault::hidden();
+        }
+        return $point;
+    }
+
+    private function livePoint(string $organization, string $id): ?array
+    {
+        $point = $this->db->run(<<<'SQL'
+            SELECT p.* FROM contact_point p
+            JOIN membership m ON m.organization_id = p.organization_id AND m.actor_id = p.actor_id AND m.enabled
+            WHERE p.organization_id = ? AND p.id = ? AND p.ended_at IS NULL FOR SHARE OF p, m
+            SQL, [$organization, $id])->fetch(PDO::FETCH_ASSOC);
+        if (!$point) {
+            return null;
+        }
+        if ($point['device_id'] !== null && !$this->db->run(
+            'SELECT 1 FROM device WHERE organization_id = ? AND id = ? AND revoked_at IS NULL FOR SHARE',
+            [$organization, $point['device_id']],
+        )->fetchColumn()) {
+            return null;
+        }
+        $point['capabilities'] = json_decode($point['capabilities'], flags: JSON_THROW_ON_ERROR);
+        return $point;
+    }
+}

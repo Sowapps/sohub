@@ -1,0 +1,26 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+require dirname(__DIR__).'/vendor/autoload.php';
+require __DIR__.'/Fixture.php';
+
+use Symfony\Component\HttpFoundation\Request;
+
+[$schema, $ids, $write] = json_decode(fgets(STDIN), true, flags: JSON_THROW_ON_ERROR);
+if (!preg_match('/^test_[a-f0-9]{24}$/D', $schema)) {
+    throw new RuntimeException('Test schema required.');
+}
+$connection = new PDO(getenv('SOHUB_TEST_DSN'), getenv('PGUSER') ?: null, getenv('PGPASSWORD') ?: null);
+$connection->exec("SET search_path TO $schema");
+$fixture = new Fixture($connection);
+$fixture->ids = $ids;
+$request = Request::create('/api/v1/messages.send.v1', 'POST', server: [
+    'HTTP_AUTHORIZATION' => 'Bearer test-api-phone', 'CONTENT_TYPE' => 'application/json',
+], content: json_encode($write, JSON_THROW_ON_ERROR));
+echo "ready\n";
+if (fgets(STDIN) !== "go\n") {
+    exit(1);
+}
+$response = $fixture->api->handle($request);
+echo json_encode([$response->getStatusCode(), $response->getContent()], JSON_THROW_ON_ERROR)."\n";

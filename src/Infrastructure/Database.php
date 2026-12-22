@@ -1,0 +1,62 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Infrastructure;
+
+use PDO;
+use PDOException;
+use PDOStatement;
+use Sowapps\SoHub\Protocol\Fault;
+use Symfony\Component\Uid\Uuid;
+
+final readonly class Database implements \Sowapps\SoHub\Application\Transaction
+{
+    public function __construct(private PDO $pdo)
+    {
+        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, false);
+    }
+
+    public function run(string $sql, array $params = []): PDOStatement
+    {
+        $statement = $this->pdo->prepare($sql);
+        $statement->execute($params);
+        return $statement;
+    }
+
+    public function transaction(callable $work): mixed
+    {
+        try {
+            $this->pdo->beginTransaction();
+            $this->pdo->exec("SET LOCAL TIME ZONE 'UTC'");
+            $this->pdo->exec("SET LOCAL statement_timeout = '4s'");
+            $this->pdo->exec("SET LOCAL lock_timeout = '1s'");
+            $result = $work();
+            $this->pdo->commit();
+            return $result;
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            if ($e instanceof PDOException && in_array($e->getCode(), ['55P03', '57014', '40P01', '40001'], true)) {
+                throw Fault::unavailable();
+            }
+            throw $e;
+        }
+    }
+
+    // Retry only collisions on a server-assigned primary key. Caller keys
+    // are handled separately and must never be replaced.
+    public function insert(string $sql, array $values): string
+    {
+        for ($i = 0; $i < 3; ++$i) {
+            $id = (string) Uuid::v7();
+            $saved = $this->run($sql.' ON CONFLICT (id) DO NOTHING RETURNING id', ['id' => $id] + $values);
+            if ($saved->fetchColumn() !== false) {
+                return $id;
+            }
+        }
+        throw Fault::unavailable();
+    }
+}

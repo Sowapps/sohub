@@ -4,7 +4,7 @@
 
 The accepted design uses UUIDs with conflict handling by SoHub, versioned operations to identify transmission types, JSON input and output contracts, and capabilities and actions declared by contact points. The wire protocol requires no digest. Application-specific workflows stay outside the core.
 
-The [exchange examples and acceptance cases](exchanges.md) describe the proposed bindings. The UUID variant, schema dialect, field names, defaults, automatic input safeguards and other open decisions still require review or evidence. No running service or implementation conformance is claimed.
+The [exchange examples and acceptance cases](exchanges.md) describe the proposed bindings. The UUID variant, schema dialect, field names, defaults, automatic input safeguards and other open decisions still require review or evidence. See the [development instructions](../../README.md) for the subset under test.
 
 The foundation exposes device listing as the first common operation. The first messaging increment adds a conversation with an existing agent. Later examples test extensibility only. Approval of this contract does not enable any later feature.
 

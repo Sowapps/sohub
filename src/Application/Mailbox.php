@@ -1,0 +1,14 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Application;
+
+use stdClass;
+
+interface Mailbox
+{
+    public function send(Context $caller, stdClass $write): Outcome;
+
+    public function get(Context $caller, stdClass $lookup): array;
+}
