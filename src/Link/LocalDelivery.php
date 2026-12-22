@@ -10,15 +10,15 @@ use RuntimeException;
 // coordinates. Keep the directory private and durable across restarts.
 final readonly class LocalDelivery
 {
+    private array $identity;
+
     public function __construct(
         private string $directory,
         private string $contact,
         private string $instance,
         private ?GuardedPrompt $prompt,
     ) {
-        if (!is_dir($directory) || is_link($directory) || (fileperms($directory) & 077) !== 0) {
-            throw new RuntimeException('A private delivery directory is required.');
-        }
+        $this->identity = $this->directoryIdentity();
     }
 
     public function submit(SubmissionRequest $request): Submission
@@ -26,12 +26,34 @@ final readonly class LocalDelivery
         if ($request->contact !== $this->contact || $request->instance !== $this->instance) {
             return Submission::Deferred;
         }
-        $file = fopen($this->directory.'/'.$request->delivery, 'c+b');
+        if ($this->directoryIdentity() !== $this->identity) {
+            return Submission::Unknown;
+        }
+        $path = $this->directory.'/'.$request->delivery;
+        $mask = umask(0077);
+        try {
+            $file = @fopen($path, 'x+b');
+        } finally {
+            umask($mask);
+        }
         if (!$file) {
-            throw new RuntimeException('Cannot open delivery record.');
+            clearstatcache(true, $path);
+            $stat = @lstat($path);
+            if (!$stat || ($stat['mode'] & 0170000) !== 0100000 || $stat['nlink'] !== 1) {
+                return Submission::Unknown;
+            }
+            $file = @fopen($path, 'r+b');
+        }
+        if (!$file) {
+            return Submission::Unknown;
         }
         try {
-            if (!flock($file, LOCK_EX | LOCK_NB)) {
+            clearstatcache(true, $path);
+            $named = @lstat($path);
+            $opened = fstat($file);
+            if (!$named || !$opened || $named['dev'] !== $opened['dev'] || $named['ino'] !== $opened['ino']
+                || $opened['nlink'] !== 1 || $opened['uid'] !== $this->identity[2]
+                || ($opened['mode'] & 0170022) !== 0100000 || !flock($file, LOCK_EX | LOCK_NB)) {
                 return Submission::Unknown;
             }
             $size = fstat($file)['size'];
@@ -50,7 +72,14 @@ final readonly class LocalDelivery
                     || !is_int($saved['revision'] ?? null) || !is_string($saved['state'] ?? null)) {
                     return Submission::Unknown;
                 }
+                if (($saved['message'] ?? null) !== $request->message || ($saved['contact'] ?? null) !== $this->contact
+                    || ($saved['instance'] ?? null) !== $this->instance) {
+                    return Submission::Unknown;
+                }
                 if ($saved['attempt'] === $request->attempt) {
+                    if ($saved['revision'] !== $request->revision) {
+                        return Submission::Unknown;
+                    }
                     return Submission::tryFrom($saved['state']) ?? Submission::Unknown;
                 }
                 if ($saved['state'] !== Submission::Deferred->value || $request->revision <= $saved['revision']) {
@@ -76,9 +105,20 @@ final readonly class LocalDelivery
         }
     }
 
+    private function directoryIdentity(): array
+    {
+        clearstatcache(true, $this->directory);
+        $stat = @lstat($this->directory);
+        if (!$stat || ($stat['mode'] & 0170077) !== 0040000) {
+            throw new RuntimeException('A private delivery directory is required.');
+        }
+        return [$stat['dev'], $stat['ino'], $stat['uid']];
+    }
+
     private function record($file, SubmissionRequest $request, Submission $outcome): void
     {
         $json = json_encode([
+            'message' => $request->message, 'contact' => $this->contact, 'instance' => $this->instance,
             'revision' => $request->revision, 'attempt' => $request->attempt, 'state' => $outcome->value,
         ], JSON_THROW_ON_ERROR)."\n";
         if (fseek($file, 0, SEEK_END) !== 0 || fwrite($file, $json) !== strlen($json) || !fsync($file)) {

@@ -72,6 +72,28 @@ try {
     $f->check(count($prompt->writes) === 1, 'No duplicate after restart');
     $f->check(!str_contains(file_get_contents($dir.'/'.$request->delivery), 'Test sample'), 'No message content in local journal');
 
+    $dispatchPayload['result']['attempt_id'] = $request->attempt;
+    $dispatchPayload['result']['revision'] = $request->revision;
+    $rebound = $dispatchPayload;
+    $rebound['result']['message_id'] = $f->id('different-message');
+    $f->check($restart->submit(SubmissionRequest::fromDispatch($rebound, $rebound['request_id'])) === Submission::Unknown,
+        'Evidence cannot be reassigned to a different message');
+    $rebound = $dispatchPayload;
+    $rebound['result']['revision']++;
+    $f->check($restart->submit(SubmissionRequest::fromDispatch($rebound, $rebound['request_id'])) === Submission::Unknown,
+        'Evidence requires the recorded revision');
+    $file = $dir.'/'.$request->delivery;
+    $f->check((fileperms($file) & 077) === 0, 'Private file permissions');
+    $dispatchPayload['result']['id'] = $f->id('symbolic');
+    $linked = $next();
+    symlink($file, $dir.'/'.$linked->delivery);
+    $f->check($restart->submit($linked) === Submission::Unknown, 'Symbolic journal entry refused');
+    $dispatchPayload['result']['id'] = $f->id('hard-link');
+    $linked = $next();
+    link($file, $dir.'/'.$linked->delivery);
+    $f->check($restart->submit($linked) === Submission::Unknown, 'Shared journal entry refused');
+    $f->check(count($prompt->writes) === 1, 'No effect after binding mismatches');
+
     $prompt->state = 'interrupted';
     $dispatchPayload['result']['id'] = $f->id('interrupted-delivery');
     $request = $next();
