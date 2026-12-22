@@ -24,7 +24,7 @@ final readonly class PageCursor
         $this->limit = $filter->limit ?? 25;
         $this->scope = [
             'context' => $caller->id,
-            'operation' => $operation->value,
+            'operation' => $operation->operation(), 'major' => $operation->major(),
             'query' => json_encode([$filter->query ?? '', $filter->conversation_id ?? null], JSON_THROW_ON_ERROR),
         ];
     }
@@ -37,7 +37,7 @@ final readonly class PageCursor
         $row = $this->db->run(<<<'SQL'
             SELECT last_id, last_at FROM list_cursor
             WHERE id = :cursor AND context_id = :context AND operation = :operation
-                AND major = 1 AND query = :query AND expires_at > clock_timestamp()
+                AND major = :major AND query = :query AND expires_at > clock_timestamp()
             SQL, $this->scope + ['cursor' => $this->filter->cursor])->fetch(PDO::FETCH_ASSOC);
         if (!$row) {
             throw Fault::invalid();
@@ -55,7 +55,7 @@ final readonly class PageCursor
         $last = end($items);
         $cursor = $this->db->insert(<<<'SQL'
             INSERT INTO list_cursor (id, context_id, operation, major, query, last_id, last_at, expires_at)
-            VALUES (:id, :context, :operation, 1, :query, :last, :time, clock_timestamp() + interval '10 minutes')
+            VALUES (:id, :context, :operation, :major, :query, :last, :time, clock_timestamp() + interval '10 minutes')
             SQL, $this->scope + ['last' => $last['id'], 'time' => $last['created_at'] ?? null]);
         return ['next_cursor' => $cursor];
     }

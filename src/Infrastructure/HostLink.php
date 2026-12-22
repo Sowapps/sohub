@@ -158,7 +158,8 @@ final readonly class HostLink implements Link
     private function checkSender(array $row): void
     {
         $sender = $this->access->current($row['context_id']);
-        if (!in_array(Operation::Send, $sender->operations, true) || $sender->source !== $row['source_id']) {
+        if (Operation::resolve($row['operation'], $row['major']) !== Operation::Send
+            || !in_array(Operation::Send, $sender->operations, true) || $sender->source !== $row['source_id']) {
             throw Fault::denied();
         }
         $point = $this->access->target($sender, $row['target_id']);

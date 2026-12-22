@@ -56,7 +56,8 @@ final readonly class Web
         }
         $language = $request->getPreferredLanguage(['en', 'fr']);
         $copy = json_decode(file_get_contents(self::ROOT.'locales/'.$language.'.json'), true, flags: JSON_THROW_ON_ERROR);
-        $operations = array_column($visible, 'value');
+        $operations = array_map(static fn (Operation $op) => $op->operation(),
+            array_values(array_filter($visible, static fn (Operation $op) => $op->major() === 1)));
         $can = static fn (Operation $op): bool => in_array($op, $visible, true);
         ob_start();
         require self::ROOT.'shell.php';

@@ -6,15 +6,32 @@ namespace Sowapps\SoHub\Protocol;
 
 enum Operation: string
 {
-    case Devices = 'devices.list';
-    case Contacts = 'contacts.list';
-    case Send = 'messages.send';
-    case History = 'messages.list';
-    case Message = 'messages.get';
+    case Devices = 'devices.list.v1';
+    case Contacts = 'contacts.list.v1';
+    case Send = 'messages.send.v1';
+    case History = 'messages.list.v1';
+    case Message = 'messages.get.v1';
 
-    case Poll = 'deliveries.poll';
-    case Dispatch = 'deliveries.dispatch';
-    case Acknowledge = 'deliveries.ack';
+    case Poll = 'deliveries.poll.v1';
+    case Dispatch = 'deliveries.dispatch.v1';
+    case Acknowledge = 'deliveries.ack.v1';
+
+    public const int PROTOCOL = 1;
+
+    public function operation(): string
+    {
+        return substr($this->value, 0, strrpos($this->value, '.v'));
+    }
+
+    public function major(): int
+    {
+        return (int) substr($this->value, strrpos($this->value, '.v') + 2);
+    }
+
+    public static function resolve(string $operation, int $major): ?self
+    {
+        return self::tryFrom($operation.'.v'.$major);
+    }
 
     public function hostOnly(): bool
     {
@@ -23,12 +40,12 @@ enum Operation: string
 
     public function path(): string
     {
-        return '/api/v1/'.$this->value.'.v1';
+        return '/api/v'.self::PROTOCOL.'/'.$this->value;
     }
 
     public function tool(): string
     {
-        return 'sohub_1_'.str_replace('.', '_', $this->value).'_v1';
+        return 'sohub_'.self::PROTOCOL.'_'.str_replace('.', '_', $this->value);
     }
 
     public function writes(): bool

@@ -30,7 +30,7 @@ final readonly class DirectMessages implements Mailbox
         $existing = $this->byRequest($caller, $request);
         if ($existing) {
             $this->access->target($caller, $existing['target_id']);
-            if ($existing['operation'] !== Operation::Send->value || $existing['major'] !== 1
+            if ($existing['operation'] !== Operation::Send->operation() || $existing['major'] !== Operation::Send->major()
                 || $existing['deadline'] !== $write->expires_at
                 || $existing['in_reply_to'] !== ($input->in_reply_to ?? null)
                 || (isset($input->target) && $existing['target_id'] !== $input->target->id)
@@ -75,12 +75,12 @@ final readonly class DirectMessages implements Mailbox
             INSERT INTO message (id, organization_id, conversation_id, request_id, actor_id, represented_id,
                 client_id, source_id, target_id, target_instance_id, in_reply_to, channel, operation, major, content, expires_at)
             VALUES (:id, :org, :conversation, :request, :actor, :represented, :client, :source, :target, :instance,
-                :parent, :channel, :operation, 1, :content, :expires)
+                :parent, :channel, :operation, :major, :content, :expires)
             SQL, [
                 'instance' => $point['instance_id'], 'org' => $caller->organization, 'conversation' => $conversation, 'request' => $request,
                 'actor' => $caller->actor, 'represented' => $caller->represented, 'client' => $caller->client,
                 'source' => $caller->source, 'target' => $target, 'parent' => $parent['id'] ?? null,
-                'channel' => $caller->channel, 'operation' => Operation::Send->value,
+                'channel' => $caller->channel, 'operation' => Operation::Send->operation(), 'major' => Operation::Send->major(),
                 'content' => json_encode($input->content, JSON_THROW_ON_ERROR), 'expires' => $write->expires_at,
             ]);
         $this->db->insert(

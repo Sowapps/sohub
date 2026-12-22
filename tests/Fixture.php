@@ -103,7 +103,7 @@ final class Fixture implements IdentityProvider
             if ($operation->hostOnly() !== ($name === 'host')) {
                 continue;
             }
-            $this->sql('INSERT INTO allowed_operation VALUES (?, ?, 1)', [$this->id($name), $operation->value]);
+            $this->sql('INSERT INTO allowed_operation VALUES (?, ?, ?)', [$this->id($name), $operation->operation(), $operation->major()]);
         }
     }
 

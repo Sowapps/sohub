@@ -17,6 +17,7 @@ try {
     $f = new Fixture($db);
     require __DIR__.'/migrations.php';
     $f->seed();
+    require __DIR__.'/versioning.php';
     require __DIR__.'/directory.php';
     require __DIR__.'/mcp.php';
     require __DIR__.'/integrity.php';
