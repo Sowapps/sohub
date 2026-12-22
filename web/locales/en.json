@@ -38,5 +38,6 @@
     "incoming": "From contact",
     "outgoing": "You",
     "waiting": "Pending delivery",
-    "throttled": "Request limit reached. Try again shortly."
+    "throttled": "Request limit reached. Try again shortly.",
+    "inReplyTo": "In reply to"
 }

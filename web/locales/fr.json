@@ -38,5 +38,6 @@
     "incoming": "Du contact",
     "outgoing": "Vous",
     "waiting": "En attente de remise",
-    "throttled": "Limite de requêtes atteinte. Réessaie dans un instant."
+    "throttled": "Limite de requêtes atteinte. Réessaie dans un instant.",
+    "inReplyTo": "En réponse à"
 }

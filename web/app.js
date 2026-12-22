@@ -83,9 +83,22 @@ function renderChat() {
     $('#binding').replaceChildren(displayId(active.point.id));
     $('#draft').value = active.text;
     $('#history').replaceChildren();
+    const visible = new Map(active.history.map(item => [item.id, item]));
     for (const item of active.history) {
         const bubble = element('article', '', item.direction || 'outgoing');
         bubble.setAttribute('aria-label', t[item.direction || 'outgoing']);
+        if (item.replyTo) {
+            const parent = visible.get(item.replyTo);
+            const quote = element('blockquote', '');
+            quote.append(element('span', t.inReplyTo + ' '));
+            if (parent?.text) {
+                const text = Array.from(parent.text.trim().replace(/\s+/gu, ' '));
+                quote.append(element('bdi', text.slice(0, 72).join('') + (text.length > 72 ? '…' : '')));
+            } else {
+                quote.append(displayId(item.replyTo));
+            }
+            bubble.append(quote);
+        }
         bubble.append(element('p', item.text ?? t.waiting), element('small', t[item.state] || t.unknown));
         $('#history').append(bubble);
     }
@@ -116,7 +129,7 @@ async function syncHistory(older = false) {
         const result = await request('messages.list.v1?' + query);
         if (generation !== (chat.change || 0)) return;
         const rows = result.items.filter(item => item.contact_point_id === chat.point.id).reverse().map(item => ({
-            id: item.id, text: item.content?.text, state: item.deliveries[0].state, direction: item.direction,
+            id: item.id, replyTo: item.in_reply_to, text: item.content?.text, state: item.deliveries[0].state, direction: item.direction,
         }));
         chat.history = older ? [...rows, ...chat.history] : rows;
         chat.cursor = result.next_cursor;
