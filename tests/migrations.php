@@ -36,3 +36,9 @@ try {
     $f->check(str_contains($e->getMessage(), 'newer'), 'Unknown later schema refused');
 }
 $db->exec('DELETE FROM sohub_migration WHERE version = 999');
+
+$db->beginTransaction();
+$db->exec('DELETE FROM sohub_migration WHERE version = (SELECT max(version) FROM sohub_migration)');
+$f->check(!$migrations->current(), 'Read-only pending migration detection');
+$db->rollBack();
+$f->check($migrations->current(), 'Current migration history');

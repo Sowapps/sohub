@@ -76,6 +76,7 @@ $f->api('host', $ack, 409, ['request_id' => $f->id('stale-report'), 'expected_re
 // A disconnect after a possible effect must never put the body back into circulation.
 $f->sql("UPDATE delivery_attempt SET submit_before = now() - interval '1 second' WHERE id = ?", [$handoff['attempt_id']]);
 $f->check($f->api('phone', $get, 200)['result']['deliveries'][0]['state'] === 'unknown', 'Unknown after timeout');
+$f->check($health->inspect()['deliveries']['uncertain'] === 1, 'Unresolved effects visible before repair');
 $f->check($f->api('host', $poll, 200)['result']['items'] === [], 'An uncertain submission stays blocked');
 $report['request_id'] = $f->id('uncertain');
 $report['expected_revision'] = 4;

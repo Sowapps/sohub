@@ -14,11 +14,6 @@ final readonly class Migrations
     /** Apply a complete, ordered release. Never call this during a request. */
     public function apply(): array
     {
-        $scripts = glob(__DIR__.'/../../database/*.sql');
-        if (!$scripts) {
-            throw new RuntimeException('No migrations found.');
-        }
-        sort($scripts, SORT_STRING);
         $this->pdo->beginTransaction();
         try {
             $this->pdo->exec("SET LOCAL lock_timeout = '10s'");
@@ -31,30 +26,9 @@ final readonly class Migrations
                     applied_at timestamptz NOT NULL DEFAULT clock_timestamp()
                 )
                 SQL);
-            $installed = $this->pdo->query('SELECT version, name, checksum FROM sohub_migration ORDER BY version')
-                ->fetchAll(PDO::FETCH_ASSOC);
-            if (count($installed) > count($scripts)) {
-                throw new RuntimeException('This database is newer than the release.');
-            }
             $record = $this->pdo->prepare('INSERT INTO sohub_migration (version, name, checksum) VALUES (?, ?, ?)');
             $applied = [];
-            foreach ($scripts as $index => $path) {
-                $name = basename($path);
-                $version = $index + 1;
-                if (!preg_match('/^([0-9]{3})_[a-z0-9_]+\.sql$/D', $name, $parts) || (int) $parts[1] !== $version) {
-                    throw new RuntimeException('Migrations must be consecutively numbered.');
-                }
-                $sql = file_get_contents($path);
-                if ($sql === false || trim($sql) === '') {
-                    throw new RuntimeException('Cannot read migration '.$name);
-                }
-                $checksum = hash('sha256', $sql);
-                if (isset($installed[$index])) {
-                    if ($installed[$index] !== compact('version', 'name', 'checksum')) {
-                        throw new RuntimeException('Installed migration differs from '.$name);
-                    }
-                    continue;
-                }
+            foreach ($this->pending() as [$version, $name, $checksum, $sql]) {
                 $this->pdo->exec($sql);
                 $record->execute([$version, $name, $checksum]);
                 $applied[] = $name;
@@ -67,5 +41,45 @@ final readonly class Migrations
             }
             throw $error;
         }
+    }
+
+    public function current(): bool
+    {
+        return !$this->pending();
+    }
+
+    private function pending(): array
+    {
+        $scripts = glob(__DIR__.'/../../database/*.sql');
+        if (!$scripts) {
+            throw new RuntimeException('No migrations found.');
+        }
+        sort($scripts, SORT_STRING);
+        $installed = $this->pdo->query('SELECT version, name, checksum FROM sohub_migration ORDER BY version')
+            ->fetchAll(PDO::FETCH_ASSOC);
+        if (count($installed) > count($scripts)) {
+            throw new RuntimeException('This database is newer than the release.');
+        }
+        $pending = [];
+        foreach ($scripts as $index => $path) {
+            $name = basename($path);
+            $version = $index + 1;
+            if (!preg_match('/^([0-9]{3})_[a-z0-9_]+\.sql$/D', $name, $parts) || (int) $parts[1] !== $version) {
+                throw new RuntimeException('Migrations must be consecutively numbered.');
+            }
+            $sql = file_get_contents($path);
+            if ($sql === false || trim($sql) === '') {
+                throw new RuntimeException('Cannot read migration '.$name);
+            }
+            $checksum = hash('sha256', $sql);
+            if (isset($installed[$index])) {
+                if ($installed[$index] !== compact('version', 'name', 'checksum')) {
+                    throw new RuntimeException('Installed migration differs from '.$name);
+                }
+                continue;
+            }
+            $pending[] = [$version, $name, $checksum, $sql];
+        }
+        return $pending;
     }
 }
