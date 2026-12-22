@@ -15,6 +15,7 @@ final readonly class Registry
         private Access $access,
         private Directory $directory,
         private Mailbox $mailbox,
+        private Link $link,
         private Transaction $transaction,
     ) {}
 
@@ -33,6 +34,9 @@ final readonly class Registry
             Contract::input($operation, $input);
             $result = match ($operation) {
                 Operation::Devices, Operation::Contacts => new Outcome($this->directory->page($caller, $operation, $input)),
+                Operation::Poll => new Outcome($this->link->poll($caller, $input)),
+                Operation::Dispatch => $this->link->dispatch($caller, $input),
+                Operation::Acknowledge => $this->link->acknowledge($caller, $input),
                 Operation::Send => $this->mailbox->send($caller, $input),
                 Operation::History => new Outcome($this->mailbox->history($caller, $input)),
                 Operation::Message => new Outcome($this->mailbox->get($caller, $input)),

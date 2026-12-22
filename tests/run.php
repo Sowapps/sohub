@@ -22,11 +22,11 @@ try {
     require __DIR__.'/integrity.php';
     require __DIR__.'/concurrent.php';
     require __DIR__.'/web.php';
-    $db->exec('TRUNCATE delivery, message, conversation, message_audit');
+    $db->exec('TRUNCATE delivery_evidence, delivery_attempt, delivery, message, conversation, message_audit');
     if (in_array('--http', $argv, true)) {
         require __DIR__.'/http/run.php';
     }
-    $db->exec('TRUNCATE delivery, message, conversation, message_audit');
+    $db->exec('TRUNCATE delivery_evidence, delivery_attempt, delivery, message, conversation, message_audit');
     require __DIR__.'/messages.php';
     echo "Passed $f->checks checks\n";
 } finally {

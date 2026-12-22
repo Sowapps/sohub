@@ -32,6 +32,9 @@ final readonly class Api
                 $path = str_starts_with($path, '/app/v1/') ? '/api'.substr($path, 4) : '';
             }
             $op = $this->route($path);
+            if ($op->hostOnly() && $this->audience !== 'api') {
+                throw Fault::hidden();
+            }
             if ($request->getRealMethod() !== ($op->writes() ? 'POST' : 'GET')) {
                 throw new Fault('invalid_input', 405, 'Method not allowed.');
             }

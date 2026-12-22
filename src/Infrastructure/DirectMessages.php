@@ -73,11 +73,11 @@ final readonly class DirectMessages implements Mailbox
         );
         $id = $this->db->insert(<<<'SQL'
             INSERT INTO message (id, organization_id, conversation_id, request_id, actor_id, represented_id,
-                client_id, source_id, target_id, in_reply_to, channel, operation, major, content, expires_at)
-            VALUES (:id, :org, :conversation, :request, :actor, :represented, :client, :source, :target,
+                client_id, source_id, target_id, target_instance_id, in_reply_to, channel, operation, major, content, expires_at)
+            VALUES (:id, :org, :conversation, :request, :actor, :represented, :client, :source, :target, :instance,
                 :parent, :channel, :operation, 1, :content, :expires)
             SQL, [
-                'org' => $caller->organization, 'conversation' => $conversation, 'request' => $request,
+                'instance' => $point['instance_id'], 'org' => $caller->organization, 'conversation' => $conversation, 'request' => $request,
                 'actor' => $caller->actor, 'represented' => $caller->represented, 'client' => $caller->client,
                 'source' => $caller->source, 'target' => $target, 'parent' => $parent['id'] ?? null,
                 'channel' => $caller->channel, 'operation' => Operation::Send->value,
@@ -115,7 +115,7 @@ final readonly class DirectMessages implements Mailbox
                 CASE WHEN m.source_id = s.source OR d.state IN ('transmitted','received','read')
                     THEN m.content END AS body
             FROM message m CROSS JOIN scope s
-            JOIN delivery d ON d.message_id = m.id AND d.organization_id = m.organization_id
+            JOIN delivery_status d ON d.message_id = m.id AND d.organization_id = m.organization_id
             JOIN contact_point p ON p.organization_id = m.organization_id
                 AND p.id = CASE WHEN m.source_id = s.source THEN m.target_id ELSE m.source_id END
             JOIN allowed_contact a ON a.contact_id = p.id AND a.context_id = :context
@@ -197,9 +197,13 @@ final readonly class DirectMessages implements Mailbox
         $query = <<<'SQL'
             SELECT m.*, d.id AS delivery_id, d.revision AS delivery_revision, d.state,
                 to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline
-            FROM message m JOIN delivery d ON d.message_id = m.id AND d.organization_id = m.organization_id
+            FROM message m JOIN delivery_status d ON d.message_id = m.id AND d.organization_id = m.organization_id
             SQL;
-        $row = $this->db->run($query.' WHERE '.$where.($lock ? ' FOR UPDATE OF d' : ''), $params)
+        if ($lock) {
+            $this->db->run('SELECT d.id FROM delivery d JOIN message m ON m.id = d.message_id WHERE '
+                .$where.' FOR UPDATE OF d', $params);
+        }
+        $row = $this->db->run($query.' WHERE '.$where, $params)
             ->fetch(PDO::FETCH_ASSOC);
         if (!$row) {
             return null;

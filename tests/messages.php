@@ -49,8 +49,7 @@ unset($reply['input']['target']);
 $reply['input']['in_reply_to'] = $id;
 $f->api('agent', $send, 404, $reply, 'not_found');
 
-// Simulate the handoff exclusively inside the test fixture.
-$f->sql("UPDATE delivery SET state = 'transmitted', revision = 2 WHERE message_id = ?", [$id]);
+require __DIR__.'/link.php';
 $inbox = $f->api('agent', $get, 200)['result'];
 $f->check($inbox['content'] == $write['input']['content'], 'Text preserved');
 $f->check($inbox['channel'] === 'phone', 'Server-owned channel');

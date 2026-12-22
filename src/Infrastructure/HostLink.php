@@ -1,0 +1,224 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Infrastructure;
+
+use PDO;
+use Sowapps\SoHub\Application\Access;
+use Sowapps\SoHub\Application\Context;
+use Sowapps\SoHub\Application\Link;
+use Sowapps\SoHub\Application\Outcome;
+use Sowapps\SoHub\Protocol\Fault;
+use Sowapps\SoHub\Protocol\Operation;
+use stdClass;
+
+final readonly class HostLink implements Link
+{
+    private const string ASSIGNMENT = <<<'SQL'
+        FROM delivery d
+        JOIN message m ON m.id = d.message_id AND m.organization_id = d.organization_id
+        JOIN message_audit audit ON audit.message_id = m.id
+        JOIN host_binding h ON h.target_id = m.target_id AND h.organization_id = m.organization_id
+        JOIN contact_point p ON p.id = h.target_id AND p.instance_id = h.instance_id
+        JOIN membership member ON member.actor_id = p.actor_id AND member.organization_id = p.organization_id
+        WHERE h.context_id = :context AND h.organization_id = :org AND h.revoked_at IS NULL
+            AND m.target_instance_id = h.instance_id AND p.ended_at IS NULL AND member.enabled
+            AND NOT EXISTS (SELECT 1 FROM device WHERE id = p.device_id AND revoked_at IS NOT NULL)
+        SQL;
+
+    public function __construct(private Database $db, private Access $access) {}
+
+    public function poll(Context $host, stdClass $filter): array
+    {
+        $cursor = new PageCursor($this->db, $host, Operation::Poll, $filter);
+        $params = ['org' => $host->organization, 'context' => $host->id, 'size' => $cursor->limit + 1];
+        $sql = <<<'SQL'
+            SELECT d.id, d.revision, h.instance_id AS instance, p.id AS contact_point_id,
+                to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS expires_at
+            SQL;
+        $sql .= ' '.self::ASSIGNMENT.' '.<<<'SQL'
+            AND d.state = 'recorded' AND m.expires_at > clock_timestamp()
+            AND NOT EXISTS (
+                SELECT 1 FROM delivery_attempt a WHERE a.delivery_id = d.id AND a.outcome IS DISTINCT FROM 'deferred'
+            )
+            AND EXISTS (
+                SELECT 1 FROM access_context sender
+                JOIN allowed_operation op ON op.context_id = sender.id
+                JOIN allowed_contact g ON g.context_id = sender.id AND g.contact_id = m.target_id
+                JOIN membership sm ON sm.organization_id = sender.organization_id AND sm.actor_id = sender.actor_id
+                JOIN contact_point sp ON sp.id = sender.source_id
+                LEFT JOIN device sd ON sd.id = sp.device_id
+                WHERE sender.id = audit.context_id AND sender.revoked_at IS NULL AND sender.expires_at > clock_timestamp()
+                    AND op.operation = m.operation AND op.major = m.major AND sm.enabled
+                    AND sp.ended_at IS NULL AND sd.revoked_at IS NULL
+            )
+            SQL;
+        if ($last = $cursor->after()) {
+            $params['last'] = $last['last_id'];
+            $sql .= ' AND d.id > :last';
+        }
+        $items = $this->db->run($sql.' ORDER BY d.id LIMIT :size', $params)->fetchAll(PDO::FETCH_ASSOC);
+        $next = $cursor->finish($items);
+        return ['items' => $items] + $next;
+    }
+
+    public function dispatch(Context $host, stdClass $write): Outcome
+    {
+        $input = $write->input;
+        $row = $this->lockDelivery($host, $write);
+        if ($row['instance_id'] !== $input->instance) {
+            throw Fault::hidden();
+        }
+        $this->checkSender($row);
+        $prior = $this->existing($host, $write, true);
+        if ($prior) {
+            return $this->status($row, $prior, $write);
+        }
+        if ($row['state'] !== 'recorded' || $row['revision'] !== $write->expected_revision
+            || $this->db->run("SELECT 1 FROM delivery_attempt WHERE delivery_id = ? AND outcome IS DISTINCT FROM 'deferred'",
+                [$row['id']])->fetchColumn()) {
+            throw self::stale();
+        }
+        $this->deadline($write, $row['deadline']);
+        if (!$this->db->run(<<<'SQL'
+            SELECT count(*) = 2 FROM access_context
+            WHERE id IN (?, ?) AND expires_at >= ?::timestamptz AND revoked_at IS NULL
+            SQL, [$host->id, $row['context_id'], $write->expires_at])->fetchColumn()) {
+            throw Fault::denied();
+        }
+        $attempt = $this->db->insert(<<<'SQL'
+            INSERT INTO delivery_attempt (id, organization_id, context_id, delivery_id, instance_id, request_id,
+                request_expires_at, expected_revision, submit_before)
+            VALUES (:id, :org, :host, :delivery, :instance, :request, :expires, :revision, :deadline)
+            SQL, [
+                'org' => $host->organization, 'host' => $host->id, 'delivery' => $row['id'],
+                'instance' => $row['instance_id'], 'request' => $write->request_id,
+                'expires' => $write->expires_at, 'revision' => $row['revision'], 'deadline' => $write->expires_at,
+            ]);
+        $revision = $this->advance($row['id'], 'recorded');
+        // Only this first response may contain actionable content.
+        return new Outcome([
+            'id' => $row['id'], 'revision' => $revision, 'attempt_id' => $attempt,
+            'instance' => $row['instance_id'], 'contact_point_id' => $row['target_id'],
+            'message_id' => $row['message_id'], 'channel' => $row['channel'],
+            'operation' => $row['operation'], 'version' => $row['major'],
+            'submit_before' => $write->expires_at,
+            'content' => json_decode($row['content'], flags: JSON_THROW_ON_ERROR),
+        ], $write->request_id, true);
+    }
+
+    public function acknowledge(Context $host, stdClass $write): Outcome
+    {
+        $input = $write->input;
+        $row = $this->lockDelivery($host, $write);
+        $prior = $this->existing($host, $write, false);
+        if ($prior) {
+            return $this->status($row, $prior, $write);
+        }
+        $attempt = $this->db->run(<<<'SQL'
+            SELECT id, outcome, submit_before > clock_timestamp() AS current
+            FROM delivery_attempt
+            WHERE id = ? AND context_id = ? AND delivery_id = ? AND instance_id = ? FOR UPDATE
+            SQL, [$input->attempt_id, $host->id, $row['id'], $row['instance_id']])->fetch(PDO::FETCH_ASSOC);
+        if (!$attempt) {
+            throw Fault::hidden();
+        }
+        $lateProof = $input->evidence === 'transmitted' && $attempt['outcome'] === 'unknown';
+        if ($row['revision'] !== $write->expected_revision || ($attempt['outcome'] !== null && !$lateProof)
+            || (!$attempt['current'] && !in_array($input->evidence, ['transmitted', 'unknown'], true))) {
+            throw self::stale();
+        }
+        $this->deadline($write);
+        $this->db->run(<<<'SQL'
+            INSERT INTO delivery_evidence (context_id, request_id, attempt_id, expected_revision, expires_at, evidence)
+            VALUES (?, ?, ?, ?, ?, ?)
+            SQL, [$host->id, $write->request_id, $attempt['id'], $row['revision'], $write->expires_at, $input->evidence]);
+        $this->db->run('UPDATE delivery_attempt SET outcome = ? WHERE id = ?', [$input->evidence, $attempt['id']]);
+        $row['state'] = $input->evidence === 'deferred' ? 'recorded' : $input->evidence;
+        $row['revision'] = $this->advance($row['id'], $row['state']);
+        return $this->status($row, $attempt['id'], $write);
+    }
+
+    private function lockDelivery(Context $host, stdClass $write): array
+    {
+        $this->db->run('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$host->id.$write->request_id]);
+        $select = <<<'SQL'
+            SELECT d.id, d.revision, d.state, d.message_id, m.source_id, m.target_id, m.channel, m.operation, m.major,
+                m.content, h.instance_id, audit.context_id, to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline
+            SQL;
+        $row = $this->db->run($select.' '.self::ASSIGNMENT.' AND d.id = :id FOR UPDATE OF d FOR SHARE OF h, p, member',
+            ['org' => $host->organization, 'context' => $host->id, 'id' => $write->input->delivery_id])->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
+            throw Fault::hidden();
+        }
+        return $row;
+    }
+
+    private function checkSender(array $row): void
+    {
+        $sender = $this->access->current($row['context_id']);
+        if (!in_array(Operation::Send, $sender->operations, true) || $sender->source !== $row['source_id']) {
+            throw Fault::denied();
+        }
+        $point = $this->access->target($sender, $row['target_id']);
+        if (!in_array('text.receive.v1', $point['capabilities'], true)) {
+            throw new Fault('unsupported_capability', 409, 'The target no longer accepts plain text.');
+        }
+    }
+
+    private function existing(Context $host, stdClass $write, bool $dispatch): ?string
+    {
+        $seen = $this->db->run(<<<'SQL'
+            SELECT id, delivery_id, expected_revision, request_expires_at AS deadline, NULL AS evidence
+            FROM delivery_attempt WHERE context_id = ? AND request_id = ?
+            UNION ALL
+            SELECT a.id, a.delivery_id, e.expected_revision, e.expires_at, e.evidence
+            FROM delivery_evidence e JOIN delivery_attempt a ON a.id = e.attempt_id
+            WHERE e.context_id = ? AND e.request_id = ?
+            SQL, [$host->id, $write->request_id, $host->id, $write->request_id])->fetch(PDO::FETCH_ASSOC);
+        if (!$seen) {
+            return null;
+        }
+        if ($dispatch !== ($seen['evidence'] === null) || $seen['delivery_id'] !== $write->input->delivery_id
+            || $seen['expected_revision'] !== $write->expected_revision
+            || strtotime($seen['deadline']) !== strtotime($write->expires_at)
+            || (!$dispatch && ($seen['evidence'] !== $write->input->evidence || $seen['id'] !== $write->input->attempt_id))) {
+            throw new Fault('request_conflict', 409, 'This request already has a different intent.');
+        }
+        return $seen['id'];
+    }
+
+    private function deadline(stdClass $write, ?string $parent = null): void
+    {
+        $now = (int) $this->db->run('SELECT floor(extract(epoch FROM clock_timestamp()))')->fetchColumn();
+        $deadline = strtotime($write->expires_at);
+        if ($deadline <= $now || ($parent && strtotime($parent) <= $now)) {
+            throw new Fault('expired', 410, 'The delivery window has closed.');
+        }
+        if ($deadline > $now + 86400 || ($parent && $write->expires_at > $parent)) {
+            throw Fault::invalid();
+        }
+    }
+
+    private function advance(string $id, string $state): int
+    {
+        return $this->db->run(<<<'SQL'
+            UPDATE delivery SET revision = revision + 1, state = ?, changed_at = clock_timestamp()
+            WHERE id = ? RETURNING revision
+            SQL, [$state, $id])->fetchColumn();
+    }
+
+    private function status(array $row, string $attempt, stdClass $write): Outcome
+    {
+        $state = $this->db->run('SELECT state FROM delivery_status WHERE id = ?', [$row['id']])->fetchColumn();
+        return new Outcome([
+            'id' => $row['id'], 'revision' => $row['revision'], 'attempt_id' => $attempt, 'state' => $state,
+        ], $write->request_id);
+    }
+
+    private static function stale(): Fault
+    {
+        return new Fault('stale_revision', 409, 'Check the current delivery state.');
+    }
+}

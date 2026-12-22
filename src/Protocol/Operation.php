@@ -12,6 +12,15 @@ enum Operation: string
     case History = 'messages.list';
     case Message = 'messages.get';
 
+    case Poll = 'deliveries.poll';
+    case Dispatch = 'deliveries.dispatch';
+    case Acknowledge = 'deliveries.ack';
+
+    public function hostOnly(): bool
+    {
+        return in_array($this, [self::Poll, self::Dispatch, self::Acknowledge], true);
+    }
+
     public function path(): string
     {
         return '/api/v1/'.$this->value.'.v1';
@@ -24,11 +33,14 @@ enum Operation: string
 
     public function writes(): bool
     {
-        return $this === self::Send;
+        return in_array($this, [self::Send, self::Dispatch, self::Acknowledge], true);
     }
 
     public function input(): array
     {
+        if ($this->hostOnly()) {
+            return DeliveryContract::input($this);
+        }
         $uuid = ['type' => 'string', 'format' => 'uuid'];
         return match ($this) {
             self::Devices, self::Contacts, self::History => self::object([
@@ -60,6 +72,9 @@ enum Operation: string
 
     public function output(): array
     {
+        if ($this->hostOnly()) {
+            return DeliveryContract::output($this);
+        }
         $uuid = ['type' => 'string', 'format' => 'uuid'];
         $revision = ['type' => 'integer', 'minimum' => 1];
         $string = ['type' => 'string'];

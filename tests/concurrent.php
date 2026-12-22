@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 // Separate PHP processes and PostgreSQL sessions. Each contender connects
 // before the parent releases the barrier, so all retry the same intent.
-function compete(Fixture $f, string $schema, array $writes): array
+function compete(Fixture $f, string $schema, array $writes, string $operation = 'messages.send'): array
 {
     $workers = [];
     try {
@@ -16,7 +16,7 @@ function compete(Fixture $f, string $schema, array $writes): array
                 throw new RuntimeException('Cannot start test process.');
             }
             $workers[] = [$process, $pipes];
-            fwrite($pipes[0], json_encode([$schema, $f->ids, $write], JSON_THROW_ON_ERROR)."\n");
+            fwrite($pipes[0], json_encode([$schema, $f->ids, $write, $operation], JSON_THROW_ON_ERROR)."\n");
         }
         foreach ($workers as [$process, $pipes]) {
             stream_set_timeout($pipes[1], 10);

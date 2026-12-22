@@ -13,6 +13,6 @@ final class Services
     {
         $db = new Database($pdo);
         $access = new CurrentAccess($db);
-        return new Registry($access, new DirectoryQuery($db), new DirectMessages($db, $access), $db);
+        return new Registry($access, new DirectoryQuery($db), new DirectMessages($db, $access), new HostLink($db, $access), $db);
     }
 }

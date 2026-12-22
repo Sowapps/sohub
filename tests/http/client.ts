@@ -11,9 +11,9 @@ const legacy = '2025-11-25';
 const modern = '2026-07-28';
 const info = { name: 'sohub-test', version: '1' };
 
-async function rpc(method: string, params: Record<string, unknown>, version: string, session?: string) {
+async function rpc(method: string, params: Record<string, unknown>, version: string, session?: string, actor = 'phone') {
     const headers: Record<string, string> = {
-        ...fixture, Authorization: 'Bearer test-mcp-phone', Accept: 'application/json, text/event-stream',
+        ...fixture, Authorization: 'Bearer test-mcp-' + actor, Accept: 'application/json, text/event-stream',
         'Content-Type': 'application/json',
     };
     if (method !== 'initialize') headers['MCP-Protocol-Version'] = version;
@@ -47,14 +47,14 @@ async function rpc(method: string, params: Record<string, unknown>, version: str
     return { data: result.result, session: response.headers.get('Mcp-Session-Id') };
 }
 
-async function api(route: string, body?: object) {
+async function api(route: string, body?: object, actor = 'phone', expected = body ? 202 : 200) {
     const response = await fetch(base + '/api/v1/' + route, {
         method: body ? 'POST' : 'GET', signal: AbortSignal.timeout(5000),
-        headers: { ...fixture, Authorization: 'Bearer test-api-phone', 'Content-Type': 'application/json' },
+        headers: { ...fixture, Authorization: 'Bearer test-api-' + actor, 'Content-Type': 'application/json' },
         body: body && JSON.stringify(body),
     });
     const text = await response.text();
-    assert.equal(response.status, body ? 202 : 200, text);
+    assert.equal(response.status, expected, text);
     return JSON.parse(text);
 }
 
@@ -88,4 +88,39 @@ for (const version of [legacy, modern]) {
         assert.deepEqual(JSON.parse(result.content[0].text), expected);
     }
 }
-console.log('HTTP test passed for JSON and both MCP revisions');
+
+// Simulate the host and agent at the wire boundary. No terminal is attached.
+const pending = (await api('deliveries.poll.v1', undefined, 'host')).result.items;
+assert.equal(pending.length, 1);
+assert.equal(pending[0].content, undefined);
+assert.equal(pending[0].id, receipt.result.deliveries[0].id);
+const attempt = {
+    request_id: randomUUID(), expected_revision: pending[0].revision,
+    expires_at: new Date(Date.now() + 60000).toISOString().replace(/\.\d+Z$/, 'Z'),
+    input: { delivery_id: pending[0].id, instance: pending[0].instance },
+};
+const envelope = (await api('deliveries.dispatch.v1', attempt, 'host')).result;
+assert.equal(envelope.message_id, receipt.result.id);
+assert.deepEqual(envelope.content, send.input.content);
+assert.equal(envelope.channel, 'phone');
+const replay = (await api('deliveries.dispatch.v1', attempt, 'host', 200)).result;
+assert.equal(replay.content, undefined);
+assert.equal(replay.attempt_id, envelope.attempt_id);
+await api('deliveries.ack.v1', {
+    request_id: randomUUID(), expected_revision: envelope.revision, expires_at: attempt.expires_at,
+    input: { delivery_id: pending[0].id, attempt_id: envelope.attempt_id, evidence: 'transmitted' },
+}, 'host', 200);
+const reply = (await rpc('tools/call', {
+    name: 'sohub_1_messages_send_v1',
+    arguments: {
+        request_id: randomUUID(), expires_at: send.expires_at,
+        input: { in_reply_to: envelope.message_id, content: { type: 'text', version: 1, text: 'Ready.' } },
+    },
+}, modern, undefined, 'agent'))!.data.structuredContent.result;
+assert.equal(reply.conversation_id, receipt.result.conversation_id);
+assert.equal(reply.in_reply_to, receipt.result.id);
+const conversation = (await api('messages.list.v1?conversation_id=' + reply.conversation_id)).result.items;
+assert.equal(conversation[0].id, reply.id);
+assert.equal(conversation[0].content, undefined);
+assert.equal(conversation[1].deliveries[0].state, 'received');
+console.log('HTTP passed for JSON, both MCP revisions, simulated host and linked reply');

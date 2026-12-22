@@ -42,7 +42,7 @@ final readonly class Web
             return new Response('', 401, $headers);
         }
         try {
-            $visible = $this->registry->visible($context);
+            $visible = array_values(array_filter($this->registry->visible($context), static fn ($op) => !$op->hostOnly()));
         } catch (Fault $error) {
             return new Response('', $error->status, $headers);
         }

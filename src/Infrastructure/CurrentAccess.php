@@ -43,8 +43,12 @@ final readonly class CurrentAccess implements Access
             'SELECT operation FROM allowed_operation WHERE context_id = ? AND major = 1 FOR SHARE',
             [$contextId],
         )->fetchAll(PDO::FETCH_COLUMN);
+        $host = (bool) $this->db->run(
+            'SELECT 1 FROM host_binding WHERE context_id = ? AND revoked_at IS NULL LIMIT 1 FOR SHARE',
+            [$contextId],
+        )->fetchColumn();
         $operations = array_values(array_filter(Operation::cases(), static fn ($op) =>
-            in_array($op->value, $rights, true)
+            $op->hostOnly() === $host && in_array($op->value, $rights, true)
             && ($row['source_id'] !== null || !in_array($op, [Operation::Send, Operation::Message, Operation::History], true))
         ));
         return new Context(
