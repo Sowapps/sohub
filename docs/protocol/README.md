@@ -8,6 +8,8 @@ The [exchange examples and acceptance cases](exchanges.md) describe the proposed
 
 The foundation exposes device listing as the first common operation. The first messaging increment adds a conversation with an existing agent. Later examples test extensibility only. Approval of this contract does not enable any later feature.
 
+The [access contract](access.md) describes the implemented host and session lifecycle, device withdrawal, membership controls and read-only personal credentials.
+
 The [conversation design review](conversations.md) distinguishes the existing text contract from proposals for later structured exchanges.
 
 ## One operation, several ways in
@@ -31,7 +33,7 @@ A direct query such as listing devices needs no mailbox. A message does. An acti
 - A person has one account per installation. Each call acts in one organization. A caller selecting an organization must be authorized for it. Changing the active organization does not move outstanding work.
 - The server binds actor, represented person if any, client, session, delegation, organization, channel and source contact point when present. Input cannot assert any of these as proof. A channel can influence rendering only.
 - An authenticated person, a delegated AI client, a program using a personal token and a direct service or agent are distinguishable. A program retains its own attribution even when a person owns the token. A direct agent has its own identity.
-- **Proposed boundary for approval.** Bind each delegated grant and token to one organization and intended audience. Require a direct human interaction for consents, restricted administration, pairing, token issuance, invitations, sharing and erasure. Text never grants authority. Application-specific workflows and local permissions stay with their owners.
+- **Implemented access boundary.** Personal tokens cover one organization and audience. The corresponding delegated OAuth flow still needs approval. Require a direct human interaction for consents, restricted administration, pairing, token issuance, invitations, sharing and erasure. Text never grants authority. Application-specific workflows and local permissions stay with their owners.
 - Effective access is the intersection of current membership, operation rights, grant, target policy and local restrictions. A super-administrator has no implicit read access to an organization. Hide denied operations from discovery and check again on every call, before dispatch, at execution and before releasing the result. A new capability never enlarges an old grant.
 - A device can own several contact points. Revoking a device invalidates points bound directly or through that host, including open connections. An independent MCP client has a separate revocation path. Loss of access prevents further delivery and result access. An effect already underway follows its declared interruption policy.
 - Exactly one destination is specified, a contact point or a group. A person's implicit group addresses that person. A device, display name, path or provider name is never a substitute for a destination.

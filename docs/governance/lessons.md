@@ -21,3 +21,15 @@ Zero complete journeys coexisted with 33 behaviors present in source. A separate
 Two different clients displayed the same frame immediately before and after local input. A second producer appended to the draft. A native queue preserved the draft but processed the message with the draft present.
 
 **Correction.** Keep automatic typing disabled without an atomic input guarantee. Preserve the [counterexample](../../tests/tmux.php) and [client evidence](plan.md#terminal-feasibility-results). Reassess after a client capability or an operator requirement changes.
+
+## Forecasting from measured work · 22 December 2026
+
+The approved host and access plan was estimated at 230–390 minutes. Most implementation lots took two to five minutes each. The identity projection, registry, queue, browser fixture and database constraints were already available. The estimate charged several lots as if those components needed to be built again. The terminal experiments also had an existing negative result. Reproducing the safety limit took much less time than designing a new client integration would.
+
+**Correction.** Identify the reusable path and the actual new behavior before estimating each lot. Use analogous measured intervals for repeated tasks. Price an unknown client capability separately, with an explicit stopping test and no assumed delivery credit. Preserve both the original and revised estimates. Do not fill an autonomy window with artificial delays.
+
+## Test state after a withdrawal · 22 December 2026
+
+The integration suite reused a simulated service after suspending and restoring its membership. That hid a dependency between unrelated tests. When withdrawal became permanent, a later poll correctly failed.
+
+**Correction.** Assert denial after restoration, then isolate or explicitly reset only the disposable fixture. Repeat integration from the committed tree. A development checkout can contain unrelated changes and is insufficient release evidence.

@@ -64,10 +64,26 @@ The tested [tmux interface](https://man.openbsd.org/tmux.1#send-keys) sends keys
 
 ## Design review evidence
 
-[Responsive previews](../design/index.html?p=23) cover the original eleven screen roles and thirteen additional states or examples. Check the [design system](../design/system.md) and [protocol examples](../protocol/exchanges.md) together. The original source documents and private comparison results are kept outside the public tree. The design has had a self-review. An independent review and operator acceptance remain open.
+[Responsive previews](../design/index.html?p=23) cover the original eleven screen roles and seventeen additional states or examples. Check the [design system](../design/system.md) and [protocol examples](../protocol/exchanges.md) together. The original source documents and private comparison results are kept outside the public tree. The design has had a self-review. An independent review and operator acceptance remain open.
 
 ## Registered clients and the reply path
 
 **22 December 2026 · B3 and B4.** A browser with a 390 × 844 touch viewport and synthetic web identity selected a newly registered client, sent text and displayed a waiting item. The authenticated host poll returned only the selected instance. The read-only link left the item pending. Closing the pane invalidated the contact. This was repeated on disposable Codex and Claude clients backed by a loopback model fixture. Neither client received any input. A separate [integration test](../../tests/access/replies.php) simulates both delivery boundaries and exercises actual web requests, bearer authentication, MCP replies, replay and history. It rejects early replies and unsolicited messages.
 
 The safe handoff is still open. To accept an input, a client needs to own the editor and perform the instance, idle, permission and draft checks with submission in one indivisible operation. Reading a screen before typing or queueing a separate turn fails that requirement. The return test also needs a real mobile receiver and an authenticated phone. No fallback types into a live terminal.
+
+## Plan B review · 22 December 2026
+
+The implementation register advanced from **55% to 75%** on the unchanged 60-behavior baseline. Twelve additional behaviors passed their scoped checks. The time estimate above substantially exceeded measured work. See the [forecasting lesson](lessons.md).
+
+| Area | Evidence and remaining limit |
+| --- | --- |
+| Supervision | Planning and usage scripts passed on disposable records. Actual account counters stay private. |
+| Host and sessions | Authenticated host, bounded registration, expiry, lost response and reused pane tested. No automatic terminal entry. |
+| Delivery | Browser to pending queue with real isolated clients. A separate MCP reply test uses two simulated delivery boundaries. No physical phone acceptance. |
+| Devices | Withdrawal cuts off bound web and MCP access. A separate device remains available. |
+| Administration | Existing people, roles and both locks tested. Account provisioning and invitations remain open. |
+| Personal access | One list operation per token, explicit targets, owner rights, expiry, audience and withdrawal tested. |
+| Integration | Clean archive at `1edc699` passed 705 main checks with HTTP, 161 access checks and the separate browser run. The browser run shares setup checks with the access suite. Isolated tmux and planning checks passed. Upgrading a populated schema from version 11 to 16 preserved the sample rows. Repeating the migration applied nothing. Compose validation passed. The local Docker engine was inaccessible. |
+
+This is a self-review. The browser used a synthetic authenticated identity. Account integration, the input guarantee, the live client receipt and the physical phone reply remain open. No independent sign-off is claimed.

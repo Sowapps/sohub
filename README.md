@@ -2,7 +2,9 @@
 
 SoHub connects people, devices and agent sessions through a shared [protocol](docs/protocol/README.md).
 
-This development slice implements device and contact listing, direct text acceptance, message lookup and linked replies. An accepted message is stored. It has not yet been submitted to a terminal. The test suite simulates a handoff and uses synthetic authenticated contexts. No login, public endpoint or live delivery is enabled.
+SoHub can register a host and its selected tmux sessions, queue text messages and correlate replies. The web client also manages devices, existing members, organization roles, installation locks and scoped personal tokens. See [access and lifetimes](docs/protocol/access.md).
+
+The interactive identity provider is still a test fixture. Service and personal credentials are verified by the bearer adapter. Terminal input stays disabled. A message accepted by the hub can remain pending until expiry. The test suite uses simulated delivery boundaries for replies. No physical phone round trip has been verified.
 
 [Governance and planning](docs/governance/README.md) · [Lessons](docs/governance/lessons.md) · [V1 progress](docs/governance/v1.md) · [Tools](scripts/dev/README.md) · [Design decisions and mockups](docs/design/README.md)
 
@@ -16,17 +18,17 @@ composer install --no-plugins --no-scripts
 SOHUB_TEST_DSN='pgsql:host=localhost;dbname=sohub_test' php tests/run.php
 ```
 
-Append `--http` to run a separate TypeScript client with Node 24 against a short-lived PHP server on loopback. It checks both MCP revisions and retries an API write over MCP. Node is only used by the independent client.
+Append `--http` to run a separate TypeScript client with Node 24 against a short-lived PHP server on loopback. It checks both MCP revisions and retries an API write over MCP. With the same test database, run `php tests/access.php` for the management, service and personal credential checks. The optional mobile acceptance test requires an existing Playwright installation with Chromium. Set `PW` to its module directory and run `php tests/access.php --browser`. Both HTTP test clients use Node. Neither exposes a development server outside loopback.
 
 On a host with tmux, run `php tests/tmux.php` to check the read-only local adapter against a private test server. It never uses an existing session. A snapshot alone cannot authorize terminal input. See the [terminal feasibility results](docs/governance/plan.md#terminal-feasibility-results).
 
-For the web adapter, mount the authenticated shell at `/app/`. The page uses the same operation registry and keeps drafts in memory for the open page. French and English translations are data in `web/locales/`.
+For the web adapter, mount the authenticated shell at `/app/`. The administration link opens `/app/access` for authorized users. Existing members are identified by UUID until the identity service supplies account display data. The page uses the same operation registry and keeps drafts in memory for the open page. French and English translations are data in `web/locales/`.
 
 Use the existing SoHub mockups as the reference for each screen. Compare the rendered result with the matching mockup before delivery. Ask the operator before changing the layout or interaction model. Keep the [visual system](docs/design/system.md) and responsive mockups current before implementation. The proposed palette comes from the original mockup. Installation branding remains open.
 
 The development app checks the visible conversation or first directory page every five seconds while online. These refreshes only read data. The real-time service is not connected yet.
 
-The HTTP adapter requires an identity provider. The provider in tests is for isolated fixtures only. Keep the project root, test files, local configuration and dependency directory outside any document root.
+Supply an interactive identity provider for the web adapter. Use `BearerIdentity` for host, session and personal credentials on the corresponding API and MCP adapters. The test web provider and the private test router are for isolated fixtures only. Keep the project root, test files, local configuration and dependency directory outside any document root.
 
 Code files carry the header `@author Florent HAZARD <f.hazard@sowapps.com>`. Keep commit messages free of attribution trailers. The optional supervisor launcher reads its conversation binding from the untracked `local/supervisor/thread` file.
 

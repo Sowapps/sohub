@@ -2,6 +2,10 @@
 
 [First release](index.html?p=23) · [Responsive mockups](index.html?p=2) · [Visual system](system.md) · [Chat contract proposal](../protocol/conversations.md) · [Release plan](../governance/plan.md)
 
+[Device removal](index.html?p=24) · [Membership](index.html?p=25) · [Personal access](index.html?p=26) · [Host enrollment](index.html?p=27)
+
+The current web slice groups the device actions and administration controls under Administration. It uses identifiers for people and the active organization until account display names are available. The broader navigation and invitation pages remain design targets.
+
 ## Decision record
 
 The original brief, operator statements and their readings are retained together in the private source register. The entries below use product concepts as stable references. A proposal remains open until explicitly accepted.
