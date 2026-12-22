@@ -100,6 +100,63 @@ final readonly class DirectMessages implements Mailbox
         return new Outcome($this->receipt($this->byId($caller, $id)), $request, true);
     }
 
+    public function history(Context $caller, stdClass $filter): array
+    {
+        $cursor = new PageCursor($this->db, $caller, Operation::History, $filter);
+        // Keep bodies and search matches out of a pending recipient's view.
+        $sql = <<<'SQL'
+            WITH scope AS (SELECT CAST(:source AS uuid) AS source)
+            SELECT m.id, m.revision, m.conversation_id, m.in_reply_to, m.created_at,
+                to_char(m.created_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS accepted,
+                to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline,
+                d.id AS delivery_id, d.revision AS delivery_revision, d.state,
+                p.id AS peer, m.channel,
+                CASE WHEN m.source_id = s.source THEN 'outgoing' ELSE 'incoming' END AS direction,
+                CASE WHEN m.source_id = s.source OR d.state IN ('transmitted','received','read')
+                    THEN m.content END AS body
+            FROM message m CROSS JOIN scope s
+            JOIN delivery d ON d.message_id = m.id AND d.organization_id = m.organization_id
+            JOIN contact_point p ON p.organization_id = m.organization_id
+                AND p.id = CASE WHEN m.source_id = s.source THEN m.target_id ELSE m.source_id END
+            JOIN allowed_contact a ON a.contact_id = p.id AND a.context_id = :context
+            JOIN membership member ON member.organization_id = p.organization_id AND member.actor_id = p.actor_id
+            LEFT JOIN device host ON host.id = p.device_id
+            WHERE m.organization_id = :org AND (m.source_id = s.source OR m.target_id = s.source)
+                AND p.ended_at IS NULL AND member.enabled AND host.revoked_at IS NULL
+            SQL;
+        $params = ['org' => $caller->organization, 'source' => $caller->source,
+            'context' => $caller->id, 'size' => $cursor->limit + 1];
+        if (isset($filter->conversation_id)) {
+            $params['conversation'] = $filter->conversation_id;
+            $sql .= ' AND m.conversation_id = :conversation';
+        }
+        if (($filter->query ?? '') !== '') {
+            $params['query'] = $filter->query;
+            $sql .= " AND (m.source_id = s.source OR d.state IN ('transmitted','received','read'))"
+                ." AND strpos(lower(m.content->>'text'), lower(:query)) > 0";
+        }
+        if ($last = $cursor->after()) {
+            $params['time'] = $last['last_at'];
+            $params['last'] = $last['last_id'];
+            $sql .= ' AND (m.created_at, m.id) < (:time, :last)';
+        }
+        $sql .= ' ORDER BY m.created_at DESC, m.id DESC LIMIT :size';
+        $rows = $this->db->run($sql, $params)->fetchAll(PDO::FETCH_ASSOC);
+        $next = $cursor->finish($rows);
+        $items = [];
+        foreach ($rows as $row) {
+            $item = $this->receipt($row) + [
+                'direction' => $row['direction'], 'contact_point_id' => $row['peer'], 'created_at' => $row['accepted'],
+            ];
+            if ($row['body'] !== null) {
+                $item['content'] = json_decode($row['body'], flags: JSON_THROW_ON_ERROR);
+                $item['channel'] = $row['channel'];
+            }
+            $items[] = $item;
+        }
+        return ['items' => $items] + $next;
+    }
+
     public function get(Context $caller, stdClass $lookup): array
     {
         $row = isset($lookup->message_id)

@@ -45,7 +45,7 @@ final readonly class CurrentAccess implements Access
         )->fetchAll(PDO::FETCH_COLUMN);
         $operations = array_values(array_filter(Operation::cases(), static fn ($op) =>
             in_array($op->value, $rights, true)
-            && ($row['source_id'] !== null || !in_array($op, [Operation::Send, Operation::Message], true))
+            && ($row['source_id'] !== null || !in_array($op, [Operation::Send, Operation::Message, Operation::History], true))
         ));
         return new Context(
             $contextId, $row['organization_id'], $row['actor_id'], $row['represented_id'],

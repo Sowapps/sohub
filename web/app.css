@@ -70,3 +70,7 @@ textarea { width: 100%; font-size: 1rem; border: 1px solid #8a8782; border-radiu
     .avatar { width: 38px; height: 38px; border-radius: 11px }
     .identifier { font-size: .72rem }
 }
+#sync, #older { color: var(--accent) }
+#syncStatus { color: var(--muted); font-size: .9rem }
+article.incoming { margin-left: 0; margin-right: auto; background: #f3f1ef; border-radius: 16px 16px 16px 4px }
+article.incoming small { color: var(--muted) }

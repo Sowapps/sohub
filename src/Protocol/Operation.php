@@ -9,6 +9,7 @@ enum Operation: string
     case Devices = 'devices.list';
     case Contacts = 'contacts.list';
     case Send = 'messages.send';
+    case History = 'messages.list';
     case Message = 'messages.get';
 
     public function path(): string
@@ -30,11 +31,11 @@ enum Operation: string
     {
         $uuid = ['type' => 'string', 'format' => 'uuid'];
         return match ($this) {
-            self::Devices, self::Contacts => self::object([
+            self::Devices, self::Contacts, self::History => self::object([
                 'query' => ['type' => 'string', 'maxLength' => 256],
                 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 25],
                 'cursor' => $uuid,
-            ]),
+            ] + ($this === self::History ? ['conversation_id' => $uuid] : [])),
             self::Message => self::object(['message_id' => $uuid, 'original_request_id' => $uuid])
                 + ['oneOf' => [['required' => ['message_id']], ['required' => ['original_request_id']]]],
             self::Send => self::object([
@@ -90,11 +91,23 @@ enum Operation: string
             ];
             $required = array_keys($fields);
             $fields['in_reply_to'] = $uuid;
-            if ($this === self::Message) {
+            if ($this === self::History) {
+                $fields['contact_point_id'] = $uuid;
+                $fields['direction'] = ['enum' => ['incoming', 'outgoing']];
+                $fields['created_at'] = $time;
+                array_push($required, 'contact_point_id', 'direction', 'created_at');
+            }
+            if ($this === self::Message || $this === self::History) {
                 $fields['content'] = self::Send->input()['properties']['input']['properties']['content'];
                 $fields['channel'] = $string;
             }
             $result = self::object($fields, $required);
+            if ($this === self::History) {
+                $result = self::object([
+                    'items' => ['type' => 'array', 'items' => $result, 'maxItems' => 100],
+                    'next_cursor' => $uuid,
+                ], ['items']);
+            }
         }
         $envelope = ['result' => $result];
         if ($this->writes()) {

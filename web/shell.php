@@ -61,8 +61,15 @@ $label = static fn (string $key) => $escape($copy[$key]);
         <?php if ($can(Operation::Send) && $can(Operation::Contacts)): ?>
         <section id="conversation" hidden>
             <button id="back">‹ &nbsp;<?= $label('contacts') ?></button>
-            <h1 id="recipient" tabindex="-1"></h1>
+            <div class="heading">
+                <h1 id="recipient" tabindex="-1"></h1>
+                <?php if ($can(Operation::History)): ?>
+                <button id="sync" type="button"><?= $label('refresh') ?></button>
+                <?php endif ?>
+            </div>
             <p class="identifier" id="binding"></p>
+            <button id="older" type="button" hidden><?= $label('older') ?></button>
+            <p id="syncStatus" role="status"></p>
             <div id="history" role="log" aria-label="<?= $label('messages') ?>"></div>
             <form>
                 <label for="draft"><?= $label('message') ?></label>

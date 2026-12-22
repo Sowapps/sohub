@@ -33,5 +33,9 @@
     "text": "Messages texte",
     "unsupported": "Texte indisponible",
     "conflict": "Cette référence a déjà été utilisée. Vérifie le message initial.",
-    "noProof": "Aucun enregistrement trouvé. La remise reste incertaine."
+    "noProof": "Aucun enregistrement trouvé. La remise reste incertaine.",
+    "older": "Messages précédents",
+    "incoming": "Du contact",
+    "outgoing": "Vous",
+    "waiting": "En attente de remise"
 }

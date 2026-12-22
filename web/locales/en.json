@@ -33,5 +33,9 @@
     "text": "Text messages",
     "unsupported": "Text unavailable",
     "conflict": "This reference was already used. Check the original message.",
-    "noProof": "No record found. Delivery remains uncertain."
+    "noProof": "No record found. Delivery remains uncertain.",
+    "older": "Earlier messages",
+    "incoming": "From contact",
+    "outgoing": "You",
+    "waiting": "Pending delivery"
 }

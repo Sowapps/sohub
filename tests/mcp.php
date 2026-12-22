@@ -39,7 +39,7 @@ $ready = ['jsonrpc' => '2.0', 'method' => 'notifications/initialized'];
 $post($ready, 404, $legacy, 'other');
 $f->check($post($ready, 202, $legacy)[0] === null, 'Empty legacy notification response');
 $legacyTools = $post($listing, 200, $legacy)[0]['result']['tools'];
-$f->check(count($legacyTools) === 4, 'Legacy discovery');
+$f->check(count($legacyTools) === 5, 'Legacy discovery');
 $args = ['name' => 'sohub_1_devices_list_v1', 'arguments' => ['limit' => 2]];
 $call = $root + ['method' => 'tools/call', 'params' => $args];
 $reference = $f->api('phone', 'devices.list.v1?limit=2', 200);

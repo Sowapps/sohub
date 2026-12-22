@@ -24,6 +24,7 @@ final readonly class Tools
                 Operation::Devices => 'List devices visible in the current organization.',
                 Operation::Contacts => 'List permitted contact points and their declared capabilities.',
                 Operation::Send => 'Record a direct text message or linked reply. Acceptance does not imply delivery.',
+                Operation::History => 'List recent authorized messages, newest first. Pending incoming content stays private.',
                 Operation::Message => 'Look up an authorized message by message ID or original request ID.',
             },
             'inputSchema' => $op->input(),

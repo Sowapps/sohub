@@ -24,6 +24,7 @@ try {
     require __DIR__.'/integrity.php';
     require __DIR__.'/concurrent.php';
     require __DIR__.'/web.php';
+    $db->exec('TRUNCATE delivery, message, conversation, message_audit');
     if (in_array('--http', $argv, true)) {
         require __DIR__.'/http/run.php';
     }

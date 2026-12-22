@@ -34,6 +34,7 @@ final readonly class Registry
             $result = match ($operation) {
                 Operation::Devices, Operation::Contacts => new Outcome($this->directory->page($caller, $operation, $input)),
                 Operation::Send => $this->mailbox->send($caller, $input),
+                Operation::History => new Outcome($this->mailbox->history($caller, $input)),
                 Operation::Message => new Outcome($this->mailbox->get($caller, $input)),
             };
             Contract::output($operation, $result->payload());

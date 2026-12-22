@@ -7,7 +7,6 @@ namespace Sowapps\SoHub\Infrastructure;
 use PDO;
 use Sowapps\SoHub\Application\Context;
 use Sowapps\SoHub\Application\Directory;
-use Sowapps\SoHub\Protocol\Fault;
 use Sowapps\SoHub\Protocol\Operation;
 use stdClass;
 
@@ -17,9 +16,8 @@ final readonly class DirectoryQuery implements Directory
 
     public function page(Context $caller, Operation $operation, stdClass $filter): array
     {
-        $limit = $filter->limit ?? 25;
-        $scope = ['context' => $caller->id, 'operation' => $operation->value, 'query' => $filter->query ?? ''];
-        $params = ['context' => $caller->id, 'query' => $scope['query'], 'organization' => $caller->organization];
+        $cursor = new PageCursor($this->db, $caller, $operation, $filter);
+        $params = ['context' => $caller->id, 'query' => $filter->query ?? '', 'organization' => $caller->organization];
         $sql = match ($operation) {
             Operation::Devices => <<<'SQL'
                 SELECT r.id, r.revision, r.name,
@@ -41,28 +39,13 @@ final readonly class DirectoryQuery implements Directory
         }
         $sql .= ' AND g.context_id = :context AND r.organization_id = :organization'
             .' AND strpos(lower(r.name), lower(:query)) > 0';
-        if (isset($filter->cursor)) {
-            $last = $this->db->run(<<<'SQL'
-                SELECT last_id FROM list_cursor
-                WHERE id = :cursor AND context_id = :context AND operation = :operation
-                    AND major = 1 AND query = :query AND expires_at > clock_timestamp()
-                SQL, $scope + ['cursor' => $filter->cursor])->fetchColumn();
-            if (!$last) {
-                throw Fault::invalid();
-            }
-            $params['last'] = $last;
+        if ($last = $cursor->after()) {
+            $params['last'] = $last['last_id'];
             $sql .= ' AND r.id > :last';
         }
-        $params['size'] = $limit + 1;
+        $params['size'] = $cursor->limit + 1;
         $items = $this->db->run($sql.' ORDER BY r.id LIMIT :size', $params)->fetchAll(PDO::FETCH_ASSOC);
-        $result = [];
-        if (count($items) > $limit) {
-            array_pop($items);
-            $result['next_cursor'] = $this->db->insert(<<<'SQL'
-                INSERT INTO list_cursor (id, context_id, operation, major, query, last_id, expires_at)
-                VALUES (:id, :context, :operation, 1, :query, :last, clock_timestamp() + interval '10 minutes')
-                SQL, $scope + ['last' => end($items)['id']]);
-        }
+        $result = $cursor->finish($items);
         foreach ($items as $index => $item) {
             if (isset($item['capabilities'])) {
                 $items[$index]['capabilities'] = json_decode($item['capabilities'], flags: JSON_THROW_ON_ERROR);

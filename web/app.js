@@ -64,6 +64,10 @@ function controls() {
     const chat = active;
     const busy = chat.sending || chat.checking;
     const canCheck = rights.includes('messages.get') && (chat.unknown || chat.last);
+    if ($('#sync')) $('#sync').disabled = chat.syncing || busy || !navigator.onLine;
+    $('#older').hidden = !chat.cursor;
+    $('#older').disabled = chat.syncing || busy || !navigator.onLine;
+    $('#syncStatus').textContent = chat.syncNotice || '';
     $('#draft').readOnly = Boolean(chat.unknown || busy);
     $('.primary').disabled = !navigator.onLine || busy || chat.unknown || !chat.text.trim();
     $('#check').hidden = !canCheck;
@@ -80,8 +84,9 @@ function renderChat() {
     $('#draft').value = active.text;
     $('#history').replaceChildren();
     for (const item of active.history) {
-        const bubble = element('article', '');
-        bubble.append(element('p', item.text), element('small', t[item.state] || t.unknown));
+        const bubble = element('article', '', item.direction || 'outgoing');
+        bubble.setAttribute('aria-label', t[item.direction || 'outgoing']);
+        bubble.append(element('p', item.text ?? t.waiting), element('small', t[item.state] || t.unknown));
         $('#history').append(bubble);
     }
     controls();
@@ -95,6 +100,33 @@ function select(point) {
     active.point = point;
     renderChat();
     $('#recipient').focus();
+    if (!active.sending && !active.checking) syncHistory();
+}
+
+async function syncHistory(older = false) {
+    const chat = active;
+    if (!chat || !rights.includes('messages.list') || chat.syncing || !navigator.onLine) return;
+    chat.syncing = true;
+    const generation = chat.change || 0;
+    chat.syncNotice = t.loading;
+    controls();
+    try {
+        const query = older && chat.cursor ? '?cursor=' + chat.cursor : '';
+        const result = await request('messages.list.v1' + query);
+        if (generation !== (chat.change || 0)) return;
+        const rows = result.items.filter(item => item.contact_point_id === chat.point.id).reverse().map(item => ({
+            id: item.id, text: item.content?.text, state: item.deliveries[0].state, direction: item.direction,
+        }));
+        chat.history = older ? [...rows, ...chat.history] : rows;
+        chat.cursor = result.next_cursor;
+        chat.syncNotice = '';
+    } catch {
+        chat.syncNotice = t.unavailable;
+    } finally {
+        if (chat.syncNotice === t.loading) chat.syncNotice = '';
+        chat.syncing = false;
+        if (active === chat) renderChat();
+    }
 }
 
 function displayId(id) {
@@ -166,6 +198,7 @@ function directory(name) {
 function confirmReceipt(chat, intent, result) {
     if (!result.id || !result.deliveries?.[0]) throw new Error('unavailable');
     if (result.content && result.content.text !== intent.input.content.text) throw new Error('request_conflict');
+    chat.change = (chat.change || 0) + 1;
     const state = result.deliveries[0].state;
     const item = chat.history.find(entry => entry.id === result.id);
     if (item) item.state = state;
@@ -249,6 +282,8 @@ $('#draft')?.addEventListener('input', event => {
     controls();
 });
 $('form')?.addEventListener('submit', submit);
+$('#sync')?.addEventListener('click', () => syncHistory());
+$('#older')?.addEventListener('click', () => syncHistory(true));
 $('#check')?.addEventListener('click', checkStatus);
 window.addEventListener('offline', network);
 window.addEventListener('online', network);
