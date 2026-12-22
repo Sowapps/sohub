@@ -12,6 +12,13 @@ enum Operation: string
     case History = 'messages.list.v1';
     case Message = 'messages.get.v1';
 
+    case Inbox = 'messages.inbox.v1';
+    case Receive = 'messages.receive.v1';
+    case PairStart = 'devices.challenge.v1';
+    case PairOffer = 'devices.prove.v1';
+    case PairReview = 'devices.review.v1';
+    case PairConfirm = 'devices.confirm.v1';
+
     case Tokens = 'tokens.list.v1';
     case IssueToken = 'tokens.issue.v1';
     case WithdrawToken = 'tokens.withdraw.v1';
@@ -63,7 +70,8 @@ enum Operation: string
 
     public function managed(): bool
     {
-        return in_array($this, [self::Tokens, self::IssueToken, self::WithdrawToken,
+        return in_array($this, [self::Inbox, self::Receive, self::PairStart, self::PairOffer, self::PairReview, self::PairConfirm,
+            self::Tokens, self::IssueToken, self::WithdrawToken,
             self::Members, self::Membership, self::Role, self::Locks, self::SetLocks,
             self::RemoveDevice, self::Enroll, self::Register, self::End], true);
     }
@@ -75,7 +83,7 @@ enum Operation: string
 
     public function writes(): bool
     {
-        return ($this->managed() && !in_array($this, [self::Tokens, self::Members, self::Locks], true))
+        return ($this->managed() && !in_array($this, [self::Inbox, self::PairReview, self::Tokens, self::Members, self::Locks], true))
             || in_array($this, [self::Send, self::Dispatch, self::Acknowledge], true);
     }
 

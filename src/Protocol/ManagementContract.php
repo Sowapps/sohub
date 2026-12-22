@@ -21,6 +21,12 @@ final class ManagementContract
 
     public static function input(Operation $op): array
     {
+        if ($op === Operation::Inbox) {
+            return self::object(['contact_point_id' => self::ID]);
+        }
+        if ($op === Operation::PairReview) {
+            return self::object(['challenge_id' => self::ID]);
+        }
         if (in_array($op, [Operation::Members, Operation::Tokens], true)) {
             return self::object([], ['cursor' => self::ID, 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100]]);
         }
@@ -28,6 +34,11 @@ final class ManagementContract
             return self::object([]);
         }
         $fields = match ($op) {
+            Operation::Receive => ['delivery_id' => self::ID],
+            Operation::PairStart => [],
+            Operation::PairOffer => ['challenge_id' => self::ID, 'name' => self::NAME,
+                'code' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 64]],
+            Operation::PairConfirm => ['challenge_id' => self::ID, 'candidate_id' => self::ID],
             Operation::IssueToken => self::TOKEN,
             Operation::WithdrawToken => ['token_id' => self::ID],
             Operation::Membership => ['actor_id' => self::ID, 'enabled' => self::BOOL],
@@ -39,7 +50,7 @@ final class ManagementContract
             Operation::Enroll => ['device_id' => self::ID, 'name' => self::NAME, 'valid_until' => self::TIME],
         };
         $request = ['request_id' => self::ID, 'expires_at' => self::TIME, 'input' => self::object($fields)];
-        if (in_array($op, [Operation::RemoveDevice, Operation::Membership, Operation::Role, Operation::SetLocks], true)) {
+        if (in_array($op, [Operation::Receive, Operation::RemoveDevice, Operation::Membership, Operation::Role, Operation::SetLocks], true)) {
             $request['expected_revision'] = self::REVISION;
         }
         return self::object($request);
@@ -48,6 +59,11 @@ final class ManagementContract
     public static function output(Operation $op): array
     {
         $fields = ['id' => self::ID];
+        if ($op === Operation::Inbox) {
+            $item = self::object($fields + ['contact_point_id' => self::ID, 'message_id' => self::ID,
+                'revision' => self::REVISION, 'text' => ['type' => 'string']]);
+            return self::object(['result' => self::object(['items' => ['type' => 'array', 'items' => $item, 'maxItems' => 20]])]);
+        }
         if ($op === Operation::Tokens) {
             $token = self::object($fields + self::TOKEN, ['last_used_at' => self::TIME]);
             return self::object(['result' => self::object(['items' => ['type' => 'array', 'items' => $token,
@@ -63,7 +79,18 @@ final class ManagementContract
             return self::object(['result' => self::object($fields + ['revision' => self::REVISION,
                 'registration_closed' => self::BOOL, 'device_addition_closed' => self::BOOL])]);
         }
+        if ($op === Operation::PairReview) {
+            $device = self::object(['id' => self::ID, 'name' => ['type' => 'string']]);
+            return self::object(['result' => self::object(['organization_id' => self::ID, 'source' => $device,
+                'candidate' => $device])]);
+        }
         $optional = [];
+        if ($op === Operation::PairStart) {
+            $optional['code'] = ['type' => 'string'];
+        }
+        if ($op === Operation::PairOffer) {
+            $fields['accepted'] = self::BOOL;
+        }
         if (in_array($op, [Operation::RemoveDevice, Operation::Membership], true)) {
             $fields['disconnected'] = self::BOOL;
         }

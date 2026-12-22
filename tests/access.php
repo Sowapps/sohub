@@ -38,6 +38,9 @@ try {
         $body = $op->writes() ? json_encode(['request_id' => $request ?? (string) Uuid::v7(),
             'expires_at' => $f->ids['write_time'] ??= gmdate('Y-m-d\TH:i:s\Z', time() + 300),
             'input' => (object) $data] + ($revision === null ? [] : ['expected_revision' => $revision]), JSON_THROW_ON_ERROR) : null;
+        if (!$body && $data) {
+            $path .= '?'.http_build_query($data);
+        }
         $response = ($bearer ? $api : $web)->handle(Request::create($origin.$path, $body ? 'POST' : 'GET',
             server: $headers, content: $body));
         $f->check($response->getStatusCode() === $status,
@@ -47,6 +50,11 @@ try {
     $grant = function (string $actor, Operation $op) use ($f): void {
         $f->sql('INSERT INTO allowed_operation VALUES (?, ?, ?)', [$f->id($actor), $op->operation(), $op->major()]);
     };
+    if (in_array('--mobile', $argv, true)) {
+        require __DIR__.'/access/mobile.php';
+        echo "Mobile checks passed: $f->checks\n";
+        return;
+    }
     $until = gmdate('Y-m-d\TH:i:s\Z', time() + 3600);
     $enroll = ['name' => 'Test host', 'device_id' => $f->id('shared'), 'valid_until' => $until];
     $call(Operation::Enroll, $enroll, 403);

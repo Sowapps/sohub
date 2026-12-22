@@ -30,7 +30,7 @@ final readonly class DeviceChallenge
     /** Return the random code once, only to the requesting installation client. */
     public function issue(string $contextId): array
     {
-        return $this->db->transaction(function () use ($contextId) {
+        return $this->db->within(function () use ($contextId) {
             [$caller, $device] = $this->origin($contextId);
             $secret = bin2hex(random_bytes(16));
             $id = $this->db->insert(<<<'SQL'
@@ -59,7 +59,7 @@ final readonly class DeviceChallenge
             || strlen($name) > 256 || !preg_match('/\S/u', $name) || preg_match('/[\x00-\x1f\x7f-\x9f]/u', $name)) {
             return false;
         }
-        return $this->db->transaction(function () use ($id, $code, $candidate, $name) {
+        return $this->db->within(function () use ($id, $code, $candidate, $name) {
             $row = $this->db->run(<<<'SQL'
                 SELECT code_digest FROM device_challenge
                 WHERE id = ? AND code_digest IS NOT NULL AND attempts_left > 0
@@ -82,7 +82,7 @@ final readonly class DeviceChallenge
 
     public function preview(string $contextId, string $id): array
     {
-        return $this->db->transaction(function () use ($contextId, $id) {
+        return $this->db->within(function () use ($contextId, $id) {
             [, $row] = $this->ready($contextId, $id);
             return [
                 'organization_id' => $row['organization_id'],
@@ -94,7 +94,7 @@ final readonly class DeviceChallenge
 
     public function consume(string $contextId, string $id, string $expectedCandidate): void
     {
-        $this->db->transaction(function () use ($contextId, $id, $expectedCandidate) {
+        $this->db->within(function () use ($contextId, $id, $expectedCandidate) {
             [$caller, $row] = $this->ready($contextId, $id);
             if ($row['candidate_id'] !== $expectedCandidate) {
                 throw Fault::hidden();

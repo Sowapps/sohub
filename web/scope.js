@@ -1,0 +1,51 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+
+(() => {
+    const stop = document.querySelector('#access') ? disconnect : endAccess;
+    const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('sohub-view') : null;
+    async function check() {
+        if (!navigator.onLine || !document.body.firstElementChild) return;
+        try {
+            const response = await fetch('/app/', {headers: {'X-SoHub-View': scope},
+                cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(4500)});
+            if ([401, 403, 404].includes(response.status)) stop();
+        } catch {
+            // The offline view is still scoped to the current document.
+        }
+    }
+    if (channel) {
+        channel.onmessage = check;
+        channel.postMessage('check');
+    }
+    window.addEventListener('focus', check);
+    window.addEventListener('online', check);
+    window.addEventListener('pagehide', () => { channel?.close(); stop(); });
+    window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+})();
+
+if (!document.querySelector('#access') && ['messages.inbox', 'messages.receive', 'messages.list']
+    .every(name => rights.includes(name))) {
+    let receiving = false;
+    window.setInterval(async () => {
+        if (receiving || blocked || !active || document.hidden || !navigator.onLine || Date.now() < retryAt) return;
+        const chat = active;
+        receiving = true;
+        try {
+            const result = await request('messages.inbox.v1?contact_point_id=' + chat.point.id);
+            for (const item of result.items) {
+                if (active !== chat || blocked || document.hidden || item.contact_point_id !== chat.point.id
+                    || typeof item.text !== 'string') return;
+                await request('messages.receive.v1', {
+                    request_id: crypto.randomUUID(), expected_revision: item.revision,
+                    expires_at: new Date(Date.now() + 60000).toISOString().replace(/\.\d+Z$/, 'Z'),
+                    input: {delivery_id: item.id}
+                });
+            }
+            if (result.items.length && active === chat) await syncHistory(false, true);
+        } catch {
+            // A failed receipt remains eligible until the server confirms it or it expires.
+        } finally { receiving = false; }
+    }, 5000);
+}

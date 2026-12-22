@@ -94,10 +94,13 @@ final readonly class CurrentAccess implements Access
         $operations = array_values(array_filter(Operation::cases(), static fn ($op) =>
             $op->hostOnly() === $host && in_array($op, $rights, true)
             && (!$op->humanOnly() || $human)
+            && ($op !== Operation::PairOffer || $row['source_id'] === null)
+            && ($row['source_id'] !== null || !in_array($op,
+                [Operation::PairStart, Operation::PairReview, Operation::PairConfirm], true))
             && (!in_array($op, [Operation::Enroll, Operation::Membership], true) || $admin)
             && (!in_array($op, [Operation::Members, Operation::Role], true) || $admin || $super)
             && (!in_array($op, [Operation::Locks, Operation::SetLocks], true) || $super)
-            && ($row['source_id'] !== null || !in_array($op, [Operation::Send, Operation::Message, Operation::History], true))
+            && ($row['source_id'] !== null || !in_array($op, [Operation::Send, Operation::Message, Operation::History, Operation::Inbox, Operation::Receive], true))
         ));
         return new Context(
             $contextId, $row['organization_id'], $row['actor_id'], $row['represented_id'],
@@ -119,6 +122,22 @@ final readonly class CurrentAccess implements Access
             throw Fault::hidden();
         }
         return $point;
+    }
+
+    public static function checkSender(Access $access, array $row): void
+    {
+        $sender = $access->current($row['context_id']);
+        if (Operation::resolve($row['operation'], $row['major']) !== Operation::Send
+            || !in_array(Operation::Send, $sender->operations, true) || $sender->source !== $row['source_id']
+            || $sender->actor !== $row['actor_id'] || $sender->represented !== $row['represented_id']
+            || $sender->session !== $row['session_id'] || $sender->client !== $row['client_id']
+            || $sender->channel !== $row['channel'] || $sender->delegation !== $row['delegation_id']) {
+            throw Fault::denied();
+        }
+        $point = $access->target($sender, $row['target_id']);
+        if (!in_array('text.receive.v1', $point['capabilities'], true)) {
+            throw new Fault('unsupported_capability', 409, 'The target no longer accepts plain text.');
+        }
     }
 
     private function livePoint(string $organization, string $id): ?array

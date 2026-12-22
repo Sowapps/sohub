@@ -85,7 +85,7 @@ final readonly class HostLink implements Link
         if ($row['instance_id'] !== $input->instance) {
             throw Fault::hidden();
         }
-        $this->checkSender($row);
+        CurrentAccess::checkSender($this->access, $row);
         $prior = $this->existing($host, $write, true);
         if ($prior) {
             return $this->status($row, $prior, $write);
@@ -184,22 +184,6 @@ final readonly class HostLink implements Link
             throw Fault::hidden();
         }
         return $row;
-    }
-
-    private function checkSender(array $row): void
-    {
-        $sender = $this->access->current($row['context_id']);
-        if (Operation::resolve($row['operation'], $row['major']) !== Operation::Send
-            || !in_array(Operation::Send, $sender->operations, true) || $sender->source !== $row['source_id']
-            || $sender->actor !== $row['actor_id'] || $sender->represented !== $row['represented_id']
-            || $sender->session !== $row['session_id'] || $sender->client !== $row['client_id']
-            || $sender->channel !== $row['channel'] || $sender->delegation !== $row['delegation_id']) {
-            throw Fault::denied();
-        }
-        $point = $this->access->target($sender, $row['target_id']);
-        if (!in_array('text.receive.v1', $point['capabilities'], true)) {
-            throw new Fault('unsupported_capability', 409, 'The target no longer accepts plain text.');
-        }
     }
 
     private function existing(Context $host, stdClass $write, bool $dispatch): ?string

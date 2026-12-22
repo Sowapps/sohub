@@ -33,8 +33,8 @@ try {
     }
     $clientEnv = ['PATH' => getenv('PATH'), 'SOHUB_FIXTURE_KEY' => $key];
     $script = __DIR__.'/client.ts';
-    if ($accessBrowser ?? false) {
-        $script = __DIR__.'/../access/browser.cjs';
+    if (($accessBrowser ?? false) || ($mobileBrowser ?? false)) {
+        $script = __DIR__.'/../access/'.(($mobileBrowser ?? false) ? 'mobile' : 'browser').'.cjs';
         foreach (['PW', 'HOME', 'PLAYWRIGHT_BROWSERS_PATH'] as $name) {
             $clientEnv[$name] = getenv($name);
         }

@@ -61,7 +61,18 @@ $simulate($message, $f->id('live.run'), $key);
 $answer = $tool($active['credential'], Operation::Send, $reply)['structuredContent']['result'];
 $copy = $tool($active['credential'], Operation::Send, $reply)['structuredContent']['result'];
 $f->check($copy['id'] === $answer['id'] && $answer['in_reply_to'] === $message['id'], 'Retry links one reply');
-$simulate($answer, $f->id('phone.run'), null);
+$grant('phone', Operation::Inbox);
+$grant('phone', Operation::Receive);
+$filter = ['contact_point_id' => $active['contact_point_id']];
+$f->check(!$call(Operation::Inbox, $filter)['items'], 'No competing web claim on a host binding');
+$f->sql("UPDATE host_binding SET revoked_at = now() WHERE context_id = ?", [$f->id('mobile-link')]);
+$incoming = $call(Operation::Inbox, $filter)['items'][0];
+$f->check($incoming['text'] === 'Synthetic reply' && $incoming['message_id'] === $answer['id'], 'Browser decodes reply');
+$ack = ['delivery_id' => $incoming['id']];
+$call(Operation::Receive, $ack, 404, revision: $incoming['revision'] + 1);
+$call(Operation::Receive, $ack, revision: $incoming['revision']);
+$f->check(!$call(Operation::Inbox, $filter)['items'], 'Receipt clears work');
+
 $history = $call(Operation::History, [])['items'];
 $f->check(count($history) === 2 && $history[0]['content']['text'] === 'Synthetic reply'
     && $history[0]['in_reply_to'] === $history[1]['id'], 'Web history receives one correlated reply');

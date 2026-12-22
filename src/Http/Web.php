@@ -47,7 +47,7 @@ final readonly class Web
         } catch (Fault $error) {
             return new Response('', $error->status, $headers);
         }
-        foreach (['app.css' => 'text/css', 'app.js' => 'text/javascript',
+        foreach (['scope.js' => 'text/javascript', 'app.css' => 'text/css', 'app.js' => 'text/javascript',
             'manage.css' => 'text/css', 'manage.js' => 'text/javascript'] as $name => $type) {
             if ($request->getPathInfo() === '/app/'.$name) {
                 return new Response(file_get_contents(self::ROOT.$name), 200, $headers + ['Content-Type' => $type]);
@@ -58,8 +58,11 @@ final readonly class Web
         if (!$managing && $request->getPathInfo() !== '/app/') {
             return new Response('', 404, $headers);
         }
-        if ($managing && $request->headers->has('X-SoHub-View')) {
+        if ($request->headers->has('X-SoHub-View')) {
             return new Response('', $request->headers->get('X-SoHub-View') === $context ? 204 : 403, $headers);
+        }
+        if (in_array(Operation::PairOffer, $visible, true)) {
+            $managing = true;
         }
         $language = $request->getPreferredLanguage(['en', 'fr']);
         $copy = json_decode(file_get_contents(self::ROOT.'locales/'.$language.'.json'), true, flags: JSON_THROW_ON_ERROR);

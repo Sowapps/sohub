@@ -18,6 +18,7 @@ $label = static fn (string $key) => $escape($copy[$key]);
     <link rel="stylesheet" href="/app/manage.css">
     <?php endif ?>
     <script defer src="/app/<?= $managing ? 'manage' : 'app' ?>.js"></script>
+    <script defer src="/app/scope.js"></script>
 </head>
 <body data-scope="<?= $escape($context) ?>" data-copy="<?= $escape(json_encode($copy, JSON_THROW_ON_ERROR)) ?>"
       data-operations="<?= $escape(json_encode($operations, JSON_THROW_ON_ERROR)) ?>">

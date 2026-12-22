@@ -25,6 +25,12 @@ final readonly class Database implements \Sowapps\SoHub\Application\Transaction
         return $statement;
     }
 
+    // A standalone operation may also participate in the registry's transaction.
+    public function within(callable $work): mixed
+    {
+        return $this->pdo->inTransaction() ? $work() : $this->transaction($work);
+    }
+
     public function transaction(callable $work): mixed
     {
         try {

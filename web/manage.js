@@ -36,7 +36,8 @@ function disconnect() {
 
 async function request(name, write, cursor) {
     const url = new URL('/app/v1/' + name + '.v1', location.origin);
-    if (cursor) url.searchParams.set('cursor', cursor);
+    if (cursor && typeof cursor === 'object') url.search = new URLSearchParams(cursor);
+    else if (cursor) url.searchParams.set('cursor', cursor);
     const response = await fetch(url, {
         signal: AbortSignal.timeout(5000),
         method: write ? 'POST' : 'GET', cache: 'no-store', redirect: 'error',
@@ -106,6 +107,12 @@ function action(title, description, operation, input, revision, fields = []) {
             const result = await request(operation, write);
             if (result.disconnected) return disconnect();
             feedback.textContent = t.saved;
+            if (operation === 'devices.challenge' && result.code) {
+                pendingChallenge = result.id;
+                result.credential = result.id + '.' + result.code;
+            }
+            if (operation === 'devices.prove') feedback.textContent = result.accepted ? t.waitForReview : t.invalidCode;
+            if (operation === 'devices.confirm') pendingChallenge = null;
             if (result.credential && !document.hidden && !stopped) {
                 const secret = node('textarea');
                 secret.readOnly = true;
@@ -282,9 +289,45 @@ function tokens() {
     }));
 }
 
+let pendingChallenge;
+
+function pairing() {
+    const controls = [];
+    if (can('devices.challenge')) controls.push(button(t.pairStart, () =>
+        action(t.pairStart, t.codeWarning, 'devices.challenge', () => ({}))));
+    if (can('devices.prove')) controls.push(button(t.pairPhone, () => {
+        const code = node('input');
+        code.required = true;
+        code.autocomplete = 'off';
+        code.pattern = '[a-z0-9A-Z\\-]{36}\\..+';
+        const name = node('input');
+        name.required = true;
+        name.maxLength = 100;
+        action(t.pairPhone, t.phoneHelp, 'devices.prove', () => {
+            const [challenge_id, proof] = code.value.trim().split('.');
+            return {challenge_id, code: proof, name: name.value.trim()};
+        }, undefined, [field(t.pairCode, code), field(t.accessName, name)]);
+    }));
+    if (pendingChallenge && can('devices.review') && can('devices.confirm')) {
+        const challenge_id = pendingChallenge;
+        controls.push(button(t.pairReview, async () => {
+            try {
+                const {organization_id, source, candidate} = await request('devices.review', null, {challenge_id});
+                if (document.hidden || stopped || pendingChallenge !== challenge_id || dialog.open) return;
+                const description = [organization_id, source.name, source.id, '→', candidate.name, candidate.id].join(' · ');
+                action(t.pairReview, description, 'devices.confirm', () => ({challenge_id, candidate_id: candidate.id}));
+            } catch {
+                feedback.textContent = t.noRequest;
+            }
+        }));
+    }
+    if (controls.length) sections.append(row(t.pairTitle, t.phoneHelp, controls));
+}
+
 function load() {
     ++generation;
     sections.replaceChildren();
+    pairing();
     if (can('devices.list')) list(t.devices, 'devices.list', device);
     if (can('members.list')) list(t.members, 'members.list', member);
     if (can('installation.locks')) locks();
@@ -308,8 +351,6 @@ window.setInterval(async () => {
         // A network failure cannot acknowledge a change or re-enable a revoked view.
     }
 }, 5000);
-window.addEventListener('pagehide', disconnect);
-window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 document.addEventListener('visibilitychange', () => {
     if (document.hidden && dialog.open) dialog.close();
     if (!document.hidden && !busy && !stopped) load();

@@ -24,6 +24,12 @@ final readonly class ManagedAccess implements Management
     // Runs inside Registry's transaction, after a fresh authorization check.
     public function change(Context $caller, Operation $operation, stdClass $input): Outcome
     {
+        if ($operation === Operation::Inbox) {
+            return new Outcome((new WebInbox($this->db))->pending($caller, $input->contact_point_id));
+        }
+        if ($operation === Operation::PairReview) {
+            return new Outcome((new WebEnrollment($this->db))->challenge()->preview($caller->id, $input->challenge_id));
+        }
         if ($operation === Operation::Tokens) {
             return new Outcome((new PersonalTokens($this->db))->listing($caller, $input));
         }
@@ -35,7 +41,12 @@ final readonly class ManagedAccess implements Management
             throw new Fault('expired', 410, 'A current write deadline is required.');
         }
         $request = $input->request_id;
-        $intent = json_encode($input, JSON_THROW_ON_ERROR);
+        $semantic = clone $input;
+        if ($operation === Operation::PairOffer) {
+            $semantic->input = clone $input->input;
+            $semantic->input->code = hash('sha256', $input->input->code);
+        }
+        $intent = json_encode($semantic, JSON_THROW_ON_ERROR);
         $this->db->run('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$caller->id.$request]);
         $old = $this->db->run('SELECT result, operation = ? AND intent = ?::jsonb AS identical
             FROM management_receipt WHERE context_id = ? AND request_id = ?',
@@ -47,6 +58,10 @@ final readonly class ManagedAccess implements Management
             return new Outcome(json_decode($old['result'], true, flags: JSON_THROW_ON_ERROR), $request);
         }
         $result = match ($operation) {
+            Operation::Receive => (new WebInbox($this->db))->receive($caller, $input->input->delivery_id,
+                $input->expected_revision),
+            Operation::PairStart, Operation::PairOffer, Operation::PairConfirm =>
+                (new WebEnrollment($this->db))->change($caller, $operation, $input->input),
             Operation::IssueToken => (new PersonalTokens($this->db))->issue($caller, $input->input),
             Operation::WithdrawToken => (new PersonalTokens($this->db))->withdraw($caller, $input->input->token_id),
             Operation::Membership, Operation::Role, Operation::SetLocks =>
@@ -57,7 +72,7 @@ final readonly class ManagedAccess implements Management
             Operation::Enroll => $this->enroll($caller, $input->input),
         };
         $receipt = $result;
-        unset($receipt['credential']);
+        unset($receipt['credential'], $receipt['code']);
         $this->db->run('INSERT INTO management_receipt VALUES (?, ?, ?, ?, ?)',
             [$caller->id, $request, $operation->value, $intent, json_encode($receipt, JSON_THROW_ON_ERROR)]);
         return new Outcome($result, $request);

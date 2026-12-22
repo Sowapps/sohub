@@ -31,3 +31,7 @@ A person with the issue grant chooses one current organization, one audience (AP
 ## Phone association
 
 The web client starts a one-use challenge from an authorized device. The phone signs in independently and submits the reference, code and device name. Its authenticated context supplies the candidate identity. The same person and organization must match on both sides. A failed proof consumes an attempt. A separate review shows both devices and the organization. Confirmation binds the exact pending context to a new personal device and contact. Recheck both sessions and the installation lock at confirmation. Use the existing granted operations and targets. Never treat a code as a login. Installation and Web Push require independent user choices.
+
+### Web reception
+
+An authenticated browser with history and inbox access asks for up to 20 queued messages with `messages.inbox.v1` for one authorized contact. The receiver is always its own contact and current instance. Existing host assignments and previous attempts are excluded. Both sides must still be authorized. Reading this response alone changes nothing. After decoding the text, the browser sends `messages.receive.v1` with the delivery ID and expected revision. Recheck both sides before committing receipt, then refresh normal history. Never infer a read, terminal acceptance or user interaction.

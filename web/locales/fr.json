@@ -86,5 +86,15 @@
     "used": "Dernière utilisation",
     "expires": "Expiration",
     "withdraw": "Révoquer",
-    "withdrawEffect": "Ce programme perdra immédiatement ses accès."
+    "withdrawEffect": "Ce programme perdra immédiatement ses accès.",
+    "pairStart": "Obtenir un code",
+    "pairTitle": "Ajouter un téléphone",
+    "pairCode": "Code à usage unique",
+    "pairPhone": "Associer ce téléphone",
+    "pairReview": "Examiner la demande",
+    "codeWarning": "Transmets le code uniquement au téléphone à ajouter. Garde cette page ouverte.",
+    "phoneHelp": "Saisis le code de ton ordinateur sur le nouveau téléphone.",
+    "noRequest": "Aucune demande à examiner. Réessaie ou demande un nouveau code.",
+    "waitForReview": "Confirme sur ton ordinateur puis retourne à l’application.",
+    "invalidCode": "Code incorrect ou expiré. Demande un nouveau code."
 }

@@ -86,5 +86,15 @@
     "used": "Last use",
     "expires": "Expires",
     "withdraw": "Withdraw",
-    "withdrawEffect": "This program will lose access immediately."
+    "withdrawEffect": "This program will lose access immediately.",
+    "pairStart": "Get a code",
+    "pairTitle": "Add a phone",
+    "pairCode": "One-time code",
+    "pairPhone": "Set up this phone",
+    "pairReview": "Review request",
+    "codeWarning": "Only share the code with the phone you are adding. Keep this page open.",
+    "phoneHelp": "Enter the code from your computer on the new phone.",
+    "noRequest": "No request to review. Try again or get a new code.",
+    "waitForReview": "Confirm on your computer, then return to the app.",
+    "invalidCode": "Invalid or expired code. Request a new one."
 }
