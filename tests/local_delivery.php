@@ -1,0 +1,89 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+use Sowapps\SoHub\Link\GuardedPrompt;
+use Sowapps\SoHub\Link\LocalDelivery;
+use Sowapps\SoHub\Link\Submission;
+use Sowapps\SoHub\Link\SubmissionRequest;
+use Symfony\Component\Uid\Uuid;
+
+$dir = sys_get_temp_dir().'/sohub-test-'.bin2hex(random_bytes(12));
+if (!mkdir($dir, 0700)) {
+    throw new RuntimeException('Cannot initialize a private test journal.');
+}
+try {
+    $dispatch = ['request_id' => $try['request_id'], 'result' => $first];
+    $request = SubmissionRequest::fromDispatch($dispatch, $try['request_id']);
+    $point = $request->contact;
+    $instance = $request->instance;
+    $next = function () use (&$dispatch): SubmissionRequest {
+        $dispatch['result']['attempt_id'] = (string) Uuid::v7();
+        $dispatch['result']['revision'] += 2;
+        $dispatch['request_id'] = (string) Uuid::v7();
+        return SubmissionRequest::fromDispatch($dispatch, $dispatch['request_id']);
+    };
+    $f->check(SubmissionRequest::fromDispatch($dispatch, $f->id('wrong-request')) === null, 'Wrong request');
+    $f->check(SubmissionRequest::fromDispatch(['request_id' => $try['request_id'], 'result' => $repeat],
+        $try['request_id']) === null, 'Repeated response is not a submission');
+    $prompt = new class implements GuardedPrompt {
+        public array $writes = [];
+        public string $state = 'idle';
+
+        public function submitIfIdle(SubmissionRequest $request): Submission
+        {
+            // Simulate a state change after dispatch and before the actual write.
+            if ($request->deadline <= time() || !in_array($this->state, ['idle', 'interrupted'], true)) {
+                return Submission::Deferred;
+            }
+            $this->writes[] = $request->text;
+            if ($this->state === 'interrupted') {
+                throw new RuntimeException('Lost confirmation');
+            }
+            return Submission::Transmitted;
+        }
+    };
+    $driver = new LocalDelivery($dir, $point, $instance, $prompt);
+    $wrongSession = new LocalDelivery($dir, $point, $f->id('different-session'), $prompt);
+    $f->check($wrongSession->submit($request) === Submission::Deferred, 'Cannot address another run');
+    $expired = $dispatch;
+    $expired['result']['id'] = $f->id('expired-delivery');
+    $expired['result']['submit_before'] = '2020-01-01T00:00:00Z';
+    $f->check($driver->submit(SubmissionRequest::fromDispatch($expired, $try['request_id'])) === Submission::Deferred,
+        'Deadline checked locally');
+    // Screen text alone cannot attest exclusive access to an input buffer.
+    $passive = new LocalDelivery($dir, $point, $instance, null);
+    $f->check($passive->submit($request) === Submission::Deferred, 'No atomic input owner, no submission');
+    $f->check($prompt->writes === [], 'Passive observation never types');
+
+    foreach (['busy', 'draft', 'permission', 'unknown', 'replaced', 'revoked'] as $state) {
+        $prompt->state = $state;
+        $request = $next();
+        $f->check($driver->submit($request) === Submission::Deferred, 'Refuse '.$state);
+        $f->check($prompt->writes === [], 'No write while '.$state);
+    }
+    $prompt->state = 'idle';
+    $request = $next();
+    $f->check($driver->submit($request) === Submission::Transmitted, 'Atomic test submission');
+    $f->check(count($prompt->writes) === 1 && $prompt->writes[0] === $request->text, 'Exact literal text');
+    $restart = new LocalDelivery($dir, $point, $instance, $prompt);
+    $f->check($restart->submit($request) === Submission::Transmitted, 'Original evidence after restart');
+    $f->check($restart->submit($next()) === Submission::Unknown, 'Later attempt cannot repeat a submission');
+    $f->check(count($prompt->writes) === 1, 'No duplicate after restart');
+    $f->check(!str_contains(file_get_contents($dir.'/'.$request->delivery), 'Test sample'), 'No message content in local journal');
+
+    $prompt->state = 'interrupted';
+    $dispatch['result']['id'] = $f->id('interrupted-delivery');
+    $request = $next();
+    $f->check($driver->submit($request) === Submission::Unknown, 'Uncertain after external effect');
+    $f->check($restart->submit($request) === Submission::Unknown, 'Recovery still uncertain');
+    $f->check(count($prompt->writes) === 2, 'No repeat under uncertainty');
+    file_put_contents($dir.'/'.$request->delivery, '{"state":', FILE_APPEND);
+    $f->check($restart->submit($next()) === Submission::Unknown, 'Torn journal blocks submission');
+    $f->check(count($prompt->writes) === 2, 'Torn record cannot cause an extra effect');
+} finally {
+    foreach (glob($dir.'/*') as $path) {
+        unlink($path);
+    }
+    rmdir($dir);
+}

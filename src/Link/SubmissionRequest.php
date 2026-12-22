@@ -1,0 +1,40 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Link;
+
+use Sowapps\SoHub\Protocol\Contract;
+use Sowapps\SoHub\Protocol\Operation;
+
+final readonly class SubmissionRequest
+{
+    private function __construct(
+        public string $delivery,
+        public int $revision,
+        public string $attempt,
+        public string $message,
+        public string $contact,
+        public string $instance,
+        public string $channel,
+        public string $text,
+        public int $deadline,
+    ) {}
+
+    // Called only on an authenticated response to the original dispatch.
+    public static function fromDispatch(array $payload, string $requestId): ?self
+    {
+        Contract::output(Operation::Dispatch, $payload);
+        $result = (object) $payload['result'];
+        if ($payload['request_id'] !== $requestId || isset($result->state) || !isset($result->content)) {
+            return null;
+        }
+        $content = (object) $result->content;
+        Contract::text($content->text);
+        return new self(
+            $result->id, $result->revision, $result->attempt_id, $result->message_id,
+            $result->contact_point_id, $result->instance, $result->channel, $content->text,
+            strtotime($result->submit_before),
+        );
+    }
+}

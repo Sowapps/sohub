@@ -89,3 +89,5 @@ $report['request_id'] = $f->id('late');
 $report['expected_revision'] = 5;
 $f->check($f->api('host', $ack, 200, $report)['result']['state'] === 'transmitted', 'Attested late observation');
 $f->check($f->sql('SELECT count(*) FROM delivery_attempt')->fetchColumn() === 2, 'No third attempt');
+
+require __DIR__.'/local_delivery.php';

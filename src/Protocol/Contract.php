@@ -14,11 +14,15 @@ final class Contract
     {
         self::validate($operation->input(), $input);
         if ($operation === Operation::Send) {
-            $text = $input->input->content->text;
-            if (strlen($text) > 16384 || !preg_match('/\S/u', $text)
-                || preg_match('/[\x00-\x08\x0B-\x1F\x7F-\x9F]/u', $text)) {
-                throw Fault::invalid();
-            }
+            self::text($input->input->content->text);
+        }
+    }
+
+    public static function text(string $text): void
+    {
+        if (strlen($text) > 16384 || !preg_match('/\S/u', $text)
+            || preg_match('/[\x00-\x08\x0B-\x1F\x7F-\x9F]/u', $text)) {
+            throw Fault::invalid();
         }
     }
 
