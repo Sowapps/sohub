@@ -9,3 +9,6 @@
 !tests/**
 !web/
 !web/**
+!scripts/
+!scripts/migrate.php
+scripts/dev/

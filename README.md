@@ -27,3 +27,9 @@ Code files carry the header `@author Florent HAZARD <f.hazard@sowapps.com>`. Kee
 Run `scripts/dev/test-docker.sh --check` to validate the test composition without a Docker daemon. Run `scripts/dev/test-docker.sh` on a Docker host with the web5 PHP 8.5 base image and local PHP CLI. Set `SOHUB_PHP_IMAGE` to use an equivalent web5 image from another registry.
 
 The launcher creates an isolated project, starts PostgreSQL on an internal network, runs the PHP suite and removes the project. It publishes no ports and mounts no host directories. The application stage excludes the fixtures. This is a development test composition. It does not configure a public installation.
+
+## Database updates
+
+For a fresh, dedicated PostgreSQL database set `SOHUB_DSN` and run `php scripts/migrate.php`. For an update, stop writers first, take a verified backup and run the same command once. The command checks the installed migration history and applies pending scripts in one transaction. Requests never run migrations.
+
+A failed transaction leaves the previous schema intact. A successful update has no automatic downgrade. Keep the previous application and matching database backup together. Test recovery in isolation before enabling clients or delivery. Production recovery policy is still pending.

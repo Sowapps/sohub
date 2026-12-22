@@ -19,6 +19,7 @@ COPY --from=dependencies /opt/sohub/vendor/ vendor/
 COPY src/ src/
 COPY web/ web/
 COPY database/ database/
+COPY scripts/migrate.php scripts/migrate.php
 RUN chmod -R a+rX /opt/sohub
 
 FROM application AS test

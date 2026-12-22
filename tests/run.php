@@ -14,10 +14,8 @@ $schema = 'test_'.bin2hex(random_bytes(12));
 $db->exec("CREATE SCHEMA $schema");
 try {
     $db->exec("SET search_path TO $schema");
-    foreach (glob(dirname(__DIR__).'/database/*.sql') as $migration) {
-        $db->exec(file_get_contents($migration));
-    }
     $f = new Fixture($db);
+    require __DIR__.'/migrations.php';
     $f->seed();
     require __DIR__.'/directory.php';
     require __DIR__.'/mcp.php';
