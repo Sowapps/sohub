@@ -1,0 +1,65 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Http;
+
+use Sowapps\SoHub\Application\Registry;
+use Sowapps\SoHub\Protocol\Fault;
+use Sowapps\SoHub\Protocol\Operation;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+final readonly class Web
+{
+    private const string ROOT = __DIR__.'/../../web/';
+
+    public function __construct(
+        private Registry $registry,
+        private IdentityProvider $identity,
+        private string $origin,
+    ) {}
+
+    public function handle(Request $request): Response
+    {
+        if ($request->getRealMethod() !== 'GET' && $request->headers->get('Origin') !== $this->origin) {
+            return new Response('', 403);
+        }
+        if (str_starts_with($request->getPathInfo(), '/app/v1/')) {
+            return (new Api($this->registry, $this->identity, 'web'))->handle($request);
+        }
+        if ($request->getRealMethod() !== 'GET') {
+            return new Response('', 405);
+        }
+        $headers = [
+            'Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff',
+            'Referrer-Policy' => 'no-referrer',
+            'Content-Security-Policy' => "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self';"
+                ." base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+        ];
+        $context = $this->identity->authenticate($request, 'web');
+        if (!$context) {
+            return new Response('', 401, $headers);
+        }
+        try {
+            $visible = $this->registry->visible($context);
+        } catch (Fault $error) {
+            return new Response('', $error->status, $headers);
+        }
+        foreach (['app.css' => 'text/css', 'app.js' => 'text/javascript'] as $name => $type) {
+            if ($request->getPathInfo() === '/app/'.$name) {
+                return new Response(file_get_contents(self::ROOT.$name), 200, $headers + ['Content-Type' => $type]);
+            }
+        }
+        if ($request->getPathInfo() !== '/app/') {
+            return new Response('', 404, $headers);
+        }
+        $language = $request->getPreferredLanguage(['en', 'fr']);
+        $copy = json_decode(file_get_contents(self::ROOT.'locales/'.$language.'.json'), true, flags: JSON_THROW_ON_ERROR);
+        $operations = array_column($visible, 'value');
+        $can = static fn (Operation $op): bool => in_array($op, $visible, true);
+        ob_start();
+        require self::ROOT.'shell.php';
+        return new Response(ob_get_clean(), 200, $headers);
+    }
+}

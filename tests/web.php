@@ -1,0 +1,34 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+use Sowapps\SoHub\Http\Web;
+use Symfony\Component\HttpFoundation\Request;
+
+$web = new Web($f->registry, $f, 'https://hub.test');
+$browser = function (string $path, string $actor = 'phone', array $headers = [], ?array $body = null) use ($web, $f) {
+    return $web->handle(Request::create('https://hub.test/app/'.$path, $body ? 'POST' : 'GET', server: $headers + [
+        'HTTP_AUTHORIZATION' => 'Bearer test-web-'.$actor, 'HTTP_X_SOHUB_VIEW' => $f->id($actor),
+        'HTTP_ACCEPT_LANGUAGE' => 'en-US', 'CONTENT_TYPE' => 'application/json',
+        'HTTP_ORIGIN' => 'https://hub.test',
+    ], content: $body ? json_encode($body, JSON_THROW_ON_ERROR) : null));
+};
+$f->check($browser('', 'unknown')->getStatusCode() === 401, 'No anonymous shell');
+$home = $browser('');
+$f->check($home->getStatusCode() === 200 && str_contains($home->getContent(), 'lang="en"'), 'English shell');
+$f->check(str_contains($home->headers->get('Content-Security-Policy'), "frame-ancestors 'none'"), 'Frame policy');
+$f->check(str_contains($browser('', headers: ['HTTP_ACCEPT_LANGUAGE' => 'fr-FR'])->getContent(), 'lang="fr"'), 'French shell');
+$f->check(!str_contains($browser('', 'limited')->getContent(), 'data-view="contacts"'), 'Hidden navigation');
+$f->check(!str_contains($browser('', 'limited')->getContent(), '<form>'), 'Hidden composer');
+$deviceView = json_decode($browser('v1/devices.list.v1')->getContent(), true, flags: JSON_THROW_ON_ERROR);
+$f->check($deviceView === $f->api('phone', 'devices.list.v1', 200), 'Same list in app and API');
+$f->check($browser('v1/contacts.list.v1', 'limited')->getStatusCode() === 403, 'Direct hidden operation denied');
+$f->check($browser('v1/devices.list.v1', 'outsider', ['HTTP_X_SOHUB_VIEW' => $f->id('phone')])->getStatusCode() === 403,
+    'An old page cannot act in a different context');
+$webWrite = $f->write('web');
+$f->check($browser('v1/messages.send.v1', headers: ['HTTP_ORIGIN' => 'https://other.test'], body: $webWrite)
+    ->getStatusCode() === 403, 'Cross-origin post denied');
+$f->check($browser('v1/messages.send.v1', body: $webWrite)->getStatusCode() === 202, 'Web acceptance');
+$f->check($browser('v1/messages.send.v1', body: $webWrite)->getStatusCode() === 200, 'Web replay');
+$f->check($browser('v1/messages.send.v1', 'outsider', body: $webWrite)->getStatusCode() === 404,
+    'No cross-organization send');

@@ -14,17 +14,24 @@ use Symfony\Component\HttpFoundation\Request;
 
 final readonly class Api
 {
-    public function __construct(private Registry $registry, private IdentityProvider $identity) {}
+    public function __construct(private Registry $registry, private IdentityProvider $identity, private string $audience = 'api') {}
 
     public function handle(Request $request): JsonResponse
     {
         $headers = ['Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff'];
         try {
-            $context = $this->identity->authenticate($request, 'api');
+            $context = $this->identity->authenticate($request, $this->audience);
             if ($context === null) {
                 throw new Fault('unauthenticated', 401, 'Authentication required.');
             }
-            $op = $this->route($request->getPathInfo());
+            $path = $request->getPathInfo();
+            if ($this->audience === 'web') {
+                if ($request->headers->get('X-SoHub-View') !== $context) {
+                    throw Fault::denied();
+                }
+                $path = str_starts_with($path, '/app/v1/') ? '/api'.substr($path, 4) : '';
+            }
+            $op = $this->route($path);
             if ($request->getRealMethod() !== ($op->writes() ? 'POST' : 'GET')) {
                 throw new Fault('invalid_input', 405, 'Method not allowed.');
             }

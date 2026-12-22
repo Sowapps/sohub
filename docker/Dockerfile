@@ -17,6 +17,7 @@ RUN composer install --no-dev --no-plugins --no-scripts --no-interaction --no-pr
 FROM platform AS application
 COPY --from=dependencies /opt/sohub/vendor/ vendor/
 COPY src/ src/
+COPY web/ web/
 COPY database/ database/
 RUN chmod -R a+rX /opt/sohub
 

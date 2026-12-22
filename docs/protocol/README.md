@@ -4,7 +4,7 @@
 
 The accepted design uses UUIDs with conflict handling by SoHub, versioned operations to identify transmission types, JSON input and output contracts, and capabilities and actions declared by contact points. The wire protocol requires no digest. Application-specific workflows stay outside the core.
 
-The [exchange examples and acceptance cases](exchanges.md) describe the proposed bindings. The UUID variant, schema dialect, field names, defaults, automatic input safeguards and other open decisions still require review or evidence. See the [development instructions](../../README.md) for the subset under test.
+The [exchange examples and acceptance cases](exchanges.md) describe the proposed bindings. The UUID variant, schema dialect, field names, defaults, automatic input mechanisms and other open decisions still require review or evidence. See the [development instructions](../../README.md) for the subset under test.
 
 The foundation exposes device listing as the first common operation. The first messaging increment adds a conversation with an existing agent. Later examples test extensibility only. Approval of this contract does not enable any later feature.
 
@@ -137,18 +137,18 @@ These are evidence levels and outcomes, not a mandatory sequence. Record only ob
 
 The host opens the authenticated link via an approved access method. Its private registration maps the contact point to host instance, link generation, agent instance, client, tmux server lifetime, session and exact client pane. The remote API accepts none of the local coordinates. The host limits operations to its own declarations. A reconnect invalidates obsolete writers. A new server or a reused pane requires a fresh verified binding.
 
-**tmux is the first local interface.** Separate bounded pane reading from writing. The client adapter must distinguish its own prompt, an unrelated command, a permission dialog, a pending draft, active work and an unknown screen. Terminal output is untrusted display data. Never derive a question, consent or successful execution from it. A message for a prompt is plain text, never an arbitrary key sequence or command. Do not submit a control sequence or client command disguised as text. Use mailbox delivery if safe literal entry cannot be assured.
+**tmux is the first local interface.** Separate bounded pane reading from writing. The client adapter must distinguish its own prompt, an unrelated command, a permission dialog, a pending draft, active work and an unknown screen. Terminal output is untrusted display data. Never derive a question, consent or successful execution from it. A message for a prompt is plain text, never an arbitrary key sequence or command. Do not submit a control sequence or client command disguised as text. Keep the message pending if safe literal entry cannot be assured.
 
 | Local evidence | Proposed decision |
 | --- | --- |
 | Waiting for a declared question, correct instance and empty input | Submit only the authorized answer matching the open question and revision |
 | Attested idle at a known prompt, empty input, no task or question | Allow an unsolicited message only if the guarded submission below is proven |
-| Busy, draft, other view, permission dialog, unverified state or conflicting writer | Keep the delivery available to the intended agent through its mailbox. Never type |
+| Busy, draft, other view, permission dialog, unverified state or conflicting writer | Keep the delivery pending. Never type |
 | Temporarily disconnected | Keep until expiry and reauthorize on return |
 | Replaced or revoked | Invalidate old binding. Never redirect a private delivery to the replacement |
 | Possibly submitted, no conclusive evidence | Show unknown. Block a second attempt through either route |
 
-A guarded submission requires proof that the target and input state cannot change between check and submission, including concurrent human input. A lock among workers alone cannot provide this. Screen polling and timing are insufficient. The local manager must support this guarantee and preserve verifiable provenance outside the message text. If either is unproven, disable automatic typing for that client. The design then provides retrieval, but the automatic phone-to-idle-agent milestone remains open. This choice resolves the proposed difference between replies and unsolicited input and needs explicit operator approval.
+A guarded submission requires proof that the target and input state cannot change between check and submission, including concurrent human input. A lock among workers alone cannot provide this. Screen polling and timing are insufficient. The local manager must support this guarantee and preserve verifiable provenance outside the message text. If either is unproven, disable automatic typing for that client. For the first phone-to-session trial the operator requires proof of the correct instance, an idle client and empty input at the point of writing. Otherwise the message stays pending. Retrieval and question-specific behavior remain separate proposals.
 
 The host provides a non-secret message reference along with the text. The agent checks that reference through its authenticated SoHub tools. The reference identifies the exchange and grants no rights. The authoritative sender, channel, allowed reply route and delivery state come from the hub. A typed prefix, quoted ID or plausible screen transcript never authenticates the origin. A correlation lookup for an already transmitted message is read-only and cannot trigger a second submission. Native agent output becomes a phone reply only through a correlated send. An ordinary terminal transcript stays local.
 

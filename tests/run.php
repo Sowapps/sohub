@@ -23,6 +23,7 @@ try {
     require __DIR__.'/mcp.php';
     require __DIR__.'/integrity.php';
     require __DIR__.'/concurrent.php';
+    require __DIR__.'/web.php';
     if (in_array('--http', $argv, true)) {
         require __DIR__.'/http/run.php';
     }

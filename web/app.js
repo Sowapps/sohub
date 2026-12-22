@@ -1,0 +1,261 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+
+const $ = selector => document.querySelector(selector);
+const t = JSON.parse(document.body.dataset.copy);
+const rights = JSON.parse(document.body.dataset.operations);
+const scope = document.body.dataset.scope;
+const chats = new Map();
+let view = $('nav button')?.dataset.view;
+let active = null;
+let generation = 0;
+let next = null;
+let lastUpdate;
+let blocked = false;
+let typing;
+
+function element(tag, text, className = '') {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    node.className = className;
+    return node;
+}
+
+function endAccess() {
+    blocked = true;
+    ++generation;
+    chats.clear();
+    active = null;
+    document.body.replaceChildren(element('p', t.denied, 'end'));
+}
+
+async function request(path, write) {
+    if (blocked || !navigator.onLine) throw new Error('offline');
+    const headers = { 'X-SoHub-View': scope };
+    if (write) headers['Content-Type'] = 'application/json';
+    const response = await fetch('/app/v1/' + path, {
+        method: write ? 'POST' : 'GET', headers, body: write && JSON.stringify(write),
+        cache: 'no-store', credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(5000),
+    });
+    if ([401, 403].includes(response.status)) {
+        endAccess();
+        throw new Error('denied');
+    }
+    const payload = await response.json();
+    if (!response.ok || !payload.result) throw new Error(payload.error?.code || 'unavailable');
+    if (write && payload.request_id !== write.request_id) throw new Error('unavailable');
+    lastUpdate = new Date();
+    return payload.result;
+}
+
+function network() {
+    if (blocked) return;
+    const online = navigator.onLine;
+    $('#network').hidden = online;
+    $('#network').textContent = lastUpdate ? t.offline + ' ' + lastUpdate.toLocaleTimeString() : t.never;
+    $('#refresh').disabled = !online;
+    $('#more').disabled = !online;
+    $('#search').disabled = !online;
+    controls();
+}
+
+function controls() {
+    if (!active || blocked) return;
+    const chat = active;
+    const busy = chat.sending || chat.checking;
+    const canCheck = rights.includes('messages.get') && (chat.unknown || chat.last);
+    $('#draft').readOnly = Boolean(chat.unknown || busy);
+    $('.primary').disabled = !navigator.onLine || busy || chat.unknown || !chat.text.trim();
+    $('#check').hidden = !canCheck;
+    $('#check').disabled = busy || !navigator.onLine;
+    $('#notice').textContent = chat.notice;
+}
+
+function renderChat() {
+    if (!active || blocked) return;
+    $('#directory').hidden = true;
+    $('#conversation').hidden = false;
+    $('#recipient').textContent = active.point.name;
+    $('#binding').replaceChildren(displayId(active.point.id));
+    $('#draft').value = active.text;
+    $('#history').replaceChildren();
+    for (const item of active.history) {
+        const bubble = element('article', '');
+        bubble.append(element('p', item.text), element('small', t[item.state] || t.unknown));
+        $('#history').append(bubble);
+    }
+    controls();
+}
+
+function select(point) {
+    if (!chats.has(point.id)) {
+        chats.set(point.id, { point, history: [], text: '', notice: '', sending: false, checking: false, unknown: false });
+    }
+    active = chats.get(point.id);
+    active.point = point;
+    renderChat();
+    $('#recipient').focus();
+}
+
+function displayId(id) {
+    const tag = element('span', '#' + id.slice(-8), 'identifier');
+    tag.title = id;
+    return tag;
+}
+
+function row(item) {
+    const device = view === 'devices';
+    const enabled = !device && rights.includes('messages.send') && item.capabilities.includes('text.receive.v1');
+    const line = element(enabled ? 'button' : 'div', '', 'row');
+    const icon = element('span', device ? '' : item.name.slice(0, 1).toUpperCase(), 'avatar');
+    icon.setAttribute('aria-hidden', 'true');
+    if (device) icon.classList.add('device');
+    const body = element('span', '', 'detail');
+    body.append(element('strong', item.name));
+    body.append(element('small', device ? t[item.owner_kind] : (enabled ? t.text : t.unsupported)));
+    if (!device) body.append(displayId(item.id));
+    line.append(icon, body);
+    if (enabled) {
+        line.append(element('span', '›', 'arrow'));
+        line.addEventListener('click', () => select(item));
+    }
+    return line;
+}
+
+async function load(append = false) {
+    if (blocked || !view || !navigator.onLine) return;
+    const revision = ++generation;
+    const params = new URLSearchParams({ query: $('#search').value, limit: '25' });
+    if (append && next) params.set('cursor', next);
+    $('#more').hidden = true;
+    $('#feedback').textContent = t.loading;
+    try {
+        const page = await request(view + '.list.v1?' + params);
+        if (revision !== generation) return;
+        if (!append) $('#rows').replaceChildren();
+        for (const item of page.items) $('#rows').append(row(item));
+        next = page.next_cursor;
+        $('#more').hidden = !next;
+        $('#feedback').textContent = $('#rows').childElementCount ? '' : t.blank;
+    } catch {
+        if (revision !== generation) return;
+        $('#feedback').textContent = t.unavailable;
+    }
+}
+
+function directory(name) {
+    if (!name || blocked) return;
+    const change = view !== name;
+    if (change && !navigator.onLine) return;
+    active = null;
+    view = name;
+    if ($('#conversation')) $('#conversation').hidden = true;
+    $('#directory').hidden = false;
+    for (const button of document.querySelectorAll('nav button')) {
+        if (button.dataset.view === view) button.setAttribute('aria-current', 'page');
+        else button.removeAttribute('aria-current');
+    }
+    $('#title').textContent = t[view];
+    if (change) {
+        $('#search').value = '';
+        $('#rows').replaceChildren();
+    }
+    load();
+}
+
+function confirmReceipt(chat, intent, result) {
+    if (!result.id || !result.deliveries?.[0]) throw new Error('unavailable');
+    if (result.content && result.content.text !== intent.input.content.text) throw new Error('request_conflict');
+    const state = result.deliveries[0].state;
+    const item = chat.history.find(entry => entry.id === result.id);
+    if (item) item.state = state;
+    else chat.history.push({ id: result.id, text: intent.input.content.text, state });
+    if (chat.unknown || chat.sending) chat.text = '';
+    chat.last = intent;
+    chat.unknown = false;
+    chat.notice = '';
+}
+
+async function submit(event) {
+    event.preventDefault();
+    if (!active || $('.primary').disabled || !navigator.onLine) return;
+    const chat = active;
+    if (new TextEncoder().encode(chat.text).length > 16384) {
+        chat.notice = t.invalid;
+        return controls();
+    }
+    const intent = {
+        request_id: crypto.randomUUID(),
+        expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString().replace(/\.\d+Z$/, 'Z'),
+        input: {
+            target: { kind: 'contact_point', id: chat.point.id },
+            content: { type: 'text', version: 1, text: chat.text },
+        },
+    };
+    chat.sending = true;
+    chat.notice = t.pending;
+    controls();
+    try {
+        confirmReceipt(chat, intent, await request('messages.send.v1', intent));
+    } catch (error) {
+        if (error.message === 'invalid_input') chat.notice = t.invalid;
+        else if (['not_found', 'unsupported_capability'].includes(error.message)) chat.notice = t.missing;
+        else if (error.message === 'expired') chat.notice = t.expired;
+        else {
+            chat.unknown = intent;
+            chat.notice = error.message === 'request_conflict' ? t.conflict : t.uncertain;
+        }
+    } finally {
+        chat.sending = false;
+        if (chat === active) renderChat();
+    }
+}
+
+async function checkStatus() {
+    const chat = active;
+    const intent = chat.unknown || chat.last;
+    if (!intent || chat.checking || !navigator.onLine) return;
+    chat.checking = true;
+    controls();
+    try {
+        const result = await request('messages.get.v1?original_request_id=' + intent.request_id);
+        confirmReceipt(chat, intent, result);
+    } catch (error) {
+        chat.notice = error.message === 'not_found' ? t.noProof : t.uncertain;
+    } finally {
+        chat.checking = false;
+        if (active === chat) renderChat();
+    }
+}
+
+for (const button of document.querySelectorAll('nav button')) {
+    button.addEventListener('click', () => directory(button.dataset.view));
+}
+$('#refresh').addEventListener('click', () => load());
+$('#more').addEventListener('click', () => load(true));
+$('#search').addEventListener('input', () => {
+    clearTimeout(typing);
+    ++generation;
+    $('#rows').replaceChildren();
+    $('#more').hidden = true;
+    typing = setTimeout(() => load(), 200);
+});
+$('#back')?.addEventListener('click', () => {
+    directory('contacts');
+    $('#title').focus();
+});
+$('#draft')?.addEventListener('input', event => {
+    active.text = event.target.value;
+    controls();
+});
+$('form')?.addEventListener('submit', submit);
+$('#check')?.addEventListener('click', checkStatus);
+window.addEventListener('offline', network);
+window.addEventListener('online', network);
+window.addEventListener('pageshow', event => {
+    if (event.persisted) location.reload();
+});
+if (view) {
+    directory(view);
+    network();
+} else endAccess();

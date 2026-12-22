@@ -7,3 +7,5 @@
 !database/**
 !tests/
 !tests/**
+!web/
+!web/**
