@@ -80,10 +80,14 @@ final readonly class CurrentAccess implements Access
             && in_array($row['channel'], ['web', 'phone'], true);
         $admin = $human && $this->db->run('SELECT 1 FROM organization_administrator
             WHERE organization_id = ? AND actor_id = ? FOR SHARE', [$row['organization_id'], $row['actor_id']])->fetchColumn();
+        $super = $human && $this->db->run('SELECT 1 FROM person_access
+            WHERE actor_id = ? AND usable AND super_administrator FOR SHARE', [$row['actor_id']])->fetchColumn();
         $operations = array_values(array_filter(Operation::cases(), static fn ($op) =>
             $op->hostOnly() === $host && in_array($op, $rights, true)
             && (!$op->humanOnly() || $human)
-            && ($op !== Operation::Enroll || $admin)
+            && (!in_array($op, [Operation::Enroll, Operation::Membership], true) || $admin)
+            && (!in_array($op, [Operation::Members, Operation::Role], true) || $admin || $super)
+            && (!in_array($op, [Operation::Locks, Operation::SetLocks], true) || $super)
             && ($row['source_id'] !== null || !in_array($op, [Operation::Send, Operation::Message, Operation::History], true))
         ));
         return new Context(

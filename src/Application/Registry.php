@@ -63,7 +63,8 @@ final readonly class Registry
                 // Do not return or commit a result if the context expired during the call.
                 $this->audit->record($caller, $operation, $result);
                 // A successful self-removal deliberately invalidates its own web context.
-                if ($operation !== Operation::RemoveDevice || !$result->result['disconnected']) {
+                if (!in_array($operation, [Operation::RemoveDevice, Operation::Membership], true)
+                    || !$result->result['disconnected']) {
                     $this->access->current($contextId);
                 }
                 return $result;

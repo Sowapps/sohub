@@ -24,6 +24,9 @@ final readonly class ManagedAccess implements Management
     // Runs inside Registry's transaction, after a fresh authorization check.
     public function change(Context $caller, Operation $operation, stdClass $input): Outcome
     {
+        if (!$operation->writes()) {
+            return new Outcome((new Administration($this->db))->read($caller, $operation, $input));
+        }
         $deadline = strtotime($input->expires_at);
         if ($deadline <= time() || $deadline > time() + 86400) {
             throw new Fault('expired', 410, 'A current write deadline is required.');
@@ -41,6 +44,8 @@ final readonly class ManagedAccess implements Management
             return new Outcome(json_decode($old['result'], true, flags: JSON_THROW_ON_ERROR), $request);
         }
         $result = match ($operation) {
+            Operation::Membership, Operation::Role, Operation::SetLocks =>
+                (new Administration($this->db))->update($caller, $operation, $input),
             Operation::RemoveDevice => $this->removeDevice($caller, $input),
             Operation::Register => (new SessionAccess($this->db))->register($caller, $input->input),
             Operation::End => (new SessionAccess($this->db))->end($caller, $input->input),

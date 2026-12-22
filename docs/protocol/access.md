@@ -15,3 +15,9 @@ Use `sessions.end.v1` with that exact contact and instance pair. End the binding
 ## Device withdrawal
 
 `devices.remove.v1` requires a device ID and the top-level expected revision from the directory. Only an authorized person may remove their own device or a visible shared device they administer. The same transaction ends contacts, active contexts, host assignments and MCP sessions. The result states whether the calling context itself was disconnected. An already revoked credential cannot authenticate to retrieve a receipt. Independent devices retain their access.
+
+## Members and installation locks
+
+`members.list.v1` returns the active organization's existing people with membership and role revisions. No global user directory, invitation or content grant is involved. Authorized administrators may use `members.status.v1` to suspend or restore membership and `members.role.v1` to switch between member and organization administrator. A suspended person's previous access stays withdrawn after restoration. Installation administrators may administer roles in the selected organization without acquiring message access. Every change checks the displayed revision. The last usable administrator cannot be removed.
+
+Only a directly authenticated installation administrator with the relevant grants may read `installation.locks.v1` or change the independent registration and device switches with `installation.configure.v1`. Reopening registration leaves account invitation requirements in force.

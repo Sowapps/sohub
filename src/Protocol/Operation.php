@@ -12,6 +12,11 @@ enum Operation: string
     case History = 'messages.list.v1';
     case Message = 'messages.get.v1';
 
+    case Members = 'members.list.v1';
+    case Membership = 'members.status.v1';
+    case Role = 'members.role.v1';
+    case Locks = 'installation.locks.v1';
+    case SetLocks = 'installation.configure.v1';
     case RemoveDevice = 'devices.remove.v1';
     case Enroll = 'services.enroll.v1';
 
@@ -55,7 +60,8 @@ enum Operation: string
 
     public function managed(): bool
     {
-        return in_array($this, [self::RemoveDevice, self::Enroll, self::Register, self::End], true);
+        return in_array($this, [self::Members, self::Membership, self::Role, self::Locks, self::SetLocks,
+            self::RemoveDevice, self::Enroll, self::Register, self::End], true);
     }
 
     public function humanOnly(): bool
@@ -65,7 +71,8 @@ enum Operation: string
 
     public function writes(): bool
     {
-        return $this->managed() || in_array($this, [self::Send, self::Dispatch, self::Acknowledge], true);
+        return ($this->managed() && !in_array($this, [self::Members, self::Locks], true))
+            || in_array($this, [self::Send, self::Dispatch, self::Acknowledge], true);
     }
 
     public function input(): array

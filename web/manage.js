@@ -44,6 +44,9 @@ async function request(name, write, cursor) {
         body: write ? JSON.stringify(write) : undefined
     });
     if (response.status === 401 || response.status === 403) disconnect();
+    if (response.status === 409 && (await response.json()).error?.code === 'last_administrator') {
+        throw new Error('preserve');
+    }
     if (!response.ok || stopped) throw new Error(response.status >= 500 ? 'lost' : 'stale');
     const data = await response.json();
     if (!data.result || (write && data.request_id !== write.request_id)) throw new Error('lost');
@@ -111,7 +114,7 @@ function action(title, description, operation, input, revision, fields = []) {
                 secret.select();
             }
         } catch (error) {
-            feedback.textContent = error.message === 'stale' ? t.stale : t.lost;
+            feedback.textContent = ['stale', 'preserve'].includes(error.message) ? t[error.message] : t.lost;
         } finally {
             busy = false;
             sections.inert = false;
@@ -171,10 +174,51 @@ function list(title, operation, render) {
     return container;
 }
 
+function member(item) {
+    const title = item.administrator ? t.administrator : t.member;
+    const actions = [];
+    if (can('members.status')) {
+        const label = item.enabled ? t.suspend : t.restore;
+        actions.push(button(label, () => action(label, item.id + (item.enabled ? '. ' + t.suspendEffect : ''),
+            'members.status', () => ({actor_id: item.id, enabled: !item.enabled}), item.revision)));
+    }
+    if (can('members.role') && (item.enabled || item.administrator)) {
+        const label = item.administrator ? t.demote : t.promote;
+        actions.push(button(label, () => action(label, item.id + '. ' + t.preserve,
+            'members.role', () => ({actor_id: item.id, administrator: !item.administrator}), item.revision)));
+    }
+    const parts = [item.self && t.myself, title, !item.enabled && t.suspended];
+    return row(parts.filter(Boolean).join(' · '), item.id, actions);
+}
+
+async function locks() {
+    const container = node('section');
+    container.append(node('h2', t.locks));
+    sections.append(container);
+    try {
+        const state = await request('installation.locks');
+        for (const [key, title] of [['registration_closed', t.registrations], ['device_addition_closed', t.newDevices]]) {
+            const label = state[key] ? t.unlock : t.lock;
+            const input = {
+                registration_closed: state.registration_closed,
+                device_addition_closed: state.device_addition_closed,
+                [key]: !state[key]
+            };
+            const control = button(label, () => action(label, title + '. ' + t.lockEffect,
+                'installation.configure', () => input, state.revision));
+            container.append(row(title, state[key] ? t.closed : t.open, can('installation.configure') ? [control] : []));
+        }
+    } catch {
+        container.append(node('p', t.unavailable));
+    }
+}
+
 function load() {
     ++generation;
     sections.replaceChildren();
     if (can('devices.list')) list(t.devices, 'devices.list', device);
+    if (can('members.list')) list(t.members, 'members.list', member);
+    if (can('installation.locks')) locks();
 }
 
 dialog.addEventListener('close', () => {

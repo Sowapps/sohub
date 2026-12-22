@@ -70,6 +70,7 @@ try {
     $f->check(!$f->sql("SELECT 1 FROM audit_event WHERE metadata::text LIKE ?", ['%'.$key.'%'])->fetchColumn(), 'No raw credential');
     require __DIR__.'/access/sessions.php';
     require __DIR__.'/access/replies.php';
+    require __DIR__.'/access/administration.php';
     if (in_array('--browser', $argv, true)) {
         $grant('phone', Operation::RemoveDevice);
         $accessBrowser = true;

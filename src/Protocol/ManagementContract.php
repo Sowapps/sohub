@@ -14,14 +14,23 @@ final class ManagementContract
 
     public static function input(Operation $op): array
     {
+        if ($op === Operation::Members) {
+            return self::object([], ['cursor' => self::ID, 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100]]);
+        }
+        if ($op === Operation::Locks) {
+            return self::object([]);
+        }
         $fields = match ($op) {
+            Operation::Membership => ['actor_id' => self::ID, 'enabled' => self::BOOL],
+            Operation::Role => ['actor_id' => self::ID, 'administrator' => self::BOOL],
+            Operation::SetLocks => ['registration_closed' => self::BOOL, 'device_addition_closed' => self::BOOL],
             Operation::RemoveDevice => ['device_id' => self::ID],
             Operation::Register => ['instance' => self::ID, 'name' => self::NAME, 'valid_until' => self::TIME],
             Operation::End => ['instance' => self::ID, 'contact_point_id' => self::ID],
             Operation::Enroll => ['device_id' => self::ID, 'name' => self::NAME, 'valid_until' => self::TIME],
         };
         $request = ['request_id' => self::ID, 'expires_at' => self::TIME, 'input' => self::object($fields)];
-        if (in_array($op, [Operation::RemoveDevice], true)) {
+        if (in_array($op, [Operation::RemoveDevice, Operation::Membership, Operation::Role, Operation::SetLocks], true)) {
             $request['expected_revision'] = self::REVISION;
         }
         return self::object($request);
@@ -30,8 +39,18 @@ final class ManagementContract
     public static function output(Operation $op): array
     {
         $fields = ['id' => self::ID];
+        if ($op === Operation::Members) {
+            $member = self::object($fields + ['revision' => self::REVISION, 'enabled' => self::BOOL,
+                'administrator' => self::BOOL, 'self' => self::BOOL]);
+            return self::object(['result' => self::object(['items' => ['type' => 'array', 'items' => $member,
+                'maxItems' => 100]], ['next_cursor' => self::ID])]);
+        }
+        if ($op === Operation::Locks) {
+            return self::object(['result' => self::object($fields + ['revision' => self::REVISION,
+                'registration_closed' => self::BOOL, 'device_addition_closed' => self::BOOL])]);
+        }
         $optional = [];
-        if ($op === Operation::RemoveDevice) {
+        if (in_array($op, [Operation::RemoveDevice, Operation::Membership], true)) {
             $fields['disconnected'] = self::BOOL;
         }
         if ($op === Operation::Register) {
