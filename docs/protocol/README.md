@@ -1,12 +1,14 @@
 # SoHub protocol 1 · proposed contract
 
-**Revision 2 • 22 December 2026 • Core principles accepted**
+**Revision 3 · design review of revision 2 • 22 December 2026 • Core principles accepted**
 
 The accepted design uses UUIDs with conflict handling by SoHub, versioned operations to identify transmission types, JSON input and output contracts, and capabilities and actions declared by contact points. The wire protocol requires no digest. Application-specific workflows stay outside the core.
 
 The [exchange examples and acceptance cases](exchanges.md) describe the proposed bindings. The UUID variant, schema dialect, field names, defaults, automatic input mechanisms and other open decisions still require review or evidence. See the [development instructions](../../README.md) for the subset under test.
 
 The foundation exposes device listing as the first common operation. The first messaging increment adds a conversation with an existing agent. Later examples test extensibility only. Approval of this contract does not enable any later feature.
+
+The [conversation design review](conversations.md) distinguishes the existing text contract from proposals for later structured exchanges.
 
 ## One operation, several ways in
 
@@ -65,9 +67,10 @@ The pair `operation` and `version` selects the transmission contract. Its descri
 | --- | --- | --- |
 | Send a message | `messages.send` | `content.type` and `content.version` select an allowed representation |
 | Ask for an answer | `questions.ask` | Text or a declared form with an answer schema bound to the question |
+| Answer a question, future proposal | `questions.answer` | Original question revision and declared answer type |
 | Invoke a declared action, future example | `actions.execute` | Target, action name, action major and pinned declaration revision select the parameter and result schemas |
 
-These are examples, not a closed list. Use [JSON Schema 2020-12](https://json-schema.org/draft/2020-12/json-schema-validation) to describe data. SoHub owns the envelope and standard contracts. A point declares its own actions under its own authority. SoHub validates declarations and binds them to the target. A caller supplies values. It cannot replace a registered schema. Resolve a form answer against the original question and revision. Validate results as well as inputs. Unknown required versions and invalid values cannot trigger effects.
+These are examples, not a closed list. The proposed dialect is [JSON Schema 2020-12](https://json-schema.org/draft/2020-12/json-schema-validation) to describe data. SoHub owns the envelope and standard contracts. A point declares its own actions under its own authority. SoHub validates declarations and binds them to the target. A caller supplies values. It cannot replace a registered schema. Resolve a form answer against the original question and revision. Validate results as well as inputs. Unknown required versions and invalid values cannot trigger effects.
 
 ## Identifier ownership
 
@@ -141,7 +144,7 @@ The host opens the authenticated link via an approved access method. Its private
 
 | Local evidence | Proposed decision |
 | --- | --- |
-| Waiting for a declared question, correct instance and empty input | Submit only the authorized answer matching the open question and revision |
+| Waiting for a declared question | Defer in the idle-only trial. A future adapter would require a separately approved exact answer path |
 | Attested idle at a known prompt, empty input, no task or question | Allow an unsolicited message only if the guarded submission below is proven |
 | Busy, draft, other view, permission dialog, unverified state or conflicting writer | Keep the delivery pending. Never type |
 | Temporarily disconnected | Keep until expiry and reauthorize on return |

@@ -4,6 +4,8 @@ SoHub connects people, devices and agent sessions through a shared [protocol](do
 
 This development slice implements device and contact listing, direct text acceptance, message lookup and linked replies. An accepted message is stored. It has not yet been submitted to a terminal. The test suite simulates a handoff and uses synthetic authenticated contexts. No login, public endpoint or live delivery is enabled.
 
+[Governance and planning](docs/governance/README.md) · [Design decisions and mockups](docs/design/README.md)
+
 ## Development
 
 Use PHP 8.5 with pdo_pgsql, Composer and a dedicated PostgreSQL 18 test database. Set PGUSER and PGPASSWORD through the environment if needed. The test role needs permission to create a schema. Tests use a fresh randomly named schema and remove it on exit.
@@ -20,7 +22,7 @@ On a host with tmux, run `php tests/tmux.php` to check the read-only local adapt
 
 For the web adapter, mount the authenticated shell at `/app/`. The page uses the same operation registry and keeps drafts in memory for the open page. French and English translations are data in `web/locales/`.
 
-Use the existing SoHub mockups as the reference for each screen. Compare the rendered result with the matching mockup before delivery. Ask the operator before changing the layout or interaction model. Use Sowapps orange and white for branding and the mockup's darker orange for contrast.
+Use the existing SoHub mockups as the reference for each screen. Compare the rendered result with the matching mockup before delivery. Ask the operator before changing the layout or interaction model. Keep the [visual system](docs/design/system.md) and responsive mockups current before implementation. The proposed palette comes from the original mockup. Installation branding remains open.
 
 The development app checks the visible conversation or first directory page every five seconds while online. These refreshes only read data. The real-time service is not connected yet.
 

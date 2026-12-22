@@ -1,0 +1,50 @@
+# Product design · 22 December 2026
+
+[First release](index.html?p=23) · [Responsive mockups](index.html?p=2) · [Visual system](system.md) · [Chat contract proposal](../protocol/conversations.md) · [Release plan](../governance/plan.md)
+
+## Decision record
+
+The original brief, operator statements and their readings are retained together in the private source register. The entries below use product concepts as stable references. A proposal remains open until explicitly accepted.
+
+| Subject | Origin and status | Consequence and acceptance condition |
+| --- | --- | --- |
+| First useful release | Direct operator priority | Complete the foundation and let a phone initiate a conversation with an existing Codex session on a connected host. A linked reply returns to that conversation. Launching sessions or granting shell access is outside this increment. |
+| Public interfaces | Accepted protocol principles | Web, API and MCP share one registry. UUIDs with collision checks, versioned operations, typed JSON input and output, contact declarations, no mandatory wire digest or installation workflow. UUID variant and schema dialect remain proposals. |
+| Local delivery | Explicit operator safety decision | Support tmux first. Submit only to the same instance, idle with an empty editor at the instant of input. Any uncertainty before writing keeps the message pending. A real submission with lost evidence has an unknown outcome. |
+| Shared presentation | Direct operator requirement | The same conversation and form components serve people, agents and clients. Side information can differ. The person-to-person example tests portability without extending the first release. |
+| Activity and detail | Operator examples, proposed interpretation | Separate reachability, activity, shared items and delivery evidence. Preserve authored messages across changes of detail. Never infer a final reply from terminal appearance. No specific filter or default approved. |
+| Interface process | Direct operator requirement | Maintain the original screens, visual system and mockups before changing the product. The mockups may show later work. Branding is a proposal derived from the supplied design. |
+| Mobile | Web first by operator direction, packaging conditional | One responsive web client. Decide on a wrapper only after a required journey fails on a target device and a native bridge demonstrably remedies it. |
+| Assets and websites | Explicit need, later delivery | A client must be able to share assets and sites. Delivery method, recipient policy, hosting and any public access remain separate decisions. |
+| Scope control | Operator direction | Keep inherited unconfirmed decisions and all seven optional suggestions outside accepted scope. Earlier examples of alerts, approval workflows or infrastructure names do not establish product behavior. |
+
+## Mobile decision
+
+Start with the same HTTPS web client on phone and desktop. Test browser and installed modes separately. On iOS and iPadOS 16.4 or later [WebKit documents Web Push](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/) for Home Screen web apps following a user gesture. Installation, subscription and device association are separate. A denial must leave foreground messaging usable.
+
+| Actual need | First path to test | Failure or decision |
+| --- | --- | --- |
+| Write to an existing session | Browser foreground, select an authorized point, send once, lock the phone and reopen | Reconcile by request ID and reread the same conversation. A closed tab cannot be a permanent return address. |
+| Background notification | Installed app on the target iPhone and Android device, then permission denied and subscription lost | Measure receipt and recovery with the app closed. A wake-up proves neither reading nor delivery. Test the specified email fallback separately. |
+| Network loss | Disconnect before submitting, after submitting and during organization change | Keep a local draft before sending, reconcile uncertain sends and clear the previous account view. No automatic replay. |
+| Share a website or asset | Authorized resource in SoHub, with optional [outgoing system sharing](https://developer.mozilla.org/en-US/docs/Web/API/Web_Share_API) where available | Sharing inside the product does not require the OS menu. [Receiving OS shares](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/share_target) is a separate capability of installed clients. Neither direction is assumed across browsers. |
+| A later device-specific operation | First identify the required OS capability and supported devices | Compare one native bridge against an equivalent web journey before proposing packaging. No native dependency selected. |
+
+No physical-device result is claimed. A wrapper cannot resolve a missing guarantee at the remote terminal. The phone speaks to the hub. The host owns the session.
+
+## Access checks for the first release
+
+This is a review matrix. The account specification and the open decisions on delegated credentials must be resolved before implementing the corresponding rows. Apply the same effective access check to discovery, direct calls, delayed work and release of results. An installation administrator has no implicit content role.
+
+| Resource and operation | Minimum context to verify | Refusal or interruption case |
+| --- | --- | --- |
+| List personal devices or points | Owner in the active organization with read scope | Another member or stale cursor across organizations |
+| List organization devices | Current membership and read scope | Removed membership or independent point outside scope |
+| Add or remove a device | Authorized owner or manager, relevant lock check and verified association for addition | Replayed code, revoked requester or installation locked between proof and activation |
+| Invite or change a role | Authorized administrator at the relevant level | Wrong organization, suspended actor or loss of last usable administrator |
+| Issue or revoke a personal credential | Account owner under the approved identity policy | A delegated caller cannot gain rights through the credential it requests |
+| Read or send direct text | Authorized conversation point, permitted operation and permitted target | Another contact with the same name, organization changed or destination replaced |
+| Dispatch to a session | Authorized registered host and bound instance with a valid attempt | Revocation, lost exclusivity or wrong local state before writing |
+| Acknowledge or reply | Current executor for handoff evidence, actual recipient for a reply | Stale attempt, forged sender or reply with a substituted destination |
+| Export or erase | Authorized subject and defined retention policy | Another participant's private data, remaining administrator invariant or unresolved recovery policy |
+| Start, join, control, stop, share or delegate | Separate operation-specific rights in a later release | A message grant never authorizes a terminal or a change of permissions |

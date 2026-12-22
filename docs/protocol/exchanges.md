@@ -1,6 +1,6 @@
 # Exchange profiles and acceptance cases
 
-**Draft 2 • Companion to the [proposed contract](README.md)**
+**Draft 3 • Companion to the [proposed contract](README.md)**
 
 Examples abbreviate UUIDs as readable aliases and use a test clock at 2030-01-01T10:00:00Z. Names, numerical defaults and mappings here are proposals. They define test inputs without activating future functionality. Each example is an independent call or observation with its role stated above it.
 
@@ -36,15 +36,16 @@ Authorized response. The owner category controls visibility. A device entry is n
 
 ## Messaging • first vertical path
 
-All operations below are proposed for the messaging increment, including those needed by the host. A machine authenticates over its outward link. A client registration cannot grant itself access. Each session gets its own expiring credential. A host may register and report only for its own authorized sessions. Only a recipient can attest to receipt. Never advertise an internal host operation to a phone or ordinary MCP caller.
+The table combines the first text path with future examples. See the [current subset and compatibility boundaries](conversations.md). A registration is required for the pilot. Its wire operation is proposed. Questions, groups and mailbox claims are later proposals. A machine authenticates over its outward link. A client registration cannot grant itself access. Each session gets its own expiring credential. A host may register and report only for its own authorized sessions. Only a recipient can attest to receipt. Never advertise an internal host operation to a phone or ordinary MCP caller.
 
 | Operation, all major 1 | Inputs | Success and constraints |
 | --- | --- | --- |
 | `contacts.list` | Same page parameters as devices | Visible contact IDs, display names, revision, capabilities and availability with observation time. No host paths or pane IDs |
 | `messages.send` | Write reference, expiry, destination and content, or a reply reference and content | Stored message reference. A reply is routed by the server |
 | `questions.ask` | Same addressing as a send, question text and optionally a supported form | Message and open question reference. The question uses its message ID |
+| `questions.answer` | Write reference, expiry, original question ID, expected question revision and typed answer | One accepted answer or a conflict |
 | `messages.list` | Page parameters, optionally a visible conversation ID and peer contact point ID | Authorized history or mailbox summaries with state. Listing pending work does not claim it |
-| `messages.fetch` | Delivery ID and write reference with expiry | The target agent requests pending content. Serialize with host dispatch. A fetch can reserve a handoff, never mark read |
+| `messages.fetch` | Delivery ID and write reference with expiry | The target agent requests pending content with the expected delivery revision. Serialize with host dispatch. A fetch can reserve a handoff, never mark read |
 | `messages.get` | Exactly one of `message_id` or the originating caller's `original_request_id` | Current authorized view of the message, question if present and delivery evidence |
 | `deliveries.ack` | Delivery ID, evidence, expected delivery revision, write reference and expiry | Updated delivery revision. Validate observer, handoff and source before recording |
 | `sessions.register` | Authenticated host, local opaque instance, declared supported capabilities, write reference and expiry | New instance-bound point or the same registration on identical retry. Host authorizations bound its scope |
@@ -57,9 +58,9 @@ Reads use GET, all mutations use POST. Use the same pagination bounds for lists.
 
 The deadline for an observation bounds the reporting request itself. A late observation may refer to a past submission but cannot extend its deadline. Active credentials and current reporting rights remain mandatory. A parent deadline applies to a new attempt to act. It does not shorten the independent lifetime of a new message replying to an already received ordinary message. An answer to a question must arrive before that question closes.
 
-For this profile, use the tool mapping above for the three lists, message lookup, send, ask, fetch and authorized receipt reporting. Reserve registration, polling and dispatch for the host link. A pending mailbox summary exposes only authorized routing metadata. A recipient cannot fetch the body through history or message lookup before handoff. A fetch requires the expected delivery revision, matching the dispatch precondition. A successful fetch returns the assigned attempt and content to the authenticated recipient. Evidence values for this increment are `deferred` (proven no input), `transmitted`, `received`, `read`, `failed` and `unknown`. Only the current executor can confirm deferral. It releases that attempt and advances the delivery revision. Older attempt references cannot revive it.
+For this profile, use the tool mapping above for the three lists, message lookup, send and future ask, answer, fetch and authorized receipt reporting. Reserve registration, polling and dispatch for the host link. A pending mailbox summary exposes only authorized routing metadata. A recipient cannot fetch the body through history or message lookup before handoff. A fetch requires the expected delivery revision, matching the dispatch precondition. A successful fetch returns the assigned attempt and content to the authenticated recipient. Host evidence is limited to `deferred` (proven no input), `transmitted`, `failed` and `unknown`. Only a separate authorized recipient observation or a linked reply could establish receipt. Reading requires explicit recipient evidence. Only the current executor can confirm deferral. It releases that attempt and advances the delivery revision. Older attempt references cannot revive it.
 
-Use exactly one of `target` and `in_reply_to` on a send. A fresh question requires a target. Target kinds are `contact_point` and `group`. Named groups require `target.membership_revision` from the authorized preview. Personal groups identify a single person. A question receipt includes an additional `question` object with its state and revision.
+Use exactly one of `target` and `in_reply_to` on a send. The direct text profile accepts only `contact_point` targets. A future question requires a target. Group support requires a negotiated extension. Named groups require `target.membership_revision` from the authorized preview. Personal groups identify a single person. A question receipt includes an additional `question` object with its state and revision.
 
 ### 1. Select the session
 
@@ -151,9 +152,9 @@ Arguments of MCP tool `sohub_1_messages_send_v1`. Reply references are scoped to
 
 An authorized reply proves receipt of the original. A signal tells the phone to refresh. The app may retrieve the current result even after missing every signal. The notification itself never marks a message read.
 
-### 5. Agent asks a question
+### 5. A future client asks a question
 
-A `questions.ask` creates a new open question. The sender selects an authorized point or group. A single-answer question uses a separate question revision so notification and delivery updates do not invalidate an otherwise valid answer. A form, when supported, is a server-validated data schema with stable field and option IDs. It cannot provide executable code, credentials or approval controls.
+The proposed `questions.ask` operation creates a new open question. The sender selects an authorized point or group. A single-answer question uses a separate question revision so notification and delivery updates do not invalidate an otherwise valid answer. A form, when supported, is a server-validated data schema with stable field and option IDs. It cannot provide executable code, credentials or approval controls.
 
 ```json
 {"request_id":"ask_4","expires_at":"2030-01-01T10:30:00Z","input":{"target":{"kind":"group","id":"personal_3"},"content":{"type":"text","version":1,"text":"Which language should I use?"}}}
@@ -165,13 +166,13 @@ The receipt keeps delivery revision and question revision separate.
 {"request_id":"ask_4","result":{"id":"msg_93","revision":1,"conversation_id":"conv_7","state":"recorded","expires_at":"2030-01-01T10:30:00Z","question":{"state":"open","revision":1},"deliveries":[{"id":"del_10","revision":1,"state":"recorded"}]}}
 ```
 
-Given question `msg_93` at question revision 1, the phone answers using `messages.send`.
+Given question `msg_93` at question revision 1, the phone answers using the proposed `questions.answer` operation. Ordinary replies remain text messages and cannot close a question.
 
 ```json
 {"request_id":"answer_6","expected_revision":1,"expires_at":"2030-01-01T10:25:00Z","input":{"in_reply_to":"msg_93","content":{"type":"text","version":1,"text":"French"}}}
 ```
 
-The hub commits question closure and the unique winning answer together. Only that answer can be routed to the original waiting agent. Immediately before input, verify the local wait still refers to this question, instance and original revision. The hub checks the recorded winning answer, rather than expecting the question to remain open. A different answer from a second browser fails with `already_answered`. The same retry remains safe. A local answer already given during an outage blocks a second write and requires reconciliation.
+The hub commits question closure and the unique winning answer together. Only that answer can be routed to the original requester. Any future local answer mechanism must verify the matching wait, instance and original question revision. This path is excluded from the initial idle-only trial. The hub checks the recorded winning answer, rather than expecting the question to remain open. A different answer from a second browser fails with `already_answered`. The same retry remains safe. A local answer already given during an outage blocks a second write and requires reconciliation.
 
 ## Compatibility and failure cases
 

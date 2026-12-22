@@ -1,0 +1,28 @@
+# Visual system · proposal
+
+[Screen reference](index.html?p=0) · [Conversation](index.html?p=2) · [Form](index.html?p=12) · [Component sheet](index.html?p=16)
+
+Keep the supplied design's white canvas, burnt-orange top rule, two-tone wordmark, compact rows, question cards and four mobile tabs. Use sample organization data only. The dark review bar belongs to the mockup. Production navigation contains only released, permitted destinations.
+
+| Foundation | Rule |
+| --- | --- |
+| Color | Accent #c2410c for primary actions, focus and selected navigation. White #ffffff, surround #f4f1ed, text #1d1d1f, secondary #605e5c, separators #e6e2dd. Incoming #f1eeea, outgoing #ffe3cc, question #fff8f2. |
+| Meaning | Green #176b3e, amber #885400, red #ad2727. Pair each state with text. Neutral means unknown or unavailable. Never use a dot alone to communicate status. |
+| Type | System sans. Title 22 px, section 15 px, row and input 16 px, body 15 px, metadata 13 px. Use monospace only for terminal content and codes. Localize labels separately from stable values. |
+| Geometry | 4 px rhythm, 18 px phone gutters, 12 px row gaps, 14 px card padding, 10 px controls and 14 px bubbles. Aim for 44 px controls. Keep the primary action close to its input. |
+| Layout | Mobile single column with bottom navigation. At 860 px introduce a persistent navigation column. At 1100 px add the conversation directory beside the thread. Constrain reading width and keep forms in the same order. |
+
+## Components and states
+
+- **Context row** shows name, point or person, observation time and relevant state. Put secondary actions at the trailing edge. Hide actions the viewer cannot discover. Explain a temporary block on an otherwise authorized control.
+- **Conversation** uses one thread, author, optional reply context, local timestamp, text or typed object, and an independent delivery line. Use alignment plus explicit author. Put permitted commands outside the reply area. Keep the scroll anchor and draft when new data arrives. Preserve focus during automatic updates. Announce relevant status changes politely.
+- **Composer** supports an empty or editable draft, sending, saved and waiting, uncertain outcome, read-only and offline. Preserve a new draft when reconciling the previous send. Do not retry on reconnect. A proven refusal may offer correction. A possible prior effect offers state lookup only.
+- **Question** renders the [declared form](../protocol/conversations.md) with an accessible label per field. Map choice to a select, integer to a bounded whole-number input, plain text to an input or textarea, and an explicit boolean to a yes/no choice. Do not treat omission as false. Unknown mandatory types block submission. Display localized help and inline errors linked to controls. Focus the first invalid field. Revalidate on the server. Keep an answered, expired, superseded or cancelled question readable with its final state and no submit button.
+- **Resource** shows kind, title, source and access state. A site and an asset use the same timeline position, with distinct actions. Never embed untrusted active content in the conversation. Show loss of access in place of stale actions.
+- **Refresh** is automatic. A manual refresh, if justified by stale data, is a labelled icon. Updating a thread is independent from writing. Show the observation time and offline warning when appropriate.
+
+## Review checklist
+
+Use keyboard order, visible focus, screen reader names and text alternatives. Check long translated labels, zoom, 320 px width, the on-screen keyboard, empty lists and loading or denied states. Verify normal text contrast against the actual surface. Recheck light controls and borders for non-text contrast. A browser screenshot alone cannot establish accessibility or real device behavior.
+
+The preview keeps the eleven source indices. It replaces installation names, private paths, live-looking secrets and speculative alerts with sample data. Extra screens exercise people, typed forms, local drafts, uncertain delivery, shared resources and the component sheet. The [session picker](index.html?p=23) and [linked reply](index.html?p=22) illustrate the limited first release. Broader screens are future studies. Screen controls illustrate appearance. Only prototype navigation, the local sample form and preview switches change the display. They never perform an external action.

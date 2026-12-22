@@ -1,0 +1,22 @@
+# SoHub governance and delivery
+
+[Release plan and baseline](plan.md) · [Design and decisions](../design/README.md) · [Protocol](../protocol/README.md) · [Development setup](../../README.md)
+
+The operator owns outcomes, approval, changes of direction and publication. The project lead owns analysis, design, sequencing, estimates, evidence and follow-through. A requirement, example or question starts analysis. Get explicit approval for the proposed intervention, including documentation. Record the approved scope privately. A design mandate ends at the reviewed proposal. Development, publication and deployment require their own authority.
+
+## From request to release
+
+1. Preserve the source in its original language with its interpretation, date, origin, status and evidence. Keep external identifiers in the source register. Resolve contradictions with the operator. Record which decisions replace earlier ones. Keep hypotheses and examples separate.
+2. Compare the target to a named Git revision and local changes. Present the user journey, outcome, exclusions, risks, estimated active time and measurable change. Track reviewed cases, verified product capabilities and deployed environments separately. Record elapsed time and revise the forecast after each lot.
+3. Within approved scope update the target first. For every interface change maintain the visual rules, components and responsive mockups **before implementation**. Record any difference between a preview and the approved release. Review the rendered result against the approved screens.
+4. Assign a short-lived branch from the agreed base and one owner per bounded task. Use the project launcher for supervision. If separate sessions are commissioned, specify the revision, allowed paths, tests and stop conditions. Keep the mounted development site isolated. No external backlog is required.
+5. Check the normal path and failure cases across web, API, MCP, storage, hosts and upgrades where affected. Review both callers and providers. Require an independent review of requirement, access, actual diff, tests and limitations before recommending delivery. Distinguish self-review from independent acceptance.
+6. Move proven behavior into current documentation alongside the implementation, tests and operating notes. Stage reviewed paths explicitly. Record delivery, approval, merge, deployment and acceptance separately. Recheck the approved revision after conflict resolution. A failed prerequisite blocks only the affected work.
+
+## Boundaries
+
+Keep source, reusable specifications, reviewed design artifacts and development scripts in Git in English. Use the project author header on code and the commit message hook. Keep operator correspondence, source snapshots, session bindings, machine settings, credentials and raw evidence private under ignored local storage. Use the separate ignored sharing area only for material intended for operator review. Never edit incoming material.
+
+Prefer reviewed project scripts for container work. The existing [test launcher](../../scripts/dev/test-docker.sh) validates the composition with `--check` and runs disposable tests with no arguments. The check cannot establish engine access. The launcher creates an isolated project and removes its test resources. It does not host a site.
+
+For the future development environment, propose a bounded script for environment checks and explicit lifecycle operations. Fix the project, composition, services and allowable arguments. Separate disposable tests from persistent data. Reject arbitrary Docker arguments and avoid global cleanup. Review any elevated invocation independently. A script does not confer daemon access. Keep production provisioning with the infrastructure team.

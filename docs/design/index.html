@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub — mockup</title>
+<style>
+	:root { --orange: #c2410c; --ink: #1d1d1f; --muted: #6b6b70; --line: #e6e2dd; --bg: #f4f1ed; --card: #fff; --ok: #1f8f4e; --warn: #c27c00; --bad: #c62828; }
+	* { box-sizing: border-box; }
+	body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+	.band { background: #222; color: #fff; padding: 12px 16px; }
+	.band b { display: block; font-size: 14px; }
+	.band span { font-size: 13px; opacity: .85; }
+	.band nav { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+	.band nav a { color: #fff; border: 1px solid #777; border-radius: 6px; padding: 5px 9px; font-size: 12px; font-weight: 600; text-decoration: none; }
+	.band nav a.on { background: #f4f4f4; color: #222; border-color: #f4f4f4; }
+	.app { max-width: 480px; margin: 0 auto; min-height: 100vh; background: var(--card); display: flex; flex-direction: column; }
+	header { border-top: 4px solid var(--orange); padding: 14px 18px 10px; display: flex; align-items: center; justify-content: space-between; }
+	header .brand { font-size: 20px; } header .brand b { color: var(--orange); font-weight: 700; } header .brand span { color: var(--muted); }
+	header .who { width: 34px; height: 34px; border-radius: 50%; background: var(--orange); color: #fff; display: grid; place-items: center; font-weight: 700; }
+	main { flex: 1; padding: 4px 18px 90px; }
+	h1 { font-size: 22px; margin: 10px 0 4px; } h2 { font-size: 15px; margin: 22px 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+	.sub { color: var(--muted); font-size: 14px; margin: 0 0 6px; }
+	.row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+	.row .t { flex: 1; min-width: 0; } .row .t b { display: block; font-size: 16px; } .row .t small { color: var(--muted); font-size: 13px; }
+	.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; } .ok { background: var(--ok); } .warn { background: var(--warn); } .bad { background: var(--bad); } .off { background: #b9b5b0; }
+	.badge { background: var(--orange); color: #fff; border-radius: 10px; padding: 2px 8px; font-size: 12px; font-weight: 700; }
+	.btn { border: 1px solid #bdb8b2; background: #fff; border-radius: 10px; padding: 9px 14px; font-weight: 700; font-size: 14px; color: var(--ink); }
+	.btn.main { background: var(--orange); border-color: var(--orange); color: #fff; } .btn.wide { width: 100%; padding: 12px; margin-top: 8px; }
+	.card { border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin: 10px 0; } .card.ask { border-color: var(--orange); background: #fff8f2; }
+	.card .k { font-size: 12px; font-weight: 700; color: var(--orange); text-transform: uppercase; letter-spacing: .04em; }
+	.msg { max-width: 85%; padding: 10px 12px; border-radius: 14px; margin: 8px 0; font-size: 15px; line-height: 1.35; }
+	.msg.agent { background: #f1eeea; } .msg.me { background: #ffe3cc; margin-left: auto; }
+	.msg small { display: block; color: var(--muted); font-size: 11px; margin-top: 4px; }
+	.compose { display: flex; gap: 8px; margin-top: 12px; } .compose input { flex: 1; border: 1px solid #bdb8b2; border-radius: 10px; padding: 10px; font-size: 15px; }
+	.tabs { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); background: #fff; }
+	.tabs a { text-align: center; padding: 10px 0 12px; font-size: 12px; font-weight: 600; color: var(--muted); text-decoration: none; }
+	.tabs a i { display: block; font-style: normal; font-size: 20px; } .tabs a.on { color: var(--orange); }
+	.term { background: #111; color: #d8d8d8; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.45; border-radius: 12px; padding: 12px;
+		height: 380px; overflow: hidden; white-space: pre-wrap; }
+	.term .p { color: var(--orange); }
+	.keys { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 8px; } .keys span { text-align: center; border: 1px solid #bdb8b2; border-radius: 8px; padding: 9px 0;
+		font-weight: 700; font-size: 13px; background: #fff; }
+	.page { display: none; } .page.on { display: block; }
+	.tag { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 2px 6px; }
+/* @author Florent HAZARD <f.hazard@sowapps.com> */
+:root { --muted:#605e5c; --ok:#176b3e; --warn:#885400; --bad:#ad2727; }
+body { overflow-wrap:anywhere; }
+.app { min-height:calc(100dvh - 60px); }
+.band { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px max(16px, calc((100% - 1152px)/2)); }
+.band b { font-size:14px; white-space:nowrap; }
+.band select { min-width:0; }
+.band select { background:#333; color:white; border:1px solid #999; flex-shrink:0; padding:5px; max-width:60%; font:inherit; font-size:14px; }
+.band span { display:block; font-size:12px; }
+:focus-visible { outline:3px solid var(--orange); outline-offset:3px; }
+.band :focus-visible { outline-color:white; }
+header .who { text-decoration:none; min-width:34px; }
+.btn, .tag, .row, .tabs a, .threadLink { text-decoration:none; color:inherit; }
+body:has(.page[data-title="Components"].on) :is(.side,.tabs) { display:none; }
+body:has(.page[data-title="Components"].on) main { grid-column:1/-1; }
+.btn, select, input { min-height:44px; max-width:100%; }
+.btn { display:inline-flex; align-items:center; justify-content:center; text-align:center; border-color:#8e8781; font-family:inherit; margin-block:2px; }
+.btn[disabled],input[disabled] { background:#f1eeea; color:var(--muted); border-color:#bdb8b2; opacity:1; }
+input,select { font:inherit; color:inherit; background:white; border:1px solid #827a73; border-radius:9px; padding:8px 10px; }
+.row, .compose, .buttons { flex-wrap:wrap; }
+.row .t { min-width:min(124px, 100%); }
+.row .t small,.msg small,.note, .caption { font-size:13px; line-height:1.45; }
+.msg { line-height:1.45; white-space:normal; }
+.msg small { color:#58534f; }
+.msg.peer { background:#f1eeea; }
+.msg b { font-size:13px; display:block; margin-bottom:3px; }
+.compose { align-items:center; }
+.compose input { min-width:0; border-color:#827a73; font-size:16px; }
+.card p { margin:8px 0 12px; line-height:1.45; }
+.note,.caption { color:var(--muted); margin:6px 0; }
+.caption { text-align:center; margin:18px 0 12px; }
+.note strong { color:var(--warn); }
+.details { border-top:1px solid var(--line); padding-top:14px; margin-top:20px; }
+summary { font-weight:650; cursor:pointer; padding:8px 0; }
+a.inline { color:var(--orange); font-weight:600; }
+.side,.threads { display:none; }
+.tabs { padding-bottom:env(safe-area-inset-bottom); }
+.tabs a { color:var(--muted); }
+.tabs a i { line-height:1.2; }
+.term { height:auto; min-height:260px; overflow:auto; }
+.term .p { color:#ffa365; }
+.fields { display:grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:12px; }
+label { font-weight:600; font-size:14px; display:block; }
+.fields input,.fields select { display:block; width:100%; margin-top:6px; font-size:16px; font-weight:400; }
+.error { color:var(--bad); font-size:14px; margin-top:8px; }
+.buttons { display:flex; gap:8px; align-items:center; }
+.stamp { display:inline-flex; align-items:center; gap:7px; color:var(--muted); font-size:14px; }
+blockquote { border-left:3px solid var(--orange); margin:4px 0 10px; padding:2px 8px; font-size:13px; color:#58534f; }
+.tag { color:var(--muted); }
+.swatch { width:32px; height:32px; border-radius:9px; border:1px solid #ddd; }
+main { min-width:0; padding-bottom:calc(92px + env(safe-area-inset-bottom)); }
+a.row:hover,.threadLink:hover,.side a:hover { background:#fff8f2; }
+@media(max-width:365px) { .band span{display:none} .band select{max-width:52%} .fields { grid-template-columns:1fr } }
+@media(min-width:480px) and (max-width:859px) { .app,.tabs{max-width:660px} }
+@media(min-width:860px) {
+ .app { max-width:1184px; display:grid; grid-template-columns:218px minmax(0,1fr); grid-template-rows:auto 1fr; }
+ header { grid-column:1/-1; border-bottom:1px solid var(--line); padding:18px 26px; }
+ .tabs { display:none; }
+ .side { display:flex; flex-direction:column; padding:26px 14px; border-right:1px solid var(--line); }
+ .side a { text-decoration:none; color:var(--ink); padding:13px 15px; border-radius:10px; font-size:15px; font-weight:600; }
+ .side .on,.threadLink.on { background:#fff1e5; color:var(--orange); }
+ .side h2 { margin:20px 15px 8px; font-size:12px; }
+ main { padding:24px 36px 64px; width:100%; max-width:840px; margin:0 auto; }
+ .msg { max-width:78%; }
+ .card { padding:18px; }
+ .page.on > h1:first-child { margin-top:0; }
+ .term { min-height:420px; }
+}
+@media(min-width:1100px) {
+ .app.chat { grid-template-columns:202px 280px minmax(0,1fr); }
+ .chat .threads { display:block; border-right:1px solid var(--line); padding:24px 14px; }
+ .threads h2 { margin:4px 12px 14px; }
+ .threadLink { display:block; border-radius:10px; padding:14px 12px; margin:3px 0; }
+ .threadLink small { display:block; color:var(--muted); margin-top:5px; }
+}
+</style>
+</head>
+<body>
+
+<div class="band"><div><b>SoHub · Mockup</b><span id="description"></span></div><select id="screen" aria-label="Preview screen"></select></div>
+<div class="app">
+<header><div class="brand"><b>So</b><span>Hub</span> <small style="font-size:12px;color:var(--muted)">· Studio</small></div><a href="?p=8" class="who" aria-label="Alex’s devices">A</a></header>
+<nav class="side" aria-label="Main"></nav>
+<aside class="threads"><h2>Messages</h2></aside>
+<main>
+<section class="page" data-title="Home" data-text="What needs you, at a glance.">
+			<h1>Good evening, Alex</h1>
+			<p class="sub">2 agents are waiting for you</p>
+			<div class="card ask"><div class="k">Question · Preview · Workstation</div>
+				<p>Which version should I prepare?</p>
+				<a class="btn main" href="?p=12">Answer</a></div>
+			<div class="card ask"><div class="k">Question · Atlas · Catalog · Build host</div>
+				<p>Can you check the phone layout?</p>
+				<a class="btn main" href="?p=2">Answer</a></div>
+			<h2>Servers</h2>
+			<div class="row"><span class="dot bad"></span><div class="t"><b>Storage</b><small>Disk 91 % on the data volume · 12 min ago</small></div></div>
+			<div class="row"><span class="dot ok"></span><div class="t"><b>Build host</b><small>All checks green · 08:02</small></div></div>
+			<h2>Messages</h2>
+			<div class="row"><div class="t"><b>River</b><small>Document libraries created, 4 of 4.</small></div><span class="tag">read</span></div>
+		</section>
+<section class="page" data-title="Agents" data-text="Sessions by host">
+			<h1>Agents</h1>
+			<h2>Workstation</h2>
+			<div class="row"><span class="dot warn"></span><div class="t"><b>Preview · Workstation</b><small>Waiting for you · Codex</small></div><span class="badge">1</span></div>
+			<div class="row"><span class="dot ok"></span><div class="t"><b>River · Preview site</b><small>Working · Claude Code</small></div></div>
+			<div class="row"><span class="dot off"></span><div class="t"><b>Kite · Preview site</b><small>Stopped</small></div><button class="btn">Start</button></div>
+			<h2>Build host</h2>
+			<div class="row"><span class="dot ok"></span><div class="t"><b>Atlas · Catalog</b><small>Idle · Codex</small></div><a href="?p=2" class="btn">Open</a></div>
+			<div class="row"><span class="dot ok"></span><div class="t"><b>Portal</b><small>Working · Claude Code</small></div></div>
+		</section>
+<section class="page" data-title="Agent" data-text="Shared conversation layout">
+ <h1>Atlas</h1>
+ <div class="stamp"><span class="dot ok"></span>Idle · Codex · Build host</div>
+ <div class="thread" data-peer="Atlas" data-first="The mobile preview is ready. Could you check the new form?" data-response="Yes, the labels fit on my phone." data-time="10:36"></div>
+ <div class="msg peer"><b>Atlas</b>I’ll check the desktop layout next.<small>10:38</small></div>
+ <div class="editor"></div>
+ <h2>Actions declared by Atlas</h2>
+ <div class="row"><div class="t"><b>Check the app’s health</b><small>No input</small></div><button class="btn">Run</button></div>
+ <div class="row"><div class="t"><b>Prepare a preview</b><small>Form · Language and pages</small></div><button class="btn">Run</button></div>
+ <a class="btn wide" href="?p=3">Open the terminal</a>
+</section>
+<section class="page" data-title="Terminal" data-text="Terminal study · sample output">
+			<h1>Atlas · terminal</h1>
+			<div class="term"><span class="p">❯</span> Check the preview layout.
+
+● Mobile preview ready.
+  11 screens reviewed.
+  2 long labels to check.
+
+<span class="p">&gt;</span> █</div>
+			<div class="keys"><span>Esc</span><span>Ctrl</span><span>Tab</span><span>↑</span><span>↓</span></div>
+			<button class="btn wide">Leave (the agent keeps running)</button>
+		</section>
+<section class="page" data-title="Servers" data-text="Server status · example data">
+			<h1>Servers</h1>
+			<div class="card"><div class="row" style="border:0;padding:0"><span class="dot bad"></span><div class="t"><b>Storage</b><small>Production · checked 12 min ago</small></div></div>
+				<p>Disk 91 % on the data volume.</p><button class="btn">Full report</button> <button class="btn">Ask River</button></div>
+			<div class="card"><div class="row" style="border:0;padding:0"><span class="dot ok"></span><div class="t"><b>Build host</b><small>Agents' forge · checked 08:02</small></div></div>
+				<p>All checks green.</p><a class="btn" href="?p=5">Full report</a></div>
+			<div class="card"><div class="row" style="border:0;padding:0"><span class="dot off"></span><div class="t"><b>Lab</b><small>Proxmox host · no agent access</small></div></div>
+				<p>Read by its operator console only.</p></div>
+		</section>
+<section class="page" data-title="A server" data-text="Registered folders">
+			<h1>Build host</h1>
+			<p class="sub">Agents' forge · all checks green · 08:02</p>
+			<h2>Folders</h2>
+			<div class="row"><div class="t"><b>catalog</b><small>1 agent running · 2 commands · 1 action</small></div><a class="tag" href="?p=6">open</a></div>
+			<div class="row"><div class="t"><b>portal</b><small>1 agent running · 1 command</small></div><span class="tag">open</span></div>
+			<div class="row"><div class="t"><b>website</b><small>No agent</small></div><span class="tag">open</span></div>
+			<h2>Server actions</h2>
+			<div class="row"><div class="t"><b>Send a test email</b><small>Form: recipient</small></div><button class="btn">Run</button></div>
+			<button class="btn wide">Open a terminal on the server</button>
+		</section>
+<section class="page" data-title="A folder" data-text="Commands, actions and agents">
+			<h1>catalog</h1>
+			<p class="sub">Build host · /projects/catalog</p>
+			<h2>Agents</h2>
+			<div class="row"><span class="dot warn"></span><div class="t"><b>Atlas</b><small>Waiting for you · Codex · foreground</small></div><button class="btn">Join</button></div>
+			<div class="row"><div class="t"><b>Start an agent</b><small>Claude Code or Codex</small></div><button class="btn">Foreground</button> <button class="btn">Background</button></div>
+			<h2>Commands</h2>
+			<div class="row"><div class="t"><b>Run the tests</b><small>Background by default · last: passed, 07:40</small></div><button class="btn">Run</button></div>
+			<div class="row"><span class="dot ok"></span><div class="t"><b>Rebuild the wiki index</b><small>Running in the background · 2 min</small></div><span class="tag">output</span></div>
+			<h2>Actions</h2>
+			<div class="row"><div class="t"><b>Check the app's health</b><small>Declared by Atlas</small></div><button class="btn">Run</button></div>
+			<button class="btn wide">Open a terminal in this folder</button>
+		</section>
+<section class="page" data-title="Messages" data-text="People and agents">
+ <h1>Messages</h1>
+ <a class="row" href="?p=12"><span class="dot warn"></span><div class="t"><b>Preview</b><small>Which version should I prepare? · 10:41</small></div><span class="badge">1</span></a>
+ <a class="row" href="?p=2"><span class="dot ok"></span><div class="t"><b>Atlas</b><small>I’ll check the desktop layout next. · 10:38</small></div><span class="tag">Codex</span></a>
+ <a class="row" href="?p=11"><span class="dot ok"></span><div class="t"><b>Maya Chen</b><small>You · Yes, the labels fit on my phone. · 10:37</small></div></a>
+ <div class="row"><span class="dot off"></span><div class="t"><b>Design team</b><small>Group · The preview is ready. · 09:16</small></div></div>
+</section>
+<section class="page" data-title="Devices" data-text="Devices and contact points">
+			<h1>Devices</h1>
+			<h2>Yours</h2>
+			<div class="row"><div class="t"><b>Alex's phone</b><small>Installed app · notifications on</small></div><button class="btn">Remove</button></div>
+			<div class="row"><div class="t"><b>Workstation</b><small>Web · console · link (online)</small></div><button class="btn">Remove</button></div>
+			<h2>Studio organisation</h2>
+			<div class="row"><div class="t"><b>Build host</b><small>Server · 3 project folders · 2 agents</small></div><button class="btn">Remove</button></div>
+			<div class="row"><div class="t"><b>Storage</b><small>Server · web</small></div><button class="btn">Remove</button></div>
+			<a href="?p=9" class="btn wide main">Add a device</a>
+		</section>
+<section class="page" data-title="Add a device" data-text="Start on a signed-in PC">
+			<h1>Add a device</h1>
+			<p class="sub">Scan this code with the phone's camera, then open the link.</p>
+			<div class="card" style="text-align:center">
+				<div style="display:inline-grid;grid-template-columns:repeat(7,18px);gap:3px;margin:8px auto">
+					<span style="width:18px;height:18px;background:#1d1d1f"></span><span style="width:18px;height:18px;background:#1d1d1f"></span><span style="width:18px;height:18px;background:#1d1d1f"></span><span style="width:18px;height:18px"></span><span style="width:18px;height:18px;background:#1d1d1f"></span><span style="width:18px;height:18px;background:#1d1d1f"></span><span style="width:18px;height:18px;background:#1d1d1f"></span>
+					<span style="width:18px;height:18px;background:#1d1d1f"></span><span style="width:18px;height:18px"></span><span style="width:18px;height:18px;background:#1d1d1f"></span><span style="width:18px;height:18px;background:#1d1d1f"></span><span style="width:18px;height:18px"></span><span style="width:18px;height:18px"></span><span style="width:18px;height:18px;background:#1d1d1f"></span>
+					<span style="width:18px;height:18px;background:#1d1d1f"></span><span style="width:18px;height:18px;background:#1d1d1f"></span><span style="width:18px;height:18px"></span><span style="width:18px;height:18px;background:#1d1d1f"></span><span style="width:18px;height:18px"></span><span style="width:18px;height:18px;background:#1d1d1f"></span><span style="width:18px;height:18px;background:#1d1d1f"></span>
+					<span style="width:18px;height:18px"></span><span style="width:18px;height:18px;background:#1d1d1f"></span><span style="width:18px;height:18px"></span><span style="width:18px;height:18px"></span><span style="width:18px;height:18px;background:#1d1d1f"></span><span style="width:18px;height:18px"></span><span style="width:18px;height:18px;background:#1d1d1f"></span>
+					<span style="width:18px;height:18px;background:#1d1d1f"></span><span style="width:18px;height:18px;background:#1d1d1f"></span><span style="width:18px;height:18px;background:#1d1d1f"></span><span style="width:18px;height:18px"></span><span style="width:18px;height:18px;background:#1d1d1f"></span><span style="width:18px;height:18px;background:#1d1d1f"></span><span style="width:18px;height:18px;background:#1d1d1f"></span>
+				</div>
+				<p>Or type <b>DEMO</b> in the app · sample only</p>
+			</div>
+			<h2>The new device</h2>
+			<div class="row"><div class="t"><b>Name</b><small>Alex's phone</small></div></div>
+			<div class="row"><div class="t"><b>Belongs to</b><small>Me · or the Studio organisation</small></div></div>
+			<p class="sub">Refused while the installation is locked for new devices.</p>
+		<a class="btn main wide" href="?p=18">Review the new device</a>
+</section>
+<section class="page" data-title="Administration" data-text="Members, locks and tokens">
+			<h1>Administration</h1>
+			<h2>Studio · members</h2>
+			<div class="row"><div class="t"><b>Alex</b><small>Administrator</small></div></div>
+			<button class="btn">Manage accounts and invitations</button>
+			<p class="sub">Opens the account pages provided by the identity service.</p>
+			<h2>Installation locks</h2>
+			<div class="row"><div class="t"><b>New devices</b><small>Allowed</small></div><button class="btn">Lock</button></div>
+			<div class="row"><div class="t"><b>Registrations</b><small>By invitation only</small></div><button class="btn">Lock</button></div>
+			<h2>Personal tokens</h2>
+			<div class="row"><div class="t"><b>Backup script</b><small>Device listing · expires 2027-03-01 · used today</small></div><button class="btn">Remove</button></div>
+		</section><!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<section class="page" data-title="Person" data-text="Shared conversation layout">
+ <h1>Maya Chen</h1>
+ <div class="stamp"><span class="dot ok"></span>Online · web</div>
+ <div class="thread" data-peer="Maya" data-first="The mobile preview is ready. Could you check the new form?" data-response="Yes, the labels fit on my phone." data-time="10:36"></div>
+ <p class="note">Maya is typing…</p>
+ <div class="editor"></div>
+</section>
+<section class="page" data-title="Form" data-text="Typed answer · preview only">
+ <h1>Preview</h1>
+ <div class="stamp"><span class="dot warn"></span>Waiting for your answer · Codex</div>
+ <div class="msg peer"><b>Preview</b>Which version should I prepare?<small>10:31</small></div>
+ <form class="card ask" id="sample">
+  <div class="k">Question · Preview</div><p><b>Prepare the preview</b></p>
+  <div class="fields">
+   <label>Language<select name="language" required><option value="">Choose…</option><option value="en">English</option><option value="fr">French</option></select></label>
+   <label>Pages<input name="pages" aria-describedby="range" type="number" step="1" min="1" max="10" value="3" required></label>
+  </div>
+  <p id="range" class="note">Both fields are required. Choose 1 to 10 pages.</p>
+  <button class="btn main">Answer</button>
+ </form>
+ <div role="status" id="answered"></div>
+ <div class="editor"></div>
+</section>
+<section class="page" data-title="Waiting" data-text="No local input attempted">
+ <h1>Atlas · Website</h1><div class="stamp"><span class="dot warn"></span>Working · Codex · Build host</div>
+ <div class="msg me"><b>You</b>Which tests are still failing?<small>10:42 · Saved · Waiting for the session</small></div>
+ <div class="card ask"><div class="k">Waiting</div><p>SoHub has saved your message. The session is busy or safe input cannot be confirmed.</p><span class="note">No text has been entered by SoHub.</span></div>
+ <div class="editor"></div>
+</section>
+<section class="page" data-title="Unknown outcome" data-text="No automatic retry">
+ <h1>Atlas · Catalog</h1><div class="stamp"><span class="dot off"></span>Status unknown · Last update 10:42</div>
+ <div class="msg me"><b>You</b>Which tests are still failing?<small>10:42 · Delivery unknown</small></div>
+ <div class="card ask"><div class="k">Delivery unknown</div><p>The connection closed during submission. Your message may already be in the session.</p><span class="note">Checking for a receipt. SoHub will not send it again.</span></div>
+ <div class="editor"></div>
+</section>
+<section class="page" data-title="Shared items" data-text="Future resource examples">
+ <h1>Maya Chen</h1><div class="stamp"><span class="dot ok"></span>Online · web</div>
+ <div class="msg peer"><b>Maya</b>Here is the site and its source artwork.<small>11:04</small></div>
+ <article class="card"><div class="k">Website · Maya</div><p><b>Product preview</b></p><button class="btn">Open site ↗</button></article>
+ <article class="card"><div class="k">Asset · Maya</div><p><b>Header artwork.png</b><br><span class="note">PNG · 485 KB</span></p><button class="btn">Download</button></article>
+ <article class="card"><div class="k">Asset · Maya</div><p>Previous artwork</p><span class="note">Access expired</span></article>
+ <div class="editor"></div>
+</section>
+<section class="page" data-title="Components" data-text="Design reference">
+ <h1>Visual system</h1>
+ <p class="sub">Use the same controls on every surface.</p>
+ <h2>Color</h2>
+ <div class="row"><span class="swatch" style="background:var(--orange)"></span><div class="t"><b>Accent</b><small>#C2410C · Primary action</small></div></div>
+ <div class="row"><span class="swatch" style="background:#ffe3cc"></span><div class="t"><b>Outgoing</b><small>#FFE3CC · Your message</small></div></div>
+ <div class="row"><span class="swatch" style="background:#f1eeea"></span><div class="t"><b>Incoming</b><small>#F1EEEA · Other participants</small></div></div>
+ <h2>Presence and activity</h2>
+ <div class="row"><span class="dot ok"></span><div class="t"><b>Available</b><small>Idle · reported just now</small></div></div>
+ <div class="row"><span class="dot warn"></span><div class="t"><b>Working</b><small>Waiting for local permission</small></div></div>
+ <div class="row"><span class="dot off"></span><div class="t"><b>Status unknown</b><small>Last update 10:42</small></div></div>
+ <h2>Controls</h2>
+ <div class="buttons"><button class="btn main">Answer</button><button class="btn">Cancel</button><button class="btn" disabled>Closed</button></div>
+ <div class="card ask"><div class="k">Question</div><p>Choose the preview language.</p><a class="btn main" href="?p=12">View form</a></div>
+ <label>Pages<input type="number" value="12" aria-invalid="true" aria-describedby="fieldError"></label>
+ <div class="error" id="fieldError">Enter a whole number from 1 to 10.</div>
+</section>
+<section class="page" data-title="Foundation home" data-text="Foundation navigation">
+ <h1>Good morning, Alex</h1><p class="sub">Studio · Personal account</p>
+ <h2>Devices</h2>
+ <a class="row" href="?p=8"><span class="dot ok"></span><div class="t"><b>Your phone</b><small>This device · web app</small></div><span>›</span></a>
+ <a class="row" href="?p=8"><span class="dot off"></span><div class="t"><b>Workstation</b><small>Web · last seen at 09:44</small></div><span>›</span></a>
+ <a class="btn wide main" href="?p=9">Add a device</a>
+ <h2>Access</h2>
+ <a class="row" href="?p=10"><div class="t"><b>Administration</b><small>Members, locks and personal tokens</small></div><span>›</span></a>
+ <p class="note">Account and sign-in pages belong to the identity service.</p>
+</section>
+<section class="page" data-title="Check device" data-text="Pairing review">
+ <h1>Confirm this device</h1>
+ <p class="sub">Check the names on both screens.</p>
+ <div class="card"><div class="k">Studio · Personal device</div><p><b>Alex’s phone</b><br>Web app</p><div class="row"><div class="t"><b>Requested from</b><small>Alex’s workstation · Studio</small></div></div></div>
+ <div class="buttons"><button class="btn main">Confirm device</button><button class="btn">Cancel</button></div>
+ <p class="note">If the code has expired or was already used, start again on the workstation.</p>
+</section>
+<section class="page" data-title="Offline" data-text="Draft retained">
+ <h1>Atlas · Catalog</h1><div class="stamp"><span class="dot off"></span>Offline · Last updated 8 minutes ago</div>
+ <div class="msg peer"><b>Atlas</b>I checked the mobile layout.<small>10:38</small></div>
+ <div class="compose"><input aria-label="Draft" value="Which devices did you test?"><button class="btn" disabled>Send</button></div>
+ <p class="note">Draft on this device. Send it yourself when the connection returns.</p>
+</section>
+<section class="page" data-title="Already answered" data-text="Concurrent answer on PC">
+ <h1>Preview</h1><div class="stamp"><span class="dot ok"></span>Working · Codex</div>
+ <div class="msg peer"><b>Preview</b>Which version should I prepare?<small>10:31</small></div>
+ <div class="card"><div class="k">Answered on another device</div><p><b>Prepare the preview</b></p><p>French · 3 pages</p><div class="note">Your workstation · 10:32</div></div>
+ <p class="note">Your second answer was not sent.</p>
+ <div class="editor"></div>
+</section>
+<section class="page" data-title="Activity detail" data-text="Optional presentation study">
+ <h1>Atlas</h1><div class="stamp"><span class="dot ok"></span>Idle · Codex · Build host</div>
+ <div class="msg me"><b>You</b>Check the phone layout.<small>10:30 · Received</small></div>
+ <details class="details"><summary>2 progress updates</summary><p class="note">10:31 · Opened the mobile preview</p><p class="note">10:32 · Checked the keyboard layout</p></details>
+ <div class="msg peer"><b>Atlas</b>The form fits on the phone. The keyboard still covers the last field.<small>10:33 · Conclusion</small></div>
+ <p class="note">Progress and conclusions are explicitly shared by this client.</p>
+ <div class="editor"></div>
+</section>
+
+<section class="page" data-title="Phone to Codex" data-text="Linked reply">
+ <h1>Atlas · Catalog</h1>
+ <div class="stamp"><span class="dot ok"></span>Idle · Codex · Build host</div>
+ <div class="caption">Today</div>
+ <div class="msg me"><b>You</b>How far did the checks get?<small>10:00 · Received</small></div>
+ <div class="msg peer"><b>Atlas</b><blockquote>How far did the checks get?</blockquote>The checks finished. Two failed.<small>10:01</small></div>
+ <div class="editor"></div>
+</section>
+<section class="page" data-title="Session picker" data-text="Existing sessions">
+ <h1>Messages</h1>
+ <p class="sub">Choose a session to write to.</p>
+ <h2>Build host</h2>
+ <a href="?p=22" class="row"><span class="dot ok"></span><div class="t"><b>Atlas · Catalog</b><small>Idle · Codex · 10:01</small></div><span>›</span></a>
+ <a href="?p=13" class="row"><span class="dot warn"></span><div class="t"><b>Atlas · Website</b><small>Working · Codex · 10:01</small></div><span>›</span></a>
+</section>
+</main>
+<nav class="tabs" aria-label="Main"></nav>
+</div>
+<template id="composer"><div class="compose"><input aria-label="Message" placeholder="Write a message…"><button type="button" class="btn main">Send</button></div></template>
+<script>
+// @author Florent HAZARD <f.hazard@sowapps.com>
+const pages = Array.from(document.querySelectorAll('.page'));
+const number = Number(new URLSearchParams(location.search).get('p'));
+const current = Number.isInteger(number) && pages[number] ? number : 0;
+const page = pages[current];
+page.classList.add('on');
+const chat = [2,11,12,13,14,15,19,20,21,22].includes(current);
+const foundation = [8,9,10,17,18].includes(current);
+const pilot = [13,14,19,22,23].includes(current) || (foundation && new URLSearchParams(location.search).get('pilot')==='1');
+if (pilot) for (const link of document.querySelectorAll('a[href]')) link.setAttribute('href',link.getAttribute('href')+'&pilot=1');
+const app = document.querySelector('.app');
+app.classList.toggle('chat',chat);
+const chooser = document.querySelector('#screen');
+pages.forEach((item,index) => chooser.add(new Option(item.dataset.title,String(index),false,index === current)));
+chooser.addEventListener('change',() => { location.search = '?p=' + chooser.value; });
+document.title = 'SoHub · ' + page.dataset.title + ' · Preview';
+const scope = pilot ? 'First release' : foundation ? 'Foundation' : 'Design study';
+document.querySelector('#description').textContent = scope+' · '+page.dataset.text;
+const active = pilot && !foundation ? 23 : [9,18].includes(current) ? 8 : chat ? 7 : current===3 ? 1 : [5,6].includes(current) ? 4 : current;
+const primary = pilot ? [[17,'⌂','Home'],[8,'▣','Devices'],[23,'✉','Messages'],[10,'⚙','Admin']] : foundation ? [[17,'⌂','Home'],[8,'▣','Devices'],[10,'⚙','Admin']] :
+ [[0,'⌂','Home'],[1,'◎','Agents'],[4,'▤','Servers'],[7,'✉','Messages']];
+const tabs = document.querySelector('.tabs');
+const side = document.querySelector('.side');
+tabs.style.gridTemplateColumns='repeat('+primary.length+',1fr)';
+function addTab(target,index,title,icon) {
+ const link=document.createElement('a');
+ link.href='?p='+index+(pilot?'&pilot=1':'');
+ if (icon) {
+  const symbol=document.createElement('i');
+  symbol.textContent=icon;
+  symbol.setAttribute('aria-hidden','true');
+  link.append(symbol);
+ }
+ link.append(title);
+ if (index===active) { link.classList.add('on'); link.setAttribute('aria-current','page'); }
+ target.append(link);
+}
+for (const [index,icon,title] of primary) {
+ addTab(tabs,index,title,icon);
+ addTab(side,index,title);
+}
+if (!foundation && !pilot) {
+ const heading=document.createElement('h2');
+ heading.textContent='Account';
+ side.append(heading);
+ addTab(side,8,'Devices');
+ addTab(side,10,'Administration');
+}
+for (const [index,name,sample,related] of pilot ? [
+ [22,'Atlas · Catalog','Codex · Build host',[22,14,19]],
+ [13,'Atlas · Website','Codex · Build host',[13]]
+] : [
+ [2,'Atlas','Codex · Build host',[2,13,14,19,21]],
+ [11,'Maya Chen','Design · Studio',[11,15]],
+ [12,'Preview','Codex · Workstation',[12,20]]
+]) {
+ const link=document.createElement('a');
+ link.href='?p='+index+(pilot?'&pilot=1':'');
+ link.className='threadLink'+(related.includes(current)?' on':'');
+ const title=document.createElement('b');
+ title.textContent=name;
+ const note=document.createElement('small');
+ note.textContent=sample;
+ link.append(title,note);
+ document.querySelector('.threads').append(link);
+}
+for(const thread of document.querySelectorAll('.thread')) {
+ const {peer,first,response,time}=thread.dataset;
+ const day=document.createElement('div');
+ day.className='caption';
+ day.textContent='Today';
+ thread.append(day);
+ for(const [author,text,meta] of [[peer,first,time],['You',response,'10:37 · Received']]) {
+  const bubble=document.createElement('div');
+  bubble.className='msg '+(author==='You'?'me':'peer');
+  const label=document.createElement('b');
+  label.textContent=author;
+  const stamp=document.createElement('small');
+  stamp.textContent=meta;
+  bubble.append(label,text,stamp);
+  thread.append(bubble);
+ }
+}
+for(const editor of document.querySelectorAll('.editor')) {
+ editor.append(document.querySelector('#composer').content.cloneNode(true));
+}
+document.querySelector('#sample').addEventListener('submit', event => {
+ event.preventDefault();
+ const form=event.currentTarget;
+ const values=form.elements;
+ const amount=values.pages.valueAsNumber;
+ const lang=values.language.selectedOptions[0].textContent;
+ form.hidden=true;
+ const state=document.querySelector('#answered');
+ state.className='card';
+ state.textContent='Preview only · Answered · '+lang+' · '+amount+(amount===1?' page':' pages');
+ state.tabIndex=-1;
+ state.focus();
+});
+</script>
+</body>
+</html>
