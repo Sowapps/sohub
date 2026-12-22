@@ -1,0 +1,72 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+use Sowapps\SoHub\Http\AccountSite;
+use Sowapps\SoHub\Http\Api;
+use Sowapps\SoHub\Http\HubSite;
+use Sowapps\SoHub\Http\Mcp\Transport;
+use Sowapps\SoHub\Http\Web;
+use Sowapps\SoHub\Identity\Browser;
+use Sowapps\SoHub\Identity\Issuer;
+use Sowapps\SoHub\Infrastructure\AuditKeys;
+use Sowapps\SoHub\Infrastructure\BearerIdentity;
+use Sowapps\SoHub\Infrastructure\Database;
+use Sowapps\SoHub\Infrastructure\McpSessions;
+use Sowapps\SoHub\Infrastructure\Services;
+use Sowapps\SoHub\Infrastructure\WebPush;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+require dirname(__DIR__).'/vendor/autoload.php';
+
+function handleRequest(Request $request): Response
+{
+    $origin = $request->getSchemeAndHttpHost();
+    $hub = getenv('SOHUB_ORIGIN');
+    $account = getenv('SOHUB_ACCOUNT_ORIGIN');
+    $mcp = getenv('SOHUB_MCP_ORIGIN');
+    if (!$request->isSecure() || !in_array($origin, [$hub, $account, $mcp], true)) {
+        return new Response('', 404);
+    }
+    $pdo = new PDO(getenv('SOHUB_DSN'), getenv('PGUSER') ?: null, getenv('PGPASSWORD') ?: null);
+    $db = new Database($pdo);
+    $path = $request->getPathInfo();
+    if ($origin === $account || $origin === $hub && !str_starts_with($path, '/api/')) {
+        $issuer = new Issuer($db, $account, file_get_contents(getenv('SOHUB_SIGNING_KEY_FILE')));
+        if ($origin === $account) {
+            return (new AccountSite($db, $issuer))->handle($request);
+        }
+    }
+    $registry = Services::registry($pdo, new class implements AuditKeys {
+        public function forOrganization(string $organization): string
+        {
+            $key = file_get_contents(getenv('SOHUB_AUDIT_KEY_FILE'));
+            if (strlen($key) !== 32) {
+                throw new RuntimeException('Audit key missing.');
+            }
+            return hash_hkdf('sha256', $key, 32, 'sohub.audit.v1.'.$organization);
+        }
+    });
+    if ($origin === $mcp) {
+        return $path === '/mcp'
+            ? (new Transport($registry, new BearerIdentity($db), new McpSessions($db), []))->handle($request)
+            : new Response('', 404);
+    }
+    if (str_starts_with($path, '/api/')) {
+        return (new Api($registry, new BearerIdentity($db)))->handle($request);
+    }
+    $client = $db->run("SELECT id FROM relying_party WHERE kind = 'hub' AND enabled AND redirect_uri = ?",
+        [$hub.'/callback'])->fetchColumn();
+    $browser = new Browser($db, $issuer, $hub, $client);
+    $web = new Web($registry, $browser, $hub, WebPush::configured($db), $account);
+    return (new HubSite($web, $browser))->handle($request);
+}
+
+try {
+    $response = handleRequest(Request::createFromGlobals());
+} catch (Throwable $error) {
+    error_log('SoHub request failed ('.$error::class.').');
+    $response = new Response('', 503);
+}
+$response->send();

@@ -38,6 +38,14 @@ $label = static fn (string $key) => $escape($copy[$key]);
         <h1><?= $label('administration') ?></h1>
         <p class="meta"><?= $label('organization') ?> · <?= $escape($viewer->organization) ?></p>
         <p id="feedback" role="status"></p>
+        <?php if ($account): ?><a href="<?= $escape($account) ?>/home"><?= $label('accountTitle') ?></a><?php endif ?>
+        <?php if ($first): ?>
+        <form action="/computer" method="post">
+            <input type="hidden" name="view" value="<?= $escape($context) ?>">
+            <label><?= $label('computerName') ?><input name="name" required maxlength="100"></label>
+            <button type="submit" class="primary"><?= $label('firstComputer') ?></button>
+        </form>
+        <?php endif ?>
         <div id="sections"></div>
         <section id="install">
             <h2><?= $label('installTitle') ?></h2>

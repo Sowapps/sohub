@@ -21,6 +21,7 @@ final readonly class Web
         private IdentityProvider $identity,
         private string $origin,
         private ?WebPush $push = null,
+        private ?string $accountOrigin = null,
     ) {}
 
     private function notifications(Request $request): Response
@@ -65,7 +66,7 @@ final readonly class Web
         }
         $headers = [
             'Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff',
-            'Referrer-Policy' => 'no-referrer',
+            'Referrer-Policy' => 'same-origin',
             'Content-Security-Policy' => "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self';"
                 ." manifest-src 'self'; worker-src 'self'; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
         ];
@@ -108,6 +109,8 @@ final readonly class Web
         $operations = array_map(static fn (Operation $op) => $op->operation(),
             array_values(array_filter($visible, static fn (Operation $op) => $op->major() === 1)));
         $can = static fn (Operation $op): bool => in_array($op, $visible, true);
+        $account = $this->accountOrigin;
+        $first = $this->identity instanceof \Sowapps\SoHub\Identity\Browser && $this->identity->canInitialize($context);
         ob_start();
         require self::ROOT.'shell.php';
         return new Response(ob_get_clean(), 200, $headers);

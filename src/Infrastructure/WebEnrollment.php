@@ -65,6 +65,13 @@ final readonly class WebEnrollment implements DeviceEnrollment
         foreach ([$requester->id, $candidate] as $context) {
             $this->db->run('INSERT INTO allowed_device VALUES (?, ?, ?)', [$phone->organization, $context, $device]);
         }
+        if ($this->db->run('SELECT 1 FROM web_login WHERE context_id = ?', [$candidate])->fetchColumn()) {
+            foreach ([Operation::Devices, Operation::Contacts, Operation::Send, Operation::History, Operation::Message,
+                Operation::Inbox, Operation::Receive, Operation::RemoveDevice] as $op) {
+                $this->db->run('INSERT INTO allowed_operation VALUES (?,?,?) ON CONFLICT DO NOTHING',
+                    [$candidate, $op->operation(), $op->major()]);
+            }
+        }
         // Only sessions already granted to the phone may answer its own messages.
         $this->db->run(<<<'SQL'
             INSERT INTO allowed_contact

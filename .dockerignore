@@ -14,3 +14,6 @@
 scripts/dev/
 !scripts/worker.php
 !scripts/health.php
+!public/
+!public/**
+!scripts/install.php

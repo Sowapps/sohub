@@ -1,0 +1,121 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+$e = static fn ($value) => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+$t = static fn ($key) => $e($copy[$key]);
+$organization = static function () use (&$organizations, $e, $t) { ?>
+    <label class="field"><?= $t('organization') ?><select name="organization" required>
+    <?php foreach ($organizations as $item): ?>
+        <option value="<?= $e($item['id']) ?>"><?= $e($item['name']) ?></option>
+    <?php endforeach ?>
+    </select></label>
+<?php };
+?>
+<!doctype html>
+<html lang="<?= $e($language) ?>">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sowapps account</title>
+    <link rel="stylesheet" href="/account.css">
+    <?php if ($page === 'invite'): ?><script defer src="/invite.js"></script><?php endif ?>
+</head>
+<body>
+<main>
+<section class="sheet <?= in_array($page, ['people','home'], true) ? 'wide' : '' ?>" id="page-<?= $e($page) ?>">
+    <div class="side">
+        <div class="brand">Sowapps <span><?= $t($page === 'people' ? 'accountsTitle' : 'accountTitle') ?></span></div>
+        <?php if ($page === 'people'): ?>
+        <div class="people">
+            <?php foreach ($people as $item): ?>
+            <form method="get"><button name="person" value="<?= $e($item['actor_id']) ?>"
+                aria-current="<?= $item['actor_id'] === $selected ? 'true' : 'false' ?>">
+                <?= $e($item['name']) ?><small><?= $e($item['email']) ?></small></button></form>
+            <?php endforeach ?>
+        </div>
+        <form method="get"><button class="quiet small" name="add" value="1"><?= $t('addPerson') ?></button></form>
+        <?php elseif (in_array($page, ['home','password','setup'], true)): ?>
+        <div><h1><?= $e($person['name']) ?></h1><p class="soft"><?= $e($person['email']) ?></p></div>
+        <div class="group">
+            <?php if ($page === 'home'): ?>
+            <form action="/password"><button class="quiet small"><?= $t('changePassword') ?></button></form>
+            <form method="post"><button class="quiet small" name="action" value="logout"><?= $t('logoutAll') ?></button></form>
+            <?php if ($person['super_administrator']): ?><a href="/people"><?= $t('accountsTitle') ?></a><?php endif ?>
+            <?php else: ?><a href="/home"><?= $t('accountTitle') ?></a><?php endif ?>
+        </div>
+        <?php else: ?>
+        <div><p class="asked"><?= $t('oneAccount') ?> <strong>Sowapps</strong></p><p class="soft"><?= $t('signOnce') ?></p></div>
+        <?php endif ?>
+    </div>
+    <div class="body">
+        <?php if ($page === 'sign-in'): ?>
+        <div><h1><?= $t('welcome') ?></h1><p class="soft"><?= $t('signInFor') ?> <strong><?= $e($app['name'] ?? 'Sowapps') ?></strong>.</p></div>
+        <?php if ($failed): ?><div class="msg" role="alert"><?= $t('loginFailed') ?></div><?php endif ?>
+        <form method="post">
+            <label class="field"><?= $t('loginEmail') ?><input type="email" name="email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+            <label class="field"><?= $t('password') ?><input type="password" name="password" autocomplete="current-password" required></label>
+            <button name="action" value="login"><?= $t('signIn') ?></button>
+        </form>
+        <?php elseif ($page === 'setup'): ?>
+        <form method="post">
+            <h1><?= $t('open') ?> <?= $e($app['name']) ?></h1>
+            <?php $organization() ?>
+            <button name="action" value="open"><?= $t('open') ?></button>
+        </form>
+        <?php elseif ($page === 'invite' || $page === 'password'): ?>
+        <form method="post">
+            <h1><?= $t('newPassword') ?></h1>
+            <?php if ($page === 'invite'): ?><input type="hidden" name="code"><?php else: ?>
+            <label class="field"><?= $t('password') ?><input type="password" name="old" autocomplete="current-password" required></label>
+            <?php endif ?>
+            <label class="field"><?= $t('newPassword') ?><input type="password" name="password" autocomplete="new-password" minlength="15" required></label>
+            <button name="action" value="<?= $page === 'invite' ? 'accept' : 'change' ?>"><?= $t('confirm') ?></button>
+        </form>
+        <?php elseif ($page === 'home'): ?>
+        <div class="group"><h2><?= $t('yourApps') ?></h2><ul class="rows">
+        <?php foreach ($apps as $item): if (!$item['allowed']) continue; ?>
+            <li><span><?= $e($item['name']) ?><small><?= $e(parse_url($item['redirect_uri'], PHP_URL_HOST)) ?></small></span>
+            <a class="quiet small" href="<?= $e('https://'.parse_url($item['redirect_uri'], PHP_URL_HOST).($item['kind'] === 'hub' ? '/app/' : '/')) ?>">
+                <?= $t('open') ?>
+            </a></li>
+        <?php endforeach ?>
+        </ul></div>
+        <div class="group"><h2><?= $t('yourAssistants') ?></h2><p class="soft"><?= $t('noAssistants') ?></p></div>
+        <div class="group"><h2><?= $t('logins') ?></h2><ul class="rows">
+        <?php foreach ($sessions as $item): ?>
+            <li><span><?= $e($item['created_at']) ?></span><form method="post">
+                <input type="hidden" name="session" value="<?= $e($item['id']) ?>">
+                <button class="quiet small" name="action" value="logout"><?= $t('signOut') ?></button>
+            </form></li>
+        <?php endforeach ?>
+        </ul></div>
+        <?php elseif (isset($link)): ?>
+        <label class="field"><?= $t('invitationLink') ?><input readonly value="<?= $e($link) ?>"></label>
+        <?php elseif (isset($query['add'])): ?>
+        <form method="post">
+            <div><h1><?= $t('addPerson') ?></h1><p class="soft"><?= $t('inviteHelp') ?></p></div>
+            <?php $organization() ?>
+            <label class="field"><?= $t('accessName') ?><input name="name" required></label>
+            <label class="field"><?= $t('loginEmail') ?><input name="email" type="email" required></label>
+            <div class="answers"><a href="/people"><?= $t('cancel') ?></a><button name="action" value="invite"><?= $t('makeLink') ?></button></div>
+        </form>
+        <?php else: ?>
+        <div><h1><?= $e($person['name']) ?></h1><p class="soft"><?= $e($person['email']) ?></p></div>
+        <form method="post">
+            <div class="group"><h2><?= $t('personApps') ?></h2><div class="checks">
+                <?php foreach ($apps as $item): ?>
+                <label><input type="checkbox" name="apps[]" value="<?= $e($item['id']) ?>" <?= $item['allowed'] ? 'checked' : '' ?>><?= $e($item['name']) ?></label>
+                <?php endforeach ?>
+            </div></div>
+            <?php if ($actor !== $selected): ?>
+            <div class="answers"><button class="quiet" name="action" value="close"><?= $t('closeAccount') ?></button>
+            <button name="action" value="save"><?= $t('saveRights') ?></button></div>
+            <?php endif ?>
+        </form>
+        <?php endif ?>
+    </div>
+</section>
+</main>
+</body>
+</html>

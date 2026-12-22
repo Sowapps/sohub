@@ -33,3 +33,5 @@ The approved host and access plan was estimated at 230–390 minutes. Most imple
 The integration suite reused a simulated service after suspending and restoring its membership. That hid a dependency between unrelated tests. When withdrawal became permanent, a later poll correctly failed.
 
 **Correction.** Assert denial after restoration, then isolate or explicitly reset only the disposable fixture. Repeat integration from the committed tree. A development checkout can contain unrelated changes and is insufficient release evidence.
+
+**22 December 2026 · Ask in product terms.** A question about the scope of consent was unclear when phrased as a design record number and a token rule. State who acts, what they may do and where access stops. Keep source identifiers in private records. Obtain decisions on one unresolved behavior at a time.

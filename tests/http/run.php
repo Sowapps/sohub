@@ -15,6 +15,9 @@ foreach (['SOHUB_TEST_DSN', 'PGUSER', 'PGPASSWORD', 'PHPRC', 'PHP_INI_SCAN_DIR',
         $env[$name] = getenv($name);
     }
 }
+if ($accountBrowser ?? false) {
+    $env['TEST_PEM'] = $pem;
+}
 $errors = tmpfile();
 $server = proc_open([PHP_BINARY, '-d', 'display_errors=0', '-S', $address, __DIR__.'/router.php'],
     [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => $errors],
@@ -33,8 +36,13 @@ try {
     }
     $clientEnv = ['PATH' => getenv('PATH'), 'SOHUB_FIXTURE_KEY' => $key];
     $script = __DIR__.'/client.ts';
-    if (($accessBrowser ?? false) || ($mobileBrowser ?? false)) {
+    if (($accessBrowser ?? false) || ($mobileBrowser ?? false) || ($accountBrowser ?? false)) {
         $script = __DIR__.'/../access/'.(($mobileBrowser ?? false) ? 'mobile' : 'browser').'.cjs';
+        if ($accountBrowser ?? false) {
+            $script = __DIR__.'/../account/site.cjs';
+            $clientEnv['TEST_PASSWORD'] = $password;
+            $clientEnv['TEST_DEVICE'] = $finish->headers->getCookies()[2]->getValue();
+        }
         foreach (['PW', 'HOME', 'PLAYWRIGHT_BROWSERS_PATH'] as $name) {
             $clientEnv[$name] = getenv($name);
         }

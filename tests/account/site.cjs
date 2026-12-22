@@ -1,0 +1,63 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+const {chromium} = require(process.env.PW);
+const assert = require('node:assert/strict');
+const base = process.argv[2];
+assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
+(async () => {
+    const browser = await chromium.launch();
+    try {
+        const ctx = await browser.newContext({locale:'en', viewport:{width:390,height:820}, serviceWorkers:'block'});
+        const page = await ctx.newPage();
+        const errors = [];
+        page.on('pageerror', e => errors.push(e.message));
+        page.on('console', m => { if (m.type() === 'error') console.error(m.text().slice(0,100)); });
+        page.setDefaultTimeout(4500);
+        const account = 'https://account.example.org';
+        const hub = 'https://hub.example.org';
+        // Both logical HTTPS sites are routed in-process to the disposable loopback fixture.
+        await ctx.route('**/*', async route => {
+            const req = route.request();
+            const url = new URL(req.url());
+            if (![account, hub].includes(url.origin)) return route.abort();
+            const headers = await req.allHeaders();
+            const response = await fetch(base + url.pathname + url.search, {
+                method: req.method(), body: req.postDataBuffer() || undefined, redirect: 'manual',
+                headers: {'X-Fixture-Key': process.env.SOHUB_FIXTURE_KEY, 'X-Test-Site': url.origin,
+                    'Content-Type': headers['content-type'] || 'text/plain', Cookie: headers.cookie || '',
+                    Origin: headers.origin || '', ...(headers['x-sohub-view'] ? {'X-SoHub-View':headers['x-sohub-view']} : {})}
+            });
+            if (response.status >= 400) console.error(req.method(),url.pathname,response.status,headers.origin);
+            const fields = Object.fromEntries(response.headers);
+            const cookies = response.headers.getSetCookie();
+            if (cookies.length) fields['set-cookie'] = cookies.join('\n');
+            // Chromium follows a native redirect outside the route handler. Keep
+            // every hop inside the test process and reject unexpected destinations.
+            if (response.status === 302 || response.status === 303) {
+                const dest = new URL(fields.location, url);
+                assert([hub, account].includes(dest.origin));
+                return route.fulfill({status:200, headers:{'content-type':'text/html',
+                    ...(cookies.length ? {'set-cookie':fields['set-cookie']} : {})},
+                    body:'<script>location.replace(' + JSON.stringify(dest.href) + ')</script>'});
+            }
+            await route.fulfill({status:response.status, headers:fields, body:Buffer.from(await response.arrayBuffer())});
+        });
+        await ctx.addCookies([{name:'__Host-sohub-device', value:process.env.TEST_DEVICE, url:hub, secure:true}]);
+        await page.goto(hub + '/app/');
+        await page.locator('[name=email]').fill('alex@example.org');
+        await page.locator('[name=password]').fill(process.env.TEST_PASSWORD);
+        await page.getByText('Sign in', {exact:true}).click();
+        await page.getByText('Open', {exact:true}).click();
+        await page.waitForURL(hub + '/app/');
+        await page.locator('#directory').waitFor();
+        await page.goto(account + '/home');
+        await page.getByText('Your apps').waitFor();
+        await page.goto(account + '/people');
+        await page.getByText('Add a person').click();
+        await page.locator('[name=name]').fill('Lee');
+        await page.locator('[name=email]').fill('lee@example.org');
+        await page.getByText('Create link').click();
+        assert.match(await page.locator('input[readonly]').inputValue(), /^https:\/\/account\.example\.org\/invite#[a-f0-9]{64}$/);
+        assert.deepEqual(errors, []);
+        console.log('Two-origin browser sign-in and invitation passed');
+    } finally { await browser.close(); }
+})();

@@ -16,6 +16,8 @@ RUN composer install --no-dev --no-plugins --no-scripts --no-interaction --no-pr
 
 FROM platform AS application
 COPY --from=dependencies /opt/sohub/vendor/ vendor/
+COPY public/ public/
+COPY scripts/install.php scripts/install.php
 COPY src/ src/
 COPY web/ web/
 COPY database/ database/

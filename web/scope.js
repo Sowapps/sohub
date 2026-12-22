@@ -15,8 +15,11 @@
         }
     }
     if (channel) {
-        channel.onmessage = check;
-        channel.postMessage('check');
+        channel.onmessage = event => {
+            if (event.data?.view && event.data.view !== scope) stop();
+            else check();
+        };
+        channel.postMessage({view: scope});
     }
     window.addEventListener('focus', check);
     window.addEventListener('online', check);

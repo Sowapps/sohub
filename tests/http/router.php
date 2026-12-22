@@ -27,6 +27,17 @@ $db->exec("SET search_path TO $schema");
 $fixture = new Fixture($db);
 $fixture->ids = json_decode(getenv('SOHUB_FIXTURE_IDS'), true, flags: JSON_THROW_ON_ERROR);
 $request = Request::createFromGlobals();
+if (getenv('TEST_PEM')) {
+    $store = new Database($db);
+    $issuer = new \Sowapps\SoHub\Identity\Issuer($store, 'https://account.example.org', getenv('TEST_PEM'));
+    $browser = new \Sowapps\SoHub\Identity\Browser($store, $issuer, 'https://hub.example.org', $fixture->id('hub'));
+    $door = $request->headers->get('X-Test-Site') === $issuer->origin
+        ? new \Sowapps\SoHub\Http\AccountSite($store, $issuer)
+        : new \Sowapps\SoHub\Http\HubSite(new \Sowapps\SoHub\Http\Web($fixture->registry, $browser, $browser->origin,
+            accountOrigin: $issuer->origin), $browser);
+    $door->handle($request)->send();
+    exit;
+}
 if (str_starts_with($request->getPathInfo(), "/app/")) {
     $web = new \Sowapps\SoHub\Http\Web($fixture->registry, $fixture, "http://127.0.0.1:".$_SERVER["SERVER_PORT"]);
     $web->handle($request)->send();

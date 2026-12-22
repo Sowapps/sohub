@@ -153,10 +153,20 @@ main .people button[aria-pressed="true"] { border-color: var(--orange); }
       <div class="answers"><button class="quiet" type="button" id="cancel">Cancel</button><button>Send the link</button></div>
     </form>
   </section>
+  <section class="sheet" id="page-setup" hidden>
+    <div class="side"><div class="brand">Sowapps <span>account</span></div></div>
+    <form class="body">
+      <h1>Open SoHub</h1>
+      <label class="field">Organization<select><option>Studio</option></select></label>
+      <label class="field">First computer name<input value="Office"></label>
+      <button>Register this computer</button>
+      <button class="quiet">Use a code from another device</button>
+    </form>
+  </section>
 </main>
 <script>
 function show() {
-  const page = ['allow','home','people'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'sign-in';
+  const page = ['allow','home','people','setup'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'sign-in';
   document.querySelectorAll('.sheet').forEach(section => { section.hidden = section.id !== 'page-' + page; });
 }
 window.addEventListener('hashchange', show);
