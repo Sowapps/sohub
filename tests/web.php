@@ -32,3 +32,10 @@ $f->check($browser('v1/messages.send.v1', body: $webWrite)->getStatusCode() === 
 $f->check($browser('v1/messages.send.v1', body: $webWrite)->getStatusCode() === 200, 'Web replay');
 $f->check($browser('v1/messages.send.v1', 'outsider', body: $webWrite)->getStatusCode() === 404,
     'No cross-organization send');
+
+$f->sql("DELETE FROM allowed_operation WHERE context_id = ? AND operation = 'messages.send'", [$f->id('phone')]);
+$readOnly = $browser('')->getContent();
+$f->check(str_contains($readOnly, 'id="conversation"') && str_contains($readOnly, 'id="sync"')
+    && !str_contains($readOnly, '<form>'), 'History remains available without a composer');
+$f->check($browser('v1/messages.send.v1', body: $webWrite)->getStatusCode() === 403, 'Revoked send cannot be replayed');
+$f->sql("INSERT INTO allowed_operation VALUES (?, 'messages.send', 1)", [$f->id('phone')]);

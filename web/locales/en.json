@@ -19,7 +19,7 @@
     "failed": "Delivery failed",
     "rejected": "Rejected",
     "offline": "Offline · Last update",
-    "never": "No current data",
+    "never": "Offline · No recent data",
     "blank": "No results",
     "loading": "Loading…",
     "denied": "Access unavailable",
@@ -39,5 +39,6 @@
     "outgoing": "You",
     "waiting": "Pending delivery",
     "throttled": "Request limit reached. Try again shortly.",
-    "inReplyTo": "In reply to"
+    "inReplyTo": "In reply to",
+    "readOnly": "Read only"
 }

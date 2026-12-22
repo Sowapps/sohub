@@ -19,7 +19,7 @@
     "failed": "Échec de la remise",
     "rejected": "Refusé",
     "offline": "Hors ligne · Dernière mise à jour",
-    "never": "Aucune donnée à jour",
+    "never": "Hors ligne · Aucune donnée à jour",
     "blank": "Aucun résultat",
     "loading": "Chargement…",
     "denied": "Accès indisponible",
@@ -39,5 +39,6 @@
     "outgoing": "Vous",
     "waiting": "En attente de remise",
     "throttled": "Limite de requêtes atteinte. Réessaie dans un instant.",
-    "inReplyTo": "En réponse à"
+    "inReplyTo": "En réponse à",
+    "readOnly": "Lecture seule"
 }

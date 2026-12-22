@@ -58,7 +58,7 @@ $label = static fn (string $key) => $escape($copy[$key]);
             <div id="rows"></div>
             <button id="more" hidden><?= $label('more') ?></button>
         </section>
-        <?php if ($can(Operation::Send) && $can(Operation::Contacts)): ?>
+        <?php if (($can(Operation::History) || $can(Operation::Send)) && $can(Operation::Contacts)): ?>
         <section id="conversation" hidden>
             <button id="back">‹ &nbsp;<?= $label('contacts') ?></button>
             <div class="heading">
@@ -71,6 +71,7 @@ $label = static fn (string $key) => $escape($copy[$key]);
             <button id="older" type="button" hidden><?= $label('older') ?></button>
             <p id="syncStatus" role="status"></p>
             <div id="history" role="log" aria-label="<?= $label('messages') ?>"></div>
+            <?php if ($can(Operation::Send)): ?>
             <form>
                 <label for="draft"><?= $label('message') ?></label>
                 <textarea id="draft" rows="3" maxlength="16384" placeholder="<?= $label('placeholder') ?>" required></textarea>
@@ -84,6 +85,7 @@ $label = static fn (string $key) => $escape($copy[$key]);
                     </button>
                 </div>
             </form>
+            <?php endif ?>
         </section>
         <?php endif ?>
     </main>

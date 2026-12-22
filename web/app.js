@@ -10,7 +10,7 @@ let view = $('nav button')?.dataset.view;
 let active = null;
 let generation = 0;
 let next = null;
-let lastUpdate;
+let directoryUpdate;
 let blocked = false;
 let typing;
 
@@ -44,7 +44,6 @@ async function request(path, write) {
     const payload = await response.json();
     if (!response.ok || !payload.result) throw new Error(payload.error?.code || 'unavailable');
     if (write && payload.request_id !== write.request_id) throw new Error('unavailable');
-    lastUpdate = new Date();
     return payload.result;
 }
 
@@ -52,7 +51,15 @@ function network() {
     if (blocked) return;
     const online = navigator.onLine;
     $('#network').hidden = online;
-    $('#network').textContent = lastUpdate ? t.offline + ' ' + lastUpdate.toLocaleTimeString() : t.never;
+    if (!online) {
+        const updated = active ? active.updated : directoryUpdate;
+        const seconds = updated ? Math.max(0, Math.floor((Date.now() - updated) / 1000)) : 0;
+        const unit = seconds >= 3600 ? 'hour' : seconds >= 60 ? 'minute' : 'second';
+        const elapsed = Math.floor(seconds / (unit === 'hour' ? 3600 : unit === 'minute' ? 60 : 1));
+        const elapsedText = new Intl.RelativeTimeFormat(document.documentElement.lang).format(-elapsed, unit);
+        const time = updated && new Date(updated).toLocaleTimeString(document.documentElement.lang);
+        $('#network').textContent = updated ? t.offline + ' ' + time + ' (' + elapsedText + ')' : t.never;
+    }
     $('#refresh').disabled = !online;
     $('#more').disabled = !online;
     $('#search').disabled = !online;
@@ -68,6 +75,8 @@ function controls() {
     $('#older').hidden = !chat.cursor;
     $('#older').disabled = chat.syncing || busy || !navigator.onLine;
     $('#syncStatus').textContent = chat.syncNotice || '';
+    if (!$('form')) return;
+    $('form').hidden = !canWrite(chat.point);
     $('#draft').readOnly = Boolean(chat.unknown || busy);
     $('.primary').disabled = !navigator.onLine || busy || chat.unknown || !chat.text.trim();
     $('#check').hidden = !canCheck;
@@ -81,7 +90,7 @@ function renderChat() {
     $('#conversation').hidden = false;
     $('#recipient').textContent = active.point.name;
     $('#binding').replaceChildren(displayId(active.point.id));
-    $('#draft').value = active.text;
+    if ($('#draft') && $('#draft').value !== active.text) $('#draft').value = active.text;
     $('#history').replaceChildren();
     const visible = new Map(active.history.map(item => [item.id, item]));
     for (const item of active.history) {
@@ -112,6 +121,7 @@ function select(point) {
     active = chats.get(point.id);
     active.point = point;
     renderChat();
+    network();
     $('#recipient').focus();
     if (!active.sending && !active.checking) syncHistory();
 }
@@ -132,6 +142,7 @@ async function syncHistory(older = false) {
             id: item.id, replyTo: item.in_reply_to, text: item.content?.text, state: item.deliveries[0].state, direction: item.direction,
         }));
         chat.history = older ? [...rows, ...chat.history] : rows;
+        if (!older) chat.updated = Date.now();
         chat.cursor = result.next_cursor;
         chat.syncNotice = '';
     } catch {
@@ -149,16 +160,20 @@ function displayId(id) {
     return tag;
 }
 
+function canWrite(point) {
+    return rights.includes('messages.send') && point.capabilities.includes('text.receive.v1');
+}
+
 function row(item) {
     const device = view === 'devices';
-    const enabled = !device && rights.includes('messages.send') && item.capabilities.includes('text.receive.v1');
+    const enabled = !device && (canWrite(item) || rights.includes('messages.list'));
     const line = element(enabled ? 'button' : 'div', '', 'row');
     const icon = element('span', device ? '' : item.name.slice(0, 1).toUpperCase(), 'avatar');
     icon.setAttribute('aria-hidden', 'true');
     if (device) icon.classList.add('device');
     const body = element('span', '', 'detail');
     body.append(element('strong', item.name));
-    body.append(element('small', device ? t[item.owner_kind] : (enabled ? t.text : t.unsupported)));
+    body.append(element('small', device ? t[item.owner_kind] : (canWrite(item) ? t.text : enabled ? t.readOnly : t.unsupported)));
     if (!device) body.append(displayId(item.id));
     line.append(icon, body);
     if (enabled) {
@@ -178,7 +193,10 @@ async function load(append = false) {
     try {
         const page = await request(view + '.list.v1?' + params);
         if (revision !== generation) return;
-        if (!append) $('#rows').replaceChildren();
+        if (!append) {
+            directoryUpdate = Date.now();
+            $('#rows').replaceChildren();
+        }
         for (const item of page.items) $('#rows').append(row(item));
         next = page.next_cursor;
         $('#more').hidden = !next;
@@ -203,9 +221,11 @@ function directory(name) {
     }
     $('#title').textContent = t[view];
     if (change) {
+        directoryUpdate = null;
         $('#search').value = '';
         $('#rows').replaceChildren();
     }
+    network();
     load();
 }
 
@@ -225,7 +245,7 @@ function confirmReceipt(chat, intent, result) {
 
 async function submit(event) {
     event.preventDefault();
-    if (!active || $('.primary').disabled || !navigator.onLine) return;
+    if (!active || !canWrite(active.point) || $('.primary').disabled || !navigator.onLine) return;
     const chat = active;
     if (new TextEncoder().encode(chat.text).length > 16384) {
         chat.notice = t.invalid;
@@ -300,6 +320,9 @@ $('form')?.addEventListener('submit', submit);
 $('#sync')?.addEventListener('click', () => syncHistory());
 $('#older')?.addEventListener('click', () => syncHistory(true));
 $('#check')?.addEventListener('click', checkStatus);
+window.setInterval(() => {
+    if (!navigator.onLine && !document.hidden) network();
+}, 10000);
 window.addEventListener('offline', network);
 window.addEventListener('online', network);
 window.addEventListener('pageshow', event => {
