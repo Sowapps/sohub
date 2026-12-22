@@ -15,6 +15,29 @@ $connection = new PDO(getenv('SOHUB_TEST_DSN'), getenv('PGUSER') ?: null, getenv
 $connection->exec("SET search_path TO $schema");
 $fixture = new Fixture($connection);
 $fixture->ids = $ids;
+if (in_array($operation, ['remove_admin', 'remove_super'], true)) {
+    $connection->beginTransaction();
+    if ($operation === 'remove_admin') {
+        $fixture->sql('DELETE FROM organization_administrator WHERE organization_id = ? AND actor_id = ?',
+            [$ids['home'], $write['actor']]);
+    } else {
+        $fixture->sql('UPDATE person_access SET super_administrator = false WHERE actor_id = ?', [$write['actor']]);
+    }
+    echo "ready\n";
+    if (fgets(STDIN) !== "go\n") {
+        exit(1);
+    }
+    try {
+        $connection->commit();
+        echo "[200,null]\n";
+    } catch (PDOException $error) {
+        if ($error->getCode() !== '23514') {
+            throw $error;
+        }
+        echo "[409,null]\n";
+    }
+    exit;
+}
 $request = Request::create('/api/v1/'.$operation.'.v1', 'POST', server: [
     'HTTP_AUTHORIZATION' => 'Bearer test-api-'.($operation === 'messages.send' ? 'phone' : 'host'), 'CONTENT_TYPE' => 'application/json',
 ], content: json_encode($write, JSON_THROW_ON_ERROR));

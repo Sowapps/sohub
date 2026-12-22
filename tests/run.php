@@ -22,6 +22,7 @@ try {
     require __DIR__.'/mcp.php';
     require __DIR__.'/integrity.php';
     require __DIR__.'/concurrent.php';
+    require __DIR__.'/administration.php';
     require __DIR__.'/web.php';
     $db->exec('TRUNCATE delivery_work, delivery_evidence, delivery_attempt, delivery, message, conversation, message_audit');
     if (in_array('--http', $argv, true)) {

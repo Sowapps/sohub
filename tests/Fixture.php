@@ -47,6 +47,12 @@ final class Fixture implements IdentityProvider
 
     public function seed(): void
     {
+        $this->db->beginTransaction();
+        $this->sql('INSERT INTO installation (id, registration_closed, device_addition_closed) VALUES (?, false, false)',
+            [$this->id('installation')]);
+        foreach (['person', 'second', 'foreign'] as $name) {
+            $this->sql('INSERT INTO person_access VALUES (?, true, ?)', [$this->id($name), $name === 'person' ? 'true' : 'false']);
+        }
         foreach (['home', 'away'] as $org) {
             $this->sql('INSERT INTO organization (id) VALUES (?)', [$this->id($org)]);
         }
@@ -55,6 +61,10 @@ final class Fixture implements IdentityProvider
                 $this->id($name === 'foreign' ? 'away' : 'home'), $this->id($name),
             ]);
         }
+        foreach (['home' => 'person', 'away' => 'foreign'] as $org => $actor) {
+            $this->sql('INSERT INTO organization_administrator VALUES (?, ?)', [$this->id($org), $this->id($actor)]);
+        }
+        $this->db->commit();
         foreach (['mobile' => 'person', 'shared' => null, 'private' => 'second', 'remote' => 'foreign'] as $device => $owner) {
             $this->sql('INSERT INTO device (id, organization_id, owner_id, name) VALUES (?, ?, ?, ?)', [
                 $this->id($device), $this->id($owner === 'foreign' ? 'away' : 'home'),

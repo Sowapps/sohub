@@ -27,6 +27,13 @@ final readonly class CurrentAccess implements Access
         if (!$row) {
             throw Fault::denied();
         }
+        $people = $this->db->run(
+            'SELECT usable FROM person_access WHERE actor_id IN (?, ?) FOR SHARE',
+            [$row['actor_id'], $row['represented_id']],
+        )->fetchAll(PDO::FETCH_COLUMN);
+        if (in_array(false, $people, true)) {
+            throw Fault::denied();
+        }
         if ($row['represented_id'] !== null && !$this->db->run(
             'SELECT 1 FROM membership WHERE organization_id = ? AND actor_id = ? AND enabled FOR SHARE',
             [$row['organization_id'], $row['represented_id']],
