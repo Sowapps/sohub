@@ -45,11 +45,39 @@ try {
     $check(TmuxPane::pin($socket, 'sample') === null, 'A name is not a pane identity');
     $check(TmuxPane::pin($socket, '%999999') === null, 'Missing target');
     $check($target !== $neighbor, 'Different panes');
-    // Only the two cat processes created above ever receive test text.
+    // Only disposable fixtures on this private socket receive test text.
     $tmux('send-keys', '-t', $target, '-l', '--', 'Local draft 42');
     usleep(100000);
     $check(str_contains($bound->snapshot() ?? '', 'Local draft 42'), 'Observe the pinned pane');
     $check(trim($tmux('capture-pane', '-p', '-t', $neighbor)) === '', 'Leave selected neighbor untouched');
+    // A real editor may have unpublished input. Hold the display constant
+    // while two synthetic producers target a private, non-evaluating reader.
+    $reader = <<<'BASH'
+        printf 'Ready'
+        while IFS= read -rs line; do printf '\nLine: %s\n' "$line"; done
+        BASH;
+    $hidden = $tmux('new-window', '-d', '-P', '-F', '#{pane_id}', 'bash', '--noprofile', '--norc', '-c', $reader);
+    $waitFor = static function (string $text) use ($tmux, $hidden): bool {
+        $limit = hrtime(true) + 2_000_000_000;
+        do {
+            if (str_contains($tmux('capture-pane', '-p', '-t', $hidden), $text)) {
+                return true;
+            }
+            usleep(10000);
+        } while (hrtime(true) < $limit);
+        return false;
+    };
+    $check($waitFor('Ready'), 'Private reader initialized');
+    $readerPane = TmuxPane::pin($socket, $hidden);
+    $before = $readerPane?->snapshot();
+    $check($before !== null && trim($before) === 'Ready', 'Private reader pinned');
+    $tmux('send-keys', '-t', $hidden, '-l', '--', 'local-');
+    $check($readerPane->snapshot() === $before, 'An identical snapshot can conceal a draft');
+    $tmux('send-keys', '-t', $hidden, '-l', '--', 'remote');
+    $tmux('send-keys', '-t', $hidden, 'Enter');
+    $check($waitFor('Line: local-remote'), 'The reader received both inputs as one line');
+    $check(trim($tmux('capture-pane', '-p', '-t', $neighbor)) === '', 'No input outside the private target');
+
     $tmux('set-window-option', '-t', $target, 'synchronize-panes', 'on');
     $check($bound->snapshot() === null, 'Synchronized input must not be used');
     $tmux('set-window-option', '-t', $target, 'synchronize-panes', 'off');

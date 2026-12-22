@@ -37,11 +37,37 @@ Active engineering time is a provisional planning range. Exclude waiting for inp
 
 Total conditional estimate **6–12 active hours**. A failed gate leaves that lot open. Do not equate time spent, prototypes or scenario coverage with acceptance.
 
-### Proposed first autonomous lot
+### First autonomous lot · approved experiment
 
 Stop at one hour. First spend up to 10 minutes checking the approved branch, available host permissions and client versions. Spend up to 35 minutes looking for a single submission operation owned by the client that can prove the conditions in the [delivery review](../protocol/conversations.md). Spend the remainder recording the result, failure evidence, current estimate and recommendation. Stop early if a prerequisite is demonstrably unavailable. Use isolated synthetic accounts and sessions only. Never interact with an operator session.
 
 A development website requires a distinct persistent composition. Use a scoped script to check engine access, project isolation, PHP image and routes before starting services. Keep fixtures and private data outside the web root. Verify browser, API and MCP access through the development gateway, database persistence, worker recovery, update and rollback. Use the existing test launcher separately. No production credentials or deployment changes.
+
+## Terminal feasibility results
+
+**22 December 2026 · lot A completed with a negative result for automatic typing.** Baseline `179de9b` passed 665 checks using a private PostgreSQL database, HTTP and synthetic identities. The [tmux test](../../tests/tmux.php) also exercises a non-echoing local reader. The count of verified physical phone round trips remains zero.
+
+| Experiment | Observation | Decision |
+| --- | --- | --- |
+| tmux 3.6 with Codex CLI 0.179.0 and Claude Code 2.1.347, disposable profiles and loopback model fixtures | Each client received the intended UTF-8 sample once in the happy path. A neighboring pane received nothing. | Transport works in a controlled test. This gives no input ownership guarantee. |
+| A second producer types between observation and submission | On both clients, even the frame captured immediately after a local input was identical to the earlier frame. The two samples appeared concatenated in the same editor with an unchanged binding. Neither draft was submitted. | Reject screen-based automatic typing. Keep the delivery pending before any possible effect. |
+| Codex native queue with a private authenticated app server and the CLI running inside tmux | The model fixture saw the queued message as a separate user input with the draft still visible. During a held turn the message waited in the observed interval, then ran after release while the draft remained. | Reject under the empty-editor rule. Queue acceptance is insufficient evidence of delivery, origin or permission to act. |
+| Local Docker preflight | Test configuration valid. The development account could not query the local engine, including outside the execution sandbox. | Local database tests can continue. Image availability, container execution and hosting remain unverified. |
+
+The tested [tmux interface](https://man.openbsd.org/tmux.1#send-keys) sends keys to a pane. The installed Codex app-server schemas for starting, steering and queueing turns expose no atomic empty-editor precondition. A thread ID can identify a conversation across resumptions. It does not prove that the approved instance still owns the terminal. See [Codex app-server](https://developers.openai.com/codex/app-server/). These findings apply to the tested versions. Real permission dialogues, production credentials and other clients remain unverified. No production writer has been enabled.
+
+### Proposed next sequence · pending operator approval
+
+The previous estimate for the end-to-end messaging lot assumed successful guarded input. Re-estimate that lot after a viable route is approved. The following time boxes cover independent work that can proceed despite the two open dependencies.
+
+| Active budget | Work and evidence |
+| --- | --- |
+| 30–45 min | Design and test a separate Codex delivery path in disposable tmux sessions. Check instance replacement, local drafts, held permission prompts, cancellation, expiry, interruption and source attribution. Keep the native path experimental. Record a refusal wherever proof is missing. |
+| 45–75 min | Implement and test the approved direct-text path up to the safe delivery boundary in isolation. Bind a known host to the exact session, test revoked and stale bindings, reconcile pending or uncertain deliveries and correlated replies through web, API and MCP fixtures. Keep unsupported clients pending. |
+| 30–45 min | Verify isolation, device withdrawal and token scope on the three interfaces using existing test identities. Repair confirmed gaps in that scope. Keep any account-policy question open until the approved identity specification is available. |
+| 15 min | Re-run the focused checks, record evidence, estimate remaining work and prepare the next approval. |
+
+Total 2–3 hours of active work at most. Complete earlier when the evidence is sufficient. No change to the idle-only rule, client installation, production permissions, real sessions, interface design, publication or deployment. A native delivery route needs a separate decision before activation.
 
 ## Decisions and dependencies
 

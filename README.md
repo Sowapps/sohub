@@ -18,7 +18,7 @@ SOHUB_TEST_DSN='pgsql:host=localhost;dbname=sohub_test' php tests/run.php
 
 Append `--http` to run a separate TypeScript client with Node 24 against a short-lived PHP server on loopback. It checks both MCP revisions and retries an API write over MCP. Node is only used by the independent client.
 
-On a host with tmux, run `php tests/tmux.php` to check the read-only local adapter against a private test server. It never uses an existing session. A snapshot alone cannot authorize terminal input.
+On a host with tmux, run `php tests/tmux.php` to check the read-only local adapter against a private test server. It never uses an existing session. A snapshot alone cannot authorize terminal input. See the [terminal feasibility results](docs/governance/plan.md#terminal-feasibility-results).
 
 For the web adapter, mount the authenticated shell at `/app/`. The page uses the same operation registry and keeps drafts in memory for the open page. French and English translations are data in `web/locales/`.
 
@@ -31,6 +31,8 @@ The HTTP adapter requires an identity provider. The provider in tests is for iso
 Code files carry the header `@author Florent HAZARD <f.hazard@sowapps.com>`. Keep commit messages free of attribution trailers. The optional supervisor launcher reads its conversation binding from the untracked `local/supervisor/thread` file.
 
 ## Docker tests
+
+Run `bash scripts/dev/check-docker.sh` for a read-only preflight of the standard local Docker socket. It takes no arguments. It checks Compose, validates the test composition, reads the engine version and inspects the PHP and PostgreSQL base images without fetching them. The PHP image follows `SOHUB_PHP_IMAGE` if set. Exit 2 indicates incorrect usage, 3 a tooling or configuration failure, 4 an unavailable engine, and 5 an image check failure. This does not test the ability to build or run containers.
 
 Run `scripts/dev/test-docker.sh --check` to validate the test composition without a Docker daemon. Run `scripts/dev/test-docker.sh` on a Docker host with the web5 PHP 8.5 base image and local PHP CLI. Set `SOHUB_PHP_IMAGE` to use an equivalent web5 image from another registry.
 
