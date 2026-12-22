@@ -46,3 +46,5 @@ Follow the [approved sign-in card](account.html#sign-in), [consent](account.html
 When opening SoHub for the first time, choose the organization in the account card. A first computer requires explicit enrollment and a name. On other devices, continue to the existing association flow. Use the same card and fields for setup, a one-use invitation and a password change. A one-use link is displayed only to its issuer. Reuse the account profile entry to navigate from the access screen.
 
 Account data export uses a quiet button on the account card. Only the signed-in person may request their own archive. Do not offer destructive actions until the applicable retention and restoration rules have been validated.
+
+Host enrollment has two explicit paths. The selected-device card names the existing device. On a new installation an administrator can instead choose a new organization device in the same access view, name it and review the expiry. The device lock applies before creating a new record. The initiating view is the recipient of its session contacts.

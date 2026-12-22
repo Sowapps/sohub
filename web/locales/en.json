@@ -146,5 +146,8 @@
     "neverUsed": "Never used",
     "removeGrant": "Remove access",
     "chooseOrganization": "Choose an organization",
-    "exportPersonal": "Download my data"
+    "exportPersonal": "Download my data",
+    "newHost": "New organization device",
+    "newHostHelp": "Create a host and issue its key. Its sessions will appear on this device.",
+    "enrollNew": "Enroll a new host"
 }

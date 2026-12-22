@@ -47,9 +47,13 @@ final class ManagementContract
             Operation::RemoveDevice => ['device_id' => self::ID],
             Operation::Register => ['instance' => self::ID, 'name' => self::NAME, 'valid_until' => self::TIME],
             Operation::End => ['instance' => self::ID, 'contact_point_id' => self::ID],
-            Operation::Enroll => ['device_id' => self::ID, 'name' => self::NAME, 'valid_until' => self::TIME],
+            Operation::Enroll => ['name' => self::NAME, 'valid_until' => self::TIME],
         };
         $request = ['request_id' => self::ID, 'expires_at' => self::TIME, 'input' => self::object($fields)];
+        if ($op === Operation::Enroll) {
+            $request['input'] = self::object($fields, ['device_id' => self::ID, 'create_device' => ['const' => true]])
+                + ['oneOf' => [['required' => ['device_id']], ['required' => ['create_device']]]];
+        }
         if (in_array($op, [Operation::Receive, Operation::RemoveDevice, Operation::Membership, Operation::Role, Operation::SetLocks], true)) {
             $request['expected_revision'] = self::REVISION;
         }

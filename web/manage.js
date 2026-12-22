@@ -328,6 +328,13 @@ function load() {
     ++generation;
     sections.replaceChildren();
     pairing();
+    if (admin && can('services.enroll')) {
+        sections.append(row(t.newHost, t.newHostHelp, [button(t.enrollNew, () => {
+            const entry = credentials();
+            action(t.enrollNew, t.newHostHelp, 'services.enroll',
+                () => ({create_device: true, ...entry.data()}), undefined, entry.fields);
+        })]));
+    }
     if (can('devices.list')) list(t.devices, 'devices.list', device);
     if (can('members.list')) list(t.members, 'members.list', member);
     if (can('installation.locks')) locks();

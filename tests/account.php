@@ -60,9 +60,12 @@ try {
     require __DIR__.'/account/site.php';
     require __DIR__.'/account/consent.php';
     require __DIR__.'/account/export.php';
+    require __DIR__.'/account/journey.php';
     if (in_array('--browser', $argv, true)) {
         $accountBrowser = true;
         require __DIR__.'/http/run.php';
+        $f->check($f->sql('SELECT state FROM delivery WHERE message_id = ?', [$answer['id']])->fetchColumn()
+            === 'received', 'Browser acknowledged receipt without a read claim');
     }
     $accounts->logout($login);
     $f->check(!$browser->authenticate($request, 'web'), 'Logout cuts off app');

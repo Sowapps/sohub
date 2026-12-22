@@ -39,3 +39,7 @@ An authenticated browser with history and inbox access asks for up to 20 queued 
 ### Optional browser notifications
 
 The browser registers its endpoint at the same origin under the current view. Origin checks apply to every change. An opaque, sealed subscription binds one view. The worker sends a bodyless [Web Push](https://www.rfc-editor.org/rfc/rfc8030) request with [VAPID](https://www.rfc-editor.org/rfc/rfc8292) only to explicitly supported services. No user text leaves the installation on this path. A wakeup checks the signed-in context, subscription and pending delivery again. Clicks carry the view and contact in a fragment, cleared on arrival. The client must find the contact again in its authorized directory. Neither event means the message was received.
+
+### First organization host
+
+An administrator on an enrolled phone or computer can explicitly request a new organization device during host enrollment. Choose exactly one of `device_id` and `create_device: true`. The latter checks the installation lock and creates the device, assignment, service and credential in the same transaction. The hub assigns all identifiers. The grant belongs to the interactive context that performed enrollment. To message a session from the phone, enroll the host there. An already authorized desktop's targets are never silently copied to the phone.

@@ -104,13 +104,23 @@ final readonly class ManagedAccess implements Management
 
     private function enroll(Context $caller, stdClass $data): array
     {
-        $device = $this->db->run(<<<'SQL'
-            SELECT d.id FROM device d JOIN allowed_device g ON g.device_id = d.id
-            WHERE g.context_id = ? AND d.organization_id = ? AND d.id = ?
-                AND d.revoked_at IS NULL AND d.owner_id IS NULL FOR SHARE OF d,g
-            SQL, [$caller->id, $caller->organization, $data->device_id])->fetchColumn();
-        if (!$device) {
-            throw Fault::hidden();
+        if ($data->create_device ?? false) {
+            if (!$caller->source || !$caller->administrator || !$this->db->run(
+                'SELECT 1 FROM installation WHERE NOT device_addition_closed FOR SHARE')->fetchColumn()) {
+                throw Fault::denied();
+            }
+            $device = $this->db->insert('INSERT INTO device (id, organization_id, name) VALUES (:id,:org,:name)',
+                ['org' => $caller->organization, 'name' => $data->name]);
+            $this->db->run('INSERT INTO allowed_device VALUES (?,?,?)', [$caller->organization, $caller->id, $device]);
+        } else {
+            $device = $this->db->run(<<<'SQL'
+                SELECT d.id FROM device d JOIN allowed_device g ON g.device_id = d.id
+                WHERE g.context_id = ? AND d.organization_id = ? AND d.id = ?
+                    AND d.revoked_at IS NULL AND d.owner_id IS NULL FOR SHARE OF d,g
+                SQL, [$caller->id, $caller->organization, $data->device_id])->fetchColumn();
+            if (!$device) {
+                throw Fault::hidden();
+            }
         }
         [$actor, $point] = $this->credentials->point($caller->organization, $device, $data->name);
         return $this->credentials->issue($caller, 'host', 'api', $data->name, $data->valid_until, $actor, $point,

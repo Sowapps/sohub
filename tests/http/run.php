@@ -40,6 +40,9 @@ try {
         $script = __DIR__.'/../access/'.(($mobileBrowser ?? false) ? 'mobile' : 'browser').'.cjs';
         if ($accountBrowser ?? false) {
             $script = __DIR__.'/../account/site.cjs';
+            $clientEnv['TEST_PHONE'] = $phoneCookie->getValue();
+            $clientEnv['TEST_VIEW'] = $phone;
+            $clientEnv['TEST_CONTACT'] = $registered['contact_point_id'];
             $clientEnv['TEST_PASSWORD'] = $password;
             $clientEnv['TEST_DEVICE'] = $finish->headers->getCookies()[2]->getValue();
         }

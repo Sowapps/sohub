@@ -67,7 +67,7 @@ final readonly class WebEnrollment implements DeviceEnrollment
         }
         if ($this->db->run('SELECT 1 FROM web_login WHERE context_id = ?', [$candidate])->fetchColumn()) {
             foreach ([Operation::Devices, Operation::Contacts, Operation::Send, Operation::History, Operation::Message,
-                Operation::Inbox, Operation::Receive, Operation::RemoveDevice] as $op) {
+                Operation::Inbox, Operation::Receive, Operation::RemoveDevice, Operation::Enroll] as $op) {
                 $this->db->run('INSERT INTO allowed_operation VALUES (?,?,?) ON CONFLICT DO NOTHING',
                     [$candidate, $op->operation(), $op->major()]);
             }

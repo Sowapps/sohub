@@ -60,6 +60,17 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         await page.locator('[name=email]').fill('lee@example.org');
         await page.getByText('Create link').click();
         assert.match(await page.locator('input[readonly]').inputValue(), /^https:\/\/account\.example\.org\/invite#[a-f0-9]{64}$/);
+        await ctx.addCookies([{name:'__Host-sohub', value:process.env.TEST_PHONE, url:hub, secure:true, httpOnly:true}]);
+        const contact = process.env.TEST_CONTACT;
+        await page.goto(hub + '/app/#view=wrong&contact=' + contact);
+        await page.locator('#rows button').first().waitFor();
+        assert.equal(await page.locator('#conversation').isVisible(), false);
+        await page.goto(hub + '/app/?open=1#view=' + process.env.TEST_VIEW + '&contact=' + contact);
+        await page.locator('#conversation').waitFor();
+        await page.locator('article').filter({hasText:'Correlated test reply'}).waitFor({timeout:15000});
+        assert.equal(await page.locator('article').filter({hasText:'Correlated test reply'}).count(), 1);
+        assert.equal(await page.locator('article.outgoing > p').filter({hasText:'Hello from the phone'}).count(), 1);
+        assert.equal(await page.locator('article.incoming blockquote bdi').textContent(), 'Hello from the phone');
         assert.deepEqual(errors, []);
         console.log('Two-origin browser sign-in and invitation passed');
     } finally { await browser.close(); }

@@ -146,5 +146,8 @@
     "neverUsed": "Jamais utilisé",
     "removeGrant": "Retirer l’accès",
     "chooseOrganization": "Choisis une organisation",
-    "exportPersonal": "Télécharger mes données"
+    "exportPersonal": "Télécharger mes données",
+    "newHost": "Nouvel appareil de l’organisation",
+    "newHostHelp": "Crée un serveur et sa clé. Ses sessions apparaîtront sur cet appareil.",
+    "enrollNew": "Associer un nouveau serveur"
 }
