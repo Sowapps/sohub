@@ -1,0 +1,18 @@
+# Codex client notes
+
+Verified on Codex CLI 0.179.0 on 22 December 2026. Recheck the installed version, available tools and generated schema after upgrades. A missing command in the tool list or top-level CLI help is inconclusive.
+
+## Shared allowance
+
+1. Use `python3 -IB scripts/dev/usage.py` during the plan. It reports the bound session's token counters and observed shared allowance. Cached input is included in input. A reading can be stale.
+2. Check the live account through `/usage` or the local app server. One reset can cover multiple sessions on the same account, workspace and allowance. Agree on a single operator or supervising session. A quota change cannot prove which session caused it.
+3. A redemption requires explicit current authorization. Record the permitted number, threshold and owner privately. Never purchase credits or infer permission from this document. Keep resumable checkpoints. A running session can still stop before the next observation.
+4. If the interface is unavailable, see [OpenAI's reset instructions](https://help.openai.com/en/articles/20001498-how-resets-work-in-codex). Manual fallback is `/usage` → `Redeem reset` or the usage settings. Avoid concurrent attempts.
+
+## Local app server
+
+Inspect the installed protocol with `codex app-server generate-json-schema --experimental --out <private-directory>`. Use a separate `codex app-server --listen stdio://` process under the authorized account. Initialize it with `initialize`, then send `initialized`. Do not send input to another terminal. Keep raw account responses, credit IDs and attempt IDs private. No account secrets need to be read from disk.
+
+- Read `account/rateLimits/read`. Check the active limit, window, used percentage, available count and matching available credit type. Read access was verified. A read-only filesystem prevented startup inside the development sandbox. Use the approved execution path when necessary.
+- Only if authorized and the threshold is reached, read again, persist one unique idempotency key before the call, and use `account/rateLimitResetCredit/consume` with that key and the intended credit ID. A local exclusive attempt record prevents a second supervisor run from repeating the action.
+- Inspect `outcome` and recheck usage. `reset` and `alreadyRedeemed` indicate a completed reset. `nothingToReset` and `noCredit` do not. On an uncertain result, inspect history and counters before any further action. Never generate a new key to retry the same attempt.

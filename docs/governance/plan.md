@@ -87,3 +87,9 @@ The implementation register advanced from **55% to 75%** on the unchanged 60-beh
 | Integration | Clean archive at `1edc699` passed 705 main checks with HTTP, 161 access checks and the separate browser run. The browser run shares setup checks with the access suite. Isolated tmux and planning checks passed. Upgrading a populated schema from version 11 to 16 preserved the sample rows. Repeating the migration applied nothing. Compose validation passed. The local Docker engine was inaccessible. |
 
 This is a self-review. The browser used a synthetic authenticated identity. Account integration, the input guarantee, the live client receipt and the physical phone reply remain open. No independent sign-off is claimed.
+
+## Plan C · V1 completion
+
+The approved sequence starts at 45 of 62 outcomes (72.6%) after mobile scope reconciliation. It targets all 62 in 105–180 minutes of estimated active work. Verify terminal input ownership, then phone association, web delivery and account isolation, PWA and push, identity, data rights and recovery, installation and the physical round trip. Preserve the [open decisions](releases.md) and do independent work while blocked.
+
+**C1 · 22 December 2026.** The installed Codex app-server schema includes a turn precondition for steering, but no editor or permission precondition for starting a turn. In a new isolated run, the native queue waited for the held turn, then reached the local model fixture while the draft remained. An immediate capture after the local input missed that input on both Codex and Claude. An unchanged tmux binding still permitted concatenation. A client adapter must own the editor and decide inside its input loop. Without that facility keep the item pending. No delivery credit.

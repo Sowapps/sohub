@@ -1,5 +1,7 @@
 # Development tools
 
+[Codex client, usage and reset procedure](codex.md)
+
 Run from the repository root. These tools reuse the development environment. The planning tools do not require a database.
 
 | Command | Purpose and limits |
