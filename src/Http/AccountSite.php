@@ -123,6 +123,10 @@ final readonly class AccountSite
                 JOIN membership m ON m.organization_id = o.id LEFT JOIN organization_name n ON n.organization_id = o.id
                 WHERE m.actor_id = ? AND m.enabled AND o.enabled ORDER BY name', [$actor])->fetchAll(PDO::FETCH_ASSOC);
             $delegations = new Delegations($this->db);
+            if ($action === 'export') {
+                $data = (new \Sowapps\SoHub\Identity\PersonalData($this->db))->export($login);
+                return new JsonResponse($data, 200, ['Content-Disposition' => 'attachment; filename="sohub.json"']);
+            }
             if ($action === 'withdraw') {
                 $delegations->withdraw($login, $data->get('grant', ''));
                 return new RedirectResponse('/home', 303);

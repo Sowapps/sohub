@@ -45,6 +45,7 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
         <div><h1><?= $e($person['name']) ?></h1><p class="soft"><?= $e($person['email']) ?></p></div>
         <div class="group">
             <?php if ($page === 'home'): ?>
+            <form method="post"><button class="quiet small" name="action" value="export"><?= $t('exportPersonal') ?></button></form>
             <form action="/password"><button class="quiet small"><?= $t('changePassword') ?></button></form>
             <form method="post"><button class="quiet small" name="action" value="logout"><?= $t('logoutAll') ?></button></form>
             <?php if ($person['super_administrator']): ?><a href="/people"><?= $t('accountsTitle') ?></a><?php endif ?>

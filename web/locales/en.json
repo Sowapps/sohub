@@ -145,5 +145,6 @@
     "refuse": "Refuse",
     "neverUsed": "Never used",
     "removeGrant": "Remove access",
-    "chooseOrganization": "Choose an organization"
+    "chooseOrganization": "Choose an organization",
+    "exportPersonal": "Download my data"
 }

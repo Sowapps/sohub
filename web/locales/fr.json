@@ -145,5 +145,6 @@
     "refuse": "Refuser",
     "neverUsed": "Jamais utilisé",
     "removeGrant": "Retirer l’accès",
-    "chooseOrganization": "Choisis une organisation"
+    "chooseOrganization": "Choisis une organisation",
+    "exportPersonal": "Télécharger mes données"
 }
