@@ -7,7 +7,7 @@
     async function check() {
         if (!navigator.onLine || !document.body.firstElementChild) return;
         try {
-            const response = await fetch('/app/', {headers: {'X-SoHub-View': scope},
+            const response = await fetch('/app/', {headers: {'X-SoHub-View': scope, 'X-SoHub-Check': '1'},
                 cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(4500)});
             if ([401, 403, 404].includes(response.status)) stop();
         } catch {

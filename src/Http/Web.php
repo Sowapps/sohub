@@ -99,7 +99,12 @@ final readonly class Web
             return new Response('', 404, $headers);
         }
         if ($request->headers->has('X-SoHub-View')) {
-            return new Response('', $request->headers->get('X-SoHub-View') === $context ? 204 : 403, $headers);
+            if ($request->headers->get('X-SoHub-View') !== $context) {
+                return new Response('', 403, $headers);
+            }
+            if ($managing || $request->headers->get('X-SoHub-Check') === '1') {
+                return new Response('', 204, $headers);
+            }
         }
         if (in_array(Operation::PairOffer, $visible, true)) {
             $managing = true;

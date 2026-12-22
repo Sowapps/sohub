@@ -15,6 +15,8 @@ $browser = function (string $path, string $actor = 'phone', array $headers = [],
 };
 $f->check($browser('', 'unknown')->getStatusCode() === 401, 'No anonymous shell');
 $home = $browser('');
+$f->check($browser('', headers: ['HTTP_X_SOHUB_CHECK' => '1'])->getStatusCode() === 204, 'Explicit view probe');
+$f->check($browser('', headers: ['HTTP_X_SOHUB_VIEW' => $f->id('other')])->getStatusCode() === 403, 'Wrong view');
 $f->check($home->getStatusCode() === 200 && str_contains($home->getContent(), 'lang="en"'), 'English shell');
 $f->check(str_contains($home->headers->get('Content-Security-Policy'), "frame-ancestors 'none'"), 'Frame policy');
 $f->check(str_contains($browser('', headers: ['HTTP_ACCEPT_LANGUAGE' => 'fr-FR'])->getContent(), 'lang="fr"'), 'French shell');
