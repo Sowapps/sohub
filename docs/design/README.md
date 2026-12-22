@@ -18,7 +18,7 @@ The original brief, operator statements and their readings are retained together
 | Shared presentation | Direct operator requirement | The same conversation and form components serve people, agents and clients. Side information can differ. The person-to-person example tests portability without extending the first release. |
 | Activity and detail | Operator examples, proposed interpretation | Separate reachability, activity, shared items and delivery evidence. Preserve authored messages across changes of detail. Never infer a final reply from terminal appearance. No specific filter or default approved. |
 | Interface process | Direct operator requirement | Maintain the original screens, visual system and mockups before changing the product. The mockups may show later work. Branding is a proposal derived from the supplied design. |
-| Mobile | Web first by operator direction, packaging conditional | One responsive web client. Decide on a wrapper only after a required journey fails on a target device and a native bridge demonstrably remedies it. |
+| Mobile | Operator direction, 22 December 2026 | V1 supports browser access, PWA installation and optional Web Push. A [later wrapper](../governance/releases.md) reuses the same UI and keeps both web modes available. Its release is open. |
 | Assets and websites | Explicit need, later delivery | A client must be able to share assets and sites. Delivery method, recipient policy, hosting and any public access remain separate decisions. |
 | Scope control | Operator direction | Keep inherited unconfirmed decisions and all seven optional suggestions outside accepted scope. Earlier examples of alerts, approval workflows or infrastructure names do not establish product behavior. |
 
@@ -32,7 +32,7 @@ Start with the same HTTPS web client on phone and desktop. Test browser and inst
 | Background notification | Installed app on the target iPhone and Android device, then permission denied and subscription lost | Measure receipt and recovery with the app closed. A wake-up proves neither reading nor delivery. Test the specified email fallback separately. |
 | Network loss | Disconnect before submitting, after submitting and during organization change | Keep a local draft before sending, reconcile uncertain sends and clear the previous account view. No automatic replay. |
 | Share a website or asset | Authorized resource in SoHub, with optional [outgoing system sharing](https://developer.mozilla.org/en-US/docs/Web/API/Web_Share_API) where available | Sharing inside the product does not require the OS menu. [Receiving OS shares](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/share_target) is a separate capability of installed clients. Neither direction is assumed across browsers. |
-| A later device-specific operation | First identify the required OS capability and supported devices | Compare one native bridge against an equivalent web journey before proposing packaging. No native dependency selected. |
+| A later device-specific operation | First identify the required OS capability and supported devices | Compare a native bridge against the web journey to select the integration and its permissions. No native dependency selected. |
 
 No physical-device result is claimed. A wrapper cannot resolve a missing guarantee at the remote terminal. The phone speaks to the hub. The host owns the session.
 

@@ -6,6 +6,7 @@ The operator owns outcomes, approval, changes of direction and publication. The 
 
 ## Working references
 
+- [Release scope and deferred work](releases.md) tracks retained needs, future releases and assignment criteria.
 - [Planning and reporting](planning.md) covers the operator view, scope changes and acceptance during each lot.
 - [Lessons](lessons.md) explain which mistakes changed the process.
 - [V1 register](v1.md) gives the common basis for every progress percentage.

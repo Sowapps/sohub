@@ -1,0 +1,40 @@
+# Release scope and deferred work
+
+The project lead maintains this register across plans and sessions. Record each retained need when it is agreed, even if its release is unknown. Link to the detailed criteria instead of duplicating them. Keep the original source and dated interpretation in the private record. Only an approved plan authorizes implementation.
+
+## V1 · agreed scope
+
+The [implementation register](v1.md) tracks the foundation and the first direct conversation between a phone and an existing agent on a connected host. The operator brought this journey forward from the original messaging sequence.
+
+| Mobile decision · 22 December 2026 | Evidence required |
+| --- | --- |
+| One web interface for desktop and phone, installable as a PWA. Native packaging follows V1. | `web.install` covers installation and reopening. Test direct browser access separately. |
+| Optional Web Push on supported devices. | `web.push` covers permission, background notification and reopening the right conversation. Check denial and loss of subscription. A notification never proves delivery or reading. |
+| Associate the phone and identify its contact points independently of installation and notification consent. | `pair.review` and `pair.activate` cover association. Verify that a new client can declare different capabilities without changing the existing conversation format. |
+
+See the [mobile acceptance cases](../design/README.md#mobile-decision). These decisions supersede the earlier conditional recommendation about whether to offer a wrapper.
+
+## Retained work awaiting a release
+
+| Need and origin | Assignment criterion and next review |
+| --- | --- |
+| **Mobile wrapper** · operator direction, 22 December 2026. Reuse the web UI, preserve browser and PWA access, and expose supported native capabilities through contact declarations. | After V1. Review at V1 closure and when preparing each later release. Use physical-device results and the first required OS integration to propose a concrete release. Review alongside the inherited Android milestone at the latest. Select platforms, technology and permissions separately. |
+
+For the wrapper, assess device information, system sharing, notification integration and device actions. The comparison of mobile architectures establishes no blanket permission or requirement to collect phone data. Keep device association explicit when several clients run on one phone.
+
+## Earlier release outline · pending review
+
+The original design's delivery section provides the following planning references. Check each against the operator's decisions before assigning work. The original Android milestone and the wrapper have separate histories.
+
+| Release | Topics to reconcile |
+| --- | --- |
+| V2 | Remaining agent and server capabilities, session lifecycle, terminal, dynamic forms, delivery policies, groups and sharing between organizations. |
+| V3 | Declared commands and actions, attachments, media, shared sites and assets, file inspection for AI clients, rules and reminders. |
+| V4 | External MCP services, modules, home devices, Android integration and biometrics. |
+| V5 | Hosted service for additional customers, organization registration, quotas, billing and terms. |
+
+Keep open ideas such as activity labels and message detail filters separate from commitments. The seven inherited suggestions and unconfirmed decisions remain outside agreed scope unless explicitly accepted.
+
+## Review and carry-forward
+
+Before each plan, check the target release and every unassigned item. At each release boundary, reconcile unfinished criteria and propose a release for each eligible need. If an item remains unassigned, retain its reason, next review and assignment criterion. When assigned, move it into the target release with a link to its acceptance criterion and preserve the decision history. At closure record evidence or the next destination. Only an explicit operator decision can retire a retained need.

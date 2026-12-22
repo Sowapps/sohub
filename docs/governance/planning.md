@@ -4,6 +4,8 @@
 
 ## Before writing
 
+Review the [release register](releases.md), including work without a release. Include eligible needs in the proposed scope or carry forward the reason and next review. Reconcile changes with the implementation register before quoting progress. Keep prior reports on their original baseline.
+
 Identify the user's intended result and the starting revision. Check the existing design, code, tests, known dependencies and previous measurements. Resolve any ambiguity about the requested result with the operator. A known requirement stays in effect until changed.
 
 Design belongs **before the plan or inside an approved lot during execution**. If the approach still needs investigation, state the question, evidence needed, time allowance and consequence of failure. During drafting, summarize the work and its estimate. Keep design choices and implementation details out of the proposal.
