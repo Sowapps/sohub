@@ -28,6 +28,7 @@ $post($init, 401, ['HTTP_AUTHORIZATION' => 'Bearer test-api-phone']);
 $post($init, 403, ['HTTP_ORIGIN' => 'https://other.test']);
 $post($init, 406, ['HTTP_ACCEPT' => 'application/json']);
 $post($init, 415, ['CONTENT_TYPE' => 'text/plain']);
+$post(str_repeat(" ", 131073), 413);
 $f->check($post('{', 400)[0]['error']['code'] === -32700, 'RPC parse error');
 $f->check($post('[]', 400)[0]['error']['code'] === -32600, 'RPC batch refused');
 [$hello, $session] = $post($init);

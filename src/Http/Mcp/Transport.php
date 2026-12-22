@@ -6,6 +6,7 @@ namespace Sowapps\SoHub\Http\Mcp;
 
 use Sowapps\SoHub\Application\Registry;
 use Sowapps\SoHub\Http\IdentityProvider;
+use Sowapps\SoHub\Http\RequestBody;
 use Sowapps\SoHub\Protocol\Fault;
 use Sowapps\SoHub\Protocol\Json;
 use stdClass;
@@ -77,13 +78,11 @@ final readonly class Transport
         if (!in_array('application/json', $accept, true) || !in_array('text/event-stream', $accept, true)) {
             return new Response('', 406);
         }
+        $body = RequestBody::read($request);
         try {
-            $rpc = Json::object($request->getContent());
+            $rpc = Json::object($body);
         } catch (Fault $e) {
-            if ($e->status === 413) {
-                return new Response('', 413);
-            }
-            throw json_validate($request->getContent())
+            throw json_validate($body)
                 ? new RpcError(-32600, 'Invalid request') : new RpcError(-32700, 'Parse error');
         }
         $notify = !property_exists($rpc, 'id');

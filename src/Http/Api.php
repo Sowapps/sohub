@@ -44,9 +44,9 @@ final readonly class Api
                 if ($query !== '' || $request->getContentTypeFormat() !== 'json') {
                     throw Fault::invalid();
                 }
-                $input = Json::object($request->getContent());
+                $input = Json::object(RequestBody::read($request));
             } else {
-                if ($request->getContent() !== '') {
+                if (RequestBody::read($request) !== '') {
                     throw Fault::invalid();
                 }
                 $input = $this->query($query);

@@ -40,3 +40,19 @@ $f->sql("UPDATE membership SET enabled = true WHERE actor_id = ?", [$f->id('serv
 $f->sql("UPDATE organization SET enabled = false WHERE id = ?", [$f->id('home')]);
 $f->api('phone', 'devices.list.v1', 403, code: 'forbidden');
 $f->sql("UPDATE organization SET enabled = true WHERE id = ?", [$f->id('home')]);
+
+foreach ([['1', 400], ['+2', 400], ['999999999999999999999', 413]] as [$length, $status]) {
+    $request = \Symfony\Component\HttpFoundation\Request::create('/api/v1/messages.send.v1', 'POST', server: [
+        'HTTP_AUTHORIZATION' => 'Bearer test-api-phone', 'CONTENT_TYPE' => 'application/json',
+        'CONTENT_LENGTH' => $length,
+    ], content: '{}');
+    $f->check($f->api->handle($request)->getStatusCode() === $status, 'Invalid or excessive content length');
+}
+$oversized = fopen('php://temp', 'w+b');
+fwrite($oversized, str_repeat(' ', 4 * Json::MAX_BYTES));
+$request = \Symfony\Component\HttpFoundation\Request::create('/api/v1/messages.send.v1', 'POST', server: [
+    'HTTP_AUTHORIZATION' => 'Bearer test-api-phone', 'CONTENT_TYPE' => 'application/json',
+], content: $oversized);
+$f->check($f->api->handle($request)->getStatusCode() === 413 && ftell($oversized) === Json::MAX_BYTES + 1,
+    'Bounded stream even without a length header');
+fclose($oversized);

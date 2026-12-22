@@ -9,9 +9,11 @@ use stdClass;
 
 final class Json
 {
+    public const int MAX_BYTES = 131072;
+
     public static function object(string $body): stdClass
     {
-        if (strlen($body) > 131072) {
+        if (strlen($body) > self::MAX_BYTES) {
             throw new Fault('too_large', 413, 'Request body too large.');
         }
 
