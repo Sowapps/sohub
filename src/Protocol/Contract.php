@@ -28,16 +28,31 @@ final class Contract
 
     public static function output(Operation $operation, array $response): void
     {
+        self::response($operation, $response, false);
+    }
+
+    // Clients tolerate optional descriptive fields in a compatible major.
+    // Producers still validate their own complete output against the declaration.
+    public static function received(Operation $operation, array|stdClass $response): void
+    {
+        self::response($operation, $response, true);
+    }
+
+    private static function response(Operation $operation, array|stdClass $response, bool $reader): void
+    {
         try {
-            $wire = json_encode($response, JSON_THROW_ON_ERROR);
-            self::validate($operation->output(), json_decode($wire, flags: JSON_THROW_ON_ERROR));
+            if (is_array($response)) {
+                $wire = json_encode($response, JSON_THROW_ON_ERROR);
+                $response = json_decode($wire, flags: JSON_THROW_ON_ERROR);
+            }
+            self::validate($operation->output(), $response, $reader);
         } catch (Fault | \JsonException $error) {
             throw new \UnexpectedValueException('Invalid operation result.', previous: $error);
         }
     }
 
     // Only the closed set of contract keywords used by the built-in operations.
-    private static function validate(array $schema, mixed $value): void
+    private static function validate(array $schema, mixed $value, bool $reader = false): void
     {
         if (isset($schema['enum'])) {
             if (!in_array($value, $schema['enum'], true)) {
@@ -57,7 +72,7 @@ final class Contract
                 throw Fault::invalid();
             }
             foreach ($value as $element) {
-                self::validate($schema['items'], $element);
+                self::validate($schema['items'], $element, $reader);
             }
             return;
         }
@@ -66,7 +81,7 @@ final class Contract
                 throw Fault::invalid();
             }
             $keys = array_keys((array) $value);
-            if (array_diff($schema['required'], $keys) || array_diff($keys, array_keys($schema['properties']))) {
+            if (array_diff($schema['required'], $keys) || (!$reader && array_diff($keys, array_keys($schema['properties'])))) {
                 throw Fault::invalid();
             }
             if (isset($schema['oneOf'])) {
@@ -76,7 +91,9 @@ final class Contract
                 }
             }
             foreach ($value as $key => $field) {
-                self::validate($schema['properties'][$key], $field);
+                if (isset($schema['properties'][$key])) {
+                    self::validate($schema['properties'][$key], $field, $reader);
+                }
             }
             return;
         }

@@ -15,6 +15,23 @@ if (!mkdir($dir, 0700)) {
 try {
     $dispatchPayload = ['request_id' => $try['request_id'], 'result' => $first];
     $request = SubmissionRequest::fromDispatch($dispatchPayload, $try['request_id']);
+    $extended = $dispatchPayload;
+    $extended['result']['label'] = 'New descriptive label';
+    $extended['result']['content']['language'] = 'en';
+    $extended['result']['content']['label'] = 'Descriptive only';
+    $f->check(SubmissionRequest::fromDispatch($extended, $try['request_id']) == $request,
+        'Optional metadata does not change delivery');
+    foreach ([['version' => 2], ['content' => ['type' => 'unknown']], ['content' => ['version' => 2]],
+        ['operation' => 'commands.run'], ['revision' => '1']] as $patch) {
+        $incompatible = $extended;
+        $incompatible['result'] = array_replace_recursive($incompatible['result'], $patch);
+        try {
+            SubmissionRequest::fromDispatch($incompatible, $try['request_id']);
+            throw new LogicException('Expected incompatible result rejection');
+        } catch (UnexpectedValueException) {
+            $f->check(true, 'Unknown semantics never trigger local submission');
+        }
+    }
     $point = $request->contact;
     $instance = $request->instance;
     $next = function () use (&$dispatchPayload): SubmissionRequest {

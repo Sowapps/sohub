@@ -61,9 +61,9 @@ final readonly class MachineLink
     private function call(Operation $operation, array $parameters): array
     {
         $raw = $this->transport->exchange($operation, $parameters);
-        Json::object($raw);
+        // Check wire shapes before associative decoding can turn an object into a list.
+        Contract::received($operation, Json::object($raw));
         $payload = json_decode($raw, true, 32, JSON_THROW_ON_ERROR);
-        Contract::output($operation, $payload);
         if ($operation->writes() && $payload['request_id'] !== $parameters['request_id']) {
             throw new UnexpectedValueException('Unrelated delivery response.');
         }

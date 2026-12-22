@@ -29,3 +29,28 @@ try {
 } catch (UnexpectedValueException) {
     $f->check(true, 'Invalid output rejected');
 }
+
+$future = ['result' => ['items' => [[
+    'id' => $f->id('mobile'), 'revision' => 1, 'name' => 'Mobile', 'owner_kind' => 'person',
+    'description' => 'Optional future metadata',
+]], 'description' => 'Optional list metadata']];
+Contract::received(Operation::Devices, $future);
+try {
+    Contract::output(Operation::Devices, $future);
+    throw new LogicException('Producer emitted an undeclared field.');
+} catch (UnexpectedValueException) {
+    $f->check(true, 'Separate consumer and producer compatibility checks');
+}
+$future['result']['items'][0]['owner_kind'] = 'unknown';
+try {
+    Contract::received(Operation::Devices, $future);
+    throw new LogicException('Client silently reinterpreted an unknown owner kind.');
+} catch (UnexpectedValueException) {
+    $f->check(true, 'Unknown discriminators are not metadata');
+}
+try {
+    Contract::received(Operation::Poll, json_decode('{"result":{"items":{}}}', flags: JSON_THROW_ON_ERROR));
+    throw new LogicException('A JSON object was interpreted as a list.');
+} catch (UnexpectedValueException) {
+    $f->check(true, 'Object and array remain distinct on the wire');
+}

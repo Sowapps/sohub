@@ -24,7 +24,7 @@ final readonly class SubmissionRequest
     // Called only on an authenticated response to the original dispatch.
     public static function fromDispatch(array $payload, string $requestId): ?self
     {
-        Contract::output(Operation::Dispatch, $payload);
+        Contract::received(Operation::Dispatch, $payload);
         $result = (object) $payload['result'];
         if ($payload['request_id'] !== $requestId || isset($result->state) || !isset($result->content)) {
             return null;
