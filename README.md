@@ -16,6 +16,8 @@ SOHUB_TEST_DSN='pgsql:host=localhost;dbname=sohub_test' php tests/run.php
 
 Append `--http` to run a separate TypeScript client with Node 24 against a short-lived PHP server on loopback. It checks both MCP revisions and retries an API write over MCP. Node is only used by the independent client.
 
+On a host with tmux, run `php tests/tmux.php` to check the read-only local adapter against a private test server. It never uses an existing session. A snapshot alone cannot authorize terminal input.
+
 For the web adapter, mount the authenticated shell at `/app/`. The page uses the same operation registry and keeps drafts in memory for the open page. French and English translations are data in `web/locales/`.
 
 The HTTP adapter requires an identity provider. The provider in tests is for isolated fixtures only. Keep the project root, test files, local configuration and dependency directory outside any document root.
