@@ -36,6 +36,7 @@ $f->check($f->api('host', $poll, 200)['result']['items'] === [], 'Removed grant 
 $f->sql('INSERT INTO allowed_contact VALUES (?, ?, ?)', [$f->id('home'), $f->id('phone'), $f->id('agent.point')]);
 $f->check(!$f->sql('SELECT count(*) FROM delivery_attempt')->fetchColumn(), 'Refusals before any handoff');
 
+require __DIR__.'/queue.php';
 $competing = compete($f, $schema, array_fill(0, 5, $try), 'deliveries.dispatch');
 $statuses = array_column($competing, 0);
 sort($statuses);
@@ -51,6 +52,8 @@ foreach ($competing as [$status, $wire]) {
 $f->check($first['content'] == $write['input']['content'] && $first['channel'] === 'phone'
     && $first['message_id'] === $id && $first['instance'] === $f->id('agent.run'), 'One authorized handoff');
 $f->check($f->api('host', $poll, 200)['result']['items'] === [], 'No redispatch while unresolved');
+$worker->reconcile();
+$f->check($count() === 0, 'No repair after possible handoff');
 $repeat = $f->api('host', $dispatch, 200, $try)['result'];
 $f->check(!isset($repeat['content']) && !isset($repeat['submit_before']) && $repeat['attempt_id'] === $first['attempt_id'],
     'A repeated dispatch is not a second authorization');
@@ -68,6 +71,7 @@ $f->api('agent', $ack, 403, $report, 'forbidden');
 $f->check($f->api('host', $ack, 200, $report)['result']['revision'] === 3, 'Explicit pre-write deferral');
 $f->check($f->api('host', $ack, 200, $report)['result']['revision'] === 3, 'Duplicate evidence ignored');
 $f->check($f->api('host', $poll, 200)['result']['items'][0]['revision'] === 3, 'Recoverable deferred attempt');
+$f->check($count() === 1, 'Only an attested pre-write deferral requeues work');
 $second['expected_revision'] = 3;
 $handoff = $f->api('host', $dispatch, 202, $second)['result'];
 $f->check($handoff['attempt_id'] !== $first['attempt_id'] && $handoff['revision'] === 4, 'Fresh attempt');

@@ -20,6 +20,7 @@ COPY src/ src/
 COPY web/ web/
 COPY database/ database/
 COPY scripts/migrate.php scripts/migrate.php
+COPY scripts/worker.php scripts/worker.php
 RUN chmod -R a+rX /opt/sohub
 
 FROM application AS test

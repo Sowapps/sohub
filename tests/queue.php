@@ -1,0 +1,23 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+use Sowapps\SoHub\Infrastructure\Database;
+use Sowapps\SoHub\Infrastructure\Queue\ScheduledWorker;
+use Symfony\Component\Clock\MockClock;
+
+$clock = new MockClock('2030-01-01 10:00:00 UTC');
+$worker = new ScheduledWorker(new Database($db), $clock);
+$worker->tick();
+$count = static fn () => $f->sql('SELECT count(*) FROM delivery_work')->fetchColumn();
+$f->check($count() === 1, 'One queue entry');
+$f->sql('DELETE FROM delivery_work');
+$f->check($f->api('host', $poll, 200)['result']['items'] === [], 'Lost queue temporarily pauses dispatch');
+$f->api('host', $dispatch, 503, $try, 'unavailable');
+$f->check($f->sql('SELECT count(*) FROM delivery_attempt')->fetchColumn() === 0, 'No phantom attempt');
+$clock->sleep(61);
+$worker->tick();
+$f->check($count() === 1, 'Scheduled repair recovers pending work');
+$worker->reconcile();
+$f->check($count() === 1, 'Idempotent repair');
+$f->check($f->api('host', $poll, 200)['result']['items'][0]['id'] === $delivery, 'Original delivery retained');

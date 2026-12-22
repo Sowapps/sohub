@@ -1,0 +1,34 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+use Sowapps\SoHub\Infrastructure\Database;
+use Sowapps\SoHub\Infrastructure\Queue\ScheduledWorker;
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+require dirname(__DIR__).'/vendor/autoload.php';
+
+$dsn = getenv('SOHUB_DSN');
+if (!$dsn || !str_starts_with($dsn, 'pgsql:') || ($argc !== 1 && $argv !== [$argv[0], '--once'])) {
+    fwrite(STDERR, "Set SOHUB_DSN and run php scripts/worker.php [--once].\n");
+    exit(2);
+}
+try {
+    $db = new Database(new PDO($dsn, getenv('PGUSER') ?: null, getenv('PGPASSWORD') ?: null));
+    $worker = new ScheduledWorker($db);
+    $worker->reconcile();
+    if ($argc === 1) {
+        // Recycle under the process supervisor.
+        $stop = hrtime(true) + 3600_000_000_000;
+        while (hrtime(true) < $stop) {
+            $worker->tick();
+            sleep(1);
+        }
+    }
+} catch (Throwable $e) {
+    fwrite(STDERR, "Delivery worker failed (".$e::class.").\n");
+    exit(1);
+}

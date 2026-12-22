@@ -33,3 +33,7 @@ The launcher creates an isolated project, starts PostgreSQL on an internal netwo
 For a fresh, dedicated PostgreSQL database set `SOHUB_DSN` and run `php scripts/migrate.php`. For an update, stop writers first, take a verified backup and run the same command once. The command checks the installed migration history and applies pending scripts in one transaction. Requests never run migrations.
 
 A failed transaction leaves the previous schema intact. A successful update has no automatic downgrade. Keep the previous application and matching database backup together. Test recovery in isolation before enabling clients or delivery. Production recovery policy is still pending.
+
+## Delivery maintenance
+
+On an initialized test installation, `php scripts/worker.php --once` runs one reconciliation pass. Without `--once` it schedules bounded passes every minute and exits after an hour for supervisor recycling. The Messenger transport stores delivery IDs only. A host must still have a current assignment and obtain a fresh dispatch before any external write.

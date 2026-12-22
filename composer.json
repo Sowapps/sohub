@@ -9,6 +9,8 @@
         "php": "^8.5",
         "ext-pdo_pgsql": "*",
         "symfony/http-foundation": "^8.2",
+        "symfony/messenger": "^8.2",
+        "symfony/scheduler": "^8.2",
         "symfony/uid": "^8.2"
     },
     "autoload": {

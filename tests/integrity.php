@@ -17,6 +17,10 @@ $escaped = ['one' => ['x' => '"}, {["name":4]', 'y' => '\\'], 'two' => ['x' => '
 $f->check(Json::object(json_encode($escaped, JSON_THROW_ON_ERROR))->one->x === $escaped['one']['x'], 'Escaped text');
 $f->api('phone', 'messages.send.v1', 413, str_repeat(' ', 131073), 'too_large');
 
+$f->sql("ALTER TABLE delivery_work ADD CONSTRAINT queue_failure CHECK (false) NOT VALID");
+$f->api('phone', 'messages.send.v1', 503, $f->write('queue-failure'), 'unavailable');
+$f->sql('ALTER TABLE delivery_work DROP CONSTRAINT queue_failure');
+$f->check(!$f->sql('SELECT count(*) FROM message_audit')->fetchColumn(), 'Queue failure rolls back audit and intent');
 $f->sql("ALTER TABLE message_audit ADD CONSTRAINT simulated_failure CHECK (false) NOT VALID");
 $f->api('phone', 'messages.send.v1', 503, $f->write('interrupted'), 'unavailable');
 $f->sql('ALTER TABLE message_audit DROP CONSTRAINT simulated_failure');

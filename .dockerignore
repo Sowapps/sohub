@@ -12,3 +12,4 @@
 !scripts/
 !scripts/migrate.php
 scripts/dev/
+!scripts/worker.php

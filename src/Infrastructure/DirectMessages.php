@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Sowapps\SoHub\Infrastructure;
 
 use PDO;
+use Sowapps\SoHub\Infrastructure\Queue\Deliver;
+use Symfony\Component\Messenger\MessageBusInterface;
 use Sowapps\SoHub\Application\Access;
 use Sowapps\SoHub\Application\Context;
 use Sowapps\SoHub\Application\Mailbox;
@@ -16,7 +18,7 @@ use stdClass;
 // All calls run inside the same transaction as the authorization check.
 final readonly class DirectMessages implements Mailbox
 {
-    public function __construct(private Database $db, private Access $access) {}
+    public function __construct(private Database $db, private Access $access, private MessageBusInterface $bus) {}
 
     public function send(Context $caller, stdClass $write): Outcome
     {
@@ -83,7 +85,7 @@ final readonly class DirectMessages implements Mailbox
                 'channel' => $caller->channel, 'operation' => Operation::Send->operation(), 'major' => Operation::Send->major(),
                 'content' => json_encode($input->content, JSON_THROW_ON_ERROR), 'expires' => $write->expires_at,
             ]);
-        $this->db->insert(
+        $delivery = $this->db->insert(
             'INSERT INTO delivery (id, organization_id, message_id) VALUES (:id, :org, :message)',
             ['org' => $caller->organization, 'message' => $id],
         );
@@ -91,6 +93,7 @@ final readonly class DirectMessages implements Mailbox
             INSERT INTO message_audit (organization_id, message_id, context_id, session_id, delegation_id)
             VALUES (?, ?, ?, ?, ?)
             SQL, [$caller->organization, $id, $caller->id, $caller->session, $caller->delegation]);
+        $this->bus->dispatch(new Deliver($delivery));
         if ($parent && $parent['state'] === 'transmitted') {
             $this->db->run(<<<'SQL'
                 UPDATE delivery SET state = 'received', revision = revision + 1, changed_at = clock_timestamp()

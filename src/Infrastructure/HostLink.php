@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Sowapps\SoHub\Infrastructure;
 
 use PDO;
+use Sowapps\SoHub\Infrastructure\Queue\Deliver;
+use Symfony\Component\Messenger\MessageBusInterface;
 use Sowapps\SoHub\Application\Access;
 use Sowapps\SoHub\Application\Context;
 use Sowapps\SoHub\Application\Link;
@@ -27,7 +29,7 @@ final readonly class HostLink implements Link
             AND NOT EXISTS (SELECT 1 FROM device WHERE id = p.device_id AND revoked_at IS NOT NULL)
         SQL;
 
-    public function __construct(private Database $db, private Access $access) {}
+    public function __construct(private Database $db, private Access $access, private MessageBusInterface $bus) {}
 
     public function poll(Context $host, stdClass $filter): array
     {
@@ -39,6 +41,7 @@ final readonly class HostLink implements Link
             SQL;
         $sql .= ' '.self::ASSIGNMENT.' '.<<<'SQL'
             AND d.state = 'recorded' AND m.expires_at > clock_timestamp()
+            AND EXISTS (SELECT 1 FROM delivery_work q WHERE q.delivery_id = d.id)
             AND NOT EXISTS (
                 SELECT 1 FROM delivery_attempt a WHERE a.delivery_id = d.id AND a.outcome IS DISTINCT FROM 'deferred'
             )
@@ -86,6 +89,10 @@ final readonly class HostLink implements Link
             WHERE id IN (?, ?) AND expires_at >= ?::timestamptz AND revoked_at IS NULL
             SQL, [$host->id, $row['context_id'], $write->expires_at])->fetchColumn()) {
             throw Fault::denied();
+        }
+        if (!$this->db->run('DELETE FROM delivery_work WHERE delivery_id = ? RETURNING delivery_id',
+            [$row['id']])->fetchColumn()) {
+            throw Fault::unavailable();
         }
         $attempt = $this->db->insert(<<<'SQL'
             INSERT INTO delivery_attempt (id, organization_id, context_id, delivery_id, instance_id, request_id,
@@ -137,6 +144,9 @@ final readonly class HostLink implements Link
         $this->db->run('UPDATE delivery_attempt SET outcome = ? WHERE id = ?', [$input->evidence, $attempt['id']]);
         $row['state'] = $input->evidence === 'deferred' ? 'recorded' : $input->evidence;
         $row['revision'] = $this->advance($row['id'], $row['state']);
+        if ($input->evidence === 'deferred') {
+            $this->bus->dispatch(new Deliver($row['id']));
+        }
         return $this->status($row, $attempt['id'], $write);
     }
 

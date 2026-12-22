@@ -61,6 +61,6 @@ $two['input']['content']['text'] = 'Second';
 $statuses = array_column(compete($f, $schema, [$one, $two]), 0);
 sort($statuses);
 $f->check($statuses === [202, 409], 'Conflicting writers cannot overwrite each other');
-foreach (['message', 'delivery', 'conversation', 'message_audit'] as $table) {
+foreach (['message', 'delivery', 'conversation', 'message_audit', 'delivery_work'] as $table) {
     $f->check($f->sql("SELECT count(*) FROM $table")->fetchColumn() === 2, 'Atomic writes to '.$table);
 }

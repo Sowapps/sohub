@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Sowapps\SoHub\Infrastructure;
 
 use PDO;
+use Sowapps\SoHub\Infrastructure\Queue\PostgresQueue;
+use Symfony\Component\Messenger\MessageBus;
+use Symfony\Component\Messenger\Middleware\SendMessageMiddleware;
 use Sowapps\SoHub\Application\Registry;
 
 final class Services
@@ -13,6 +16,13 @@ final class Services
     {
         $db = new Database($pdo);
         $access = new CurrentAccess($db);
-        return new Registry($access, new DirectoryQuery($db), new DirectMessages($db, $access), new HostLink($db, $access), $db);
+        $bus = new MessageBus([new SendMessageMiddleware(new PostgresQueue($db), allowNoSenders: false)]);
+        return new Registry(
+            $access,
+            new DirectoryQuery($db),
+            new DirectMessages($db, $access, $bus),
+            new HostLink($db, $access, $bus),
+            $db,
+        );
     }
 }
