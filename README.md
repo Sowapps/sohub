@@ -39,3 +39,15 @@ A failed transaction leaves the previous schema intact. A successful update has 
 ## Delivery maintenance
 
 On an initialized test installation, `php scripts/worker.php --once` runs one reconciliation pass. Without `--once` it schedules bounded passes every minute and exits after an hour for supervisor recycling. The Messenger transport stores delivery IDs only. A host must still have a current assignment and obtain a fresh dispatch before any external write.
+
+## Isolated database recovery
+
+Use a trusted maintenance host with the PostgreSQL 18 client and PHP sodium. Keep a random 32-byte binary key in an owner-only file outside the repository and backup storage. Set `SOHUB_BACKUP_KEY_FILE` to its absolute path. Use a dedicated database and a private archive directory.
+
+```sh
+PGDATABASE=sohub php scripts/backup.php create /backups/sohub.db.enc
+php scripts/backup.php verify /backups/sohub.db.enc
+PGHOST=/run/postgresql PGDATABASE=empty_test php scripts/backup.php restore /backups/sohub.db.enc
+```
+
+Verification authenticates the archive. Test restoration separately into an empty database on an isolated local server, with clients and workers stopped. Roles, privileges, external secrets and installation configuration are separate. The command never starts the service. Reopening a restored installation requires a separate recovery decision.
