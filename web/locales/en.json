@@ -131,5 +131,19 @@
     "closeAccount": "Close the account",
     "saveRights": "Save",
     "firstComputer": "Register this computer",
-    "computerName": "First computer name"
+    "computerName": "First computer name",
+    "requestsTools": "asks to use your tools",
+    "viaMcp": "Through MCP, the open standard that links AI assistants to tools.",
+    "signedAs": "Signed in as",
+    "switchUser": "Use another account",
+    "grantHeading": "What may %s use?",
+    "grantHelp": "It will act in your name, with no more rights than you have.",
+    "grantUndo": "You can remove this access from your account whenever you like.",
+    "listDevices": "List devices",
+    "listContacts": "List contacts",
+    "allow": "Allow",
+    "refuse": "Refuse",
+    "neverUsed": "Never used",
+    "removeGrant": "Remove access",
+    "chooseOrganization": "Choose an organization"
 }

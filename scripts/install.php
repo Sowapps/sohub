@@ -27,12 +27,16 @@ try {
         throw new RuntimeException('Apply migrations before setup.');
     }
     $db = new Database($pdo);
-    if ($argc === 4 && $argv[1] === '--app') {
+    if ($argc === 4 && in_array($argv[1], ['--app','--assistant'], true)) {
+        $kind = $argv[1] === '--app' ? 'app' : 'assistant';
+        if ($kind === 'assistant' && !in_array($argv[2], ['Claude','ChatGPT','Codex'], true)) {
+            throw new InvalidArgumentException();
+        }
         if (!preg_match('~^https://[a-z0-9.-]+/[a-zA-Z0-9/._-]+$~D', $argv[3]) || !trim($argv[2])) {
             throw new InvalidArgumentException();
         }
-        echo $db->insert("INSERT INTO relying_party (id, name, redirect_uri, kind) VALUES (:id,:name,:uri,'app')",
-            ['name' => $argv[2], 'uri' => $argv[3]])."\n";
+        echo $db->insert("INSERT INTO relying_party (id, name, redirect_uri, kind) VALUES (:id,:name,:uri,:kind)",
+            ['name' => $argv[2], 'uri' => $argv[3], 'kind' => $kind])."\n";
         exit;
     }
     if ($argc !== 1 || $db->run('SELECT 1 FROM installation')->fetchColumn()) {

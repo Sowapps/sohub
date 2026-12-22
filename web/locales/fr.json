@@ -131,5 +131,19 @@
     "closeAccount": "Fermer le compte",
     "saveRights": "Enregistrer",
     "firstComputer": "Enregistrer cet ordinateur",
-    "computerName": "Nom du premier ordinateur"
+    "computerName": "Nom du premier ordinateur",
+    "requestsTools": "demande à utiliser tes outils",
+    "viaMcp": "Via MCP, le standard ouvert qui connecte les IA aux outils.",
+    "signedAs": "Compte utilisé",
+    "switchUser": "Utiliser un autre compte",
+    "grantHeading": "Quels outils autorises-tu pour %s ?",
+    "grantHelp": "L’IA agira en ton nom, dans la limite de tes droits.",
+    "grantUndo": "Tu peux retirer cet accès à tout moment depuis ton compte.",
+    "listDevices": "Consulter les appareils",
+    "listContacts": "Consulter les contacts",
+    "allow": "Autoriser",
+    "refuse": "Refuser",
+    "neverUsed": "Jamais utilisé",
+    "removeGrant": "Retirer l’accès",
+    "chooseOrganization": "Choisis une organisation"
 }

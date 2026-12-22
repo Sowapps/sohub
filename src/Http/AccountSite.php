@@ -8,6 +8,7 @@ use PDO;
 use Sowapps\SoHub\Identity\Accounts;
 use Sowapps\SoHub\Identity\Browser;
 use Sowapps\SoHub\Identity\Issuer;
+use Sowapps\SoHub\Identity\Delegations;
 use Sowapps\SoHub\Infrastructure\Database;
 use Sowapps\SoHub\Protocol\Fault;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -40,6 +41,13 @@ final readonly class AccountSite
         $response->headers->add(['Cache-Control' => 'no-store', 'Referrer-Policy' => 'same-origin',
             'X-Content-Type-Options' => 'nosniff', 'Content-Security-Policy' => "default-src 'none'; script-src 'self';"
                 ." style-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"]);
+        if ($request->getPathInfo() === '/authorize' && $response->isSuccessful()) {
+            $uri = $request->query->get('redirect_uri', '');
+            if (preg_match('~^https://[a-z0-9.-]+/~D', $uri)) {
+                $policy = $response->headers->get('Content-Security-Policy');
+                $response->headers->set('Content-Security-Policy', $policy.' https://'.parse_url($uri, PHP_URL_HOST));
+            }
+        }
         if ($response->isRedirect() && str_starts_with($response->headers->get('Location', ''), 'https://')) {
             // The target was validated against an exact registered callback.
             $response->headers->set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
@@ -55,6 +63,7 @@ final readonly class AccountSite
         $data = $request->request;
         if ($request->getRealMethod() === 'GET') {
             switch ($path) {
+                case '/.well-known/oauth-authorization-server':
                 case '/.well-known/openid-configuration':
                     return new JsonResponse($this->issuer->discovery());
                 case '/keys':
@@ -113,14 +122,25 @@ final readonly class AccountSite
             $organizations = $this->db->run('SELECT o.id, coalesce(n.name, o.id::text) AS name FROM organization o
                 JOIN membership m ON m.organization_id = o.id LEFT JOIN organization_name n ON n.organization_id = o.id
                 WHERE m.actor_id = ? AND m.enabled AND o.enabled ORDER BY name', [$actor])->fetchAll(PDO::FETCH_ASSOC);
+            $delegations = new Delegations($this->db);
+            if ($action === 'withdraw') {
+                $delegations->withdraw($login, $data->get('grant', ''));
+                return new RedirectResponse('/home', 303);
+            }
+            $grants = $delegations->listing($actor);
             if ($action === 'logout') {
                 $this->accounts->logout($login, $data->get('session'));
                 return new RedirectResponse('/home', 303);
             }
             if ($path === '/authorize') {
-                $page = 'setup';
-                if ($action === 'open') {
-                    $code = $this->issuer->authorize($login, $query, $data->get('organization', ''));
+                $assistant = $app['kind'] === 'assistant';
+                $page = $assistant ? 'allow' : 'setup';
+                if ($assistant && $action === 'refuse') {
+                    return new RedirectResponse($app['redirect_uri'].'?'.http_build_query(['error' => 'access_denied',
+                        'state' => $query['state'], 'iss' => $this->issuer->origin]), 303);
+                }
+                if ($action === ($assistant ? 'allow' : 'open')) {
+                    $code = $this->issuer->authorize($login, $query, $data->get('organization', ''), $data->all('tools'));
                     $url = $app['redirect_uri'].(str_contains($app['redirect_uri'], '?') ? '&' : '?');
                     return new RedirectResponse($url.http_build_query(['code' => $code, 'state' => $query['state'],
                         'iss' => $this->issuer->origin]), 303);

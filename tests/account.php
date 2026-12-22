@@ -58,6 +58,7 @@ try {
     require __DIR__.'/account/oidc.php';
     require __DIR__.'/account/browser.php';
     require __DIR__.'/account/site.php';
+    require __DIR__.'/account/consent.php';
     if (in_array('--browser', $argv, true)) {
         $accountBrowser = true;
         require __DIR__.'/http/run.php';

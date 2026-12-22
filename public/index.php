@@ -33,7 +33,7 @@ function handleRequest(Request $request): Response
     $db = new Database($pdo);
     $path = $request->getPathInfo();
     if ($origin === $account || $origin === $hub && !str_starts_with($path, '/api/')) {
-        $issuer = new Issuer($db, $account, file_get_contents(getenv('SOHUB_SIGNING_KEY_FILE')));
+        $issuer = new Issuer($db, $account, file_get_contents(getenv('SOHUB_SIGNING_KEY_FILE')), $mcp.'/mcp');
         if ($origin === $account) {
             return (new AccountSite($db, $issuer))->handle($request);
         }
@@ -49,9 +49,20 @@ function handleRequest(Request $request): Response
         }
     });
     if ($origin === $mcp) {
-        return $path === '/mcp'
-            ? (new Transport($registry, new BearerIdentity($db), new McpSessions($db), []))->handle($request)
-            : new Response('', 404);
+        $metadata = '/.well-known/oauth-protected-resource/mcp';
+        if ($path === $metadata) {
+            return new \Symfony\Component\HttpFoundation\JsonResponse(['resource' => $mcp.'/mcp',
+                'authorization_servers' => [$account], 'scopes_supported' => ['mcp']]);
+        }
+        if ($path !== '/mcp') {
+            return new Response('', 404);
+        }
+        $door = new Transport($registry, new BearerIdentity($db, $mcp.'/mcp'), new McpSessions($db), []);
+        $result = $door->handle($request);
+        if ($result->getStatusCode() === 401) {
+            $result->headers->set('WWW-Authenticate', 'Bearer resource_metadata="'.$mcp.$metadata.'"');
+        }
+        return $result;
     }
     if (str_starts_with($path, '/api/')) {
         return (new Api($registry, new BearerIdentity($db)))->handle($request);

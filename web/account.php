@@ -6,6 +6,7 @@ $e = static fn ($value) => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SU
 $t = static fn ($key) => $e($copy[$key]);
 $organization = static function () use (&$organizations, $e, $t) { ?>
     <label class="field"><?= $t('organization') ?><select name="organization" required>
+    <?php if (count($organizations) > 1): ?><option value=""><?= $t('chooseOrganization') ?></option><?php endif ?>
     <?php foreach ($organizations as $item): ?>
         <option value="<?= $e($item['id']) ?>"><?= $e($item['name']) ?></option>
     <?php endforeach ?>
@@ -26,7 +27,12 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
 <section class="sheet <?= in_array($page, ['people','home'], true) ? 'wide' : '' ?>" id="page-<?= $e($page) ?>">
     <div class="side">
         <div class="brand">Sowapps <span><?= $t($page === 'people' ? 'accountsTitle' : 'accountTitle') ?></span></div>
-        <?php if ($page === 'people'): ?>
+        <?php if ($page === 'allow'): ?>
+        <div><p class="asked"><strong><?= $e($app['name']) ?></strong> <?= $t('requestsTools') ?></p>
+        <p class="soft"><?= $t('viaMcp') ?></p></div>
+        <p class="soft"><?= $t('signedAs') ?> <strong><?= $e($person['name']) ?></strong>.<br>
+        <a href="/sign-in"><?= $t('switchUser') ?></a></p>
+        <?php elseif ($page === 'people'): ?>
         <div class="people">
             <?php foreach ($people as $item): ?>
             <form method="get"><button name="person" value="<?= $e($item['actor_id']) ?>"
@@ -57,6 +63,19 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
             <label class="field"><?= $t('password') ?><input type="password" name="password" autocomplete="current-password" required></label>
             <button name="action" value="login"><?= $t('signIn') ?></button>
         </form>
+        <?php elseif ($page === 'allow'): ?>
+        <form method="post">
+            <div><h1><?= $e(str_replace('%s', $app['name'], $copy['grantHeading'])) ?></h1>
+            <p class="soft"><?= $t('grantHelp') ?></p></div>
+            <?php $organization() ?>
+            <div class="checks">
+                <label><input type="checkbox" name="tools[]" value="devices"><?= $t('listDevices') ?></label>
+                <label><input type="checkbox" name="tools[]" value="contacts"><?= $t('listContacts') ?></label>
+            </div>
+            <p class="soft"><?= $t('grantUndo') ?></p>
+            <div class="answers"><button class="quiet" formnovalidate name="action" value="refuse"><?= $t('refuse') ?></button>
+            <button name="action" value="allow"><?= $t('allow') ?></button></div>
+        </form>
         <?php elseif ($page === 'setup'): ?>
         <form method="post">
             <h1><?= $t('open') ?> <?= $e($app['name']) ?></h1>
@@ -81,7 +100,19 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
             </a></li>
         <?php endforeach ?>
         </ul></div>
-        <div class="group"><h2><?= $t('yourAssistants') ?></h2><p class="soft"><?= $t('noAssistants') ?></p></div>
+        <div class="group"><h2><?= $t('yourAssistants') ?></h2>
+            <?php if (!$grants): ?><p class="soft"><?= $t('noAssistants') ?></p><?php endif ?>
+            <ul class="rows">
+            <?php foreach ($grants as $grant): ?>
+                <li><span><?= $e($grant['name']) ?><small><?= $e($grant['organization']) ?> ·
+                    <?= $e(strtr($grant['tools'], ['devices.list' => $copy['listDevices'], 'contacts.list' => $copy['listContacts']])) ?>
+                    · <?= $e($grant['last_used_at'] ?? $copy['neverUsed']) ?></small></span>
+                <form method="post"><input type="hidden" name="grant" value="<?= $e($grant['id']) ?>">
+                    <button class="quiet small" name="action" value="withdraw"><?= $t('removeGrant') ?></button>
+                </form></li>
+            <?php endforeach ?>
+            </ul>
+        </div>
         <div class="group"><h2><?= $t('logins') ?></h2><ul class="rows">
         <?php foreach ($sessions as $item): ?>
             <li><span><?= $e($item['created_at']) ?></span><form method="post">

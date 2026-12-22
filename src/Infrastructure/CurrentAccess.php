@@ -80,6 +80,20 @@ final readonly class CurrentAccess implements Access
             [$contextId],
         )->fetchColumn();
         $kind = $this->db->run('SELECT kind FROM managed_credential WHERE context_id = ?', [$contextId])->fetchColumn();
+        if ($row['channel'] === 'assistant') {
+            $owner = $this->db->run('SELECT owner_id FROM assistant_consent a JOIN relying_party r ON r.id = ?
+                WHERE a.context_id = ? AND a.id = ? AND r.enabled FOR SHARE', [$row['client_id'], $contextId, $row['delegation_id']])
+                ->fetchColumn();
+            if (!$owner || $owner === $contextId) {
+                throw Fault::denied();
+            }
+            $person = $this->current($owner);
+            if ($person->actor !== $row['represented_id'] || $person->organization !== $row['organization_id']) {
+                throw Fault::denied();
+            }
+            $rights = array_filter($rights, static fn ($op) => in_array($op, [Operation::Devices, Operation::Contacts], true)
+                && in_array($op, $person->operations, true));
+        }
         if ($kind === 'personal') {
             $fixed = (new PersonalTokens($this->db))->permission($contextId);
             $rights = in_array($fixed, $rights, true) ? [$fixed] : [];
