@@ -74,5 +74,17 @@
     "closed": "Closed",
     "lock": "Lock",
     "unlock": "Unlock",
-    "lockEffect": "This change applies to the entire installation."
+    "lockEffect": "This change applies to the entire installation.",
+    "tokens": "Personal tokens",
+    "createToken": "Create token",
+    "targetChoice": "Select up to 100 targets. Future targets are excluded.",
+    "audience": "Interface",
+    "operation": "Permission",
+    "devices.list.v1": "List devices",
+    "contacts.list.v1": "List contacts",
+    "unused": "Never used",
+    "used": "Last use",
+    "expires": "Expires",
+    "withdraw": "Withdraw",
+    "withdrawEffect": "This program will lose access immediately."
 }

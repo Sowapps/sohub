@@ -31,6 +31,11 @@ final readonly class CurrentAccess implements Access
         if ($wait) {
             throw new Fault('rate_limited', 429, 'Request limit reached.', (int) $wait);
         }
+        $this->db->run(<<<'SQL'
+            UPDATE managed_credential k SET last_used_at = clock_timestamp()
+            FROM access_context c WHERE c.id = ? AND k.context_id = c.id AND k.kind = 'personal'
+                AND c.revoked_at IS NULL AND c.expires_at > clock_timestamp()
+            SQL, [$contextId]);
     }
 
     public function current(string $contextId): Context
@@ -75,6 +80,10 @@ final readonly class CurrentAccess implements Access
             [$contextId],
         )->fetchColumn();
         $kind = $this->db->run('SELECT kind FROM managed_credential WHERE context_id = ?', [$contextId])->fetchColumn();
+        if ($kind === 'personal') {
+            $fixed = (new PersonalTokens($this->db))->permission($contextId);
+            $rights = in_array($fixed, $rights, true) ? [$fixed] : [];
+        }
         $host = $host || $kind === 'host';
         $human = !$kind && !$host && $people && $row['represented_id'] === null && $row['delegation_id'] === null
             && in_array($row['channel'], ['web', 'phone'], true);

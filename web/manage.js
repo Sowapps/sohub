@@ -213,12 +213,82 @@ async function locks() {
     }
 }
 
+function token(item) {
+    const date = value => new Date(value).toLocaleString(document.documentElement.lang);
+    const used = item.last_used_at ? t.used + ' ' + date(item.last_used_at) : t.unused;
+    const details = [item.audience.toUpperCase(), t[item.operation], t.expires + ' ' + date(item.valid_until),
+        used, ...item.targets].join(' · ');
+    const control = button(t.withdraw, () => action(t.withdraw, item.name + ' · ' + item.id + '. ' + t.withdrawEffect,
+        'tokens.withdraw', () => ({token_id: item.id})));
+    return row(item.name, details, can('tokens.withdraw') ? [control] : []);
+}
+
+function choice(items) {
+    const select = node('select');
+    for (const [value, label] of items) select.add(new Option(label, value));
+    return select;
+}
+
+function tokens() {
+    const section = list(t.tokens, 'tokens.list', token);
+    const options = ['devices.list', 'contacts.list'].filter(can).map(key => [key + '.v1', t[key + '.v1']]);
+    if (!can('tokens.issue') || !options.length) return;
+    section.querySelector('h2').after(button(t.createToken, () => {
+        const entry = credentials();
+        const audience = choice([['api', 'API'], ['mcp', 'MCP']]);
+        const operation = choice(options);
+        const targets = node('div');
+        const selected = new Set();
+        let version = 0;
+        function validate() {
+            form.querySelector('button[type=submit]').disabled = selected.size < 1 || selected.size > 100;
+        }
+        async function page(cursor) {
+            const current = ++version;
+            if (!cursor) {
+                selected.clear();
+                targets.replaceChildren();
+                validate();
+            }
+            try {
+                const result = await request(operation.value.slice(0, -3), null, cursor);
+                if (version !== current || !form.contains(targets)) return;
+                for (const item of result.items) {
+                    const box = node('input');
+                    box.type = 'checkbox';
+                    box.addEventListener('change', () => {
+                        if (box.checked) selected.add(item.id);
+                        else selected.delete(item.id);
+                        validate();
+                    });
+                    const label = node('label');
+                    label.append(box, node('span', item.name + ' · ' + item.id));
+                    targets.append(label);
+                }
+                if (!result.items.length) targets.append(node('p', t.blank));
+                if (result.next_cursor) {
+                    const more = button(t.more, () => { more.remove(); page(result.next_cursor); });
+                    targets.append(more);
+                }
+            } catch {
+                targets.append(node('p', t.unavailable));
+            }
+        }
+        operation.addEventListener('change', () => page());
+        action(t.createToken, t.targetChoice, 'tokens.issue',
+            () => ({...entry.data(), operation: operation.value, audience: audience.value, targets: [...selected]}),
+            undefined, [...entry.fields, field(t.audience, audience), field(t.operation, operation), targets]);
+        page();
+    }));
+}
+
 function load() {
     ++generation;
     sections.replaceChildren();
     if (can('devices.list')) list(t.devices, 'devices.list', device);
     if (can('members.list')) list(t.members, 'members.list', member);
     if (can('installation.locks')) locks();
+    if (can('tokens.list')) tokens();
 }
 
 dialog.addEventListener('close', () => {

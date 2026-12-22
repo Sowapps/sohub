@@ -15,8 +15,9 @@ foreach (['SOHUB_TEST_DSN', 'PGUSER', 'PGPASSWORD', 'PHPRC', 'PHP_INI_SCAN_DIR',
         $env[$name] = getenv($name);
     }
 }
+$errors = tmpfile();
 $server = proc_open([PHP_BINARY, '-d', 'display_errors=0', '-S', $address, __DIR__.'/router.php'],
-    [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['pipe', 'w']],
+    [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => $errors],
     $pipes, __DIR__, $env);
 try {
     for ($i = 0; $i < 100; ++$i) {
@@ -47,9 +48,10 @@ try {
         proc_terminate($client);
         proc_close($client);
     }
-    $log = stream_get_contents($pipes[2]);
-    fclose($pipes[2]);
     proc_close($server);
+    rewind($errors);
+    $log = stream_get_contents($errors);
+    fclose($errors);
     if (str_contains($log, 'PHP Fatal') || str_contains($log, 'PHP Warning')) {
         throw new RuntimeException($log);
     }

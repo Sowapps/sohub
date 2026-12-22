@@ -74,5 +74,17 @@
     "closed": "Fermé",
     "lock": "Verrouiller",
     "unlock": "Déverrouiller",
-    "lockEffect": "Cette modification concerne toute l’installation."
+    "lockEffect": "Cette modification concerne toute l’installation.",
+    "tokens": "Jetons personnels",
+    "createToken": "Créer un jeton",
+    "targetChoice": "Sélectionne jusqu’à 100 cibles. Les futures cibles seront exclues.",
+    "audience": "Interface",
+    "operation": "Autorisation",
+    "devices.list.v1": "Lister les appareils",
+    "contacts.list.v1": "Lister les contacts",
+    "unused": "Jamais utilisé",
+    "used": "Dernière utilisation",
+    "expires": "Expiration",
+    "withdraw": "Révoquer",
+    "withdrawEffect": "Ce programme perdra immédiatement ses accès."
 }

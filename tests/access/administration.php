@@ -14,7 +14,6 @@ foreach ([$members, $role, $membership, $locks, $configure] as $op) {
     $grant('phone', $op);
     $grant('other', $op);
 }
-$f->sql("UPDATE access_context SET channel = 'web' WHERE id = ?", [$f->id('other')]);
 $call($members, [], 403, 'other');
 $call($members, [], 404, bearer: $key);
 $people = fn () => array_column($call($members, [])['items'], null, 'id');

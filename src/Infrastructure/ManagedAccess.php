@@ -24,6 +24,9 @@ final readonly class ManagedAccess implements Management
     // Runs inside Registry's transaction, after a fresh authorization check.
     public function change(Context $caller, Operation $operation, stdClass $input): Outcome
     {
+        if ($operation === Operation::Tokens) {
+            return new Outcome((new PersonalTokens($this->db))->listing($caller, $input));
+        }
         if (!$operation->writes()) {
             return new Outcome((new Administration($this->db))->read($caller, $operation, $input));
         }
@@ -44,6 +47,8 @@ final readonly class ManagedAccess implements Management
             return new Outcome(json_decode($old['result'], true, flags: JSON_THROW_ON_ERROR), $request);
         }
         $result = match ($operation) {
+            Operation::IssueToken => (new PersonalTokens($this->db))->issue($caller, $input->input),
+            Operation::WithdrawToken => (new PersonalTokens($this->db))->withdraw($caller, $input->input->token_id),
             Operation::Membership, Operation::Role, Operation::SetLocks =>
                 (new Administration($this->db))->update($caller, $operation, $input),
             Operation::RemoveDevice => $this->removeDevice($caller, $input),

@@ -41,6 +41,15 @@ final readonly class DirectoryQuery implements Directory
         }
         $sql .= ' AND g.context_id = :context AND r.organization_id = :organization'
             .' AND strpos(lower(r.name), lower(:query)) > 0';
+        if ($caller->channel === 'personal') {
+            $table = $operation === Operation::Devices ? 'allowed_device' : 'allowed_contact';
+            $column = $operation === Operation::Devices ? 'device_id' : 'contact_id';
+            $sql .= " AND EXISTS (SELECT 1 FROM personal_scope s
+                JOIN managed_credential k ON k.context_id = s.context_id
+                JOIN $table original ON original.context_id = k.issuer_id
+                WHERE s.context_id = g.context_id AND r.id = ANY(s.targets) AND original.$column = r.id
+                FOR SHARE OF original)";
+        }
         if ($last = $cursor->after()) {
             $params['last'] = $last['last_id'];
             $sql .= ' AND r.id > :last';
