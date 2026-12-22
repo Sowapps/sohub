@@ -6,6 +6,8 @@ namespace Sowapps\SoHub\Application;
 
 interface Access
 {
+    public function admit(string $contextId): void;
+
     public function current(string $contextId): Context;
 
     public function target(Context $caller, string $contactId): array;

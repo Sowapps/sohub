@@ -64,3 +64,14 @@ $f->check($statuses === [202, 409], 'Conflicting writers cannot overwrite each o
 foreach (['message', 'delivery', 'conversation', 'message_audit', 'delivery_work'] as $table) {
     $f->check($f->sql("SELECT count(*) FROM $table")->fetchColumn() === 2, 'Atomic writes to '.$table);
 }
+
+$f->sql("UPDATE access_context SET budget_id = ? WHERE id = ?", [$f->id('budget'), $f->id('phone')]);
+$f->sql("UPDATE request_budget SET resets_at = now() - interval '1 second'");
+$requests = [];
+for ($i = 0; $i < 6; ++$i) {
+    $requests[] = $f->write('limit-'.$i);
+}
+$statuses = array_column(compete($f, $schema, $requests), 0);
+sort($statuses);
+$f->check($statuses === [202, 202, 429, 429, 429, 429], 'No burst beyond the configured budget');
+$f->sql('UPDATE access_context SET budget_id = NULL WHERE id = ?', [$f->id('phone')]);

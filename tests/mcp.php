@@ -81,3 +81,11 @@ $f->check($post($badArgs, 200, $headers)[0]['result']['isError'], 'Operation inp
 $f->sql("DELETE FROM allowed_operation WHERE context_id = ? AND operation = 'devices.list'", [$f->id('phone')]);
 $f->check($post($call, 400, $headers)[0]['error']['code'] === -32602, 'Cached tool no longer usable');
 $f->sql("INSERT INTO allowed_operation VALUES (?, 'devices.list', 1)", [$f->id('phone')]);
+
+$f->sql("INSERT INTO request_budget (id, capacity, window_seconds) VALUES (?, 1, 30)", [$f->id('mcp-budget')]);
+$f->sql("UPDATE access_context SET budget_id = ? WHERE id = ?", [$f->id('mcp-budget'), $f->id('phone')]);
+$post($listing, 200, $listHeaders);
+$post($call, 429, $headers);
+$f->api('phone', 'devices.list.v1', 429, code: 'rate_limited');
+$f->sql('UPDATE access_context SET budget_id = NULL WHERE id = ?', [$f->id('phone')]);
+$f->sql('DELETE FROM request_budget WHERE id = ?', [$f->id('mcp-budget')]);

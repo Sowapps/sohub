@@ -10,6 +10,7 @@ final class Fault extends \RuntimeException
         public readonly string $reason,
         public readonly int $status,
         string $message,
+        public readonly ?int $retryAfter = null,
     ) {
         parent::__construct($message);
     }
@@ -39,7 +40,7 @@ final class Fault extends \RuntimeException
         return ['error' => [
             'code' => $this->reason,
             'message' => $this->getMessage(),
-            'retryable' => $this->status === 503,
+            'retryable' => in_array($this->status, [429, 503], true),
         ]];
     }
 }

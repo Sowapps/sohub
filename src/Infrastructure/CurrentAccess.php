@@ -14,6 +14,25 @@ final readonly class CurrentAccess implements Access
 {
     public function __construct(private Database $db) {}
 
+    public function admit(string $contextId): void
+    {
+        $wait = $this->db->run(<<<'SQL'
+            UPDATE request_budget b SET
+                used = CASE WHEN b.resets_at <= statement_timestamp() THEN 1
+                            ELSE least(b.used + 1, b.capacity::bigint + 1) END,
+                resets_at = CASE WHEN b.resets_at <= statement_timestamp()
+                            THEN statement_timestamp() + make_interval(secs => b.window_seconds)
+                            ELSE b.resets_at END
+            FROM access_context a
+            WHERE a.id = ? AND a.budget_id = b.id AND a.revoked_at IS NULL AND a.expires_at > statement_timestamp()
+            RETURNING CASE WHEN b.used > b.capacity
+                THEN greatest(1, ceil(extract(epoch FROM b.resets_at - statement_timestamp()))::bigint) ELSE 0 END
+            SQL, [$contextId])->fetchColumn();
+        if ($wait) {
+            throw new Fault('rate_limited', 429, 'Request limit reached.', (int) $wait);
+        }
+    }
+
     public function current(string $contextId): Context
     {
         $row = $this->db->run(<<<'SQL'

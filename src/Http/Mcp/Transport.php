@@ -40,6 +40,9 @@ final readonly class Transport
             $response = new JsonResponse(['jsonrpc' => '2.0', 'id' => $id, 'error' => $error], $e->status);
         } catch (Fault $e) {
             $response = new Response('', $e->status);
+            if ($e->retryAfter !== null) {
+                $response->headers->set('Retry-After', (string) $e->retryAfter);
+            }
         } catch (\PDOException | \UnexpectedValueException) {
             $response = new Response('', 503);
         }
@@ -58,6 +61,7 @@ final readonly class Transport
         if ($context === null) {
             return new Response('', 401, ['WWW-Authenticate' => 'Bearer']);
         }
+        $this->registry->admit($context);
         $visible = array_values(array_filter($this->registry->visible($context), static fn ($op) => !$op->hostOnly()));
         $session = $headers->get('Mcp-Session-Id');
         if ($request->getRealMethod() === 'DELETE' && $headers->get('MCP-Protocol-Version') === Metadata::LEGACY) {

@@ -24,6 +24,7 @@ final readonly class Api
             if ($context === null) {
                 throw new Fault('unauthenticated', 401, 'Authentication required.');
             }
+            $this->registry->admit($context);
             $path = $request->getPathInfo();
             if ($this->audience === 'web') {
                 if ($request->headers->get('X-SoHub-View') !== $context) {
@@ -53,6 +54,9 @@ final readonly class Api
             $outcome = $this->registry->call($context, $op, $input);
             return new JsonResponse($outcome->payload(), $outcome->created ? 202 : 200, $headers);
         } catch (Fault $fault) {
+            if ($fault->retryAfter !== null) {
+                $headers['Retry-After'] = (string) $fault->retryAfter;
+            }
             $payload = $fault->payload();
             if (isset($input->request_id) && is_string($input->request_id)
                 && \Symfony\Component\Uid\Uuid::isValid($input->request_id)) {

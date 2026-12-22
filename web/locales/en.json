@@ -37,5 +37,6 @@
     "older": "Earlier messages",
     "incoming": "From contact",
     "outgoing": "You",
-    "waiting": "Pending delivery"
+    "waiting": "Pending delivery",
+    "throttled": "Request limit reached. Try again shortly."
 }

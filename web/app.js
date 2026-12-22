@@ -231,7 +231,8 @@ async function submit(event) {
     try {
         confirmReceipt(chat, intent, await request('messages.send.v1', intent));
     } catch (error) {
-        if (error.message === 'invalid_input') chat.notice = t.invalid;
+        if (error.message === 'rate_limited') chat.notice = t.throttled;
+        else if (error.message === 'invalid_input') chat.notice = t.invalid;
         else if (['not_found', 'unsupported_capability'].includes(error.message)) chat.notice = t.missing;
         else if (error.message === 'expired') chat.notice = t.expired;
         else {

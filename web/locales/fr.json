@@ -37,5 +37,6 @@
     "older": "Messages précédents",
     "incoming": "Du contact",
     "outgoing": "Vous",
-    "waiting": "En attente de remise"
+    "waiting": "En attente de remise",
+    "throttled": "Limite de requêtes atteinte. Réessaie dans un instant."
 }
