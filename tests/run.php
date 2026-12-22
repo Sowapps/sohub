@@ -29,11 +29,16 @@ try {
     $run(__DIR__.'/concurrent.php');
     $run(__DIR__.'/administration.php');
     $run(__DIR__.'/web.php');
-    $db->exec('TRUNCATE delivery_work, delivery_evidence, delivery_attempt, delivery, message, conversation, message_audit');
+    $resetDeliveries = static fn () => $db->exec(
+        'TRUNCATE delivery_work, delivery_evidence, delivery_attempt, delivery, message, conversation, message_audit'
+    );
+    $resetDeliveries();
+    $run(__DIR__.'/machine.php');
+    $resetDeliveries();
     if (in_array('--http', $argv, true)) {
         $run(__DIR__.'/http/run.php');
     }
-    $db->exec('TRUNCATE delivery_work, delivery_evidence, delivery_attempt, delivery, message, conversation, message_audit');
+    $resetDeliveries();
     $run(__DIR__.'/messages.php');
     $run(__DIR__.'/audit.php');
     echo "Passed $f->checks checks\n";

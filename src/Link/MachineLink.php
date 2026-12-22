@@ -1,0 +1,72 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Link;
+
+use Sowapps\SoHub\Protocol\Contract;
+use Sowapps\SoHub\Protocol\Json;
+use Sowapps\SoHub\Protocol\Operation;
+use Symfony\Component\Uid\Uuid;
+use UnexpectedValueException;
+
+// Runs on the host. The remote party cannot select a terminal or create a binding.
+final readonly class MachineLink
+{
+    /** @param array<string, LocalDelivery> $bindings Indexed by the approved contact ID. */
+    public function __construct(private DeliveryTransport $transport, private array $bindings) {}
+
+    /** One bounded page. The caller schedules further polls and owns the cursor. */
+    public function poll(?string $cursor = null): ?string
+    {
+        $parameters = $cursor === null ? [] : ['cursor' => $cursor];
+        $page = $this->call(Operation::Poll, $parameters)['result'];
+        foreach ($page['items'] as $entry) {
+            $binding = $this->bindings[$entry['contact_point_id']] ?? null;
+            if (!$binding || !$binding->supports($entry['contact_point_id'], $entry['instance'])) {
+                // In particular, tmux observation alone cannot request the body.
+                continue;
+            }
+            $deadline = min(time() + 30, strtotime($entry['expires_at']));
+            if ($deadline <= time()) {
+                continue;
+            }
+            $request = [
+                'request_id' => (string) Uuid::v4(), 'expected_revision' => $entry['revision'],
+                'expires_at' => gmdate('Y-m-d\TH:i:s\Z', $deadline),
+                'input' => ['delivery_id' => $entry['id'], 'instance' => $entry['instance']],
+            ];
+            $payload = $this->call(Operation::Dispatch, $request);
+            $submission = SubmissionRequest::fromDispatch($payload, $request['request_id']);
+            if (!$submission || $submission->delivery !== $entry['id'] || $submission->instance !== $entry['instance']
+                || $submission->contact !== $entry['contact_point_id'] || $submission->deadline > $deadline
+                || $submission->revision !== 1 + $entry['revision']) {
+                throw new UnexpectedValueException('Unexpected dispatch response.');
+            }
+            $outcome = $binding->submit($submission);
+            $evidence = $this->call(Operation::Acknowledge, [
+                'request_id' => (string) Uuid::v4(), 'expected_revision' => $submission->revision,
+                'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 30),
+                'input' => ['delivery_id' => $submission->delivery,
+                    'attempt_id' => $submission->attempt, 'evidence' => $outcome->value],
+            ])['result'];
+            if ($evidence['id'] !== $submission->delivery || $evidence['attempt_id'] !== $submission->attempt
+                || $evidence['revision'] <= $submission->revision) {
+                throw new UnexpectedValueException('Unexpected delivery evidence response.');
+            }
+        }
+        return $page['next_cursor'] ?? null;
+    }
+
+    private function call(Operation $operation, array $parameters): array
+    {
+        $raw = $this->transport->exchange($operation, $parameters);
+        Json::object($raw);
+        $payload = json_decode($raw, true, 32, JSON_THROW_ON_ERROR);
+        Contract::output($operation, $payload);
+        if ($operation->writes() && $payload['request_id'] !== $parameters['request_id']) {
+            throw new UnexpectedValueException('Unrelated delivery response.');
+        }
+        return $payload;
+    }
+}

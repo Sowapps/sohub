@@ -1,0 +1,108 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+use Sowapps\SoHub\Link\DeliveryTransport;
+use Sowapps\SoHub\Link\GuardedPrompt;
+use Sowapps\SoHub\Link\LocalDelivery;
+use Sowapps\SoHub\Link\MachineLink;
+use Sowapps\SoHub\Link\Submission;
+use Sowapps\SoHub\Link\SubmissionRequest;
+use Sowapps\SoHub\Protocol\Operation;
+use Symfony\Component\HttpFoundation\Request;
+
+$transport = new class($f) implements DeliveryTransport {
+    public array $calls = [];
+    public ?Operation $drop = null;
+    public bool $mismatch = false;
+
+    public function __construct(private Fixture $f) {}
+
+    public function exchange(Operation $operation, array $parameters): string
+    {
+        $this->calls[] = $operation;
+        $send = $operation->writes();
+        $request = Request::create($operation->path(), $send ? 'POST' : 'GET', $send ? [] : $parameters, server: [
+            'HTTP_AUTHORIZATION' => 'Bearer test-api-host', 'CONTENT_TYPE' => 'application/json',
+        ], content: $send ? json_encode($parameters, JSON_THROW_ON_ERROR) : null);
+        $result = $this->f->api->handle($request);
+        if (!$result->isSuccessful()) {
+            throw new LogicException('Unexpected host refusal: '.$result->getContent());
+        }
+        if ($operation === $this->drop) {
+            $this->drop = null;
+            throw new RuntimeException('Lost reply');
+        }
+        if ($operation === Operation::Dispatch && $this->mismatch) {
+            $this->mismatch = false;
+            $value = json_decode($result->getContent(), true, flags: JSON_THROW_ON_ERROR);
+            $value['result']['id'] = $this->f->id('foreign-delivery');
+            return json_encode($value, JSON_THROW_ON_ERROR);
+        }
+        return $result->getContent();
+    }
+};
+$prompt = new class implements GuardedPrompt {
+    public bool $busy = true;
+    public array $writes = [];
+
+    public function submitIfIdle(SubmissionRequest $request): Submission
+    {
+        if ($this->busy) {
+            return Submission::Deferred;
+        }
+        $this->writes[] = $request->text;
+        return Submission::Transmitted;
+    }
+};
+$point = $f->id('agent.point');
+$instance = $f->id('agent.run');
+$dir = sys_get_temp_dir().'/sohub-machine-'.bin2hex(random_bytes(12));
+if (!mkdir($dir, 0700)) {
+    throw new RuntimeException('Cannot initialize a private test journal.');
+}
+try {
+    $outgoing = $f->write('machine-test', 'Literal message for the test driver');
+    $sent = $f->api('phone', 'messages.send.v1', 202, $outgoing)['result'];
+    $get = 'messages.get.v1?message_id='.$sent['id'];
+    foreach ([[], [$point => new LocalDelivery($dir, $point, $instance, null)],
+        [$point => new LocalDelivery($dir, $point, $f->id('reused-instance'), $prompt)]] as $bindings) {
+        $transport->calls = [];
+        (new MachineLink($transport, $bindings))->poll();
+        $f->check($transport->calls === [Operation::Poll], 'No content requested without an exact guarded local target');
+    }
+    $link = new MachineLink($transport, [$point => new LocalDelivery($dir, $point, $instance, $prompt)]);
+    $link->poll();
+    $state = $f->api('phone', $get, 200)['result']['deliveries'][0];
+    $f->check(!$prompt->writes && $state['state'] === 'recorded' && $state['revision'] === 3,
+        'A busy client remains pending');
+    $prompt->busy = false;
+    $link->poll();
+    $link->poll();
+    $f->check($prompt->writes === [$outgoing['input']['content']['text']], 'Single local submission');
+    $f->check($f->api('phone', $get, 200)['result']['deliveries'][0]['state'] === 'transmitted',
+        'No implicit read or receipt');
+    foreach ([Operation::Dispatch, Operation::Acknowledge, null] as $i => $drop) {
+        $f->api('phone', 'messages.send.v1', 202, $f->write('disruption-'.$i));
+        $transport->drop = $drop;
+        $transport->mismatch = $drop === null;
+        $before = count($prompt->writes);
+        try {
+            $link->poll();
+            throw new LogicException('Expected disruption');
+        } catch (RuntimeException $error) {
+            $f->check($drop === null ? $error instanceof UnexpectedValueException : $error->getMessage() === 'Lost reply',
+                'Disrupted response');
+        }
+        $transport->calls = [];
+        $link->poll();
+        $f->check($transport->calls === [Operation::Poll]
+            && count($prompt->writes) === $before + (int) ($drop === Operation::Acknowledge),
+            'Neither a lost response nor unrelated content permits another submission');
+    }
+} finally {
+    foreach (glob($dir.'/*') as $path) {
+        unlink($path);
+    }
+    rmdir($dir);
+}

@@ -21,6 +21,12 @@ final readonly class LocalDelivery
         $this->identity = $this->directoryIdentity();
     }
 
+    public function supports(string $contact, string $instance): bool
+    {
+        return $this->prompt !== null && $this->contact === $contact && $this->instance === $instance
+            && $this->identity === $this->directoryIdentity();
+    }
+
     public function submit(SubmissionRequest $request): Submission
     {
         if ($request->contact !== $this->contact || $request->instance !== $this->instance) {
