@@ -1,0 +1,48 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+$listener = stream_socket_server('tcp://127.0.0.1:0');
+$address = stream_socket_get_name($listener, false);
+fclose($listener);
+$key = bin2hex(random_bytes(32));
+$env = [
+    'SOHUB_FIXTURE_KEY' => $key, 'SOHUB_FIXTURE_SCHEMA' => $schema,
+    'SOHUB_FIXTURE_IDS' => json_encode($f->ids, JSON_THROW_ON_ERROR),
+];
+foreach (['SOHUB_TEST_DSN', 'PGUSER', 'PGPASSWORD', 'PHPRC', 'PHP_INI_SCAN_DIR', 'LD_LIBRARY_PATH', 'PATH'] as $name) {
+    if (getenv($name) !== false) {
+        $env[$name] = getenv($name);
+    }
+}
+$server = proc_open([PHP_BINARY, '-d', 'display_errors=0', '-S', $address, __DIR__.'/router.php'],
+    [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['pipe', 'w']],
+    $pipes, __DIR__, $env);
+try {
+    for ($i = 0; $i < 100; ++$i) {
+        if (!proc_get_status($server)['running']) {
+            throw new RuntimeException('Fixture HTTP server could not start.');
+        }
+        $probe = @stream_socket_client('tcp://'.$address, timeout: 0.1);
+        if ($probe) {
+            fclose($probe);
+            break;
+        }
+        usleep(20000);
+    }
+    $client = proc_open(['node', __DIR__.'/client.ts', 'http://'.$address], [1 => STDOUT, 2 => STDERR], $clientPipes,
+        __DIR__, ['PATH' => getenv('PATH'), 'SOHUB_FIXTURE_KEY' => $key]);
+    $f->check(proc_close($client) === 0, 'Independent HTTP checks failed.');
+} finally {
+    proc_terminate($server);
+    if (isset($client) && is_resource($client)) {
+        proc_terminate($client);
+        proc_close($client);
+    }
+    $log = stream_get_contents($pipes[2]);
+    fclose($pipes[2]);
+    proc_close($server);
+    if (str_contains($log, 'PHP Fatal') || str_contains($log, 'PHP Warning')) {
+        throw new RuntimeException($log);
+    }
+}

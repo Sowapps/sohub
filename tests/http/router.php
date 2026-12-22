@@ -1,0 +1,33 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+use Sowapps\SoHub\Http\Mcp\Transport;
+use Sowapps\SoHub\Infrastructure\Database;
+use Sowapps\SoHub\Infrastructure\McpSessions;
+use Symfony\Component\HttpFoundation\Request;
+
+// A short-lived loopback fixture. Never install this as a document root.
+if (PHP_SAPI !== 'cli-server' || ($_SERVER['REMOTE_ADDR'] ?? '') !== '127.0.0.1') {
+    http_response_code(404);
+    exit;
+}
+$secret = getenv('SOHUB_FIXTURE_KEY');
+$schema = getenv('SOHUB_FIXTURE_SCHEMA');
+if (!$secret || !hash_equals($secret, $_SERVER['HTTP_X_FIXTURE_KEY'] ?? '')
+    || !preg_match('/^test_[a-f0-9]{24}$/D', $schema)) {
+    http_response_code(404);
+    exit;
+}
+require dirname(__DIR__, 2).'/vendor/autoload.php';
+require dirname(__DIR__).'/Fixture.php';
+
+$db = new PDO(getenv('SOHUB_TEST_DSN'), getenv('PGUSER') ?: null, getenv('PGPASSWORD') ?: null);
+$db->exec("SET search_path TO $schema");
+$fixture = new Fixture($db);
+$fixture->ids = json_decode(getenv('SOHUB_FIXTURE_IDS'), true, flags: JSON_THROW_ON_ERROR);
+$request = Request::createFromGlobals();
+$door = $request->getPathInfo() === '/mcp'
+    ? new Transport($fixture->registry, $fixture, new McpSessions(new Database($db)), [])
+    : $fixture->api;
+$door->handle($request)->send();

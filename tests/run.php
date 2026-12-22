@@ -20,8 +20,12 @@ try {
     $f = new Fixture($db);
     $f->seed();
     require __DIR__.'/directory.php';
+    require __DIR__.'/mcp.php';
     require __DIR__.'/integrity.php';
     require __DIR__.'/concurrent.php';
+    if (in_array('--http', $argv, true)) {
+        require __DIR__.'/http/run.php';
+    }
     $db->exec('TRUNCATE delivery, message, conversation, message_audit');
     require __DIR__.'/messages.php';
     echo "Passed $f->checks checks\n";

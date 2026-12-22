@@ -1,0 +1,65 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Http\Mcp;
+
+use Sowapps\SoHub\Application\Registry;
+use Sowapps\SoHub\Protocol\Fault;
+use Sowapps\SoHub\Protocol\Operation;
+use stdClass;
+
+final readonly class Tools
+{
+    public function __construct(private Registry $registry) {}
+
+    public function listing(array $visible, stdClass $params): array
+    {
+        if (property_exists($params, 'cursor')) {
+            throw RpcError::params();
+        }
+        return ['tools' => array_map(static fn (Operation $op) => [
+            'name' => $op->tool(),
+            'description' => match ($op) {
+                Operation::Devices => 'List devices visible in the current organization.',
+                Operation::Contacts => 'List permitted contact points and their declared capabilities.',
+                Operation::Send => 'Record a direct text message or linked reply. Acceptance does not imply delivery.',
+                Operation::Message => 'Look up an authorized message by message ID or original request ID.',
+            },
+            'inputSchema' => $op->input(),
+            'outputSchema' => $op->output(),
+        ], $visible)];
+    }
+
+    public function call(string $contextId, array $visible, stdClass $params): array
+    {
+        if (!is_string($params->name ?? null)
+            || (property_exists($params, 'arguments') && !$params->arguments instanceof stdClass)) {
+            throw RpcError::params();
+        }
+        foreach ($visible as $tool) {
+            if ($tool->tool() !== $params->name) {
+                continue;
+            }
+            try {
+                $outcome = $this->registry->call($contextId, $tool, $params->arguments ?? new stdClass());
+                return $this->result($outcome->payload(), false);
+            } catch (Fault $fault) {
+                return $this->result($fault->payload(), true);
+            }
+        }
+        throw new RpcError(-32602, 'Unknown tool');
+    }
+
+    private function result(array $value, bool $error): array
+    {
+        $result = [
+            'content' => [['type' => 'text', 'text' => json_encode($value, JSON_THROW_ON_ERROR)]],
+            'isError' => $error,
+        ];
+        if (!$error) {
+            $result['structuredContent'] = $value;
+        }
+        return $result;
+    }
+}
