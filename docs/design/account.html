@@ -1,0 +1,175 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sowapps account</title>
+<style>
+/* Plain white and neutral greys, never a tinted ground: the orange, the round shapes and the words carry the warmth. */
+:root { --ground: #F2F2F2; --sheet: #FFF; --ink: #222; --soft: #5E5E5E; --line: #E2E2E2; --field: #8E8E8E; --orange: #FF5F00; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--ground); color: var(--ink); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+h1 { margin: 0; font-size: 26px; line-height: 1.25; font-weight: 600; text-wrap: balance; }
+h2 { margin: 0; font-size: 18px; line-height: 1.3; font-weight: 600; }
+p { margin: 0; }
+button, input, select { font-family: inherit; }
+main { flex: 1; padding: 40px 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+/* The card, its orange edge on top. */
+.sheet { width: 100%; max-width: 800px; padding-top: 6px; background: linear-gradient(var(--orange) 6px, var(--sheet) 6px); border-radius: 20px; box-shadow: 0 18px 44px rgba(0, 0, 0, .1); display: grid; overflow: hidden; }
+.side, .body { padding: 28px clamp(20px, 6vw, 40px); display: flex; flex-direction: column; gap: 28px; }
+.side { border-bottom: 1px solid var(--line); }
+.body { padding-block: 32px; justify-content: center; gap: 22px; }
+.brand { font-weight: 700; font-size: 22px; color: var(--orange); }
+.brand span { font-weight: 400; color: var(--soft); }
+.asked { font-size: 24px; line-height: 1.3; text-wrap: balance; }
+.asked strong { color: var(--orange); }
+.soft { font-size: 15px; color: var(--soft); }
+.soft strong { color: var(--ink); font-weight: 600; }
+.asked + .soft { margin-top: 10px; }
+.msg { padding: 12px 14px; border-radius: 12px; background: #FBEAE8; color: #7A1A14; font-size: 15px; }
+.msg.done { background: #E9F3EA; color: #1D5127; }
+form { display: flex; flex-direction: column; gap: 18px; }
+label.field { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 600; }
+label.field input { height: 46px; padding: 0 12px; border: 1px solid var(--field); border-radius: 12px; font-size: 16px; color: var(--ink); background: #FFF; }
+label.field input:focus { outline: 2px solid var(--orange); outline-offset: 1px; }
+main button { min-height: 48px; padding: 0 20px; border: 1px solid var(--orange); border-radius: 12px; background: var(--orange); color: #FFF; font-weight: 700; font-size: 19px; cursor: pointer; }
+main button:hover { background: #E65600; }
+main button.quiet { border-color: var(--field); background: #FFF; color: var(--ink); }
+main button.quiet:hover { background: var(--ground); }
+main button.small { min-height: 40px; padding: 0 16px; font-size: 15px; font-weight: 600; }
+button:focus-visible, a:focus-visible, input[type=checkbox]:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.answers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+a { color: var(--ink); text-underline-offset: 3px; }
+.rows { margin: 0; padding: 0; list-style: none; }
+.rows li { padding: 12px 0; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; font-weight: 600; }
+.rows li:last-child { border-bottom: 1px solid var(--line); }
+.rows small { display: block; font-size: 14px; font-weight: 400; color: var(--soft); }
+.group { display: flex; flex-direction: column; gap: 12px; }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.wide { max-width: 960px; }
+.people { display: flex; flex-direction: column; gap: 6px; }
+main .people button { min-height: 52px; padding: 8px 14px; border-color: transparent; background: none; color: var(--ink); text-align: left; font-size: 16px; font-weight: 600; line-height: 1.3; }
+main .people button:hover { background: var(--ground); }
+main .people button[aria-pressed="true"] { border-color: var(--orange); }
+.people small { display: block; font-size: 14px; font-weight: 400; color: var(--soft); }
+.checks { display: flex; flex-direction: column; }
+.checks label { padding: 12px 0; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 12px; font-weight: 600; cursor: pointer; }
+.checks label:last-child { border-bottom: 1px solid var(--line); }
+.checks input { width: 22px; height: 22px; flex: none; accent-color: var(--orange); }
+@media (min-width: 760px) {
+  .sheet { grid-template-columns: 300px 1fr; min-height: 440px; }
+  .side { justify-content: space-between; border-bottom: 0; border-right: 1px solid var(--line); }
+  #page-home .body, #page-people .body { justify-content: flex-start; }
+  #page-people .side { justify-content: flex-start; }
+}
+.sheet, .body, .side, .answers > *, .field, input { min-width: 0; overflow-wrap: anywhere; }
+.answers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.answers button { white-space: normal; height: auto; min-height: 48px; }
+.field select { font: inherit; background: white; border-radius: 12px; padding: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <section class="sheet" id="page-sign-in" hidden>
+    <div class="side">
+      <div class="brand">Sowapps <span>account</span></div>
+      <div><p class="asked">One account for every <strong>Sowapps</strong> app</p><p class="soft">You sign in once, then open the apps you have access to.</p></div>
+    </div>
+    <div class="body">
+      <div><h1>Hello!</h1><p class="soft">Sign in to continue to <strong>SoHub</strong>.</p></div>
+      <div class="msg" id="refusal" role="alert" hidden>That account and password do not match. Try again.</div>
+      <form id="form">
+        <label class="field">Account<input id="account" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+        <label class="field">Password<input id="password" type="password" autocomplete="off" required></label>
+        <button>Sign in</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="sheet" id="page-allow" hidden>
+    <div class="side">
+      <div class="brand">Sowapps <span>account</span></div>
+      <div><p class="asked"><strong>ChatGPT</strong> asks to use your tools</p><p class="soft">Through MCP, the open standard that links AI assistants to tools.</p></div>
+      <p class="soft">Signed in as <strong>Alex</strong>.<br><a href="#sign-in">Use another account</a></p>
+    </div>
+    <div class="body">
+      <div><h1>What may ChatGPT use?</h1><p class="soft">It will act in your name, with no more rights than you have.</p></div>
+      <label class="field">Organization<select><option>Studio</option><option>Office</option></select></label>
+      <div class="checks">
+        <label><input type="checkbox" checked>List devices</label>
+        <label><input type="checkbox">List contacts</label>
+      </div>
+      <p class="soft">You can remove this access from your account whenever you like.</p>
+      <div class="answers"><button class="quiet" data-go="home">Refuse</button><button id="allow">Allow</button></div>
+    </div>
+  </section>
+
+  <section class="sheet wide" id="page-home" hidden>
+    <div class="side">
+      <div class="brand">Sowapps <span>account</span></div>
+      <div><h1>Alex</h1><p class="soft">alex@example.org</p></div>
+      <div class="group"><button class="quiet small">Change password</button><button class="quiet small" data-go="sign-in">Sign out everywhere</button></div>
+    </div>
+    <div class="body">
+      <div class="msg done" id="removed" role="status" hidden></div>
+      <div class="group">
+        <h2>Your apps</h2>
+        <ul class="rows">
+          <li><span>SoHub<small>hub.example.org</small></span><button class="quiet small">Open</button></li>
+          <li><span>Files<small>files.example.org</small></span><button class="quiet small">Open</button></li>
+        </ul>
+      </div>
+      <div class="group">
+        <h2>AI assistants you allowed</h2>
+        <ul class="rows" id="assistants">
+          <li data-name="Claude"><span>Claude<small>Studio · List devices and contacts. Last used today</small></span><button class="quiet small">Remove access</button></li>
+          <li data-name="ChatGPT"><span>ChatGPT<small>Office · List devices. Last used yesterday</small></span><button class="quiet small">Remove access</button></li>
+          <li data-name="Codex"><span>Codex<small>Studio · List devices. Never used</small></span><button class="quiet small">Remove access</button></li>
+        </ul>
+        <p class="soft" id="none" hidden>No AI assistant can act in your name.</p>
+      </div>
+      <div class="group"><h2>Signed-in sessions</h2><ul class="rows"><li>Studio · Computer<button class="quiet small">Sign out</button></li></ul></div>
+    </div>
+  </section>
+
+  <section class="sheet wide" id="page-people" hidden>
+    <div class="side">
+      <div class="brand">Sowapps <span>accounts</span></div>
+      <div class="people" id="people"><button aria-current="true">Alex<small>alex@example.org</small></button><button>Sam<small>sam@example.org</small></button></div>
+      <button class="quiet small" id="add">Add a person</button>
+    </div>
+    <div class="body" id="person">
+      <div class="head"><div><h1 id="person-name">Alex</h1><p class="soft" id="person-mail">alex@example.org</p></div></div>
+      <div class="msg done" id="saved" role="status" hidden></div>
+      <div class="group"><h2>Apps this person can use</h2><div class="checks" id="rights"><label><input type="checkbox" checked>SoHub</label><label><input type="checkbox">Files</label></div></div>
+      <div class="answers"><button class="quiet" id="close">Close the account</button><button id="save">Save</button></div>
+    </div>
+    <form class="body" id="new" hidden>
+      <div><h1>Add a person</h1><p class="soft">They receive a link, valid once, to choose their password.</p></div>
+      <label class="field">Name<input id="new-name" autocomplete="off" required></label>
+      <label class="field">Email<input id="new-mail" type="email" autocomplete="off" required></label>
+      <div class="answers"><button class="quiet" type="button" id="cancel">Cancel</button><button>Send the link</button></div>
+    </form>
+  </section>
+</main>
+<script>
+function show() {
+  const page = ['allow','home','people'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'sign-in';
+  document.querySelectorAll('.sheet').forEach(section => { section.hidden = section.id !== 'page-' + page; });
+}
+window.addEventListener('hashchange', show);
+document.addEventListener('submit', event => event.preventDefault());
+document.getElementById('add').onclick = () => {
+    document.getElementById('new').hidden = false;
+    document.getElementById('person').hidden = true;
+};
+document.getElementById('cancel').onclick = () => {
+    document.getElementById('new').hidden = true;
+    document.getElementById('person').hidden = false;
+};
+show();
+</script>
+</body>
+</html>
