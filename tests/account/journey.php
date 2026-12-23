@@ -46,6 +46,18 @@ $registered = $run($credential, Operation::Register, $binding);
 $contacts = $run($phone, Operation::Contacts)['items'];
 $f->check(array_column($contacts, 'id') === [$registered['contact_point_id']], 'Host session appears on phone');
 $f->check(!$run($ctx, Operation::Contacts)['items'], 'No other browser grant');
+$renew = $browser->start();
+parse_str(parse_url($renew->getTargetUrl(), PHP_URL_QUERY), $again);
+$flowKey = $renew->headers->getCookies()[0];
+$deviceKey = $paired->headers->getCookies()[2];
+$renewed = $browser->finish(Request::create($redirect, 'GET', [
+    'code' => $issuer->authorize($login, $again, $org), 'state' => $again['state'],
+], [$flowKey->getName() => $flowKey->getValue(), $deviceKey->getName() => $deviceKey->getValue()]));
+$againId = $browser->authenticate(Request::create('/', cookies: [
+    Browser::COOKIE => $renewed->headers->getCookies()[0]->getValue(),
+]), 'web');
+$f->check(array_column($run($againId, Operation::Contacts)['items'], 'id') === [$registered['contact_point_id']]
+    && !$run($ctx, Operation::Contacts)['items'], 'SSO renewal preserves live contacts only on the same device');
 $sent = $run($phone, Operation::Send, ['target' => (object) ['kind' => 'contact_point', 'id' => $contacts[0]['id']],
     'content' => (object) ['type' => 'text', 'version' => 1, 'text' => 'Hello from the phone']]);
 $pending = $run($credential, Operation::Poll)['items'];

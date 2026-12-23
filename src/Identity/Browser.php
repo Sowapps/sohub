@@ -139,14 +139,28 @@ final readonly class Browser implements IdentityProvider
             FROM web_login w JOIN access_context c ON c.id = w.context_id JOIN contact_point p ON p.id = c.source_id
             JOIN device d ON d.id = p.device_id
             WHERE w.device_hash = ? AND c.organization_id = ? AND c.actor_id = ? AND d.owner_id = ?
+            AND p.actor_id = c.actor_id AND c.client_id = ?
             AND p.ended_at IS NULL AND d.revoked_at IS NULL ORDER BY c.expires_at DESC LIMIT 1 FOR SHARE',
-            [$hash, $org, $actor, $actor])->fetch(PDO::FETCH_ASSOC);
+            [$hash, $org, $actor, $actor, $this->client])->fetch(PDO::FETCH_ASSOC);
         if (!$old) {
             return false;
         }
         $this->db->run('UPDATE access_context SET source_id = ?, channel = ? WHERE id = ?',
             [$old['source'], $old['channel'], $context]);
         $this->db->run('INSERT INTO allowed_device VALUES (?,?,?)', [$org,$context,$old['device_id']]);
+        // A new SSO round trip can replace the web view while the original is still active.
+        // Never import grants from a revoked view or another browser of the same person.
+        $this->db->run('INSERT INTO allowed_device
+            SELECT g.organization_id, ?, g.device_id FROM allowed_device g
+            JOIN access_context c ON c.id = g.context_id JOIN device d ON d.id = g.device_id
+            WHERE g.context_id = ? AND c.revoked_at IS NULL AND c.expires_at > clock_timestamp()
+            AND d.revoked_at IS NULL ON CONFLICT DO NOTHING', [$context, $old['id']]);
+        $this->db->run('INSERT INTO allowed_contact
+            SELECT g.organization_id, ?, g.contact_id FROM allowed_contact g
+            JOIN access_context c ON c.id = g.context_id JOIN contact_point p ON p.id = g.contact_id
+            JOIN device d ON d.id = p.device_id
+            WHERE g.context_id = ? AND c.revoked_at IS NULL AND c.expires_at > clock_timestamp()
+            AND d.revoked_at IS NULL AND p.ended_at IS NULL', [$context, $old['id']]);
         $this->db->run('INSERT INTO allowed_operation SELECT ?, operation, major FROM allowed_operation
             WHERE context_id = ?', [$context, $old['id']]);
         return true;
