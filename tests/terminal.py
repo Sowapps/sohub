@@ -259,6 +259,8 @@ trust_level = "trusted"
                 assert server.accepted.wait(5)
                 time.sleep(.4)
                 check('ready','no')
+                if client == 'codex':
+                    check('recover','resumed')
                 check('answer','waiting')
                 check('send','deferred')
                 check('replay','deferred')

@@ -82,10 +82,15 @@ final readonly class TmuxEditor
         }
         // Even if Bash regains the terminal during a paste, the complete line is
         // a no-op with a single quoted argument. No user-controlled quote or key.
-        $text = json_encode($request->text, JSON_HEX_APOS | JSON_UNESCAPED_UNICODE
-            | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-        $line = ": '[SoHub ".$request->message."] ".$text."'";
+        $line = self::bashLine($request->message, $request->text);
         return strlen($line) <= 1024 ? $line : null;
+    }
+
+    public static function bashLine(string $id, string $body): string
+    {
+        $text = json_encode($body, JSON_HEX_APOS | JSON_UNESCAPED_UNICODE
+            | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        return ": '[SoHub ".$id."] ".$text."'";
     }
 
     public function current(): bool

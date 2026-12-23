@@ -18,7 +18,10 @@ final class TmuxPrompt implements GuardedPrompt
 
     public function __construct(private readonly TmuxSession $session, private readonly NativeTranscript $log,
         private readonly ?HttpsDeliveryTransport $images = null,
-        private readonly bool $steering = false) {}
+        private readonly bool $steering = false, ?ClientTurn $recovered = null)
+    {
+        $this->turn = $recovered;
+    }
 
     private function clearImages(int $from = 0): void
     {

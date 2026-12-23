@@ -53,6 +53,16 @@ final class TmuxSession
         return $session;
     }
 
+    // Only the pinned local driver can resume the same instance and deadline.
+    public static function resume(DeliveryTransport $host, TmuxPane $pane, array $pin, string $until): self
+    {
+        if ($pin['deadline'] !== $until || !Uuid::isValid($pin['contact']) || !Uuid::isValid($pin['instance'])
+            || !Uuid::isValid($pin['recipient']) || !$pane->attached() || time() >= strtotime($until)) {
+            throw new UnexpectedValueException('Invalid handover.');
+        }
+        return new self($host, $pane, $pin['instance'], $pin['contact'], strtotime($until), $pin['recipient']);
+    }
+
     public function active(): bool
     {
         return !$this->ended && !$this->closing && time() < $this->until;

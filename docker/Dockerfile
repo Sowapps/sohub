@@ -29,6 +29,7 @@ RUN find /opt/sohub \( -type d ! -perm -005 -o -type f ! -perm -004 \) -exec chm
 
 FROM application AS forge
 COPY --chmod=0644 scripts/offer.php scripts/offer.php
+COPY --chmod=0644 scripts/refresh.php scripts/refresh.php
 COPY docker/forge.conf /etc/apache2/sites-available/000-default.conf
 COPY docker/forge-keys.sh /opt/sohub/forge-keys.sh
 RUN a2enmod rewrite setenvif env dir >/dev/null \

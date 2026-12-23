@@ -19,7 +19,12 @@ try {
     $editor = $pane->editor(AgentClient::from($client), $binary, getenv('SOHUB_CODEX_BASH_CHILD') === '1');
     $log = new NativeTranscript($editor, $file);
     $forge = getenv('SOHUB_FORGE_LOOPBACK') === '1';
-    $host = new HttpsDeliveryTransport(getenv('SOHUB_ORIGIN'), trim((string) fgets(STDIN, 256)), $forge);
+    $pin = null;
+    if ($forge && getenv('SOHUB_DRIVER_HANDOVER') === '1') {
+        $pin = json_decode(fgets(STDIN, 8192), true, 8, JSON_THROW_ON_ERROR);
+        $recovered = $log->recover($pin);
+    }
+    $host = new HttpsDeliveryTransport(getenv('SOHUB_ORIGIN'), $pin['host'] ?? trim((string) fgets(STDIN, 256)), $forge);
     fclose(STDIN);
     $stop = false;
     if (function_exists('pcntl_async_signals')) {
@@ -46,12 +51,20 @@ try {
     $steering = $client === 'codex' && getenv('SOHUB_SESSION_STEERING') === '1';
     $images = getenv('SOHUB_SESSION_IMAGES') === '1';
     $outbound = $sharing && getenv('SOHUB_SESSION_OUTBOUND') === '1';
-    $session = TmuxSession::register($host, $pane, $name, $until, static function ($secret, $recipient) use (&$reply, $forge) {
+    $accept = static function ($secret, $recipient) use (&$reply, $forge) {
         $reply = new SessionReply(getenv('SOHUB_MCP_ORIGIN'), $secret, $forge, $recipient);
-    }, $sharing, $outbound, $images, $steering) ?? throw new RuntimeException();
+    };
+    if ($pin !== null) {
+        $session = TmuxSession::resume($host, $pane, $pin, $until);
+        $accept($pin['session'], $session->recipient);
+        unset($pin);
+    } else {
+        $session = TmuxSession::register($host, $pane, $name, $until, $accept, $sharing, $outbound, $images, $steering)
+            ?? throw new RuntimeException();
+    }
     $feed = $sharing ? $log->feed($host, $session) : null;
     $unavailable = false;
-    $prompt = new TmuxPrompt($session, $log, $images ? $host : null, $steering);
+    $prompt = new TmuxPrompt($session, $log, $images ? $host : null, $steering, $recovered ?? null);
     $driver = new LocalDelivery($ledger, $session->contact, $session->instance, $prompt);
     $publisher = $outbound && $session->recipient
         ? new Sowapps\SoHub\Link\LocalPublisher($ledger, $session, $reply) : null;

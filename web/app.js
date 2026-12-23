@@ -446,10 +446,28 @@ window.setInterval(() => {
 }, 10000);
 window.addEventListener('offline', network);
 // Read-only fallback until the installation supplies real-time change signals.
+async function refreshCapabilities(chat) {
+    if (!rights.includes('contacts.list') || chat.point.capabilities.includes('image.receive.v1')
+        || !chat.point.capabilities.includes('sync.session.v1') || Date.now() < (chat.nextProbe || 0)) return;
+    chat.nextProbe = Date.now() + 15000;
+    try {
+        const page = await request('contacts.list.v1?' + new URLSearchParams({query: chat.point.name, limit:'25'}));
+        const point = page.items.find(item => item.id === chat.point.id);
+        if (!point || active !== chat || blocked || !point.capabilities.includes('image.receive.v1')) return;
+        chat.point = point;
+        controls();
+    } catch {
+        // Keep the existing selection and draft while the catalogue is unavailable.
+    }
+}
+
 function refreshVisible() {
     if (blocked || document.hidden || !navigator.onLine || Date.now() < retryAt) return;
     if (active) {
-        if (!active.sending && !active.checking) syncHistory(false, true);
+        if (!active.sending && !active.checking) {
+            refreshCapabilities(active);
+            syncHistory(false, true);
+        }
     } else if (!loadingDirectory && !directoryExpanded && document.activeElement !== $('#search')) {
         load(false, true);
     }

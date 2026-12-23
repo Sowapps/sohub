@@ -7,7 +7,7 @@ module.exports = async function messages(context, base) {
     page.setDefaultTimeout(4000);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const point = {name:'Studio',id:crypto.randomUUID(),capabilities:['text.receive.v1']};
+    const point = {name:'Studio',id:crypto.randomUUID(),capabilities:['text.receive.v1','sync.session.v1']};
     const link='https://example.org/studio/composer.html';
     const markdown = ['## Plan', '', '| Lot | Durée |', '| --- | --- |', '| **Chat** | 10 min |',
         '', '1. Lire', '2. Tester', '', link, 'Voir aussi [le site](https://example.org/a).',
@@ -69,10 +69,16 @@ module.exports = async function messages(context, base) {
         assert.match(await page.evaluate(()=>window.copied),/Chat\t10 min/);
         const late=page.locator('article').last();
         assert.doesNotMatch(await late.innerText(), /attente|expir/i);
+        assert.equal(await page.locator('#attach').isVisible(), false);
+        await page.locator('#draft').fill('Still writing');
+        point.capabilities.push('image.receive.v1','turn.steer.v1');
+        await page.evaluate(()=>{active.nextProbe=0});
         unlocked = true;
         await page.evaluate(()=>window.dispatchEvent(new Event('online')));
         await late.getByText('After unlock').waitFor();
         assert.equal(await page.getByText('After unlock').count(),1);
+        await page.locator('#attach').waitFor();
+        assert.equal(await page.locator('#draft').inputValue(), 'Still writing');
         assert.deepEqual(errors,[]);
         console.log('Touch and keyboard menus, exact source, safe links and formatted copy passed.');
     } finally { await page.close(); }

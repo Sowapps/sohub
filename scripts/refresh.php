@@ -1,0 +1,94 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+use Sowapps\SoHub\Infrastructure\{CurrentAccess, Database};
+use Sowapps\SoHub\Link\TmuxEditor;
+use Sowapps\SoHub\Protocol\{Fault, Operation};
+
+// Trusted local maintenance only. Never expose this as a web operation.
+// Replacing a driver must preserve the issuer, lifetime, instance and active turn.
+function refreshDriver(Database $db, array $pin, bool $apply): array
+{
+    if (PHP_SAPI !== 'cli' || !getenv('SOHUB_IMAGE_DIR')) {
+        throw Fault::denied();
+    }
+    return $db->transaction(function () use ($db, $pin, $apply) {
+        $row = $db->run(<<<'SQL'
+            SELECT h.id AS host, s.id AS session, o.id AS owner, o.source_id AS recipient,
+                m.content->>'text' AS body, m.id, p.id AS contact, b.instance_id AS instance
+            FROM host_binding b
+            JOIN access_context h ON h.id=b.context_id AND h.channel='host'
+            JOIN managed_credential kh ON kh.context_id=h.id AND kh.kind='host' AND kh.audience='api'
+            JOIN access_context o ON o.id=kh.issuer_id
+            JOIN contact_point hp ON hp.id=h.source_id
+            JOIN allowed_device g ON g.context_id=o.id AND g.device_id=hp.device_id
+            JOIN contact_point p ON p.id=b.target_id AND p.instance_id=b.instance_id AND p.device_id=hp.device_id
+            JOIN session_sharing ss ON ss.contact_id=p.id
+            JOIN managed_credential ks ON ks.issuer_id=h.id AND ks.kind='session' AND ks.audience='mcp'
+            JOIN access_context s ON s.id=ks.context_id AND s.source_id=p.id AND s.channel='session'
+            JOIN message m ON m.target_id=p.id AND m.target_instance_id=b.instance_id AND m.source_id=o.source_id
+            JOIN message_audit a ON a.message_id=m.id AND a.context_id=o.id
+            JOIN delivery d ON d.message_id=m.id AND d.state='transmitted'
+            JOIN delivery_attempt t ON t.delivery_id=d.id AND t.context_id=h.id AND t.instance_id=b.instance_id
+            WHERE o.actor_id=? AND o.organization_id=? AND o.organization_id=b.organization_id
+                AND p.name=? AND p.id=? AND b.instance_id=? AND b.revoked_at IS NULL
+                AND h.expires_at=?::timestamptz AND s.expires_at=h.expires_at
+                AND s.expires_at > clock_timestamp()+interval '60 seconds'
+                AND p.capabilities='["text.receive.v1","text.reply.v1","sync.session.v1"]'::jsonb
+                AND m.id=? AND m.content->>'type'='text' AND NOT jsonb_exists(m.content,'images')
+                AND t.id=? AND t.outcome='transmitted'
+                AND NOT EXISTS (SELECT 1 FROM host_binding x WHERE x.context_id=h.id AND x.target_id<>p.id)
+                AND NOT EXISTS (SELECT 1 FROM delivery_attempt x WHERE x.context_id=h.id
+                    AND (x.outcome IS NULL OR x.outcome='unknown' OR x.created_at>t.created_at))
+                AND NOT EXISTS (SELECT 1 FROM message x WHERE x.in_reply_to=m.id)
+            FOR UPDATE OF b,h,s,kh,ks,p,d,t
+            SQL, [$pin['actor'], $pin['org'], $pin['label'], $pin['contact'], $pin['instance'],
+                $pin['deadline'], $pin['message'], $pin['attempt']])->fetch(PDO::FETCH_ASSOC);
+        if (!$row || !hash_equals(hash('sha256', TmuxEditor::bashLine($row['id'], $row['body'])), $pin['literal'])) {
+            throw Fault::denied();
+        }
+        $access = new CurrentAccess($db);
+        $owner = $access->current($row['owner']);
+        $host = $access->current($row['host']);
+        $session = $access->current($row['session']);
+        $access->target($owner, $row['contact']);
+        $access->target($session, $row['recipient']);
+        if (!in_array(Operation::Enroll, $owner->operations, true) || !in_array(Operation::Send, $owner->operations, true)
+            || !in_array(Operation::Send, $session->operations, true)
+            || !in_array(Operation::Observe, $host->operations, true) || !in_array(Operation::Publish, $host->operations, true)
+            || !in_array(Operation::Dispatch, $host->operations, true)) {
+            throw Fault::denied();
+        }
+        if (!$apply) {
+            return ['ready' => true];
+        }
+        $output = ['recipient' => $row['recipient']];
+        foreach (['host', 'session'] as $name) {
+            $output[$name] = 'sh_'.bin2hex(random_bytes(32));
+            $db->run('UPDATE managed_credential SET fingerprint=? WHERE context_id=?',
+                [hash('sha256', $output[$name]), $row[$name]]);
+        }
+        $db->run(<<<'SQL'
+            UPDATE contact_point SET capabilities=capabilities || '["turn.steer.v1","image.receive.v1","send.device.v1"]'::jsonb
+            WHERE id=?
+            SQL, [$row['contact']]);
+        return $output;
+    });
+}
+
+if (realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
+    require dirname(__DIR__).'/vendor/autoload.php';
+    try {
+        if (PHP_SAPI !== 'cli' || stream_isatty(STDOUT) || stream_isatty(STDIN)
+            || !getenv('SOHUB_ENROLLMENT_DIR') || !in_array($argv[1] ?? '', ['check', 'apply'], true)) {
+            throw Fault::denied();
+        }
+        $pin = json_decode(fgets(STDIN, 2048), true, 8, JSON_THROW_ON_ERROR);
+        $db = new Database(new PDO(getenv('SOHUB_DSN'), getenv('PGUSER'), getenv('PGPASSWORD')));
+        echo json_encode(refreshDriver($db, $pin, $argv[1] === 'apply'), JSON_THROW_ON_ERROR)."\n";
+    } catch (Throwable) {
+        fwrite(STDERR, "Driver handover refused.\n");
+        exit(1);
+    }
+}

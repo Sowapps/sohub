@@ -1,0 +1,48 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+use Sowapps\SoHub\Infrastructure\Database;
+use Sowapps\SoHub\Link\TmuxEditor;
+use Sowapps\SoHub\Protocol\{Fault, Operation};
+
+require dirname(__DIR__, 2).'/scripts/refresh.php';
+putenv('SOHUB_IMAGE_DIR=/tmp');
+$instance = $f->id('upgrade');
+$issued = $call(Operation::Register, ['instance'=>$instance,'sharing'=>true]+$registration, bearer:$otherHost['credential']);
+$contact = $issued['contact_point_id'];
+$go = $call(Operation::Send, ['target'=>['kind'=>'contact_point','id'=>$contact], 'content'=>$text('Hello')], 202);
+$simulate($go, $instance, $otherHost['credential']);
+$try = $f->sql('SELECT id FROM delivery_attempt WHERE delivery_id=?', [$go['deliveries'][0]['id']])->fetchColumn();
+$owner = $f->sql('SELECT actor_id, organization_id FROM access_context WHERE id=?', [$ctx])->fetch(PDO::FETCH_ASSOC);
+$pin = ['actor'=>$owner['actor_id'], 'org'=>$owner['organization_id'], 'label'=>$registration['name'],
+    'contact'=>$contact, 'instance'=>$instance, 'deadline'=>$until, 'message'=>$go['id'], 'attempt'=>$try,
+    'literal'=>hash('sha256', TmuxEditor::bashLine($go['id'], 'Hello'))];
+$store = new Database($db);
+$f->check(refreshDriver($store, $pin, false) === ['ready'=>true], 'Check has no credential');
+$refused = function (array $candidate) use ($store, $f) {
+    try {
+        refreshDriver($store, $candidate, true);
+        $f->check(false, 'Unexpected handover');
+    } catch (Fault $denied) {
+        $f->check($denied->status === 403, 'Wrong binding refused');
+    }
+};
+foreach (['actor','org','contact','instance','message','attempt','literal','label'] as $name) {
+    $refused([$name=>$f->id('wrong.'.$name)]+$pin);
+}
+$refused(['deadline'=>gmdate('c', time()+6000)]+$pin);
+$f->sql('UPDATE access_context SET revoked_at=now() WHERE id=?', [$issued['id']]);
+$refused($pin);
+$f->sql('UPDATE access_context SET revoked_at=NULL WHERE id=?', [$issued['id']]);
+$keys = refreshDriver($store, $pin, true);
+$refused($pin);
+$call(Operation::Poll, [], 401, bearer:$otherHost['credential']);
+$f->check(!$call(Operation::Poll, [], bearer:$keys['host'])['items'], 'No replay in new driver');
+$tool($issued['credential'], Operation::Send, $reply, 401);
+$reply['input']['in_reply_to'] = $go['id'];
+$reply['request_id'] = $f->id('upgrade.reply');
+$saved = $tool($keys['session'], Operation::Send, $reply)['structuredContent']['result'];
+$f->check($saved['in_reply_to'] === $go['id'] && $keys['recipient'] === $f->id('phone.point'), 'Same paired conversation');
+$listed = array_column($call(Operation::Contacts, [])['items'], null, 'id');
+$f->check(!array_diff(['image.receive.v1','turn.steer.v1','send.device.v1'], $listed[$contact]['capabilities']), 'New capabilities');

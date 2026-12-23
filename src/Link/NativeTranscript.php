@@ -94,19 +94,30 @@ final class NativeTranscript
             return null;
         }
         $this->verify();
-        $start = max(0, fstat($this->stream)['size'] - self::LINE_LIMIT);
-        if (fseek($this->stream, $start) !== 0) {
+        // A long task can produce more than one line window. Track only the
+        // latest root and user receipt, independently of the reply cursor.
+        $size = fstat($this->stream)['size'];
+        if ($size < $this->probe || fseek($this->stream, $this->probe) !== 0) {
             return null;
         }
-        $tail = stream_get_contents($this->stream, self::LINE_LIMIT);
-        if (!$tail || !str_ends_with($tail, "\n")) {
-            return null;
+        if ($this->probe === 0 && $size > 33554432) {
+            if (fseek($this->stream, $size - 33554432) !== 0 || !fgets($this->stream, self::LINE_LIMIT + 1)) {
+                return null;
+            }
+            $this->probe = ftell($this->stream);
         }
-        $lines = explode("\n", $tail);
-        $user = null;
-        for ($i = count($lines) - 2; $i >= ($start ? 1 : 0); --$i) {
-            $entry = json_decode($lines[$i], true, 64);
+        while ($this->probe < $size) {
+            $line = fgets($this->stream, self::LINE_LIMIT + 1);
+            if (!$line || !str_ends_with($line, "\n")) {
+                return null;
+            }
+            $this->probe += strlen($line);
+            if (!str_contains($line, '"event_msg"')) {
+                continue;
+            }
+            $entry = json_decode($line, true, 64);
             if (!is_array($entry)) {
+                $this->root = null;
                 return null;
             }
             if (($entry['type'] ?? null) !== 'event_msg') {
@@ -116,20 +127,29 @@ final class NativeTranscript
             $type = $event['type'] ?? '';
             if (($event['thread_id'] ?? $this->thread) !== $this->thread
                 || in_array($type, ['task_complete','task_aborted','turn_aborted'], true)) {
-                return null;
-            }
-            if ($type === 'item_completed' && ($event['item']['type'] ?? null) === 'UserMessage') {
-                $user ??= $event['turn_id'] ?? '';
-            }
-            if ($type === 'task_started') {
+                $this->root = null;
+            } elseif ($type === 'task_started') {
                 $id = $event['turn_id'] ?? '';
-                return $user === $id && Uuid::isValid($id) && ($event['root_turn_id'] ?? null) === $id
+                $this->root = Uuid::isValid($id) && ($event['root_turn_id'] ?? null) === $id
                     && ($event['turn_attribution']['turn_trigger'] ?? null) === 'user'
-                    && is_int($event['started_at'] ?? null) && $event['started_at'] < $accepted ? $id : null;
+                    && is_int($event['started_at'] ?? null) ? $id : null;
+                $this->started = $this->root ? $event['started_at'] : 0;
+                $this->seen = false;
+            } elseif ($type === 'item_completed' && ($event['item']['type'] ?? null) === 'UserMessage') {
+                if (($event['turn_id'] ?? '') !== $this->root) {
+                    $this->root = null;
+                }
+                $this->seen = true;
             }
         }
-        return null;
+        return $this->seen && $this->started < $accepted && fstat($this->stream)['size'] === $this->probe
+            ? $this->root : null;
     }
+
+    private int $probe = 0;
+    private ?string $root = null;
+    private int $started = 0;
+    private bool $seen = false;
 
     public function position(): int
     {
@@ -153,6 +173,28 @@ final class NativeTranscript
         }
         $this->position = $size;
         return new ClientTurn($request->message, $this->editor->client, $this->thread, $literal, $running);
+    }
+
+    // Reconstruct only the confirmed active input, never write it to the pane again.
+    public function recover(array $pin): ClientTurn
+    {
+        $this->verify();
+        $offset = $pin['offset'];
+        if ($this->editor->client !== AgentClient::Codex || $this->position || !is_int($offset) || $offset < 0
+            || fseek($this->stream, $offset) !== 0 || !Uuid::isValid($pin['message'])
+            || !hash_equals($pin['literal'], hash('sha256', $pin['line']))) {
+            throw new RuntimeException('Unexpected client input.');
+        }
+        $this->position = $offset;
+        $turn = new ClientTurn($pin['message'], $this->editor->client, $this->thread, $pin['line']);
+        do {
+            $before = $this->position;
+            $this->read($turn);
+        } while (!$turn->received() && $before < $this->position);
+        if (!$turn->received()) {
+            throw new RuntimeException('Missing client receipt.');
+        }
+        return $turn;
     }
 
     public function read(ClientTurn $turn): void

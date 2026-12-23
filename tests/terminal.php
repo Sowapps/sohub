@@ -49,6 +49,20 @@ $make = static function (string $text, ?int $guideAt = null) use ($session): Sub
 };
 $pending = null;
 while ($line = fgets(STDIN)) {
+    if (trim($line) === 'send') {
+        clearstatcache();
+        $offset = filesize($argv[6]);
+    }
+    if (trim($line) === 'recover') {
+        $log = new Sowapps\SoHub\Link\NativeTranscript($editor, $argv[6]);
+        $literal = $editor->literal($last);
+        $pin = ['offset'=>$offset, 'message'=>$last->message, 'line'=>$literal, 'literal'=>hash('sha256', $literal)];
+        $turn = $log->recover($pin);
+        $prompt = new TmuxPrompt($session, $log, steering:true, recovered:$turn);
+        $driver = new LocalDelivery($directory.'/ledger', $session->contact, $session->instance, $prompt);
+        echo "resumed\n";
+        continue;
+    }
     if (trim($line) === 'drop') {
         try {
             $prompt->relay(static function (array $intent) use (&$pending) {
