@@ -15,8 +15,20 @@ module.exports = async function messages(context, base) {
     const danger = '<script>alert(1)</script> [test](javascript:null) https://foo@example.org/x (https://example.org/ok).';
     const items = [danger,markdown].map(text=>({id:crypto.randomUUID(), contact_point_id:point.id,
         direction:'incoming',content:{text},deliveries:[{state:'received'}]}));
-    await page.route(base+'/app/v1/**',r=>r.fulfill({json:{result:{items:r.request().url().includes('contacts.list')
-        ?[point]:r.request().url().includes('messages.list')?items:[]}}}));
+    const missed = {id:crypto.randomUUID(), contact_point_id:point.id,
+        direction:'incoming',deliveries:[{state:'expired'}]};
+    const envelope = {id:crypto.randomUUID(), revision:3, contact_point_id:point.id, text:'After unlock'};
+    let unlocked = false;
+    await page.route(base+'/app/v1/**',r=>{
+        const url = r.request().url();
+        if (url.includes('messages.receive') && r.request().postDataJSON().input.delivery_id === envelope.id) {
+            missed.content = {text:envelope.text};
+            missed.deliveries[0].state = 'received';
+        }
+        return r.fulfill({json:{request_id:r.request().postDataJSON()?.request_id, result:{items:url.includes('contacts.list') ? [point]
+            :url.includes('messages.list') ? [missed,...items]
+            :url.includes('messages.inbox') && unlocked && !missed.content ? [envelope] : []}}});
+    });
     await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{
         writeText:async text=>{window.copied=text}
     }}));
@@ -30,7 +42,7 @@ module.exports = async function messages(context, base) {
         assert.equal(await plan.locator('pre').textContent(),'const n = 1 < 2;');
         assert.equal(await plan.locator('a').first().getAttribute('href'),link);
         assert.equal(await page.locator('article script').count(),0);
-        const other=page.locator('article').last();
+        const other=page.locator('article').nth(1);
         assert.equal(await other.locator('a').count(),1);
         assert.equal(await other.locator('a').getAttribute('href'),'https://example.org/ok');
         const options=page.locator('#messageOptions');
@@ -55,6 +67,12 @@ module.exports = async function messages(context, base) {
         await plan.press('Enter');
         await button('Copier le texte').click();
         assert.match(await page.evaluate(()=>window.copied),/Chat\t10 min/);
+        const late=page.locator('article').last();
+        assert.doesNotMatch(await late.innerText(), /attente|expir/i);
+        unlocked = true;
+        await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+        await late.getByText('After unlock').waitFor();
+        assert.equal(await page.getByText('After unlock').count(),1);
         assert.deepEqual(errors,[]);
         console.log('Touch and keyboard menus, exact source, safe links and formatted copy passed.');
     } finally { await page.close(); }

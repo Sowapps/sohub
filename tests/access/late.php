@@ -1,0 +1,46 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+use Sowapps\SoHub\Infrastructure\{Database, WebInbox};
+use Sowapps\SoHub\Infrastructure\Queue\ScheduledWorker;
+use Sowapps\SoHub\Protocol\Operation;
+
+$store = new Database($db);
+$worker = new ScheduledWorker($store);
+$late = function (string $name) use ($tool, $active, $reply, $f) {
+    $request = ['request_id' => $f->id($name)] + $reply;
+    $result = $tool($active['credential'], Operation::Send, $request)['structuredContent']['result'];
+    $f->sql("UPDATE message SET created_at=now()-interval '6 hours', expires_at=now()-interval '5 hours'
+        WHERE id=?", [$result['id']]);
+    return $result;
+};
+$stale = $late('missed');
+$before = $call(Operation::Inbox, $filter)['items'];
+$f->check(count($before) === 1 && $before[0]['message_id'] === $stale['id'], 'Recover before queue maintenance');
+$worker->reconcile();
+$state = $f->sql('SELECT state FROM delivery WHERE message_id=?', [$stale['id']])->fetchColumn();
+$f->check($state === 'expired', 'Test phone slept through the alert window');
+$f->check(!$f->sql('SELECT 1 FROM delivery_work WHERE delivery_id=?', [$before[0]['id']])->fetchColumn(),
+    'No expired work requeued');
+$alerts = $store->transaction(fn () => (new WebInbox($store))->pending(
+    (new Sowapps\SoHub\Infrastructure\CurrentAccess($store))->current($ctx), alertsOnly:true));
+$f->check(!$alerts['items'], 'No second notification');
+$item = $call(Operation::Inbox, $filter)['items'][0];
+$f->check($item['message_id'] === $stale['id'] && $item['text'] === 'Synthetic reply', 'Same text after expiry');
+$accept = ['delivery_id'=>$item['id']];
+$call(Operation::Receive, $accept, 404, revision:$before[0]['revision']);
+$call(Operation::Receive, $accept, revision:$item['revision']);
+$call(Operation::Receive, $accept, 404, revision:$item['revision']);
+$f->check(!$call(Operation::Inbox, $filter)['items'], 'Recovered once');
+$record = $call(Operation::Message, ['message_id'=>$stale['id']]);
+$f->check($record['content']['text'] === $item['text'] && $record['deliveries'][0]['state'] === 'received',
+    'Reopening resolves the actual text');
+$command = $call(Operation::Send, ['target'=>['kind'=>'contact_point','id'=>$active['contact_point_id']],
+    'content'=>$text('Do not repeat')], 202);
+$f->sql("UPDATE message SET expires_at=now()-interval '2 hours' WHERE id=?", [$command['id']]);
+$worker->reconcile();
+$f->check(!$call(Operation::Poll, [], bearer:$key)['items'], 'No execution after expiry');
+$late('revoked');
+$f->sql('UPDATE access_context SET revoked_at=now() WHERE id=?', [$active['id']]);
+$f->check(!$call(Operation::Inbox, $filter)['items'], 'Revoked sender blocks late access');

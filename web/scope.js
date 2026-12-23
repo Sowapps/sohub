@@ -31,7 +31,7 @@
 if (!document.querySelector('#access') && ['messages.inbox', 'messages.receive', 'messages.list']
     .every(name => rights.includes(name))) {
     let receiving = false;
-    window.setInterval(async () => {
+    async function receive() {
         if (receiving || blocked || !active || document.hidden || !navigator.onLine || Date.now() < retryAt) return;
         const chat = active;
         receiving = true;
@@ -48,7 +48,11 @@ if (!document.querySelector('#access') && ['messages.inbox', 'messages.receive',
             }
             if (result.items.length && active === chat) await syncHistory(false, true);
         } catch {
-            // A failed receipt remains eligible until the server confirms it or it expires.
+            // Retry through the scoped inbox, including retained replies after sleep.
         } finally { receiving = false; }
-    }, 2000);
+    }
+    document.addEventListener('visibilitychange', receive);
+    window.addEventListener('online', receive);
+    document.addEventListener('sohub-contact', receive);
+    window.setInterval(receive, 2000);
 }

@@ -146,6 +146,12 @@ function renderChat() {
             bubble.setAttribute('aria-label', label);
             bubble.querySelector('small').textContent = label;
         }
+        if (item.text === undefined) {
+            const status = item.direction === 'incoming' && ['recorded','expired'].includes(item.state)
+                ? (navigator.onLine ? t.recovering : t.offline) : t[item.state] || t.unknown;
+            bubble.querySelector(':scope > p').textContent = status;
+            bubble.querySelector('small').hidden = true;
+        }
         messageView(bubble, item, active);
         attachments.show(bubble, item, active);
         $('#history').append(bubble);
