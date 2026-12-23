@@ -49,7 +49,7 @@ Run `python3 -IB tests/recovery.py` as a non-root user with local PostgreSQL 18 
 
 ## Forge development services
 
-The project provides `compose.forge.yaml` and `bash scripts/dev/forge.sh ACTION` for the persistent development installation. This is separate from disposable test containers. Use only the Forge account’s rootless Docker engine. The persistent Compose project is `sohub`. Port 8101 forwards to the web container on port 80. The database has no published port.
+The project provides `docker/compose.forge.yaml` and `bash scripts/dev/forge.sh ACTION` for the persistent development installation. This is separate from disposable test containers. Use only the Forge account’s rootless Docker engine. The persistent Compose project is `sohub`. Port 8101 forwards to the web container on port 80. The database has no published port.
 
 | Action | Effect |
 | --- | --- |

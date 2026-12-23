@@ -15,7 +15,7 @@ services:
       - /var/lib/postgresql
   tests:
     build:
-      context: .
+      context: ..
       dockerfile: docker/Dockerfile
       target: test
       args:

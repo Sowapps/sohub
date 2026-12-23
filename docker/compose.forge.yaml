@@ -30,7 +30,7 @@ services:
       SOHUB_DB_PASSWORD: ${SOHUB_DB_PASSWORD:?Private database password required}
     volumes:
       - data:/var/lib/postgresql
-      - ./docker/forge-database.sh:/docker-entrypoint-initdb.d/10-sohub.sh:ro
+      - ./forge-database.sh:/docker-entrypoint-initdb.d/10-sohub.sh:ro
     networks: [private]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U sohub -d sohub"]
@@ -50,7 +50,7 @@ services:
   sohub:
     <<: *runtime
     build:
-      context: .
+      context: ..
       dockerfile: docker/Dockerfile
       target: forge
       args:

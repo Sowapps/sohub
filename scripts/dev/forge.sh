@@ -12,7 +12,7 @@ case "$1" in check|prepare|start|status|health|restart|install|stop) ;; *) exit 
 unset DOCKER_CONTEXT DOCKER_TLS DOCKER_TLS_VERIFY DOCKER_CERT_PATH COMPOSE_PROFILES COMPOSE_ENV_FILES
 unset SOHUB_ADMIN_PASSWORD SOHUB_DB_PASSWORD SOHUB_PUSH_KEY SOHUB_PUSH_CONTACT SOHUB_PUSH_PEM
 export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock" COMPOSE_DISABLE_ENV_FILE=1
-compose=(docker compose --project-name sohub --file compose.forge.yaml)
+compose=(docker compose --project-name sohub --file docker/compose.forge.yaml)
 if [[ "$1" == check ]]; then
     export SOHUB_ADMIN_PASSWORD=placeholder SOHUB_DB_PASSWORD=placeholder SOHUB_PUSH_KEY=placeholder
     "${compose[@]}" --env-file /dev/null --profile maintenance config --quiet
