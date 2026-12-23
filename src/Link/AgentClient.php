@@ -1,0 +1,64 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Link;
+
+enum AgentClient: string
+{
+    case Codex = 'codex';
+
+    // Only single-line terminal data. Preserve multiline text as a JSON string
+    // so even a disabled bracketed paste mode cannot interpret a newline as Enter.
+    public function literal(SubmissionRequest $request): ?string
+    {
+        $text = $request->text;
+        if (preg_match('/^[\s\p{Z}]*[!\/#?@]/u', $text) || preg_match('/[\p{Cf}\p{Zl}\p{Zp}]/u', $text)) {
+            return null;
+        }
+        if (trim($text) !== $text || strpbrk($text, "\t\n") !== false) {
+            $text = json_encode($text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        }
+        $literal = '[SoHub '.$request->message.'] '.$text;
+        return strlen($literal) <= 1024 ? $literal : null;
+    }
+
+    // Read only the live editor between its rules. Ignore historic prompts.
+    public function matches(string $screen, int $x, int $y, ?string $expected): bool
+    {
+        $raw = explode("\n", $screen);
+        $rows = preg_replace('/\x1b\[[0-9;:]*m/', '', $raw);
+        $rule = static fn ($row) => preg_match('/^─{20,}$/uD', $row);
+        if (!isset($rows[$y]) || !$rule($rows[$y + 1] ?? '')) {
+            return false;
+        }
+        $top = $y;
+        while ($top > 0 && !$rule($rows[$top - 1])) {
+            --$top;
+        }
+        $tail = implode("\n", array_slice($rows, max(0, $top - 5)));
+        if ($top === 0 || !str_starts_with($rows[$top], '› ')
+            || preg_match('/esc (?:to |· )?(?:interrupt|cancel|stop)|approve|allow once|permission required|confirm with|queued messages/i', $tail)) {
+            return false;
+        }
+        if ($expected === null) {
+            return $top === $y && $x === 2 && $rows[$y] === '› Ask Codex to do anything'
+                && str_contains($raw[$y], "\033[2mAsk Codex");
+        }
+        // Both editors visually wrap words, suppressing the inter-word space.
+        for ($i = $top; $i <= $y; ++$i) {
+            if ($i > $top && !str_starts_with($rows[$i], '  ')) {
+                return false;
+            }
+            $part = mb_substr($rows[$i], 2);
+            if ($part === '' || !str_starts_with($expected, $part)) {
+                return false;
+            }
+            $expected = substr($expected, strlen($part));
+            if ($i < $y && str_starts_with($expected, ' ')) {
+                $expected = ltrim($expected, ' ');
+            }
+        }
+        return $expected === '' && $x === mb_strwidth($rows[$y]);
+    }
+}

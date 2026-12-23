@@ -19,7 +19,7 @@ final class TmuxSession
 
     private function __construct(
         private readonly DeliveryTransport $host,
-        private readonly TmuxPane $pane,
+        public readonly TmuxPane $pane,
         public readonly string $instance,
         public readonly string $contact,
         private readonly int $until,
@@ -46,6 +46,11 @@ final class TmuxSession
             throw $error;
         }
         return $session;
+    }
+
+    public function active(): bool
+    {
+        return !$this->ended && !$this->closing && time() < $this->until;
     }
 
     public function observe(): bool

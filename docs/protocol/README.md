@@ -147,13 +147,13 @@ The host opens the authenticated link via an approved access method. Its private
 | Local evidence | Proposed decision |
 | --- | --- |
 | Waiting for a declared question | Defer in the idle-only trial. A future adapter would require a separately approved exact answer path |
-| Attested idle at a known prompt, empty input, no task or question | Allow an unsolicited message only if the guarded submission below is proven |
+| Observed idle at a known prompt, empty input, no task or question | Allow checked submission on an explicitly enabled binding |
 | Busy, draft, other view, permission dialog, unverified state or conflicting writer | Keep the delivery pending. Never type |
 | Temporarily disconnected | Keep until expiry and reauthorize on return |
 | Replaced or revoked | Invalidate old binding. Never redirect a private delivery to the replacement |
 | Possibly submitted, no conclusive evidence | Show unknown. Block a second attempt through either route |
 
-A guarded submission requires proof that the target and input state cannot change between check and submission, including concurrent human input. A lock among workers alone cannot provide this. Screen polling and timing are insufficient. The local manager must support this guarantee and preserve verifiable provenance outside the message text. If either is unproven, disable automatic typing for that client. For the first phone-to-session trial the operator requires proof of the correct instance, an idle client and empty input at the point of writing. Otherwise the message stays pending. Retrieval and question-specific behavior remain separate proposals.
+The operator accepted a residual race with local typing on 23 December 2026. Recheck a pinned foreground client, known layout, empty editor and inactivity immediately before literal paste. Recheck the exact visible draft and binding before Enter. An unrecognized layout or unsupported text defers delivery. A possible effect with missing evidence is unknown. Never erase, copy back or submit an unrelated draft. A terminal cannot guarantee atomicity with a human keyboard. This decision supersedes the earlier requirement for such a guarantee.
 
 The host provides a non-secret message reference along with the text. The agent checks that reference through its authenticated SoHub tools. The reference identifies the exchange and grants no rights. The authoritative sender, channel, allowed reply route and delivery state come from the hub. A typed prefix, quoted ID or plausible screen transcript never authenticates the origin. A correlation lookup for an already transmitted message is read-only and cannot trigger a second submission. Native agent output becomes a phone reply only through a correlated send. An ordinary terminal transcript stays local.
 

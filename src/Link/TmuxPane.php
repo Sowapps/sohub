@@ -33,7 +33,7 @@ final readonly class TmuxPane
         if ($this->binding !== self::identity($this->socket, $this->pane)) {
             return null;
         }
-        $screen = self::read($this->socket, ['capture-pane', '-p', '-t', $this->pane, '-S', '-0']);
+        $screen = TmuxCommand::run($this->socket, ['capture-pane', '-p', '-t', $this->pane, '-S', '-0']);
         if ($screen === null || !mb_check_encoding($screen, 'UTF-8')
             || $this->binding !== self::identity($this->socket, $this->pane)) {
             return null;
@@ -48,7 +48,7 @@ final readonly class TmuxPane
         if (!$stat || ($stat['mode'] & 0170000) !== 0140000) {
             return null;
         }
-        $raw = self::read($socket, ['display-message', '-p', '-t', $pane, self::FORMAT]);
+        $raw = TmuxCommand::run($socket, ['display-message', '-p', '-t', $pane, self::FORMAT]);
         if ($raw === null) {
             return null;
         }
@@ -60,39 +60,15 @@ final readonly class TmuxPane
         return $stat['dev'].'/'.$stat['ino'].'/'.$identity;
     }
 
-    private static function read(string $socket, array $arguments): ?string
+    /** A separate, explicit local opt-in. The observer remains read-only. */
+    public function editor(AgentClient $client, string $binary): TmuxEditor
     {
-        $process = proc_open(['tmux', '-S', $socket, ...$arguments], [
-            0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w'],
-        ], $pipes);
-        if (!is_resource($process)) {
-            return null;
-        }
-        $end = hrtime(true) + 500_000_000;
-        $output = '';
-        stream_set_blocking($pipes[1], false);
-        try {
-            do {
-                $part = fread($pipes[1], 8192);
-                if ($part === false || strlen($output) + strlen($part) > 65536) {
-                    return null;
-                }
-                $output .= $part;
-                $status = proc_get_status($process);
-                if (!$status['running'] && feof($pipes[1])) {
-                    return $status['exitcode'] === 0 ? $output : null;
-                }
-                if ($part === '') {
-                    usleep(2000);
-                }
-            } while (hrtime(true) < $end);
-            return null;
-        } finally {
-            fclose($pipes[1]);
-            if (proc_get_status($process)['running']) {
-                proc_terminate($process, 9);
-            }
-            proc_close($process);
-        }
+        return new TmuxEditor($this, $this->socket, $this->pane, $client, $binary);
+    }
+
+    public function current(string $socket, string $pane): bool
+    {
+        return $this->socket === $socket && $this->pane === $pane
+            && $this->binding === self::identity($socket, $pane);
     }
 }

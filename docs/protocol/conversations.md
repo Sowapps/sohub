@@ -58,8 +58,8 @@ Return a linked answer receipt and the closed question revision to an authorized
 
 ## Initial delivery proof
 
-Select a registered point, write plain text once and retain the receipt. Match the host, link generation, instance and exact tmux binding. The local input owner must serialize the final check with literal submission, retain origin outside the text and prevent injection into commands or permissions. A screen snapshot, delay or lock among remote workers cannot exclude an invisible draft or a racing local keystroke. Require independent evidence for each client.
+Select a registered point, write plain text once and retain the receipt. Match the host, link generation, instance and exact tmux binding. Recheck the editor immediately before literal submission, retain origin outside the text and reject commands or permissions. A screen snapshot, delay or lock among remote workers cannot exclude an invisible draft or a racing local keystroke. Require independent evidence for each client.
 
 Test an interrupted write, busy client, hidden draft, permission dialog, simultaneous local input, restarted server with reused pane ID and withdrawn grant. Before any possible submission, defer on ambiguity. After a possible effect, reconcile an unknown result without retrying. Ended or revoked bindings cannot receive the message. An authorized correlated reply must return to the phone exactly once in the displayed history.
 
-Start with Codex in a disposable tmux session, then repeat against Claude Code. Other clients can advertise a subset. Neither a different native interface nor a pull mailbox silently substitutes for the requested tmux path. If the owner cannot provide atomic input, report the failed requirement and submit alternatives for a separate decision.
+Start with Codex in a disposable tmux session, then repeat against Claude Code. Other clients can advertise a subset. Neither a different native interface nor a pull mailbox silently substitutes for the requested tmux path. The operator accepts the residual risk of simultaneous typing for checked tmux delivery.

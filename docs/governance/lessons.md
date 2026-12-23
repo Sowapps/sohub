@@ -20,7 +20,7 @@ Zero complete journeys coexisted with 33 behaviors present in source. A separate
 
 Two different clients displayed the same frame immediately before and after local input. A second producer appended to the draft. A native queue preserved the draft but processed the message with the draft present.
 
-**Correction.** Keep automatic typing disabled without an atomic input guarantee. Preserve the [counterexample](../../tests/tmux.php) and [client evidence](plan.md#terminal-feasibility-results). Reassess after a client capability or an operator requirement changes.
+**Correction, updated 23 December 2026.** The supervisor proposed atomic input. The operator initially chose it, then approved observed readiness with a residual race. Preserve the [counterexample](../../tests/tmux.php) and [client evidence](plan.md#terminal-feasibility-results). Describe the failure in everyday language and offer a practical alternative. Distinguish the origin of a proposal from who accepted it.
 
 ## Forecasting from measured work · 22 December 2026
 

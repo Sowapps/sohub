@@ -1,0 +1,103 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Link;
+
+use InvalidArgumentException;
+
+// A direct foreground executable with no shell to fall back to on exit.
+final readonly class TmuxEditor
+{
+    private string $process;
+    private string $executable;
+
+    public function __construct(
+        public TmuxPane $target,
+        private string $socket,
+        private string $pane,
+        public AgentClient $client,
+        string $binary,
+    ) {
+        $this->executable = realpath($binary) ?: '';
+        if (!str_starts_with($binary, '/') || !is_executable($this->executable)
+            || !$target->current($socket, $pane) || !($identity = $this->foreground())) {
+            throw new InvalidArgumentException('Expected a pinned foreground agent.');
+        }
+        $this->process = $identity;
+    }
+
+    private function foreground(): ?string
+    {
+        $pid = trim(TmuxCommand::run($this->socket, ['display-message', '-p', '-t', $this->pane, '#{pane_pid}']) ?? '');
+        if (!ctype_digit($pid)) {
+            return null;
+        }
+        $stat = @file_get_contents('/proc/'.$pid.'/stat');
+        $fields = $stat ? explode(' ', $stat) : [];
+        // Linux stat columns 5, 6, 8 and 22 are group, session, foreground group and start time.
+        if (!isset($fields[21]) || $fields[1] !== '('.$this->client->value.')'
+            || $fields[4] !== $pid || $fields[5] !== $pid || $fields[7] !== $pid
+            || @readlink('/proc/'.$pid.'/exe') !== $this->executable) {
+            return null;
+        }
+        return $pid.'/'.$fields[21];
+    }
+
+    public function current(): bool
+    {
+        return $this->target->current($this->socket, $this->pane) && $this->foreground() === $this->process;
+    }
+
+    public function matches(?string $draft = null): bool
+    {
+        $frame = TmuxCommand::run($this->socket, [
+            'display-message', '-p', '-t', $this->pane, '#{cursor_x} #{cursor_y}', ';',
+            'capture-pane', '-p', '-e', '-t', $this->pane,
+        ]);
+        return $frame !== null && mb_check_encoding($frame, 'UTF-8')
+            && preg_match('/^(\d+) (\d+)\n/', $frame, $cursor)
+            && $this->client->matches(substr($frame, strlen($cursor[0])), (int) $cursor[1], (int) $cursor[2], $draft)
+            && $this->current();
+    }
+
+    public function submit(TmuxSession $session, SubmissionRequest $request): Submission
+    {
+        $valid = fn () => $session->active() && $session->pane === $this->target
+            && $request->contact === $session->contact && $request->instance === $session->instance
+            && time() < $request->deadline;
+        $literal = $this->client->literal($request);
+        if ($literal === null || !$valid() || !$this->matches()) {
+            return Submission::Deferred;
+        }
+        $name = 'sohub-'.bin2hex(random_bytes(16));
+        try {
+            if (TmuxCommand::run($this->socket, ['load-buffer', '-b', $name, '-'], $literal) === null) {
+                return Submission::Deferred;
+            }
+            usleep(80000);
+            if (!$this->matches() || !$valid()) {
+                return Submission::Deferred;
+            }
+            // No deferral is possible beyond this line. Never clear a changed editor.
+            if (TmuxCommand::run($this->socket, ['paste-buffer', '-d', '-p', '-r', '-b', $name, '-t', $this->pane]) === null) {
+                return Submission::Unknown;
+            }
+            $limit = hrtime(true) + 1_500_000_000;
+            do {
+                usleep(60000);
+                if ($this->matches($literal)) {
+                    usleep(60000);
+                    if ($this->matches($literal) && $valid()
+                        && TmuxCommand::run($this->socket, ['send-keys', '-t', $this->pane, 'Enter']) !== null) {
+                        return Submission::Transmitted;
+                    }
+                    break;
+                }
+            } while (hrtime(true) < $limit && $valid());
+            return Submission::Unknown;
+        } finally {
+            TmuxCommand::run($this->socket, ['delete-buffer', '-b', $name]);
+        }
+    }
+}

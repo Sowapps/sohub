@@ -7,10 +7,9 @@ namespace Sowapps\SoHub\Link;
 interface GuardedPrompt
 {
     /**
-     * Only the owner of the input buffer can implement this operation.
-     * Check instance, current authorization, deadline, idle state and empty
-     * input atomically with literal submission. A permission prompt is busy.
-     * Preserve origin out of band. Never execute commands or control keys.
+     * Recheck the authorized instance, deadline, idle state and empty editor.
+     * A permission prompt is busy. Keep origin out of band. A possible effect
+     * without proof is unknown, including a race with a local keystroke.
      */
     public function submitIfIdle(SubmissionRequest $request): Submission;
 }

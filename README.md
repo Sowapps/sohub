@@ -4,7 +4,7 @@ SoHub connects people, devices and agent sessions through a shared [protocol](do
 
 SoHub can register a host and its selected tmux sessions, queue text messages and correlate replies. The web client also manages devices, existing members, organization roles, installation locks and scoped personal tokens. See [access and lifetimes](docs/protocol/access.md).
 
-The [account module](docs/protocol/identity.md) handles invitations, interactive sign-in, application access and registered assistant consent. See the [installation guide](docs/install.md). Service and personal credentials are verified by the bearer adapter. Terminal input stays disabled. A message accepted by the hub can remain pending until expiry. The test suite uses simulated delivery boundaries for replies. No physical phone round trip has been verified.
+The [account module](docs/protocol/identity.md) handles invitations, interactive sign-in, application access and registered assistant consent. See the [installation guide](docs/install.md). Service and personal credentials are verified by the bearer adapter. Checked input requires explicit host selection and a supported direct tmux client. A message accepted by the hub can remain pending until expiry. The test suite uses simulated delivery boundaries for replies. No physical phone round trip has been verified.
 
 [Governance and planning](docs/governance/README.md) · [Lessons](docs/governance/lessons.md) · [V1 progress](docs/governance/v1.md) · [Tools](scripts/dev/README.md) · [Design decisions and mockups](docs/design/README.md)
 

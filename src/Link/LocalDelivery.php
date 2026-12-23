@@ -24,7 +24,8 @@ final readonly class LocalDelivery
     public function supports(string $contact, string $instance): bool
     {
         return $this->prompt !== null && $this->contact === $contact && $this->instance === $instance
-            && $this->identity === $this->directoryIdentity();
+            && $this->identity === $this->directoryIdentity()
+            && (!$this->prompt instanceof TmuxPrompt || $this->prompt->ready());
     }
 
     public function submit(SubmissionRequest $request): Submission
