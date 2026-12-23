@@ -17,7 +17,9 @@ if (!$dsn || !str_starts_with($dsn, 'pgsql:') || ($argc !== 1 && $argv !== [$arg
     exit(2);
 }
 try {
-    $db = new Database(new PDO($dsn, getenv('PGUSER') ?: null, getenv('PGPASSWORD') ?: null));
+    $pdo = new PDO($dsn, getenv('PGUSER') ?: null, getenv('PGPASSWORD') ?: null);
+    (new Sowapps\SoHub\Infrastructure\Recovery($pdo))->requireReady();
+    $db = new Database($pdo);
     $worker = new ScheduledWorker($db);
     $worker->reconcile();
     $push = \Sowapps\SoHub\Infrastructure\WebPush::configured($db);

@@ -43,7 +43,8 @@ function createArchive(string $path, #[SensitiveParameter] string $key): void
         throw new RuntimeException('Cannot create backup. Use a new file.');
     }
     try {
-        $process = proc_open(['pg_dump', '--format=custom', '--no-owner', '--no-privileges', '--no-password', $database],
+        $process = proc_open(['pg_dump', '--format=custom', '--no-owner', '--no-privileges', '--no-password',
+            '--exclude-table-data=public.recovery_state', $database],
             [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => STDERR], $pipes);
         if (!is_resource($process)) {
             throw new RuntimeException('Cannot start pg_dump.');

@@ -26,6 +26,7 @@ try {
     if (!(new Migrations($pdo))->current()) {
         throw new RuntimeException('Apply migrations before setup.');
     }
+    (new Sowapps\SoHub\Infrastructure\Recovery($pdo))->requireReady();
     $db = new Database($pdo);
     if ($argc === 2 && $argv[1] === '--recover') {
         fwrite(STDERR, "Installation administrator email\n");

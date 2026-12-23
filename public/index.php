@@ -30,6 +30,7 @@ function handleRequest(Request $request): Response
         return new Response('', 404);
     }
     $pdo = new PDO(getenv('SOHUB_DSN'), getenv('PGUSER') ?: null, getenv('PGPASSWORD') ?: null);
+    (new Sowapps\SoHub\Infrastructure\Recovery($pdo))->requireReady();
     $db = new Database($pdo);
     $path = $request->getPathInfo();
     if ($origin === $account || $origin === $hub && !str_starts_with($path, '/api/')) {

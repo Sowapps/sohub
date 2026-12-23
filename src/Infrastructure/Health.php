@@ -20,6 +20,7 @@ final readonly class Health
             if (!(new Migrations($this->pdo))->current()) {
                 throw new RuntimeException('Pending database update.');
             }
+            (new Recovery($this->pdo))->requireReady();
             $counts = $db->run(<<<'SQL'
                 SELECT (SELECT count(*) FROM delivery_work) AS queued,
                     (SELECT count(*) FROM pending_work p
