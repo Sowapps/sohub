@@ -40,6 +40,8 @@ No physical-device result is claimed. A wrapper cannot resolve a missing guarant
 
 ## Draft attachments
 
+Open the [interactive composer](composer.html) to review the draft, sample attachments and message menu. Local examples simulate the gallery, camera, clipboard and submission. No message or file leaves the page. Reload to restore the initial state.
+
 **Operator requirement · 23 December 2026.** Show pending images and other attachments in one horizontal row above the text field. Keep the full writing area available. This is a design target. The [release register](../governance/releases.md) tracks scheduling.
 
 **Proposed interaction.** Hide an empty row. Show a thumbnail for each image and a recognizable file name for other attachments. Let the user inspect or remove individual items. Scroll the row horizontally when needed. Keep the draft, cursor and keyboard in place when removing an item. Send only on explicit submission.
@@ -52,6 +54,8 @@ No physical-device result is claimed. A wrapper cannot resolve a missing guarant
 | A [reported overflow issue](https://github.com/openai/codex/issues/54040) describes inaccessible remove controls in another web composer. | Use this as a test case. It does not establish a defect in SoHub. |
 
 **Pending checks.** In Android browser and installed modes, attach enough images to overflow the row. Reach and remove the last one, then the first, while editing a multiline draft. Repeat with a keyboard on desktop. Check that the page stays within the viewport, every item remains accessible, the text survives removal and the row disappears after the last removal. Record actual results separately.
+
+**Preview evidence · 23 December 2026.** Chromium exercised the mockup at widths of 320, 360, 390, 430, 768 and 1180 px. Adding and removing sample items preserved the draft and caret. Removing all attachments hid the strip. Empty submission was disabled. The sample plan switched between formatted and source views. Simulated touch exposed a release click that closed the sheet and a focus change that moved the add button before the click. Both cases passed after correction. The French workshop copy also passed the touch sequence from the screen selector through simulated send. Device, clipboard, camera, storage and delivery remain unverified by this study.
 
 ## Access checks for the first release
 

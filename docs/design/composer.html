@@ -1,0 +1,435 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>SoHub · Composer preview</title>
+<style>
+*{box-sizing:border-box}
+:root{--accent:#c2410c;--ink:#1d1d1f;--muted:#605e5c;--line:#e6e2dd;--paper:#f4f1ed;--peach:#ffe3cc}
+body{margin:0;background:var(--paper);font:15px/1.42 system-ui,sans-serif;color:var(--ink);height:100dvh;display:flex;flex-direction:column}
+[hidden]{display:none!important}
+button,textarea,a{font:inherit;color:inherit;background:none;border:0;text-decoration:none}
+button,a{cursor:pointer;touch-action:manipulation;display:flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;gap:8px;padding:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.studio,header,footer,.input,.rail,nav{display:flex;align-items:center}
+.studio{background:#242424;color:#fff;padding:0 max(14px,calc((100vw - 1148px)/2));font-size:13px;gap:10px}
+.studio b{font-weight:600}
+.studio button{font-size:13px;color:white}
+.studio svg{width:17px}
+.spacer{flex:1}
+main{width:min(100%,660px);background:white;flex:1;align-self:center;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;min-height:0;border-top:4px solid var(--accent)}
+header{border-bottom:1px solid var(--line);padding:4px 8px;gap:3px}
+header b{font-size:16px}
+header small{display:flex;align-items:center;font-size:12px;gap:5px;color:var(--muted)}
+header small:before{content:"";width:7px;height:7px;background:#176b3e;border-radius:50%}
+.avatar{display:grid;place-items:center;width:34px;height:34px;color:var(--accent);background:#fff0e3;border-radius:11px;margin-right:6px}
+#log{overflow:auto;overscroll-behavior:contain;padding:12px 16px;display:flex;flex-direction:column;gap:12px}
+#log>*{flex:none}
+.day{color:var(--muted);font-size:12px;align-self:center;display:flex;align-items:center;gap:10px}
+.day:before,.day:after{content:"";background:var(--line);width:38px;height:1px}
+article{background:#f1eeea;border-radius:14px 14px 14px 4px;padding:9px 13px;align-self:start;max-width:90%;overflow-wrap:anywhere;-webkit-touch-callout:none;user-select:none;touch-action:pan-y}
+.mine{align-self:end;border-radius:14px 14px 4px 14px;background:var(--peach)}
+article b{font-size:13px}
+footer{gap:6px;justify-content:flex-end;color:var(--muted);font-size:12px;margin-top:3px}
+footer svg{width:16px;height:16px}
+.plan{position:relative;width:min(94%,440px);max-width:100%}
+.plan button{position:absolute;top:0;right:0}
+h2{font-size:17px;margin:6px 0}
+p{margin:4px 0}
+table{width:100%;border-spacing:0;font-size:14px;text-align:left;background:#fff;border:1px solid #ded9d4;border-radius:9px;margin:9px 0}
+td,th{padding:6px 9px}
+th{font-size:13px;color:var(--muted)}
+td{border-top:1px solid var(--line)}
+td:last-child,th:last-child{text-align:right;white-space:nowrap}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 monospace;user-select:text}
+#draft{border-top:1px solid var(--line);padding:8px 0;background:#fff;min-width:0}
+.rail{padding:0 12px 8px;overflow-x:auto;overscroll-behavior-x:contain;gap:8px;scrollbar-width:thin}
+.tile{position:relative;flex:none}
+.tile .view{height:74px;width:86px;background:#f4f1ed;border:1px solid #c9c4be;border-radius:10px;overflow:hidden}
+.tile .doc{width:116px;align-items:flex-start;justify-content:center;flex-direction:column;padding:8px;gap:5px;font-weight:600;font-size:12px}
+.doc svg{color:#a53124}
+.tile .remove{position:absolute;top:-5px;right:-5px;width:44px;height:44px;align-items:flex-start;justify-content:flex-end;padding:8px}
+.remove svg{background:#282828;color:white;border:1px solid #fff;border-radius:50%;padding:3px}
+.art{width:100%;height:100%;object-fit:cover;stroke:none;fill:currentColor}
+.input{align-items:flex-end;gap:6px;padding:0 12px}
+.input button{border-radius:50%;width:44px;flex:none}
+#add{background:#f4f1ed}
+#send{background:var(--accent);color:white}
+#send:disabled{background:#e6e2dd;color:#605e5c;cursor:default}
+textarea{width:100%;min-width:0;padding:10px 12px;line-height:22px;resize:none;min-height:44px;border:1px solid #938d88;font-size:16px;max-height:min(132px,27dvh);border-radius:15px}
+nav{border-top:1px solid var(--line);padding:4px 0 max(4px,env(safe-area-inset-bottom))}
+nav a{flex:1;color:var(--muted);flex-direction:column;gap:2px;font-size:12px;font-weight:500}
+nav a:first-child{color:var(--accent);font-weight:650}
+nav svg{width:20px;height:20px}
+dialog{position:fixed;inset:auto 0 0;width:min(100%,540px);max-width:none;max-height:90dvh;padding:8px 16px max(16px,env(safe-area-inset-bottom));border:0;border-radius:22px 22px 0 0;color:var(--ink);box-shadow:0 3px 25px #0002;margin:0 auto}
+dialog::backdrop{background:#1d19164d}
+dialog:before{display:block;content:"";width:38px;height:4px;border-radius:8px;margin:0 auto 6px;background:#d6d1cd}
+dialog header{padding:0 0 4px;margin-bottom:6px}
+dialog>button{width:100%;justify-content:flex-start;gap:14px;padding:9px 10px;font-weight:500;min-height:50px;border-radius:10px}
+dialog>button svg{color:var(--accent)}
+dialog p{font-size:13px;color:var(--muted);padding:4px 8px}
+dialog .art{height:min(57dvh,370px);border-radius:12px}
+#notice{position:fixed;top:22%;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 14px;border-radius:10px;font-size:14px;max-width:92%;width:max-content;pointer-events:none}
+#notice:empty{display:none}
+@media(hover:hover){button:hover,nav a:hover{background:#0000000a}.remove:hover{background:transparent}}
+@media(max-width:859px){
+ body.keyboard :is(nav,.studio){display:none}
+}
+@media(max-width:360px){
+ .studio{gap:4px;padding-inline:9px;font-size:12px}
+ .studio b{white-space:nowrap}
+ .studio button{font-size:12px}
+}
+@media(max-height:610px){
+ #log{padding:6px 12px}
+ .plan{padding-block:6px}
+ .plan h2{margin-block:3px;font-size:16px}
+ .plan table{margin-block:5px}
+ .plan td,.plan th{padding:4px 6px;font-size:13px}
+}
+@media(max-height:480px){
+ nav{display:none}
+ .tile .view{height:56px}
+ #log{padding:6px 12px}
+ header{padding-block:0}
+}
+@media(min-width:860px){
+ main{width:min(100%,1184px);grid-template-columns:215px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+ main>*{grid-column:2}
+ nav{grid-column:1;grid-row:1/4;flex-direction:column;padding:14px;border-right:1px solid var(--line);border-top:0;gap:4px}
+ nav a{width:100%;flex:none;flex-direction:row;justify-content:flex-start;gap:12px;padding:10px;border-radius:10px;font-size:15px}
+ nav a:first-child{background:#fff1e5}
+ #log,#draft,main>header{padding-inline:clamp(20px,5vw,88px)}
+ #draft{padding-block:16px}
+ .rail,.input{padding-inline:0}
+ article{max-width:76%}
+ dialog:not(.preview){width:300px;inset:auto;margin:0;border-radius:14px;padding:10px}
+ dialog:not(.preview):before{display:none}
+ dialog::backdrop{background:#0001}
+ dialog.preview{inset:0;margin:auto;border-radius:16px}
+}
+</style>
+</head>
+<body>
+<div class="studio"><b>SoHub · Preview</b><span class="spacer"></span><button id="reset" data-icon="reset">Reset</button><button aria-label="Help" id="help" data-icon="help"></button></div>
+<main>
+<header>
+ <a href="index.html?p=23" aria-label="Back to messages" data-icon="back"></a>
+ <span class="avatar" data-icon="terminal"></span>
+ <div class="spacer"><b>Atlas · Codex</b><small>Available</small></div>
+ <button id="refresh" aria-label="Refresh" data-icon="reset"></button>
+</header>
+<section id="log" aria-label="Messages">
+ <div class="day">Today</div>
+ <article class="mine" tabindex="0"><b>You</b><p>Can we review the mobile chat together?</p><footer>10:32 <span data-icon="check" aria-label="Delivered"></span></footer></article>
+ <article class="plan" tabindex="0">
+  <b>Atlas · Codex</b><button aria-label="Message options" data-icon="more" id="options"></button>
+  <div id="formatted">
+   <h2>Mobile review plan</h2>
+   <table><thead><tr><th>Step</th><th>Time</th></tr></thead>
+   <tbody><tr><td>Review the screenshots</td><td>5 min</td></tr><tr><td>Check the layout</td><td>10 min</td></tr><tr><td>Test on Android</td><td>5 min</td></tr></tbody></table>
+   <p>Send me the screenshots and the file.</p>
+  </div>
+  <pre hidden id="source">## Mobile review plan
+
+| Step | Time |
+| --- | ---: |
+| Review the screenshots | 5 min |
+| Check the layout | 10 min |
+| Test on Android | 5 min |
+
+Send me the screenshots and the file.</pre>
+  <footer>10:33</footer>
+ </article>
+</section>
+<div id="draft">
+ <div class="rail" role="group" aria-label="Attachments"></div>
+ <div class="input">
+  <button id="add" data-icon="plus" aria-label="Add an attachment"></button>
+  <textarea rows="1" placeholder="Write a message…" aria-label="Message">Here are the screenshots.</textarea>
+  <button id="send" data-icon="up" aria-label="Simulate sending"></button>
+ </div>
+</div>
+<nav aria-label="Main">
+ <a href="index.html?p=23" data-icon="chat" aria-current="page">Messages</a>
+ <a href="index.html?p=8&pilot=1" data-icon="devices">Devices</a>
+ <a href="index.html?p=10&pilot=1" data-icon="gear">Administration</a>
+</nav>
+</main>
+<dialog aria-labelledby="title"></dialog>
+<div id="notice" role="status"></div>
+<template id="screen">
+<svg class="art" viewBox="0 0 180 140" aria-hidden="true">
+ <rect width="180" height="140" fill="#eee7df"/>
+ <rect x="26" y="6" width="128" height="160" fill="white" rx="8"/>
+ <path d="M29 9H151" stroke="#c2410c" stroke-width="5"/>
+ <circle cx="45" cy="27" r="8" fill="#c2410c"/>
+ <path d="M60 26h46" stroke="#36322f" stroke-width="5"/>
+ <rect x="62" y="42" width="78" height="22" rx="7" fill="#ffe3cc"/>
+ <rect x="38" y="72" width="88" height="38" rx="7" fill="#f1eeea"/>
+ <path d="M71 52h57M48 82h36M48 90h65M48 98h44" stroke="#8f8177" stroke-width="3"/>
+ <rect x="78" y="118" width="62" height="20" rx="7" fill="#ffe3cc"/>
+</svg>
+</template>
+<template id="photo">
+<svg class="art" viewBox="0 0 180 140" aria-hidden="true">
+ <rect width="180" height="140" fill="#ffdec0"/>
+ <circle cx="60" cy="49" r="27" fill="#fff9db"/>
+ <path fill="#d78a64" d="M0 68L28 50 83 92 131 42 180 72V140H0Z"/>
+ <path fill="#90554a" d="M0 110L62 73 128 111 180 79V140H0Z"/>
+ <path fill="#344944" d="M0 116Q37 131 111 103T180 96V140H0Z"/>
+ <path fill="#24332d" d="M118 114l13-40 12 40h-10v14h-5v-14zm22 6 8-27 9 27h-7v9h-4v-9z"/>
+</svg>
+</template>
+<template id="graph">
+<svg class="art" viewBox="0 0 180 140" aria-hidden="true">
+ <rect width="180" height="140" fill="#263544"/>
+ <path d="M18 45h144M18 75h144M18 105h144" stroke="#4f5c69" stroke-width="2"/>
+ <path d="M18 23h54" stroke="#e1e9ed" stroke-width="6"/>
+ <path d="M18 105l27-27 24 6 25-32 31 16 34-32" stroke="#ff9663" stroke-width="5" fill="none"/>
+ <path d="M18 118l32-10 21 3 35-26 23 8 30-18" stroke="#87c7b1" stroke-width="5" fill="none"/>
+</svg>
+</template>
+<script>
+const $ = selector => document.querySelector(selector);
+const paths = {
+ back:'M20 12H4m7-7-7 7 7 7',more:'M5 12h.2M12 12h.2M19 12h.2',
+ terminal:'m5 7 5 5-5 5m8 0h6',up:'M12 20V4m-7 7 7-7 7 7',plus:'M4 12h16M12 4v16',
+ reset:'M4 10a8 8 0 1 1 1 7M4 4v6h6',check:'m2 12 4 4L16 6m-5 9 2 2 9-10',
+ close:'m5 5 14 14M5 19 19 5',help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2l-2 2v1m0 3v.1',
+ chat:'M21 12a9 8 0 0 1-13 7l-5 2 1-5a9 8 0 1 1 17-4M8 11h8m-8 3h5',
+ devices:'M12 17H3V4h18v4M7 20h5m-2-3v3m5-9h7v10h-7z',
+ gear:'m12 2 9 5v10l-9 5-9-5V7zM16 12a4 4 0 1 0-8 0 4 4 0 0 0 8 0',
+ file:'M5 2h9l5 5v15H5zM14 2v6h5M8 13h8m-8 4h6',
+ camera:'M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+ picture:'M3 3h18v18H3zM3 17l6-6 5 5 3-3 4 4M15 8h.1',
+ paste:'M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4',
+ source:'m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16'
+};
+function icon(key){
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ const path=document.createElementNS(svg.namespaceURI,'path');
+ path.setAttribute('d',paths[key]);
+ if(key==='more') path.setAttribute('stroke-width',3.5);
+ svg.setAttribute('viewBox','0 0 24 24');
+ svg.setAttribute('aria-hidden','true');
+ svg.append(path);
+ return svg;
+}
+document.querySelectorAll('[data-icon]').forEach(node=>node.prepend(icon(node.dataset.icon)));
+const dialog=$('dialog'), log=$('#log'), rail=$('.rail'), field=$('textarea');
+let alertTimer;
+function notify(text){
+ clearTimeout(alertTimer);
+ $('#notice').textContent=text;
+ alertTimer=setTimeout(()=>$('#notice').textContent='',2400);
+}
+function button(label,key,action,visible=true){
+ const node=document.createElement('button');
+ node.setAttribute('aria-label',label);
+ node.append(icon(key));
+ if(visible) node.append(label);
+ node.onclick=action;
+ return node;
+}
+function note(text){
+ const p=document.createElement('p');
+ p.textContent=text;
+ return p;
+}
+function panel(title,anchor,items,preview=false){
+ $('#notice').textContent='';
+ if(dialog.open) dialog.close();
+ const head=document.createElement('header');
+ const heading=document.createElement('b');
+ heading.id='title';
+ heading.className='spacer';
+ heading.textContent=title;
+ head.append(heading,button('Close','close',()=>dialog.close(),false));
+ dialog.replaceChildren(head,...items);
+ dialog.classList.toggle('preview',preview);
+ dialog.style.cssText='';
+ dialog.showModal();
+ if(!preview && matchMedia('(min-width:860px)').matches){
+  const pos=anchor.getBoundingClientRect?.()??anchor;
+  const {offsetWidth:w,offsetHeight:h}=dialog;
+  dialog.style.left=Math.max(8,Math.min(innerWidth-w-8,pos.left))+'px';
+  dialog.style.top=Math.max(8,Math.min(innerHeight-h-8,pos.top>h?pos.top-h-4:pos.bottom+4))+'px';
+ }
+}
+dialog.onclick=e=>{
+ const rect=dialog.getBoundingClientRect();
+ if(e.target===dialog && (e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom))dialog.close();
+};
+$('#reset').onclick=()=>location.reload();
+$('#refresh').onclick=()=>notify('Preview only · No network request');
+$('#help').onclick=e=>panel('Try the preview',e.currentTarget,[
+ note('Swipe through the attachments. Tap one to inspect it or use the cross to remove it.'),
+ note('Hold the plan or right-click it to read the Markdown source.'),
+ note('All files are examples. Nothing is uploaded or sent. Reset restores the draft.')
+],true);
+const examples=[
+ ['screen','Chat.png'],['photo','Valley.jpg'],['file','Review.pdf'],['graph','Metrics.png']
+];
+function sync(){
+ const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<8;
+ rail.hidden=!rail.children.length;
+ $('#send').disabled=!field.value.trim() && rail.hidden;
+ field.style.height='auto';
+ field.style.height=(field.scrollHeight+2)+'px';
+ if(bottom)log.scrollTop=log.scrollHeight;
+}
+function sample([type,name],initial=false){
+ const tile=document.createElement('div');
+ tile.className='tile';
+ const file=type==='file';
+ const art=file?icon('file'):$('#'+type).content.firstElementChild.cloneNode(true);
+ const open=document.createElement('button');
+ open.className=file?'view doc':'view';
+ open.setAttribute('aria-label','Preview '+name);
+ open.append(art);
+ if(file)open.append(name);
+ function remove(){
+  const target=tile.nextElementSibling||tile.previousElementSibling;
+  const editing=document.activeElement===field;
+  tile.remove();
+  sync();
+  if(!editing)(target?.querySelector('.remove')||$('#add')).focus({preventScroll:true});
+ }
+ open.onclick=()=>panel(name,open,[
+  ...(file?[note('Review notes · 1 page'),note('Check the input width and confirm that all attachments can be removed.')]:[art.cloneNode(true)]),
+  button('Remove attachment','close',()=>{dialog.close();remove()})
+ ],true);
+ const cross=button('Remove '+name,'close',remove,false);
+ cross.className='remove';
+ tile.append(open,cross);
+ rail.append(tile);
+ sync();
+ if(!initial) rail.scrollLeft=rail.scrollWidth;
+}
+examples.forEach(item=>sample(item,true));
+let counter=1;
+function choose(label,key,type,ext){
+ return button(label,key,()=>{
+  dialog.close();
+  sample([type,label+' '+(++counter)+'.'+ext]);
+  notify('Example added to the draft');
+ });
+}
+$('#add').onclick=e=>panel('Add to message',e.currentTarget,[
+ choose('Gallery','picture','screen','png'),choose('Take a photo','camera','photo','jpg'),
+ choose('Paste an image','paste','graph','png'),choose('File','file','file','pdf'),
+ note('Samples only. No access to your device or clipboard.')
+]);
+function menu(article,anchor){
+ const items=[];
+ if(article.classList.contains('plan')){
+  const formatted=$('#formatted'),source=$('#source');
+  items.push(button(source.hidden?'Show plain text':'Show Markdown','source',()=>{
+   dialog.close();
+   formatted.hidden=!formatted.hidden;
+   source.hidden=!source.hidden;
+   article.scrollIntoView({block:'nearest'});
+  }));
+ }
+ items.push(button('Copy text','paste',()=>{dialog.close();notify('Copy simulated')}));
+ if(article.classList.contains('plan')){
+  items.push(button('Copy Markdown','source',()=>{dialog.close();notify('Copy simulated')}));
+ }
+ panel('Message',anchor,items);
+}
+$('#options').onclick=e=>menu($('.plan'),e.currentTarget);
+let timer;
+function stopHold(){clearTimeout(timer)}
+function interactive(article){
+ let held=false;
+ // A long press can synthesize a click on the sheet after the finger lifts.
+ article.addEventListener('touchend',e=>{
+  if(held && e.cancelable)e.preventDefault();
+  held=false;
+ },{passive:false});
+ article.oncontextmenu=e=>{
+  e.preventDefault();
+  stopHold();
+  if(e.pointerType==='touch')held=true;
+  if(!dialog.open)menu(article,{left:e.clientX,top:e.clientY,bottom:e.clientY});
+ };
+ article.onpointerdown=e=>{
+  held=false;
+  if(e.pointerType==='mouse'||e.target.closest('button,pre'))return;
+  stopHold();
+  timer=setTimeout(()=>{held=true;menu(article,article)},500);
+ };
+ for(const name of ['pointermove','pointerup','pointercancel','lostpointercapture']){
+  article.addEventListener(name,stopHold);
+ }
+ article.onkeydown=e=>{
+  if(e.target!==article)return;
+  if(e.key==='ContextMenu'||e.key==='Enter'||(e.key==='F10'&&e.shiftKey)){
+   e.preventDefault();menu(article,article);
+  }
+ };
+}
+document.querySelectorAll('article').forEach(interactive);
+field.oninput=sync;
+// Changing layout on focus moves the tapped control before its click lands.
+let restingHeight=innerHeight;
+function viewport(){
+ const visible=window.visualViewport?.height??innerHeight;
+ const editing=document.activeElement===field;
+ document.body.classList.toggle('keyboard',editing && restingHeight-visible>100);
+ if(!editing && visible>=innerHeight)restingHeight=innerHeight;
+ sync();
+}
+field.onfocus=viewport;
+field.onblur=()=>document.body.classList.remove('keyboard');
+window.addEventListener('resize',viewport);
+window.visualViewport?.addEventListener('resize',viewport);
+$('#draft').addEventListener('pointerdown',event=>{
+ if(document.activeElement===field && event.target.closest('button'))event.preventDefault();
+});
+$('#send').onclick=()=>{
+ const message=document.createElement('article');
+ message.className='mine';
+ message.tabIndex=0;
+ const name=document.createElement('b');
+ name.textContent='You';
+ message.append(name);
+ const attachments=[...rail.querySelectorAll('.view')];
+ if(attachments.length){
+  const files=document.createElement('div');
+  files.className='rail';
+  for(const view of attachments){
+   const tile=document.createElement('div');
+   tile.className='tile';
+   const copy=view.cloneNode(true);
+   copy.onclick=()=>panel(copy.getAttribute('aria-label'),copy,[copy.firstElementChild.cloneNode(true)],true);
+   tile.append(copy);
+   files.append(tile);
+  }
+  message.append(files);
+ }
+ if(field.value.trim()){
+  const body=note(field.value);
+  body.style.whiteSpace='pre-wrap';
+  message.append(body);
+ }
+ const status=document.createElement('footer');
+ status.textContent='Preview · Simulated send';
+ message.append(status);
+ interactive(message);
+ log.append(message);
+ field.value='';
+ rail.replaceChildren();
+ sync();
+ log.scrollTop=log.scrollHeight;
+};
+sync();
+log.scrollTop=log.scrollHeight;
+</script>
+</body>
+</html>

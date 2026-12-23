@@ -68,3 +68,9 @@ Refresh is the only persistent manual action. It requests a fresh source check w
 ## Primary navigation
 
 Use one primary navigation throughout Messages, Devices and Administration. Keep authorized destinations in that order with identical labels and icons across pages. Move only the current indicator. Hide navigation during first-device setup. The account site remains a separate environment.
+
+## Composer and message menu study
+
+The [composer preview](composer.html) keeps a single scrolling strip of attachments above the writing row. Each image opens a preview. Files show a name and type. Give each item a separate removal control. Preserve the text and caret on removal. Omit the strip when empty. Use 44 px add and send buttons around a flexible textarea. Grow from one to five lines, constrained by the keyboard. Hide the phone tabs during editing.
+
+Open attachment choices and message actions as bottom sheets on touch screens and anchored menus on desktop. Keep the system selection menu in the editor. On bubbles, support long press, secondary click and keyboard access. Keep the source view local to the selected bubble. Gallery, camera and clipboard actions in this study use sample content only.

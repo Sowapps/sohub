@@ -543,7 +543,13 @@ const app = document.querySelector('.app');
 app.classList.toggle('chat',chat);
 const chooser = document.querySelector('#screen');
 pages.forEach((item,index) => chooser.add(new Option(item.dataset.title,String(index),false,index === current)));
-chooser.addEventListener('change',() => { location.search = '?p=' + chooser.value; });
+chooser.add(new Option('Chat · Attachment preview', 'composer'));
+chooser.addEventListener('change',() => {
+ if (chooser.value === 'composer') {
+  chooser.value = String(current);
+  location.href = 'composer.html';
+ } else location.search = '?p=' + chooser.value;
+});
 document.title = 'SoHub · ' + page.dataset.title + ' · Preview';
 const scope = pilot ? 'First release' : foundation ? 'Foundation' : 'Design study';
 document.querySelector('#description').textContent = scope+' · '+page.dataset.text;
