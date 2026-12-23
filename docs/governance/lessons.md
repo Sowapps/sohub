@@ -39,3 +39,9 @@ The integration suite reused a simulated service after suspending and restoring 
 ## Test the first installation and the upgrade separately
 
 A fixture with a pre-existing server hid a missing first-host enrollment path. A single organization hid implicit selection of the first option. Start with an empty database, use the public front controller and add a second organization before testing access isolation. Repeat on the previous populated schema. Exercise browser redirects with HTTPS and a trusted test certificate. Keep synthetic delivery boundaries explicit.
+
+## Prove the actual client route
+
+**Observation.** A passing editor test did not cover TLS, account access, browser refresh or the model reply. The integrated run also exposed contention on a constrained development server. A daemon can own a transcript that the visible client cannot prove belongs to its pane.
+
+**Practice.** Run the [end-to-end browser exercise](../link.md#full-local-exercise) from a clean archive on normal database settings. Check the exact native log, replay behavior and neighboring pane. Report the client launch mode, synthetic model and device type separately. Keep the integrated exercise available for the next client upgrade. Estimate follow-up work from these repeatable runs and distinguish remaining device access from elapsed development time.

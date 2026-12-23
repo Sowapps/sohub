@@ -43,6 +43,6 @@ Before each plan, check the target release and every unassigned item. At each re
 
 ## V1 follow-up after the integration run
 
-Retain the five open outcomes in the [implementation register](v1.md). Also carry forward acceptance on a physical phone, provider delivery with the app closed, real remote assistant compatibility, identity metadata and registration coverage, key protection review and the container run. These are dependencies or unverified parts of existing outcomes. Keep the installed web client and desktop browser in scope. A native wrapper remains a later release item until its assignment criterion is met.
+After plan C, five outcomes remained. After plan D, the [implementation register](v1.md) retains the physical phone reply. Also carry forward acceptance on a physical phone, provider delivery with the app closed, real remote assistant compatibility, identity metadata and registration coverage, key protection review and the container run. These are dependencies or unverified parts of existing outcomes. Keep the installed web client and desktop browser in scope. A native wrapper remains a later release item until its assignment criterion is met.
 
 **23 December 2026 · plan D.** Checked tmux submission replaces the absolute input guarantee within V1. Local draft handoff to mobile remains an operator idea for later review if the agent client can expose the draft and its owner can approve sharing. Never infer consent from a busy editor. Review with the next client capability assessment.
