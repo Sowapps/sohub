@@ -102,6 +102,16 @@ final readonly class Web
         } catch (Fault $error) {
             return new Response('', $error->status, $headers);
         }
+        if ($request->getPathInfo() === '/app/connect') {
+            if ($request->headers->get('X-SoHub-View') !== $context) {
+                return new Response('', 403, $headers);
+            }
+            $pending = LocalEnrollment::offer($viewer);
+            return new JsonResponse(['offer'=>$pending ? [
+                'id'=>$pending['id'], 'name'=>$pending['name'], 'until'=>gmdate('c',$pending['until']),
+                'renewal'=>isset($pending['prior']),
+            ] : null], 200, $headers);
+        }
         foreach (['offer.js' => 'text/javascript', 'install.js' => 'text/javascript', 'scope.js' => 'text/javascript', 'app.css' => 'text/css', 'app.js' => 'text/javascript',
             'conversation.css' => 'text/css', 'conversation.js' => 'text/javascript', 'messages.js' => 'text/javascript', 'attachments.js' => 'text/javascript',
             'layout.css' => 'text/css', 'manage.css' => 'text/css', 'manage.js' => 'text/javascript'] as $name => $type) {

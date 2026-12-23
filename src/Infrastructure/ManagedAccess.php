@@ -113,6 +113,17 @@ final readonly class ManagedAccess implements Management
 
     private function enroll(Context $caller, stdClass $data): array
     {
+        if (isset($data->resume_contact)) {
+            if (!isset($data->device_id) || !$caller->source || !$this->db->run(
+                'WITH owned AS ('.SessionWindow::OWNED.') '.<<<'SQL'
+                    SELECT 1 FROM owned o JOIN allowed_contact g ON g.contact_id=o.contact
+                    WHERE o.contact=? AND o.device_id=? AND o.actor_id=? AND o.source_id=?
+                        AND o.organization_id=? AND g.context_id=? AND o.closed IS NOT NULL AND o.name=?
+                    SQL, [$data->resume_contact, $data->device_id, $caller->actor, $caller->source,
+                        $caller->organization, $caller->id, $data->name])->fetchColumn()) {
+                throw Fault::hidden();
+            }
+        }
         if ($data->create_device ?? false) {
             if (!$caller->source || !$caller->administrator || !$this->db->run(
                 'SELECT 1 FROM installation WHERE NOT device_addition_closed FOR SHARE')->fetchColumn()) {

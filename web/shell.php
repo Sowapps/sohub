@@ -7,15 +7,21 @@ use Sowapps\SoHub\Protocol\Operation;
 $escape = static fn (string $text) => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $label = static fn (string $key) => $escape($copy[$key]);
 $connection = static function () use ($offer, $escape, $label) {
-    if (!$offer) {
-        return;
-    } ?>
+    ?>
+    <template id="offerSlot">
+        <section id="connection" class="card">
+            <h2><?= $label('serverLink') ?></h2><strong></strong><p></p>
+            <p class="meta"><?= $label('linkUntil') ?> <time></time></p>
+            <button type="button"></button><p role="status"></p>
+        </section>
+    </template>
+    <?php if (!$offer) return; ?>
     <section id="connection" class="card">
         <h2><?= $label('serverLink') ?></h2>
         <strong><?= $escape($offer['name']) ?></strong>
-        <p><?= $label('linkHelp') ?></p>
+        <p><?= $label(isset($offer['prior']) ? 'renewHelp' : 'linkHelp') ?></p>
         <p class="meta"><?= $label('linkUntil') ?> <time datetime="<?= gmdate('c', $offer['until']) ?>"></time></p>
-        <button type="button" value="<?= $escape($offer['id']) ?>"><?= $label('linkSession') ?></button>
+        <button type="button" value="<?= $escape($offer['id']) ?>"><?= $label(isset($offer['prior']) ? 'renewSession' : 'linkSession') ?></button>
         <p role="status"></p>
     </section>
 <?php };
@@ -43,7 +49,7 @@ $connection = static function () use ($offer, $escape, $label) {
     <link rel="stylesheet" href="/app/layout.css">
     <script defer src="/app/scope.js"></script>
     <script defer src="/app/install.js"></script>
-    <?php if ($offer): ?><script defer src="/app/offer.js"></script><?php endif ?>
+    <?php if ($can(Operation::Enroll) && $viewer->source): ?><script defer src="/app/offer.js"></script><?php endif ?>
 </head>
 <body data-scope="<?= $escape($context) ?>" data-copy="<?= $escape(json_encode($copy, JSON_THROW_ON_ERROR)) ?>"
       data-operations="<?= $escape(json_encode($operations, JSON_THROW_ON_ERROR)) ?>">

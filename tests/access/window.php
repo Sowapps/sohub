@@ -10,6 +10,8 @@ $contact = $active['contact_point_id'];
 $read = fn () => $call(Operation::History, $filter+$keep);
 $list = fn () => array_column($call(Operation::Contacts, $keep)['items'], null, 'id');
 $before = $list()[$contact];
+$renew = ['resume_contact'=>$contact,'name'=>$registration['name']]+$enroll;
+$call(Operation::Enroll, $renew, 404);
 $f->check($before['session_until'] === $until && !isset($before['archived_at']), 'Original expiry');
 $call(Operation::History, $keep, 400);
 $call(Operation::Contacts, $keep, 403, 'other');
@@ -23,7 +25,9 @@ $f->check(isset($closed['archived_at']) && !$closed['capabilities'] && $closed['
 $f->check($read()['items'][0]['content']['text'] === 'Synthetic reply', 'Owner history after expiry');
 $call(Operation::Send, ['in_reply_to'=>$answer['id'],'content'=>$text('No transfer')],404);
 $call(Operation::Register, ['instance'=>$f->id('live.run')]+$registration,409,bearer:$key);
-$fresh = $call(Operation::Register, ['instance'=>$f->id('renewed')]+$registration,bearer:$key);
+$nextHost = $call(Operation::Enroll, $renew);
+$call(Operation::Enroll, ['device_id'=>$f->id('remote')]+$renew, 404);
+$fresh = $call(Operation::Register, ['instance'=>$f->id('renewed')]+$registration,bearer:$nextHost['credential']);
 $f->check($fresh['contact_point_id'] !== $contact && !$call(Operation::History,
     ['contact_point_id'=>$fresh['contact_point_id']]+$keep)['items'], 'A new instance starts empty');
 $call(Operation::End, ['instance'=>$f->id('live.run'),'contact_point_id'=>$contact],bearer:$key);
@@ -34,4 +38,5 @@ $restore($f->id('other'));
 $f->check(!$f->sql('SELECT 1 FROM allowed_contact WHERE context_id=? AND contact_id=?',
     [$f->id('other'),$contact])->fetchColumn(), 'Another source cannot recover grants');
 $f->sql('UPDATE access_context SET revoked_at=now() WHERE id=?', [$host['id']]);
+$call(Operation::Enroll, $renew, 404);
 $f->check(!isset($list()[$contact]) && !$read()['items'], 'Host withdrawal ends archive access');

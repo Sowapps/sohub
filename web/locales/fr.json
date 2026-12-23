@@ -183,6 +183,8 @@
     "archivedAt": "Lecture seule · Fin le",
     "archived": "Session terminée · Lecture seule",
     "undelivered": "Message non remis",
+    "renewSession": "Reconnecter",
+    "renewHelp": "Ouvre une nouvelle session sur ce serveur. La discussion précédente reste en lecture seule.",
     "linkSession": "Relier cette session",
     "linkHelp": "Les messages de cet appareil arriveront dans la session en cours. Ses réponses finales apparaîtront ici.",
     "linkUntil": "Accès jusqu’au",

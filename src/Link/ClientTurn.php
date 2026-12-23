@@ -15,6 +15,12 @@ final class ClientTurn
     private ?string $turn = null;
     private bool $received = false;
     private ?string $answer = null;
+    private bool $superseded = false;
+
+    public function superseded(): bool
+    {
+        return $this->superseded;
+    }
     private ?string $candidate = null;
 
     public function __construct(
@@ -29,7 +35,7 @@ final class ClientTurn
 
     public function acceptsGuidance(string $turn): bool
     {
-        return $this->turn === $turn && $this->received && $this->answer === null;
+        return !$this->superseded && $this->turn === $turn && $this->received && $this->answer === null;
     }
 
     public function received(): bool
@@ -44,7 +50,7 @@ final class ClientTurn
 
     public function append(array $entry): void
     {
-        if ($this->answer !== null) {
+        if ($this->superseded || $this->answer !== null) {
             return;
         }
         if ($this->client === AgentClient::Claude) {
@@ -67,6 +73,14 @@ final class ClientTurn
             $this->turn = $id;
         } elseif ($type === 'item_completed' && ($event['item']['type'] ?? null) === 'UserMessage') {
             $content = $event['item']['content'] ?? [];
+            // Local input on the acknowledged root changes the audience of the final answer.
+            if ($this->received && ($event['turn_id'] ?? null) === $this->turn
+                && ($event['root_turn_id'] ?? $this->turn) === $this->turn
+                && ($event['thread_id'] ?? null) === $this->thread && $content
+                && $content !== [['type'=>'text','text'=>$this->literal]]) {
+                $this->superseded = true;
+                return;
+            }
             if (!$this->turn || $this->received || ($event['turn_id'] ?? null) !== $this->turn
                 || (array_key_exists('root_turn_id', $event) && $event['root_turn_id'] !== $this->turn)
                 || ($event['thread_id'] ?? null) !== $this->thread || count($content) !== 1

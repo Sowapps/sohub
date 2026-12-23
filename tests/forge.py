@@ -94,3 +94,40 @@ with tempfile.TemporaryDirectory() as work:
             else:
                 raise AssertionError('Unexpected redirect accepted')
     print('Anonymous routes and redirect boundaries passed.')
+
+    wait = controller['await_expiry']
+    with patch.dict(wait.__globals__, active=Mock(return_value=False)), patch('time.sleep'):
+        for remaining, current, target, valid in (
+                (600, values, identity, False), (0, values, ('different',), False),
+                (0, values[:-1] + (until + 1,), identity, False), (0, values, identity, True)):
+            with patch('time.time', return_value=until-remaining), patch.dict(
+                    controller['CHECKS'], binding=Mock(return_value=current), check_target=Mock(return_value=target)):
+                try:
+                    wait(values, identity)
+                except ValueError:
+                    assert not valid
+                else:
+                    assert valid
+    watch = controller['watch']
+    settings = private/'link.conf'
+    original = '\n'.join(map(str, values))+'\n'
+    pair = str(uuid.uuid4()), str(uuid.uuid4())
+    settings.write_text(original)
+    with patch.dict(watch.__globals__, current_pair=Mock(return_value=pair), eligible=Mock(),
+                    await_expiry=Mock(), PRIVATE=private, serve=Mock(return_value=0)), patch.dict(
+                    controller['CHECKS'], binding=Mock(return_value=values), check_target=Mock(return_value=identity),
+                    SETTINGS=settings), patch('time.time',return_value=until), patch('subprocess.run'):
+        eligible = watch.__globals__['eligible']
+        with patch.object(eligible,'side_effect',[None, ValueError]):
+            try:
+                watch()
+            except ValueError:
+                assert settings.read_text() == original
+                watch.__globals__['serve'].assert_not_called()
+            else:
+                raise AssertionError('Withdrawal ignored')
+        eligible.side_effect = None
+        assert watch() == 0
+        assert settings.read_text() == original.replace(str(until),str(until+86400))
+        watch.__globals__['serve'].assert_called_once_with(renewal=pair,expected=identity)
+    print('Expiry, early stop, replaced process, changed settings, withdrawal and explicit renewal passed.')

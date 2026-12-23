@@ -24,3 +24,7 @@ On 23 December 2026 the isolated 0.179.0 exercise passed with a direct foregroun
 ## Terminal guidance
 
 On the isolated 0.179.0 client, Enter during work can display a pending message before the native log records it. Tab offers ordinary queueing. Never send Escape to force an interruption or clear a draft. The phone guidance fixture compares both native turn identifiers and checks the quoted reply. A rendered queue entry alone cannot authorize exporting the final answer. Check both direct tmux and Bash child layouts after a client upgrade.
+
+## Unattended checks
+
+A local approval prompt can suspend the supervisor without generating a chat message. Use a single scoped invocation for each supported exercise. Shell substitutions and compound commands can require separate approval even when individual programs are allowed. A signal exit such as 143 is insufficient to diagnose a missing permission. Check the test logs and process isolation before changing the execution context. Avoid interactive fallbacks during unattended work. Never interpret elapsed time or a terminal screenshot as approval.

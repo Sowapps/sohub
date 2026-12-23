@@ -203,7 +203,7 @@ final class NativeTranscript
         if (fseek($this->stream, $this->position) !== 0) {
             throw new RuntimeException('Unreadable client log.');
         }
-        for ($count = 0; $count < 128 && $turn->answer() === null; ++$count) {
+        for ($count = 0; $count < 128 && !$turn->superseded() && $turn->answer() === null; ++$count) {
             $line = fgets($this->stream, self::LINE_LIMIT + 1);
             if ($line === false || !str_ends_with($line, "\n")) {
                 if ($line !== false && strlen($line) >= self::LINE_LIMIT) {

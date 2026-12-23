@@ -34,7 +34,12 @@ def run(root, client):
         env['SOHUB_SESSION_OUTBOUND'] = '1'
         if client == 'codex':
             env['SOHUB_SESSION_STEERING'] = '1'
-    if os.getenv('SOHUB_TEST_OFFER') == '1' and client == 'codex':
+    if os.getenv('SOHUB_TEST_RENEWAL') == '1':
+        (root/'local').mkdir(mode=0o700)
+        env.update(SOHUB_ENROLLMENT_DIR=str(root/'local'), TEST_RENEWAL='1')
+        if client == 'codex':
+            env['SOHUB_CODEX_BASH_CHILD'] = '1'
+    elif os.getenv('SOHUB_TEST_OFFER') == '1' and client == 'codex':
         (root/'local').mkdir(mode=0o700)
         env.update(SOHUB_ENROLLMENT_DIR=str(root/'local'), SOHUB_CODEX_BASH_CHILD='1')
     gateway = None
@@ -46,7 +51,7 @@ def run(root, client):
     def command(*args, data=None):
         return sp.run(args, input=data, capture_output=True, check=True, env=env, timeout=60).stdout
 
-    if 'SOHUB_ENROLLMENT_DIR' in env:
+    if 'SOHUB_ENROLLMENT_DIR' in env and 'TEST_RENEWAL' not in env:
         command('openssl','ecparam','-name','prime256v1','-genkey','-noout','-out',root/'push.pem')
         env.update(SOHUB_PUSH_PEM=str(root/'push.pem'), SOHUB_PUSH_CONTACT='mailto:admin@example.org',
                    SOHUB_PUSH_KEY=base64.b64encode(os.urandom(32)).decode(), TEST_OUTAGE=str(root/'outage'))

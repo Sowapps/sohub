@@ -23,7 +23,7 @@ final class LocalEnrollment
         return $dir.'/'.substr(hash('sha256', $actor.'/'.$organization), 0, 32);
     }
 
-    public static function wait(string $actor, string $organization, string $name, int $until): string
+    public static function wait(string $actor, string $organization, string $name, int $until, ?array $prior = null): string
     {
         $path = self::path($actor, $organization);
         if (PHP_SAPI !== 'cli' || !$path || !Uuid::isValid($actor) || !Uuid::isValid($organization)
@@ -42,7 +42,7 @@ final class LocalEnrollment
             }
             $id = (string) Uuid::v4();
             ftruncate($file, 0);
-            fwrite($file, json_encode(compact('id', 'name', 'until'), JSON_THROW_ON_ERROR));
+            fwrite($file, json_encode(compact('id', 'name', 'until', 'prior'), JSON_THROW_ON_ERROR));
             fflush($file);
             fwrite(STDERR, "Waiting for device approval.\n");
             while ($until - time() > 60) {
@@ -88,6 +88,9 @@ final class LocalEnrollment
                 return null;
             }
             $info = json_decode(stream_get_contents($file, 2048), true);
+            if (isset($info['prior']) && $info['prior']['source_id'] !== $viewer->source) {
+                return null;
+            }
             return ($info['until'] ?? 0) > time() + 60 && Uuid::isValid($info['id'] ?? '') ? $info : null;
         } finally {
             fclose($file);
@@ -109,11 +112,14 @@ final class LocalEnrollment
             if (self::offer($viewer) !== $info) {
                 throw Fault::denied();
             }
+            $device = isset($info['prior'])
+                ? ['device_id'=>$info['prior']['device_id'], 'resume_contact'=>$info['prior']['contact']]
+                : ['create_device'=>true];
             $result = $registry->call($viewer->id, Operation::Enroll, (object) [
                 'request_id' => $id,
                 'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 60),
-                'input' => (object) ['create_device' => true, 'name' => $info['name'],
-                    'valid_until' => gmdate('Y-m-d\TH:i:s\Z', $info['until'])],
+                'input' => (object) ($device + ['name' => $info['name'],
+                    'valid_until' => gmdate('Y-m-d\TH:i:s\Z', $info['until'])]),
             ])->result;
             $line = $id.' '.($result['credential'] ?? throw Fault::denied())."\n";
             if (fwrite($peer, $line) !== strlen($line)) {

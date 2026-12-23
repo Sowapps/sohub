@@ -83,3 +83,9 @@ The web deployment contained image and guidance controls while the live link sti
 A sleeping phone missed the delivery deadline. Its history combined a pending placeholder with an expired label even when the agent had answered. Exercise recovery after queue maintenance with current access and a withdrawn sender. Keep the text receipt independent of alert and execution deadlines.
 
 An unchanged background page replaced message objects while old menu handlers retained their previous identities. Test actions after polling and after a failed send. On touch screens Chromium can skip the synthetic click immediately following a swipe. Exercise the cancellation gesture without artificial pauses, including with attachments in the draft.
+
+## 23 December 2026 · Unattended acceptance
+
+A compound shell launch for an isolated client test triggered a local approval and suspended the supervisor. A stopped test process alone does not establish a permissions problem. Check its exit status and logs first. Use the [standalone test command](../../scripts/dev/README.md) with an exact client argument, an isolated process group and a clean committed archive. Check the execution path before an unattended run. Respect the approval boundary. Keep independent checks moving if one fixture is unavailable. Never ask a phone to approve a terminal prompt by sending keystrokes.
+
+Submitting a screenshot locally while a mobile request was running also exposed a correlation failure. Exercise overlapping user input separately from an interrupted connection. Preserve the link after a verified local intervention and suppress an ambiguous reply. Never retry the original request.

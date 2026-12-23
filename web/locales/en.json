@@ -183,6 +183,8 @@
     "archivedAt": "Read-only · Ended",
     "archived": "Session ended · Read-only",
     "undelivered": "Message not delivered",
+    "renewSession": "Reconnect",
+    "renewHelp": "Start a new session on this server. Your earlier conversation stays read-only.",
     "linkSession": "Connect this session",
     "linkHelp": "Messages from this device will reach the running agent. Its final answers will appear here.",
     "linkUntil": "Access until",

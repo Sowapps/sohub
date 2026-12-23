@@ -17,7 +17,7 @@ SETTINGS = PRIVATE / 'link.conf'
 SOCKET = PRIVATE / 'link.sock'
 
 
-def binding():
+def binding(*, renewal=False):
     if SETTINGS.is_symlink() or not SETTINGS.is_file() or SETTINGS.stat().st_uid != os.getuid() or SETTINGS.stat().st_mode & 0o077:
         raise ValueError('Private configuration required')
     binary, socket, pane, log, actor, org, label, until = SETTINGS.read_text().splitlines()
@@ -29,7 +29,7 @@ def binding():
             and Path(log).name.endswith('-' + thread + '.jsonl') and Path(log).name.startswith('rollout-')
             and str(uuid.UUID(actor)) == actor and str(uuid.UUID(org)) == org
             and 0 < len(label.encode()) <= 90 and label.isprintable()
-            and time.time() + 60 < int(until) <= time.time() + 86400):
+            and time.time() + (-120 if renewal else 60) < int(until) <= time.time() + 86400):
         raise ValueError('Invalid or expired link')
     return binary, socket, pane, log, actor, org, label, int(until)
 
@@ -51,8 +51,8 @@ def rollout_files(directory):
     return logs
 
 
-def check_target(allow_paused=False):
-    binary, socket, pane, log, *_ = binding()
+def check_target(allow_paused=False, *, renewal=False):
+    binary, socket, pane, log, *_ = binding(renewal=renewal)
     data = output('tmux', '-S', socket, 'display-message', '-p', '-t', pane,
                   '#{pid}|#{session_id}|#{pane_id}|#{pane_pid}|#{pane_current_command}|#{pane_dead}|#{pane_in_mode}|#{synchronize-panes}')
     server, session, current, pid, command, dead, mode, sync = data.split('|')

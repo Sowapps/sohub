@@ -167,7 +167,15 @@ final class TmuxPrompt implements GuardedPrompt
             return false;
         }
         $this->uncertain = true;
-        $this->log->read($this->turn);
+        if (!$this->turn->superseded()) {
+            $this->log->read($this->turn);
+        }
+        if ($this->turn->superseded() && $this->log->idle()) {
+            $this->clearImages();
+            $this->turn = null;
+            $this->uncertain = false;
+            return false;
+        }
         $this->uncertain = false;
         $answer = $this->turn->answer();
         if ($answer === null) {

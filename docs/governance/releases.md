@@ -78,3 +78,7 @@ After plan C, five outcomes remained. After plan D, the [implementation register
 Plan L covers explicit renewal after expiry, retained history on the original authorized device, and reconnection to verified Codex and Claude clients. Keep the existing identity and deadline during a transient outage. After expiry use a fresh grant and instance. No automatic transfer of input, drafts or permissions. The old conversation remains separate and read-only where access permits. Revoke access to the device to end its archive access as well. The remaining V2 outline is still under review.
 
 The operator also confirmed two V1 interface corrections in this plan. Expand the editor on focus before typing and show immediate feedback when signing in or connecting a session. The V1 denominator stays at 80. Live delivery, local speech and a wrapper retain their earlier review criteria.
+
+### Pending assignment · local authorization visibility
+
+The operator reported a silent pause during a local command approval. Propose this for the next V2 increment once a client can distinguish an actual approval prompt from ordinary work. Show a short waiting state on the original authorized device, clear it on resumption and test lookalike text, interruption and stale observations. Keep commands, screenshots and decisions local. Remote approval is outside this request.

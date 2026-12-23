@@ -16,10 +16,11 @@ CHECKS = runpy.run_path(str(Path(__file__).with_name('diagnose.py')))
 ROOT, PRIVATE, SOCKET = (CHECKS[key] for key in ('ROOT', 'PRIVATE', 'SOCKET'))
 MUX = ['tmux', '-S', str(SOCKET), '-f', '/dev/null']
 SESSION = 'sohub-link'
+WATCH = SESSION + '-renew'
 
 
-def active():
-    return sp.run([*MUX, 'has-session', '-t', '=' + SESSION], stderr=sp.DEVNULL).returncode == 0
+def active(name=SESSION):
+    return sp.run([*MUX, 'has-session', '-t', '=' + name], stderr=sp.DEVNULL).returncode == 0
 
 
 def monitor(identity, messages):
@@ -38,8 +39,7 @@ def monitor(identity, messages):
             time.sleep(.25)
 
 
-def receipt(ledger, log, message):
-    """Match the exact terminal receipt and durable transmission before replacing a driver."""
+def transmission(ledger, message):
     if str(uuid.UUID(message)) != message or ledger.is_symlink() or ledger.stat().st_mode & 0o077:
         raise ValueError('Private ledger required')
     matches = []
@@ -53,6 +53,12 @@ def receipt(ledger, log, message):
         if row.get('message') == message and row.get('state') == 'transmitted':
             matches.append(row)
     record, = matches
+    return record
+
+
+def receipt(ledger, log, message):
+    """Match the exact terminal receipt and durable transmission before replacing a driver."""
+    record = transmission(ledger, message)
     thread = Path(log).stem[-36:]
     line = offset = turn = None
     with open(log, 'rb') as stream:
@@ -118,23 +124,134 @@ def handover(identity, ledger, log, message, compose, env, actor, org, label, de
     return json.dumps(package, ensure_ascii=False).encode()+b'\n'
 
 
-def serve(message=None, check=False):
-    identity = CHECKS['check_target']()
-    binary, socket, pane, log, actor, org, label, until = CHECKS['binding']()
-    ledger = PRIVATE / 'ledger'
-    ledger.mkdir(mode=0o700, exist_ok=True)
+def runtime(until):
     env = dict(PATH='/usr/local/bin:/usr/bin:/bin', HOME=str(Path.home()),
                DOCKER_HOST='unix:///run/user/%s/docker.sock' % os.getuid(), COMPOSE_DISABLE_ENV_FILE='1')
     deadline = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(until))
     compose = ['docker', 'compose', '--project-name', 'sohub', '--file', 'docker/compose.forge.yaml',
                '--env-file', 'local/forge/instance.env', 'exec', '-T', '--user', 'www-data', 'sohub',
                ]
+    return compose, env, deadline
+
+
+def current_pair(ledger):
+    """Only a live local publisher with an unambiguous transmission can be renewed."""
+    if ledger.is_symlink() or ledger.stat().st_uid != os.getuid() or ledger.stat().st_mode & 0o077:
+        raise ValueError('Private ledger required')
+    publisher, = ledger.glob('*.sock')
+    if publisher.is_symlink() or not publisher.is_socket() or publisher.stat().st_uid != os.getuid():
+        raise ValueError('Expected a local publisher')
+    contact = str(uuid.UUID(publisher.stem))
+    instances = set()
+    for path in ledger.iterdir():
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > 65536:
+            continue
+        data = path.read_bytes()
+        if data.endswith(b'\n'):
+            row = json.loads(data.splitlines()[-1])
+            if row.get('contact') == contact and row.get('state') == 'transmitted':
+                instances.add(str(uuid.UUID(row['instance'])))
+    instance, = instances
+    return contact, instance
+
+
+def eligible(values, pair, closed=False):
+    *_, actor, org, label, until = values
+    compose, env, deadline = runtime(until)
+    result = sp.run([*compose, 'php', 'scripts/offer.php', actor, org, label, deadline, *pair, '--closed' if closed else '--check'],
+                    env=env, timeout=15, check=True, stdout=sp.PIPE, stderr=sp.DEVNULL)
+    if result.stdout != b'Eligible pairing.\n':
+        raise ValueError('Pairing unavailable')
+
+
+def await_expiry(values, identity):
+    until = values[-1]
+    while True:
+        remaining = until - time.time()
+        if remaining > 60 and not active():
+            raise ValueError('Link stopped early')
+        if remaining <= 0:
+            break
+        time.sleep(min(20, remaining))
+    for _ in range(30):
+        if not active():
+            break
+        time.sleep(1)
+    if (active() or CHECKS['binding'](renewal=True) != values
+            or CHECKS['check_target'](renewal=True) != identity):
+        raise ValueError('Original target unavailable')
+
+
+def watch():
+    values = CHECKS['binding']()
+    identity = CHECKS['check_target'](allow_paused=True)
+    pair = current_pair(PRIVATE/'ledger')
+    eligible(values, pair)
+    sp.run([*MUX, 'set-option', '-t', '=' + WATCH + ':', '@prepared', 'yes'], check=True)
+    await_expiry(values, identity)
+    eligible(values, pair)
+    sp.run([*MUX, 'rename-session', '-t', '=' + WATCH, SESSION], check=True)
+    if CHECKS['binding'](renewal=True) != values or CHECKS['check_target'](renewal=True) != identity:
+        raise ValueError('Target changed')
+    return proposal(values, pair, identity)
+
+
+def reconnect(message):
+    values = CHECKS['binding']()
+    identity = CHECKS['check_target']()
+    record = transmission(PRIVATE/'ledger', message)
+    pair = str(uuid.UUID(record['contact'])), str(uuid.UUID(record['instance']))
+    # A stopped driver has no socket. Require an actual receipt in this conversation.
+    thread = Path(values[3]).stem[-36:]
+    marker = ": '[SoHub " + message + "] "
+    found = 0
+    with open(values[3], 'rb') as stream:
+        for raw in stream:
+            if marker.encode() not in raw:
+                continue
+            row = json.loads(raw)
+            event = row.get('payload', {})
+            item = event.get('item', {})
+            if (row.get('type') == 'event_msg' and event.get('type') == 'item_completed'
+                    and event.get('thread_id') == thread and item.get('type') == 'UserMessage'
+                    and any(part.get('text','').startswith(marker) for part in item.get('content', []))):
+                found += 1
+    if found != 1 or active(WATCH):
+        raise ValueError('Missing unique original receipt')
+    eligible(values, pair, closed=True)
+    if CHECKS['binding']() != values or CHECKS['check_target']() != identity:
+        raise ValueError('Target changed')
+    return proposal(values, pair, identity)
+
+
+def proposal(values, pair, identity):
+    settings = CHECKS['SETTINGS']
+    pending = settings.with_name(str(uuid.uuid4()))
+    with pending.open('x') as file:
+        print(*values[:-1], int(time.time()) + 86400, sep='\n', file=file)
+    os.replace(pending, settings)
+    return serve(renewal=pair, expected=identity)
+
+
+def prepared():
+    return sp.run([*MUX, 'show-options', '-qv', '-t', '=' + WATCH + ':', '@prepared'],
+                  stderr=sp.DEVNULL, stdout=sp.PIPE).stdout.strip() == b'yes'
+
+
+def serve(message=None, check=False, *, renewal=(), expected=None):
+    identity = CHECKS['check_target']()
+    if renewal and identity != expected:
+        raise ValueError('Pairing target changed')
+    binary, socket, pane, log, actor, org, label, until = CHECKS['binding']()
+    ledger = PRIVATE / 'ledger'
+    ledger.mkdir(mode=0o700, exist_ok=True)
+    compose, env, deadline = runtime(until)
     package = None
     if message:
         package = handover(identity, ledger, log, message, compose, env, actor, org, label, deadline, not check)
         if check:
             return 0
-    compose.extend(['php', 'scripts/offer.php', actor, org, label, deadline])
+    compose.extend(['php', 'scripts/offer.php', actor, org, label, deadline, *renewal])
     host = dict(env, SOHUB_ORIGIN='https://sohub.forge.sowapps.com',
                 SOHUB_MCP_ORIGIN='https://sohub-mcp.forge.sowapps.com',
                 SOHUB_FORGE_LOOPBACK='1', SOHUB_CODEX_BASH_CHILD='1', SOHUB_SESSION_STEERING='1', SOHUB_SESSION_IMAGES='1',
@@ -182,11 +299,30 @@ def serve(message=None, check=False):
 def main():
     os.chdir(ROOT)
     os.umask(0o077)
+    resume = len(sys.argv) == 3 and sys.argv[1] in ('reconnect', '_reconnect')
     upgrade = len(sys.argv) == 3 and sys.argv[1] in ('check-upgrade', 'upgrade', '_upgrade')
-    if not upgrade and (len(sys.argv) != 2 or sys.argv[1] not in ('start', 'stop', 'status', '_serve')):
-        sys.exit('Usage: python3 -IB scripts/dev/forge-link.py start|stop|status|check-upgrade MESSAGE|upgrade MESSAGE')
+    if not resume and not upgrade and (len(sys.argv) != 2 or sys.argv[1] not in ('start', 'stop', 'status', 'watch', '_watch', '_serve')):
+        sys.exit('Usage: python3 -IB scripts/dev/forge-link.py start|stop|status|watch|reconnect MESSAGE|check-upgrade MESSAGE|upgrade MESSAGE')
     if PRIVATE.is_symlink() or PRIVATE.stat().st_uid != os.getuid() or PRIVATE.stat().st_mode & 0o077:
         sys.exit('Expected a private development directory.')
+    if resume:
+        message = str(uuid.UUID(sys.argv[2]))
+        if sys.argv[1] == '_reconnect':
+            return reconnect(message)
+        if active() or active(WATCH):
+            sys.exit('Link already managed.')
+        CHECKS['check_target']()
+        (PRIVATE/'link.log').write_bytes(b'')
+        sp.run([*MUX, 'new-session', '-d', '-s', SESSION, '-c', str(ROOT),
+                sys.executable, '-IB', str(Path(__file__).resolve()), '_reconnect', message], check=True)
+        for _ in range(64):
+            time.sleep(.25)
+            if not active():
+                break
+            if b'Waiting for device approval.' in (PRIVATE/'link.log').read_bytes()[-4096:]:
+                print('Waiting for original device approval.')
+                return 0
+        sys.exit('No renewal confirmed. Check local status.')
     if upgrade:
         message = str(uuid.UUID(sys.argv[2]))
         if sys.argv[1] == '_upgrade':
@@ -202,9 +338,27 @@ def main():
                 print('Session upgraded.')
                 return 0
         sys.exit('Handover not confirmed. Inspect local status before any retry.')
+    if sys.argv[1] == '_watch':
+        return watch()
+    if sys.argv[1] == 'watch':
+        if not active():
+            sys.exit('Link inactive.')
+        if not active(WATCH):
+            sp.run([*MUX, 'new-session', '-d', '-s', WATCH, '-c', str(ROOT),
+                    sys.executable, '-IB', str(Path(__file__).resolve()), '_watch'], check=True)
+        for _ in range(64):
+            if prepared():
+                print('One renewal proposal scheduled. Device approval required.')
+                return 0
+            if not active(WATCH):
+                break
+            time.sleep(.25)
+        sys.exit('Renewal preparation unavailable.')
     if sys.argv[1] == '_serve':
         return serve()
     if sys.argv[1] == 'stop':
+        if active(WATCH):
+            sp.run([*MUX, 'kill-session', '-t', '=' + WATCH], check=True)
         if active():
             sp.run([*MUX, 'kill-session', '-t', '=' + SESSION], check=True)
         return 0
@@ -218,6 +372,8 @@ def main():
             log = PRIVATE/'link.log'
             if not active() or (log.is_file() and b'Waiting for device approval.' in log.read_bytes()[-4096:]):
                 break
+    if prepared():
+        print('Renewal proposal scheduled.')
     if not active():
         sys.exit('Link inactive.')
     log = (PRIVATE/'link.log').read_bytes()[-4096:]

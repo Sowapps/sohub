@@ -51,6 +51,22 @@ final class SessionWindow
         return true;
     }
 
+    public static function renewal(Database $db, string $actor, string $org, string $name, string $contact,
+        string $instance, bool $checkOnly = false): array
+    {
+        $row = $db->run('WITH owned AS ('.self::OWNED.') '.<<<'SQL'
+            SELECT o.contact, o.source_id, o.device_id, o.closed FROM owned o
+            JOIN contact_point phone ON phone.id=o.source_id AND phone.ended_at IS NULL
+            JOIN device mobile ON mobile.id=phone.device_id AND mobile.revoked_at IS NULL
+            WHERE o.actor_id=? AND o.organization_id=? AND o.name=? AND o.contact=? AND o.instance_id=?
+            SQL, [$actor,$org,$name,$contact,$instance])->fetch(PDO::FETCH_ASSOC);
+        if (!$row || (!$checkOnly && !$row['closed'])) {
+            throw Fault::denied();
+        }
+        unset($row['closed']);
+        return $row;
+    }
+
     public static function describe(Database $db, Context $caller, string $contact): array
     {
         $row = $db->run('WITH owned AS ('.self::OWNED.') '.<<<'SQL'

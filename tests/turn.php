@@ -40,6 +40,15 @@ foreach ([[$start, $input, $foreignEnd], [$start, $foreignInput], [$end], [$star
         }
     }
 }
+$mixed = clone $turn;
+$local = $draft;
+$local['payload']['item']['content'][] = ['type'=>'image'];
+foreach ([$start,$input,$local,$end] as $entry) {
+    $mixed->append($entry);
+}
+if (!$mixed->superseded() || $mixed->answer() !== null || $mixed->acceptsGuidance($id)) {
+    throw new LogicException('Local input changed the audience of a phone reply');
+}
 foreach ([$start, $input, $event('agent_message', ['message' => 'intermediate'])] as $entry) {
     $turn->append($entry);
 }

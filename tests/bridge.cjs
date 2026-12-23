@@ -8,8 +8,10 @@ const e = process.env;
 const hub = e.SOHUB_ORIGIN, account = e.SOHUB_ACCOUNT_ORIGIN;
 const click = (p, name) => p.getByRole('button', {name, exact: true}).click();
 
+let testPassword;
 async function enroll(desk, phone) {
     const password = require('node:crypto').randomBytes(20).toString('hex');
+    testPassword = password;
     await desk.goto(e.LINK);
     await desk.locator('[name=password]').fill(password);
     await click(desk, 'Confirm');
@@ -351,7 +353,45 @@ async function sharing(phone, lines) {
     return phone;
 }
 
-async function exchange(phone, token) {
+async function renew(phone) {
+    const sql = query=>execFileSync('psql',['-XAtq','-v','ON_ERROR_STOP=1','-c',query],{encoding:'utf8'}).trim();
+    const [actor,org,prior,instance] = sql(
+        'SELECT o.actor_id,o.organization_id,b.target_id,b.instance_id FROM host_binding b '+
+        'JOIN managed_credential k ON k.context_id=b.context_id JOIN access_context o ON o.id=k.issuer_id').split('|');
+    const before = sql('SELECT count(*) FROM device');
+    const view = await phone.locator('body').getAttribute('data-scope');
+    assert.match(view,/^[0-9a-f-]{36}$/);
+    sql("UPDATE login_session SET deadline=now()-interval '1 minute' WHERE id IN (SELECT login_id FROM web_login WHERE context_id='"+view+"')");
+    sql("UPDATE access_context SET expires_at=now()-interval '1 minute' WHERE id='"+view+"'");
+    await phone.goto(hub+'/app/');
+    await phone.locator('[name=email]').fill('alex@example.org');
+    await phone.locator('[name=password]').fill(testPassword);
+    await click(phone,'Sign in');
+    await phone.waitForURL(hub+'/app/');
+    const old = phone.locator('.row[data-archived]');
+    await old.click();
+    await phone.locator('#archive').waitFor();
+    await phone.locator('#history').getByText('Echo local 42',{exact:true}).first().waitFor();
+    assert(await phone.locator('#draft').isHidden());
+    await click(phone,'Back to Messages');
+    const offer = spawn('php',['scripts/offer.php',actor,org,'Temporary agent',
+        new Date(Date.now()+3600000).toISOString().slice(0,19)+'Z',prior,instance],{stdio:['pipe','pipe','pipe']});
+    try {
+        const input = createInterface({input:offer.stderr})[Symbol.asyncIterator]();
+        const output = createInterface({input:offer.stdout})[Symbol.asyncIterator]();
+        assert.equal((await input.next()).value,'Waiting for device approval.');
+        await phone.evaluate(()=>window.dispatchEvent(new Event('online')));
+        await click(phone,'Reconnect');
+        const token = (await output.next()).value;
+        assert(/^sh_[a-f0-9]{64}$/.test(token));
+        assert.equal(sql('SELECT count(*) FROM device'),before);
+        await exchange(phone,token,true);
+        assert.equal(sql('SELECT count(DISTINCT instance_id) FROM host_binding'),'2');
+        console.log('Re-authenticated same device, read-only archive, new authorized instance and reply passed');
+    } finally { offer.kill(); }
+}
+
+async function exchange(phone, token, renewed=false) {
     const link = spawn('php', ['-d', 'openssl.cafile='+e.TEST_CERT, 'scripts/link.php', e.TEST_NAME,
         e.TEST_EXE, e.TEST_SOCKET, e.TEST_PANE, e.TEST_LOG, e.TEST_LEDGER, 'Temporary agent',
         new Date(Date.now()+300000).toISOString().slice(0,19)+'Z'], {
@@ -384,7 +424,16 @@ async function exchange(phone, token) {
             link.stdin.end(token+'\n');
         }
         assert.equal((await lines.next()).value, 'Session registered.');
-        await phone.locator('button.row').filter({hasText:'Temporary agent'}).click();
+        await phone.locator('button.row:not([data-archived])').filter({hasText:'Temporary agent'}).click();
+        if (renewed) {
+            assert.equal(await phone.locator('#history article').count(),0);
+            await phone.locator('#draft').fill('After renewal');
+            await phone.locator('button.primary').click();
+            await phone.getByText('Renewal confirmed',{exact:true}).waitFor();
+            assert.equal((await lines.next()).value,'Reply confirmed.');
+            assert.equal(await phone.locator('#history article').count(),2);
+            return phone;
+        }
         if (e.SOHUB_SESSION_SHARING) return await sharing(phone, lines);
         const draft = phone.locator('#draft');
         const send = phone.locator('button.primary');
@@ -520,6 +569,7 @@ async function exchange(phone, token) {
         console.log('Same navigation on all three pages passed');
         if (e.TEST_OUTAGE) await enablePush(phone);
         phone = await exchange(phone, token);
+        if (e.TEST_RENEWAL) await renew(phone);
         await phone.goto(hub+'/app/');
         await desk.goto(account+'/home');
         await click(desk, 'Sign out everywhere');

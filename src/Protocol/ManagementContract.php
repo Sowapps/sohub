@@ -67,7 +67,7 @@ final class ManagementContract
             $request['input'] = self::object($fields, ['steering' => ['const' => true], 'images' => ['const' => true], 'sharing' => ['const' => true], 'outbound' => ['const' => true]]);
         }
         if ($op === Operation::Enroll) {
-            $request['input'] = self::object($fields, ['device_id' => self::ID, 'create_device' => ['const' => true]])
+            $request['input'] = self::object($fields, ['device_id' => self::ID, 'create_device' => ['const' => true], 'resume_contact'=>self::ID])
                 + ['oneOf' => [['required' => ['device_id']], ['required' => ['create_device']]]];
         }
         if (in_array($op, [Operation::Configure, Operation::Publish, Operation::Receive, Operation::RemoveDevice, Operation::Membership, Operation::Role, Operation::SetLocks], true)) {

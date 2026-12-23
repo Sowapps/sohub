@@ -15,7 +15,7 @@ Run from the repository root. These tools reuse the development environment. The
 | `bash scripts/dev/forge.sh ACTION` | [Prepare and manage the Forge development services](../../docs/install.md#forge-development-services) |
 | `bash scripts/dev/forge.sh receipts` | Read-only instance counts of devices, bindings, subscriptions and web exchanges started in the past 24 hours. An absent delivery row means zero. Browser receipt cannot prove a particular phone showed a notification. |
 | `python3 -IB scripts/dev/diagnose.py` | Read-only checks for the installation, browser gateway, account redirect, queue access boundary, pinned foreground conversation and dedicated link. Requires host process visibility. |
-| `python3 -IB scripts/dev/forge-link.py start\|status\|stop` | Manage only the [prepared development session](../../docs/link.md#prepared-development-session) |
+| `python3 -IB scripts/dev/forge-link.py start\|status\|stop\|watch` | Manage only the [prepared development session](../../docs/link.md#prepared-development-session) |
 | `bash scripts/dev/check-docker.sh` | Read-only local container preflight |
 | `bash scripts/dev/test-docker.sh --check` | Validate Compose. Without the option this runs and cleans up a disposable test stack |
 
@@ -40,3 +40,7 @@ When repeated work or a mistake justifies a helper, prototype it with disposable
 Run `python3 -IB tests/planning.py` to check the calculator and session reader with disposable records.
 
 Use `bash scripts/dev/forge.sh build` to prepare the development image from the committed revision without stopping services. Use `start` when ready to apply migrations and replace the application containers. Check session registrations and receipts before and after the change.
+
+### Session renewal acceptance
+
+Run `python3 -IB scripts/dev/renewal.py codex` or `python3 -IB scripts/dev/renewal.py claude` from the repository. Each invocation tests committed HEAD with an offline Composer cache, local PostgreSQL, Apache, nginx, Chromium, Playwright and the selected terminal client. It supports the private development runtime under `local/runtime`. The client talks to a loopback model fixture. No live chat or installation credential is used. See [renewal](../../docs/link.md#renewing-a-development-session) for the separate development controller.

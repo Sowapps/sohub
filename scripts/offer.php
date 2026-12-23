@@ -2,17 +2,27 @@
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
 declare(strict_types=1);
 
-use Sowapps\SoHub\Infrastructure\LocalEnrollment;
+use Sowapps\SoHub\Infrastructure\{Database, LocalEnrollment, SessionWindow};
 
 require dirname(__DIR__).'/vendor/autoload.php';
 
-if (PHP_SAPI !== 'cli' || $argc !== 5 || stream_isatty(STDOUT)) {
-    fwrite(STDERR, "Usage: php scripts/offer.php ACTOR ORGANIZATION NAME UNTIL | php scripts/link.php ...\n");
+if (PHP_SAPI !== 'cli' || (!in_array($argc,[5,7,8],true) || ($argc === 8 && !in_array($argv[7], ['--check','--closed'], true))) || stream_isatty(STDOUT)) {
+    fwrite(STDERR, "Usage: php scripts/offer.php ACTOR ORGANIZATION NAME UNTIL [CONTACT INSTANCE] | php scripts/link.php ...\n");
     exit(2);
 }
 try {
     umask(0077);
-    $secret = LocalEnrollment::wait($argv[1], $argv[2], $argv[3], (int) strtotime($argv[4]));
+    $prior = null;
+    if ($argc >= 7) {
+        $db = new Database(new PDO(getenv('SOHUB_DSN'), getenv('PGUSER') ?: null, getenv('PGPASSWORD') ?: null));
+        $prior = SessionWindow::renewal($db, $argv[1], $argv[2], $argv[3], $argv[5], $argv[6], $argc === 8 && $argv[7] === '--check');
+        if ($argc === 8) {
+            echo "Eligible pairing.\n";
+            exit(0);
+        }
+        unset($db);
+    }
+    $secret = LocalEnrollment::wait($argv[1], $argv[2], $argv[3], (int) strtotime($argv[4]), $prior);
     fwrite(STDOUT, $secret."\n");
 } catch (Throwable) {
     fwrite(STDERR, "No host credential received. Check expiry and device approval.\n");

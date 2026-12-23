@@ -36,6 +36,10 @@ class Handler(BaseHTTPRequestHandler):
                 quoted = re.fullmatch(r'\[SoHub ([a-f0-9-]{36})\] (.*)', raw[3:-1])
                 body = json.loads(quoted[2])
                 match = (raw, quoted[1], ENCODED if body == LONG else body)
+            if match and os.getenv('TEST_RENEWAL') and match[2] == 'After renewal':
+                matched = match[2]
+                self.server.references.append(match[1])
+                break
             if match and match[2] == 'Please review':
                 self.server.guided.set()
                 matched = match[2]
@@ -59,7 +63,7 @@ class Handler(BaseHTTPRequestHandler):
             self.server.accepted.set()
             if matched != 'Please review':
                 self.server.release.wait(10)
-        text={SAMPLE:REPLY, ENCODED:SECOND, 'Please review':'Guided result'}.get(matched, 'Fixture metadata')
+        text={SAMPLE:REPLY, ENCODED:SECOND, 'Please review':'Guided result', 'After renewal':'Renewal confirmed'}.get(matched, 'Fixture metadata')
         if self.path.startswith('/v1/responses'):
             msg=dict(id='msg_1',type='message',role='assistant',status='completed',content=[dict(type='output_text',text=text,annotations=[])])
             events=[
@@ -212,6 +216,8 @@ trust_level = "trusted"
                 if settings.get('SOHUB_SESSION_IMAGES'):
                     assert not server.image.exists()
                     print(client, 'matched image bytes and private local copy removed')
+                if settings.get('TEST_RENEWAL'):
+                    expected.append('After renewal')
                 assert server.receipts == expected
                 assert len(set(server.references)) == len(expected)
                 assert not mux('capture-pane','-p','-t',other)
