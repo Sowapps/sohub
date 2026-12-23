@@ -196,9 +196,10 @@ function renderChat() {
             bubble.setAttribute('aria-label', label);
             bubble.querySelector('small').textContent = label;
         }
+        if (item.recovered && !item.observed) bubble.querySelector('small').textContent = t.recovered;
         if (item.text === undefined) {
             const status = item.direction === 'incoming' && ['recorded','expired'].includes(item.state)
-                ? (navigator.onLine ? t.recovering : t.offline) : t[item.state] || t.unknown;
+                ? (navigator.onLine ? (active.receiptFailed ? t.unavailable : t.recovering) : t.offlineMessage) : t[item.state] || t.unknown;
             bubble.querySelector(':scope > p').textContent = status;
             bubble.querySelector('small').hidden = true;
         }
@@ -236,7 +237,7 @@ async function syncHistory(older = false, background = false) {
         const result = await request('messages.list.v1?' + query);
         if (generation !== (chat.change || 0)) return;
         const rows = result.items.filter(item => item.contact_point_id === chat.point.id).reverse().map(item => ({
-            timing: item.content?.timing, images: item.content?.images,
+            recovered: item.recovered, timing: item.content?.timing, images: item.content?.images,
             observed: item.observed_as,
             id: item.id, replyTo: item.in_reply_to, text: item.content?.text, state: item.deliveries[0].state, direction: item.direction,
         }));

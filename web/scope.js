@@ -46,9 +46,16 @@ if (!document.querySelector('#access') && ['messages.inbox', 'messages.receive',
                     input: {delivery_id: item.id}
                 });
             }
+            const previous = chat.receiptFailed;
+            chat.receiptFailed = false;
             if (result.items.length && active === chat) await syncHistory(false, true);
+            if (previous && active === chat) renderChat();
         } catch {
-            // Retry through the scoped inbox, including retained replies after sleep.
+            if (active === chat && !blocked && !chat.receiptFailed
+                && chat.history.some(row => row.direction === 'incoming' && row.text === undefined)) {
+                chat.receiptFailed = true;
+                renderChat();
+            }
         } finally { receiving = false; }
     }
     document.addEventListener('visibilitychange', receive);

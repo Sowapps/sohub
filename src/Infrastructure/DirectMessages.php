@@ -151,6 +151,9 @@ final readonly class DirectMessages implements Mailbox
                 to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline,
                 d.id AS delivery_id, d.revision AS delivery_revision, d.state,
                 p.id AS peer, m.channel, m.observed_as,
+                (m.target_id=s.source AND m.channel='session' AND d.state='received'
+                    AND EXISTS (SELECT 1 FROM delivery actual WHERE actual.id=d.id
+                        AND actual.changed_at>=m.expires_at)) AS recovered,
                 CASE WHEN m.source_id = s.source THEN 'outgoing' ELSE 'incoming' END AS direction,
                 CASE WHEN m.source_id = s.source OR d.state IN ('transmitted','received','read')
                     THEN m.content END AS body
@@ -194,6 +197,9 @@ final readonly class DirectMessages implements Mailbox
             $item = $this->receipt($row) + [
                 'direction' => $row['direction'], 'contact_point_id' => $row['peer'], 'created_at' => $row['accepted'],
             ];
+            if ($row['recovered']) {
+                $item['recovered'] = true;
+            }
             if ($row['body'] !== null) {
                 $item['content'] = json_decode($row['body'], flags: JSON_THROW_ON_ERROR);
                 $item['channel'] = $row['channel'];

@@ -36,6 +36,9 @@ $f->check(!$call(Operation::Inbox, $filter)['items'], 'Recovered once');
 $record = $call(Operation::Message, ['message_id'=>$stale['id']]);
 $f->check($record['content']['text'] === $item['text'] && $record['deliveries'][0]['state'] === 'received',
     'Reopening resolves the actual text');
+$rows = array_column($call(Operation::History, $filter)['items'], null, 'id');
+$f->check($rows[$stale['id']]['recovered'] && !isset($rows[$answer['id']]['recovered']),
+    'Only delayed receipts are marked as recovered');
 $command = $call(Operation::Send, ['target'=>['kind'=>'contact_point','id'=>$active['contact_point_id']],
     'content'=>$text('Do not repeat')], 202);
 $f->sql("UPDATE message SET expires_at=now()-interval '2 hours' WHERE id=?", [$command['id']]);

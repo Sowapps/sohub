@@ -224,5 +224,7 @@
     "guideHint": "Applies to the next message. If the task changes or the editor is occupied, it will wait.",
     "guidePending": "Guidance waiting for a compatible turn or an empty editor",
     "guideSent": "Submitted to the client · Awaiting reply",
+    "recovered": "Retrieved after reconnecting",
+    "offlineMessage": "Offline",
     "recovering": "Retrieving message…"
 }

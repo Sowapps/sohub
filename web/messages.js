@@ -128,16 +128,28 @@ const messageView = (() => {
         close.onclick = () => dialog.close();
         heading.append(close);
         dialog.replaceChildren(heading);
-        const action = (label, run) => {
+        const icons = {
+            reply:'M9 5l-6 6 6 6M3 11h11a6 6 0 0 1 6 6v2',
+            source:'m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16',
+            copy:'M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4',
+        };
+        const action = (label, run, icon = 'source') => {
             const button = element('button',label);
             button.type = 'button';
+            const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+            svg.setAttribute('viewBox','0 0 24 24');
+            svg.setAttribute('aria-hidden','true');
+            const path = document.createElementNS(svg.namespaceURI,'path');
+            path.setAttribute('d',icons[icon]);
+            svg.append(path);
+            button.prepend(svg);
             button.onclick = run;
             dialog.append(button);
         };
         if (canReply(chat,item)) action(t.reply, () => {
             dialog.close();
             selectReply(chat,item);
-        });
+        },'reply');
         action(choices.has(item.id) ? t.showMarkdown : t.showSource, () => {
             if (choices.has(item.id)) choices.delete(item.id);
             else choices.add(item.id);
@@ -172,7 +184,7 @@ const messageView = (() => {
                 area.select();
             }
         }
-        action(t.copyText, () => copy(false));
+        action(t.copyText, () => copy(false),'copy');
         action(t.copySource, () => copy(true));
         dialog.style.left = dialog.style.top = '';
         dialog.showModal();

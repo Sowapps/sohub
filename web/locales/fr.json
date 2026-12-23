@@ -224,5 +224,7 @@
     "guideHint": "Pour le prochain message. Si le travail change ou si la saisie est occupée, le message attendra.",
     "guidePending": "En attente du bon tour ou d’une saisie libre",
     "guideSent": "Transmis au client · En attente de réponse",
+    "recovered": "Récupéré à la reconnexion",
+    "offlineMessage": "Hors ligne",
     "recovering": "Récupération du message…"
 }

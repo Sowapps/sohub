@@ -75,3 +75,11 @@ A temporary tmux reading mode pauses input. It does not replace the foreground j
 A long reply in the reduced viewport passed on its own. Growing it to 390 by 840 left the latest line 60 pixels below the visible history. The browser could clamp the scroll position before the resize observer handled the changed dimensions. Ignore that intermediate scroll event. Exercise both bottom-following and a reader who deliberately moved up, in sequence, with the real composer and navigation.
 
 A native input queue entry can precede the transcript event. Separate acceptance by the client, correlation with the native turn and confirmation by a receiving browser. Use isolated terminal clients for interrupted requests. Scope a launcher option to the client under test. The Codex Bash mode correctly refused a direct Claude process.
+
+## 23 December 2026 · Verify the running link and the sleeping receiver
+
+The web deployment contained image and guidance controls while the live link still advertised its original text capabilities. Confirm the selected instance and the capabilities of the running process after an upgrade. Check an existing conversation as well as a fresh registration. Never discard the original conversation or replay a turn to refresh controls.
+
+A sleeping phone missed the delivery deadline. Its history combined a pending placeholder with an expired label even when the agent had answered. Exercise recovery after queue maintenance with current access and a withdrawn sender. Keep the text receipt independent of alert and execution deadlines.
+
+An unchanged background page replaced message objects while old menu handlers retained their previous identities. Test actions after polling and after a failed send. On touch screens Chromium can skip the synthetic click immediately following a swipe. Exercise the cancellation gesture without artificial pauses, including with attachments in the draft.

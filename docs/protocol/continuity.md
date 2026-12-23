@@ -21,3 +21,7 @@ The browser and host operations have distinct grants. Published items use the ex
 ### Explicit initiation
 
 An adapter may request `outbound: true` together with sharing support at registration. A successful response includes the sole `recipient_id` and the contact advertises `send.device.v1`. Its session may then invoke `messages.send.v1` through MCP with that contact as target even without a parent. The server verifies the live binding, registering owner and device grants. Existing registrations remain reply-only. Explicit posts are ordinary messages and never enable transcript observation.
+
+## Retained replies after a phone reconnects
+
+The alert and delivery deadlines still bound notification and execution. While retained session text remains authorized, the inbox can return the original envelope to its intended browser after this window. A receipt must refer to the current revision. Queue cleanup, stale revisions, duplicate receipts and a revoked session do not create another alert or terminal submission. An incoming history item can include `recovered: true` when the browser acknowledged the reply after its deadline. This marks receipt by a client. It makes no claim that a person has read the message.

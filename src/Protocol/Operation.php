@@ -173,6 +173,7 @@ enum Operation: string
                 $fields['contact_point_id'] = $uuid;
                 $fields['direction'] = ['enum' => ['incoming', 'outgoing']];
                 $fields['created_at'] = $time;
+                $fields['recovered'] = ['const'=>true];
                 array_push($required, 'contact_point_id', 'direction', 'created_at');
             }
             if ($this === self::Message || $this === self::History) {

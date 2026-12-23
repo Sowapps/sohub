@@ -32,6 +32,7 @@ module.exports = async function messages(context, base) {
             return r.fulfill({json:{request_id:intent.request_id,result}});
         }
         if (url.includes('messages.receive') && r.request().postDataJSON().input.delivery_id === envelope.id) {
+            missed.recovered = true;
             missed.content = {text:envelope.text};
             missed.deliveries[0].state = 'received';
         }
@@ -63,6 +64,7 @@ module.exports = async function messages(context, base) {
         await input.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:rect.x+10,y:rect.y+10}]});
         await page.waitForTimeout(600);
         await input.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+        if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/menu.png'});
         await button('Afficher le texte brut').tap();
         assert.equal(await content.textContent(),markdown);
         assert.equal(await content.locator('a').first().getAttribute('href'),link);
@@ -87,6 +89,7 @@ module.exports = async function messages(context, base) {
         await page.evaluate(()=>window.dispatchEvent(new Event('online')));
         await late.getByText('After unlock').waitFor();
         assert.equal(await page.getByText('After unlock').count(),1);
+        assert.equal(await late.locator('small').innerText(),'Récupéré à la reconnexion');
         await page.locator('#attach').waitFor();
         assert.equal(await page.locator('#draft').inputValue(), 'Still writing');
         await page.setViewportSize({width:360,height:720});
