@@ -38,6 +38,21 @@ Start with the same HTTPS web client on phone and desktop. Test browser and inst
 
 No physical-device result is claimed. A wrapper cannot resolve a missing guarantee at the remote terminal. The phone speaks to the hub. The host owns the session.
 
+## Draft attachments
+
+**Operator requirement · 23 December 2026.** Show pending images and other attachments in one horizontal row above the text field. Keep the full writing area available. This is a design target. The [release register](../governance/releases.md) tracks scheduling.
+
+**Proposed interaction.** Hide an empty row. Show a thumbnail for each image and a recognizable file name for other attachments. Let the user inspect or remove individual items. Scroll the row horizontally when needed. Keep the draft, cursor and keyboard in place when removing an item. Send only on explicit submission.
+
+| Evidence reviewed on 23 December | Consequence for SoHub |
+| --- | --- |
+| [Google Messages](https://support.google.com/messages/answer/6159880?hl=en) and [Apple Messages](https://support.apple.com/fr-fr/guide/iphone/iph3d039f23/ios) group camera and gallery actions behind an attachment control. | Propose a single add button on the left. Check [camera capture](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/capture) on the actual device. |
+| [Stream's composer](https://getstream.io/chat/docs/sdk/react/component-reference/message-composer/messagecomposer/) grows with text up to a row limit. | Let text control field height independently of attachment count. Check available space with the keyboard open. |
+| [Image paste on the web](https://web.dev/articles/clipboard/paste-images) distinguishes an ordinary paste event from a clipboard read that may require permission. | Preserve the system paste menu inside the field. Only read on request. Test gallery selection if image paste is unavailable. |
+| A [reported overflow issue](https://github.com/openai/codex/issues/54040) describes inaccessible remove controls in another web composer. | Use this as a test case. It does not establish a defect in SoHub. |
+
+**Pending checks.** In Android browser and installed modes, attach enough images to overflow the row. Reach and remove the last one, then the first, while editing a multiline draft. Repeat with a keyboard on desktop. Check that the page stays within the viewport, every item remains accessible, the text survives removal and the row disappears after the last removal. Record actual results separately.
+
 ## Access checks for the first release
 
 This is a review matrix. The [account module](../protocol/identity.md) covers the registered application flow and the first two delegated tools. Each organization requires separate consent. Apply the same effective access check to discovery, direct calls, delayed work and release of results. An installation administrator has no implicit content role.
