@@ -21,5 +21,6 @@ php tests/access.php --mobile --browser
 php tests/account.php --browser
 node tests/access/worker.cjs
 php tests/tmux.php
+php tests/turn.php
 python3 -IB tests/planning.py
 php scripts/dev/plan.php

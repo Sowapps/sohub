@@ -26,7 +26,7 @@ $host = new class implements DeliveryTransport {
 };
 $session = TmuxSession::register($host, $pane, 'Temporary agent', gmdate('Y-m-d\TH:i:s\Z', time() + 120),
     static function () {});
-$prompt = new TmuxPrompt($session, $editor);
+$prompt = new TmuxPrompt($session, new Sowapps\SoHub\Link\NativeTranscript($editor, $argv[6]));
 mkdir($directory.'/ledger', 0700);
 $driver = new LocalDelivery($directory.'/ledger', $session->contact, $session->instance, $prompt);
 $make = static function (string $text) use ($session): SubmissionRequest {
@@ -40,10 +40,19 @@ $make = static function (string $text) use ($session): SubmissionRequest {
     ]], $id);
 };
 while ($line = fgets(STDIN)) {
-    echo match (trim($line)) {
+    $result = match (trim($line)) {
+        'answer' => $prompt->relay(static function (array $intent) use (&$original) {
+            if ($intent['input']['in_reply_to'] !== $original || $intent['input']['content']['text'] !== 'Echo local 42') {
+                throw new LogicException('Wrong turn or reply');
+            }
+        }) ? 'sent' : 'waiting',
         'ready' => $driver->supports($session->contact, $session->instance) ? 'yes' : 'no',
         'command' => $driver->submit($make('/exit'))->value,
         'send' => $driver->submit($last = $make($sample))->value,
         'replay' => $driver->submit($last)->value,
-    }, "\n";
+    };
+    if (trim($line) === 'send' && $result === 'transmitted') {
+        $original = $last->message;
+    }
+    echo $result, "\n";
 }

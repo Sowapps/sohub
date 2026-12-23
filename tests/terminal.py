@@ -120,7 +120,14 @@ trust_level = "trusted"
             other=mux('new-window','-P','-F','#{pane_id}','-n','other','exec cat')
             assert mux('display-message','-p','#{pane_id}')==other and other!=target
 
-            with sp.Popen(['php','tests/terminal.php',name,target,client,exe,SAMPLE],
+            mux('send-keys','-t',target,'-l','--','Prepare this temporary session')
+            time.sleep(.4)
+            mux('send-keys','-t',target,'Enter')
+            until(lambda:'Fixture metadata' in screen(),'prepare')
+            time.sleep(.6)
+            logs=list((cfg/('sessions' if client=='codex' else 'projects')).rglob('*.jsonl'))
+            assert len(logs)==1
+            with sp.Popen(['php','-d','display_errors=stderr','tests/terminal.php',name,target,client,exe,SAMPLE,str(logs[0])],
                           stdin=sp.PIPE,stdout=sp.PIPE,text=True) as adapter:
                 def check(command,expected):
                     print(command,file=adapter.stdin,flush=True)
@@ -153,6 +160,7 @@ trust_level = "trusted"
                 assert server.accepted.wait(5)
                 time.sleep(.4)
                 check('ready','no')
+                check('answer','waiting')
                 check('send','deferred')
                 check('replay','deferred')
                 server.release.set()
@@ -160,6 +168,8 @@ trust_level = "trusted"
                 assert server.receipts==[SAMPLE]
                 assert not mux('capture-pane','-p','-t',other)
                 time.sleep(.6)
+                check('answer','sent')
+                check('answer','waiting')
                 check('ready','yes')
                 print('send',file=adapter.stdin,flush=True)
                 until(lambda:screen().count('[SoHub')>=2,'second paste')

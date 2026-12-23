@@ -49,6 +49,22 @@ final readonly class TmuxEditor
         return $this->target->current($this->socket, $this->pane) && $this->foreground() === $this->process;
     }
 
+    public function owns(string $file, string $thread): bool
+    {
+        if (!$this->current()) {
+            return false;
+        }
+        [$pid] = explode('/', $this->process);
+        $logs = [];
+        foreach (glob('/proc/'.$pid.'/fd/*') ?: [] as $fd) {
+            $path = @readlink($fd);
+            if ($path && str_starts_with(basename($path), 'rollout-') && str_ends_with($path, '.jsonl')) {
+                $logs[$path] = true;
+            }
+        }
+        return count($logs) === 1 && isset($logs[$file]);
+    }
+
     public function matches(?string $draft = null): bool
     {
         $frame = TmuxCommand::run($this->socket, [
@@ -61,11 +77,14 @@ final readonly class TmuxEditor
             && $this->current();
     }
 
-    public function submit(TmuxSession $session, SubmissionRequest $request): Submission
+    public function submit(TmuxSession $session, SubmissionRequest $request, NativeTranscript $transcript): Submission
     {
-        $valid = fn () => $session->active() && $session->pane === $this->target
-            && $request->contact === $session->contact && $request->instance === $session->instance
-            && time() < $request->deadline;
+        $valid = function () use ($session, $request, $transcript): bool {
+            $transcript->verify();
+            return $transcript->editor === $this && $session->active() && $session->pane === $this->target
+                && $request->contact === $session->contact && $request->instance === $session->instance
+                && time() < $request->deadline;
+        };
         $literal = $this->client->literal($request);
         if ($literal === null || !$valid() || !$this->matches()) {
             return Submission::Deferred;

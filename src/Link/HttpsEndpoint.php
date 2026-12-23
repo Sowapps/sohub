@@ -1,0 +1,76 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Link;
+
+use InvalidArgumentException;
+use RuntimeException;
+use Sowapps\SoHub\Protocol\Json;
+
+/** @internal Bound HTTPS endpoint. Only local adapters construct paths and headers. */
+final readonly class HttpsEndpoint
+{
+    public function __construct(
+        private string $origin,
+        #[\SensitiveParameter] private string $credential,
+    ) {
+        if (!preg_match('~^https://(?:[a-zA-Z0-9.-]+|\[[0-9a-fA-F:]+\])(?::[0-9]{1,5})?$~D', $origin)
+            || !filter_var($origin, FILTER_VALIDATE_URL) || parse_url($origin) === false
+            || parse_url($origin, PHP_URL_PORT) === 0
+            || !preg_match('/^[a-zA-Z0-9._~+\/-]+=*$/D', $credential)) {
+            throw new InvalidArgumentException('A trusted HTTPS origin and host credential are required.');
+        }
+    }
+
+    public function __debugInfo(): array
+    {
+        return ['origin' => $this->origin];
+    }
+
+    public function request(string $path, ?string $body, array $headers): string
+    {
+        $url = $this->origin.$path;
+        $options = [
+            'method' => $body !== null ? 'POST' : 'GET',
+            'header' => [...$headers, 'Authorization: Bearer '.$this->credential, 'Connection: close'],
+            'follow_location' => 0, 'max_redirects' => 0, 'timeout' => 4, 'ignore_errors' => true,
+        ];
+        if ($body !== null) {
+            $options['header'][] = 'Content-Type: application/json';
+            $options['content'] = $body;
+        }
+        $context = stream_context_create([
+            'ssl' => ['verify_peer' => true, 'verify_peer_name' => true, 'allow_self_signed' => false],
+            'http' => $options,
+        ]);
+        $until = hrtime(true) + 4_000_000_000;
+        $stream = @fopen($url, 'rb', false, $context);
+        if (!$stream) {
+            throw new RuntimeException('Cannot connect to the configured hub.');
+        }
+        try {
+            $headers = stream_get_meta_data($stream)['wrapper_data'] ?? [];
+            if (!preg_match('~^HTTP/1\.[01] (200|202)(?: |$)~D', $headers[0] ?? '')
+                || !preg_grep('~^content-type:\s*application/json(?:;|$)~i', $headers)) {
+                throw new RuntimeException('Hub refused delivery exchange.');
+            }
+            $body = '';
+            while (!feof($stream)) {
+                $remaining = intdiv($until - hrtime(true), 1000);
+                if ($remaining <= 0 || !stream_set_timeout($stream, intdiv($remaining, 1000000), $remaining % 1000000)) {
+                    throw new RuntimeException('Delivery response timed out.');
+                }
+                $part = fread($stream, 8192);
+                if ($part === false || ($part === '' && !feof($stream))
+                    || strlen($body) + strlen($part) > Json::MAX_BYTES) {
+                    throw new RuntimeException('Invalid delivery response.');
+                }
+                $body .= $part;
+            }
+            return $body;
+        } finally {
+            fclose($stream);
+        }
+    }
+}
