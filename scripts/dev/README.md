@@ -44,3 +44,7 @@ Use `bash scripts/dev/forge.sh build` to prepare the development image from the 
 ### Session renewal acceptance
 
 Run `python3 -IB scripts/dev/renewal.py codex` or `python3 -IB scripts/dev/renewal.py claude` from the repository. Each invocation tests committed HEAD with an offline Composer cache, local PostgreSQL, Apache, nginx, Chromium, Playwright and the selected terminal client. It supports the private development runtime under `local/runtime`. The client talks to a loopback model fixture. No live chat or installation credential is used. See [renewal](../../docs/link.md#renewing-a-development-session) for the separate development controller.
+
+### Isolated Claude assignments
+
+Run `python3 -IB scripts/dev/claude.py` for aggregate subscription checks. With an approved task, store a private brief under `local/assignments/NAME.txt`. Run the same command with NAME to review the committed tree. Add `--write` for an implementation assignment. An assignment has its own clone, no shell tools, no user settings and no permission prompts. Inspect the result, status and diff before integration. Read-only review, declined requests, partial work and a timeout cannot publish changes. Recheck capacity and permissions for any new assignment. Integration and deployment stay with the supervisor.

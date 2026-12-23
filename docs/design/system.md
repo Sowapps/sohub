@@ -92,3 +92,9 @@ An incoming item without content has one status only. After a delayed fetch, sho
 The [renewal study](renewal.html) separates a current session with its local expiry time from a previous conversation in read-only mode. Return to Messages to approve a new session. Keep the original label and disclose the new deadline before approval. Never move a pending send or draft to the new instance. Distinguish connecting, waiting for registration, failure and confirmed connection. Show one action in progress and announce it. On the [account screen](account.html) preserve the submit action while it is busy and restore it on browser back.
 
 The [composer](composer.html) expands to at least two lines on focus, before input. Grow with text within the viewport limit. Keep the send and attachment controls anchored at the bottom. Collapse an empty editor on blur without moving a button out from under a pointer. Support reduced motion and keyboard use.
+
+### Activity and questions
+
+Use the existing compact 44 px heading. Stack one short 13 px status and an ellipsized name inside its details button. Use green for observed availability, blue #215692 for work, amber for local intervention, red for an observed failure and neutral for missing evidence. Always include a label. Keep the last-check time, input capability and signal reliability in details. Use secondary text for the server and folder. Offline, expiry and unknown outrank the last active color. A change must never shift focus.
+
+Use the warm question surface, a 1 px accent border, 14 px radius and 12 px gaps. Use native text inputs, selects and labelled checkboxes. Keep labels above text and select fields. Expose required fields in text. Keep validation messages adjacent and put the primary submit action inside the card. Swap the action for a status after expiry or an answer. While awaiting confirmation, prevent a second click.

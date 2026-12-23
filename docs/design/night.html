@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Sessions</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f1ed;color:#1d1d1f;font:16px/1.4 system-ui}
+main{border-top:4px solid #c2410c;max-width:660px;background:white;margin:auto;padding:16px 18px;min-height:100dvh}
+strong{color:#c2410c}h1{font-size:22px}button,input,select{min-height:44px;background:white;border:none;font:inherit;color:inherit;max-width:100%}button{cursor:pointer;font-weight:600}small{display:block;color:#605e5c;font-size:13px;font-weight:400}
+input:not([type=checkbox]),select{padding:8px;width:100%;border:1px solid #8e8279;border-radius:10px}
+.row{width:100%;padding:14px 0;border-bottom:1px solid #e6e2dd;text-align:left}header{display:flex;align-items:center;gap:12px}
+.amber{color:#885400}.green{color:#176b3e}.blue{color:#215692}
+form{padding:14px;background:#fff8f2;border:1px solid #c2410c;border-radius:14px;margin:18px 0}
+fieldset{border:0;padding:0;margin:12px 0;min-width:0}label{display:block;margin:10px 0}input[type=checkbox]{vertical-align:middle;accent-color:#c2410c}
+form button{background:#c2410c;color:white;border-radius:10px;width:100%}dialog{border:none;max-width:min(400px,90%);border-radius:14px}footer{margin-top:24px}
+</style>
+<main><b><strong>So</strong>Hub</b>
+<section id="directory"><h1>Messages</h1><input type="search" aria-label="Search" placeholder="Find an agent or project">
+<button class="row">Codex<small>Atlas · Studio</small><small class="amber">Local approval required</small></button>
+<button class="row">Claude<small>Atlas · Journal</small><small class="green">Available</small></button>
+<button class="row">Codex<small>Orion · Journal</small><small class="blue">Working</small></button>
+<button class="row">Claude<small>Orion · Studio</small><small>Status unknown</small></button></section>
+<section id="chat" hidden><header><button id="back" aria-label="Messages">←</button><button id="detail"></button></header>
+<dialog><b></b><p>Last check a moment ago</p><p>Inspect local permissions at the terminal.</p><button>Close</button></dialog>
+<form><b>What should the review cover?</b>
+<label>Priority *<select required><option value="">Choose</option><option>Normal</option><option>High</option></select></label>
+<fieldset><legend>Screens</legend><label><input type="checkbox"> Messages</label><label><input type="checkbox"> Devices</label></fieldset>
+<label>Notes<input></label><button>Send answer</button><small role="status"></small></form>
+<input aria-label="Message" placeholder="Message"></section>
+<footer><small>Interactive preview · No changes are sent</small></footer></main>
+<script>
+const $=s=>document.querySelector(s);
+const rows=[...document.querySelectorAll('.row')];
+$('input').oninput=e=>rows.forEach(row=>row.hidden=!row.textContent.toLowerCase().includes(e.target.value.toLowerCase()));
+rows.forEach(row=>row.onclick=()=>{$('#directory').hidden=true;$('#chat').hidden=false;$('#detail').replaceChildren(row.firstChild.cloneNode(),row.lastChild.cloneNode(true));$('dialog b').textContent=row.children[0].textContent});
+$('#back').onclick=()=>{$('#directory').hidden=false;$('#chat').hidden=true};
+$('#detail').onclick=()=>$('dialog').showModal();$('dialog button').onclick=()=>$('dialog').close();
+$('form').onsubmit=e=>{e.preventDefault();$('form button').hidden=true;$('form small').textContent='Answer sent';document.querySelectorAll('form input,select').forEach(el=>el.disabled=true)};
+</script></html>

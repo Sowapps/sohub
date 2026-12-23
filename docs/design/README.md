@@ -97,3 +97,9 @@ Use the [slow connection](index.html?p=39), [delivery choice](index.html?p=40), 
 ### Returning to a conversation
 
 The [composer preview](composer.html) includes a delayed message. Swipe right on its heading or use the message options to reply. Check cancellation with thumbnail attachments, sending a quoted message, a vertical drag and selecting the same message by keyboard. A late reply stays in the original conversation. Renewing a connector for that same instance must preserve the contact and its history.
+
+### Night increment · 23 December
+
+The [interactive directory and question](night.html) extend the compact chat, shared form and details dialog. The directory shows a server and folder label only on declared sessions. Filter by these labels or the agent name. Inside a conversation show activity below the name within the existing header. Open details for the last observation, reliability and input options. Never display a local command, transcript fragment or draft. Recheck after returning from suspension. An intervention can require the terminal. It never adds an approval button to the phone.
+
+A question card keeps the original title and fields together in history. Type, pick one or select several. Show validation, confirmation and expiry in place. The normal composer and image drafts stay independent. Keep both mobile and desktop controls usable after refresh. A private notification can signal a pending intervention. Its destination is the same conversation after a fresh access check.

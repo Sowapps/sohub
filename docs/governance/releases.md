@@ -82,3 +82,7 @@ The operator also confirmed two V1 interface corrections in this plan. Expand th
 ### Pending assignment · local authorization visibility
 
 The operator reported a silent pause during a local command approval. Propose this for the next V2 increment once a client can distinguish an actual approval prompt from ordinary work. Show a short waiting state on the original authorized device, clear it on resumption and test lookalike text, interruption and stale observations. Keep commands, screenshots and decisions local. Remote approval is outside this request.
+
+## 23 December · approved night increment
+
+The operator approved M after a separate execution probe. Assign agent activity, intervention notices, multiple authorized links, server and folder identification, optional private live signals, structured questions and answers, and mobile recovery to this increment. A local permission remains local. Keep the existing web and MCP channels. See the [V2 register](v2.md). The optional live update and local authorization entries above now have an implementation target. Speech, native packaging, draft export, shared daemon support and arbitrary attachments retain their review criteria. Check these at the next release review. An approved scope does not establish acceptance.
