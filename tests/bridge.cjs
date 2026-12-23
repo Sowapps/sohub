@@ -19,9 +19,11 @@ async function enroll(desk, phone) {
         await page.locator('[name=email]').fill('alex@example.org');
         await page.locator('[name=password]').fill(password);
         await click(page, 'Sign in');
-        await click(page, 'Open');
         await page.waitForURL(hub+'/app/');
         if (page === desk) {
+            assert.equal(await page.locator('.workspace').innerText(), 'Studio');
+            assert.equal(await page.locator('#install, [name=organization], nav.tabs').count(), 0);
+            assert(await page.locator('[name=name]').inputValue());
             await page.locator('[name=name]').fill('Computer');
             await click(page, 'Register this device');
             await page.locator('#directory').waitFor();

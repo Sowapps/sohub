@@ -157,5 +157,18 @@
     "androidName": "Android device",
     "haveCode": "Already have a code?",
     "pairHelp": "Generate a code here and approve the request after entering it on the new device.",
-    "thisDevice": "This device"
+    "thisDevice": "This device",
+    "openApp": "Open",
+    "workspaceChoice": "Choose a workspace",
+    "forgot": "Forgot your password?",
+    "forgotHelp": "Contact your administrator to verify your identity and get a temporary password privately. Installation owners can use the recovery command on the server.",
+    "temporaryPassword": "Temporary password",
+    "replaceTemporary": "Replace your temporary password to continue.",
+    "passwordHint": "Use at least 15 characters.",
+    "repeatPassword": "Confirm your new password",
+    "checkPassword": "Check your current password and confirm a different new password of at least 15 characters.",
+    "resetPassword": "Reset password",
+    "resetNotice": "Check the identity of this person first. This ends their sessions. Share the temporary password privately.",
+    "issuePassword": "Issue a temporary password",
+    "shownOnce": "Shown only here. Valid for 24 hours. Replace it on first sign-in."
 }

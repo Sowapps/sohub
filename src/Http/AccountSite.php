@@ -8,6 +8,7 @@ use PDO;
 use Sowapps\SoHub\Identity\Accounts;
 use Sowapps\SoHub\Identity\Browser;
 use Sowapps\SoHub\Identity\Issuer;
+use Sowapps\SoHub\Identity\PasswordStep;
 use Sowapps\SoHub\Identity\Delegations;
 use Sowapps\SoHub\Infrastructure\Database;
 use Sowapps\SoHub\Protocol\Fault;
@@ -104,25 +105,35 @@ final readonly class AccountSite
             $this->accounts->accept($data->get('code', ''), $data->get('password', ''));
             return new RedirectResponse('/sign-in', 303);
         }
-        if ($action === 'login') {
-            $login = $this->accounts->signIn($data->get('email', ''), $data->get('password', ''),
-                (string) $request->server->get('REMOTE_ADDR'), $login);
-            if ($login) {
+        $step = null;
+        if ($action === 'login' || $action === 'replace') {
+            $replacement = $action === 'replace' ? $data->get('new', '') : null;
+            if ($replacement !== null && $replacement !== $data->get('confirmation')) {
+                $replacement = '';
+            }
+            $result = $this->accounts->signIn($data->get('email', ''), $data->get('password', ''),
+                (string) $request->server->get('REMOTE_ADDR'), $login, $replacement);
+            if (is_string($result)) {
+                $login = $result;
                 unset($query['switch']);
                 $next = $app ? '/authorize?'.http_build_query($query) : '/home';
                 $response = new RedirectResponse($next, 303);
                 $response->headers->setCookie(Browser::cookie(self::COOKIE, $login));
                 return $response;
             }
-            $failed = true;
+            $step = $result;
+            $failed = $step === null;
         }
         try {
             $person = $this->accounts->person($login ?: '');
         } catch (Fault) {
             $person = null;
         }
-        $signIn = !$person || $path === '/sign-in' || ($app && isset($query['switch']));
+        $signIn = $failed || !$person || $path === '/sign-in' || ($app && isset($query['switch']));
         $page = in_array($path, ['/invite','/recover'], true) ? 'invite' : ($signIn ? 'sign-in' : 'home');
+        if ($step) {
+            $page = 'temporary';
+        }
         $viewId = $person['id'] ?? '';
         if ($post && $page === 'home' && $data->get('account_view') !== $viewId) {
             throw Fault::denied();
@@ -153,8 +164,10 @@ final readonly class AccountSite
                     return new RedirectResponse($app['redirect_uri'].'?'.http_build_query(['error' => 'access_denied',
                         'state' => $query['state'], 'iss' => $this->issuer->origin]), 303);
                 }
-                if ($action === ($assistant ? 'allow' : 'open')) {
-                    $code = $this->issuer->authorize($login, $query, $data->get('organization', ''), $data->all('tools'));
+                $direct = !$post && $app['kind'] === 'hub' && count($organizations) === 1;
+                if ($direct || $action === ($assistant ? 'allow' : 'open')) {
+                    $org = $direct ? $organizations[0]['id'] : $data->get('organization', '');
+                    $code = $this->issuer->authorize($login, $query, $org, $direct ? [] : $data->all('tools'));
                     $url = $app['redirect_uri'].(str_contains($app['redirect_uri'], '?') ? '&' : '?');
                     return new RedirectResponse($url.http_build_query(['code' => $code, 'state' => $query['state'],
                         'iss' => $this->issuer->origin]), 303);
@@ -162,8 +175,16 @@ final readonly class AccountSite
             } elseif ($path === '/password') {
                 $page = 'password';
                 if ($action === 'change') {
-                    $this->accounts->changePassword($login, $data->get('old', ''), $data->get('password', ''));
-                    return new RedirectResponse('/sign-in', 303);
+                    $password = $data->get('password', '');
+                    $failed = $password !== $data->get('confirmation') || $password === $data->get('old');
+                    if (!$failed) {
+                        try {
+                            $this->accounts->changePassword($login, $data->get('old', ''), $password);
+                            return new RedirectResponse('/sign-in', 303);
+                        } catch (Fault) {
+                            $failed = true;
+                        }
+                    }
                 }
             } elseif ($path === '/people') {
                 $page = 'people';
@@ -172,11 +193,14 @@ final readonly class AccountSite
                     $link = $this->issuer->origin.'/invite#'.$this->accounts->invite($login, $data->get('organization', ''),
                         $data->get('name', ''), $data->get('email', ''));
                 }
-                $people = $this->db->run('SELECT actor_id, name, email FROM account JOIN person_access USING (actor_id)
+                $people = $this->db->run('SELECT actor_id, name, email, super_administrator FROM account JOIN person_access USING (actor_id)
                     WHERE usable ORDER BY name, actor_id LIMIT 100')->fetchAll(PDO::FETCH_ASSOC);
                 $selected = $request->query->get('person', $people[0]['actor_id']);
                 if (!in_array($selected, array_column($people, 'actor_id'), true)) {
                     throw Fault::hidden();
+                }
+                if ($action === 'reset' && $selected === $data->get('target')) {
+                    $temporary = $this->accounts->resetPassword($login, $selected);
                 }
                 if (in_array($action, ['save','close'], true)) {
                     $this->update($login, $selected, $action, $data->all('apps'));

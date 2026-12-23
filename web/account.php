@@ -49,7 +49,7 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
             <form action="/password"><button class="quiet small"><?= $t('changePassword') ?></button></form>
             <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>"><button class="quiet small" name="action" value="logout"><?= $t('logoutAll') ?></button></form>
             <?php if ($person['super_administrator']): ?><a href="/people"><?= $t('accountsTitle') ?></a><?php endif ?>
-            <?php else: ?><a href="/home"><?= $t('accountTitle') ?></a><?php endif ?>
+            <?php else: ?><a href="/home" class="profile"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><?= $t('myAccount') ?></a><?php endif ?>
         </div>
         <?php else: ?>
         <div><p class="asked"><?= $t('oneAccount') ?> <strong>Sowapps</strong></p><p class="soft"><?= $t('signOnce') ?></p></div>
@@ -63,6 +63,20 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
             <label class="field"><?= $t('loginEmail') ?><input type="email" name="email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
             <label class="field"><?= $t('password') ?><input type="password" name="password" autocomplete="current-password" required></label>
             <button name="action" value="login"><?= $t('signIn') ?></button>
+        </form>
+        <details><summary><?= $t('forgot') ?></summary><p class="soft"><?= $t('forgotHelp') ?></p></details>
+        <?php elseif ($page === 'temporary'): ?>
+        <form method="post">
+            <h1><?= $t('newPassword') ?></h1>
+            <p class="soft"><?= $t('replaceTemporary') ?> <?= $t('passwordHint') ?></p>
+            <?php if ($step === \Sowapps\SoHub\Identity\PasswordStep::Invalid): ?>
+            <p class="msg" role="alert"><?= $t('checkPassword') ?></p>
+            <?php endif ?>
+            <label class="field"><?= $t('loginEmail') ?><input type="email" name="email" autocomplete="username" value="<?= $e($data->get('email')) ?>" readonly></label>
+            <label class="field"><?= $t('temporaryPassword') ?><input type="password" name="password" autocomplete="current-password" required></label>
+            <label class="field"><?= $t('newPassword') ?><input type="password" name="new" autocomplete="new-password" minlength="15" required></label>
+            <label class="field"><?= $t('repeatPassword') ?><input type="password" name="confirmation" autocomplete="new-password" minlength="15" required></label>
+            <button name="action" value="replace"><?= $t('changePassword') ?></button>
         </form>
         <?php elseif ($page === 'allow'): ?>
         <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>">
@@ -79,17 +93,22 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
         </form>
         <?php elseif ($page === 'setup'): ?>
         <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>">
-            <h1><?= $t('open') ?> <?= $e($app['name']) ?></h1>
+            <h1><?= $t('workspaceChoice') ?></h1>
             <?php $organization() ?>
-            <button name="action" value="open"><?= $t('open') ?></button>
+            <button name="action" value="open"><?= $t('openApp') ?></button>
         </form>
         <?php elseif ($page === 'invite' || $page === 'password'): ?>
         <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>">
             <h1><?= $t('newPassword') ?></h1>
+            <p class="soft"><?= $t('passwordHint') ?></p>
+            <?php if ($failed): ?><p class="msg" role="alert"><?= $t('checkPassword') ?></p><?php endif ?>
             <?php if ($page === 'invite'): ?><input type="hidden" name="code"><?php else: ?>
             <label class="field"><?= $t('password') ?><input type="password" name="old" autocomplete="current-password" required></label>
             <?php endif ?>
             <label class="field"><?= $t('newPassword') ?><input type="password" name="password" autocomplete="new-password" minlength="15" required></label>
+            <?php if ($page === 'password'): ?>
+            <label class="field"><?= $t('repeatPassword') ?><input type="password" name="confirmation" autocomplete="new-password" minlength="15" required></label>
+            <?php endif ?>
             <button name="action" value="<?= $page === 'invite' ? 'accept' : 'change' ?>"><?= $t('confirm') ?></button>
         </form>
         <?php elseif ($page === 'home'): ?>
@@ -97,7 +116,7 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
         <?php foreach ($apps as $item): if (!$item['allowed']) continue; ?>
             <li><span><?= $e($item['name']) ?><small><?= $e(parse_url($item['redirect_uri'], PHP_URL_HOST)) ?></small></span>
             <a class="quiet small" href="<?= $e('https://'.parse_url($item['redirect_uri'], PHP_URL_HOST).($item['kind'] === 'hub' ? '/app/' : '/')) ?>">
-                <?= $t('open') ?>
+                <?= $t('openApp') ?>
             </a></li>
         <?php endforeach ?>
         </ul></div>
@@ -122,6 +141,11 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
             </form></li>
         <?php endforeach ?>
         </ul></div>
+        <?php elseif (isset($temporary)): ?>
+        <h1><?= $e($person['name']) ?></h1><p class="soft"><?= $e($person['email']) ?></p>
+        <label class="field"><?= $t('temporaryPassword') ?><input autocomplete="off" readonly value="<?= $e($temporary) ?>"></label>
+        <p><?= $t('shownOnce') ?></p>
+        <a href="/people?person=<?= $e($selected) ?>"><?= $t('accountsTitle') ?></a>
         <?php elseif (isset($link)): ?>
         <label class="field"><?= $t('invitationLink') ?><input readonly value="<?= $e($link) ?>"></label>
         <?php elseif (isset($query['add'])): ?>
@@ -141,6 +165,14 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
                 <?php endforeach ?>
             </div></div>
             <?php if ($actor !== $selected): ?>
+            <?php if (!$person['super_administrator']): ?>
+            <details>
+                <summary><?= $t('resetPassword') ?></summary>
+                <p class="soft"><?= $t('resetNotice') ?></p>
+                <input type="hidden" name="target" value="<?= $e($selected) ?>">
+                <button class="quiet" name="action" value="reset"><?= $t('issuePassword') ?></button>
+            </details>
+            <?php endif ?>
             <div class="answers"><button class="quiet" name="action" value="close"><?= $t('closeAccount') ?></button>
             <button name="action" value="save"><?= $t('saveRights') ?></button></div>
             <?php endif ?>

@@ -46,7 +46,8 @@ try {
             ['name' => $argv[2], 'uri' => $argv[3], 'kind' => $kind])."\n";
         exit;
     }
-    if ($argc !== 1 || $db->run('SELECT 1 FROM installation')->fetchColumn()) {
+    $temporary = $argc === 2 && $argv[1] === '--temporary';
+    if ((!$temporary && $argc !== 1) || $db->run('SELECT 1 FROM installation')->fetchColumn()) {
         throw new RuntimeException('Installation unavailable.');
     }
     $db->run("INSERT INTO relying_party (id, name, redirect_uri, kind) VALUES (?, 'SoHub', ?, 'hub')
@@ -57,6 +58,12 @@ try {
         $fields[] = trim((string) fgets(STDIN));
     }
     $secret = (new Accounts($db))->invite(null, ...$fields);
+    if ($temporary) {
+        $password = bin2hex(random_bytes(16));
+        (new Accounts($db))->accept($secret, $password, true);
+        fwrite(STDOUT, $password."\n");
+        exit;
+    }
     fwrite(STDOUT, $account.'/invite#'.$secret."\n");
 } catch (Throwable $error) {
     fwrite(STDERR, "Setup failed. Check configuration, existing installation and input. (".$error::class.")\n");

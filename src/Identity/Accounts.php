@@ -61,9 +61,10 @@ final readonly class Accounts
         }
     }
 
-    public function accept(#[\SensitiveParameter] string $code, #[\SensitiveParameter] string $password): string
+    public function accept(#[\SensitiveParameter] string $code, #[\SensitiveParameter] string $password,
+        bool $temporary = false): string
     {
-        return $this->db->transaction(function () use ($code, $password) {
+        return $this->db->transaction(function () use ($code, $password, $temporary) {
             $row = $this->db->run('DELETE FROM invitation WHERE digest = ? AND deadline > clock_timestamp() RETURNING *',
                 [hash('sha256', $code)])->fetch(PDO::FETCH_ASSOC);
             if (!$row) {
@@ -90,19 +91,48 @@ final readonly class Accounts
             if ($initial) {
                 $this->db->run('INSERT INTO organization_administrator VALUES (?, ?)', [$org, $actor]);
             }
-            $this->db->run('INSERT INTO account VALUES (?, ?, ?, ?)',
+            $this->db->run('INSERT INTO account (actor_id, email, name, password_hash) VALUES (?, ?, ?, ?)',
                 [$actor, $row['email'], $row['name'], $this->password($password)]);
+            if ($temporary) {
+                $this->db->run("UPDATE account SET temporary_until = now() + interval '24 hours' WHERE actor_id = ?", [$actor]);
+            }
             $this->db->run("INSERT INTO app_permission SELECT ?, id FROM relying_party WHERE enabled AND kind = 'hub'", [$actor]);
             $this->event($actor, $initial ? 'initialized' : 'joined', $org);
             return $actor;
         });
     }
 
+    public function resetPassword(#[\SensitiveParameter] string $login, string $target): string
+    {
+        return $this->db->transaction(function () use ($login, $target) {
+            $admin = $this->admin($login);
+            // Credentials are shared by all workspaces. Administration must cover every membership.
+            if ($admin === $target || !Uuid::isValid($target) || !$this->db->run('SELECT 1
+                FROM account a JOIN person_access p USING (actor_id)
+                WHERE actor_id = ? AND usable AND NOT super_administrator
+                AND EXISTS (SELECT 1 FROM membership WHERE actor_id = a.actor_id)
+                AND NOT EXISTS (SELECT 1 FROM membership m WHERE m.actor_id = a.actor_id AND NOT EXISTS (
+                    SELECT 1 FROM organization_administrator o JOIN membership u USING (organization_id, actor_id)
+                    WHERE o.organization_id = m.organization_id AND o.actor_id = ? AND u.enabled))
+                FOR UPDATE', [$target, $admin])->fetchColumn()) {
+                throw Fault::denied();
+            }
+            $temporary = bin2hex(random_bytes(16));
+            $this->db->run("UPDATE account SET password_hash = ?, temporary_until = now() + interval '24 hours'
+                WHERE actor_id = ?", [$this->password($temporary), $target]);
+            $this->db->run('DELETE FROM password_recovery WHERE actor_id = ?', [$target]);
+            $this->db->run('UPDATE login_session SET revoked_at = now() WHERE actor_id = ? AND revoked_at IS NULL', [$target]);
+            $this->event($admin, 'temporary_password_issued', $target);
+            return $temporary;
+        });
+    }
+
     public function signIn(string $email, #[\SensitiveParameter] string $password, string $address,
-        #[\SensitiveParameter] string $previous = ''): ?string
+        #[\SensitiveParameter] string $previous = '',
+        #[\SensitiveParameter] ?string $replacement = null): string|PasswordStep|null
     {
         $email = strtolower(trim($email));
-        return $this->db->transaction(function () use ($email, $password, $address, $previous) {
+        return $this->db->transaction(function () use ($email, $password, $address, $previous, $replacement) {
             foreach (['address:'.$address => 40, 'account:'.$email => 8] as $bucket => $limit) {
                 $used = $this->db->run("INSERT INTO sign_in_attempt AS t VALUES (?, 1, now() + interval '5 minutes')
                     ON CONFLICT (bucket) DO UPDATE SET attempts = CASE WHEN t.until_at <= now() THEN 1 ELSE t.attempts + 1 END,
@@ -112,14 +142,27 @@ final readonly class Accounts
                     return null;
                 }
             }
-            $row = $this->db->run('SELECT actor_id, password_hash FROM account JOIN person_access USING (actor_id)
-                WHERE email = ? AND usable FOR SHARE', [$email])->fetch(PDO::FETCH_ASSOC);
+            $row = $this->db->run('SELECT actor_id, password_hash, temporary_until FROM account JOIN person_access USING (actor_id)
+                WHERE email = ? AND usable AND (temporary_until IS NULL OR temporary_until > clock_timestamp()) FOR UPDATE', [$email])->fetch(PDO::FETCH_ASSOC);
             $verified = $row ? password_verify($password, $row['password_hash']) : (bool) $this->password(str_repeat('x', 32));
             if (!$row || !$verified) {
                 $this->event($row['actor_id'] ?? null, 'sign_in_failed');
                 return null;
             }
             $this->db->run('DELETE FROM sign_in_attempt WHERE bucket = ?', [hash('sha256', 'account:'.$email)]);
+            if ($row['temporary_until'] !== null) {
+                if ($replacement === null) {
+                    return PasswordStep::Required;
+                }
+                if ($replacement === $password || strlen($replacement) < 15 || strlen($replacement) > 1024) {
+                    return PasswordStep::Invalid;
+                }
+                $this->db->run('UPDATE account SET password_hash = ?, temporary_until = NULL WHERE actor_id = ?',
+                    [$this->password($replacement), $row['actor_id']]);
+                $this->event($row['actor_id'], 'password_changed');
+            } elseif ($replacement !== null) {
+                return null;
+            }
             $secret = bin2hex(random_bytes(32));
             $session = $this->db->insert("INSERT INTO login_session (id, digest, actor_id, deadline)
                 VALUES (:id, :digest, :actor, now() + interval '12 hours')",
@@ -187,7 +230,7 @@ final readonly class Accounts
             if (!$row) {
                 throw Fault::denied();
             }
-            $this->db->run('UPDATE account SET password_hash = ? WHERE actor_id = ?', [$this->password($password), $actor]);
+            $this->db->run('UPDATE account SET password_hash = ?, temporary_until = NULL WHERE actor_id = ?', [$this->password($password), $actor]);
             $this->db->run('UPDATE login_session SET revoked_at = now() WHERE actor_id = ? AND revoked_at IS NULL', [$actor]);
             $this->db->run('DELETE FROM sign_in_attempt WHERE bucket = ?', [hash('sha256', 'account:'.$row['email'])]);
             $this->event($actor, 'password_recovered');

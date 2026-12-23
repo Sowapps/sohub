@@ -61,3 +61,6 @@ main .people button[aria-pressed="true"] { border-color: var(--orange); }
 .answers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .answers button { white-space: normal; height: auto; min-height: 48px; }
 .field select { font: inherit; background: white; border-radius: 12px; padding: 10px; }
+.profile { display: inline-flex; gap: 7px; align-items: center }
+summary { cursor: pointer; font-size: .9375rem; font-weight: 600 }
+details p { margin: 12px 0; line-height: 1.5 }

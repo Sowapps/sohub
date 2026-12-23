@@ -79,6 +79,7 @@ try {
     $deny(fn () => $accounts->person($login));
     $deny(fn () => $accounts->recoveryLink('sam@example.org'));
     $previous = $accounts->signIn($email, $password, 'local');
+    require __DIR__.'/account/temporary.php';
     $old = $accounts->recoveryLink($email);
     $active = $accounts->recoveryLink($email);
     $replacement = bin2hex(random_bytes(20));

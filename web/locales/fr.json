@@ -157,5 +157,18 @@
     "androidName": "Appareil Android",
     "haveCode": "Tu as déjà un code ?",
     "pairHelp": "Génère un code ici, saisis-le sur le nouvel appareil puis confirme la demande ici.",
-    "thisDevice": "Cet appareil"
+    "thisDevice": "Cet appareil",
+    "openApp": "Ouvrir",
+    "workspaceChoice": "Choisir un espace de travail",
+    "forgot": "Mot de passe oublié ?",
+    "forgotHelp": "Contacte ton administrateur pour vérifier ton identité et recevoir un mot de passe provisoire en privé. Le responsable de l’installation peut utiliser la commande de récupération sur le serveur.",
+    "temporaryPassword": "Mot de passe provisoire",
+    "replaceTemporary": "Remplace ton mot de passe provisoire pour continuer.",
+    "passwordHint": "Utilise au moins 15 caractères.",
+    "repeatPassword": "Confirme ton nouveau mot de passe",
+    "checkPassword": "Vérifie ton mot de passe actuel et confirme un nouveau mot de passe différent d’au moins 15 caractères.",
+    "resetPassword": "Réinitialiser le mot de passe",
+    "resetNotice": "Vérifie d’abord l’identité de cette personne. Ses sessions seront fermées. Transmets le mot de passe provisoire en privé.",
+    "issuePassword": "Créer un mot de passe provisoire",
+    "shownOnce": "Affiché une seule fois. Valable 24 h. À remplacer à la première connexion."
 }
