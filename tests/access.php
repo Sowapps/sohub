@@ -78,6 +78,11 @@ try {
     $f->check(!$f->sql("SELECT 1 FROM audit_event WHERE metadata::text LIKE ?", ['%'.$key.'%'])->fetchColumn(), 'No raw credential');
     require __DIR__.'/access/sessions.php';
     require __DIR__.'/access/replies.php';
+    if (in_array('--activity', $argv, true)) {
+        require __DIR__.'/access/activity.php';
+        echo "Activity passed.\n";
+        return;
+    }
     if (in_array('--window', $argv, true)) {
         require __DIR__.'/access/window.php';
         echo "Session lifetime checks passed.\n";

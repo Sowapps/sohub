@@ -44,6 +44,9 @@ final readonly class ManagedAccess implements Management
         if ($deadline <= time() || $deadline > time() + 86400) {
             throw new Fault('expired', 410, 'A current write deadline is required.');
         }
+        if ($operation === Operation::Activity) {
+            return SessionActivity::record($this->db,$caller,$input);
+        }
         $request = $input->request_id;
         $semantic = clone $input;
         if ($operation === Operation::Publish) {
@@ -145,6 +148,6 @@ final readonly class ManagedAccess implements Management
         [$actor, $point] = $this->credentials->point($caller->organization, $device, $data->name);
         return $this->credentials->issue($caller, 'host', 'api', $data->name, $data->valid_until, $actor, $point,
             [Operation::Register, Operation::End, Operation::Poll, Operation::Dispatch, Operation::Acknowledge,
-                Operation::Observe, Operation::Publish]);
+                Operation::Activity, Operation::Observe, Operation::Publish]);
     }
 }

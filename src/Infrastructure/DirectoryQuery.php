@@ -35,6 +35,7 @@ final readonly class DirectoryQuery implements Directory
                 JOIN membership m ON m.organization_id = r.organization_id AND m.actor_id = r.actor_id AND m.enabled
                 LEFT JOIN device d ON d.id = r.device_id
                 LEFT JOIN windows w ON w.contact=r.id
+                LEFT JOIN session_activity a ON a.contact_id=w.contact AND a.instance_id=r.instance_id
                 WHERE ((r.ended_at IS NULL AND NOT EXISTS (SELECT 1 FROM unavailable_session WHERE contact_id = r.id))
                     OR w.closed IS NOT NULL) AND d.revoked_at IS NULL
                 AND NOT EXISTS (SELECT 1 FROM person_access WHERE actor_id = r.actor_id AND NOT usable)
@@ -52,8 +53,9 @@ final readonly class DirectoryQuery implements Directory
         if ($operation === Operation::Devices) {
             $params['person'] = $caller->represented ?? $caller->actor;
         }
+        $search = $retained ? "concat_ws(' ', r.name, a.client, a.server_name, a.project)" : 'r.name';
         $sql .= ' AND g.context_id = :context AND r.organization_id = :organization'
-            .' AND strpos(lower(r.name), lower(:query)) > 0';
+            ." AND strpos(lower($search), lower(:query)) > 0";
         if ($caller->channel === 'assistant') {
             $table = $operation === Operation::Devices ? 'allowed_device' : 'allowed_contact';
             $column = $operation === Operation::Devices ? 'device_id' : 'contact_id';
@@ -79,6 +81,9 @@ final readonly class DirectoryQuery implements Directory
         foreach ($items as $index => $item) {
             if (isset($item['capabilities'])) {
                 $items[$index]['capabilities'] = json_decode($item['capabilities'], flags: JSON_THROW_ON_ERROR);
+                if ($retained && isset($item['session_until'])) {
+                    $items[$index] += SessionActivity::describe($this->db,$item['id'],isset($item['archived_at']));
+                }
                 if ($item['archived_at'] !== null) {
                     $items[$index]['capabilities'] = [];
                     $items[$index]['availability'] = 'offline';

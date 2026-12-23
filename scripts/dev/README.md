@@ -48,3 +48,5 @@ Run `python3 -IB scripts/dev/renewal.py codex` or `python3 -IB scripts/dev/renew
 ### Isolated Claude assignments
 
 Run `python3 -IB scripts/dev/claude.py` for aggregate subscription checks. With an approved task, store a private brief under `local/assignments/NAME.txt`. Run the same command with NAME to review the committed tree. Add `--write` for an implementation assignment. An assignment has its own clone, no shell tools, no user settings and no permission prompts. Inspect the result, status and diff before integration. Read-only review, declined requests, partial work and a timeout cannot publish changes. Recheck capacity and permissions for any new assignment. Integration and deployment stay with the supervisor.
+
+Add `--detach` for a long assignment on a persistent host with tmux. Only the private project socket is used. The result is under `local/assignments/NAME/status.json` and the working copy is in its sibling `work` directory. Check for the named session before assuming a missing completion means failure. An interrupted launcher can leave a stale running marker.

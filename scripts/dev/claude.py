@@ -9,6 +9,7 @@ import re
 import subprocess as sp
 import tempfile
 import time
+import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 ENV = {key:os.environ[key] for key in ('HOME','USER','PATH','LANG') if key in os.environ}
@@ -53,6 +54,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('assignment',nargs='?')
     parser.add_argument('--write',action='store_true')
+    parser.add_argument('--detach',action='store_true')
     args = parser.parse_args()
     limits()
     if not args.assignment:
@@ -62,6 +64,19 @@ def main():
     root = ROOT/'local/assignments'
     prompt = (root/(args.assignment+'.txt')).read_text()
     job = root/args.assignment
+    if args.detach:
+        if job.exists():
+            parser.error('Choose an unused name')
+        socket = root/'team.sock'
+        cmd = ['tmux','-S',str(socket),'-f','/dev/null','new-session','-d','-s',args.assignment,
+               '-c',str(ROOT),sys.executable,'-IB',str(Path(__file__).resolve()),args.assignment]
+        sp.run(cmd+(['--write'] if args.write else []),env=ENV,timeout=10,check=True)
+        for _ in range(60):
+            if (job/'status.json').is_file():
+                print('Assignment started',args.assignment)
+                return
+            time.sleep(.5)
+        raise RuntimeError('No status file. Verify before retrying.')
     job.mkdir(mode=0o700)
     work = job/'work'
     sp.run(['git','clone','-q','--no-local','--single-branch',str(ROOT),str(work)],env=ENV,timeout=30,check=True)

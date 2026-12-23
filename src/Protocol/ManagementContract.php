@@ -58,11 +58,16 @@ final class ManagementContract
             Operation::Role => ['actor_id' => self::ID, 'administrator' => self::BOOL],
             Operation::SetLocks => ['registration_closed' => self::BOOL, 'device_addition_closed' => self::BOOL],
             Operation::RemoveDevice => ['device_id' => self::ID],
+            Operation::Activity => ['instance'=>self::ID,'contact_point_id'=>self::ID,'observed_at'=>self::TIME,
+                'client'=>self::NAME,'state'=>['enum'=>['idle','working','thinking','permission','question','draft','paused','error','unknown']]],
             Operation::Register => ['instance' => self::ID, 'name' => self::NAME, 'valid_until' => self::TIME],
             Operation::End => ['instance' => self::ID, 'contact_point_id' => self::ID],
             Operation::Enroll => ['name' => self::NAME, 'valid_until' => self::TIME],
         };
         $request = ['request_id' => self::ID, 'expires_at' => self::TIME, 'input' => self::object($fields)];
+        if ($op === Operation::Activity) {
+            $request['input'] = self::object($fields, ['server'=>self::NAME,'project'=>self::NAME]);
+        }
         if ($op === Operation::Register) {
             $request['input'] = self::object($fields, ['steering' => ['const' => true], 'images' => ['const' => true], 'sharing' => ['const' => true], 'outbound' => ['const' => true]]);
         }

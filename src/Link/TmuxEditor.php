@@ -127,14 +127,20 @@ final readonly class TmuxEditor
 
     public function matches(?string $draft = null, bool $guiding = false): bool
     {
+        $sample = $this->frame();
+        return $sample && $this->client->matches(...[...$sample,$draft,$guiding]) && $this->current();
+    }
+
+    /** @return array{string,int,int}|null */
+    public function frame(): ?array
+    {
         $frame = TmuxCommand::run($this->socket, [
             'display-message', '-p', '-t', $this->pane, '#{cursor_x} #{cursor_y}', ';',
             'capture-pane', '-p', '-e', '-t', $this->pane,
         ]);
         return $frame !== null && mb_check_encoding($frame, 'UTF-8')
             && preg_match('/^(\d+) (\d+)\n/', $frame, $cursor)
-            && $this->client->matches(substr($frame, strlen($cursor[0])), (int) $cursor[1], (int) $cursor[2], $draft, $guiding)
-            && $this->current();
+            && $this->current() ? [substr($frame, strlen($cursor[0])), (int) $cursor[1], (int) $cursor[2]] : null;
     }
 
     // Native Codex may render a queued input before persisting its user event.

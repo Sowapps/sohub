@@ -49,6 +49,10 @@ $make = static function (string $text, ?int $guideAt = null) use ($session): Sub
 };
 $pending = null;
 while ($line = fgets(STDIN)) {
+    if (trim($line) === 'state') {
+        echo Sowapps\SoHub\Link\Activity::sample(new Sowapps\SoHub\Link\NativeTranscript($editor,$argv[6]))."\n";
+        continue;
+    }
     if (trim($line) === 'send') {
         clearstatcache();
         $offset = filesize($argv[6]);

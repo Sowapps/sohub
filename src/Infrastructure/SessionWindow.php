@@ -75,7 +75,7 @@ final class SessionWindow
             FROM owned o JOIN allowed_contact g ON g.contact_id=o.contact
             WHERE g.context_id=? AND o.organization_id=? AND o.actor_id=? AND o.source_id=? AND o.contact=?
             SQL, [$caller->id, $caller->organization, $caller->actor, $caller->source, $contact])->fetch(PDO::FETCH_ASSOC);
-        return array_filter($row ?: []);
+        return $row ? array_filter($row) + SessionActivity::describe($db,$contact,isset($row['archived_at'])) : [];
     }
 
     // Only during a fresh sign-in on the same device. The previously approved

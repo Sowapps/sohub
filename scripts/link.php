@@ -82,10 +82,26 @@ try {
         $log->verify();
         return true;
     };
+    $activity = getenv('SOHUB_SESSION_ACTIVITY') === '1';
+    $previous = null;
+    $again = 0;
     $cursor = null;
     echo "Session registered.\n";
     while (!$stop && $session->observe()) {
         $log->verify();
+        if ($activity) {
+            $state = \Sowapps\SoHub\Link\Activity::sample($log);
+            if ($state !== $previous || time() >= $again) {
+                try {
+                    $session->report($client,$state,getenv('SOHUB_SESSION_SERVER') ?: null,getenv('SOHUB_SESSION_PROJECT') ?: null);
+                } catch (Throwable) {
+                    // A missed sample expires independently of the delivery channel.
+                    if ($previous === null) fwrite(STDERR,"Activity reporting unavailable.\n");
+                }
+                $previous = $state;
+                $again = time()+5;
+            }
+        }
         $publisher?->tick();
         $cursor = $link->poll($cursor, $retry);
         for ($try = 1; ; ++$try) {

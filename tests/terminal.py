@@ -66,6 +66,11 @@ class Handler(BaseHTTPRequestHandler):
         text={SAMPLE:REPLY, ENCODED:SECOND, 'Please review':'Guided result', 'After renewal':'Renewal confirmed'}.get(matched, 'Fixture metadata')
         if self.path.startswith('/v1/responses'):
             msg=dict(id='msg_1',type='message',role='assistant',status='completed',content=[dict(type='output_text',text=text,annotations=[])])
+            if self.server.approval:
+                self.server.approval = False
+                msg=dict(id='fc_fixture',type='function_call',name='exec_command',call_id='call_demo',
+                    arguments=json.dumps({'cmd':'printf SoHubFixture','sandbox_permissions':'require_escalated',
+                                          'justification':'Show the local test dialog?'}))
             events=[
                 dict(type='response.created',response=dict(id='resp_1',object='response',status='in_progress',output=[])),
                 dict(type='response.output_item.done',output_index=0,item=msg),
@@ -80,6 +85,12 @@ class Handler(BaseHTTPRequestHandler):
               dict(type='message_stop')]
         else:
             return self.send_error(404)
+        if self.path.startswith('/v1/messages') and self.server.approval and obj.get('tools'):
+            self.server.approval = False
+            events[1]['content_block']=dict(type='tool_use',id='toolu_123',name='Write',input={})
+            events[2]['delta']=dict(type='input_json_delta',partial_json=json.dumps(
+                {'file_path':self.server.sample,'content':'not written'}))
+            events[4]['delta']['stop_reason']='tool_use'
         self.send_response(200)
         self.send_header('Content-Type','text/event-stream')
         self.end_headers()
@@ -99,6 +110,9 @@ def probe(client, browser=False):
         work.mkdir()
         (root/'tmp').mkdir()
         url='http://127.0.0.1:'+str(server.server_port)
+        approval = os.getenv('SOHUB_TEST_DIALOG') == '1' and not browser
+        server.approval = approval
+        server.sample = str(work/'fixture.txt')
         server.receipts=[]
         server.references=[]
         server.guided=threading.Event()
@@ -135,6 +149,12 @@ trust_level = "trusted"
             cfg.mkdir()
             (cfg/'.claude.json').write_text(json.dumps({'hasCompletedOnboarding':True,'theme':'dark','lastOnboardingVersion':'2.1.347'}))
             args=[exe,'--model','sonnet','--tools','','--strict-mcp-config','--setting-sources','']
+        if approval:
+            if client == 'codex':
+                args += ['--ask-for-approval','on-request']
+            else:
+                args[args.index('--tools')+1] = 'Write'
+                args += ['--permission-mode','manual']
         def mux(*a,check=True):
             r=sp.run(['tmux','-S',name+'/socket','-f','/dev/null',*a],cwd=work,env=env,capture_output=True,text=True,timeout=5,check=check)
             return r.stdout.strip()
@@ -169,6 +189,17 @@ trust_level = "trusted"
             mux('send-keys','-t',target,'-l','--','Prepare this temporary session')
             time.sleep(.4)
             mux('send-keys','-t',target,'Enter')
+            if approval:
+                until(lambda:'esc to cancel' in screen(),'approval')
+                time.sleep(.6)
+                logs=list((cfg/('sessions' if client=='codex' else 'projects')).rglob('*.jsonl'))
+                assert len(logs)==1
+                result=sp.run(['php','tests/terminal.php',name,target,client,exe,SAMPLE,str(logs[0]),LONG],
+                              input='state\nready\n',text=True,capture_output=True,timeout=10,check=True)
+                assert result.stdout.splitlines()==['permission','no'], (client,result.stdout,screen()[-420:])
+                assert not Path(server.sample).exists() and not mux('capture-pane','-p','-t',other)
+                print(client,'verified an actual permission dialog, no key sent')
+                return
             until(lambda:'Fixture metadata' in screen(),'prepare')
             time.sleep(.6)
             logs=list((cfg/('sessions' if client=='codex' else 'projects')).rglob('*.jsonl'))
@@ -230,6 +261,7 @@ trust_level = "trusted"
                     result=adapter.stdout.readline().strip()
                     assert result==expected,(client,command,result,expected,screen()[-420:])
                 check('ready','yes')
+                check('state','idle')
                 for pause, resume in [
                     (['copy-mode','-t',target], ['send-keys','-t',target,'-X','cancel']),
                     (['set-window-option','-t',target,'synchronize-panes','on'],
@@ -237,6 +269,7 @@ trust_level = "trusted"
                 ]:
                     mux(*pause)
                     check('observe','active')
+                    check('state','paused')
                     check('ready','no')
                     check('send','deferred')
                     mux(*resume)
@@ -250,6 +283,7 @@ trust_level = "trusted"
                     mux('send-keys','-t',target,'Enter')
                     until(lambda:'Update Model Permissions' in screen(),'permission menu')
                     check('ready','no')
+                    check('state','unknown')
                     check('send','deferred')
                     mux('send-keys','-t',target,'Escape')
                     until(ready,'close menu')
@@ -259,6 +293,7 @@ trust_level = "trusted"
                 time.sleep(.2)
                 check('ready','no')
                 check('send','deferred')
+                check('state','draft')
                 assert 'DRAFT' in screen() and '[SoHub' not in screen()
                 mux('send-keys','-t',target,'End',*(['BSpace']*5))
                 until(lambda:'DRAFT' not in screen() and ready(),'reset')
@@ -269,6 +304,7 @@ trust_level = "trusted"
                 assert server.accepted.wait(5)
                 time.sleep(.4)
                 check('ready','no')
+                check('state','working')
                 if client == 'codex':
                     check('recover','resumed')
                 check('answer','waiting')

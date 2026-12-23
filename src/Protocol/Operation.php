@@ -34,6 +34,7 @@ enum Operation: string
     case Configure = 'sessions.configure.v1';
     case Observe = 'sessions.observe.v1';
     case Publish = 'sessions.publish.v1';
+    case Activity = 'sessions.activity.v1';
     case Register = 'sessions.register.v1';
     case End = 'sessions.end.v1';
     case Poll = 'deliveries.poll.v1';
@@ -59,7 +60,7 @@ enum Operation: string
 
     public function hostOnly(): bool
     {
-        return in_array($this, [self::Observe, self::Publish, self::Register, self::End, self::Poll, self::Dispatch, self::Acknowledge], true);
+        return in_array($this, [self::Activity, self::Observe, self::Publish, self::Register, self::End, self::Poll, self::Dispatch, self::Acknowledge], true);
     }
 
     public function path(): string
@@ -74,7 +75,7 @@ enum Operation: string
 
     public function managed(): bool
     {
-        return in_array($this, [self::Preferences, self::Configure, self::Observe, self::Publish, self::Inbox, self::Receive, self::PairStart, self::PairOffer, self::PairReview, self::PairConfirm,
+        return in_array($this, [self::Activity, self::Preferences, self::Configure, self::Observe, self::Publish, self::Inbox, self::Receive, self::PairStart, self::PairOffer, self::PairReview, self::PairConfirm,
             self::Tokens, self::IssueToken, self::WithdrawToken,
             self::Members, self::Membership, self::Role, self::Locks, self::SetLocks,
             self::RemoveDevice, self::Enroll, self::Register, self::End], true);
@@ -143,6 +144,8 @@ enum Operation: string
         $revision = ['type' => 'integer', 'minimum' => 1];
         $string = ['type' => 'string'];
         $time = ['type' => 'string', 'format' => 'date-time', 'pattern' => 'Z$'];
+        $activity = self::object(['state'=>$string,'observed_at'=>$time,'client'=>$string,'server'=>$string,
+            'project'=>$string], ['state','observed_at','client']);
         $object = ['id' => $uuid, 'revision' => $revision];
         if ($this === self::Devices || $this === self::Contacts) {
             $fields = $object + ['name' => $string];
@@ -154,6 +157,7 @@ enum Operation: string
             }
             $required = array_keys($fields);
             if ($this === self::Contacts) {
+                $fields['activity'] = $activity;
                 $fields['observed_at'] = $time;
                 $fields['session_until'] = $fields['archived_at'] = $time;
             }
@@ -187,7 +191,7 @@ enum Operation: string
             if ($this === self::History) {
                 $result = self::object([
                     'items' => ['type' => 'array', 'items' => $result, 'maxItems' => 100],
-                    'next_cursor' => $uuid, 'session_until' => $time, 'archived_at' => $time,
+                    'next_cursor' => $uuid, 'activity'=>$activity, 'session_until' => $time, 'archived_at' => $time,
                 ], ['items']);
             }
         }
