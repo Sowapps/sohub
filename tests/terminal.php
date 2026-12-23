@@ -47,21 +47,40 @@ $make = static function (string $text) use ($session): SubmissionRequest {
         'content' => ['type' => 'text', 'version' => 1, 'text' => $text],
     ]], $id);
 };
+$pending = null;
 while ($line = fgets(STDIN)) {
+    if (trim($line) === 'drop') {
+        try {
+            $prompt->relay(static function (array $intent) use (&$pending) {
+                $pending = $intent;
+                throw new Sowapps\SoHub\Link\LinkUnavailable();
+            });
+            throw new LogicException('Expected a reply');
+        } catch (Sowapps\SoHub\Link\LinkUnavailable) {
+            echo "lost\n";
+            continue;
+        }
+    }
     $result = match (trim($line)) {
-        'answer' => $prompt->relay(static function (array $intent) use (&$original) {
-            if ($intent['input']['in_reply_to'] !== $original || $intent['input']['content']['text'] !== 'Echo local 42') {
+        'answer' => $prompt->relay(static function (array $intent) use (&$original, &$expected, &$pending) {
+            if ($intent['input']['in_reply_to'] !== $original || $intent['input']['content']['text'] !== $expected
+                || ($pending !== null && $pending !== $intent)) {
                 throw new LogicException('Wrong turn or reply');
             }
+            $pending = null;
         }) ? 'sent' : 'waiting',
         'observe' => $session->observe() ? 'active' : 'retired',
         'ready' => $driver->supports($session->contact, $session->instance) ? 'yes' : 'no',
         'command' => $driver->submit($command = $make('/exit'))->value,
         'repeat-command' => $driver->supports($session->contact, $session->instance, $command->delivery) ? 'yes' : 'no',
+        'oversize' => $driver->submit($make(str_repeat('a', 1024)))->value,
+        'long' => $driver->submit($last = $make($argv[7]))->value,
+        'race' => $driver->submit($last = $make('Racing draft '.str_repeat('more words ', 56).'end'))->value,
         'send' => $driver->submit($last = $make($sample))->value,
         'replay' => $driver->submit($last)->value,
     };
-    if (trim($line) === 'send' && $result === 'transmitted') {
+    if ($result === 'transmitted' && trim($line) !== 'replay') {
+        $expected = trim($line) === 'long' ? "Second answer\nWith another line." : 'Echo local 42';
         $original = $last->message;
     }
     echo $result, "\n";

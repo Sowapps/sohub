@@ -116,7 +116,26 @@ async function exchange(phone, token) {
         assert.equal(await reply.count(), 1);
         assert.equal(writes, 1);
         assert.equal(await phone.locator('#history article').count(), 2);
-        console.log(e.TEST_NAME, 'offline draft preserved, explicit send, automatic reply, no duplicate');
+        await draft.fill(e.TEST_LONG);
+        await send.click();
+        await phone.locator('article.outgoing').nth(1).waitFor();
+        await phone.context().setOffline(true);
+        await phone.locator('#network').waitFor();
+        assert.equal((await lines.next()).value, 'Reply confirmed.');
+        await phone.context().setOffline(false);
+        const second = phone.locator('article.incoming').nth(1);
+        await second.locator('p').filter({hasText:'With another line.'}).waitFor();
+        assert.equal(await phone.locator('article.outgoing p').nth(1).textContent(), e.TEST_LONG);
+        assert.equal(await second.locator('p').textContent(), e.TEST_SECOND);
+        assert.match(await second.locator('blockquote').textContent(), /First line Long text/);
+        await draft.fill(e.TEST_SAMPLE);
+        await send.click();
+        await reply.nth(1).waitFor({timeout:25000});
+        assert.equal((await lines.next()).value, 'Reply confirmed.');
+        assert.equal(writes, 3);
+        assert.equal(await phone.locator('#history article').count(), 6);
+        assert.equal(await phone.locator('article.incoming blockquote').count(), 3);
+        console.log(e.TEST_NAME, 'offline draft, multiline reply across outage and repeated text without duplicates');
     } finally {
         link.kill('SIGTERM');
         await exited;

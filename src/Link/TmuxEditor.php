@@ -122,29 +122,42 @@ final readonly class TmuxEditor
         if ($literal === null || !$valid() || !$this->matches()) {
             return Submission::Deferred;
         }
+        // Claude hides a long paste behind a marker. Keep each paste
+        // visible, verifying the entire accumulated draft between chunks.
+        $chunks = $this->client === AgentClient::Claude ? mb_str_split($literal, 160, 'UTF-8') : [$literal];
+        $draft = null;
+        foreach ($chunks as $chunk) {
+            $result = $this->paste($draft, $chunk, $valid);
+            if ($result !== null) {
+                return $result;
+            }
+            $draft .= $chunk;
+        }
+        return $this->matches($literal) && $valid() && $this->write(null)
+            ? Submission::Transmitted : Submission::Unknown;
+    }
+
+    private function paste(?string $before, string $chunk, callable $valid): ?Submission
+    {
         $name = 'sohub-'.bin2hex(random_bytes(16));
+        $unchanged = $before === null ? Submission::Deferred : Submission::Unknown;
         try {
-            if (TmuxCommand::run($this->socket, ['load-buffer', '-b', $name, '-'], $literal) === null) {
-                return Submission::Deferred;
+            if (TmuxCommand::run($this->socket, ['load-buffer', '-b', $name, '-'], $chunk) === null) {
+                return $unchanged;
             }
             usleep(80000);
-            if (!$this->matches() || !$valid()) {
-                return Submission::Deferred;
+            if (!$this->matches($before) || !$valid()) {
+                return $unchanged;
             }
-            // No deferral is possible beyond this line. Never clear a changed editor.
             if (!$this->write($name)) {
                 return Submission::Unknown;
             }
             $limit = hrtime(true) + 1_500_000_000;
             do {
                 usleep(60000);
-                if ($this->matches($literal)) {
+                if ($this->matches($before.$chunk)) {
                     usleep(60000);
-                    if ($this->matches($literal) && $valid()
-                        && $this->write(null)) {
-                        return Submission::Transmitted;
-                    }
-                    break;
+                    return null;
                 }
             } while (hrtime(true) < $limit && $valid());
             return Submission::Unknown;

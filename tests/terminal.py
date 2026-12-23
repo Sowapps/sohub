@@ -6,6 +6,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 SAMPLE = 'A UTF-8 test with café, spaces and punctuation. This sentence continues onto the next line.'
 REPLY = 'Echo local 42'
+LONG = 'First line\n' + 'Long text with café and punctuation. ' * 20 + '\nLast\tline.'
+ENCODED = json.dumps(LONG, ensure_ascii=False)
+SECOND = 'Second answer\nWith another line.'
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
@@ -20,12 +23,18 @@ class Handler(BaseHTTPRequestHandler):
         parts=users[-1] if users else []
         if isinstance(parts, str):
             parts=[{'text':parts}]
-        matched=any(re.fullmatch(r'\[SoHub [a-f0-9-]{36}\] '+re.escape(SAMPLE),item.get('text','')) for item in parts)
+        matched = None
+        for item in parts:
+            match = re.fullmatch(r'\[SoHub ([a-f0-9-]{36})\] (.*)', item.get('text',''))
+            if match and match[2] in (SAMPLE, ENCODED):
+                matched = match[2]
+                self.server.references.append(match[1])
+                break
         if matched:
-            self.server.receipts.append(SAMPLE)
+            self.server.receipts.append(matched)
             self.server.accepted.set()
             self.server.release.wait(10)
-        text=REPLY if matched else 'Fixture metadata'
+        text={SAMPLE:REPLY, ENCODED:SECOND}.get(matched, 'Fixture metadata')
         if self.path.startswith('/v1/responses'):
             msg=dict(id='msg_1',type='message',role='assistant',status='completed',content=[dict(type='output_text',text=text,annotations=[])])
             events=[
@@ -56,6 +65,7 @@ def probe(client, browser=False):
         (root/'tmp').mkdir()
         url='http://127.0.0.1:'+str(server.server_port)
         server.receipts=[]
+        server.references=[]
         server.accepted=threading.Event()
         server.release=threading.Event()
         threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -140,14 +150,15 @@ trust_level = "trusted"
                 ledger = root / 'ledger'
                 ledger.mkdir(mode=0o700)
                 server.release.set()
-                settings = dict(os.environ, TEST_SOCKET=name+'/socket', TEST_PANE=target, TEST_SAMPLE=SAMPLE,
+                settings = dict(os.environ, TEST_SOCKET=name+'/socket', TEST_PANE=target, TEST_SAMPLE=SAMPLE, TEST_LONG=LONG, TEST_SECOND=SECOND,
                                 TEST_EXE=exe, TEST_NAME=client, TEST_LOG=str(logs[0]), TEST_LEDGER=str(ledger))
                 sp.run(['node', 'tests/bridge.cjs'], env=settings, timeout=160, check=True)
-                assert server.receipts == [SAMPLE]
+                assert server.receipts == [SAMPLE, ENCODED, SAMPLE]
+                assert len(set(server.references)) == 3
                 assert not mux('capture-pane','-p','-t',other)
-                print(client, 'one model receipt, neighboring pane untouched')
+                print(client, 'three distinct model receipts, neighboring pane untouched')
                 return
-            with sp.Popen(['php','-d','display_errors=stderr','tests/terminal.php',name,target,client,exe,SAMPLE,str(logs[0])],
+            with sp.Popen(['php','-d','display_errors=stderr','tests/terminal.php',name,target,client,exe,SAMPLE,str(logs[0]),LONG],
                           stdin=sp.PIPE,stdout=sp.PIPE,text=True) as adapter:
                 def check(command,expected):
                     print(command,file=adapter.stdin,flush=True)
@@ -204,13 +215,29 @@ trust_level = "trusted"
                 check('answer','sent')
                 check('answer','waiting')
                 check('ready','yes')
-                print('send',file=adapter.stdin,flush=True)
-                until(lambda:screen().count('[SoHub')>=2,'second paste')
+                before = screen().count('[SoHub')
+                check('oversize','deferred')
+                assert screen().count('[SoHub') == before
+                for command, reply in [('long',SECOND), ('send',REPLY)]:
+                    check(command,'transmitted')
+                    check('replay','transmitted')
+                    until(lambda:reply.splitlines()[-1] in screen(),'successive reply')
+                    time.sleep(.65)
+                    check('drop','lost')
+                    check('ready','no')
+                    check('answer','sent')
+                    check('answer','waiting')
+                    check('ready','yes')
+                assert server.receipts == [SAMPLE, ENCODED, SAMPLE]
+                assert len(set(server.references)) == 3
+                print('race',file=adapter.stdin,flush=True)
+                until(lambda:'Racing draft' in screen(),'concurrent paste')
                 mux('send-keys','-t',target,'-l','--','RACE')
                 assert adapter.stdout.readline().strip()=='unknown'
                 check('replay','unknown')
-                assert 'RACE' in screen() and server.receipts==[SAMPLE]
-                print(client,'PASS draft, command, busy, pinned UTF-8, replay and concurrent typing')
+                assert 'RACE' in screen() and server.receipts == [SAMPLE, ENCODED, SAMPLE]
+                assert not mux('capture-pane','-p','-t',other)
+                print(client,'PASS draft, command, busy, three turns, multiline UTF-8, reply retry, replay and concurrent typing')
         finally:
 
             server.release.set()

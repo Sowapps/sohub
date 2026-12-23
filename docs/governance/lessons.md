@@ -49,3 +49,7 @@ A fixture with a pre-existing server hid a missing first-host enrollment path. A
 ## Distinguish the execution environment from service permissions
 
 Report exactly which command ran, its environment and its result. A successful Compose validation proves syntax only. A host-side Docker preflight can identify a denied prerequisite. An interrupted launch is not a host-side start attempt. Verify the running service, proxy route and authenticated request separately. The operator requires the project lead to control the development services without intervention for routine operations.
+
+## Verify content through the entire turn
+
+A paste marker hides the draft and cannot authorize Enter. Test long input with the actual client, then interrupt it after the first visible fragment. A delivery placeholder can appear before the phone receives the text. Check the original text, reply, parent and model receipt count after reconnecting, including two identical prompts with different identifiers.
