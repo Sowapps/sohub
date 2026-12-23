@@ -113,6 +113,12 @@ dialog .art{height:min(57dvh,370px);border-radius:12px}
  dialog::backdrop{background:#0001}
  dialog.preview{inset:0;margin:auto;border-radius:16px}
 }
+#quoteDraft[hidden]{display:none}
+#quoteDraft{display:flex;align-items:center;margin:4px 8px;gap:6px;border-left:3px solid var(--accent);padding-left:10px;background:#fff3ec;border-radius:4px 12px 12px 4px}
+#quoteDraft span{min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+article blockquote{margin:5px 0;padding:6px 9px;border-left:3px solid var(--accent);background:#ffffffa8;border-radius:4px;font-size:13px}
+article.plan{touch-action:pan-y pinch-zoom}
+article.replyReady{box-shadow:inset 4px 0 var(--accent)}
 </style>
 </head>
 <body>
@@ -144,10 +150,11 @@ dialog .art{height:min(57dvh,370px);border-radius:12px}
 | Test on Android | 5 min |
 
 Send me the screenshots and the file. <a href="https://example.org/" rel="noreferrer" target="_blank">https://example.org/</a></pre>
-  <footer>10:33</footer>
+  <footer>10:33 · Retrieved after reconnecting</footer>
  </article>
 </section>
 <div id="draft">
+ <div id="quoteDraft" hidden><span></span><button aria-label="Cancel reply" data-icon="close"></button></div>
  <div class="rail" role="group" aria-label="Attachments"></div>
  <div class="input">
   <button id="add" data-icon="plus" aria-label="Add an attachment"></button>
@@ -209,6 +216,7 @@ const paths = {
  camera:'M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
  picture:'M3 3h18v18H3zM3 17l6-6 5 5 3-3 4 4M15 8h.1',
  paste:'M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4',
+ reply:'M9 5l-6 6 6 6M3 11h11a6 6 0 0 1 6 6v2',
  source:'m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16'
 };
 function icon(key){
@@ -270,6 +278,7 @@ $('#reset').onclick=()=>location.reload();
 $('#refresh').onclick=()=>notify('Preview only · No network request');
 $('#help').onclick=e=>panel('Try the preview',e.currentTarget,[
  note('Swipe through the attachments. Tap one to inspect it or use the cross to remove it.'),
+ note('Swipe right on the plan or choose Reply. Cancel without losing your images.'),
  note('Hold the plan or right-click it to read the Markdown source.'),
  note('All files are examples. Nothing is uploaded or sent. Reset restores the draft.')
 ],true);
@@ -326,9 +335,33 @@ $('#add').onclick=e=>panel('Add to message',e.currentTarget,[
  choose('Paste an image','paste','graph','png'),choose('File','file','file','pdf'),
  note('Samples only. No access to your device or clipboard.')
 ]);
+const quote=$('#quoteDraft');
+function answer(){
+ dialog.close();
+ quote.querySelector('span').textContent='Atlas · Codex — Mobile review plan';
+ quote.hidden=false;
+ field.focus();
+}
+quote.querySelector('button').onclick=()=>{quote.hidden=true;field.focus()};
+let swipe;
+const planBubble=$('.plan');
+planBubble.addEventListener('pointerdown',e=>{
+ if(e.pointerType==='touch' && !e.target.closest('button,a,pre,table'))swipe=[e.clientX,e.clientY];
+});
+planBubble.addEventListener('pointermove',e=>{
+ if(!swipe)return;
+ const x=e.clientX-swipe[0];
+ planBubble.classList.toggle('replyReady',x>=60 && x>2*Math.abs(e.clientY-swipe[1]));
+});
+for(const event of ['pointerup','pointercancel'])planBubble.addEventListener(event,e=>{
+ if(event==='pointerup' && swipe && planBubble.classList.contains('replyReady') && !dialog.open)answer();
+ swipe=null;
+ planBubble.classList.remove('replyReady');
+});
 function menu(article,anchor){
  const items=[];
  if(article.classList.contains('plan')){
+  items.push(button('Reply','reply',answer));
   const formatted=$('#formatted'),source=$('#source');
   items.push(button(source.hidden?'Show plain text':'Show Markdown','source',()=>{
    dialog.close();
@@ -400,6 +433,12 @@ $('#send').onclick=()=>{
  const name=document.createElement('b');
  name.textContent='You';
  message.append(name);
+ if(!quote.hidden){
+  const original=document.createElement('blockquote');
+  original.textContent=quote.querySelector('span').textContent;
+  message.append(original);
+  quote.hidden=true;
+ }
  const attachments=[...rail.querySelectorAll('.view')];
  if(attachments.length){
   const files=document.createElement('div');

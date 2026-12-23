@@ -93,3 +93,7 @@ The [compact conversation](index.html?p=36) keeps a single accessible return arr
 ## Mobile review
 
 Use the [slow connection](index.html?p=39), [delivery choice](index.html?p=40), [formatted link](composer.html) and account pages as references. Confirm removal of the final attachment while a draft is open. Check both the formatted anchor and a literal URL with surrounding punctuation. Exercise a long registration followed by success and a separate empty search. Keep an existing busy contact in the directory.
+
+### Returning to a conversation
+
+The [composer preview](composer.html) includes a delayed message. Swipe right on its heading or use the message options to reply. Check cancellation with thumbnail attachments, sending a quoted message, a vertical drag and selecting the same message by keyboard. A late reply stays in the original conversation. Renewing a connector for that same instance must preserve the contact and its history.

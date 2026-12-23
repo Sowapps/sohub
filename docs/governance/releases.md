@@ -4,6 +4,8 @@ The project lead maintains this register across plans and sessions. Record each 
 
 ## V1 · agreed scope
 
+**Plan K · 23 December.** The operator approved [mobile continuity and quoting](v1.md#mobile-continuity-and-quoting). Delayed replies remain available within access and retention limits. Preserve the conversation when upgrading the connector for the same running process. Reply from a rightward swipe or the message menu. Review the existing image actions and copy menu. General file attachments remain assigned to V3.
+
 The [implementation register](v1.md) tracks the foundation and the first direct conversation between a phone and an existing agent on a connected host. The operator brought this journey forward from the original messaging sequence.
 
 | Mobile decision · 22 December 2026 | Evidence required |

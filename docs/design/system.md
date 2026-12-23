@@ -78,3 +78,11 @@ Open attachment choices and message actions as bottom sheets on touch screens an
 ## Connection and delivery choices
 
 Keep a single status line while an accepted connection is registering. A slow host has a distinct waiting label. Show an empty directory only after a genuine lookup. Keep HTTP and HTTPS links operable even in source view. Use a user icon and capitalized accessible name for account navigation. The additional actions menu offers immediate guidance only to contacts declaring support. Make deferred delivery the default. Keep the selected timing visible before submission and show why a pending message cannot be delivered. A local preview is never a receipt.
+
+## Reply and history states
+
+An incoming message can be selected by a rightward touch gesture or Reply in its menu. Leave text links, horizontal attachments, tables, code and vertical scrolling alone. Provide an accessible button for the menu. A short directional indicator confirms the threshold. Give reduced motion users a static marker. Provide the same action on the desktop context menu and keyboard.
+
+Place an accented, single-line quote above the attachment strip with the sender and a short excerpt. A 44 px cancel control returns to the unchanged draft. The sent message shows its reference on the same side as the author. Resolve the parent from the authorized conversation. Use a neutral unavailable label when the source has gone out of view. Do not expose identifiers.
+
+An incoming item without content has one status only. After a delayed fetch, show the recovered text. Only a genuine browser acknowledgement is a receipt. A failed or expired outbound delivery must remain distinct from a delayed incoming message. An eligible connector exposes image and guidance actions in the existing additional actions sheet.
