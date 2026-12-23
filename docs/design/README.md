@@ -62,3 +62,7 @@ This is a review matrix. The [account module](../protocol/identity.md) covers th
 ## First use and recovery
 
 The operator's review identified an unnecessary organization prompt, ambiguous action labels, a missing device suggestion and a phone-sized administration page on desktop. Start at [sign-in](account.html#sign-in). Show [workspace choice](account.html#setup) only for multiple memberships. Keep [assistant consent](account.html#allow) explicit. Include [help](account.html#help), [temporary password replacement](account.html#change) and [administrator reset](account.html#people). Continue in the app with [first device](index.html?p=32), [association](index.html?p=33) or [connected settings](index.html?p=34). The app cannot reliably discover a machine's hostname.
+
+## Local host enrollment
+
+For a prepared development host, use [the existing enrollment action with a local recipient](index.html?p=35). Show the requested session and expiry to the intended administrator on a registered device. The recipient can decline by ignoring the card. Only an explicit confirmation sends a one-time host credential directly to the waiting process. Other devices receive no session grant. Keep manual enrollment available independently.
