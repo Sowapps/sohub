@@ -1,11 +1,16 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 name: sohub
 x-runtime: &runtime
+  init: true
+  mem_limit: 768m
+  cpus: 1.5
+  pids_limit: 128
   image: sowapps/forge-sohub:dev
   environment:
     SOHUB_ORIGIN: https://sohub.forge.sowapps.com
     SOHUB_ACCOUNT_ORIGIN: https://sohub-account.forge.sowapps.com
     SOHUB_MCP_ORIGIN: https://sohub-mcp.forge.sowapps.com
+    SOHUB_ENROLLMENT_DIR: /run/sohub
     SOHUB_DSN: "pgsql:host=database;dbname=sohub"
     PGUSER: sohub
     PGPASSWORD: ${SOHUB_DB_PASSWORD:?Private database password required}
@@ -23,6 +28,10 @@ x-runtime: &runtime
   restart: unless-stopped
 services:
   database:
+    init: true
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 128
     image: postgres:18
     environment:
       POSTGRES_USER: postgres

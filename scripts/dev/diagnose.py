@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+# @author Florent HAZARD <f.hazard@sowapps.com>
+"""Read-only SoHub development checks. Do not collect terminal contents or credentials."""
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+import uuid
+
+ROOT = Path(__file__).resolve().parents[2]
+PRIVATE = ROOT / 'local/forge'
+SETTINGS = PRIVATE / 'link.conf'
+SOCKET = PRIVATE / 'link.sock'
+
+
+def binding():
+    if SETTINGS.is_symlink() or not SETTINGS.is_file() or SETTINGS.stat().st_uid != os.getuid() or SETTINGS.stat().st_mode & 0o077:
+        raise ValueError('Private configuration required')
+    binary, socket, pane, log, actor, org, label, until = SETTINGS.read_text().splitlines()
+    thread = str(uuid.UUID((ROOT / 'local/supervisor/thread').read_text().strip()))
+    if not (re.fullmatch(r'%[0-9]+', pane) and Path(socket).is_socket() and Path(socket).is_absolute()
+            and Path(socket).stat().st_uid == os.getuid() and Path(binary).resolve() == Path(binary)
+            and Path(binary).name == 'codex' and os.access(binary, os.X_OK)
+            and Path(log).resolve() == Path(log) and Path(log).is_file()
+            and Path(log).name.endswith('-' + thread + '.jsonl') and Path(log).name.startswith('rollout-')
+            and str(uuid.UUID(actor)) == actor and str(uuid.UUID(org)) == org
+            and 0 < len(label.encode()) <= 90 and label.isprintable()
+            and time.time() + 60 < int(until) <= time.time() + 86400):
+        raise ValueError('Invalid or expired link')
+    return binary, socket, pane, log, actor, org, label, int(until)
+
+
+def output(*args):
+    return subprocess.check_output(args, cwd=ROOT, timeout=12, stderr=subprocess.DEVNULL, text=True).strip()
+
+
+def check_target():
+    binary, socket, pane, log, *_ = binding()
+    data = output('tmux', '-S', socket, 'display-message', '-p', '-t', pane,
+                  '#{pane_id}|#{pane_pid}|#{pane_current_command}|#{pane_dead}|#{pane_in_mode}|#{synchronize-panes}')
+    current, pid, command, dead, mode, sync = data.split('|')
+    if current != pane or command != 'codex' or (dead, mode, sync) != ('0', '0', '0') or not pid.isdigit():
+        raise ValueError('Pane unavailable')
+    leader = Path('/proc', pid)
+    fields = (leader/'stat').read_text().split()
+    if fields[1] != '(bash)' or fields[5] != pid or fields[7] == pid or not fields[7].isdigit():
+        raise ValueError('Invalid leader')
+    child = Path('/proc', fields[7])
+    status = (child/'stat').read_text().split()
+    if (status[3] != pid or status[4] != child.name or status[5] != pid or status[6] != fields[6]
+            or status[7] != child.name or (child/'exe').resolve() != Path(binary)
+            or (child/'cwd').resolve() != ROOT):
+        raise ValueError('Unexpected foreground job')
+    logs = {fd.resolve() for fd in (child/'fd').iterdir() if fd.resolve().match('rollout-*.jsonl')}
+    if logs != {Path(log)}:
+        raise ValueError('Wrong conversation')
+
+
+def main():
+    if len(sys.argv) != 1:
+        sys.exit('Run without arguments.')
+    checks = [
+        ('Compose definition', lambda: output('bash', 'scripts/dev/forge.sh', 'check')),
+        ('Database and queue', lambda: output('bash', 'scripts/dev/forge.sh', 'health')),
+        ('Pinned foreground conversation', check_target),
+        ('Dedicated link process', lambda: output('tmux', '-S', str(SOCKET), 'has-session', '-t', '=sohub-link')),
+    ]
+    failed = False
+    for name, run in checks:
+        try:
+            run()
+            print(name, 'OK')
+        except (ValueError, OSError, subprocess.SubprocessError):
+            failed = True
+            print(name, 'unavailable')
+    sys.exit(int(failed))
+
+
+if __name__ == '__main__':
+    main()

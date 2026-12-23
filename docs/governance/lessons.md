@@ -57,3 +57,7 @@ A paste marker hides the draft and cannot authorize Enter. Test long input with 
 ## Estimate a cold installation separately
 
 The first rootless development build spent about 35 minutes preparing Web5 and PostgreSQL. The application image then spent nearly nine minutes installing the database driver and removing runtime packages, plus 94 seconds setting file permissions. Check for cached layers before estimating. The disposable build reused the package layer. A restart used the existing image. Keep the Compose definitions under docker and check both the resolved build context and the database initialization mount after a move.
+
+## Scope host diagnostics separately
+
+The operator interrupted a one-off service-manager permission request during development. Put repeated checks in a versioned, read-only project diagnostic. Inspect only the selected deployment, conversation identity and link. Exclude terminal contents, secrets and unrelated services. Separate status checks from start and stop operations. Prefer the narrowest existing executable path. A restricted process view does not prove that the selected host process is absent.

@@ -1,6 +1,10 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 services:
   database:
+    init: true
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 128
     image: postgres:18
     environment:
       POSTGRES_DB: sohub_test
@@ -14,6 +18,10 @@ services:
     tmpfs:
       - /var/lib/postgresql
   tests:
+    init: true
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 128
     build:
       context: ..
       dockerfile: docker/Dockerfile
