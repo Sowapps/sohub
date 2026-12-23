@@ -75,3 +75,16 @@
     #messageOptions::before { display: none }
     #messageOptions::backdrop { background: #0001 }
 }
+
+#conversation .compose { align-items: flex-end; gap: 6px }
+#conversation .compose button { margin: 0; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; padding: 0; flex: none }
+#conversation .compose svg, #conversation .mediaActions svg, #messageOptions svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round }
+#conversation .compose .primary:disabled { background: var(--line); color: #605e5c; opacity: 1 }
+#conversation #draft { width: 100%; min-width: 0; flex: 1 1 0; max-height: min(132px, 27dvh); padding: 10px 12px; resize: none; border-color: #938d88; border-radius: 15px }
+@media (max-width:859px) {
+    .shell:has(#conversation:not([hidden])) > header { display: none }
+    .shell:has(#conversation:not([hidden])) .heading { border-top: 4px solid var(--accent) }
+    .shell.editing:has(#conversation:not([hidden])) .tabs { display: none }
+    .shell.editing:has(#conversation:not([hidden])) main { padding-bottom: max(6px,env(safe-area-inset-bottom)) }
+    #conversation .compose { margin-inline: -6px }
+}

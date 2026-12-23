@@ -167,3 +167,28 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
         } catch { status.textContent = t.shareFailed; }
     });
 })();
+
+// Do not move a button between pointerdown and click when the editor loses focus.
+(() => {
+    const field = $('#draft');
+    if (!field) return;
+    const shell = field.closest('.shell');
+    let height = innerHeight;
+    function resize() {
+        const editing = document.activeElement === field;
+        const visible = window.visualViewport?.height ?? innerHeight;
+        if (!editing && visible >= innerHeight) height = innerHeight;
+        shell.classList.toggle('editing', editing && height - visible > 100);
+        if (!CSS.supports('field-sizing','content')) {
+            field.style.height = 'auto';
+            field.style.height = (field.scrollHeight + 2) + 'px';
+        }
+    }
+    field.closest('form').addEventListener('pointerdown', event => {
+        if (document.activeElement === field && event.target.closest('button')) event.preventDefault();
+    });
+    for (const event of ['focus','blur','input']) field.addEventListener(event, resize);
+    window.addEventListener('resize',resize);
+    window.visualViewport?.addEventListener('resize',resize);
+    new MutationObserver(resize).observe($('#history'),{childList:true});
+})();

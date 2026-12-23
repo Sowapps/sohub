@@ -149,7 +149,7 @@ async function checkViewport(phone, width, height, expectEnd = true) {
         return {
             width: document.documentElement.scrollWidth,
             draft: rect('#draft').bottom, send: rect('.primary').bottom,
-            top: rect('#draft').top, nav: rect('.tabs').top,
+            top: rect('#draft').top, nav: rect('.tabs').height ? rect('.tabs').top : innerHeight,
             log: log.clientHeight, end: log.scrollHeight - log.clientHeight - log.scrollTop,
             height: innerHeight, body: document.documentElement.scrollHeight
         };

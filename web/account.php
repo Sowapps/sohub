@@ -48,7 +48,7 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
             <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>"><button class="quiet small" name="action" value="export"><?= $t('exportPersonal') ?></button></form>
             <form action="/password"><button class="quiet small"><?= $t('changePassword') ?></button></form>
             <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>"><button class="quiet small" name="action" value="logout"><?= $t('logoutAll') ?></button></form>
-            <?php if ($person['super_administrator']): ?><a href="/people"><?= $t('accountsTitle') ?></a><?php endif ?>
+            <?php if ($person['super_administrator']): ?><a class="profile" href="/people"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0m-1-17a4 4 0 0 1 0 8m2 2q5 1 5 7"/></svg><?= $t('accountsTitle') ?></a><?php endif ?>
             <?php else: ?><a href="/home" class="profile"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><?= $t('myAccount') ?></a><?php endif ?>
         </div>
         <?php else: ?>
@@ -145,7 +145,7 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
         <h1><?= $e($person['name']) ?></h1><p class="soft"><?= $e($person['email']) ?></p>
         <label class="field"><?= $t('temporaryPassword') ?><input autocomplete="off" readonly value="<?= $e($temporary) ?>"></label>
         <p><?= $t('shownOnce') ?></p>
-        <a href="/people?person=<?= $e($selected) ?>"><?= $t('accountsTitle') ?></a>
+        <a class="profile" href="/people?person=<?= $e($selected) ?>"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0m-1-17a4 4 0 0 1 0 8m2 2q5 1 5 7"/></svg><?= $t('accountsTitle') ?></a>
         <?php elseif (isset($link)): ?>
         <label class="field"><?= $t('invitationLink') ?><input readonly value="<?= $e($link) ?>"></label>
         <?php elseif (isset($query['add'])): ?>
@@ -154,7 +154,7 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
             <?php $organization() ?>
             <label class="field"><?= $t('accessName') ?><input name="name" required></label>
             <label class="field"><?= $t('loginEmail') ?><input name="email" type="email" required></label>
-            <div class="answers"><a href="/people"><?= $t('cancel') ?></a><button name="action" value="invite"><?= $t('makeLink') ?></button></div>
+            <div class="answers"><a class="profile" href="/people"><?= $t('cancel') ?></a><button name="action" value="invite"><?= $t('makeLink') ?></button></div>
         </form>
         <?php else: ?>
         <div><h1><?= $e($person['name']) ?></h1><p class="soft"><?= $e($person['email']) ?></p></div>

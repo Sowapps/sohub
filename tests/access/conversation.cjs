@@ -68,7 +68,7 @@ module.exports = async function conversation(context, base) {
         const layout = await page.evaluate(() => {
             const rect = id => document.querySelector(id).getBoundingClientRect();
             return [innerWidth >= document.documentElement.scrollWidth,
-                rect('#draft').bottom <= rect('.tabs').top, rect('.primary').bottom <= innerHeight,
+                (rect('.tabs').height === 0 || rect('#draft').bottom <= rect('.tabs').top), rect('.primary').bottom <= innerHeight,
                 rect('#history').bottom <= rect('#draft').top];
         });
         assert(layout.every(Boolean), JSON.stringify(layout));
@@ -77,7 +77,7 @@ module.exports = async function conversation(context, base) {
         assert(await page.evaluate(() => {
             const field = document.querySelector('#draft').getBoundingClientRect();
             const nav = document.querySelector('.tabs').getBoundingClientRect();
-            return field.top >= 0 && field.bottom <= nav.top && nav.bottom <= innerHeight;
+            return field.top >= 0 && field.bottom <= (nav.height ? nav.top : innerHeight) && nav.bottom <= innerHeight;
         }), 'Short-screen navigation covers the composer');
         assert.deepEqual(errors, []);
         console.log('Reading position and reduced French viewport passed.');
