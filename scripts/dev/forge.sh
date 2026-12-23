@@ -30,6 +30,7 @@ if [[ "$1" == prepare ]]; then
     docker build -t sowapps/sohub-web5-base:26.04 "$recipes/base"
     docker build -t sowapps/sohub-web5-php:8.5 --build-arg PHP_VERSION=8.5 \
         --build-arg BASE_IMAGE=sowapps/sohub-web5-base:26.04 "$recipes/php"
+    SOHUB_ADMIN_PASSWORD=x SOHUB_DB_PASSWORD=x SOHUB_PUSH_KEY=x "${compose[@]}" --env-file /dev/null pull gateway
     docker image inspect postgres:18 >/dev/null 2>&1 || docker pull postgres:18
     exit 0
 fi
@@ -64,10 +65,10 @@ case "$1" in
             --label "org.opencontainers.image.revision=$revision" --tag sowapps/forge-sohub:dev -
         if [[ "$1" == build ]]; then exit 0; fi
         "${compose[@]}" up -d --wait database
-        "${compose[@]}" stop sohub worker
+        "${compose[@]}" stop sohub worker gateway
         "${compose[@]}" run --rm --no-deps -T setup
         "${compose[@]}" run --rm --no-deps -T setup php scripts/migrate.php
-        "${compose[@]}" up -d --no-build --wait sohub worker
+        "${compose[@]}" up -d --no-build --wait sohub worker gateway
         ;;
     status) "${compose[@]}" ps --all ;;
     health) "${compose[@]}" exec -T --user www-data sohub php scripts/health.php ;;
@@ -76,10 +77,10 @@ case "$1" in
         "${compose[@]}" exec -T database psql -XqAt -U sohub -d sohub -v ON_ERROR_STOP=1 < scripts/dev/receipts.sql
         ;;
     restart)
-        "${compose[@]}" stop sohub worker
+        "${compose[@]}" stop sohub worker gateway
         "${compose[@]}" up -d --wait --no-build database
-        "${compose[@]}" up -d --wait --no-build sohub worker
+        "${compose[@]}" up -d --wait --no-build sohub worker gateway
         ;;
     install) "${compose[@]}" run --rm --no-deps -T setup php scripts/install.php ;;
-    stop) "${compose[@]}" stop sohub worker database ;;
+    stop) "${compose[@]}" stop sohub worker gateway database ;;
 esac

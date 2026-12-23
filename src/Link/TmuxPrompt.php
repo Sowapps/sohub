@@ -14,7 +14,55 @@ final class TmuxPrompt implements GuardedPrompt
     private bool $uncertain = false;
     private array $unsupported = [];
 
-    public function __construct(private readonly TmuxSession $session, private readonly NativeTranscript $log) {}
+    private array $files = [];
+
+    public function __construct(private readonly TmuxSession $session, private readonly NativeTranscript $log,
+        private readonly ?HttpsDeliveryTransport $images = null) {}
+
+    private function clearImages(): void
+    {
+        foreach ($this->files as $file) {
+            @unlink($file);
+        }
+        $this->files = [];
+    }
+
+    public function __destruct()
+    {
+        $this->clearImages();
+    }
+
+    private function download(SubmissionRequest $request): ?SubmissionRequest
+    {
+        if (!$this->images || !$this->ready($request->delivery)) {
+            return null;
+        }
+        $this->clearImages();
+        $mask = umask(0077);
+        try {
+            foreach ($request->images as $image) {
+                [$extension, $bytes] = $this->images->image($image, $request->attempt);
+                $file = '/tmp/sohub-'.bin2hex(random_bytes(16)).'.'.$extension;
+                $handle = fopen($file, 'xb');
+                if (!$handle) {
+                    return null;
+                }
+                $this->files[] = $file;
+                try {
+                    if (fwrite($handle, $bytes) !== strlen($bytes)) {
+                        return null;
+                    }
+                } finally {
+                    fclose($handle);
+                }
+            }
+            return $request->withPaths($this->files);
+        } catch (\Throwable) {
+            return null;
+        } finally {
+            umask($mask);
+        }
+    }
 
     public function ready(?string $delivery = null): bool
     {
@@ -28,6 +76,13 @@ final class TmuxPrompt implements GuardedPrompt
 
     public function submitIfIdle(SubmissionRequest $request): Submission
     {
+        if ($request->images) {
+            $request = $this->download($request);
+            if (!$request) {
+                $this->clearImages();
+                return Submission::Deferred;
+            }
+        }
         $literal = $this->log->editor->literal($request);
         if ($literal === null) {
             // Unsupported immutable content stays pending without a dispatch loop.
@@ -86,6 +141,7 @@ final class TmuxPrompt implements GuardedPrompt
             'input' => ['in_reply_to' => $this->turn->message,
                 'content' => ['type' => 'text', 'version' => 1, 'text' => $answer]]];
         $send($this->intent);
+        $this->clearImages();
         $this->intent = $this->turn = null;
         return true;
     }

@@ -80,3 +80,13 @@ php scripts/publish.php "$ledger" "$contact" "$request" "$expires" < message.txt
 ```
 
 The Unix socket belongs to the running adapter and is named for the contact. Any process able to access it can post to the paired device. Keep it private, use a short path, and never expose it to network clients. The session credential stays with the adapter. The returned UUID confirms server acceptance only. After an uncertain attempt retry identical bytes with the same request and deadline. Avoid posting a second copy of text already being shared continuously.
+
+## Image delivery
+
+Set `SOHUB_SESSION_IMAGES=1` on a new link only when the agent can open a local image by path. The hub must have a private `SOHUB_IMAGE_DIR` shared with the worker and mounted read-only by the file gateway. The development composition supplies this layout. A contact advertises `image.receive.v1` only with both ends enabled. Registration is independent of transcript sharing.
+
+The sender posts up to four PNG, JPEG or WebP images, up to 8 MiB and 20 megapixels each, to `/app/images/{uuid}` using the active web view. Each octet-stream chunk of at most 1 MiB carries the target, full SHA-256 digest, byte size and byte offset in `X-SoHub-Target`, `X-SoHub-Digest`, `X-SoHub-Size` and `X-SoHub-Offset`. Resume at the returned offset. The initial request reserves space against a 256 MiB organization limit. Unbound uploads expire after 24 hours. Original image bytes can contain metadata. The ordered identifiers in the optional `content.images` array are part of the immutable send intent. Binding the images and creating the message are atomic.
+
+The original sender may request a short ticket on that path. The assigned host uses `/api/v1/images/{uuid}` with the current `X-SoHub-Attempt`. The client repeats the authenticated GET with the ticket within two minutes. Access and the current attempt are checked again. Only the internal nginx location serves bytes. A signed URL alone grants no access. The adapter verifies the hash and passes random private paths to the terminal along with the text. Temporary copies are removed after the confirmed reply or normal link termination. A machine crash can leave private copies in its temporary directory. General file transfer remains outside this feature.
+
+For a disposable round trip with nginx and the simulated model, set `SOHUB_TEST_NGINX` to an nginx executable and `SOHUB_TEST_SHARING=1` when running `tests/bridge.py codex` or `tests/bridge.py claude`.

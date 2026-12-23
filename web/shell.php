@@ -33,7 +33,8 @@ $connection = static function () use ($offer, $escape, $label) {
     <?php if ($management): ?>
     <link rel="stylesheet" href="/app/manage.css">
     <?php endif ?>
-    <?php if (!$managing): ?><script defer src="/app/messages.js"></script><?php endif ?>
+    <?php if (!$managing): ?><script defer src="/app/messages.js"></script>
+    <script defer src="/app/attachments.js"></script><?php endif ?>
     <script defer src="/app/<?= $managing ? 'manage' : 'app' ?>.js"></script>
     <?php if (!$managing): ?>
     <link rel="stylesheet" href="/app/conversation.css">
@@ -166,10 +167,17 @@ $connection = static function () use ($offer, $escape, $label) {
             <button id="older" type="button" hidden><?= $label('older') ?></button>
             <p id="syncStatus" role="status"></p>
             <dialog id="messageOptions" aria-label="<?= $label('message') ?>"></dialog>
+            <dialog id="mediaDialog" class="mediaActions" aria-label="<?= $label('image') ?>"></dialog>
             <div id="history" tabindex="0" role="log" aria-label="<?= $label('messages') ?>"></div>
             <?php if ($can(Operation::Send)): ?>
             <form>
+                <div id="imageRail" class="imageRail" hidden></div>
+                <input hidden type="file" id="gallery" accept="image/png,image/jpeg,image/webp" multiple>
+                <input hidden type="file" id="camera" accept="image/png,image/jpeg,image/webp" capture="environment">
                 <div class="compose">
+                    <button id="attach" type="button" aria-haspopup="dialog" aria-label="<?= $label('addImage') ?>" hidden>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    </button>
                     <textarea id="draft" rows="1" maxlength="16384" aria-label="<?= $label('message') ?>"
                               placeholder="<?= $label('placeholder') ?>" required></textarea>
                     <button class="primary" type="submit" disabled aria-label="<?= $label('send') ?>">

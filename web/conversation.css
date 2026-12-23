@@ -88,3 +88,20 @@
     .shell.editing:has(#conversation:not([hidden])) main { padding-bottom: max(6px,env(safe-area-inset-bottom)) }
     #conversation .compose { margin-inline: -6px }
 }
+#attach { color: var(--accent); background: #fff1e8 }
+.imageRail { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; padding: 6px 0; max-width: 100% }
+.imageRail > div { position: relative; flex: none; padding: 6px 10px 0 0 }
+#conversation .imageRail button { padding: 0; margin: 0; height: 66px; width: 72px; flex: none; overflow: hidden; background: var(--bg); border-radius: 12px }
+.imageRail img { width: 100%; height: 100%; object-fit: cover; display: block }
+#conversation #imageRail div button + button { position: absolute; top: -5px; right: -4px; background: radial-gradient(circle,#262626 11px,#fff 12px 13px,transparent 14px); color: white; font-size: 19px; width: 44px; height: 44px }
+#mediaDialog { width: min(440px, 100%); border: none; padding: 14px; border-radius: 20px; color: var(--ink) }
+#mediaDialog::backdrop { background: #1d1d1f66 }
+#mediaDialog button { width: 100%; display: flex; align-items: center; gap: 14px; margin: 0; min-height: 48px; color: var(--ink) }
+#mediaDialog svg { color: var(--accent) }
+#mediaDialog p { font-size: .875rem; padding: 10px 14px; color: var(--muted) }
+#mediaDialog button:last-child { justify-content: center; color: var(--accent) }
+#mediaDialog:has(img) { width: fit-content }
+#mediaDialog img { display: block; max-width: 100%; max-height: 72dvh; object-fit: contain }
+@media (max-width: 600px) {
+    #mediaDialog:not(:has(img)) { margin: auto auto 0; max-width: none; border-radius: 20px 20px 0 0; padding-bottom: max(14px, env(safe-area-inset-bottom)) }
+}

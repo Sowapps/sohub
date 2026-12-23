@@ -78,6 +78,11 @@ try {
     $f->check(!$f->sql("SELECT 1 FROM audit_event WHERE metadata::text LIKE ?", ['%'.$key.'%'])->fetchColumn(), 'No raw credential');
     require __DIR__.'/access/sessions.php';
     require __DIR__.'/access/replies.php';
+    if (in_array('--images', $argv, true)) {
+        require __DIR__.'/access/images.php';
+        echo "Image checks passed.\n";
+        return;
+    }
     if (in_array('--sharing', $argv, true)) {
         require __DIR__.'/access/sharing.php';
         echo "Sharing checks passed.\n";

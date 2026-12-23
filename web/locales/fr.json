@@ -202,5 +202,16 @@
     "copyText": "Copier le texte",
     "copySource": "Copier la source Markdown",
     "copyHint": "Sélectionne et copie le texte ci-dessous.",
-    "linkWaiting": "Connexion à la session…"
+    "linkWaiting": "Connexion à la session…",
+    "image": "Image",
+    "addImage": "Ajouter une image",
+    "gallery": "Choisir dans la galerie",
+    "camera": "Prendre une photo",
+    "pasteImage": "Coller une image",
+    "removeImage": "Retirer l’image",
+    "imageLimit": "Choisis jusqu’à quatre images JPEG, PNG ou WebP de 8 Mio et 20 mégapixels maximum chacune.",
+    "imageFailed": "Échec du transfert de l’image. Ton brouillon est conservé.",
+    "imageUnavailable": "Image indisponible.",
+    "clipboardUnavailable": "Aucune image accessible. Essaie de coller dans le champ de saisie.",
+    "noImages": "Cette session n’accepte pas les images."
 }

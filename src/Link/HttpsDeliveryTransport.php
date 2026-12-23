@@ -20,6 +20,29 @@ final readonly class HttpsDeliveryTransport implements DeliveryTransport
         $this->endpoint = new HttpsEndpoint($origin, $credential, $forge);
     }
 
+    public function image(string $id, string $attempt): array
+    {
+        foreach ([$id, $attempt] as $value) {
+            if (!\Symfony\Component\Uid\Uuid::isValid($value) || strlen($value) !== 36) {
+                throw new InvalidArgumentException('Invalid attachment reference.');
+            }
+        }
+        $path = '/api/v1/images/'.$id;
+        $headers = ['X-SoHub-Attempt: '.$attempt];
+        $meta = json_decode($this->endpoint->request($path, null, $headers), true, 4, JSON_THROW_ON_ERROR);
+        if (!preg_match('/^[0-9]{10}\.[a-f0-9]{64}$/D', $meta['ticket'] ?? '')) {
+            throw new \RuntimeException('Invalid image ticket.');
+        }
+        $bytes = $this->endpoint->request($path.'?ticket='.$meta['ticket'], null, $headers, true);
+        $info = @getimagesizefromstring($bytes);
+        if (!$info || $info['mime'] !== $meta['type'] || !hash_equals(hash('sha256', $bytes), $meta['digest'])) {
+            throw new \RuntimeException('Image validation failed.');
+        }
+        return [match ($info[2]) {
+            IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_WEBP => 'webp',
+        }, $bytes];
+    }
+
     public function exchange(Operation $operation, array $parameters): string
     {
         if (!$operation->hostOnly()) {

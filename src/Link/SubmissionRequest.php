@@ -19,7 +19,14 @@ final readonly class SubmissionRequest
         public string $channel,
         public string $text,
         public int $deadline,
+        public array $images = [],
     ) {}
+
+    public function withPaths(array $paths): self
+    {
+        return new self($this->delivery, $this->revision, $this->attempt, $this->message, $this->contact,
+            $this->instance, $this->channel, $this->text."\nAttached images:\n".implode("\n", $paths), $this->deadline);
+    }
 
     // Called only on an authenticated response to the original dispatch.
     public static function fromDispatch(array $payload, string $requestId): ?self
@@ -34,7 +41,7 @@ final readonly class SubmissionRequest
         return new self(
             $result->id, $result->revision, $result->attempt_id, $result->message_id,
             $result->contact_point_id, $result->instance, $result->channel, $content->text,
-            strtotime($result->submit_before),
+            strtotime($result->submit_before), $content->images ?? [],
         );
     }
 }

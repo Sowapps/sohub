@@ -16,6 +16,7 @@ find tests src scripts public web -name '*.php' -print0 | xargs -0 -n1 php -l >/
 php tests/run.php --http
 php tests/access.php
 php tests/access.php --sharing
+php tests/access.php --images
 php tests/access.php --browser
 php tests/access.php --mobile
 php tests/access.php --mobile --browser

@@ -62,6 +62,7 @@ final readonly class DirectMessages implements Mailbox
                 || (isset($input->target) && $existing['target_id'] !== $input->target->id)
                 || $input->content->type !== $existing['body']->type
                 || $input->content->version !== $existing['body']->version
+                || ($input->content->images ?? []) !== ($existing['body']->images ?? [])
                 || $input->content->text !== $existing['body']->text) {
                 throw new Fault('request_conflict', 409, 'This request already has a different intent.');
             }
@@ -110,6 +111,9 @@ final readonly class DirectMessages implements Mailbox
                 'channel' => $caller->channel, 'operation' => Operation::Send->operation(), 'major' => Operation::Send->major(),
                 'content' => json_encode($input->content, JSON_THROW_ON_ERROR), 'expires' => $write->expires_at,
             ]);
+        foreach ($input->content->images ?? [] as $image) {
+            (new ImageStore($this->db))->bind($caller, $point, $target, $image, $id);
+        }
         $delivery = $this->db->insert(
             'INSERT INTO delivery (id, organization_id, message_id) VALUES (:id, :org, :message)',
             ['org' => $caller->organization, 'message' => $id],

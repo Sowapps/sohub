@@ -32,7 +32,7 @@ COPY --chmod=0644 scripts/offer.php scripts/offer.php
 COPY docker/forge.conf /etc/apache2/sites-available/000-default.conf
 COPY docker/forge-keys.sh /opt/sohub/forge-keys.sh
 RUN a2enmod rewrite setenvif env dir >/dev/null \
-    && install -d -m 0700 -o www-data -g www-data /var/lib/sohub /run/sohub \
+    && install -d -m 0700 -o www-data -g www-data /var/lib/sohub /run/sohub /var/lib/sohub-images \
     && chmod 0644 /opt/sohub/forge-keys.sh /etc/apache2/sites-available/000-default.conf \
     && apache2ctl -t
 

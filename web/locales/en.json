@@ -202,5 +202,16 @@
     "copyText": "Copy text",
     "copySource": "Copy Markdown source",
     "copyHint": "Select and copy the text below.",
-    "linkWaiting": "Connecting to the session…"
+    "linkWaiting": "Connecting to the session…",
+    "image": "Image",
+    "addImage": "Add an image",
+    "gallery": "Choose from gallery",
+    "camera": "Take a photo",
+    "pasteImage": "Paste an image",
+    "removeImage": "Remove image",
+    "imageLimit": "Select up to four JPEG, PNG or WebP images, 8 MiB each, up to 20 megapixels.",
+    "imageFailed": "Could not upload the image. Your draft is still here.",
+    "imageUnavailable": "Image unavailable.",
+    "clipboardUnavailable": "No accessible image. Try pasting in the text field.",
+    "noImages": "This session does not accept images."
 }

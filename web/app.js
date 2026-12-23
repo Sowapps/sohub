@@ -46,6 +46,7 @@ function element(tag, text, className = '') {
 function endAccess() {
     blocked = true;
     ++generation;
+    attachments.clear();
     chats.clear();
     directorySnapshot = null;
     next = null;
@@ -106,7 +107,9 @@ function controls() {
     if (!$('form')) return;
     $('form').hidden = !canWrite(chat.point);
     $('#draft').readOnly = Boolean(chat.unknown || busy);
-    $('.primary').disabled = !navigator.onLine || busy || chat.unknown || !chat.text.trim();
+    const attached = attachments.controls(chat, Boolean(chat.unknown || busy));
+    $('#draft').required = !attached;
+    $('.primary').disabled = !navigator.onLine || busy || chat.unknown || (!chat.text.trim() && !attached);
     $('#check').hidden = !canCheck;
     $('#check').disabled = busy || !navigator.onLine;
     $('#notice').textContent = chat.notice;
@@ -144,6 +147,7 @@ function renderChat() {
             bubble.querySelector('small').textContent = label;
         }
         messageView(bubble, item, active);
+        attachments.show(bubble, item, active);
         $('#history').append(bubble);
     }
     controls();
@@ -176,6 +180,7 @@ async function syncHistory(older = false, background = false) {
         const result = await request('messages.list.v1?' + query);
         if (generation !== (chat.change || 0)) return;
         const rows = result.items.filter(item => item.contact_point_id === chat.point.id).reverse().map(item => ({
+            images: item.content?.images,
             observed: item.observed_as,
             id: item.id, replyTo: item.in_reply_to, text: item.content?.text, state: item.deliveries[0].state, direction: item.direction,
         }));
@@ -323,12 +328,14 @@ function directory(name) {
 
 function confirmReceipt(chat, intent, result) {
     if (!result.id || !result.deliveries?.[0]) throw new Error('unavailable');
-    if (result.content && result.content.text !== intent.input.content.text) throw new Error('request_conflict');
+    if (result.content && (result.content.text !== intent.input.content.text
+        || JSON.stringify(result.content.images) !== JSON.stringify(intent.input.content.images))) throw new Error('request_conflict');
     chat.change = (chat.change || 0) + 1;
     const state = result.deliveries[0].state;
     const item = chat.history.find(entry => entry.id === result.id);
     if (item) item.state = state;
-    else chat.history.push({ id: result.id, text: intent.input.content.text, state });
+    else chat.history.push({ id: result.id, text: intent.input.content.text, images: intent.input.content.images, state });
+    attachments.sent(chat);
     if (chat.unknown || chat.sending) chat.text = '';
     chat.last = intent;
     chat.unknown = false;
@@ -348,13 +355,21 @@ async function submit(event) {
         expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString().replace(/\.\d+Z$/, 'Z'),
         input: {
             target: { kind: 'contact_point', id: chat.point.id },
-            content: { type: 'text', version: 1, text: chat.text },
+            content: { type: 'text', version: 1, text: chat.text.trim() ? chat.text : t.image },
         },
     };
     chat.sending = true;
     chat.notice = t.pending;
     controls();
     try {
+        if (chat.files?.length) {
+            try {
+                intent.input.content.images = await attachments.upload(chat);
+            } catch {
+                chat.notice = t.imageFailed;
+                return;
+            }
+        }
         confirmReceipt(chat, intent, await request('messages.send.v1', intent));
     } catch (error) {
         if (error.message === 'rate_limited') chat.notice = t.throttled;

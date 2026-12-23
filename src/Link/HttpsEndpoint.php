@@ -32,7 +32,7 @@ final readonly class HttpsEndpoint
         return ['origin' => $this->origin];
     }
 
-    public function request(string $path, ?string $body, array $headers): string
+    public function request(string $path, ?string $body, array $headers, bool $binary = false): string
     {
         // Explicit development-only transport behind the Forge sign-in.
         // The destination and port never come from the peer or a message.
@@ -70,7 +70,8 @@ final readonly class HttpsEndpoint
                 throw new LinkUnavailable('Temporary response failure.');
             }
             if (!preg_match('~^HTTP/1\.[01] (200|202)(?: |$)~D', $headers[0] ?? '')
-                || !preg_grep('~^content-type:\s*application/json(?:;|$)~i', $headers)) {
+                || !preg_grep($binary ? '~^content-type:\s*application/octet-stream(?:;|$)~i'
+                    : '~^content-type:\s*application/json(?:;|$)~i', $headers)) {
                 throw new RuntimeException('Hub refused delivery exchange.');
             }
             $body = '';
@@ -83,7 +84,7 @@ final readonly class HttpsEndpoint
                 if ($part === false || ($part === '' && !feof($stream))) {
                     throw new LinkUnavailable('Interrupted delivery response.');
                 }
-                if (strlen($body) + strlen($part) > Json::MAX_BYTES) {
+                if (strlen($body) + strlen($part) > ($binary ? 8388608 : Json::MAX_BYTES)) {
                     throw new RuntimeException('Invalid delivery response.');
                 }
                 $body .= $part;

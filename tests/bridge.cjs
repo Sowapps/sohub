@@ -300,6 +300,13 @@ async function sharing(phone, lines) {
     await mode('continuous');
     await phone.locator('#sourceStatus').waitFor({state:'hidden'});
     await draft.fill(e.TEST_SAMPLE);
+    if (e.SOHUB_SESSION_IMAGES) {
+        await phone.locator('#attach').click();
+        const picker = phone.waitForEvent('filechooser');
+        await click(phone, 'Choose from gallery');
+        await (await picker).setFiles('web/icon-192.png');
+        await phone.locator('#imageRail img').waitFor();
+    }
     await phone.locator('button.primary').click();
     await articles.filter({hasText:'Echo local 42'}).waitFor();
     assert.equal((await lines.next()).value, 'Reply confirmed.');

@@ -31,6 +31,22 @@ final readonly class HostLink implements Link
 
     public function __construct(private Database $db, private Access $access, private MessageBusInterface $bus) {}
 
+    public static function authorizeImage(Database $db, Context $host, string $attempt, string $message): void
+    {
+        $row = $db->run('SELECT m.*, audit.context_id, audit.session_id, audit.delegation_id '
+            .self::ASSIGNMENT.' AND m.id = :message AND EXISTS (
+                SELECT 1 FROM delivery_attempt a WHERE a.delivery_id = d.id AND a.id = :attempt
+                AND a.context_id = h.context_id AND a.instance_id = h.instance_id
+                AND a.submit_before > clock_timestamp() AND a.outcome IS NULL FOR SHARE)
+                FOR SHARE OF d, h, p, member, m',
+            ['org' => $host->organization, 'context' => $host->id, 'message' => $message,
+                'attempt' => $attempt])->fetch(PDO::FETCH_ASSOC);
+        if (!$row || !in_array(Operation::Dispatch, $host->operations, true)) {
+            throw Fault::hidden();
+        }
+        CurrentAccess::checkSender(new CurrentAccess($db), $row);
+    }
+
     public function poll(Context $host, stdClass $filter): array
     {
         $cursor = new PageCursor($this->db, $host, Operation::Poll, $filter);

@@ -43,13 +43,14 @@ try {
         throw new RuntimeException();
     }
     $sharing = getenv('SOHUB_SESSION_SHARING') === '1';
+    $images = getenv('SOHUB_SESSION_IMAGES') === '1';
     $outbound = $sharing && getenv('SOHUB_SESSION_OUTBOUND') === '1';
     $session = TmuxSession::register($host, $pane, $name, $until, static function ($secret, $recipient) use (&$reply, $forge) {
         $reply = new SessionReply(getenv('SOHUB_MCP_ORIGIN'), $secret, $forge, $recipient);
-    }, $sharing, $outbound) ?? throw new RuntimeException();
+    }, $sharing, $outbound, $images) ?? throw new RuntimeException();
     $feed = $sharing ? $log->feed($host, $session) : null;
     $unavailable = false;
-    $prompt = new TmuxPrompt($session, $log);
+    $prompt = new TmuxPrompt($session, $log, $images ? $host : null);
     $driver = new LocalDelivery($ledger, $session->contact, $session->instance, $prompt);
     $publisher = $outbound && $session->recipient
         ? new Sowapps\SoHub\Link\LocalPublisher($ledger, $session, $reply) : null;

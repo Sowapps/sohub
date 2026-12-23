@@ -1,0 +1,227 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+
+const attachments = (() => {
+    const formats = ['image/jpeg', 'image/png', 'image/webp'];
+    const cache = new Map();
+    const dialog = document.querySelector('#mediaDialog');
+    let shown = '';
+    const allowed = chat => chat.point.capabilities.includes('image.receive.v1');
+    const editable = chat => chat && chat === active && !blocked && !chat.unknown && !chat.sending && !chat.checking;
+    const digest = async file => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer())),
+        byte => byte.toString(16).padStart(2, '0')).join('');
+
+    function button(label, action, icon) {
+        const node = element('button', label);
+        node.type = 'button';
+        node.onclick = action;
+        if (icon) {
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.setAttribute('viewBox', '0 0 24 24');
+            svg.setAttribute('aria-hidden', 'true');
+            const path = document.createElementNS(svg.namespaceURI, 'path');
+            path.setAttribute('d',icon);
+            svg.append(path);
+            node.prepend(svg);
+        }
+        return node;
+    }
+
+    function open(...items) {
+        dialog.replaceChildren(...items, button(t.close, () => dialog.close()));
+        if (!dialog.open) dialog.showModal();
+    }
+
+    function preview(file) {
+        const image = new Image();
+        image.alt = t.image;
+        image.src = file.url;
+        open(image);
+    }
+
+    function notice(chat, message) {
+        if (editable(chat)) {
+            chat.notice = message;
+            controls();
+        }
+    }
+
+    async function add(chat, files) {
+        if (!editable(chat)) return;
+        if (!allowed(chat)) return notice(chat,t.noImages);
+        chat.files ??= [];
+        if (chat.files.length + files.length > 4) return notice(chat,t.imageLimit);
+        for (const file of files) {
+            if (!formats.includes(file.type) || !file.size || file.size > 8388608) return notice(chat,t.imageLimit);
+            const url = URL.createObjectURL(file);
+            const image = new Image();
+            image.src = url;
+            try {
+                await image.decode();
+                if (image.naturalWidth * image.naturalHeight > 20000000 || !editable(chat) || chat.files.length >= 4) {
+                    throw new Error();
+                }
+            } catch {
+                URL.revokeObjectURL(url);
+                return notice(chat,t.imageLimit);
+            }
+            chat.files.push({id:crypto.randomUUID(), file, url, offset:0});
+            notice(chat,'');
+            $('#imageRail').lastChild?.scrollIntoView({block:'nearest',inline:'end'});
+        }
+    }
+
+    async function paste(chat) {
+        try {
+            for (const item of await navigator.clipboard.read()) {
+                const type = item.types.find(value => formats.includes(value));
+                if (type) return await add(chat,[await item.getType(type)]);
+            }
+        } catch { /* Clipboard permission is optional. */ }
+        notice(chat,t.clipboardUnavailable);
+    }
+
+    function choose(chat) {
+        function pick(id) {
+            dialog.close();
+            const input = $(id);
+            input.value = '';
+            input.onchange = () => add(chat,[...input.files]);
+            input.click();
+        }
+        const items = [
+            button(t.gallery,()=>pick('#gallery'),'M3 4h18v16H3zM3 17l5-5 4 4 4-6 5 7M8 8h1'),
+            button(t.camera,()=>pick('#camera'),'M3 6h5l2-3h4l2 3h5v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0'),
+        ];
+        if (navigator.clipboard?.read) items.push(button(t.pasteImage,()=>{
+            dialog.close();
+            paste(chat);
+        },'M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4'));
+        open(...items,element('p',t.imageLimit));
+    }
+
+    document.querySelector('#draft')?.addEventListener('paste',event=>{
+        const files = Array.from(event.clipboardData?.files || []);
+        if (files.length) {
+            event.preventDefault();
+            add(active,files);
+        }
+    });
+
+    function sync(chat,busy) {
+        const plus = $('#attach');
+        plus.hidden = !allowed(chat);
+        plus.disabled = busy || chat.files?.length >= 4;
+        plus.onclick = () => choose(chat);
+        const rail = $('#imageRail');
+        const files = chat.files || [];
+        const key = [chat.point.id,busy,...files.map(file=>file.id)].join('/');
+        if (shown !== key) {
+            shown = key;
+            rail.hidden = !files.length;
+            rail.replaceChildren();
+            files.forEach((file,index)=>{
+                const tile = element('div','');
+                const view = button('',()=>preview(file));
+                const img = new Image();
+                img.src = file.url;
+                img.alt = t.image+' '+(index+1);
+                view.append(img);
+                const remove = button('×',()=>{
+                    if (!editable(chat)) return;
+                    chat.files.splice(index,1);
+                    URL.revokeObjectURL(file.url);
+                    notice(chat,'');
+                });
+                remove.disabled = busy;
+                remove.setAttribute('aria-label',t.removeImage+' '+(index+1));
+                tile.append(view,remove);
+                rail.append(tile);
+            });
+        }
+        return files.length > 0;
+    }
+
+    async function exchange(id,options = {},suffix = '') {
+        if (blocked) throw new Error();
+        const response = await fetch('/app/images/'+id+suffix, {
+            ...options, headers:{'X-SoHub-View':scope,...options.headers}, credentials:'same-origin',
+            cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000),
+        });
+        if (!response.ok || blocked) throw new Error();
+        return response;
+    }
+
+    async function upload(chat) {
+        for (const item of chat.files) {
+            const {file,id} = item;
+            item.hash ??= await digest(file);
+            // Probe a committed prefix on retry, including when a reservation has expired.
+            let offset = 0;
+            while (offset < file.size) {
+                const response = await exchange(id, {method:'POST', headers:{
+                    'Content-Type':'application/octet-stream','X-SoHub-Target':chat.point.id,
+                    'X-SoHub-Digest':item.hash,'X-SoHub-Size':String(file.size),'X-SoHub-Offset':String(offset),
+                },body:file.slice(offset,offset+1048576)});
+                const next = (await response.json()).offset;
+                if (!Number.isInteger(next) || next <= offset || next > file.size) throw new Error();
+                offset = next;
+            }
+        }
+        return chat.files.map(item=>item.id);
+    }
+
+    function retain(id, item) {
+        if (cache.has(id)) URL.revokeObjectURL(cache.get(id).url);
+        cache.set(id,item);
+        if (cache.size > 8) {
+            const oldest = cache.keys().next().value;
+            URL.revokeObjectURL(cache.get(oldest).url);
+            cache.delete(oldest);
+        }
+    }
+
+    async function inspect(chat,id) {
+        try {
+            if (!cache.has(id)) {
+                const meta = await (await exchange(id)).json();
+                if (!formats.includes(meta.type) || !/^\d{10}\.[a-f0-9]{64}$/.test(meta.ticket)) throw new Error();
+                const data = await (await exchange(id,{},'?ticket='+meta.ticket)).blob();
+                if (data.size > 8388608 || await digest(data) !== meta.digest || chat !== active || blocked) throw new Error();
+                retain(id,{url:URL.createObjectURL(data.slice(0,data.size,meta.type))});
+            }
+            if (chat === active) preview(cache.get(id));
+        } catch {
+            if (chat === active) open(element('p',t.imageUnavailable));
+        }
+    }
+
+    function show(bubble,item,chat) {
+        if (!item.images?.length) return;
+        const row = element('div','','imageRail');
+        item.images.forEach((id,index)=>{
+            const title = t.image+' '+(index+1);
+            const view = button(title,()=>inspect(chat,id));
+            if (cache.has(id)) {
+                const img = new Image();
+                img.src = cache.get(id).url;
+                img.alt = title;
+                view.replaceChildren(img);
+            }
+            row.append(view);
+        });
+        bubble.prepend(row);
+    }
+
+    function sent(chat) {
+        for (const item of chat.files || []) retain(item.id,item);
+        chat.files = [];
+    }
+    function clear() {
+        for (const chat of chats.values()) for (const item of chat.files || []) URL.revokeObjectURL(item.url);
+        for (const item of cache.values()) URL.revokeObjectURL(item.url);
+        cache.clear();
+        dialog?.close();
+    }
+    return {controls:sync, upload, sent, show, clear};
+})();

@@ -120,6 +120,7 @@ enum Operation: string
                     'content' => self::object([
                         'type' => ['const' => 'text'],
                         'version' => ['const' => 1],
+                        'images' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 4, 'items' => $uuid],
                         'text' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 16384,
                             'description' => 'Nonblank plain text, at most 16384 UTF-8 bytes.'],
                     ], ['type', 'version', 'text']),

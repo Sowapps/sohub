@@ -83,7 +83,7 @@ final readonly class Web
             'Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff',
             'Referrer-Policy' => 'same-origin',
             'Content-Security-Policy' => "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self';"
-                ." manifest-src 'self'; worker-src 'self'; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+                ." manifest-src 'self'; worker-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
         ];
         $assets = ['manifest.webmanifest' => 'application/manifest+json', 'worker.js' => 'text/javascript',
             'icon-192.png' => 'image/png', 'icon-512.png' => 'image/png'];
@@ -103,7 +103,7 @@ final readonly class Web
             return new Response('', $error->status, $headers);
         }
         foreach (['offer.js' => 'text/javascript', 'install.js' => 'text/javascript', 'scope.js' => 'text/javascript', 'app.css' => 'text/css', 'app.js' => 'text/javascript',
-            'conversation.css' => 'text/css', 'conversation.js' => 'text/javascript', 'messages.js' => 'text/javascript',
+            'conversation.css' => 'text/css', 'conversation.js' => 'text/javascript', 'messages.js' => 'text/javascript', 'attachments.js' => 'text/javascript',
             'layout.css' => 'text/css', 'manage.css' => 'text/css', 'manage.js' => 'text/javascript'] as $name => $type) {
             if ($request->getPathInfo() === '/app/'.$name) {
                 return new Response(file_get_contents(self::ROOT.$name), 200, $headers + ['Content-Type' => $type]);

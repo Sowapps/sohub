@@ -22,6 +22,9 @@ try {
     $db = new Database($pdo);
     $worker = new ScheduledWorker($db);
     $worker->reconcile();
+    $images = new Sowapps\SoHub\Infrastructure\ImageStore($db);
+    $images->purge();
+    $nextPurge = time() + 60;
     $push = \Sowapps\SoHub\Infrastructure\WebPush::configured($db);
     $push?->tick();
     if ($argc === 1) {
@@ -29,6 +32,10 @@ try {
         $stop = hrtime(true) + 3600_000_000_000;
         while (hrtime(true) < $stop) {
             $worker->tick();
+            if (time() >= $nextPurge) {
+                $images->purge();
+                $nextPurge = time() + 60;
+            }
             $push?->tick();
             sleep(1);
         }

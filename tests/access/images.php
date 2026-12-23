@@ -1,0 +1,84 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+use Sowapps\SoHub\Http\Images;
+use Sowapps\SoHub\Infrastructure\{Database, ImageStore};
+use Sowapps\SoHub\Protocol\Operation;
+use Symfony\Component\HttpFoundation\Request;
+
+$dir = sys_get_temp_dir().'/sohub-test-'.bin2hex(random_bytes(12));
+mkdir($dir, 0700);
+file_put_contents($dir.'/key', random_bytes(32));
+putenv('SOHUB_IMAGE_DIR='.$dir);
+putenv('SOHUB_AUDIT_KEY_FILE='.$dir.'/key');
+try {
+    $run = $f->id('image.run');
+    $imageSession = $call(Operation::Register, ['images' => true, 'instance' => $run] + $registration, bearer:$key);
+    $target = $imageSession['contact_point_id'];
+    $image = $f->id('photo');
+    $store = new Database($db);
+    $images = new Images($store, $f, 'web');
+    $reader = new Images($store, $identity, 'api');
+    $photo = file_get_contents(__DIR__.'/../../web/icon-192.png');
+    $phone = ['HTTP_X_SOHUB_VIEW' => $f->id('phone'), 'HTTP_AUTHORIZATION' => 'Bearer test-web-phone'];
+    $headers = ['HTTP_ORIGIN' => $origin, 'CONTENT_TYPE' => 'application/octet-stream',
+        'HTTP_X_SOHUB_TARGET' => $target, 'HTTP_X_SOHUB_DIGEST' => hash('sha256', $photo),
+        'HTTP_X_SOHUB_SIZE' => strlen($photo), 'HTTP_X_SOHUB_OFFSET' => 0] + $phone;
+    $put = function ($bytes, $status, $changes = [], $id = null) use ($headers, $images, $origin, $image, $f) {
+        $response = $images->handle(Request::create($origin.'/app/images/'.($id ?? $image), 'POST',
+            server: $changes + $headers, content: $bytes));
+        $f->check($response->getStatusCode() === $status, 'Upload expected '.$status.' got '.$response->getStatusCode());
+        return json_decode($response->getContent(), true)['offset'] ?? null;
+    };
+    $put($photo, 403, ['HTTP_ORIGIN' => 'https://other.example']);
+    $put($photo, 403, ['HTTP_X_SOHUB_VIEW' => $f->id('other')]);
+    $put($photo, 400, ['HTTP_X_SOHUB_TARGET' => $active['contact_point_id']]);
+    $put($photo, 400, ['HTTP_X_SOHUB_DIGEST' => str_repeat('0', 64)]);
+    $put('<svg/>', 400, ['HTTP_X_SOHUB_SIZE' => 6, 'HTTP_X_SOHUB_DIGEST' => hash('sha256', '<svg/>')]);
+    $put($photo, 400, ['HTTP_X_SOHUB_SIZE' => 8388609]);
+    $firstBytes = substr($photo, 0, 40);
+    $put($firstBytes, 200);
+    $f->check($put($firstBytes, 200) === 40, 'Lost response resumes at committed offset');
+    $intent = ['target' => ['kind' => 'contact_point', 'id' => $target],
+        'content' => ['images' => [$image]] + $text('Look at this')];
+    $call(Operation::Send, $intent, 404);
+    $put(substr($photo, 40), 200, ['HTTP_X_SOHUB_OFFSET' => 40]);
+    $message = $call(Operation::Send, $intent, 202, request:$f->id('image.send'));
+    $call(Operation::Send, $intent, 200, request:$f->id('image.send'));
+    $call(Operation::Send, $intent, 404);
+    unset($intent['content']['images']);
+    $call(Operation::Send, $intent, 409, request:$f->id('image.send'));
+    $get = function ($server, $status, $ticket = '', $api = false) use ($reader, $images, $origin, $image, $f) {
+        $response = ($api ? $reader : $images)->handle(Request::create($origin.'/images/'.$image.$ticket, server:$server));
+        $f->check($response->getStatusCode() === $status, 'Download expected '.$status.' got '.$response->getStatusCode());
+        return $response;
+    };
+    $ticket = '?ticket='.json_decode($get($phone, 200)->getContent())->ticket;
+    $get($phone, 403, $ticket.'0');
+    $get(['HTTP_X_SOHUB_VIEW' => $f->id('other'), 'HTTP_AUTHORIZATION' => 'Bearer test-web-other'], 404, $ticket);
+    $delivery = $message['deliveries'][0];
+    $dispatch = $effect(Operation::Dispatch, ['delivery_id' => $delivery['id'], 'instance' => $run],
+        $delivery['revision'], $key);
+    $hostHeaders = ['HTTP_AUTHORIZATION' => 'Bearer '.$key, 'HTTP_X_SOHUB_ATTEMPT' => $dispatch['attempt_id']];
+    $get($hostHeaders, 403, $ticket, true);
+    $get(['HTTP_AUTHORIZATION' => 'Bearer '.$otherHost['credential']] + $hostHeaders, 404, '', true);
+    $link = '?ticket='.json_decode($get($hostHeaders, 200, '', true)->getContent())->ticket;
+    $response = $get($hostHeaders, 200, $link, true);
+    $file = basename($response->headers->get('X-Accel-Redirect'));
+    $f->check($response->getContent() === '' && file_get_contents($dir.'/'.$file) === $photo, 'Private image intact');
+    $effect(Operation::Acknowledge, ['delivery_id' => $delivery['id'], 'attempt_id' => $dispatch['attempt_id'],
+        'evidence' => 'transmitted'], $dispatch['revision'], $key);
+    $get($hostHeaders, 404, $link, true);
+    $put($firstBytes, 200, [], $f->id('unfinished'));
+    $f->sql("UPDATE message_image SET created_at = now() - interval '25 hours'");
+    (new ImageStore($store))->purge();
+    $f->check(count(glob($dir.'/*')) === 2, 'Only bound image and test key remain');
+    $f->sql("UPDATE message SET content = content - 'images' WHERE id = ?", [$message['id']]);
+    $get($phone, 404, $ticket);
+    (new ImageStore($store))->purge();
+    $f->check(count(glob($dir.'/*')) === 1, 'Erased attachment purged');
+} finally {
+    foreach (glob($dir.'/*') as $path) unlink($path);
+    rmdir($dir);
+}

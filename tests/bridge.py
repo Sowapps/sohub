@@ -35,6 +35,10 @@ def run(root, client):
     if os.getenv('SOHUB_TEST_OFFER') == '1' and client == 'codex':
         (root/'local').mkdir(mode=0o700)
         env.update(SOHUB_ENROLLMENT_DIR=str(root/'local'), SOHUB_CODEX_BASH_CHILD='1')
+    gateway = None
+    if os.getenv('SOHUB_TEST_NGINX'):
+        env.update(SOHUB_SESSION_IMAGES='1', SOHUB_IMAGE_DIR=str(root/'images'))
+        (root/'images').mkdir(mode=0o700)
     if not env.get('PW'):
         env['PW'] = str(Path(shutil.which('playwright')).resolve().parent)
     def command(*args, data=None):
@@ -111,6 +115,31 @@ DocumentRoot "{doc}"
             time.sleep(.6)
             if server.poll() is not None:
                 raise RuntimeError('Test Apache startup failed')
+            if env.get('SOHUB_IMAGE_DIR'):
+                with socket.socket() as sock:
+                    sock.bind(('127.0.0.1', 0))
+                    front = sock.getsockname()[1]
+                # Match the development gateway, with loopback HTTPS on both sides.
+                config = Path('docker/nginx.conf').read_text().replace('/tmp/', str(root)+'/')
+                config = config.replace('listen 8080;', f'''listen 127.0.0.1:{front} ssl;
+                    ssl_certificate {root}/tls.pem;
+                    ssl_certificate_key {root}/key.pem;''')
+                config = config.replace('sohub:80',f'127.0.0.1:{port}').replace('http://$backend','https://$backend')
+                config = config.replace('/var/lib/sohub-images/',str(root)+'/images/')
+                config = config.replace('proxy_set_header Host $http_host;', '''proxy_set_header Host $upstream_host;''')
+                config = config.replace('http {', '''http {
+                    map $host $upstream_host {
+                        default $host;
+                        127.0.0.1 hub.sohub.test;
+                        localhost mcp.sohub.test;
+                    }''')
+                (root/'nginx.conf').write_text(config)
+                gateway = sp.Popen([os.environ['SOHUB_TEST_NGINX'], '-p', str(root), '-c', str(root/'nginx.conf'),
+                                    '-e', 'stderr', '-g', 'daemon off;'], env=env)
+                time.sleep(.4)
+                if gateway.poll() is not None:
+                    raise RuntimeError('Test gateway startup failed')
+                env['PORT'] = str(front)
             saved = os.environ.copy()
             try:
                 os.environ.clear()
@@ -120,6 +149,9 @@ DocumentRoot "{doc}"
                 os.environ.clear()
                 os.environ.update(saved)
         finally:
+            if gateway and gateway.poll() is None:
+                gateway.terminate()
+                gateway.wait(timeout=10)
             if server.poll() is None:
                 server.terminate()
             server.wait(timeout=10)

@@ -31,6 +31,14 @@ class Handler(BaseHTTPRequestHandler):
                 quoted = re.fullmatch(r'\[SoHub ([a-f0-9-]{36})\] (.*)', raw[3:-1])
                 body = json.loads(quoted[2])
                 match = (raw, quoted[1], ENCODED if body == LONG else body)
+            if match and os.getenv('SOHUB_SESSION_IMAGES'):
+                body = match[2] if isinstance(match,tuple) else json.loads(match[2])
+                content, _, image = body.partition('\nAttached images:\n')
+                assert re.fullmatch('/tmp/sohub-[a-f0-9]{32}.png',image)
+                assert Path(image).stat().st_mode & 0o077 == 0
+                assert Path(image).read_bytes() == Path('web/icon-192.png').read_bytes()
+                self.server.image = Path(image)
+                match = (raw,match[1],content)
             if match and match[2] in (SAMPLE, ENCODED):
                 matched = match[2]
                 self.server.references.append(match[1])
@@ -169,6 +177,9 @@ trust_level = "trusted"
                                 TEST_EXE=exe, TEST_NAME=client, TEST_LOG=str(logs[0]), TEST_LEDGER=str(ledger))
                 sp.run(['node', 'tests/bridge.cjs'], env=settings, timeout=160, check=True)
                 expected = [SAMPLE] if settings.get('SOHUB_SESSION_SHARING') else [SAMPLE, ENCODED, SAMPLE]
+                if settings.get('SOHUB_SESSION_IMAGES'):
+                    assert not server.image.exists()
+                    print(client, 'matched image bytes and private local copy removed')
                 assert server.receipts == expected
                 assert len(set(server.references)) == len(expected)
                 assert not mux('capture-pane','-p','-t',other)

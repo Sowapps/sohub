@@ -1,0 +1,84 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+const assert = require('node:assert/strict');
+
+module.exports = async function images(context,base) {
+    const page = await context.newPage();
+    page.setDefaultTimeout(4000);
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    const point = {name:'Photos',id:crypto.randomUUID(),capabilities:['text.receive.v1','image.receive.v1']};
+    const legacy = {name:'Legacy',id:crypto.randomUUID(),capabilities:['text.receive.v1']};
+    const history = [];
+    const originals = new Map();
+    const png = require('node:fs').readFileSync(__dirname+'/../../web/icon-192.png');
+    let interrupt = true;
+    await page.route(base+'/app/v1/**',r=>{
+        const url = r.request().url();
+        if (url.includes('messages.send')) {
+            const {content} = r.request().postDataJSON().input;
+            history.unshift({id:crypto.randomUUID(),contact_point_id:point.id,direction:'outgoing',
+                content,deliveries:[{state:'recorded'}]});
+            return r.fulfill({json:{request_id:r.request().postDataJSON().request_id,result:history[0]}});
+        }
+        return r.fulfill({json:{result:{items:url.includes('contacts.list')?[legacy,point]:
+            url.includes('messages.list')?history:[]}}});
+    });
+    await page.route(base+'/app/images/**',r=>{
+        const req = r.request();
+        if (interrupt) {
+            interrupt = false;
+            return r.abort();
+        }
+        originals.set(req.url().split('/').pop(),req.postDataBuffer());
+        return r.fulfill({json:{offset:req.postDataBuffer().length}});
+    });
+    try {
+        await page.goto(base+'/app/');
+        await page.getByText('Legacy',{exact:true}).click();
+        assert.equal(await page.locator('#attach').isVisible(),false);
+        await page.locator('#back').click();
+        await page.getByText('Photos',{exact:true}).click();
+        await page.locator('#draft').fill('Review this');
+        const choose = async (label,count)=>{
+            await page.locator('#attach').tap();
+            const file = page.waitForEvent('filechooser');
+            await page.getByRole('button',{name:label}).tap();
+            await (await file).setFiles(Array.from({length:count},()=>({name:'one.png',mimeType:'image/png',buffer:png})));
+        };
+        await choose('Choisir dans la galerie',2);
+        await page.locator('#imageRail img').nth(1).waitFor();
+        assert.equal(await page.locator('#camera').getAttribute('capture'),'environment');
+        await choose('Prendre une photo',1);
+        await page.locator('#imageRail img').nth(2).waitFor();
+        await page.evaluate(async ()=>{
+            const data = new DataTransfer();
+            const blob = await (await fetch('/app/icon-192.png')).blob();
+            data.items.add(new File([blob],'test.png',{type:'image/png'}));
+            document.querySelector('#draft').dispatchEvent(new ClipboardEvent('paste',{clipboardData:data}));
+        });
+        const rail = page.locator('#imageRail');
+        await rail.locator('img').nth(3).waitFor();
+        assert(await rail.evaluate(el=>el.scrollWidth>el.clientWidth && el.offsetHeight < 100));
+        assert.equal(await page.locator('#draft').inputValue(),'Review this');
+        if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/images.png'});
+        await rail.locator('img').last().tap({position:{x:12,y:49}});
+        await page.locator('#mediaDialog img').waitFor();
+        await page.locator('#mediaDialog button').last().tap();
+        await rail.locator('button[aria-label]').last().tap();
+        assert.equal(await rail.locator('img').count(),3);
+        await page.locator('.primary').tap();
+        await page.getByText(/Échec du transfert/).waitFor();
+        assert.equal(history.length,0);
+        assert.equal(await rail.locator('img').count(),3);
+        await page.locator('.primary').tap();
+        await page.locator('article img').last().waitFor();
+        assert.equal(history.length,1);
+        assert.equal(history[0].content.text,'Review this');
+        assert.equal(history[0].content.images.length,3);
+        for (const id of history[0].content.images) assert.deepEqual(originals.get(id),png);
+        assert.equal(await rail.isVisible(),false);
+        assert.deepEqual(errors,[]);
+        console.log('Gallery, camera hint, paste, horizontal draft, preview, removal and upload retry passed.');
+    } finally { await page.close(); }
+};
