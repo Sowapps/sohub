@@ -467,6 +467,29 @@ a.row:hover,.threadLink:hover,.side a:hover { background:#fff8f2; }
  <div class="compose"><textarea rows="2" aria-label="Message">I can see the reply.
 What about the keyboard?</textarea><button type="button" class="btn main">Send</button></div>
 </section>
+<section class="page" data-title="Welcome" data-text="First device">
+ <h1>Welcome to SoHub</h1>
+ <p class="sub">Register this browser to start messaging in Studio.</p>
+ <div class="card"><div class="k">First device</div>
+  <div class="fields"><label>Device name<input value="Android phone"></label></div>
+  <p class="note">Choose a name you will recognize. You can use the name of your computer or phone.</p>
+  <a class="btn main wide" href="?p=34">Register this device</a>
+ </div>
+ <a class="row" href="?p=33"><div class="t"><b>Already using SoHub?</b><small>Use a code from another device</small></div>›</a>
+</section>
+<section class="page" data-title="Add this device" data-text="Existing account">
+ <h1>Connect this device</h1>
+ <div class="card"><p>On your registered device, open Administration and request a code. Approve this device there after submitting.</p>
+ <div class="fields"><label>Device name<input value="Windows PC"></label><label>One-time code<input placeholder="Code"></label></div>
+ <button class="btn wide main">Request access</button></div>
+</section>
+<section class="page" data-title="Connected" data-text="Administration">
+ <h1>Administration</h1>
+ <div class="card"><div class="k">This device</div><h2>Android phone</h2><p class="note">Connected to Studio</p><a class="btn main" href="?p=23">Messages</a></div>
+ <a class="row" href="?p=30"><div class="t"><b>Add another device</b><small>Generate a temporary code</small></div>›</a>
+ <a class="row" href="?p=28"><div class="t"><b>Connect a server</b><small>Review the device and expiry</small></div>›</a>
+ <a class="row" href="?p=29"><div class="t"><b>Notifications</b><small>Choose whether to receive alerts</small></div>›</a>
+</section>
 </main>
 <nav class="tabs" aria-label="Main"></nav>
 </div>
@@ -480,7 +503,7 @@ const page = pages[current];
 page.classList.add('on');
 const chat = [2,11,12,13,14,15,19,20,21,22,31].includes(current);
 const foundation = [8,9,10,17,18,24,25,26,27,28,29,30].includes(current);
-const pilot = [13,14,19,22,23,31].includes(current) || (foundation && new URLSearchParams(location.search).get('pilot')==='1');
+const pilot = [13,14,19,22,23,31,32,33,34].includes(current) || (foundation && new URLSearchParams(location.search).get('pilot')==='1');
 if (pilot) for (const link of document.querySelectorAll('a[href]')) link.setAttribute('href',link.getAttribute('href')+'&pilot=1');
 const app = document.querySelector('.app');
 app.classList.toggle('chat',chat);

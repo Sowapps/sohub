@@ -83,7 +83,7 @@ main .people button[aria-pressed="true"] { border-color: var(--orange); }
       <form id="form">
         <label class="field">Account<input id="account" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
         <label class="field">Password<input id="password" type="password" autocomplete="off" required></label>
-        <button>Sign in</button>
+        <button>Sign in</button><a href="#help">Forgot your password?</a>
       </form>
     </div>
   </section>
@@ -144,7 +144,7 @@ main .people button[aria-pressed="true"] { border-color: var(--orange); }
       <div class="head"><div><h1 id="person-name">Alex</h1><p class="soft" id="person-mail">alex@example.org</p></div></div>
       <div class="msg done" id="saved" role="status" hidden></div>
       <div class="group"><h2>Apps this person can use</h2><div class="checks" id="rights"><label><input type="checkbox" checked>SoHub</label><label><input type="checkbox">Files</label></div></div>
-      <div class="answers"><button class="quiet" id="close">Close the account</button><button id="save">Save</button></div>
+      <details><summary>Reset password</summary><p>Verify the identity of this person first. This ends their sessions. Share the temporary password privately.</p><button>Issue temporary password</button></details><div class="answers"><button class="quiet" id="close">Close the account</button><button id="save">Save</button></div>
     </div>
     <form class="body" id="new" hidden>
       <div><h1>Add a person</h1><p class="soft">They receive a link, valid once, to choose their password.</p></div>
@@ -156,17 +156,33 @@ main .people button[aria-pressed="true"] { border-color: var(--orange); }
   <section class="sheet" id="page-setup" hidden>
     <div class="side"><div class="brand">Sowapps <span>account</span></div></div>
     <form class="body">
-      <h1>Open SoHub</h1>
-      <label class="field">Organization<select><option>Studio</option></select></label>
-      <label class="field">First computer name<input value="Office"></label>
-      <button>Register this computer</button>
-      <button class="quiet">Use a code from another device</button>
+      <h1>Choose a workspace</h1>
+      <label class="field">Organization<select><option>Studio</option><option>Workshop</option></select></label>
+      <button>Open SoHub</button>
     </form>
+  </section>
+  <section class="sheet" id="page-change" hidden>
+    <div class="side"><div class="brand">Sowapps <span>account</span></div><p>Alex<br>alex@example.org</p></div>
+    <form class="body">
+      <h1>Choose your password</h1>
+      <p class="soft">Replace your temporary password to continue.</p>
+      <label class="field">Temporary password<input type="password"></label>
+      <label class="field">New password<input type="password"></label>
+      <label class="field">Confirm password<input type="password"></label>
+      <button>Change password</button>
+    </form>
+  </section>
+  <section class="sheet" id="page-help" hidden>
+    <div class="side"><div class="brand">Sowapps <span>account</span></div></div>
+    <div class="body"><h1>Forgot your password?</h1>
+      <p>Contact your administrator to verify your identity and get a temporary password privately. Installation owners can use the recovery command on the server.</p>
+      <a href="#sign-in">Back to sign-in</a>
+    </div>
   </section>
 </main>
 <script>
 function show() {
-  const page = ['allow','home','people','setup'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'sign-in';
+  const page = ['allow','home','people','setup','change','help'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'sign-in';
   document.querySelectorAll('.sheet').forEach(section => { section.hidden = section.id !== 'page-' + page; });
 }
 window.addEventListener('hashchange', show);

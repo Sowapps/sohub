@@ -58,3 +58,7 @@ This is a review matrix. The [account module](../protocol/identity.md) covers th
 ## Short phone screens · 23 December 2026
 
 [Long conversation](index.html?p=31) applies the shared chat layout to a reduced Android viewport. Follow the newest message on opening, sending and receiving at the end of a conversation. Reading older messages must survive an automatic update. Keep the composer within reach while the keyboard is open. A notification can return to that same authorized conversation. A stale or unrelated view opens no conversation. Device acceptance still requires an Android phone.
+
+## First use and recovery
+
+The operator's review identified an unnecessary organization prompt, ambiguous action labels, a missing device suggestion and a phone-sized administration page on desktop. Start at [sign-in](account.html#sign-in). Show [workspace choice](account.html#setup) only for multiple memberships. Keep [assistant consent](account.html#allow) explicit. Include [help](account.html#help), [temporary password replacement](account.html#change) and [administrator reset](account.html#people). Continue in the app with [first device](index.html?p=32), [association](index.html?p=33) or [connected settings](index.html?p=34). The app cannot reliably discover a machine's hostname.
