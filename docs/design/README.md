@@ -54,3 +54,7 @@ This is a review matrix. The [account module](../protocol/identity.md) covers th
 | Acknowledge or reply | Current executor for handoff evidence, actual recipient for a reply | Stale attempt, forged sender or reply with a substituted destination |
 | Export or erase | Authorized subject and defined retention policy | Another participant's private data, remaining administrator invariant or unresolved recovery policy |
 | Start, join, control, stop, share or delegate | Separate operation-specific rights in a later release | A message grant never authorizes a terminal or a change of permissions |
+
+## Short phone screens · 23 December 2026
+
+[Long conversation](index.html?p=31) applies the shared chat layout to a reduced Android viewport. Follow the newest message on opening, sending and receiving at the end of a conversation. Reading older messages must survive an automatic update. Keep the composer within reach while the keyboard is open. A notification can return to that same authorized conversation. A stale or unrelated view opens no conversation. Device acceptance still requires an Android phone.

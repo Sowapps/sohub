@@ -48,3 +48,7 @@ When opening SoHub for the first time, choose the organization in the account ca
 Account data export uses a quiet button on the account card. Only the signed-in person may request their own archive. Do not offer destructive actions until the applicable retention and restoration rules have been validated.
 
 Host enrollment has two explicit paths. The selected-device card names the existing device. On a new installation an administrator can instead choose a new organization device in the same access view, name it and review the expiry. The device lock applies before creating a new record. The initiating view is the recipient of its session contacts.
+
+## Conversation viewport
+
+The [short-screen example](index.html?p=31) uses the same bubbles, reply quotes and composer for any peer. The message log scrolls independently between the contact and the composer. Anchor at the end on entry or an explicit send. Preserve an earlier reading position through background refresh and prepended pages. A multiline draft grows to a bounded height, then scrolls inside the field. Retain the 44 px send target and safe area. On short screens, remove the decorative header, keep back navigation and identity, and condense spacing. Allow page scrolling when zoom or an unusually long notice requires it. Do not cover the editor with fixed navigation.
