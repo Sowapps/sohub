@@ -22,12 +22,14 @@ Use the existing real-time signal contract. A private notification prompts an au
 
 **Plan I adjustment.** The operator prioritized message compatibility over live broadcast if the latter requires substantial integration. V1 keeps automatic refresh, on-demand recovery and contact sharing. Live broadcast is deferred as described below.
 
+### Mobile review · 23 December 2026
+
+The operator approved [eight additions](v1.md#mobile-review-additions) in plan J. This brings forward just the image path to an agent, message rendering, explicit outgoing messages and capable-client steering. Keep larger media, arbitrary files, sites and actions in the earlier outline. Phone installation, clipboard integration and the ability of a particular agent to consume images require separate evidence. Preserve the active link and consent boundary across upgrades.
+
 ## Retained work awaiting a release
 
 | Need and origin | Assignment criterion and next review |
 | --- | --- |
-| **Android screenshot to an agent** · operator, 23 December. Review [draft attachments](../design/README.md#draft-attachments) above the text field before sending a screenshot to the intended agent. | Review at the next chat plan. Attachments are currently scheduled for V3. Bringing this case forward requires approval. Verify access from the intended session, denial for another session and a clear outcome for clients without image support. |
-| **Message display** · operator, 23 December. Switch one message between formatted Markdown and its original plain text. Proposed gestures are a long press on touchscreens and a secondary click on desktop. | Review with the next chat plan before assigning scope. Update the design system and mockups first. Test an existing plan and a new copy on Android, including a table, exact source text, refresh and ordinary scrolling. |
 | **Optional live updates** · operator, 23 December. Deliver private change signals to subscribed open clients using Mercure with ordinary refresh on loss. | Review at V1 acceptance for the next release. First qualify the separate service, gateway streaming, private subscription expiry and revocation. |
 | **Local speech transcription for chat** · operator, 23 December. Support speaking to the app through a local transcription model. NVIDIA Parakeet TDT 0.6B V3 is a reference candidate. Newer versions are acceptable. | Review at V1 closure and when planning voice or media support. Assign after identifying where inference runs, supported devices, languages, accuracy, latency and audio privacy requirements. No model or runtime selected yet. |
 | **Mobile wrapper** · operator direction, 22 December 2026. Reuse the web UI, preserve browser and PWA access, and expose supported native capabilities through contact declarations. | After V1. Review at V1 closure and when preparing each later release. Use physical-device results and the first required OS integration to propose a concrete release. Review alongside the inherited Android milestone at the latest. Select platforms, technology and permissions separately. |

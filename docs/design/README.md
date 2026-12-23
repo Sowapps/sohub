@@ -89,3 +89,7 @@ For a prepared development host, use [the existing enrollment action with a loca
 ## Session continuity
 
 The [compact conversation](index.html?p=36) keeps a single accessible return arrow to Messages, the contact name and refresh on one line. The [details](index.html?p=37) show the complete contact identifier, sharing choices for compatible sessions and the age of the last session check. On small screens open a dialog and return focus to the name. Keep the composer, draft and reading position intact. While connecting show progress until the directory contains the new contact. Do not mistake pending registration for an empty search.
+
+## Mobile review
+
+Use the [slow connection](index.html?p=39), [delivery choice](index.html?p=40), [formatted link](composer.html) and account pages as references. Confirm removal of the final attachment while a draft is open. Check both the formatted anchor and a literal URL with surrounding punctuation. Exercise a long registration followed by success and a separate empty search. Keep an existing busy contact in the directory.

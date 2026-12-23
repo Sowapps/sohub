@@ -74,3 +74,7 @@ Use one primary navigation throughout Messages, Devices and Administration. Keep
 The [composer preview](composer.html) keeps a single scrolling strip of attachments above the writing row. Each image opens a preview. Files show a name and type. Give each item a separate removal control. Preserve the text and caret on removal. Omit the strip when empty. Use 44 px add and send buttons around a flexible textarea. Grow from one to five lines, constrained by the keyboard. Hide the phone tabs during editing.
 
 Open attachment choices and message actions as bottom sheets on touch screens and anchored menus on desktop. Keep the system selection menu in the editor. On bubbles, support long press, secondary click and keyboard access. Keep the source view local to the selected bubble. Gallery, camera and clipboard actions in this study use sample content only.
+
+## Connection and delivery choices
+
+Keep a single status line while an accepted connection is registering. A slow host has a distinct waiting label. Show an empty directory only after a genuine lookup. Keep HTTP and HTTPS links operable even in source view. Use a user icon and capitalized accessible name for account navigation. The additional actions menu offers immediate guidance only to contacts declaring support. Make deferred delivery the default. Keep the selected timing visible before submission and show why a pending message cannot be delivered. A local preview is never a receipt.
