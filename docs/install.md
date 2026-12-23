@@ -49,12 +49,13 @@ Run `python3 -IB tests/recovery.py` as a non-root user with local PostgreSQL 18 
 
 ## Forge development services
 
-The project provides `compose.forge.yaml` and `bash scripts/dev/forge.sh ACTION` for the persistent development installation. This is separate from disposable test containers. It requires the Forge PHP base image, PostgreSQL 18 and an existing proxy network. The development stack publishes no host port.
+The project provides `compose.forge.yaml` and `bash scripts/dev/forge.sh ACTION` for the persistent development installation. This is separate from disposable test containers. Use only the Forge account’s rootless Docker engine. The persistent Compose project is `sohub`. Port 8101 forwards to the web container on port 80. The database has no published port.
 
 | Action | Effect |
 | --- | --- |
 | `check` | Validate the definition with placeholders. No Docker engine access or credential generation. |
-| `start` | Build the local image, start PostgreSQL, stop application writers, prepare keys, migrate explicitly, start the application and worker. |
+| `prepare` | Build project-specific Web5 base and PHP 8.5 images from the Forge recipes and fetch PostgreSQL 18 if missing. |
+| `start` | Build the image from the committed Git revision, start PostgreSQL, stop application writers, prepare keys, migrate explicitly, start the application and worker. |
 | `install` | One-time account setup on standard input as described above. Keep the resulting invitation private. |
 | `status`, `health` | Inspect the project services and run the database and queue check. |
 | `restart`, `stop` | Restart the application and worker with the existing image, or stop all three services. Preserve data. |
@@ -63,4 +64,4 @@ Only run the engine operations under authorized development access. The project 
 
 Retain the private `local/forge/instance.env` (0600) together with the separate database and key volumes. Protect both before an update. For optional push set `SOHUB_PUSH_PEM=/var/lib/sohub/push.pem` and the approved mailto contact in the private settings. Never commit credentials or post setup links.
 
-The proposed Forge origins are `sohub.forge.sowapps.com`, `sohub-account.forge.sowapps.com` and `sohub-mcp.forge.sowapps.com`. Each needs HTTPS routing through the Forge proxy to `http://sohub:80` on its private Docker network with the original Host and a proxy-controlled HTTPS scheme. Keep interactive access protected. The host link needs its authenticated API and MCP requests to reach SoHub with their Bearer credentials intact, without an interactive sign-in redirect. Verify this separately from Android browser access.
+The Forge origins are `sohub.forge.sowapps.com`, `sohub-account.forge.sowapps.com` and `sohub-mcp.forge.sowapps.com`. The proxy preserves the Host and forwards the HTTPS scheme. The browser uses the Forge sign-in on each address. The [host link](link.md) on the Forge has a separate loopback route for API and MCP. Check the browser and the local route independently.

@@ -128,6 +128,23 @@ foreach (['', "a\r\nAuthorization: Bearer another"] as $credential) {
         $f->check(true, 'Malformed host credential rejected');
     }
 }
+foreach (['https://hub.test', 'https://sohub-account.forge.sowapps.com', 'http://127.0.0.1:8101'] as $origin) {
+    try {
+        new \Sowapps\SoHub\Link\HttpsDeliveryTransport($origin, 'fixture', true);
+        throw new LogicException('Unexpected development destination accepted');
+    } catch (InvalidArgumentException) {
+        $f->check(true, 'Loopback transport restricted to development API and MCP');
+    }
+}
+foreach (['sohub' => '/mcp', 'sohub-mcp' => '/api/v1/deliveries.poll.v1'] as $hostName => $wrongPath) {
+    $dev = new \Sowapps\SoHub\Link\HttpsEndpoint("https://$hostName.forge.sowapps.com", 'fixture', true);
+    try {
+        $dev->request($wrongPath, null, []);
+        throw new LogicException('Crossed development routes');
+    } catch (InvalidArgumentException) {
+        $f->check(true, 'Loopback API and MCP roles cannot be exchanged');
+    }
+}
 $https = new \Sowapps\SoHub\Link\HttpsDeliveryTransport('https://hub.test', 'fixture');
 try {
     $https->exchange(Operation::Devices, []);

@@ -18,7 +18,8 @@ try {
     $pane = TmuxPane::pin($socket, $target) ?? throw new RuntimeException();
     $editor = $pane->editor(AgentClient::from($client), $binary);
     $log = new NativeTranscript($editor, $file);
-    $host = new HttpsDeliveryTransport(getenv('SOHUB_ORIGIN'), trim((string) fgets(STDIN, 256)));
+    $forge = getenv('SOHUB_FORGE_LOOPBACK') === '1';
+    $host = new HttpsDeliveryTransport(getenv('SOHUB_ORIGIN'), trim((string) fgets(STDIN, 256)), $forge);
     fclose(STDIN);
     $stop = false;
     if (function_exists('pcntl_async_signals')) {
@@ -27,8 +28,8 @@ try {
             pcntl_signal($signal, static function () use (&$stop) { $stop = true; });
         }
     }
-    $session = TmuxSession::register($host, $pane, $name, $until, static function ($secret) use (&$reply) {
-        $reply = new SessionReply(getenv('SOHUB_MCP_ORIGIN'), $secret);
+    $session = TmuxSession::register($host, $pane, $name, $until, static function ($secret) use (&$reply, $forge) {
+        $reply = new SessionReply(getenv('SOHUB_MCP_ORIGIN'), $secret, $forge);
     }) ?? throw new RuntimeException();
     $prompt = new TmuxPrompt($session, $log);
     $driver = new LocalDelivery($ledger, $session->contact, $session->instance, $prompt);

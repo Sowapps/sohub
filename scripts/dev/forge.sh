@@ -4,27 +4,39 @@ set -euo pipefail
 umask 077
 cd -P -- "$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}")")/../.."
 if (( $# != 1 )); then
-    echo "Usage: $0 check|start|status|health|restart|install|stop" >&2
+    echo "Usage: $0 check|prepare|start|status|health|restart|install|stop" >&2
     exit 2
 fi
-case "$1" in check|start|status|health|restart|install|stop) ;; *) exit 2 ;; esac
+case "$1" in check|prepare|start|status|health|restart|install|stop) ;; *) exit 2 ;; esac
 
 unset DOCKER_CONTEXT DOCKER_TLS DOCKER_TLS_VERIFY DOCKER_CERT_PATH COMPOSE_PROFILES COMPOSE_ENV_FILES
 unset SOHUB_ADMIN_PASSWORD SOHUB_DB_PASSWORD SOHUB_PUSH_KEY SOHUB_PUSH_CONTACT SOHUB_PUSH_PEM
-export DOCKER_HOST=unix:///var/run/docker.sock COMPOSE_DISABLE_ENV_FILE=1
-compose=(docker compose --project-name sohub-forge --file compose.forge.yaml)
+export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock" COMPOSE_DISABLE_ENV_FILE=1
+compose=(docker compose --project-name sohub --file compose.forge.yaml)
 if [[ "$1" == check ]]; then
     export SOHUB_ADMIN_PASSWORD=placeholder SOHUB_DB_PASSWORD=placeholder SOHUB_PUSH_KEY=placeholder
     "${compose[@]}" --env-file /dev/null --profile maintenance config --quiet
     echo "Forge composition valid."
     exit 0
 fi
-docker version --format '{{.Server.Version}}' >/dev/null
-docker network inspect traefik-public --format '{{.Name}}' >/dev/null
+if [[ "$(docker info --format '{{.SecurityOptions}}')" != *rootless* ]]; then
+    echo 'Expected the Forge rootless engine.' >&2
+    exit 4
+fi
+export BUILDX_CONFIG="$PWD/local/forge/buildx"
+mkdir -p "$BUILDX_CONFIG"
+if [[ "$1" == prepare ]]; then
+    recipes=/opt/sowapps/docker/web5
+    docker build -t sowapps/sohub-web5-base:26.04 "$recipes/base"
+    docker build -t sowapps/sohub-web5-php:8.5 --build-arg PHP_VERSION=8.5 \
+        --build-arg BASE_IMAGE=sowapps/sohub-web5-base:26.04 "$recipes/php"
+    docker image inspect postgres:18 >/dev/null 2>&1 || docker pull postgres:18
+    exit 0
+fi
 private=local/forge
 settings="$private/instance.env"
 if [[ ! -e "$settings" && "$1" == start ]]; then
-    volumes=$(docker volume ls -q --filter label=com.docker.compose.project=sohub-forge)
+    volumes=$(docker volume ls -q --filter label=com.docker.compose.project=sohub)
     if [[ -n "$volumes" ]]; then
         echo 'Existing state detected. Restore the original instance.env first.' >&2
         exit 1
@@ -45,7 +57,11 @@ fi
 compose+=(--env-file "$settings")
 case "$1" in
     start)
-        "${compose[@]}" build sohub
+        # A development checkout can contain unfinished interface work.
+        revision=$(git rev-parse --verify HEAD)
+        git archive "$revision" | docker build -f docker/Dockerfile --target forge \
+            --build-arg PHP_IMAGE=sowapps/sohub-web5-php:8.5 \
+            --label "org.opencontainers.image.revision=$revision" --tag sowapps/forge-sohub:dev -
         "${compose[@]}" up -d --wait database
         "${compose[@]}" stop sohub worker
         "${compose[@]}" run --rm --no-deps -T setup

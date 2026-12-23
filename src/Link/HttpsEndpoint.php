@@ -14,7 +14,11 @@ final readonly class HttpsEndpoint
     public function __construct(
         private string $origin,
         #[\SensitiveParameter] private string $credential,
+        private bool $forge = false,
     ) {
+        if ($forge && !in_array($origin, ['https://sohub.forge.sowapps.com', 'https://sohub-mcp.forge.sowapps.com'], true)) {
+            throw new InvalidArgumentException('Unknown Forge origin.');
+        }
         if (!preg_match('~^https://(?:[a-zA-Z0-9.-]+|\[[0-9a-fA-F:]+\])(?::[0-9]{1,5})?$~D', $origin)
             || !filter_var($origin, FILTER_VALIDATE_URL) || parse_url($origin) === false
             || parse_url($origin, PHP_URL_PORT) === 0
@@ -30,7 +34,18 @@ final readonly class HttpsEndpoint
 
     public function request(string $path, ?string $body, array $headers): string
     {
+        // Explicit development-only transport behind the Forge sign-in.
+        // The destination and port never come from the peer or a message.
         $url = $this->origin.$path;
+        if ($this->forge) {
+            $api = $this->origin === 'https://sohub.forge.sowapps.com';
+            if ($api ? !str_starts_with($path, '/api/v1/') : $path !== '/mcp') {
+                throw new InvalidArgumentException('Unexpected Forge route.');
+            }
+            $url = 'http://127.0.0.1:8101'.$path;
+            $headers[] = 'Host: '.parse_url($this->origin, PHP_URL_HOST);
+            $headers[] = 'X-Forwarded-Proto: https';
+        }
         $options = [
             'method' => $body !== null ? 'POST' : 'GET',
             'header' => [...$headers, 'Authorization: Bearer '.$this->credential, 'Connection: close'],

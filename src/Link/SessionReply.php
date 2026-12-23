@@ -15,9 +15,9 @@ final readonly class SessionReply
     private const VERSION = '2026-07-28';
     private HttpsEndpoint $endpoint;
 
-    public function __construct(string $origin, #[\SensitiveParameter] string $credential)
+    public function __construct(string $origin, #[\SensitiveParameter] string $credential, bool $forge = false)
     {
-        $this->endpoint = new HttpsEndpoint($origin, $credential);
+        $this->endpoint = new HttpsEndpoint($origin, $credential, $forge);
     }
 
     public function __invoke(array $intent): void

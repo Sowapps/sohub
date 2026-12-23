@@ -1,5 +1,5 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
-name: sohub-forge
+name: sohub
 x-runtime: &runtime
   image: sowapps/forge-sohub:dev
   environment:
@@ -53,7 +53,10 @@ services:
       context: .
       dockerfile: docker/Dockerfile
       target: forge
-    networks: [private, traefik-public]
+      args:
+        PHP_IMAGE: sowapps/sohub-web5-php:8.5
+    networks: [private, outbound]
+    ports: ["8101:80"]
     healthcheck:
       test: ["CMD", "php", "scripts/health.php"]
       interval: 30s
@@ -68,8 +71,6 @@ networks:
   private:
     internal: true
   outbound: {}
-  traefik-public:
-    external: true
 volumes:
   data: {}
   keys: {}

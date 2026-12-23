@@ -34,7 +34,7 @@ Code files carry the header `@author Florent HAZARD <f.hazard@sowapps.com>`. Kee
 
 ## Docker tests
 
-Run `bash scripts/dev/check-docker.sh` for a read-only preflight of the standard local Docker socket. It takes no arguments. It checks Compose, validates the test composition, reads the engine version and inspects the PHP and PostgreSQL base images without fetching them. The PHP image follows `SOHUB_PHP_IMAGE` if set. Exit 2 indicates incorrect usage, 3 a tooling or configuration failure, 4 an unavailable engine, and 5 an image check failure. This does not test the ability to build or run containers.
+Run `bash scripts/dev/check-docker.sh` for a read-only preflight of the Forge account’s rootless Docker socket. It takes no arguments. It checks Compose, validates the test composition, reads the engine version and inspects the PHP and PostgreSQL base images without fetching them. The PHP image follows `SOHUB_PHP_IMAGE` if set. On the Forge, run `bash scripts/dev/forge.sh prepare` first and use `SOHUB_PHP_IMAGE=sowapps/sohub-web5-php:8.5` for the disposable test stack. See the [development commands](docs/install.md#forge-development-services). Exit 2 indicates incorrect usage, 3 a tooling or configuration failure, 4 an unavailable engine, and 5 an image check failure. This does not test the ability to build or run containers.
 
 Run `scripts/dev/test-docker.sh --check` to validate the test composition without a Docker daemon. Run `scripts/dev/test-docker.sh` on a Docker host with the web5 PHP 8.5 base image and local PHP CLI. Set `SOHUB_PHP_IMAGE` to use an equivalent web5 image from another registry.
 

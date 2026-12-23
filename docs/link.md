@@ -31,3 +31,15 @@ Run `python3 -IB tests/bridge.py codex claude` as a non-root user from a develop
 The test uses temporary PostgreSQL and HTTPS instances, pinned certificates, isolated client homes, a local synthetic model and separate desktop and mobile browser contexts. It checks pairing, an offline draft, explicit submission, automatic history refresh, three distinct model receipts and linked replies including a long multiline message, a connection loss and repeated text, app manifest and icons, Chromium installability and synchronized logout. Mobile emulation cannot certify home screen launch or external push delivery on a physical phone.
 
 The browser exercise uses the Playwright Pixel 7 profile. It simulates a shorter viewport for the keyboard and opens the same scoped address as a notification click. The access browser exercise also checks scroll position with deterministic older and newer pages. A real Android check must still open the installed PWA, type a long draft with the system keyboard, receive an external notification while closed and confirm the reply in the intended conversation.
+
+## Development host
+
+Only on the Forge, after verifying the local SoHub services with `bash scripts/dev/forge.sh status` and `health`, supply the following environment to the link. Keep the host credential on standard input.
+
+```sh
+export SOHUB_ORIGIN=https://sohub.forge.sowapps.com
+export SOHUB_MCP_ORIGIN=https://sohub-mcp.forge.sowapps.com
+export SOHUB_FORGE_LOOPBACK=1
+```
+
+This opt-in uses HTTP on 127.0.0.1 port 8101 with the matching Host and forwarded scheme. The internal hop is unencrypted. Only the Forge API and MCP origins and corresponding routes are accepted. Never use this mode outside the trusted development host. All other installations use verified HTTPS. The browser always goes through Forge sign-in.
