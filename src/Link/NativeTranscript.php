@@ -86,7 +86,65 @@ final class NativeTranscript
         return false;
     }
 
-    public function begin(SubmissionRequest $request, string $literal): ClientTurn
+    // A turn that began in or after the acceptance second is ambiguous.
+    // Require a root Codex user turn with no later completion or interruption.
+    public function running(int $accepted): ?string
+    {
+        if ($this->editor->client !== AgentClient::Codex) {
+            return null;
+        }
+        $this->verify();
+        $start = max(0, fstat($this->stream)['size'] - self::LINE_LIMIT);
+        if (fseek($this->stream, $start) !== 0) {
+            return null;
+        }
+        $tail = stream_get_contents($this->stream, self::LINE_LIMIT);
+        if (!$tail || !str_ends_with($tail, "\n")) {
+            return null;
+        }
+        $lines = explode("\n", $tail);
+        $user = null;
+        for ($i = count($lines) - 2; $i >= ($start ? 1 : 0); --$i) {
+            $entry = json_decode($lines[$i], true, 64);
+            if (!is_array($entry)) {
+                return null;
+            }
+            if (($entry['type'] ?? null) !== 'event_msg') {
+                continue;
+            }
+            $event = $entry['payload'] ?? [];
+            $type = $event['type'] ?? '';
+            if (($event['thread_id'] ?? $this->thread) !== $this->thread
+                || in_array($type, ['task_complete','task_aborted','turn_aborted'], true)) {
+                return null;
+            }
+            if ($type === 'item_completed' && ($event['item']['type'] ?? null) === 'UserMessage') {
+                $user ??= $event['turn_id'] ?? '';
+            }
+            if ($type === 'task_started') {
+                $id = $event['turn_id'] ?? '';
+                return $user === $id && Uuid::isValid($id) && ($event['root_turn_id'] ?? null) === $id
+                    && ($event['turn_attribution']['turn_trigger'] ?? null) === 'user'
+                    && is_int($event['started_at'] ?? null) && $event['started_at'] < $accepted ? $id : null;
+            }
+        }
+        return null;
+    }
+
+    public function position(): int
+    {
+        return $this->position;
+    }
+
+    public function resume(int $position): void
+    {
+        if ($position < 0 || $position > $this->position) {
+            throw new RuntimeException('Invalid transcript position.');
+        }
+        $this->position = $position;
+    }
+
+    public function begin(SubmissionRequest $request, string $literal, ?string $running = null): ClientTurn
     {
         $this->verify();
         $size = fstat($this->stream)['size'];
@@ -94,7 +152,7 @@ final class NativeTranscript
             throw new RuntimeException('Incomplete transcript boundary.');
         }
         $this->position = $size;
-        return new ClientTurn($request->message, $this->editor->client, $this->thread, $literal);
+        return new ClientTurn($request->message, $this->editor->client, $this->thread, $literal, $running);
     }
 
     public function read(ClientTurn $turn): void

@@ -36,8 +36,9 @@ final readonly class MachineLink
             }
         }
         foreach ($page['items'] as $entry) {
+            $guideAt = isset($entry['guide_at']) ? strtotime($entry['guide_at']) : null;
             $binding = $this->bindings[$entry['contact_point_id']] ?? null;
-            if (!$binding || !$binding->supports($entry['contact_point_id'], $entry['instance'], $entry['id'])) {
+            if (!$binding || !$binding->supports($entry['contact_point_id'], $entry['instance'], $entry['id'], $guideAt)) {
                 // In particular, tmux observation alone cannot request the body.
                 continue;
             }
@@ -51,7 +52,7 @@ final readonly class MachineLink
                 'input' => ['delivery_id' => $entry['id'], 'instance' => $entry['instance']],
             ];
             $payload = $this->call(Operation::Dispatch, $request);
-            $submission = SubmissionRequest::fromDispatch($payload, $request['request_id']);
+            $submission = SubmissionRequest::fromDispatch($payload, $request['request_id'], $guideAt);
             if (!$submission || $submission->delivery !== $entry['id'] || $submission->instance !== $entry['instance']
                 || $submission->contact !== $entry['contact_point_id'] || $submission->deadline > $deadline
                 || $submission->revision !== 1 + $entry['revision']) {

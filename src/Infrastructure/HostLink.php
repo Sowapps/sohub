@@ -53,6 +53,8 @@ final readonly class HostLink implements Link
         $params = ['org' => $host->organization, 'context' => $host->id, 'size' => $cursor->limit + 1];
         $sql = <<<'SQL'
             SELECT d.id, d.revision, h.instance_id AS instance, p.id AS contact_point_id,
+                CASE WHEN m.content->>'timing' = 'steer'
+                    THEN to_char(m.created_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END AS guide_at,
                 to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS expires_at
             SQL;
         $sql .= ' '.self::ASSIGNMENT.' '.<<<'SQL'
@@ -91,6 +93,11 @@ final readonly class HostLink implements Link
         }
         $items = $this->db->run($sql.' ORDER BY d.id LIMIT :size', $params)->fetchAll(PDO::FETCH_ASSOC);
         $next = $cursor->finish($items);
+        foreach ($items as $index => $item) {
+            if ($item['guide_at'] === null) {
+                unset($items[$index]['guide_at']);
+            }
+        }
         return ['items' => $items] + $next;
     }
 

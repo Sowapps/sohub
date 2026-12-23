@@ -20,3 +20,7 @@ Inspect the installed protocol with `codex app-server generate-json-schema --exp
 ## Terminal delivery
 
 On 23 December 2026 the isolated 0.179.0 exercise passed with a direct foreground executable and an already opened rollout file. It also passed after `codex resume --no-daemon --sandbox read-only --no-alt-screen <id>` on a disposable thread. Direct resume also works with the default alternate screen. A disposable default daemon failed inside the sandbox and started successfully outside it. In this mode the interactive process did not hold the rollout file. A file in the correct home directory cannot establish which of several terminals owns it. Use direct mode for a new dedicated connection or an explicitly authorized resume. The link deliberately requires a verifiable process and transcript. Do not silently switch a working client, relaunch it or write to an unrelated shell. Recheck the [terminal and browser exercises](../../docs/link.md) after an upgrade.
+
+## Terminal guidance
+
+On the isolated 0.179.0 client, Enter during work can display a pending message before the native log records it. Tab offers ordinary queueing. Never send Escape to force an interruption or clear a draft. The phone guidance fixture compares both native turn identifiers and checks the quoted reply. A rendered queue entry alone cannot authorize exporting the final answer. Check both direct tmux and Bash child layouts after a client upgrade.

@@ -7,7 +7,7 @@ module.exports = async function images(context,base) {
     page.setDefaultTimeout(4000);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const point = {name:'Photos',id:crypto.randomUUID(),capabilities:['text.receive.v1','image.receive.v1']};
+    const point = {name:'Photos',id:crypto.randomUUID(),capabilities:['text.receive.v1','image.receive.v1','turn.steer.v1']};
     const legacy = {name:'Legacy',id:crypto.randomUUID(),capabilities:['text.receive.v1']};
     const history = [];
     const originals = new Map();
@@ -46,6 +46,14 @@ module.exports = async function images(context,base) {
             await page.getByRole('button',{name:label}).tap();
             await (await file).setFiles(Array.from({length:count},()=>({name:'one.png',mimeType:'image/png',buffer:png})));
         };
+        await page.locator('#attach').tap();
+        await page.getByText('Guider le travail en cours',{exact:true}).tap();
+        assert(await page.locator('#timing').isVisible());
+        await page.locator('#timing').tap();
+        await page.getByText('Attendre la disponibilité',{exact:true}).tap();
+        assert(await page.locator('#timing').isHidden());
+        await page.locator('#attach').tap();
+        await page.getByText('Guider le travail en cours',{exact:true}).tap();
         await choose('Choisir dans la galerie',2);
         await page.locator('#imageRail img').nth(1).waitFor();
         assert.equal(await page.locator('#camera').getAttribute('capture'),'environment');
@@ -74,6 +82,8 @@ module.exports = async function images(context,base) {
         await page.locator('.primary').tap();
         await page.locator('article img').last().waitFor();
         assert.equal(history.length,1);
+        assert.equal(history[0].content.timing,'steer');
+        assert(await page.locator('#timing').isHidden());
         assert.equal(history[0].content.text,'Review this');
         assert.equal(history[0].content.images.length,3);
         for (const id of history[0].content.images) assert.deepEqual(originals.get(id),png);

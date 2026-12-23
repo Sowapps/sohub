@@ -90,3 +90,11 @@ The sender posts up to four PNG, JPEG or WebP images, up to 8 MiB and 20 megapix
 The original sender may request a short ticket on that path. The assigned host uses `/api/v1/images/{uuid}` with the current `X-SoHub-Attempt`. The client repeats the authenticated GET with the ticket within two minutes. Access and the current attempt are checked again. Only the internal nginx location serves bytes. A signed URL alone grants no access. The adapter verifies the hash and passes random private paths to the terminal along with the text. Temporary copies are removed after the confirmed reply or normal link termination. A machine crash can leave private copies in its temporary directory. General file transfer remains outside this feature.
 
 For a disposable round trip with nginx and the simulated model, set `SOHUB_TEST_NGINX` to an nginx executable and `SOHUB_TEST_SHARING=1` when running `tests/bridge.py codex` or `tests/bridge.py claude`.
+
+## Guidance during work
+
+With `SOHUB_SESSION_STEERING=1` the tested Codex terminal advertises `turn.steer.v1`. The app defaults to waiting for idle. The registering user can select guidance in the additional actions menu for one message. This adds `content.timing = "steer"` to the immutable intent. A compatible poll exposes the acceptance time as `guide_at` without exposing text. Keep host and hub clocks synchronized.
+
+The adapter requires a user turn already running before acceptance, a matching thread, an empty editor and the native running indicator. It checks the same turn again before paste and Enter. Unavailable evidence, another task or a draft leaves the send pending for an eligible moment or idle delivery. A change after a possible effect is uncertain and cannot cause automatic resubmission. The existing message expiry still applies. A terminal is subject to concurrent local input.
+
+Codex may wait for a tool boundary. An exact native queue entry proves transmission to the client. Only the exact transcript input and the final event on that turn allow a reply. Guidance extends the turn. Its one final reply references the latest confirmed input, including when a previous phone prompt started the work. Claude continues to use idle delivery. Recheck client versions and terminal layouts before enabling other configurations.

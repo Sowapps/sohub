@@ -45,6 +45,10 @@ final readonly class SessionAccess
             [$org, $host->id, $contact, $data->instance]);
         $this->db->run('INSERT INTO allowed_contact VALUES (?, ?, ?), (?, ?, ?)',
             [$org, $scope['id'], $contact, $org, $result['id'], $scope['source_id']]);
+        if ($data->steering ?? false) {
+            $this->db->run("UPDATE contact_point SET capabilities = capabilities || '[\"turn.steer.v1\"]'::jsonb
+                WHERE id = ?", [$contact]);
+        }
         if (($data->images ?? false) && getenv('SOHUB_IMAGE_DIR')) {
             $this->db->run("UPDATE contact_point SET capabilities = capabilities || '[\"image.receive.v1\"]'::jsonb
                 WHERE id = ?", [$contact]);

@@ -213,5 +213,11 @@
     "imageFailed": "Could not upload the image. Your draft is still here.",
     "imageUnavailable": "Image unavailable.",
     "clipboardUnavailable": "No accessible image. Try pasting in the text field.",
-    "noImages": "This session does not accept images."
+    "noImages": "This session does not accept images.",
+    "moreActions": "More actions",
+    "guide": "Guide current work",
+    "idleDelivery": "Wait until available",
+    "guideHint": "Applies to the next message. If the task changes or the editor is occupied, it will wait.",
+    "guidePending": "Guidance waiting for a compatible turn or an empty editor",
+    "guideSent": "Submitted to the client · Awaiting reply"
 }

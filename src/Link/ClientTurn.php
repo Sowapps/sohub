@@ -22,7 +22,15 @@ final class ClientTurn
         private readonly AgentClient $client,
         private readonly string $thread,
         private readonly string $literal,
-    ) {}
+        ?string $running = null,
+    ) {
+        $this->turn = $running;
+    }
+
+    public function acceptsGuidance(string $turn): bool
+    {
+        return $this->turn === $turn && $this->received && $this->answer === null;
+    }
 
     public function received(): bool
     {

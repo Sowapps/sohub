@@ -64,7 +64,7 @@ final class ManagementContract
         };
         $request = ['request_id' => self::ID, 'expires_at' => self::TIME, 'input' => self::object($fields)];
         if ($op === Operation::Register) {
-            $request['input'] = self::object($fields, ['images' => ['const' => true], 'sharing' => ['const' => true], 'outbound' => ['const' => true]]);
+            $request['input'] = self::object($fields, ['steering' => ['const' => true], 'images' => ['const' => true], 'sharing' => ['const' => true], 'outbound' => ['const' => true]]);
         }
         if ($op === Operation::Enroll) {
             $request['input'] = self::object($fields, ['device_id' => self::ID, 'create_device' => ['const' => true]])

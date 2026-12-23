@@ -37,7 +37,8 @@ final class DeliveryContract
         $delivery = ['id' => self::UUID, 'revision' => self::REVISION];
         $routing = ['instance' => self::UUID, 'contact_point_id' => self::UUID];
         if ($op === Operation::Poll) {
-            $item = self::object($delivery + $routing + ['expires_at' => self::TIME]);
+            $summary = $delivery + $routing + ['expires_at' => self::TIME];
+            $item = self::object($summary + ['guide_at' => self::TIME], array_keys($summary));
             return self::object(['result' => self::object([
                 'items' => ['type' => 'array', 'items' => $item, 'maxItems' => 100],
                 'next_cursor' => self::UUID,

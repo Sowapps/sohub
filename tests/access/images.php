@@ -14,8 +14,19 @@ putenv('SOHUB_IMAGE_DIR='.$dir);
 putenv('SOHUB_AUDIT_KEY_FILE='.$dir.'/key');
 try {
     $run = $f->id('image.run');
-    $imageSession = $call(Operation::Register, ['images' => true, 'instance' => $run] + $registration, bearer:$key);
+    $imageSession = $call(Operation::Register, ['images' => true, 'steering' => true, 'instance' => $run] + $registration, bearer:$key);
     $target = $imageSession['contact_point_id'];
+    $guide = ['target' => ['kind' => 'contact_point', 'id' => $active['contact_point_id']],
+        'content' => ['timing' => 'steer'] + $text('Follow up')];
+    $call(Operation::Send, $guide, 409);
+    $guide['target']['id'] = $target;
+    $guidance = $call(Operation::Send, $guide, 202, request:$f->id('guide.send'));
+    unset($guide['content']['timing']);
+    $call(Operation::Send, $guide, 409, request:$f->id('guide.send'));
+    $poll = $call(Operation::Poll, [], bearer:$key)['items'];
+    $f->check($poll[0]['id'] === $guidance['deliveries'][0]['id'] && isset($poll[0]['guide_at']),
+        'The assigned host can identify a guidance request without its body');
+    $simulate($guidance, $run, $key);
     $image = $f->id('photo');
     $store = new Database($db);
     $images = new Images($store, $f, 'web');

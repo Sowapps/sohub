@@ -7,6 +7,7 @@ const attachments = (() => {
     const dialog = document.querySelector('#mediaDialog');
     let shown = '';
     const allowed = chat => chat.point.capabilities.includes('image.receive.v1');
+    const steerable = chat => chat.point.capabilities.includes('turn.steer.v1');
     const editable = chat => chat && chat === active && !blocked && !chat.unknown && !chat.sending && !chat.checking;
     const digest = async file => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer())),
         byte => byte.toString(16).padStart(2, '0')).join('');
@@ -89,15 +90,25 @@ const attachments = (() => {
             input.onchange = () => add(chat,[...input.files]);
             input.click();
         }
-        const items = [
+        const items = [];
+        if (allowed(chat) && !(chat.files?.length >= 4)) items.push(
             button(t.gallery,()=>pick('#gallery'),'M3 4h18v16H3zM3 17l5-5 4 4 4-6 5 7M8 8h1'),
             button(t.camera,()=>pick('#camera'),'M3 6h5l2-3h4l2 3h5v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0'),
-        ];
-        if (navigator.clipboard?.read) items.push(button(t.pasteImage,()=>{
+        );
+        if (items.length && navigator.clipboard?.read) items.push(button(t.pasteImage,()=>{
             dialog.close();
             paste(chat);
         },'M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4'));
-        open(...items,element('p',t.imageLimit));
+        if (items.length) items.push(element('p',t.imageLimit));
+        if (steerable(chat)) {
+            items.push(button(chat.guide ? t.idleDelivery : t.guide,()=>{
+                dialog.close();
+                if (!editable(chat)) return;
+                chat.guide = !chat.guide;
+                controls();
+            },'M4 20L20 4M6 4h14v14'),element('p',t.guideHint));
+        }
+        open(...items);
     }
 
     document.querySelector('#draft')?.addEventListener('paste',event=>{
@@ -110,8 +121,13 @@ const attachments = (() => {
 
     function sync(chat,busy) {
         const plus = $('#attach');
-        plus.hidden = !allowed(chat);
-        plus.disabled = busy || chat.files?.length >= 4;
+        plus.hidden = !allowed(chat) && !steerable(chat);
+        plus.disabled = busy || (!steerable(chat) && chat.files?.length >= 4);
+        const timing = $('#timing');
+        timing.hidden = !chat.guide;
+        timing.disabled = busy;
+        timing.textContent = t.guide+' ⌄';
+        timing.onclick = () => choose(chat);
         plus.onclick = () => choose(chat);
         const rail = $('#imageRail');
         const files = chat.files || [];
@@ -197,6 +213,9 @@ const attachments = (() => {
     }
 
     function show(bubble,item,chat) {
+        if (item.timing === 'steer' && ['recorded','transmitted'].includes(item.state)) {
+            bubble.querySelector('small').textContent = item.state === 'recorded' ? t.guidePending : t.guideSent;
+        }
         if (!item.images?.length) return;
         const row = element('div','','imageRail');
         item.images.forEach((id,index)=>{
@@ -215,6 +234,7 @@ const attachments = (() => {
 
     function sent(chat) {
         for (const item of chat.files || []) retain(item.id,item);
+        chat.guide = false;
         chat.files = [];
     }
     function clear() {

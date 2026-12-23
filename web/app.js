@@ -180,7 +180,7 @@ async function syncHistory(older = false, background = false) {
         const result = await request('messages.list.v1?' + query);
         if (generation !== (chat.change || 0)) return;
         const rows = result.items.filter(item => item.contact_point_id === chat.point.id).reverse().map(item => ({
-            images: item.content?.images,
+            timing: item.content?.timing, images: item.content?.images,
             observed: item.observed_as,
             id: item.id, replyTo: item.in_reply_to, text: item.content?.text, state: item.deliveries[0].state, direction: item.direction,
         }));
@@ -329,12 +329,14 @@ function directory(name) {
 function confirmReceipt(chat, intent, result) {
     if (!result.id || !result.deliveries?.[0]) throw new Error('unavailable');
     if (result.content && (result.content.text !== intent.input.content.text
+        || result.content.timing !== intent.input.content.timing
         || JSON.stringify(result.content.images) !== JSON.stringify(intent.input.content.images))) throw new Error('request_conflict');
     chat.change = (chat.change || 0) + 1;
     const state = result.deliveries[0].state;
     const item = chat.history.find(entry => entry.id === result.id);
     if (item) item.state = state;
-    else chat.history.push({ id: result.id, text: intent.input.content.text, images: intent.input.content.images, state });
+    else chat.history.push({ id: result.id, text: intent.input.content.text, images: intent.input.content.images,
+        timing: intent.input.content.timing, state });
     attachments.sent(chat);
     if (chat.unknown || chat.sending) chat.text = '';
     chat.last = intent;
@@ -358,6 +360,7 @@ async function submit(event) {
             content: { type: 'text', version: 1, text: chat.text.trim() ? chat.text : t.image },
         },
     };
+    if (chat.guide) intent.input.content.timing = 'steer';
     chat.sending = true;
     chat.notice = t.pending;
     controls();

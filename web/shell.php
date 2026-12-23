@@ -167,15 +167,16 @@ $connection = static function () use ($offer, $escape, $label) {
             <button id="older" type="button" hidden><?= $label('older') ?></button>
             <p id="syncStatus" role="status"></p>
             <dialog id="messageOptions" aria-label="<?= $label('message') ?>"></dialog>
-            <dialog id="mediaDialog" class="mediaActions" aria-label="<?= $label('image') ?>"></dialog>
+            <dialog id="mediaDialog" class="mediaActions" aria-label="<?= $label('moreActions') ?>"></dialog>
             <div id="history" tabindex="0" role="log" aria-label="<?= $label('messages') ?>"></div>
             <?php if ($can(Operation::Send)): ?>
             <form>
+                <button id="timing" type="button" aria-haspopup="dialog" hidden></button>
                 <div id="imageRail" class="imageRail" hidden></div>
                 <input hidden type="file" id="gallery" accept="image/png,image/jpeg,image/webp" multiple>
                 <input hidden type="file" id="camera" accept="image/png,image/jpeg,image/webp" capture="environment">
                 <div class="compose">
-                    <button id="attach" type="button" aria-haspopup="dialog" aria-label="<?= $label('addImage') ?>" hidden>
+                    <button id="attach" type="button" aria-haspopup="dialog" aria-label="<?= $label('moreActions') ?>" hidden>
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                     </button>
                     <textarea id="draft" rows="1" maxlength="16384" aria-label="<?= $label('message') ?>"

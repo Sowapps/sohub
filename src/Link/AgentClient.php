@@ -25,7 +25,7 @@ enum AgentClient: string
     }
 
     // Read only the live editor between its rules. Ignore historic prompts.
-    public function matches(string $screen, int $x, int $y, ?string $expected): bool
+    public function matches(string $screen, int $x, int $y, ?string $expected, bool $guiding = false): bool
     {
         $raw = explode("\n", $screen);
         $rows = preg_replace('/\x1b\[[0-9;:]*m/', '', $raw);
@@ -54,6 +54,14 @@ enum AgentClient: string
         }
         $tail = implode("\n", array_slice($rows, max(0, $top - 5), min(5, $top)))
             ."\n".implode("\n", array_slice($rows, $y + 1));
+        if ($guiding) {
+            if ($this !== self::Codex || !str_contains($tail, 'esc to interrupt')
+                || str_contains($tail, 'Messages to be submitted')
+                || ($expected !== null && !str_contains($tail, 'tab to queue message'))) {
+                return false;
+            }
+            $tail = str_replace('esc to interrupt', '', $tail);
+        }
         $prefix = $this === self::Codex ? '› ' : "❯\u{00a0}";
         if ($top === 0 || !str_starts_with($rows[$top], $prefix)
             || preg_match('/esc (?:to |· )?(?:interrupt|cancel|stop)|approve|allow once|permission required|confirm with|queued messages/i', $tail)) {

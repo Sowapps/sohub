@@ -32,6 +32,8 @@ def run(root, client):
     if os.getenv('SOHUB_TEST_SHARING') == '1':
         env['SOHUB_SESSION_SHARING'] = '1'
         env['SOHUB_SESSION_OUTBOUND'] = '1'
+        if client == 'codex':
+            env['SOHUB_SESSION_STEERING'] = '1'
     if os.getenv('SOHUB_TEST_OFFER') == '1' and client == 'codex':
         (root/'local').mkdir(mode=0o700)
         env.update(SOHUB_ENROLLMENT_DIR=str(root/'local'), SOHUB_CODEX_BASH_CHILD='1')

@@ -34,18 +34,18 @@ $host = new class implements DeliveryTransport {
 };
 $session = TmuxSession::register($host, $pane, 'Temporary agent', gmdate('Y-m-d\TH:i:s\Z', time() + 120),
     static function () {});
-$prompt = new TmuxPrompt($session, new Sowapps\SoHub\Link\NativeTranscript($editor, $argv[6]));
+$prompt = new TmuxPrompt($session, new Sowapps\SoHub\Link\NativeTranscript($editor, $argv[6]), steering: $name === 'codex');
 mkdir($directory.'/ledger', 0700);
 $driver = new LocalDelivery($directory.'/ledger', $session->contact, $session->instance, $prompt);
-$make = static function (string $text) use ($session): SubmissionRequest {
+$make = static function (string $text, ?int $guideAt = null) use ($session): SubmissionRequest {
     $id = (string) Uuid::v4();
     return SubmissionRequest::fromDispatch(['request_id' => $id, 'result' => [
         'id' => (string) Uuid::v7(), 'revision' => 2, 'attempt_id' => (string) Uuid::v7(),
         'contact_point_id' => $session->contact, 'instance' => $session->instance,
         'message_id' => (string) Uuid::v7(), 'channel' => 'web', 'operation' => 'messages.send', 'version' => 1,
         'submit_before' => gmdate('Y-m-d\TH:i:s\Z', time() + 25),
-        'content' => ['type' => 'text', 'version' => 1, 'text' => $text],
-    ]], $id);
+        'content' => ['type' => 'text', 'version' => 1, 'text' => $text] + ($guideAt ? ['timing' => 'steer'] : []),
+    ]], $id, $guideAt);
 };
 $pending = null;
 while ($line = fgets(STDIN)) {
@@ -77,11 +77,15 @@ while ($line = fgets(STDIN)) {
         'oversize' => $driver->submit($make(str_repeat('a', 1024)))->value,
         'long' => $driver->submit($last = $make($argv[7]))->value,
         'race' => $driver->submit($last = $make('Racing draft '.str_repeat('more words ', 56).'end'))->value,
+        'stale' => $driver->submit($make('Earlier work', time()-60))->value,
+        'guide' => $driver->submit($last = $make('Please review', time()))->value,
         'send' => $driver->submit($last = $make($sample))->value,
         'replay' => $driver->submit($last)->value,
     };
     if ($result === 'transmitted' && trim($line) !== 'replay') {
-        $expected = trim($line) === 'long' ? "Second answer\nWith another line." : 'Echo local 42';
+        $expected = match (trim($line)) {
+            'long' => "Second answer\nWith another line.", 'guide' => 'Guided result', default => 'Echo local 42',
+        };
         $original = $last->message;
     }
     echo $result, "\n";

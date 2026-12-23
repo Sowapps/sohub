@@ -17,14 +17,14 @@ final class TmuxPrompt implements GuardedPrompt
     private array $files = [];
 
     public function __construct(private readonly TmuxSession $session, private readonly NativeTranscript $log,
-        private readonly ?HttpsDeliveryTransport $images = null) {}
+        private readonly ?HttpsDeliveryTransport $images = null,
+        private readonly bool $steering = false) {}
 
-    private function clearImages(): void
+    private function clearImages(int $from = 0): void
     {
-        foreach ($this->files as $file) {
+        foreach (array_splice($this->files, $from) as $file) {
             @unlink($file);
         }
-        $this->files = [];
     }
 
     public function __destruct()
@@ -34,10 +34,10 @@ final class TmuxPrompt implements GuardedPrompt
 
     private function download(SubmissionRequest $request): ?SubmissionRequest
     {
-        if (!$this->images || !$this->ready($request->delivery)) {
+        if (!$this->images || !$this->ready($request->delivery, $request->guideAt)) {
             return null;
         }
-        $this->clearImages();
+        $start = count($this->files);
         $mask = umask(0077);
         try {
             foreach ($request->images as $image) {
@@ -56,7 +56,7 @@ final class TmuxPrompt implements GuardedPrompt
                     fclose($handle);
                 }
             }
-            return $request->withPaths($this->files);
+            return $request->withPaths(array_slice($this->files, $start));
         } catch (\Throwable) {
             return null;
         } finally {
@@ -64,22 +64,48 @@ final class TmuxPrompt implements GuardedPrompt
         }
     }
 
-    public function ready(?string $delivery = null): bool
+    private function guiding(?int $accepted): ?string
+    {
+        if (!$this->steering || !$accepted || $this->uncertain || $this->intent) {
+            return null;
+        }
+        $running = $this->log->running($accepted);
+        return $running && (!$this->turn || $this->turn->acceptsGuidance($running)) ? $running : null;
+    }
+
+    public function ready(?string $delivery = null, ?int $guideAt = null): bool
     {
         if ($delivery !== null && isset($this->unsupported[$delivery])) {
             return false;
         }
         $this->log->verify();
-        return !$this->turn && !$this->uncertain && $this->session->pane === $this->log->editor->target
-            && $this->session->active() && $this->log->idle() && $this->log->editor->matches();
+        if ($this->uncertain || $this->session->pane !== $this->log->editor->target || !$this->session->active()) {
+            return false;
+        }
+        return $this->guiding($guideAt) !== null ? $this->log->editor->matches(null, true)
+            : !$this->turn && $this->log->idle() && $this->log->editor->matches();
     }
 
     public function submitIfIdle(SubmissionRequest $request): Submission
     {
+        if ($request->guideAt && !$this->steering) {
+            return Submission::Deferred;
+        }
+        $from = count($this->files);
+        try {
+            return $result = $this->submitGuarded($request);
+        } finally {
+            if (($result ?? null) === Submission::Deferred) {
+                $this->clearImages($from);
+            }
+        }
+    }
+
+    private function submitGuarded(SubmissionRequest $request): Submission
+    {
         if ($request->images) {
             $request = $this->download($request);
             if (!$request) {
-                $this->clearImages();
                 return Submission::Deferred;
             }
         }
@@ -92,13 +118,20 @@ final class TmuxPrompt implements GuardedPrompt
             $this->unsupported[$request->delivery] = true;
             return Submission::Deferred;
         }
-        if (!$this->ready($request->delivery)) {
+        if (!$this->ready($request->delivery, $request->guideAt)) {
+            return Submission::Deferred;
+        }
+        $running = $this->guiding($request->guideAt);
+        if ($this->turn && !$running) {
             return Submission::Deferred;
         }
         $this->uncertain = true;
-        $turn = $this->log->begin($request, $literal);
-        $result = $this->log->editor->submit($this->session, $request, $this->log);
+        $cursor = $this->log->position();
+        $turn = $this->log->begin($request, $literal, $running);
+        $result = $this->log->editor->submit($this->session, $request, $this->log, $running);
         if ($result === Submission::Deferred) {
+            // A prior remote turn may have finished during the final editor checks.
+            $this->log->resume($cursor);
             $this->uncertain = false;
             return $result;
         }
@@ -108,7 +141,8 @@ final class TmuxPrompt implements GuardedPrompt
             $limit = hrtime(true) + 3_000_000_000;
             do {
                 $this->log->read($turn);
-                if ($turn->received()) {
+                if ($turn->received() || ($running && $this->log->editor->queued($literal)
+                    && $running === $this->log->running($request->guideAt))) {
                     $this->turn = $turn;
                     $this->uncertain = false;
                     return Submission::Transmitted;

@@ -26,11 +26,18 @@ class Handler(BaseHTTPRequestHandler):
         matched = None
         for item in parts:
             raw = item.get('text','')
+            if raw == 'Active local task' and os.getenv('SOHUB_SESSION_STEERING'):
+                self.server.guided.wait(9)
             match = re.fullmatch(r'\[SoHub ([a-f0-9-]{36})\] (.*)', raw)
             if raw.startswith(": '[SoHub ") and raw.endswith("'"):
                 quoted = re.fullmatch(r'\[SoHub ([a-f0-9-]{36})\] (.*)', raw[3:-1])
                 body = json.loads(quoted[2])
                 match = (raw, quoted[1], ENCODED if body == LONG else body)
+            if match and match[2] == 'Please review':
+                self.server.guided.set()
+                matched = match[2]
+                self.server.references.append(match[1])
+                break
             if match and os.getenv('SOHUB_SESSION_IMAGES'):
                 body = match[2] if isinstance(match,tuple) else json.loads(match[2])
                 content, _, image = body.partition('\nAttached images:\n')
@@ -46,8 +53,9 @@ class Handler(BaseHTTPRequestHandler):
         if matched:
             self.server.receipts.append(matched)
             self.server.accepted.set()
-            self.server.release.wait(10)
-        text={SAMPLE:REPLY, ENCODED:SECOND}.get(matched, 'Fixture metadata')
+            if matched != 'Please review':
+                self.server.release.wait(10)
+        text={SAMPLE:REPLY, ENCODED:SECOND, 'Please review':'Guided result'}.get(matched, 'Fixture metadata')
         if self.path.startswith('/v1/responses'):
             msg=dict(id='msg_1',type='message',role='assistant',status='completed',content=[dict(type='output_text',text=text,annotations=[])])
             events=[
@@ -68,7 +76,13 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Type','text/event-stream')
         self.end_headers()
         for event in events:
-            self.wfile.write(('event: '+event['type']+'\ndata: '+json.dumps(event)+'\n\n').encode())
+            try:
+                self.wfile.write(('event: '+event['type']+'\ndata: '+json.dumps(event)+'\n\n').encode())
+            except (BrokenPipeError, ConnectionResetError):
+                # The native client can cancel the first in-flight request on steering.
+                if (matched == SAMPLE or raw == 'Active local task') and self.server.guided.wait(2):
+                    return
+                raise
 
 def probe(client, browser=False):
     with tempfile.TemporaryDirectory(prefix='sohub-test-') as name, ThreadingHTTPServer(('127.0.0.1',0),Handler) as server:
@@ -79,6 +93,7 @@ def probe(client, browser=False):
         url='http://127.0.0.1:'+str(server.server_port)
         server.receipts=[]
         server.references=[]
+        server.guided=threading.Event()
         server.accepted=threading.Event()
         server.release=threading.Event()
         threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -177,6 +192,19 @@ trust_level = "trusted"
                                 TEST_EXE=exe, TEST_NAME=client, TEST_LOG=str(logs[0]), TEST_LEDGER=str(ledger))
                 sp.run(['node', 'tests/bridge.cjs'], env=settings, timeout=160, check=True)
                 expected = [SAMPLE] if settings.get('SOHUB_SESSION_SHARING') else [SAMPLE, ENCODED, SAMPLE]
+                if settings.get('SOHUB_SESSION_STEERING'):
+                    expected.append('Please review')
+                    turns = {}
+                    for line in logs[0].read_text().splitlines():
+                        event = json.loads(line).get('payload', {})
+                        if event.get('type') != 'item_completed' or event['item']['type'] != 'UserMessage':
+                            continue
+                        text = event['item']['content'][0]['text']
+                        for marker in ('Active local task', 'Please review'):
+                            if marker in text:
+                                turns[marker] = event['turn_id']
+                    assert turns['Active local task'] == turns['Please review']
+                    print('Native client recorded guidance on the same turn')
                 if settings.get('SOHUB_SESSION_IMAGES'):
                     assert not server.image.exists()
                     print(client, 'matched image bytes and private local copy removed')
@@ -234,9 +262,22 @@ trust_level = "trusted"
                 check('answer','waiting')
                 check('send','deferred')
                 check('replay','deferred')
+                if client == 'codex':
+                    time.sleep(1.05)
+                    check('stale','deferred')
+                    mux('send-keys','-t',target,'-l','--','DRAFT')
+                    until(lambda:'DRAFT' in screen(),'busy draft')
+                    check('guide','deferred')
+                    mux('send-keys','-t',target,*(['BSpace']*5))
+                    until(lambda:'DRAFT' not in screen(),'clear draft')
+                    time.sleep(.25)
+                    check('guide','transmitted')
+                    check('replay','transmitted')
+                    assert 'Please review' in screen()
+                    print(client,'active guidance accepted, earlier turn and draft refused')
                 server.release.set()
-                until(lambda:REPLY in screen(),'reply')
-                assert server.receipts==[SAMPLE]
+                until(lambda:('Guided result' if client == 'codex' else REPLY) in screen(),'reply')
+                assert server.receipts == ([SAMPLE,'Please review'] if client == 'codex' else [SAMPLE])
                 assert not mux('capture-pane','-p','-t',other)
                 time.sleep(.6)
                 check('answer','sent')
@@ -255,14 +296,15 @@ trust_level = "trusted"
                     check('answer','sent')
                     check('answer','waiting')
                     check('ready','yes')
-                assert server.receipts == [SAMPLE, ENCODED, SAMPLE]
-                assert len(set(server.references)) == 3
+                expected = [SAMPLE] + (['Please review'] if client == 'codex' else []) + [ENCODED,SAMPLE]
+                assert server.receipts == expected
+                assert len(set(server.references)) == len(expected)
                 print('race',file=adapter.stdin,flush=True)
                 until(lambda:'Racing draft' in screen(),'concurrent paste')
                 mux('send-keys','-t',target,'-l','--','RACE')
                 assert adapter.stdout.readline().strip()=='unknown'
                 check('replay','unknown')
-                assert 'RACE' in screen() and server.receipts == [SAMPLE, ENCODED, SAMPLE]
+                assert 'RACE' in screen() and server.receipts == expected
                 assert not mux('capture-pane','-p','-t',other)
                 if client == 'codex' and os.getenv('SOHUB_CODEX_BASH_CHILD') == '1':
                     check('current', 'yes')

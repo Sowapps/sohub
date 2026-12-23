@@ -120,7 +120,7 @@ final readonly class TmuxEditor
         return count($logs) === 1 && isset($logs[$file]);
     }
 
-    public function matches(?string $draft = null): bool
+    public function matches(?string $draft = null, bool $guiding = false): bool
     {
         $frame = TmuxCommand::run($this->socket, [
             'display-message', '-p', '-t', $this->pane, '#{cursor_x} #{cursor_y}', ';',
@@ -128,8 +128,33 @@ final readonly class TmuxEditor
         ]);
         return $frame !== null && mb_check_encoding($frame, 'UTF-8')
             && preg_match('/^(\d+) (\d+)\n/', $frame, $cursor)
-            && $this->client->matches(substr($frame, strlen($cursor[0])), (int) $cursor[1], (int) $cursor[2], $draft)
+            && $this->client->matches(substr($frame, strlen($cursor[0])), (int) $cursor[1], (int) $cursor[2], $draft, $guiding)
             && $this->current();
+    }
+
+    // Native Codex may render a queued input before persisting its user event.
+    // This is transport evidence only. A reply still requires the exact log event.
+    public function queued(string $literal): bool
+    {
+        $screen = TmuxCommand::run($this->socket, ['capture-pane', '-p', '-t', $this->pane]);
+        if ($screen === null || !$this->current() || $this->client !== AgentClient::Codex) {
+            return false;
+        }
+        $label = 'Messages to be submitted after next tool call (press esc to interrupt and send immediately)';
+        $lines = explode("\n", $screen);
+        for ($i = count($lines) - 1; $i >= 0; --$i) {
+            if (str_ends_with($lines[$i], $label)) {
+                $queue = [];
+                foreach (array_slice($lines, $i + 1) as $line) {
+                    if ($line === '' || str_starts_with($line, '─')) {
+                        break;
+                    }
+                    $queue[] = trim($line);
+                }
+                return implode(' ', $queue) === '↳ '.$literal;
+            }
+        }
+        return false;
     }
 
     // Recheck the process and pane modes inside tmux as well. Only a
@@ -147,16 +172,20 @@ final readonly class TmuxEditor
         ]) === '';
     }
 
-    public function submit(TmuxSession $session, SubmissionRequest $request, NativeTranscript $transcript): Submission
+    public function submit(TmuxSession $session, SubmissionRequest $request, NativeTranscript $transcript,
+        ?string $running = null): Submission
     {
-        $valid = function () use ($session, $request, $transcript): bool {
+        $guiding = $running !== null;
+        $valid = function () use ($session, $request, $transcript, $running): bool {
             $transcript->verify();
-            return $transcript->editor === $this && $transcript->idle() && $session->active() && $session->pane === $this->target
+            return $transcript->editor === $this && ($running === null
+                ? $transcript->idle() : $request->guideAt !== null && $transcript->running($request->guideAt) === $running)
+                && $session->active() && $session->pane === $this->target
                 && $request->contact === $session->contact && $request->instance === $session->instance
                 && time() < $request->deadline;
         };
         $literal = $this->literal($request);
-        if ($literal === null || !$valid() || !$this->matches()) {
+        if ($literal === null || !$valid() || !$this->matches(null, $guiding)) {
             return Submission::Deferred;
         }
         // Claude hides a long paste behind a marker. Keep each paste
@@ -164,17 +193,17 @@ final readonly class TmuxEditor
         $chunks = $this->client === AgentClient::Claude ? mb_str_split($literal, 160, 'UTF-8') : [$literal];
         $draft = null;
         foreach ($chunks as $chunk) {
-            $result = $this->paste($draft, $chunk, $valid);
+            $result = $this->paste($draft, $chunk, $valid, $guiding);
             if ($result !== null) {
                 return $result;
             }
             $draft .= $chunk;
         }
-        return $this->matches($literal) && $valid() && $this->write(null)
+        return $this->matches($literal, $guiding) && $valid() && $this->write(null)
             ? Submission::Transmitted : Submission::Unknown;
     }
 
-    private function paste(?string $before, string $chunk, callable $valid): ?Submission
+    private function paste(?string $before, string $chunk, callable $valid, bool $guiding): ?Submission
     {
         $name = 'sohub-'.bin2hex(random_bytes(16));
         $unchanged = $before === null ? Submission::Deferred : Submission::Unknown;
@@ -183,7 +212,7 @@ final readonly class TmuxEditor
                 return $unchanged;
             }
             usleep(80000);
-            if (!$this->matches($before) || !$valid()) {
+            if (!$this->matches($before, $guiding) || !$valid()) {
                 return $unchanged;
             }
             if (!$this->write($name)) {
@@ -192,7 +221,7 @@ final readonly class TmuxEditor
             $limit = hrtime(true) + 1_500_000_000;
             do {
                 usleep(60000);
-                if ($this->matches($before.$chunk)) {
+                if ($this->matches($before.$chunk, $guiding)) {
                     usleep(60000);
                     return null;
                 }

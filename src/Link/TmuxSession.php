@@ -28,7 +28,8 @@ final class TmuxSession
 
     /** @param callable(string): void $receiveSecret */
     public static function register(DeliveryTransport $host, TmuxPane $pane, string $name, string $until,
-        callable $receiveSecret, bool $sharing = false, bool $outbound = false, bool $images = false): ?self
+        callable $receiveSecret, bool $sharing = false, bool $outbound = false, bool $images = false,
+        bool $steering = false): ?self
     {
         if ($pane->snapshot() === null) {
             return null;
@@ -36,6 +37,7 @@ final class TmuxSession
         $instance = (string) Uuid::v4();
         $result = self::write($host, Operation::Register,
             self::intent(['instance' => $instance, 'name' => $name, 'valid_until' => $until]
+                + ($steering ? ['steering' => true] : [])
                 + ($images ? ['images' => true] : []) + ($sharing ? ['sharing' => true] : []) + ($outbound ? ['outbound' => true] : [])));
         $session = new self($host, $pane, $instance, $result->contact_point_id, strtotime($until), $result->recipient_id ?? null);
         if (!$session->observe()) {

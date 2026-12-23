@@ -213,5 +213,11 @@
     "imageFailed": "Échec du transfert de l’image. Ton brouillon est conservé.",
     "imageUnavailable": "Image indisponible.",
     "clipboardUnavailable": "Aucune image accessible. Essaie de coller dans le champ de saisie.",
-    "noImages": "Cette session n’accepte pas les images."
+    "noImages": "Cette session n’accepte pas les images.",
+    "moreActions": "Plus d’actions",
+    "guide": "Guider le travail en cours",
+    "idleDelivery": "Attendre la disponibilité",
+    "guideHint": "Pour le prochain message. Si le travail change ou si la saisie est occupée, le message attendra.",
+    "guidePending": "En attente du bon tour ou d’une saisie libre",
+    "guideSent": "Transmis au client · En attente de réponse"
 }

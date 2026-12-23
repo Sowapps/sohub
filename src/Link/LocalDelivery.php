@@ -21,11 +21,11 @@ final readonly class LocalDelivery
         $this->identity = $this->directoryIdentity();
     }
 
-    public function supports(string $contact, string $instance, ?string $delivery = null): bool
+    public function supports(string $contact, string $instance, ?string $delivery = null, ?int $guideAt = null): bool
     {
         return $this->prompt !== null && $this->contact === $contact && $this->instance === $instance
             && $this->identity === $this->directoryIdentity()
-            && (!$this->prompt instanceof TmuxPrompt || $this->prompt->ready($delivery));
+            && (!$this->prompt instanceof TmuxPrompt || $this->prompt->ready($delivery, $guideAt));
     }
 
     public function submit(SubmissionRequest $request): Submission

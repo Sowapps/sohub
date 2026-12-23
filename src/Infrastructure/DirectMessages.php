@@ -62,6 +62,7 @@ final readonly class DirectMessages implements Mailbox
                 || (isset($input->target) && $existing['target_id'] !== $input->target->id)
                 || $input->content->type !== $existing['body']->type
                 || $input->content->version !== $existing['body']->version
+                || ($input->content->timing ?? null) !== ($existing['body']->timing ?? null)
                 || ($input->content->images ?? []) !== ($existing['body']->images ?? [])
                 || $input->content->text !== $existing['body']->text) {
                 throw new Fault('request_conflict', 409, 'This request already has a different intent.');
@@ -83,6 +84,13 @@ final readonly class DirectMessages implements Mailbox
         $point = $this->access->target($caller, $target);
         if (!in_array('text.receive.v1', $point['capabilities'], true)) {
             throw new Fault('unsupported_capability', 409, 'The contact does not accept plain text.');
+        }
+        if (isset($input->content->timing) && (!in_array('turn.steer.v1', $point['capabilities'], true)
+            || !$this->db->run('SELECT 1 FROM host_binding b JOIN managed_credential k ON k.context_id = b.context_id
+                JOIN access_context owner ON owner.id = k.issuer_id
+                WHERE b.target_id = ? AND b.revoked_at IS NULL AND owner.source_id = ? AND owner.actor_id = ?',
+                [$target, $caller->source, $caller->actor])->fetchColumn())) {
+            throw new Fault('unsupported_capability', 409, 'Guidance is unavailable for this sender or session.');
         }
         $seconds = $this->db->run(
             'SELECT EXTRACT(epoch FROM (?::timestamptz - clock_timestamp()))',

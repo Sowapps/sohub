@@ -322,6 +322,22 @@ async function sharing(phone, lines) {
     assert.equal(send(),send());
     await articles.filter({hasText:'Independent notification'}).waitFor();
     assert.equal(await articles.count(),7);
+    if (e.SOHUB_SESSION_STEERING) {
+        await local('Active local task');
+        await phone.waitForTimeout(1400);
+        await draft.fill('Please review');
+        await phone.locator('#attach').click();
+        await click(phone, 'Guide current work');
+        await phone.locator('#timing').waitFor();
+        await phone.locator('button.primary').click();
+        const result = articles.filter({hasText:'Guided result'});
+        await result.waitFor();
+        assert.equal(await result.locator('blockquote bdi').textContent(), 'Please review');
+        assert.equal((await lines.next()).value, 'Reply confirmed.');
+        assert(await phone.locator('#timing').isHidden());
+        assert.equal(await articles.count(),9);
+        console.log('Guidance on active local work matched exactly one phone reply');
+    }
     console.log(e.TEST_NAME, 'sharing modes, draft, local authorship and phone exchange without echo passed');
     return phone;
 }
