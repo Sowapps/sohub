@@ -2,7 +2,7 @@
 'use strict';
 const {chromium, devices} = require(process.env.PW);
 const assert = require('node:assert/strict');
-const {spawn} = require('node:child_process');
+const {spawn, execFileSync} = require('node:child_process');
 const {createInterface} = require('node:readline');
 const e = process.env;
 const hub = e.SOHUB_ORIGIN, account = e.SOHUB_ACCOUNT_ORIGIN;
@@ -14,6 +14,15 @@ async function enroll(desk, phone) {
     await desk.locator('[name=password]').fill(password);
     await click(desk, 'Confirm');
     await desk.waitForURL(account+'/sign-in');
+    if (e.SOHUB_ENROLLMENT_DIR) {
+        const token = await prepared(phone, password);
+        await desk.goto(account+'/sign-in');
+        await desk.locator('[name=email]').fill('alex@example.org');
+        await desk.locator('[name=password]').fill(password);
+        await click(desk, 'Sign in');
+        await desk.waitForURL(account+'/home');
+        return token;
+    }
     for (const page of [desk, phone]) {
         await page.goto(hub+'/app/');
         await page.locator('[name=email]').fill('alex@example.org');
@@ -55,6 +64,55 @@ async function enroll(desk, phone) {
     await phone.locator('#directory').waitFor();
     console.log('Isolated account, two sign-ins, pairing, approval and host enrollment passed');
     return token;
+}
+
+async function prepared(phone, password) {
+    const [actor, org] = execFileSync('psql', ['-XAtc', 'SELECT actor_id, organization_id FROM membership'],
+        {encoding:'utf8'}).trim().split('|');
+    const offer = (owner) => spawn('php', ['scripts/offer.php', owner, org, 'Temporary agent',
+        new Date(Date.now()+3600000).toISOString().slice(0,19)+'Z'], {stdio:['pipe','pipe','pipe']});
+    const other = offer(crypto.randomUUID());
+    const waiting = async (command) => {
+        const status = createInterface({input:command.stderr})[Symbol.asyncIterator]();
+        assert.equal((await status.next()).value, 'Waiting for device approval.');
+    };
+    await waiting(other);
+    let command;
+    try {
+        await phone.goto(hub+'/app/');
+        await phone.locator('[name=email]').fill('alex@example.org');
+        await phone.locator('[name=password]').fill(password);
+        await click(phone, 'Sign in');
+        await phone.waitForURL(hub+'/app/');
+        assert.match(await phone.locator('[name=name]').inputValue(), /Android/);
+        assert.equal(await phone.locator('#install, #connection').count(), 0);
+        await click(phone, 'Register this device');
+        await phone.locator('#directory').waitFor();
+        assert.equal(await phone.locator('#connection').count(), 0);
+        command = offer(actor);
+        await waiting(command);
+        const output = createInterface({input:command.stdout})[Symbol.asyncIterator]();
+        await phone.reload();
+        const card = phone.locator('#connection');
+        await card.getByText('Temporary agent').waitFor();
+        const id = await card.locator('button').getAttribute('value');
+        const approve = (key, stale) => phone.evaluate(async ([value, stale]) =>
+            (await fetch('/app/connect', {method:'POST', headers:{'X-SoHub-View':stale ? 'wrong' : document.body.dataset.scope},
+                body:value})).status, [key, stale]);
+        assert.equal(await approve(id, true), 403);
+        assert.equal(await approve(crypto.randomUUID(), false), 403);
+        await click(phone, 'Connect this session');
+        await card.waitFor({state:'detached'});
+        const token = (await output.next()).value;
+        assert(/^sh_[a-f0-9]{64}$/.test(token));
+        assert.equal(await approve(id, false), 403);
+        assert(!await phone.content().then(html => html.includes(token)));
+        console.log('Prepared host, Android first registration, wrong owner, stale view, wrong offer and replay passed');
+        return token;
+    } finally {
+        other.kill();
+        command?.kill();
+    }
 }
 
 async function checkPwa(phone) {

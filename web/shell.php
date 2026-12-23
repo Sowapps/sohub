@@ -6,6 +6,19 @@ use Sowapps\SoHub\Protocol\Operation;
 
 $escape = static fn (string $text) => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $label = static fn (string $key) => $escape($copy[$key]);
+$connection = static function () use ($offer, $escape, $label) {
+    if (!$offer) {
+        return;
+    } ?>
+    <section id="connection" class="card">
+        <h2><?= $label('serverLink') ?></h2>
+        <strong><?= $escape($offer['name']) ?></strong>
+        <p><?= $label('linkHelp') ?></p>
+        <p class="meta"><?= $label('linkUntil') ?> <time datetime="<?= gmdate('c', $offer['until']) ?>"></time></p>
+        <button type="button" value="<?= $escape($offer['id']) ?>"><?= $label('linkSession') ?></button>
+        <p role="status"></p>
+    </section>
+<?php };
 ?>
 <!doctype html>
 <html lang="<?= $escape($language) ?>">
@@ -28,6 +41,7 @@ $label = static fn (string $key) => $escape($copy[$key]);
     <link rel="stylesheet" href="/app/layout.css">
     <script defer src="/app/scope.js"></script>
     <script defer src="/app/install.js"></script>
+    <?php if ($offer): ?><script defer src="/app/offer.js"></script><?php endif ?>
 </head>
 <body data-scope="<?= $escape($context) ?>" data-copy="<?= $escape(json_encode($copy, JSON_THROW_ON_ERROR)) ?>"
       data-operations="<?= $escape(json_encode($operations, JSON_THROW_ON_ERROR)) ?>">
@@ -63,6 +77,7 @@ $label = static fn (string $key) => $escape($copy[$key]);
             <a href="/app/"><?= $label('messages') ?> ›</a>
         </section>
         <?php endif ?>
+        <?php $connection() ?>
         <div id="sections"></div>
         <?php if (!$setup): ?>
         <section id="install" class="card">
@@ -95,6 +110,7 @@ $label = static fn (string $key) => $escape($copy[$key]);
                     </svg>
                 </button>
             </div>
+            <?php $connection() ?>
             <label id="searchBox">
                 <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
                     <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>

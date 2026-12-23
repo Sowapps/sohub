@@ -170,5 +170,10 @@
     "resetPassword": "Reset password",
     "resetNotice": "Check the identity of this person first. This ends their sessions. Share the temporary password privately.",
     "issuePassword": "Issue a temporary password",
-    "shownOnce": "Shown only here. Valid for 24 hours. Replace it on first sign-in."
+    "shownOnce": "Shown only here. Valid for 24 hours. Replace it on first sign-in.",
+    "serverLink": "Server connection",
+    "linkSession": "Connect this session",
+    "linkHelp": "Messages from this device will reach the running agent. Its final answers will appear here.",
+    "linkUntil": "Access until",
+    "linkFailed": "Connection unconfirmed. Check your contacts and devices before trying again."
 }

@@ -29,6 +29,9 @@ def run(root, client):
                SOHUB_ORIGIN='https://hub.sohub.test', SOHUB_ACCOUNT_ORIGIN='https://account.sohub.test',
                SOHUB_MCP_ORIGIN='https://mcp.sohub.test', SOHUB_SIGNING_KEY_FILE=str(root/'issuer.pem'),
                SOHUB_AUDIT_KEY_FILE=str(root/'audit.key'), PORT=str(port), TEST_CERT=str(root/'tls.pem'))
+    if os.getenv('SOHUB_TEST_OFFER') == '1' and client == 'codex':
+        (root/'local').mkdir(mode=0o700)
+        env.update(SOHUB_ENROLLMENT_DIR=str(root/'local'), SOHUB_CODEX_BASH_CHILD='1')
     if not env.get('PW'):
         env['PW'] = str(Path(shutil.which('playwright')).resolve().parent)
     def command(*args, data=None):

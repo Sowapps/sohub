@@ -1,6 +1,6 @@
 # Connect a running session
 
-Run the link on the Linux host that owns the tmux server. Use a trusted private socket and terminal, one direct foreground executable per pane and one link per pane. The pane must have started the agent with exec, with no fallback shell. Do not select a shared session unless everyone involved authorizes the incoming prompts and outgoing final answers. This grants access to the agent in its current project and permission mode.
+Run the link on the Linux host that owns the tmux server. Use a trusted private socket and terminal, one direct foreground executable per pane and one link per pane. The default mode requires starting the agent with exec, with no fallback shell. A separate opt-in for one foreground Codex job is described below. Do not select a shared session unless everyone involved authorizes the incoming prompts and outgoing final answers. This grants access to the agent in its current project and permission mode.
 
 1. In the web application, enroll a host from the device that should receive replies. Keep the one-time host credential in a private file outside the repository and web root.
 2. Select an existing conversation with at least one completed turn. Use the exact absolute client executable, socket and existing native JSONL file. Run `tmux display-message -p '#{socket_path} #{pane_id} #{pane_pid}'` in the intended environment. Verify the pane and process locally. For Codex use the open rollout file under its sessions directory. For Claude Code select the project log named by the session UUID. Its process record must match the PID, start time and session. Do not copy the log to SoHub.
@@ -43,3 +43,16 @@ export SOHUB_FORGE_LOOPBACK=1
 ```
 
 This opt-in uses HTTP on 127.0.0.1 port 8101 with the matching Host and forwarded scheme. The internal hop is unencrypted. Only the Forge API and MCP origins and corresponding routes are accepted. Never use this mode outside the trusted development host. All other installations use verified HTTPS. The browser always goes through Forge sign-in.
+
+### Prepared development session
+
+The development controller supports a Codex process started as a direct foreground job of the pane's Bash leader. This is an explicit host choice (`SOHUB_CODEX_BASH_CHILD=1`). The controller checks the project and pinned conversation before launch. The adapter verifies the shell and foreground process groups, executable, terminal and open native log. It requires a completed turn and the resting editor, including on terminals that draw a colored band. It rechecks the tmux command before both paste and Enter. The line uses a quoted JSON payload with a no-op prefix for Bash. A change during input can still leave text on the terminal. Stop and inspect any uncertainty locally. Never share a pane with untrusted writers.
+
+Use `local/forge/link.conf` owned by the operator with mode 0600. Provide eight lines in order. The first four are the absolute executable, private socket, pane ID and existing conversation log. Follow with the account UUID, organization UUID, session label and expiry as Unix seconds within the next 24 hours. Never commit this file. The thread must also match `local/supervisor/thread`.
+
+1. Run `python3 -IB scripts/dev/diagnose.py` on the host. A missing dedicated link is expected before starting it.
+2. Run `python3 -IB scripts/dev/forge-link.py start`. This opens a private tmux server for the link and a temporary recipient in the development container. Neither the Docker socket nor the terminal is mounted into the app.
+3. On the intended device, sign in, register or pair, and review the session name and expiry in Messages. Select Connect this session. A one-time credential goes through the local socket to the waiting process. Only this browser receives the session contact.
+4. Use `python3 -IB scripts/dev/forge-link.py status` or `stop`. Confirm retirement and remove an unused server from Administration. An expired or stopped link needs a new approval.
+
+Exercise this path with `SOHUB_TEST_OFFER=1 python3 -IB tests/bridge.py codex` and the foreground exit case with `SOHUB_CODEX_BASH_CHILD=1 python3 -IB tests/terminal.py codex`. These use isolated fixtures.

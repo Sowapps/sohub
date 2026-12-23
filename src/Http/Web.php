@@ -6,6 +6,7 @@ namespace Sowapps\SoHub\Http;
 
 use Sowapps\SoHub\Application\Registry;
 use Sowapps\SoHub\Infrastructure\WebPush;
+use Sowapps\SoHub\Infrastructure\LocalEnrollment;
 use Sowapps\SoHub\Protocol\Fault;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Sowapps\SoHub\Protocol\Operation;
@@ -62,6 +63,19 @@ final readonly class Web
         if ($request->getPathInfo() === '/app/push' && $request->getRealMethod() === 'POST') {
             return $this->notifications($request);
         }
+        if ($request->getPathInfo() === '/app/connect' && $request->getRealMethod() === 'POST') {
+            $id = $this->identity->authenticate($request, 'web');
+            if (!$id || $request->headers->get('X-SoHub-View') !== $id) {
+                return new Response('', 403);
+            }
+            try {
+                $this->registry->admit($id);
+                LocalEnrollment::approve($this->registry, $this->registry->view($id), $request->getContent());
+                return new Response('', 204, ['Cache-Control' => 'no-store']);
+            } catch (Fault $error) {
+                return new Response('', $error->status);
+            }
+        }
         if ($request->getRealMethod() !== 'GET') {
             return new Response('', 405);
         }
@@ -88,7 +102,7 @@ final readonly class Web
         } catch (Fault $error) {
             return new Response('', $error->status, $headers);
         }
-        foreach (['install.js' => 'text/javascript', 'scope.js' => 'text/javascript', 'app.css' => 'text/css', 'app.js' => 'text/javascript',
+        foreach (['offer.js' => 'text/javascript', 'install.js' => 'text/javascript', 'scope.js' => 'text/javascript', 'app.css' => 'text/css', 'app.js' => 'text/javascript',
             'conversation.css' => 'text/css', 'conversation.js' => 'text/javascript',
             'layout.css' => 'text/css', 'manage.css' => 'text/css', 'manage.js' => 'text/javascript'] as $name => $type) {
             if ($request->getPathInfo() === '/app/'.$name) {
@@ -121,6 +135,7 @@ final readonly class Web
         $workspace = $this->identity instanceof \Sowapps\SoHub\Identity\Browser
             ? $this->identity->workspace($context) : [];
         $setup = $can(Operation::PairOffer);
+        $offer = LocalEnrollment::offer($viewer);
         ob_start();
         require self::ROOT.'shell.php';
         return new Response(ob_get_clean(), 200, $headers);

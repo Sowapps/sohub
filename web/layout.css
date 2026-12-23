@@ -25,7 +25,7 @@ header { gap: 12px; border-bottom: 1px solid var(--line) }
 #access .row:last-child { border-bottom: none; padding-bottom: 4px }
 #access .actions { max-width: 100% }
 #access .actions button { padding: 8px 12px }
-#access button:not(.primary):hover { background: #fff8f2; border-color: var(--accent) }
+#access button:not(.primary, #connection button):hover { background: #fff8f2; border-color: var(--accent) }
 #install button { margin-top: 10px }
 #install p { color: var(--muted); font-size: .9375rem }
 .setup main { padding-bottom: 32px }
@@ -66,3 +66,9 @@ header { gap: 12px; border-bottom: 1px solid var(--line) }
     #conversation:not([hidden]) { grid-area: 2 / 2; min-width: 0; padding: 16px 26px 22px; overflow-y: auto }
     #conversation #back { align-self: flex-start }
 }
+#connection.card { margin-block: 14px; padding: 18px; border-radius: 14px; border: 1px solid #f3d9c4; background: #fff8f2; overflow-wrap: anywhere }
+#connection h2 { font-size: .8125rem; margin: 0 0 10px }
+#connection p:not(:empty) { font-size: .9375rem; line-height: 1.45; margin: 8px 0 }
+#connection p.meta { font-size: .8125rem; color: var(--muted) }
+#connection button { background: var(--accent); color: white; margin-top: 6px; border: none }
+#connection button:not(:disabled):hover { background: #95310b }

@@ -170,5 +170,10 @@
     "resetPassword": "Réinitialiser le mot de passe",
     "resetNotice": "Vérifie d’abord l’identité de cette personne. Ses sessions seront fermées. Transmets le mot de passe provisoire en privé.",
     "issuePassword": "Créer un mot de passe provisoire",
-    "shownOnce": "Affiché une seule fois. Valable 24 h. À remplacer à la première connexion."
+    "shownOnce": "Affiché une seule fois. Valable 24 h. À remplacer à la première connexion.",
+    "serverLink": "Connexion au serveur",
+    "linkSession": "Relier cette session",
+    "linkHelp": "Les messages de cet appareil arriveront dans la session en cours. Ses réponses finales apparaîtront ici.",
+    "linkUntil": "Accès jusqu’au",
+    "linkFailed": "Connexion non confirmée. Vérifie tes contacts et tes appareils avant de réessayer."
 }
