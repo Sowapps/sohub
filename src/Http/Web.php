@@ -89,6 +89,7 @@ final readonly class Web
             return new Response('', $error->status, $headers);
         }
         foreach (['install.js' => 'text/javascript', 'scope.js' => 'text/javascript', 'app.css' => 'text/css', 'app.js' => 'text/javascript',
+            'conversation.css' => 'text/css', 'conversation.js' => 'text/javascript',
             'manage.css' => 'text/css', 'manage.js' => 'text/javascript'] as $name => $type) {
             if ($request->getPathInfo() === '/app/'.$name) {
                 return new Response(file_get_contents(self::ROOT.$name), 200, $headers + ['Content-Type' => $type]);

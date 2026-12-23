@@ -1,6 +1,6 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
-const {chromium} = require(process.env.PW);
+const {chromium, devices} = require(process.env.PW);
 const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
 const {createInterface} = require('node:readline');
@@ -80,6 +80,47 @@ async function checkPwa(phone) {
     console.log('Active service worker, manifest, icons and Chromium installability passed');
 }
 
+async function checkViewport(phone, width, height, expectEnd = true) {
+    await phone.setViewportSize({width, height});
+    await phone.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const metrics = await phone.evaluate(() => {
+        const log = document.querySelector('#history');
+        const rect = selector => document.querySelector(selector).getBoundingClientRect();
+        return {
+            width: document.documentElement.scrollWidth,
+            draft: rect('#draft').bottom, send: rect('.primary').bottom,
+            top: rect('#draft').top, nav: rect('.tabs').top,
+            log: log.clientHeight, end: log.scrollHeight - log.clientHeight - log.scrollTop,
+            height: innerHeight, body: document.documentElement.scrollHeight
+        };
+    });
+    assert(metrics.width <= width && metrics.top >= 0 && metrics.log >= 60
+        && Math.max(metrics.send, metrics.draft) <= Math.min(height, metrics.nav)
+        && (!expectEnd || metrics.end <= 2), JSON.stringify(metrics));
+}
+
+async function checkNotification(phone) {
+    const {view, contact} = await phone.evaluate(() => ({view:document.body.dataset.scope,
+        contact:document.querySelector('#binding .identifier').title}));
+    const target = phone.context();
+    const open = async scope => {
+        const page = await target.newPage();
+        await page.goto(hub+'/app/#'+new URLSearchParams({view:scope,contact}));
+        assert.equal(new URL(page.url()).hash, '');
+        return page;
+    };
+    const stale = await open('different-view');
+    await stale.locator('button.row').filter({hasText:'Temporary agent'}).waitFor();
+    assert(await stale.locator('#conversation').isHidden());
+    await stale.close();
+    const current = await open(view);
+    await current.locator('article.incoming').nth(2).waitFor();
+    assert.equal(await current.locator('#binding .identifier').getAttribute('title'), contact);
+    await checkViewport(current, 360, 460);
+    await current.close();
+    await phone.bringToFront();
+}
+
 async function exchange(phone, token) {
     const link = spawn('php', ['-d', 'openssl.cafile='+e.TEST_CERT, 'scripts/link.php', e.TEST_NAME,
         e.TEST_EXE, e.TEST_SOCKET, e.TEST_PANE, e.TEST_LOG, e.TEST_LEDGER, 'Temporary agent',
@@ -116,7 +157,10 @@ async function exchange(phone, token) {
         assert.equal(await reply.count(), 1);
         assert.equal(writes, 1);
         assert.equal(await phone.locator('#history article').count(), 2);
+        assert(await phone.evaluate(() => navigator.userAgent.includes('Android') && navigator.maxTouchPoints > 0));
+        await draft.focus();
         await draft.fill(e.TEST_LONG);
+        await checkViewport(phone, 360, 420);
         await send.click();
         await phone.locator('article.outgoing').nth(1).waitFor();
         await phone.context().setOffline(true);
@@ -128,10 +172,22 @@ async function exchange(phone, token) {
         assert.equal(await phone.locator('article.outgoing p').nth(1).textContent(), e.TEST_LONG);
         assert.equal(await second.locator('p').textContent(), e.TEST_SECOND);
         assert.match(await second.locator('blockquote').textContent(), /First line Long text/);
+        await checkViewport(phone, 320, 460);
+        await checkViewport(phone, 390, 840);
+        await checkViewport(phone, 360, 420);
+        const log = phone.locator('#history');
+        await log.evaluate(el => { el.scrollTop = 0; });
+        await phone.waitForFunction(() => document.querySelector('#history').scrollTop === 0);
+        await phone.locator('#sync').click();
+        await phone.waitForFunction(() => !document.querySelector('#sync').disabled);
+        assert.equal(await log.evaluate(el => el.scrollTop), 0);
         await draft.fill(e.TEST_SAMPLE);
         await send.click();
         await reply.nth(1).waitFor({timeout:25000});
         assert.equal((await lines.next()).value, 'Reply confirmed.');
+        await checkViewport(phone, 360, 420);
+        await checkNotification(phone);
+        console.log('Android emulation, reduced viewport, history and notification links passed');
         assert.equal(writes, 3);
         assert.equal(await phone.locator('#history article').count(), 6);
         assert.equal(await phone.locator('article.incoming blockquote').count(), 3);
@@ -147,7 +203,9 @@ async function exchange(phone, token) {
         '--host-resolver-rules=MAP *.sohub.test:443 127.0.0.1:'+e.PORT+', MAP * ~NOTFOUND', '--no-proxy-server']});
     const errors = [];
     async function open(width) {
-        const page = await browser.newPage({locale:'en', timezoneId:'UTC', viewport:{width,height:840}, isMobile:width<500});
+        const context = await browser.newContext({...(width < 500 ? devices['Pixel 7'] : {}),
+            locale:'en', timezoneId:'UTC', viewport:{width,height:840}, isMobile:width<500});
+        const page = await context.newPage();
         page.setDefaultTimeout(20000);
         page.on('pageerror', err => errors.push(err.message));
         page.on('response', r => { if (r.status() >= 500) errors.push([r.status(), new URL(r.url()).pathname]); });

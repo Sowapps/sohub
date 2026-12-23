@@ -11,7 +11,7 @@ $label = static fn (string $key) => $escape($copy[$key]);
 <html lang="<?= $escape($language) ?>">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <link rel="manifest" href="/app/manifest.webmanifest">
     <link rel="apple-touch-icon" href="/app/icon-192.png">
     <meta name="theme-color" content="#ff5f00">
@@ -21,6 +21,10 @@ $label = static fn (string $key) => $escape($copy[$key]);
     <link rel="stylesheet" href="/app/manage.css">
     <?php endif ?>
     <script defer src="/app/<?= $managing ? 'manage' : 'app' ?>.js"></script>
+    <?php if (!$managing): ?>
+    <link rel="stylesheet" href="/app/conversation.css">
+    <script defer src="/app/conversation.js"></script>
+    <?php endif ?>
     <script defer src="/app/scope.js"></script>
     <script defer src="/app/install.js"></script>
 </head>
@@ -99,7 +103,7 @@ $label = static fn (string $key) => $escape($copy[$key]);
             <p class="identifier" id="binding"></p>
             <button id="older" type="button" hidden><?= $label('older') ?></button>
             <p id="syncStatus" role="status"></p>
-            <div id="history" role="log" aria-label="<?= $label('messages') ?>"></div>
+            <div id="history" tabindex="0" role="log" aria-label="<?= $label('messages') ?>"></div>
             <?php if ($can(Operation::Send)): ?>
             <form>
                 <div class="compose">

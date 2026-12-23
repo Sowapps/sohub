@@ -1,0 +1,42 @@
+/* @author Florent HAZARD <f.hazard@sowapps.com> */
+.shell:has(#conversation:not([hidden])) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+}
+.shell:has(#conversation:not([hidden])) main, #conversation:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+.shell:has(#conversation:not([hidden])) main { padding-bottom: 6px; overflow-y: auto }
+.shell:has(#conversation:not([hidden])) .tabs { position: static; transform: none; flex: none }
+#conversation > * { flex: none }
+#conversation #history {
+    flex: 1 1 0;
+    min-height: 64px;
+    overflow-y: auto;
+    overflow-anchor: none;
+}
+#conversation textarea { max-height: min(9rem, 22dvh) }
+@media (max-height: 600px) {
+    .shell:has(#conversation:not([hidden])) header { display: none }
+    #conversation:not([hidden]) {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-rows: auto auto auto auto minmax(64px, 1fr) auto;
+    }
+    #conversation > * { grid-column: 1 / -1 }
+    #conversation #back { grid-area: 1 / 1; align-self: start; margin-bottom: 0 }
+    #conversation .heading { grid-area: 1 / 2 }
+    #recipient { font-size: 1rem; margin: 0 }
+    #binding { grid-row: 2 }
+    #older { grid-row: 3 }
+    #syncStatus { grid-row: 4 }
+    #conversation #history { grid-row: 5; margin-top: 4px }
+    #conversation form { grid-row: 6 }
+    #conversation .compose { margin-top: 4px }
+    #conversation #notice:not(:empty), #network { padding: 4px }
+    .shell:has(#conversation:not([hidden])) .tabs svg { display: none }
+}

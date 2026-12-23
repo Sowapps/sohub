@@ -10,6 +10,7 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
             locale: 'fr-FR', viewport: {width: 320, height: 760}, isMobile: true, hasTouch: true,
             extraHTTPHeaders: {'X-Fixture-Key': process.env.SOHUB_FIXTURE_KEY, Authorization: 'Bearer test-web-phone'}
         });
+        await require('./conversation.cjs')(context, base);
         const page = await context.newPage();
         page.setDefaultTimeout(5000);
         const errors = [];
