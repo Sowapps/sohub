@@ -6,7 +6,7 @@ x-runtime: &runtime
   cpus: 1.5
   pids_limit: 128
   image: sowapps/forge-sohub:dev
-  environment:
+  environment: &environment
     SOHUB_ORIGIN: https://sohub.forge.sowapps.com
     SOHUB_ACCOUNT_ORIGIN: https://sohub-account.forge.sowapps.com
     SOHUB_MCP_ORIGIN: https://sohub-mcp.forge.sowapps.com
@@ -58,8 +58,43 @@ services:
       - keys:/var/lib/sohub
     networks: [private]
     command: ["bash", "forge-keys.sh"]
+  hub:
+    image: dunglas/mercure@sha256:57e2b79ae7fab2b19c64646f4cce05100fdeb0e0b6a984c18c239352eab8d557
+    init: true
+    mem_limit: 128m
+    pids_limit: 96
+    cpus: 0.5
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    networks: [live]
+    environment:
+      SERVER_NAME: http://hub:8080
+      MERCURE_TRUSTED_ISSUERS: https://sohub.forge.sowapps.com
+      MERCURE_EXTRA_DIRECTIVES: resource_identifier https://sohub.forge.sowapps.com/.well-known/mercure
+      MERCURE_PUBLISHER_JWT_ALG: HS256
+      MERCURE_SUBSCRIBER_JWT_ALG: HS256
+      MERCURE_PUBLISHER_JWT_KEY: ${MERCURE_PUBLISHER_JWT_KEY:-}
+      MERCURE_SUBSCRIBER_JWT_KEY: ${MERCURE_SUBSCRIBER_JWT_KEY:-}
+  relay:
+    <<: *runtime
+    volumes: []
+    user: www-data
+    command: ["php", "scripts/realtime.php"]
+    networks: [private, live]
+    depends_on: [database, hub]
+    environment:
+      SOHUB_DSN: "pgsql:host=database;dbname=sohub"
+      PGUSER: sohub
+      PGPASSWORD: ${SOHUB_DB_PASSWORD:?Private database password required}
+      SOHUB_MERCURE_URL: http://hub:8080/.well-known/mercure
+      SOHUB_MERCURE_PUBLIC_URL: https://sohub.forge.sowapps.com/.well-known/mercure
+      MERCURE_PUBLISHER_JWT_KEY: ${MERCURE_PUBLISHER_JWT_KEY:-}
   sohub:
     <<: *runtime
+    environment:
+      <<: *environment
+      SOHUB_MERCURE_PUBLIC_URL: https://sohub.forge.sowapps.com/.well-known/mercure
+      MERCURE_SUBSCRIBER_JWT_KEY: ${MERCURE_SUBSCRIBER_JWT_KEY:-}
     build:
       context: ..
       dockerfile: docker/Dockerfile
@@ -79,7 +114,7 @@ services:
     security_opt: [no-new-privileges:true]
     mem_limit: 96m
     pids_limit: 16
-    networks: [outbound]
+    networks: [outbound, live]
     ports: ["8101:8080"]
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
@@ -95,6 +130,8 @@ networks:
   private:
     internal: true
   outbound: {}
+  live:
+    internal: true
 volumes:
   data: {}
   keys: {}

@@ -1,0 +1,113 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+
+function locationLabel(activity) {
+    return [activity.server, activity.project, activity.client].filter(Boolean).join(' · ');
+}
+
+function updateLabel(node, point) {
+    const data = point.activity;
+    const age = Date.now() - Date.parse(data.observed_at);
+    const state = point.archived_at ? 'offline' : navigator.onLine && age >= -2000 && age < 15000
+        ? data.state : 'unknown';
+    const key = 'activity' + state.charAt(0).toUpperCase() + state.slice(1);
+    const text = t[key] || t.activityUnknown;
+    if (node.textContent !== text) node.textContent = text;
+    if (node.dataset.state !== state) node.dataset.state = state;
+}
+
+function showActivity() {
+    if (!active || blocked) return;
+    const data = active.point.activity;
+    const heading = $('#activity');
+    const note = $('#observation');
+    heading.hidden = note.hidden = !data;
+    if (!data) return;
+    updateLabel(heading, active.point);
+    const detail = [locationLabel(data), heading.textContent,
+        t.activityTime + ' · ' + new Date(data.observed_at).toLocaleString(document.documentElement.lang),
+        t.activityHelp].join('\n');
+    if (note.textContent !== detail) note.textContent = detail;
+}
+
+(() => {
+    let current, retry, pending;
+    const visible = () => !blocked && !document.hidden && navigator.onLine;
+    function age() {
+        if (blocked) return;
+        showActivity();
+        for (const node of document.querySelectorAll('#rows .sessionState')) updateLabel(node, node.point);
+    }
+    function stop() {
+        clearTimeout(retry);
+        clearTimeout(pending);
+        current?.abort();
+        current = null;
+    }
+    function invalidate() {
+        clearTimeout(pending);
+        pending = setTimeout(refreshVisible, 150);
+    }
+    async function subscribe() {
+        if (!visible() || current || !rights.includes('messages.inbox')) return;
+        const controller = current = new AbortController();
+        const signal = controller.signal;
+        let timer = setTimeout(() => controller.abort(), 8000);
+        let delay = 15000;
+        try {
+            const response = await fetch('/app/live', {headers:{'X-SoHub-View':scope}, signal,
+                credentials:'same-origin', cache:'no-store', redirect:'error'});
+            if (response.status === 204) { delay = 0; return; }
+            if (!response.ok) return;
+            const grant = await response.json();
+            const endpoint = new URL(grant.url, location.href);
+            if (endpoint.origin !== location.origin || endpoint.pathname !== '/.well-known/mercure'
+                || !grant.token || !grant.topic || !Number.isFinite(grant.expires)) return;
+            endpoint.search = new URLSearchParams({match:grant.topic});
+            const stream = await fetch(endpoint, {signal, redirect:'error', credentials:'same-origin',
+                cache:'no-store', headers:{Authorization:'Bearer ' + grant.token, Accept:'text/event-stream'}});
+            if (!stream.ok || !stream.headers.get('Content-Type')?.startsWith('text/event-stream')) return;
+            clearTimeout(timer);
+            timer = setTimeout(() => { delay = 400; controller.abort(); }, 54000);
+            const reader = stream.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+            while (visible() && !signal.aborted) {
+                const {done, value} = await reader.read();
+                if (done || signal.aborted) break;
+                buffer += decoder.decode(value, {stream:true});
+                if (buffer.length > 65536) return;
+                const frames = buffer.split(/\r?\n\r?\n/);
+                buffer = frames.pop();
+                for (const frame of frames) {
+                    if (/^data: *\{"changed":true\}\r?$/m.test(frame)) invalidate();
+                }
+            }
+        } catch {
+            // Periodic reads remain authoritative, including behind a buffering proxy.
+        } finally {
+            clearTimeout(timer);
+            controller.abort();
+            if (current === controller) {
+                current = null;
+                if (delay && visible()) retry = setTimeout(subscribe, delay);
+            }
+        }
+    }
+    function resume() {
+        age();
+        if (visible()) subscribe();
+        else stop();
+    }
+    setInterval(age, 1000);
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('online', resume);
+    window.addEventListener('offline', resume);
+    window.addEventListener('pagehide', stop);
+    window.addEventListener('pageshow', event => {
+        resume();
+        if (event.persisted) refreshVisible();
+    });
+    document.addEventListener('sohub-ended', stop);
+    resume();
+})();

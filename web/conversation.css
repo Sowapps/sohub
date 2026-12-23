@@ -122,3 +122,11 @@
 #quoteDraft span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 #conversation #cancelReply { margin: 0; min-width: 44px; padding: 0; font-size: 1.35rem; font-weight: normal }
 @media (prefers-reduced-motion: reduce) { #history article { translate: none } }
+
+#details .peer { display:grid; min-width:0; text-align:left; line-height:1.15 }
+#activity, .sessionState { color:var(--muted); font-size:.8125rem; font-weight:500; line-height:1.35 }
+#activity { white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+#activity[data-state=idle], .sessionState[data-state=idle] { color:#17654d }
+#activity[data-state=permission], .sessionState[data-state=permission] { color:var(--accent); font-weight:700 }
+#activity:is([data-state=working],[data-state=thinking]), .sessionState:is([data-state=working],[data-state=thinking]) { color:#24599b }
+#observation { white-space:pre-line; line-height:1.5; overflow-wrap:anywhere }

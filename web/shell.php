@@ -40,10 +40,13 @@ $connection = static function () use ($offer, $escape, $label) {
     <link rel="stylesheet" href="/app/manage.css">
     <?php endif ?>
     <?php if (!$managing): ?><script defer src="/app/messages.js"></script>
+    <script defer src="/app/questions.js"></script>
     <script defer src="/app/attachments.js"></script><?php endif ?>
     <script defer src="/app/<?= $managing ? 'manage' : 'app' ?>.js"></script>
     <?php if (!$managing): ?>
     <link rel="stylesheet" href="/app/conversation.css">
+    <link rel="stylesheet" href="/app/questions.css">
+    <script defer src="/app/live.js"></script>
     <script defer src="/app/conversation.js"></script>
     <?php endif ?>
     <link rel="stylesheet" href="/app/layout.css">
@@ -133,7 +136,7 @@ $connection = static function () use ($offer, $escape, $label) {
                     </svg>
                 </button>
                 <h1><button id="details" aria-haspopup="dialog" title="<?= $label('contactDetails') ?>">
-                    <span id="recipient" tabindex="-1"></span><svg width="16" height="16" viewBox="0 0 20 20" fill="none"
+                    <span class="peer"><span id="recipient" tabindex="-1"></span><small id="activity" hidden></small></span><svg width="16" height="16" viewBox="0 0 20 20" fill="none"
                         stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
                 </button></h1>
                 <?php if ($can(Operation::History)): ?>
@@ -146,6 +149,7 @@ $connection = static function () use ($offer, $escape, $label) {
             </div>
             <dialog id="sessionDetails" aria-labelledby="detailTitle">
                 <h2 id="detailTitle"></h2>
+                <p id="observation" hidden></p>
                 <small><?= $label('contactIdentifier') ?></small>
                 <p class="identifier" id="binding"></p>
                 <div id="sharing" hidden>

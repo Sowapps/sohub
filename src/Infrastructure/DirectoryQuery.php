@@ -28,6 +28,12 @@ final readonly class DirectoryQuery implements Directory
                 SQL,
             Operation::Contacts => <<<'SQL'
                 SELECT r.id, r.revision, r.name, r.capabilities, r.availability,
+                    CASE WHEN a.contact_id IS NOT NULL THEN json_strip_nulls(json_build_object(
+                        'client', a.client, 'server', a.server_name, 'project', a.project,
+                        'observed_at', to_char(a.observed_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+                        'state', CASE WHEN w.closed IS NOT NULL THEN 'offline'
+                            WHEN a.observed_at + interval '15 seconds' > statement_timestamp() THEN a.state
+                            ELSE 'unknown' END)) END AS activity,
                     to_char(w.deadline, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS session_until,
                     to_char(w.closed, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS archived_at,
                     to_char(r.observed_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS observed_at
@@ -81,8 +87,10 @@ final readonly class DirectoryQuery implements Directory
         foreach ($items as $index => $item) {
             if (isset($item['capabilities'])) {
                 $items[$index]['capabilities'] = json_decode($item['capabilities'], flags: JSON_THROW_ON_ERROR);
-                if ($retained && isset($item['session_until'])) {
-                    $items[$index] += SessionActivity::describe($this->db,$item['id'],isset($item['archived_at']));
+                if (isset($item['activity'])) {
+                    $items[$index]['activity'] = json_decode($item['activity'], true, flags: JSON_THROW_ON_ERROR);
+                } else {
+                    unset($items[$index]['activity']);
                 }
                 if ($item['archived_at'] !== null) {
                     $items[$index]['capabilities'] = [];

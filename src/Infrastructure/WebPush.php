@@ -38,6 +38,26 @@ final readonly class WebPush
         return $caller;
     }
 
+    // A fresh permission incident of one exact, current, open session this caller
+    // owns and is authorized to see. Anything else, including a cleared state, is no alert.
+    private function intervention(Context $caller, string $skip = '{}', ?string $only = null): ?array
+    {
+        if (!$caller->source || $caller->represented || $caller->delegation
+            || !in_array($caller->channel, ['web', 'phone'], true)) {
+            return null;
+        }
+        return $this->db->run('WITH owned AS ('.SessionWindow::OWNED.') '.<<<'SQL'
+            SELECT o.contact, a.intervention FROM owned o
+            JOIN allowed_contact g ON g.contact_id = o.contact
+            JOIN session_activity a ON a.contact_id = o.contact AND a.instance_id = o.instance_id
+            WHERE g.context_id = ? AND o.organization_id = ? AND o.actor_id = ? AND o.source_id = ?
+                AND o.closed IS NULL AND a.state = 'permission' AND a.intervention IS NOT NULL
+                AND a.observed_at >= statement_timestamp() - interval '15 seconds'
+                AND a.intervention <> ALL(?::uuid[]) AND a.intervention = coalesce(?::uuid, a.intervention)
+            ORDER BY a.observed_at DESC, a.intervention LIMIT 1
+            SQL, [$caller->id, $caller->organization, $caller->actor, $caller->source, $skip, $only])->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
     public function change(string $context, string $action, string $endpoint): array
     {
         return $this->db->transaction(function () use ($context, $action, $endpoint) {
@@ -56,12 +76,22 @@ final readonly class WebPush
                 $sealed = base64_encode($nonce.sodium_crypto_secretbox($endpoint, $nonce, $this->secret));
                 $this->db->run('INSERT INTO web_push (fingerprint, context_id, sealed_endpoint) VALUES (?, ?, ?)
                     ON CONFLICT (fingerprint) DO UPDATE SET context_id = excluded.context_id,
-                    sealed_endpoint = excluded.sealed_endpoint, last_delivery = NULL', [$id, $context, $sealed]);
+                    sealed_endpoint = excluded.sealed_endpoint, last_delivery = NULL,
+                    waking_for_intervention = false,
+                    announced = CASE WHEN web_push.context_id = excluded.context_id
+                        THEN web_push.announced ELSE ARRAY[]::uuid[] END,
+                    last_intervention = CASE WHEN web_push.context_id = excluded.context_id
+                        THEN web_push.last_intervention END', [$id, $context, $sealed]);
             } elseif ($action === 'disable') {
                 $this->db->run('DELETE FROM web_push WHERE fingerprint = ? AND context_id = ?', $params);
             } elseif ($action === 'wake') {
-                $delivery = $this->db->run('SELECT last_delivery FROM web_push
-                    WHERE fingerprint = ? AND context_id = ? FOR SHARE', $params)->fetchColumn();
+                $state = $this->db->run('SELECT last_delivery, last_intervention, waking_for_intervention FROM web_push
+                    WHERE fingerprint = ? AND context_id = ? FOR SHARE', $params)->fetch(PDO::FETCH_ASSOC) ?: [];
+                $delivery = $state['last_delivery'] ?? null;
+                if ($state['waking_for_intervention'] ?? false) {
+                    $alert = $this->intervention($caller, only: $state['last_intervention']);
+                    return $alert ? ['view' => $context, 'contact' => $alert['contact'], 'intervention' => true] : [];
+                }
                 if ($delivery && $item = (new WebInbox($this->db))->pending($caller, delivery: $delivery, alertsOnly: true)['items'][0] ?? null) {
                     return ['view' => $context, 'contact' => $item['contact_point_id']];
                 }
@@ -77,8 +107,12 @@ final readonly class WebPush
         $job = $this->db->transaction(function () {
             $row = $this->db->run("SELECT w.* FROM web_push w JOIN access_context c ON c.id = w.context_id
                 WHERE w.next_check <= clock_timestamp() AND c.revoked_at IS NULL AND c.expires_at > clock_timestamp()
-                AND EXISTS (SELECT 1 FROM message m JOIN delivery d ON d.message_id = m.id
+                AND (EXISTS (SELECT 1 FROM message m JOIN delivery d ON d.message_id = m.id
                     JOIN delivery_work q ON q.delivery_id = d.id WHERE m.target_id = c.source_id AND NOT m.silent)
+                    OR EXISTS (SELECT 1 FROM session_activity a JOIN allowed_contact g ON g.contact_id = a.contact_id
+                        WHERE g.context_id = c.id AND a.state = 'permission' AND a.intervention IS NOT NULL
+                        AND a.intervention <> ALL(w.announced)
+                        AND a.observed_at >= statement_timestamp() - interval '15 seconds'))
                 ORDER BY next_check LIMIT 1 FOR UPDATE OF w SKIP LOCKED")->fetch(PDO::FETCH_ASSOC);
             if (!$row) {
                 return null;
@@ -87,19 +121,36 @@ final readonly class WebPush
                 [$row['fingerprint']]);
             try {
                 $caller = $this->authorized($row['context_id']);
-                $items = (new WebInbox($this->db))->pending($caller, alertsOnly: true)['items'];
+                $alert = $this->intervention($caller, $row['announced']);
+                $items = $alert && $alert['intervention'] !== $row['last_intervention'] ? []
+                    : (new WebInbox($this->db))->pending($caller, alertsOnly: true)['items'];
             } catch (Fault $error) {
                 if ($error->status !== 403) {
                     throw $error;
                 }
                 return null;
             }
+            // A new incident goes first. Regular messages follow on the next check of this row.
+            $column = 'last_delivery';
             $last = end($items);
-            if (!$last || $last['id'] === $row['last_delivery']) {
+            $sent = $last ? $last['id'] : null;
+            if ($alert && $alert['intervention'] !== $row['last_intervention']) {
+                $column = 'last_intervention';
+                $sent = $alert['intervention'];
+            }
+            if (!$sent || $sent === $row[$column]) {
                 return null;
             }
-            $this->db->run('UPDATE web_push SET last_delivery = ? WHERE fingerprint = ?', [$last['id'], $row['fingerprint']]);
-            return $row + ['sent' => $last['id']];
+            if ($alert) {
+                $this->db->run("UPDATE web_push SET last_intervention = ?, waking_for_intervention = true,
+                    announced = array_append(ARRAY(SELECT intervention FROM session_activity
+                        WHERE intervention = ANY(web_push.announced)), ?::uuid) WHERE fingerprint = ?",
+                    [$sent, $sent, $row['fingerprint']]);
+            } else {
+                $this->db->run("UPDATE web_push SET last_delivery = ?, waking_for_intervention = false
+                    WHERE fingerprint = ?", [$sent, $row['fingerprint']]);
+            }
+            return $row + ['sent' => $sent, 'column' => $column];
         });
         if (!$job) {
             return false;
@@ -110,13 +161,14 @@ final readonly class WebPush
             return false;
         }
         $status = ($transport ?? $this->sender->send(...))($endpoint);
-        $where = ' WHERE fingerprint = ? AND context_id = ? AND last_delivery = ?';
+        $column = $job['column'];
+        $where = " WHERE fingerprint = ? AND context_id = ? AND $column = ?";
         $args = [$job['fingerprint'], $job['context_id'], $job['sent']];
         if (in_array($status, [404, 410], true)) {
             $this->db->run('DELETE FROM web_push'.$where, $args);
         } elseif ($status < 200 || $status >= 300) {
-            $this->db->run("UPDATE web_push SET last_delivery = ?, next_check = now() + interval '1 minute'".$where,
-                [$job['last_delivery'], ...$args]);
+            $this->db->run("UPDATE web_push SET $column = ?, announced = ?::uuid[], waking_for_intervention = ?::boolean, next_check = now() + interval '1 minute'".$where,
+                [$job[$column], $job['announced'], (int)$job['waking_for_intervention'], ...$args]);
         }
         return true;
     }

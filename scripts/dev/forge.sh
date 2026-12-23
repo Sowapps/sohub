@@ -10,6 +10,7 @@ fi
 case "$1" in check|prepare|build|start|status|health|receipts|restart|install|stop) ;; *) exit 2 ;; esac
 
 unset DOCKER_CONTEXT DOCKER_TLS DOCKER_TLS_VERIFY DOCKER_CERT_PATH COMPOSE_PROFILES COMPOSE_ENV_FILES
+unset MERCURE_PUBLISHER_JWT_KEY MERCURE_SUBSCRIBER_JWT_KEY
 unset SOHUB_ADMIN_PASSWORD SOHUB_DB_PASSWORD SOHUB_PUSH_KEY SOHUB_PUSH_CONTACT SOHUB_PUSH_PEM
 export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock" COMPOSE_DISABLE_ENV_FILE=1
 compose=(docker compose --project-name sohub --file docker/compose.forge.yaml)
@@ -30,7 +31,7 @@ if [[ "$1" == prepare ]]; then
     docker build -t sowapps/sohub-web5-base:26.04 "$recipes/base"
     docker build -t sowapps/sohub-web5-php:8.5 --build-arg PHP_VERSION=8.5 \
         --build-arg BASE_IMAGE=sowapps/sohub-web5-base:26.04 "$recipes/php"
-    SOHUB_ADMIN_PASSWORD=x SOHUB_DB_PASSWORD=x SOHUB_PUSH_KEY=x "${compose[@]}" --env-file /dev/null pull gateway
+    SOHUB_ADMIN_PASSWORD=x SOHUB_DB_PASSWORD=x SOHUB_PUSH_KEY=x "${compose[@]}" --env-file /dev/null pull gateway hub
     docker image inspect postgres:18 >/dev/null 2>&1 || docker pull postgres:18
     exit 0
 fi
@@ -55,6 +56,15 @@ if [[ ! -f "$settings" || -L "$settings" || ! -O "$settings" || "$(stat -c %a "$
     echo 'Expected private local/forge/instance.env with mode 0600.' >&2
     exit 1
 fi
+if [[ "$1" == start || "$1" == restart ]]; then
+    for key in MERCURE_PUBLISHER_JWT_KEY MERCURE_SUBSCRIBER_JWT_KEY; do
+        if ! grep -q "^$key=" "$settings"; then
+            secret=$(openssl rand -hex 32)
+            printf '\n%s=%s\n' "$key" "$secret" >> "$settings"
+        fi
+        grep -Eq "^$key=[0-9a-f]{64}$" "$settings" || exit 1
+    done
+fi
 compose+=(--env-file "$settings")
 case "$1" in
     build|start)
@@ -65,10 +75,10 @@ case "$1" in
             --label "org.opencontainers.image.revision=$revision" --tag sowapps/forge-sohub:dev -
         if [[ "$1" == build ]]; then exit 0; fi
         "${compose[@]}" up -d --wait database
-        "${compose[@]}" stop sohub worker gateway
+        "${compose[@]}" stop sohub worker gateway relay hub
         "${compose[@]}" run --rm --no-deps -T setup
         "${compose[@]}" run --rm --no-deps -T setup php scripts/migrate.php
-        "${compose[@]}" up -d --no-build --wait sohub worker gateway
+        "${compose[@]}" up -d --no-build --wait sohub worker gateway relay hub
         ;;
     status) "${compose[@]}" ps --all ;;
     health) "${compose[@]}" exec -T --user www-data sohub php scripts/health.php ;;
@@ -77,10 +87,10 @@ case "$1" in
         "${compose[@]}" exec -T database psql -XqAt -U sohub -d sohub -v ON_ERROR_STOP=1 < scripts/dev/receipts.sql
         ;;
     restart)
-        "${compose[@]}" stop sohub worker gateway
+        "${compose[@]}" stop sohub worker gateway relay hub
         "${compose[@]}" up -d --wait --no-build database
-        "${compose[@]}" up -d --wait --no-build sohub worker gateway
+        "${compose[@]}" up -d --wait --no-build sohub worker gateway relay hub
         ;;
     install) "${compose[@]}" run --rm --no-deps -T setup php scripts/install.php ;;
-    stop) "${compose[@]}" stop sohub worker gateway database ;;
+    stop) "${compose[@]}" stop sohub worker gateway relay hub database ;;
 esac

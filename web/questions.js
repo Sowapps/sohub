@@ -1,0 +1,421 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+
+// Browser answers to incoming structured questions (item.form).
+// No <form> element (the shell owns global form selectors), no HTML parsing, no imports.
+// Cards are cached per chat object and message id so drafts survive every renderChat().
+const questionBoard = (() => {
+    const CAP = 850;                // Terminal payload cap, encoded bytes.
+    const SHELL_QUOTE = '\\u0027'; // JSON_HEX_APOS on the terminal adapter.
+    const FIELD_ID = /^[a-z][a-z0-9_]{0,31}$/;
+    const CONTROLS = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\p{Cf}]/u;
+    const ANSWERABLE = ['received', 'read', 'transmitted'];
+    const encoder = new TextEncoder();
+    const registry = new WeakMap();
+    let serial = 0;
+    let pressedAt = -Infinity;
+
+    // The pointer is recorded so a deliberate click-away is told apart from a re-render that removed the field.
+    document.addEventListener('pointerdown', () => { pressedAt = performance.now(); }, true);
+
+    const copy = key => (typeof t === 'object' && t && t[key]) || key;
+    const fill = (template, ...values) => { let i = 0; return template.replace(/%s/g, () => values[i++] ?? ''); };
+    const size = value => Array.from(value).length;
+    const oneLine = value => typeof value === 'string' && !CONTROLS.test(value);
+    const bytes = value => encoder.encode(JSON.stringify(value).replaceAll("'", SHELL_QUOTE)).length;
+
+    function validForm(form) {
+        if (!Array.isArray(form) || form.length < 1 || form.length > 8) return false;
+        const ids = new Set();
+        return form.every(q => {
+            if (!q || typeof q !== 'object' || Array.isArray(q)) return false;
+            if (Object.keys(q).some(key => !['id', 'label', 'kind', 'required', 'options'].includes(key))) return false;
+            if (typeof q.id !== 'string' || !FIELD_ID.test(q.id) || ids.has(q.id)) return false;
+            ids.add(q.id);
+            if (!oneLine(q.label) || size(q.label) < 1 || size(q.label) > 200) return false;
+            if (typeof q.required !== 'boolean' || !['text', 'single', 'multiple'].includes(q.kind)) return false;
+            if (q.kind === 'text') return !('options' in q);
+            return Array.isArray(q.options) && q.options.length >= 2 && q.options.length <= 20
+                && new Set(q.options).size === q.options.length
+                && q.options.every(option => oneLine(option) && size(option) >= 1 && size(option) <= 100);
+        });
+    }
+
+    function until(item) {
+        const time = Date.parse(item.questionUntil);
+        return Number.isNaN(time) ? null : time;
+    }
+
+    function mode(state) {
+        const { chat, item } = state;
+        if (item.answeredBy || state.answeredId) return 'answered';
+        if (state.intent) return 'unconfirmed';
+        if (chat.point?.archived_at) return 'archived';
+        const limit = until(item);
+        if (limit !== null && Date.now() >= limit) return 'expired';
+        if (blocked || !canWrite(chat.point) || !ANSWERABLE.includes(item.state)) return 'unavailable';
+        return 'open';
+    }
+
+    function set(node, name, value) {
+        if (node.getAttribute(name) !== value) node.setAttribute(name, value);
+    }
+
+    function mark(q) {
+        return q.required ? element('span', '(' + copy('questionRequired') + ')', 'questionMark') : '';
+    }
+
+    function build(chat, item) {
+        const state = { chat, item, id: item.id, key: JSON.stringify(item.form), fields: new Map(), focus: null,
+            sending: false, checking: false, intent: null, answeredId: null, notice: '', timer: 0 };
+        const node = element('fieldset', '', 'questionCard');
+        node.append(element('legend', copy('questionTitle')));
+        for (const q of item.form) {
+            const base = 'question' + (++serial);
+            const error = element('div', '', 'questionError');
+            error.id = base + '-error';
+            let wrap, nodes;
+            if (q.kind === 'multiple') {
+                wrap = element('fieldset', '', 'questionField questionGroup');
+                const legend = element('legend', q.label + (q.required ? ' ' : ''));
+                legend.append(mark(q));
+                wrap.append(legend);
+                nodes = q.options.map(option => {
+                    const box = document.createElement('input');
+                    box.type = 'checkbox';
+                    const row = element('label', '', 'questionChoice');
+                    row.append(box, element('span', option));
+                    wrap.append(row);
+                    return box;
+                });
+                wrap.setAttribute('aria-describedby', error.id);
+            } else {
+                wrap = element('div', '', 'questionField');
+                const label = element('label', q.label + (q.required ? ' ' : ''), 'questionLabel');
+                label.htmlFor = base;
+                label.append(mark(q));
+                let control;
+                if (q.kind === 'single') {
+                    control = document.createElement('select');
+                    control.append(new Option(copy('questionChoose'), ''));
+                    q.options.forEach((option, index) => control.append(new Option(option, String(index))));
+                } else {
+                    control = document.createElement('input');
+                    control.type = 'text';
+                    control.autocomplete = 'off';
+                }
+                control.id = base;
+                control.required = q.required;
+                control.setAttribute('aria-describedby', error.id);
+                nodes = [control];
+                wrap.append(label, control);
+            }
+            wrap.append(error);
+            node.append(wrap);
+            state.fields.set(q.id, { q, nodes, error });
+        }
+        state.count = element('div', '', 'questionCount');
+        state.alert = element('div', '', 'questionError');
+        state.alert.setAttribute('role', 'alert');
+        state.send = element('button', copy('questionSend'), 'questionSend');
+        state.check = element('button', copy('check'), 'questionCheck');
+        state.send.type = state.check.type = 'button';
+        state.meta = element('span', '', 'questionMeta');
+        state.status = element('span', '', 'questionStatus');
+        state.status.setAttribute('role', 'status');
+        state.status.tabIndex = -1;
+        const foot = element('div', '', 'questionFoot');
+        foot.append(state.meta, state.status);
+        node.append(state.count, state.alert, state.send, state.check, foot);
+        state.node = node;
+        wire(state);
+        return state;
+    }
+
+    function wire(state) {
+        const { node } = state;
+        state.send.addEventListener('click', () => submit(state));
+        state.check.addEventListener('click', () => verify(state));
+        node.addEventListener('input', event => edited(state, event));
+        node.addEventListener('change', event => edited(state, event));
+        node.addEventListener('keydown', event => {
+            if (event.key === 'Enter' && !event.isComposing && !event.shiftKey && !event.ctrlKey && !event.altKey
+                && !event.metaKey && event.target.type === 'text') {
+                event.preventDefault();
+                submit(state);
+            }
+        });
+        // Keep long-press, swipe-to-reply and the message menu of the enclosing bubble away from the fields.
+        node.addEventListener('pointerdown', event => { if (!event.target.closest('button')) event.stopPropagation(); });
+        node.addEventListener('contextmenu', event => event.stopPropagation());
+        node.addEventListener('focusin', event => { state.focus = event.target; });
+        node.addEventListener('focusout', event => {
+            // A null related target is either a removal by renderChat() or a click on empty space.
+            if (event.relatedTarget || performance.now() - pressedAt < 400) state.focus = null;
+        });
+    }
+
+    function collect(state) {
+        const answers = [], lines = [], raw = new Map();
+        for (const { q, nodes } of state.fields.values()) {
+            let values = [];
+            if (q.kind === 'text') {
+                const value = nodes[0].value.trim();
+                raw.set(q.id, value);
+                if (value) values = [value];
+            } else if (q.kind === 'single') {
+                if (nodes[0].value !== '') values = [q.options[Number(nodes[0].value)]];
+            } else {
+                values = q.options.filter((option, index) => nodes[index].checked);
+            }
+            if (values.length) answers.push({ id: q.id, values });
+            lines.push(q.label + ': ' + (values.length ? values.map(value => JSON.stringify(value)).join(', ') : '(no answer)'));
+        }
+        return { answers, text: lines.join('\n'), raw };
+    }
+
+    function problem(field, message) {
+        field.error.textContent = message;
+        for (const control of field.nodes) {
+            if (message) control.setAttribute('aria-invalid', 'true');
+            else control.removeAttribute('aria-invalid');
+        }
+    }
+
+    function counter(state) {
+        const used = bytes(collect(state).text);
+        const label = used > CAP ? fill(copy('questionTooLong'), used, CAP) : fill(copy('questionBytes'), used, CAP);
+        if (state.count.textContent !== label) state.count.textContent = label;
+        state.count.classList.toggle('over', used > CAP);
+        return used;
+    }
+
+    function edited(state, event) {
+        for (const field of state.fields.values()) {
+            if (field.nodes.includes(event.target)) problem(field, '');
+        }
+        state.alert.textContent = '';
+        state.notice = '';
+        apply(state);
+    }
+
+    function validate(state) {
+        const out = collect(state);
+        let first = null;
+        for (const field of state.fields.values()) {
+            const { q } = field;
+            const present = out.answers.some(answer => answer.id === q.id);
+            let message = '';
+            if (q.required && !present) message = copy('questionMissing');
+            else if (q.kind === 'text' && present) {
+                const value = out.raw.get(q.id);
+                if (!oneLine(value)) message = copy('questionLine');
+                else if (size(value) > 1000) message = fill(copy('questionLong'), 1000);
+            }
+            problem(field, message);
+            if (message && !first) first = field.nodes[0];
+        }
+        let alert = '';
+        const used = bytes(out.text);
+        if (!out.answers.length && !first) alert = copy('questionNone');
+        else if (used > CAP) alert = fill(copy('questionTooLong'), used, CAP);
+        state.alert.textContent = alert;
+        if (first || alert) {
+            (first || [...state.fields.values()][0].nodes[0]).focus({ preventScroll: true });
+            return null;
+        }
+        return out;
+    }
+
+    function text(state, m) {
+        if (m === 'answered') return copy('questionAnswered');
+        if (m === 'archived') return copy('archived');
+        if (m === 'expired') return copy('questionExpired');
+        if (m === 'unavailable') return copy('questionUnavailable');
+        if (m === 'unconfirmed') return state.checking ? copy('pending') : state.notice || copy('questionUnconfirmed');
+        if (state.sending) return copy('pending');
+        return navigator.onLine ? state.notice : copy('offlineMessage');
+    }
+
+    // Idempotent: only changes what differs, so polling never disturbs typing, focus or the live region.
+    function apply(state) {
+        const { node, chat } = state;
+        const hadFocus = node.contains(document.activeElement);
+        const m = mode(state);
+        const locked = m !== 'open' || state.sending;
+        node.dataset.state = m;
+        for (const field of state.fields.values()) {
+            for (const control of field.nodes) if (control.disabled !== locked) control.disabled = locked;
+        }
+        state.send.hidden = m !== 'open';
+        set(state.send, 'aria-disabled', String(state.sending || !navigator.onLine));
+        state.check.hidden = !(m === 'unconfirmed' && rights.includes('messages.get'));
+        set(state.check, 'aria-disabled', String(state.checking || !navigator.onLine));
+        state.count.hidden = m !== 'open';
+        if (m === 'open') counter(state);
+        const limit = until(state.item);
+        const meta = limit !== null && m === 'open' ? fill(copy('questionUntil'),
+            new Date(limit).toLocaleString(document.documentElement.lang, { dateStyle: 'short', timeStyle: 'short' })) : '';
+        if (state.meta.textContent !== meta) state.meta.textContent = meta;
+        const status = text(state, m);
+        if (state.status.textContent !== status) state.status.textContent = status;
+        if (m !== 'open' && state.alert.textContent) state.alert.textContent = '';
+        if (m === 'open' && limit !== null && !state.timer && limit > Date.now()) {
+            state.timer = setTimeout(() => { state.timer = 0; apply(state); }, Math.min(limit - Date.now() + 50, 2 ** 31 - 1));
+        } else if (m !== 'open' && state.timer) {
+            clearTimeout(state.timer);
+            state.timer = 0;
+        }
+        // Only when the control that held focus was just removed from use, never because of a poll.
+        if (hadFocus && node.isConnected && !node.contains(document.activeElement)) {
+            state.status.focus({ preventScroll: true });
+        }
+    }
+
+    function restoreFocus(state) {
+        queueMicrotask(() => {
+            const target = state.focus;
+            if (!target || !state.node.isConnected || !state.node.contains(target) || target.disabled
+                || target.closest('[hidden]') || (document.activeElement && document.activeElement !== document.body)) return;
+            target.focus({ preventScroll: true });
+        });
+    }
+
+    function accept(state, intent, result) {
+        const { chat, item } = state;
+        const content = intent.input.content;
+        if (!result?.id || !result.deliveries?.[0]) throw new Error('unavailable');
+        if (result.in_reply_to !== item.id) throw new Error('request_conflict');
+        if (result.content && (result.content.text !== content.text
+            || (result.content.answers !== undefined && JSON.stringify(result.content.answers) !== JSON.stringify(content.answers)))) {
+            throw new Error('request_conflict');
+        }
+        chat.change = (chat.change || 0) + 1;
+        if (!chat.history.some(row => row.id === result.id)) {
+            chat.history.push({ id: result.id, text: content.text, replyTo: item.id, state: result.deliveries[0].state });
+        }
+        const held = state.node.contains(document.activeElement);
+        state.answeredId = result.id;
+        state.intent = null;
+        state.notice = '';
+        if (active === chat) {
+            renderChat();
+            syncHistory(false, true);
+        } else apply(state);
+        // The action was replaced by a status: hand focus to it only if the user was on this card.
+        if (held && state.node.isConnected && !state.node.contains(document.activeElement)) {
+            state.status.focus({ preventScroll: true });
+        }
+    }
+
+    function refuse(state, intent, error) {
+        const code = error?.message;
+        if (blocked || code === 'denied') return;
+        let reread = false;
+        if (code === 'offline') state.notice = copy('offlineMessage');
+        else if (code === 'rate_limited') state.notice = copy('throttled');
+        else if (code === 'invalid_input') { state.notice = copy('invalid'); reread = true; }
+        else if (['not_found', 'unsupported_capability'].includes(code)) { state.notice = copy('missing'); reread = true; }
+        else if (code === 'expired') { state.notice = copy('expired'); reread = true; }
+        else {
+            // Possible effect: never replay. Only a lookup or the next history read may settle it.
+            state.intent = intent;
+            state.notice = code === 'request_conflict' ? copy('conflict') : '';
+        }
+        apply(state);
+        // The server decides whether the question is answered, expired or archived.
+        if (reread && active === state.chat) syncHistory(false, true);
+    }
+
+    async function submit(state) {
+        if (state.sending || state.checking || mode(state) !== 'open' || !navigator.onLine) return;
+        const answer = validate(state);
+        if (!answer) return;
+        const intent = {
+            request_id: crypto.randomUUID(),
+            expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString().replace(/\.\d+Z$/, 'Z'),
+            input: {
+                in_reply_to: state.item.id,
+                content: { type: 'text', version: 1, text: answer.text, answers: answer.answers },
+            },
+        };
+        state.sending = true;
+        state.notice = '';
+        if (state.node.contains(document.activeElement) && document.activeElement !== state.send) {
+            state.send.focus({ preventScroll: true });
+        }
+        apply(state);
+        let result, failure;
+        try { result = await request('messages.send.v1', intent); } catch (error) { failure = error; }
+        state.sending = false;
+        try {
+            if (failure) throw failure;
+            accept(state, intent, result);
+        } catch (error) {
+            refuse(state, intent, error);
+        }
+    }
+
+    async function verify(state) {
+        const intent = state.intent;
+        if (!intent || state.checking || state.sending || !navigator.onLine) return;
+        state.checking = true;
+        apply(state);
+        try {
+            const result = await request('messages.get.v1?original_request_id=' + encodeURIComponent(intent.request_id));
+            state.checking = false;
+            accept(state, intent, result);
+        } catch (error) {
+            state.checking = false;
+            if (blocked || error.message === 'denied') return;
+            state.notice = error.message === 'not_found' ? copy('noProof') : error.message === 'request_conflict'
+                ? copy('conflict') : copy('uncertain');
+            apply(state);
+        }
+    }
+
+    function card(chat, item) {
+        if (!item || item.direction !== 'incoming' || item.observed === 'local' || !item.id
+            || typeof item.text !== 'string' || !validForm(item.form)) return null;
+        if (!registry.has(chat)) registry.set(chat, new Map());
+        const cards = registry.get(chat);
+        let state = cards.get(item.id);
+        if (state && state.key !== JSON.stringify(item.form)) {
+            clearTimeout(state.timer);
+            state = null;
+        }
+        if (!state) {
+            state = build(chat, item);
+            cards.set(item.id, state);
+        }
+        state.item = item;
+        apply(state);
+        restoreFocus(state);
+        return state.node;
+    }
+
+    function refresh(chat) {
+        for (const state of registry.get(chat)?.values() ?? []) {
+            const row = chat.history.find(entry => entry.id === state.id);
+            if (row && validForm(row.form) && JSON.stringify(row.form) === state.key) state.item = row;
+            apply(state);
+        }
+    }
+
+    function forget(chat) {
+        for (const state of registry.get(chat)?.values() ?? []) clearTimeout(state.timer);
+        registry.delete(chat);
+    }
+
+    for (const name of ['online', 'offline']) {
+        window.addEventListener(name, () => {
+            try { if (active) refresh(active); } catch { /* The shell is not ready yet. */ }
+        });
+    }
+
+    return { card, refresh, forget };
+})();
+
+function questionCard(chat, item) { return questionBoard.card(chat, item); }
+function questionRefresh(chat) { questionBoard.refresh(chat); }
+function questionForget(chat) { questionBoard.forget(chat); }

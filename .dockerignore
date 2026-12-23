@@ -14,6 +14,7 @@
 !scripts/migrate.php
 scripts/dev/
 !scripts/worker.php
+!scripts/realtime.php
 !scripts/health.php
 !public/
 !public/**

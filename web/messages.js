@@ -223,7 +223,7 @@ const messageView = (() => {
         }
         const stop = () => clearTimeout(timer);
         bubble.addEventListener('contextmenu', event => {
-            if (event.target.closest('a,button')) return;
+            if (event.target.closest('a,button,.questionCard')) return;
             reset();
             event.preventDefault();
             stop();
@@ -241,7 +241,7 @@ const messageView = (() => {
             stop();
             reset();
             held=false;
-            if (!event.isPrimary || event.pointerType === 'mouse' || event.target.closest('a,button')) return;
+            if (!event.isPrimary || event.pointerType === 'mouse' || event.target.closest('a,button,.questionCard')) return;
             x=event.clientX; y=event.clientY;
             if (event.pointerType === 'touch' && canReply(chat,item)
                 && !event.target.closest('pre,table,.tableWrap,img')) swipe = event.pointerId;

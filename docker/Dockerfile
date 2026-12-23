@@ -22,6 +22,7 @@ COPY src/ src/
 COPY web/ web/
 COPY database/ database/
 COPY scripts/migrate.php scripts/migrate.php
+COPY scripts/realtime.php scripts/realtime.php
 COPY scripts/worker.php scripts/worker.php
 COPY scripts/health.php scripts/health.php
 # Avoid copying the dependency tree into a new layer on every source change.

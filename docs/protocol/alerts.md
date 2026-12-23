@@ -1,0 +1,36 @@
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+# Permission alerts
+
+A browser that already opted in to Web Push receives a bodyless wakeup when a
+session it owns waits for a local permission decision. Nothing about the
+session, the request or the endpoint is carried by the push.
+
+## Eligibility
+
+A `session_activity` row is an alert only when all of these hold at check time:
+
+- `state = 'permission'`, `intervention` is not null and
+  `observed_at >= statement_timestamp() - interval '15 seconds'`;
+- the row matches the current `SessionWindow::OWNED` session of that contact,
+  by `contact_id` and exact `instance_id`, and the session is not closed;
+- the session has the caller's organization, actor and source, and the caller
+  context is still allowed that contact, and is a web or phone view without
+  representation or delegation.
+
+The check runs on every worker tick and again on `wake`. Once the state clears,
+expires or loses any condition, there is no alert.
+
+## Delivery
+
+- `web_push.last_intervention` holds the last incident announced to a
+  subscription. A new `intervention` value sends one push; the same value never
+  sends another, whatever the observation time. Re-enabling the same
+  subscription in the same view keeps it.
+- A new incident is sent before regular messages for that subscription; messages
+  follow on the next check (10 seconds). Every check moves `next_check`, so
+  neither kind starves the other or other subscriptions.
+- A failed send restores the previous value and retries after a minute while
+  the incident is still eligible. 404 and 410 remove the subscription.
+- `wake` returns `{view, contact, intervention: true}` only while the incident
+  announced to this subscription is still eligible. Otherwise it falls back to
+  regular message behavior. The browser chooses the copy.

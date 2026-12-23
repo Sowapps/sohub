@@ -44,7 +44,7 @@ final readonly class Web
             $result = $this->push->change($id, $data['action'], $data['endpoint'] ?? '');
             if (isset($result['contact'])) {
                 $language = $request->getPreferredLanguage(['en', 'fr']);
-                $result['title'] = json_decode(file_get_contents(self::ROOT.'locales/'.$language.'.json'), true)['pushTitle'];
+                $result['title'] = json_decode(file_get_contents(self::ROOT.'locales/'.$language.'.json'), true)[!empty($result['intervention']) ? 'pushPermission' : 'pushTitle'];
             }
             return new JsonResponse((object) $result, 200, $headers);
         } catch (Fault $error) {
@@ -102,6 +102,13 @@ final readonly class Web
         } catch (Fault $error) {
             return new Response('', $error->status, $headers);
         }
+        if ($request->getPathInfo() === '/app/live') {
+            if ($request->headers->get('X-SoHub-View') !== $context) {
+                return new Response('', 403, $headers);
+            }
+            $grant = \Sowapps\SoHub\Infrastructure\Realtime::subscription($viewer);
+            return $grant ? new JsonResponse($grant, 200, $headers) : new Response('', 204, $headers);
+        }
         if ($request->getPathInfo() === '/app/connect') {
             if ($request->headers->get('X-SoHub-View') !== $context) {
                 return new Response('', 403, $headers);
@@ -113,7 +120,8 @@ final readonly class Web
             ] : null], 200, $headers);
         }
         foreach (['offer.js' => 'text/javascript', 'install.js' => 'text/javascript', 'scope.js' => 'text/javascript', 'app.css' => 'text/css', 'app.js' => 'text/javascript',
-            'conversation.css' => 'text/css', 'conversation.js' => 'text/javascript', 'messages.js' => 'text/javascript', 'attachments.js' => 'text/javascript',
+            'conversation.css' => 'text/css', 'conversation.js' => 'text/javascript', 'messages.js' => 'text/javascript',
+            'questions.js' => 'text/javascript', 'questions.css' => 'text/css', 'live.js' => 'text/javascript', 'attachments.js' => 'text/javascript',
             'layout.css' => 'text/css', 'manage.css' => 'text/css', 'manage.js' => 'text/javascript'] as $name => $type) {
             if ($request->getPathInfo() === '/app/'.$name) {
                 return new Response(file_get_contents(self::ROOT.$name), 200, $headers + ['Content-Type' => $type]);

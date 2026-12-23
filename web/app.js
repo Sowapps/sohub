@@ -45,8 +45,10 @@ function element(tag, text, className = '') {
 
 function endAccess() {
     blocked = true;
+    document.dispatchEvent(new Event('sohub-ended'));
     ++generation;
     attachments.clear();
+    for (const chat of chats.values()) questionForget(chat);
     chats.clear();
     directorySnapshot = null;
     next = null;
@@ -177,6 +179,7 @@ function renderChat() {
     $('#directory').hidden = true;
     $('#conversation').hidden = false;
     $('#recipient').textContent = active.point.name;
+    showActivity();
     $('#binding').replaceChildren(displayId(active.point.id));
     if ($('#draft') && $('#draft').value !== active.text) $('#draft').value = active.text;
     $('#history').replaceChildren();
@@ -207,6 +210,8 @@ function renderChat() {
         }
         messageView(bubble, item, active);
         attachments.show(bubble, item, active);
+        const question = questionCard(active, item);
+        if (question) bubble.append(question);
         $('#history').append(bubble);
     }
     controls();
@@ -250,8 +255,13 @@ async function syncHistory(older = false, background = false) {
             }
             changed = newlyClosed;
         } else if (result.session_until) chat.point.session_until = result.session_until;
+        if (chat.point.session_until) {
+            chat.point.activity = result.activity;
+            if (active === chat) showActivity();
+        }
         const rows = result.items.filter(item => item.contact_point_id === chat.point.id).reverse().map(item => ({
             recovered: item.recovered, timing: item.content?.timing, images: item.content?.images,
+            form: item.content?.form, questionUntil: item.question_until, answeredBy: item.answered_by,
             observed: item.observed_as,
             id: item.id, replyTo: item.in_reply_to, text: item.content?.text, state: item.deliveries[0].state, direction: item.direction,
         }));
@@ -312,6 +322,13 @@ function row(item) {
     body.append(element('strong', item.name));
     line.append(body);
     if (!device) {
+        if (item.activity) {
+            body.append(element('small', locationLabel(item.activity)));
+            const status = element('small', '', 'sessionState');
+            status.point = item;
+            updateLabel(status, item);
+            body.append(status);
+        }
         const date = item.archived_at || item.session_until;
         if (date) {
             const label = item.archived_at ? t.archivedAt : t.sessionUntil;
@@ -533,7 +550,7 @@ async function refreshCapabilities(chat) {
         const page = await request('contacts.list.v1?' + new URLSearchParams({query: chat.point.name, limit:'25'}));
         const point = page.items.find(item => item.id === chat.point.id);
         if (!point || active !== chat || blocked || !point.capabilities.includes('image.receive.v1')) return;
-        chat.point = point;
+        chat.point = {...chat.point, capabilities: point.capabilities};
         controls();
     } catch {
         // Keep the existing selection and draft while the catalogue is unavailable.
