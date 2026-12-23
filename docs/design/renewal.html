@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoHub · Session renewal</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.45 system-ui;color:#1d1d1f;background:#f4f1ed}
+main{max-width:660px;margin:auto;padding:16px 18px;min-height:100dvh;background:white;border-top:4px solid #c2410c}
+header,h2{font-size:18px} b,small{display:block}small{color:#615e5b;font-size:14px}
+h1{font-size:22px;margin:20px 0 12px}h2{margin:4px 0}article{padding:16px;border:1px solid #e6e2dd;border-radius:14px}
+button{background:white;color:inherit;min-height:44px;font:inherit;font-weight:600;cursor:pointer;border:none;border-radius:10px}
+#renew{background:#c2410c;color:white;width:100%;margin-top:14px}button:disabled{opacity:.8}
+.row{width:100%;text-align:left;padding:14px 0;border-bottom:1px solid #e6e2dd;border-radius:0}
+aside{padding:12px;background:#fff3ec;border-radius:10px}p{margin:8px 0}a{color:#a63608}footer{margin-top:24px}
+</style>
+<main><header><strong style="color:#c2410c">So</strong>Hub</header>
+<section id="list"><h1>Messages</h1>
+<article><small>Server connection</small><h2>Atlas · Codex</h2>
+<p>Start a new session on this server. Your earlier conversation stays read-only.</p>
+<small>Access until tomorrow at 08:49</small>
+<button id="renew">Reconnect</button><div role="status"></div></article>
+<button class="row" id="live" hidden>Atlas · Codex<small>Connected · Until tomorrow at 08:49</small></button>
+<button class="row" id="previous">Atlas · Codex<small>Read-only · Ended today at 08:49</small></button></section>
+<section id="archive" hidden><button id="back">← Messages</button><h2>Atlas · Codex</h2>
+<aside>Session ended · Read-only</aside><p>The review is ready.</p></section>
+<footer><small>Interactive preview · No connection is made</small><a href="composer.html">Try the editor</a></footer>
+</main><script>
+const el=id=>document.getElementById(id);
+el('previous').onclick=()=>{el('list').hidden=true;el('archive').hidden=false};
+el('back').onclick=()=>{el('list').hidden=false;el('archive').hidden=true};
+el('renew').onclick=event=>{
+ const button=event.currentTarget;
+ button.disabled=true;button.textContent='Connecting…';
+ document.querySelector('[role=status]').textContent='Waiting for the server…';
+ setTimeout(()=>{document.querySelector('article').hidden=true;el('live').hidden=false},1600);
+};
+</script></html>

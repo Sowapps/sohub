@@ -195,6 +195,10 @@ document.getElementById('cancel').onclick = () => {
     document.getElementById('new').hidden = true;
     document.getElementById('person').hidden = false;
 };
+document.querySelector("#page-sign-in button").onclick=event=>{
+ const b=event.currentTarget;b.disabled=true;b.textContent="Signing in…";
+ setTimeout(()=>{b.disabled=false;b.textContent="Sign in"},1600);
+};
 show();
 </script>
 </body>

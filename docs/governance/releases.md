@@ -72,3 +72,9 @@ After plan C, five outcomes remained. After plan D, the [implementation register
 **23 December 2026 · plan H.** The prepared connection survived a paused approval and repeated discovery failures in isolation. Chromium displayed the private notification with no SoHub page open and an active browser session. Keep physical Android installation, external push through the development gateway, the intended live model reply and confirmation on the phone open. Recheck concurrent client behavior on updates. The wrapper remains separate. No release tag.
 
 **Agent compatibility · 23 December.** The operator requested per-message control over guidance during work. Plan J implements opt-in guidance for the verified Codex terminal and idle delivery for other clients. Keep further client support pending proof of native input, draft and permission handling and reply correlation. A live browser subscription does not provide this capability.
+
+## V2 · first approved increment, 23 December 2026
+
+Plan L covers explicit renewal after expiry, retained history on the original authorized device, and reconnection to verified Codex and Claude clients. Keep the existing identity and deadline during a transient outage. After expiry use a fresh grant and instance. No automatic transfer of input, drafts or permissions. The old conversation remains separate and read-only where access permits. Revoke access to the device to end its archive access as well. The remaining V2 outline is still under review.
+
+The operator also confirmed two V1 interface corrections in this plan. Expand the editor on focus before typing and show immediate feedback when signing in or connecting a session. The V1 denominator stays at 80. Live delivery, local speech and a wrapper retain their earlier review criteria.

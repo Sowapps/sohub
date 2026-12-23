@@ -86,3 +86,9 @@ An incoming message can be selected by a rightward touch gesture or Reply in its
 Place an accented, single-line quote above the attachment strip with the sender and a short excerpt. A 44 px cancel control returns to the unchanged draft. The sent message shows its reference on the same side as the author. Resolve the parent from the authorized conversation. Use a neutral unavailable label when the source has gone out of view. Do not expose identifiers.
 
 An incoming item without content has one status only. After a delayed fetch, show the recovered text. Only a genuine browser acknowledgement is a receipt. A failed or expired outbound delivery must remain distinct from a delayed incoming message. An eligible connector exposes image and guidance actions in the existing additional actions sheet.
+
+## Session renewal and editing
+
+The [renewal study](renewal.html) separates a current session with its local expiry time from a previous conversation in read-only mode. Return to Messages to approve a new session. Keep the original label and disclose the new deadline before approval. Never move a pending send or draft to the new instance. Distinguish connecting, waiting for registration, failure and confirmed connection. Show one action in progress and announce it. On the [account screen](account.html) preserve the submit action while it is busy and restore it on browser back.
+
+The [composer](composer.html) expands to at least two lines on focus, before input. Grow with text within the viewport limit. Keep the send and attachment controls anchored at the bottom. Collapse an empty editor on blur without moving a button out from under a pointer. Support reduced motion and keyboard use.

@@ -119,6 +119,7 @@ dialog .art{height:min(57dvh,370px);border-radius:12px}
 article blockquote{margin:5px 0;padding:6px 9px;border-left:3px solid var(--accent);background:#ffffffa8;border-radius:4px;font-size:13px}
 article.plan{touch-action:pan-y pinch-zoom}
 article.replyReady{box-shadow:inset 4px 0 var(--accent)}
+textarea:focus{min-height:min(68px,27dvh)}
 </style>
 </head>
 <body>
@@ -420,7 +421,7 @@ function viewport(){
  sync();
 }
 field.onfocus=viewport;
-field.onblur=()=>document.body.classList.remove('keyboard');
+field.onblur=viewport;
 window.addEventListener('resize',viewport);
 window.visualViewport?.addEventListener('resize',viewport);
 $('#draft').addEventListener('pointerdown',event=>{
