@@ -26,7 +26,7 @@ The session sends it as an explicit outbound message: `input.target` is the rece
 | Key | Rule |
 | --- | --- |
 | `id` | `^[a-z][a-z0-9_]{0,31}$`, unique in the form |
-| `label` | 1 to 200 characters, one line, not blank |
+| `label` | 1 to 200 characters, one nonblank line. Leading prompt characters ! / # ? @ are refused |
 | `kind` | `text`, `single` or `multiple` |
 | `required` | Boolean |
 | `options` | Forbidden for `text`. Required for `single` and `multiple`: 2 to 20 distinct strings of 1 to 100 characters, one line |
@@ -79,7 +79,7 @@ The JSON-encoded terminal answer must fit 850 bytes including double quotes, wit
 
 ## Who may answer, and when
 
-All of these are checked under the lock of the question's delivery, after the request ID replay check. A repeat of an accepted request returns its original receipt (`200`), even after the question has closed.
+The server locks the parent delivery before accepting a new answer. A repeat of an accepted request returns its original receipt (`200`), even after the question has closed.
 
 | Condition | Result |
 | --- | --- |

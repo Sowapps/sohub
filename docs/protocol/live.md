@@ -1,7 +1,7 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # Live change signals (optional)
 
-SoHub can tell an authorized web browser that something changed, so it fetches sooner than its next poll. The signal carries no message and no sensitive data. If realtime is off or fails, ordinary polling continues unchanged.
+SoHub can tell an authorized web browser that something changed, so it fetches sooner than its next poll. The signal contains only a change indicator. The subscriber can infer the time of a change until the short grant expires. Every read still requires current access. If realtime is off or fails, ordinary polling continues unchanged.
 
 ## Flow
 

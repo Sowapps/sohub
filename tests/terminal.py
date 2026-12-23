@@ -227,7 +227,12 @@ trust_level = "trusted"
                 else:
                     target = mux('new-window', '-d', '-P', '-F', '#{pane_id}', '-n', 'resume', shlex.join(['exec', *args]))
                 time.sleep(2.4)
-                until(ready, 'resume')
+                # The editor placeholder is painted before the resumed transcript is attached.
+                # Require the known prior turn, without weakening any binding check in the driver.
+                def resumed():
+                    snapshot = screen()
+                    return 'Resuming session' not in snapshot and 'Fixture metadata' in snapshot and ready()
+                until(resumed, 'resume')
             if browser:
                 ledger = root / 'ledger'
                 ledger.mkdir(mode=0o700)

@@ -95,3 +95,5 @@ Submitting a screenshot locally while a mobile request was running also exposed 
 A compound retry held the supervisor at a local approval while the operator was away. Exercise the exact scoped development command before unattended work. Use an isolated test directory with a deadline, retain the result, and check whether an interrupted session is still running before repeating anything. A controller can report a local intervention to an opted-in device independently of the waiting client. It cannot grant the permission.
 
 Check both supported Codex editor styles and the Claude cursor. Test a real permission screen and a lookalike. An unknown observation is preferable to a false ready indication. Keep input authorization independent. During live refresh keep a focused form attached to the document. Recreating it and restoring focus later can still dismiss a phone keyboard.
+
+During resume, the Codex placeholder can appear before the old transcript is attached. The terminal fixture waits for its own previous turn to be visible before testing readiness. A driver that cannot verify its transcript must still stop.
