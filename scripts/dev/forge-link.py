@@ -26,13 +26,13 @@ def serve():
     ledger.mkdir(mode=0o700, exist_ok=True)
     env = dict(PATH='/usr/local/bin:/usr/bin:/bin', HOME=str(Path.home()),
                DOCKER_HOST='unix:///run/user/%s/docker.sock' % os.getuid(), COMPOSE_DISABLE_ENV_FILE='1')
+    deadline = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(until))
     compose = ['docker', 'compose', '--project-name', 'sohub', '--file', 'docker/compose.forge.yaml',
                '--env-file', 'local/forge/instance.env', 'exec', '-T', '--user', 'www-data', 'sohub',
-               'php', 'scripts/offer.php', actor, org, label, str(until)]
+               'php', 'scripts/offer.php', actor, org, label, deadline]
     host = dict(env, SOHUB_ORIGIN='https://sohub.forge.sowapps.com',
                 SOHUB_MCP_ORIGIN='https://sohub-mcp.forge.sowapps.com',
                 SOHUB_FORGE_LOOPBACK='1', SOHUB_CODEX_BASH_CHILD='1')
-    deadline = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(until))
     link = ['bash', '-ec', 'if [[ -f local/runtime/env.sh ]]; then source local/runtime/env.sh; fi; '
             'exec php scripts/link.php "$@"', 'sohub-link', 'codex', binary, socket, pane, log, str(ledger), label, deadline]
 
@@ -80,7 +80,11 @@ def main():
         CHECKS['check_target']()
         sp.run([*MUX, 'new-session', '-d', '-s', SESSION, '-c', str(ROOT),
                 sys.executable, '-IB', str(Path(__file__).resolve()), '_serve'], check=True)
-        time.sleep(2)
+        for _ in range(24):
+            time.sleep(.5)
+            log = PRIVATE/'link.log'
+            if not active() or (log.is_file() and b'Waiting for device approval.' in log.read_bytes()[-4096:]):
+                break
     if not active():
         sys.exit('Link inactive.')
     log = (PRIVATE/'link.log').read_bytes()[-4096:]

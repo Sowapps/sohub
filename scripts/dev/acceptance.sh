@@ -23,4 +23,5 @@ node tests/access/worker.cjs
 php tests/tmux.php
 php tests/turn.php
 python3 -IB tests/planning.py
+python3 -IB tests/forge.py
 php scripts/dev/plan.php
