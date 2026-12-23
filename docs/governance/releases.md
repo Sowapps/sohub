@@ -79,9 +79,9 @@ Plan L covers explicit renewal after expiry, retained history on the original au
 
 The operator also confirmed two V1 interface corrections in this plan. Expand the editor on focus before typing and show immediate feedback when signing in or connecting a session. The V1 denominator stays at 80. Live delivery, local speech and a wrapper retain their earlier review criteria.
 
-### Pending assignment · local authorization visibility
+### Assigned to M · local authorization visibility
 
-The operator reported a silent pause during a local command approval. Propose this for the next V2 increment once a client can distinguish an actual approval prompt from ordinary work. Show a short waiting state on the original authorized device, clear it on resumption and test lookalike text, interruption and stale observations. Keep commands, screenshots and decisions local. Remote approval is outside this request.
+The operator reported a silent pause during a local command approval. Limit detection to clients that can distinguish an actual approval prompt from ordinary work. Show a short waiting state on the original authorized device, clear it on resumption and test lookalike text, interruption and stale observations. Keep commands, screenshots and decisions local. Remote approval is outside this request.
 
 ## 23 December · approved night increment
 

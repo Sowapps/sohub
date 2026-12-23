@@ -225,3 +225,20 @@ L1 · The workshop and mobile browser both expand the empty editor from 44 to 68
 L2 · `tests/access.php --window` covers opt-in history, expiry, end, distinct same-name registrations, read-only access, cursor isolation and withdrawal. The mobile browser changes a live editor into a read-only thread without transferring the draft to its replacement. A second account cannot restore the first device's grants.
 
 L3 · Both isolated native clients completed reauthentication, same-device reconnection, a separate empty session and a new reply with loopback model responses. The original text remained readable. Browser tests verified image bytes, private file cleanup and a neighboring pane left untouched. Controller checks cover expiry, withdrawal, early shutdown and process replacement. A second local input on the acknowledged Codex turn suppresses ambiguous output.
+
+## M · Mobile supervision
+
+The [approved V2 register](v2.md) counts implementation separately from physical acceptance.
+
+| Journey | Reproducible evidence |
+| --- | --- |
+| Developer autonomy | Isolated assignments, bounded runs, quota guard and independent review. The scoped link tests exercise ownership, replacement and duplicate binding refusal. |
+| Agent state | Both native clients, local model fixtures, idle, work, draft, pause, and real permission menus without keystrokes. A different menu cannot stand in for consent. The access suite covers wrong host, wrong instance, replay and stale evidence. |
+| Multiple sessions | Two same-name instances with separate contacts and host credentials. Filter on the project label and check that each host can poll only its own delivery. The profile-controller test uses doubles. |
+| Live updates | Private synthetic PostgreSQL event through the relay, hub and gateway. Anonymous reads and public writes fail. Chromium tests a fragmented stream, refresh, preserved focus and polling fallback. |
+| Structured questions | API and MCP share the validator. Browser checks cover text, single selection, checkboxes, an expired form, a live refresh and a separate draft with an image. Codex and Claude receive the answer with its reference and return the correlated reply. |
+| Intervention alerts | Test subscriptions exercise stale incidents, repeated observations, transport errors, withdrawal and notification routing. Device permission is independent of session authorization. |
+
+Physical Android background delivery, wake latency behind the outer Forge login and the operator's next session approval remain field checks. A successful synthetic test never substitutes for those observations. No action on a remote browser approves a local command.
+
+A second login while the renewed session was still active preserved the authorized route on the original device. Both clients completed a new structured exchange. A separate mobile Chromium run closed all app tabs, injected a push, opened the correct conversation and refused another wake after logout. The test substitutes the push transport. The development stack passed all ten route and process checks and a private end-to-end relay probe.
