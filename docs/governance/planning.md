@@ -12,6 +12,8 @@ Design belongs **before the plan or inside an approved lot during execution**. I
 
 ## What the operator sees
 
+State planned GitHub publications, tags and releases as part of the relevant lot. The [standing publication authority](README.md#public-repository) covers routine pulls and pushes without a separate announcement or approval.
+
 Lead with the result the user will be able to observe. Show the few points that distinguish each lot. Each row answers what changes and how the team will know it works.
 
 | Lot | Observable outcome and acceptance | Estimated active time |

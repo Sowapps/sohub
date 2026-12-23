@@ -2,6 +2,8 @@
 
 On the development host, read the host guide and the latest private handoff in `local/docs/suivi.md` before working. Read [planning](docs/governance/planning.md), [lessons](docs/governance/lessons.md), the [V1 register](docs/governance/v1.md) and the tracked [governance](docs/governance/README.md). Never publish private records. If a private record is missing, identify what can be verified without it.
 
+Follow the [standing GitHub delegation and documentation boundaries](docs/governance/README.md#public-repository). Include publications in plans.
+
 Keep explicit operator instructions in effect across turns and restarts. Record new decisions together with their origin and interpretation. Do not require the operator to repeat settled directions. If instructions conflict or the intended action is ambiguous, ask the operator before proceeding with the affected action. Continue independent approved work. A requirement or a question alone does not authorize implementation.
 
 Read and maintain the [release register](docs/governance/releases.md) across sessions. Record retained needs for current and later releases, including those awaiting assignment. Review them before each plan and at release boundaries. Propose a release when the assignment criterion is met. Preserve every open item until verified delivery or explicit withdrawal.

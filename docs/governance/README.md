@@ -1,8 +1,14 @@
 # SoHub governance and delivery
 
-[Release plan and baseline](plan.md) · [Design and decisions](../design/README.md) · [Protocol](../protocol/README.md) · [Development setup](../../README.md)
+[Release plan and baseline](plan.md) · [Design and decisions](../design/README.md) · [Protocol](../protocol/README.md) · [Development setup](../development.md)
 
-The operator owns outcomes, approval, changes of direction and publication. The project lead owns analysis, design, sequencing, estimates, evidence and follow-through. A requirement, example or question starts analysis. Get explicit approval for the proposed intervention, including documentation. Record the approved scope privately. A design mandate ends at the reviewed proposal. Development, publication and deployment require their own authority.
+The operator owns outcomes, approval and changes of direction. The project lead owns analysis, design, sequencing, estimates, evidence and follow-through. A requirement, example or question starts analysis. Get explicit approval for the proposed intervention, including documentation. Record the approved scope privately. A design mandate ends at the reviewed proposal. Development and deployment require their own authority. GitHub publication follows the standing delegation below.
+
+## Public repository
+
+**Operator decision, 23 December 2026.** The project lead manages GitHub publication for Sowapps/sohub. Pull and push on main and project branches are authorized without advance notice. Announce intended publications in plans, including tags, releases and assets. Check the exact revision and verify the resulting remote reference. Publishing a commit does not establish release readiness or authorize a production deployment.
+
+Keep the [front page](../../README.md) organized by reader goal. Product and operating guides live directly under docs, interface references in design, contracts in protocol, contributor practices and delivery history in governance, and tool instructions beside the scripts. Keep raw correspondence, account setup, session records and measurements out of all public branches and release assets.
 
 ## Working references
 
@@ -27,4 +33,4 @@ Keep source, reusable specifications, reviewed design artifacts and development 
 
 Prefer reviewed project scripts for container work. The existing [test launcher](../../scripts/dev/test-docker.sh) validates the composition with `--check` and runs disposable tests with no arguments. The check cannot establish engine access. The launcher creates an isolated project and removes its test resources. It does not host a site.
 
-Use the [read-only preflight](../../scripts/dev/check-docker.sh) to distinguish configuration, engine and image issues. For the future development environment, propose a bounded script for explicit lifecycle operations. Fix the project, composition, services and allowable arguments. Separate disposable tests from persistent data. Reject arbitrary Docker arguments and avoid global cleanup. Review any elevated invocation independently. A script does not confer daemon access. Keep production provisioning with the infrastructure team.
+Use the [read-only preflight](../../scripts/dev/check-docker.sh) to distinguish configuration, engine and image issues. Use the [Forge launcher](../../scripts/dev/forge.sh) for development lifecycle operations. Fix the project, composition, services and allowable arguments. Separate disposable tests from persistent data. Reject arbitrary Docker arguments and avoid global cleanup. Review any elevated invocation independently. A script does not confer daemon access. Keep production provisioning with the infrastructure team.
