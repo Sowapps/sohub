@@ -6,6 +6,7 @@ use Sowapps\SoHub\Infrastructure\Database;
 use Sowapps\SoHub\Infrastructure\PushSender;
 use Sowapps\SoHub\Infrastructure\WebPush;
 use Sowapps\SoHub\Protocol\Fault;
+use Sowapps\SoHub\Protocol\Operation;
 
 $private = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
 openssl_pkey_export($private, $pem);
@@ -31,6 +32,19 @@ $send = static function (string $destination) use ($f, $endpoint, $sender): int 
         $sender->authorization($destination)), 'Signed wakeup');
     return 201;
 };
+foreach ([Operation::Receive, Operation::Contacts, Operation::Inbox, Operation::History] as $required) {
+    $f->sql('DELETE FROM allowed_operation WHERE context_id = ? AND operation = ?', [$ctx, $required->operation()]);
+    $f->check(!$push->tick(static fn () => throw new LogicException('Wake after permission withdrawal')),
+        'Skip a subscription with incomplete permissions');
+    try {
+        $push->change($ctx, 'wake', $endpoint);
+        throw new LogicException('Wake without access');
+    } catch (Fault $error) {
+        $f->check($error->status === 403, 'Recheck permissions on wake');
+    }
+    $grant('phone', $required);
+    $f->sql('UPDATE web_push SET next_check = now()');
+}
 $f->check($push->tick($send), 'Worker sent wakeup to test transport');
 $alert = $push->change($ctx, 'wake', $endpoint);
 $f->check($alert === ['view' => $ctx, 'contact' => $active['contact_point_id']], 'No private preview');

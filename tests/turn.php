@@ -22,7 +22,11 @@ $draft = $input;
 $draft['payload']['item']['content'][0]['text'] .= 'local';
 $wrong = $end;
 $wrong['payload']['turn_id'] = (string) Uuid::v7();
-foreach ([[$end], [$start, $other], [$start, $draft], [$start, $input, $input],
+$foreignEnd = $end;
+$foreignEnd['payload']['thread_id'] = (string) Uuid::v7();
+$foreignInput = $input;
+$foreignInput['payload']['root_turn_id'] = (string) Uuid::v7();
+foreach ([[$start, $input, $foreignEnd], [$start, $foreignInput], [$end], [$start, $other], [$start, $draft], [$start, $input, $input],
     [$start, $input, $start], [$start, $input, $wrong], [$start, $input, $event('turn_aborted', [])]] as $events) {
     $reader = clone $turn;
     try {

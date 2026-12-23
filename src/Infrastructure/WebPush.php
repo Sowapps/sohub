@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Sowapps\SoHub\Infrastructure;
 
 use PDO;
+use Sowapps\SoHub\Application\Context;
 use Sowapps\SoHub\Protocol\Fault;
 use Sowapps\SoHub\Protocol\Operation;
 
@@ -26,15 +27,21 @@ final readonly class WebPush
             base64_decode((string) getenv('SOHUB_PUSH_KEY'), true));
     }
 
+    private function authorized(string $context): Context
+    {
+        $caller = (new CurrentAccess($this->db))->current($context);
+        foreach ([Operation::Inbox, Operation::Receive, Operation::History, Operation::Contacts] as $op) {
+            if (!in_array($op, $caller->operations, true)) {
+                throw Fault::denied();
+            }
+        }
+        return $caller;
+    }
+
     public function change(string $context, string $action, string $endpoint): array
     {
         return $this->db->transaction(function () use ($context, $action, $endpoint) {
-            $caller = (new CurrentAccess($this->db))->current($context);
-            foreach ([Operation::Inbox, Operation::Receive, Operation::History, Operation::Contacts] as $op) {
-                if (!in_array($op, $caller->operations, true)) {
-                    throw Fault::denied();
-                }
-            }
+            $caller = $this->authorized($context);
             $id = hash('sha256', $endpoint);
             $params = [$id, $context];
             if ($action === 'status') {
@@ -79,7 +86,7 @@ final readonly class WebPush
             $this->db->run("UPDATE web_push SET next_check = now() + interval '10 seconds' WHERE fingerprint = ?",
                 [$row['fingerprint']]);
             try {
-                $caller = (new CurrentAccess($this->db))->current($row['context_id']);
+                $caller = $this->authorized($row['context_id']);
                 $items = (new WebInbox($this->db))->pending($caller)['items'];
             } catch (Fault $error) {
                 if ($error->status !== 403) {

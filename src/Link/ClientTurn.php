@@ -48,6 +48,9 @@ final class ClientTurn
         }
         $event = $entry['payload'];
         $type = $event['type'];
+        if (array_key_exists('thread_id', $event) && $event['thread_id'] !== $this->thread) {
+            throw new UnexpectedValueException('Conflicting conversation.');
+        }
         if ($type === 'task_started') {
             $id = $event['turn_id'] ?? '';
             if ($this->turn !== null || !Uuid::isValid($id) || ($event['root_turn_id'] ?? null) !== $id) {
@@ -57,6 +60,7 @@ final class ClientTurn
         } elseif ($type === 'item_completed' && ($event['item']['type'] ?? null) === 'UserMessage') {
             $content = $event['item']['content'] ?? [];
             if (!$this->turn || $this->received || ($event['turn_id'] ?? null) !== $this->turn
+                || (array_key_exists('root_turn_id', $event) && $event['root_turn_id'] !== $this->turn)
                 || ($event['thread_id'] ?? null) !== $this->thread || count($content) !== 1
                 || ($content[0]['type'] ?? null) !== 'text' || ($content[0]['text'] ?? null) !== $this->literal) {
                 throw new UnexpectedValueException('Unrelated user input.');
