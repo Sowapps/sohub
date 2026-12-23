@@ -197,5 +197,10 @@
     "shareFailed": "Mise à jour impossible. Rouvre les détails pour vérifier.",
     "linkDelayed": "La session tarde à se connecter. La liste s’actualise automatiquement.",
     "linkCheck": "La session n’est pas apparue. Vérifie la liaison du serveur.",
+    "showSource": "Afficher le texte brut",
+    "showMarkdown": "Afficher le Markdown",
+    "copyText": "Copier le texte",
+    "copySource": "Copier la source Markdown",
+    "copyHint": "Sélectionne et copie le texte ci-dessous.",
     "linkWaiting": "Connexion à la session…"
 }

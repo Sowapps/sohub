@@ -197,5 +197,10 @@
     "shareFailed": "Could not update. Reopen details to check.",
     "linkDelayed": "Still waiting for the session. This list will update automatically.",
     "linkCheck": "The session has not appeared. Check the host connection.",
+    "showSource": "Show plain text",
+    "showMarkdown": "Show Markdown",
+    "copyText": "Copy text",
+    "copySource": "Copy Markdown source",
+    "copyHint": "Select and copy the text below.",
     "linkWaiting": "Connecting to the session…"
 }

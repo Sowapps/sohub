@@ -33,6 +33,7 @@ $connection = static function () use ($offer, $escape, $label) {
     <?php if ($management): ?>
     <link rel="stylesheet" href="/app/manage.css">
     <?php endif ?>
+    <?php if (!$managing): ?><script defer src="/app/messages.js"></script><?php endif ?>
     <script defer src="/app/<?= $managing ? 'manage' : 'app' ?>.js"></script>
     <?php if (!$managing): ?>
     <link rel="stylesheet" href="/app/conversation.css">
@@ -164,6 +165,7 @@ $connection = static function () use ($offer, $escape, $label) {
             <small id="sourceStatus" role="status" hidden></small>
             <button id="older" type="button" hidden><?= $label('older') ?></button>
             <p id="syncStatus" role="status"></p>
+            <dialog id="messageOptions" aria-label="<?= $label('message') ?>"></dialog>
             <div id="history" tabindex="0" role="log" aria-label="<?= $label('messages') ?>"></div>
             <?php if ($can(Operation::Send)): ?>
             <form>

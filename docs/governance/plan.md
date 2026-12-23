@@ -195,3 +195,5 @@ The archive passed 745 core, 196 access, 177 browser access, 28 mobile, 2 mobile
 ## Plan J · Mobile review
 
 J1 · The device confirmed a linked reply. A 13.2 second registration exceeded the former 12 second busy state. A French browser fixture now distinguishes a delayed empty directory, a genuine empty search and a late success. The access exercise refused an unrelated recipient and a legacy session. A disposable direct Codex terminal and synthetic model exercised a private socket, MCP and a paired browser. Two identical explicit submissions produced one new visible message with observation off. The development link predates the new option and remains connected with its original permissions.
+
+J2 · The Chromium message exercise verified table cells, ordered lists, fenced code, an unchanged Markdown source, readable copy, a mobile hold, secondary click and keyboard access. The browser opened only HTTP and HTTPS anchors, rejected embedded credentials and treated HTML as text. Scope is a safe subset of Markdown. The test substitutes a clipboard and cannot establish Android clipboard permissions.

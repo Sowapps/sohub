@@ -44,3 +44,34 @@
     #conversation #notice:not(:empty), #network { padding: 4px }
     .shell:has(#conversation:not([hidden])) .tabs svg { display: none }
 }
+
+#history article { min-width: 0; overflow-wrap: anywhere; -webkit-touch-callout: none }
+.messageBody { font-size: .9375rem; line-height: 1.45; min-width: 0 }
+.messageBody > * { margin: 0 }
+.messageBody > * + * { margin-top: 9px }
+.messageBody h3 { font-size: 1.05rem }
+.messageBody ul, .messageBody ol { padding-left: 1.5em }
+.messageBody pre, .messageBody .tableWrap { overflow-x: auto; overscroll-behavior-x: contain; border-radius: 9px }
+.messageBody code, .messageBody.source { font: .875rem/1.5 ui-monospace, monospace }
+.messageBody code { background: #fff9; border-radius: 4px; padding: 1px 3px }
+.messageBody pre { padding: 10px 12px; background: #252423; color: white; tab-size: 4 }
+.messageBody pre code { background: none; padding: 0 }
+.messageBody table { min-width: 100%; background: white; border-collapse: collapse; font-size: .875rem }
+.messageBody td, .messageBody th { text-align: left; padding: 6px 9px; border-bottom: 1px solid var(--line); overflow-wrap: normal }
+.messageBody th { color: #58534f; font-size: .8125rem }
+.messageBody a { color: #893609; text-decoration: underline; text-underline-offset: .15em; -webkit-touch-callout: default }
+@media (pointer:coarse) { .messageBody { user-select: none } .messageBody a { user-select: text } }
+#messageOptions { position: fixed; inset: auto 0 0; width: min(100%, 540px); max-width: none; max-height: 90dvh;
+    margin: 0 auto; border: 0; background: white; color: var(--ink); border-radius: 20px 20px 0 0;
+    box-shadow: 0 3px 25px #0002; padding: 10px 16px max(16px, env(safe-area-inset-bottom)) }
+#messageOptions::backdrop { background: rgb(20 13 10 / 35%) }
+#messageOptions::before { content: ''; display: block; width: 38px; height: 4px; background: #d6d1cd; margin: 0 auto 6px; border-radius: 8px }
+#messageOptions .messageTitle { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line) }
+#messageOptions .messageTitle button { font-size: 1.375rem; font-weight: normal; min-width: 44px }
+#messageOptions > button { display: block; text-align: left; min-height: 50px; width: 100%; font-size: 1rem; font-weight: 500; padding: 10px }
+#messageOptions textarea { width: 100% }
+@media (min-width:860px) {
+    #messageOptions { inset: auto; margin: 0; width: 300px; border-radius: 14px; padding: 10px }
+    #messageOptions::before { display: none }
+    #messageOptions::backdrop { background: #0001 }
+}

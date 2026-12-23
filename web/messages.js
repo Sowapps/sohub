@@ -1,0 +1,226 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+
+// Parse only supported text constructs. No HTML parser, external media or executable markup.
+const messageView = (() => {
+    const raw = new WeakMap();
+    const controls = /[\u0000-\u0020\u007f-\u009f\u202a-\u202e\u2066-\u2069\\]/u;
+    function anchor(url, label) {
+        try {
+            const target = new URL(url);
+            if (!/^https?:\/\//i.test(url) || controls.test(url) || target.username || target.password) return null;
+            const a = element('a', label);
+            a.href = target.href;
+            a.title = target.href;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            return a;
+        } catch { return null; }
+    }
+
+    function inline(node, value, plain = false) {
+        const bare = /https?:\/\/[^\s<>"'`]+/ig;
+        const tokens = /\[([^\]\n]{1,512})\]\((https?:\/\/[^\s<>"()]+)\)|`([^`\n]+)`|\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|https?:\/\/[^\s<>"'`]+/ig;
+        let offset = 0;
+        for (const match of value.matchAll(plain ? bare : tokens)) {
+            const [text, label, href, code, strong, emphasis] = match;
+            node.append(value.slice(offset, match.index));
+            if (label) node.append(anchor(href, label) || text);
+            else if (code) node.append(element('code', code));
+            else if (strong) node.append(element('strong', strong));
+            else if (emphasis) node.append(element('em', emphasis));
+            else {
+                let url = text.replace(/[.,!?;:…\]}»]+$/u, '');
+                let extra = (url.match(/\)/g)?.length || 0) - (url.match(/\(/g)?.length || 0);
+                while (extra-- > 0 && url.endsWith(')')) url = url.slice(0, -1);
+                node.append(anchor(url, url) || url, text.slice(url.length));
+            }
+            offset = match.index + text.length;
+        }
+        node.append(value.slice(offset));
+    }
+
+    function cells(row) {
+        return row.trim().replace(/^\||\|$/g, '').split('|').map(value => value.trim());
+    }
+    function render(body, text, source) {
+        body.replaceChildren();
+        body.classList.toggle('source', source);
+        if (source) {
+            const p = element('p','');
+            inline(p, text, true);
+            body.append(p);
+            return;
+        }
+        const lines = text.split('\n');
+        let paragraph = [], list;
+        function flush() {
+            if (paragraph.length) {
+                const p = element('p','');
+                inline(p, paragraph.join('\n'));
+                body.append(p);
+                paragraph = [];
+            }
+        }
+        for (let i=0; i<lines.length; i++) {
+            const line = lines[i];
+            const title = /^(#{1,6})\s+(.+)$/.exec(line);
+            const bullet = /^\s*(?:[-*+]|(\d{1,6})[.)])\s+(.+)$/.exec(line);
+            if (!bullet) list = null;
+            if (/^\s*```/.test(line)) {
+                flush();
+                const block = element('pre','');
+                const start = ++i;
+                while (i<lines.length && !/^\s*```\s*$/.test(lines[i])) i++;
+                block.append(element('code', lines.slice(start,i).join('\n')));
+                block.tabIndex = 0;
+                body.append(block);
+            } else if (line.includes('|') && lines[i+1]?.includes('|') &&
+                cells(lines[i+1]).every(s=>/^:?-{3,}:?$/.test(s))) {
+                flush();
+                const wrap = element('div','','tableWrap');
+                wrap.tabIndex = 0;
+                const table = element('table','');
+                function row(values, type) {
+                    const tr = table.insertRow();
+                    for (const value of values) {
+                        const cell = element(type,'');
+                        inline(cell,value);
+                        tr.append(cell);
+                    }
+                }
+                row(cells(line),'th');
+                i++;
+                while (lines[i+1]?.includes('|')) row(cells(lines[++i]),'td');
+                wrap.append(table);
+                body.append(wrap);
+            } else if (title || /^> /.test(line)) {
+                flush();
+                const part = element(title ? 'h3' : 'blockquote','');
+                inline(part,title ? title[2] : line.slice(2));
+                body.append(part);
+            } else if (bullet) {
+                flush();
+                const tag = bullet[1] ? 'ol' : 'ul';
+                if (list?.localName !== tag) {
+                    list = element(tag,'');
+                    if (bullet[1]) list.start = Number(bullet[1]);
+                    body.append(list);
+                }
+                const li = element('li','');
+                inline(li,bullet[2]);
+                list.append(li);
+            } else if (!line.trim()) flush();
+            else paragraph.push(line);
+        }
+        flush();
+    }
+
+    function show(item, chat, bubble, body, point) {
+        const dialog = $('#messageOptions');
+        if (active !== chat || dialog.open || !bubble.isConnected) return;
+        const choices = raw.get(chat);
+        const heading = element('div','','messageTitle');
+        heading.append(element('strong', t.message));
+        const close = element('button','×');
+        close.type = 'button';
+        close.setAttribute('aria-label',t.close);
+        close.onclick = () => dialog.close();
+        heading.append(close);
+        dialog.replaceChildren(heading);
+        const action = (label, run) => {
+            const button = element('button',label);
+            button.type = 'button';
+            button.onclick = run;
+            dialog.append(button);
+        };
+        action(choices.has(item.id) ? t.showMarkdown : t.showSource, () => {
+            if (choices.has(item.id)) choices.delete(item.id);
+            else choices.add(item.id);
+            dialog.close();
+            const row = $('#history').children[active.history.findIndex(other => other.id === item.id)];
+            const target = row?.querySelector('.messageBody');
+            if (target) {
+                render(target,item.text,choices.has(item.id));
+                row.focus({preventScroll:true});
+                row.scrollIntoView({block:'nearest'});
+            }
+        });
+        async function copy(source) {
+            const formatted = element('div','');
+            render(formatted,item.text,false);
+            const value = source ? item.text : [...formatted.children].map(node =>
+                node.querySelector('table') ? [...node.querySelectorAll('tr')].map(tr =>
+                    [...tr.cells].map(cell=>cell.textContent).join('\t')).join('\n') :
+                node.matches('ol,ul') ? [...node.children].map(li=>li.textContent).join('\n') :
+                node.textContent).join('\n');
+            try {
+                await navigator.clipboard.writeText(value);
+                if (dialog.open) dialog.close();
+            } catch {
+                if (!dialog.open || active !== chat) return;
+                const area = element('textarea','');
+                area.readOnly = true;
+                area.value = value;
+                area.setAttribute('aria-label',t.copyHint);
+                dialog.replaceChildren(heading,element('p',t.copyHint),area);
+                area.focus();
+                area.select();
+            }
+        }
+        action(t.copyText, () => copy(false));
+        action(t.copySource, () => copy(true));
+        dialog.style.left = dialog.style.top = '';
+        dialog.showModal();
+        dialog.onclick = event => {
+            if (event.target !== dialog) return;
+            const r = dialog.getBoundingClientRect();
+            if (event.clientX<r.left || event.clientX>r.right || event.clientY<r.top || event.clientY>r.bottom) dialog.close();
+        };
+        if (matchMedia('(min-width:860px)').matches) {
+            const rect = body.getBoundingClientRect();
+            const x = point?.x ?? rect.left, y = point?.y ?? rect.bottom;
+            dialog.style.left = Math.max(8,Math.min(innerWidth-dialog.offsetWidth-8,x))+'px';
+            dialog.style.top = Math.max(8,Math.min(innerHeight-dialog.offsetHeight-8,y))+'px';
+        }
+    }
+
+    return (bubble,item,chat) => {
+        if (typeof item.text !== 'string' || !item.id) return;
+        if (!raw.has(chat)) raw.set(chat,new Set());
+        const body = element('div','','messageBody');
+        render(body,item.text,raw.get(chat).has(item.id));
+        bubble.querySelector(':scope > p').replaceWith(body);
+        bubble.tabIndex = 0;
+        bubble.setAttribute('aria-haspopup','dialog');
+        let timer, held = false, x, y;
+        const stop = () => clearTimeout(timer);
+        bubble.addEventListener('contextmenu', event => {
+            if (event.target.closest('a')) return;
+            event.preventDefault();
+            stop();
+            if (event.pointerType === 'touch') held=true;
+            show(item,chat,bubble,body,event);
+        });
+        bubble.addEventListener('keydown', event => {
+            if (event.target !== bubble) return;
+            if (event.key === 'Enter' || event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+                event.preventDefault();
+                show(item,chat,bubble,body);
+            }
+        });
+        bubble.addEventListener('pointerdown', event => {
+            stop();
+            held=false;
+            if (!event.isPrimary || event.pointerType === 'mouse' || event.target.closest('a,button')) return;
+            x=event.clientX; y=event.clientY;
+            timer = setTimeout(()=>{held=true; show(item,chat,bubble,body);},500);
+        });
+        bubble.addEventListener('pointermove', e=>{if(Math.hypot(e.clientX-x,e.clientY-y)>8)stop()});
+        for (const name of ['pointerup','pointercancel','lostpointercapture']) bubble.addEventListener(name,stop);
+        bubble.addEventListener('touchend', e=>{
+            if(held && e.cancelable)e.preventDefault();
+            held=false;
+        },{passive:false});
+    };
+})();

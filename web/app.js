@@ -143,6 +143,7 @@ function renderChat() {
             bubble.setAttribute('aria-label', label);
             bubble.querySelector('small').textContent = label;
         }
+        messageView(bubble, item, active);
         $('#history').append(bubble);
     }
     controls();
@@ -300,6 +301,7 @@ function directory(name) {
     if (!name || blocked) return;
     const change = view !== name;
     if (change && !navigator.onLine) return;
+    $('#messageOptions')?.close();
     active = null;
     view = name;
     if ($('#conversation')) $('#conversation').hidden = true;
