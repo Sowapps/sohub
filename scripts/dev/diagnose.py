@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Read-only SoHub development checks. Do not collect terminal contents or credentials."""
+import http.client as http
 import os
 from pathlib import Path
 import re
@@ -8,6 +9,7 @@ import subprocess
 import sys
 import time
 import uuid
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 PRIVATE = ROOT / 'local/forge'
@@ -76,12 +78,38 @@ def check_target(allow_paused=False):
             endpoint.st_dev, endpoint.st_ino, transcript.st_dev, transcript.st_ino)
 
 
+def route(host, path, status, *, redirect=None, gateway=False):
+    # No credentials. Check the first response only, never follow sign-in links.
+    if gateway:
+        connection = http.HTTPSConnection(host, timeout=5)
+        headers = {}
+    else:
+        connection = http.HTTPConnection('127.0.0.1', 8101, timeout=5)
+        headers = {'Host': host, 'X-Forwarded-Proto': 'https'}
+    try:
+        connection.request('GET', path, headers=headers)
+        response = connection.getresponse()
+        if response.status != status:
+            raise ValueError('Unexpected HTTP status')
+        if redirect:
+            dest = urlsplit(response.getheader('Location', ''))
+            if (dest.scheme, dest.netloc, dest.path) != redirect:
+                raise ValueError('Unexpected sign-in route')
+    finally:
+        connection.close()
+
+
 def main():
     if len(sys.argv) != 1:
         sys.exit('Run without arguments.')
+    hub, account = 'sohub.forge.sowapps.com', 'sohub-account.forge.sowapps.com'
     checks = [
         ('Compose definition', lambda: output('bash', 'scripts/dev/forge.sh', 'check')),
         ('Database and queue', lambda: output('bash', 'scripts/dev/forge.sh', 'health')),
+        ('Browser gateway', lambda: route(hub, '/app/', 302, gateway=True, redirect=('', '', '/_login/'))),
+        ('Application sign-in', lambda: route(hub, '/app/', 302, redirect=('https', account, '/authorize'))),
+        ('Account page', lambda: route(account, '/sign-in', 200)),
+        ('Anonymous queue access refused', lambda: route(hub, '/api/v1/deliveries.poll.v1', 401)),
         ('Pinned foreground conversation', check_target),
         ('Dedicated link process', lambda: output('tmux', '-S', str(SOCKET), 'has-session', '-t', '=sohub-link')),
     ]
@@ -90,7 +118,7 @@ def main():
         try:
             run()
             print(name, 'OK')
-        except (ValueError, OSError, subprocess.SubprocessError):
+        except (ValueError, OSError, http.HTTPException, subprocess.SubprocessError):
             failed = True
             print(name, 'unavailable')
     sys.exit(int(failed))

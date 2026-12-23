@@ -74,3 +74,21 @@ with tempfile.TemporaryDirectory() as work:
     with patch('os.readlink', side_effect=[FileNotFoundError, '/tmp/rollout-test.jsonl']):
         assert controller['CHECKS']['rollout_files'](descriptors) == {Path('/tmp/rollout-test.jsonl')}
     print('Transient observations, lost target, replacement and descriptor churn passed.')
+
+    route = controller['CHECKS']['route']
+    with patch('http.client.HTTPConnection') as local, patch('http.client.HTTPSConnection') as gateway:
+        for public, connection in [(False, local), (True, gateway)]:
+            response = connection.return_value.getresponse.return_value
+            response.status = 302
+            response.getheader.return_value = '/login?state=ignored'
+            route('app.example.org', '/app/', 302, gateway=public, redirect=('', '', '/login'))
+            expected = {} if public else {'Host':'app.example.org', 'X-Forwarded-Proto':'https'}
+            connection.return_value.request.assert_called_once_with('GET', '/app/', headers=expected)
+            response.getheader.return_value = 'https://other.example.org/login'
+            try:
+                route('app.example.org', '/app/', 302, gateway=public, redirect=('', '', '/login'))
+            except ValueError:
+                assert connection.return_value.close.call_count == 2
+            else:
+                raise AssertionError('Unexpected redirect accepted')
+    print('Anonymous routes and redirect boundaries passed.')
