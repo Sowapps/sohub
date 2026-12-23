@@ -9,24 +9,40 @@ use Sowapps\SoHub\Protocol\Json;
 use Sowapps\SoHub\Protocol\Operation;
 use UnexpectedValueException;
 
-// The session credential can only reply to an existing delivery through MCP.
+// Keep the session credential inside the adapter. Never accept a caller-selected device.
 final readonly class SessionReply
 {
     private const VERSION = '2026-07-28';
     private HttpsEndpoint $endpoint;
 
-    public function __construct(string $origin, #[\SensitiveParameter] string $credential, bool $forge = false)
+    public function __construct(string $origin, #[\SensitiveParameter] string $credential, bool $forge = false,
+        private ?string $recipient = null)
     {
         $this->endpoint = new HttpsEndpoint($origin, $credential, $forge);
     }
 
     public function __invoke(array $intent): void
     {
-        $op = Operation::Send;
-        Contract::input($op, Json::object(json_encode($intent, JSON_THROW_ON_ERROR)));
         if (!isset($intent['input']['in_reply_to']) || isset($intent['input']['target'])) {
             throw new UnexpectedValueException('Only a reply is allowed.');
         }
+        $this->send($intent);
+    }
+
+    public function publish(string $id, string $expires, string $text): string
+    {
+        if (!$this->recipient) {
+            throw new UnexpectedValueException('No receiving device.');
+        }
+        return $this->send(['request_id' => $id, 'expires_at' => $expires,
+            'input' => ['target' => ['kind' => 'contact_point', 'id' => $this->recipient],
+                'content' => ['type' => 'text', 'version' => 1, 'text' => $text]]]);
+    }
+
+    private function send(array $intent): string
+    {
+        $op = Operation::Send;
+        Contract::input($op, Json::object(json_encode($intent, JSON_THROW_ON_ERROR)));
         $body = json_encode(['jsonrpc' => '2.0', 'id' => $intent['request_id'], 'method' => 'tools/call',
             'params' => ['_meta' => [
                 'io.modelcontextprotocol/protocolVersion' => self::VERSION,
@@ -40,9 +56,10 @@ final readonly class SessionReply
         if (($response->jsonrpc ?? null) !== '2.0' || ($response->id ?? null) !== $intent['request_id']
             || isset($response->error) || ($response->result->isError ?? false)
             || ($receipt->request_id ?? null) !== $intent['request_id']
-            || ($receipt->result->in_reply_to ?? null) !== $intent['input']['in_reply_to']) {
+            || ($receipt->result->in_reply_to ?? null) !== ($intent['input']['in_reply_to'] ?? null)) {
             throw new UnexpectedValueException('Unconfirmed reply.');
         }
         Contract::received($op, $receipt);
+        return $receipt->result->id;
     }
 }

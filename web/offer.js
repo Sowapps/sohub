@@ -15,16 +15,19 @@
             const result = await fetch('/app/connect', {method:'POST', cache:'no-store', redirect:'error',
                 headers:{'X-SoHub-View':document.body.dataset.scope}, body:control.value});
             if (result.status === 204) {
+                const started = Date.now();
+                try { sessionStorage.setItem('sohub-connecting-'+document.body.dataset.scope, String(started)); } catch {}
                 card.remove();
                 if (document.querySelector('#access')) location.assign('/app/');
                 else {
-                    const deadline = Date.now()+12000;
+                    connectionStarted = started;
+                    const deadline = started+12000;
                     do {
                         if (blocked || active || view !== 'contacts' || $('#search').value || !navigator.onLine) break;
                         await load();
                         if (blocked || active || view !== 'contacts' || $('#search').value
                             || $('#rows').childElementCount || Date.now() >= deadline || Date.now() < retryAt) break;
-                        $('#feedback').textContent = t.linkWaiting;
+                        if ($('#feedback').textContent === t.unavailable) break;
                         await new Promise(resolve => setTimeout(resolve, 1000));
                     } while (true);
                 }

@@ -17,6 +17,24 @@ let retryAt = 0;
 let loadingDirectory = false;
 let directoryExpanded = false;
 let directorySnapshot;
+let connectionStarted = 0;
+try { connectionStarted = Number(sessionStorage.getItem('sohub-connecting-'+scope)) || 0; } catch {}
+
+function connectionNotice() {
+    if (!connectionStarted || view !== 'contacts' || $('#search').value) return '';
+    const elapsed = Date.now() - connectionStarted;
+    if (elapsed < 12000) return t.linkWaiting;
+    if (elapsed < 120000) return t.linkDelayed;
+    return t.linkCheck;
+}
+
+function directoryNotice(any) {
+    if (any && view === 'contacts' && !$('#search').value && connectionStarted) {
+        connectionStarted = 0;
+        try { sessionStorage.removeItem('sohub-connecting-'+scope); } catch {}
+    }
+    return any ? '' : connectionNotice() || t.blank;
+}
 
 function element(tag, text, className = '') {
     const node = document.createElement(tag);
@@ -232,7 +250,7 @@ async function load(append = false, background = false) {
     loadingDirectory = true;
     if (!background) {
         $('#more').hidden = true;
-        $('#feedback').textContent = t.loading;
+        $('#feedback').textContent = connectionNotice() || t.loading;
     }
     try {
         const page = await request(view + '.list.v1?' + params);
@@ -243,7 +261,7 @@ async function load(append = false, background = false) {
             if (background && snapshot === directorySnapshot) {
                 next = page.next_cursor;
                 $('#more').hidden = !next;
-                $('#feedback').textContent = page.items.length ? '' : t.blank;
+                $('#feedback').textContent = directoryNotice(page.items.length);
                 return;
             }
             directorySnapshot = snapshot;
@@ -269,7 +287,7 @@ async function load(append = false, background = false) {
         }
         next = page.next_cursor;
         $('#more').hidden = !next;
-        $('#feedback').textContent = $('#rows').childElementCount ? '' : t.blank;
+        $('#feedback').textContent = directoryNotice($('#rows').childElementCount);
     } catch {
         if (revision !== generation) return;
         $('#feedback').textContent = t.unavailable;

@@ -307,6 +307,14 @@ async function sharing(phone, lines) {
     assert.equal(await articles.count(), 6);
     assert(await phone.locator('#check').isHidden());
     await checkViewport(phone, 360, 420);
+    await mode('explicit');
+    const target = await phone.locator('#binding .identifier').getAttribute('title');
+    const publish = ['scripts/publish.php',e.TEST_LEDGER,target,require('node:crypto').randomUUID(),
+        new Date(Date.now()+120000).toISOString().slice(0,19)+'Z'];
+    const send = () => execFileSync('php',publish,{input:'Independent notification',encoding:'utf8',timeout:15000});
+    assert.equal(send(),send());
+    await articles.filter({hasText:'Independent notification'}).waitFor();
+    assert.equal(await articles.count(),7);
     console.log(e.TEST_NAME, 'sharing modes, draft, local authorship and phone exchange without echo passed');
     return phone;
 }

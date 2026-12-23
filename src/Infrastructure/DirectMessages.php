@@ -31,7 +31,21 @@ final readonly class DirectMessages implements Mailbox
         if ($category === null && !isset($input->in_reply_to) && $this->db->run(
             "SELECT 1 FROM managed_credential WHERE context_id = ? AND kind = 'session'", [$caller->id],
         )->fetchColumn()) {
-            throw Fault::denied();
+            // Only a new, explicitly enabled binding can initiate a message.
+            // Resolve the original receiving device again for every call and retry.
+            $recipient = $this->db->run(<<<'SQL'
+                SELECT owner.source_id FROM managed_credential k
+                JOIN host_binding b ON b.context_id=k.issuer_id AND b.target_id=? AND b.revoked_at IS NULL
+                JOIN contact_point p ON p.id=b.target_id AND p.instance_id=b.instance_id
+                JOIN managed_credential h ON h.context_id=b.context_id AND h.kind='host'
+                JOIN access_context owner ON owner.id=h.issuer_id
+                JOIN allowed_contact g ON g.context_id=owner.id AND g.contact_id=b.target_id
+                WHERE k.context_id=? AND k.kind='session' AND p.capabilities @> '["send.device.v1"]'::jsonb
+                    AND owner.revoked_at IS NULL AND owner.expires_at>clock_timestamp() FOR SHARE
+                SQL, [$caller->source, $caller->id])->fetchColumn();
+            if (!$recipient || $recipient !== $input->target->id) {
+                throw Fault::denied();
+            }
         }
         $request = $write->request_id;
         // Concurrent submissions for one intent must observe the committed

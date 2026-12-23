@@ -64,7 +64,7 @@ final class ManagementContract
         };
         $request = ['request_id' => self::ID, 'expires_at' => self::TIME, 'input' => self::object($fields)];
         if ($op === Operation::Register) {
-            $request['input'] = self::object($fields, ['sharing' => ['const' => true]]);
+            $request['input'] = self::object($fields, ['sharing' => ['const' => true], 'outbound' => ['const' => true]]);
         }
         if ($op === Operation::Enroll) {
             $request['input'] = self::object($fields, ['device_id' => self::ID, 'create_device' => ['const' => true]])
@@ -121,6 +121,7 @@ final class ManagementContract
         }
         if ($op === Operation::Register) {
             $fields['contact_point_id'] = self::ID;
+            $optional['recipient_id'] = self::ID;
         }
         if (in_array($op, [Operation::Enroll, Operation::Register, Operation::IssueToken], true)) {
             $fields['valid_until'] = self::TIME;

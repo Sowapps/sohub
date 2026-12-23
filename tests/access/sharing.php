@@ -54,3 +54,16 @@ $call(Operation::Publish, $snapshot, 409, bearer:$key, revision:3);
 $call(Operation::Publish, $snapshot, 403, bearer:$key, revision:4);
 $call(Operation::End, $binding, bearer:$key);
 $call(Operation::Observe, $binding, 404, bearer:$key);
+
+$enabled = $call(Operation::Register, ['sharing'=>true, 'outbound'=>true,
+    'instance'=>$f->id('outbound.run')] + $registration, bearer:$key);
+$f->check($enabled['recipient_id'] === $f->id('phone.point'), 'Only the approving device is returned');
+$direct['request_id'] = $f->id('initiate');
+$posted = $tool($enabled['credential'], Operation::Send, $direct);
+$f->check(!$posted['isError'] && $tool($enabled['credential'], Operation::Send, $direct) === $posted,
+    'Explicit initiation without transcript access, one message on retry');
+$direct['input']['target']['id'] = $f->id('other.point');
+$direct['request_id'] = $f->id('wrong.device');
+$f->check($tool($enabled['credential'], Operation::Send, $direct)['isError'], 'No unrelated device');
+$in = $call(Operation::Inbox, ['contact_point_id'=>$enabled['contact_point_id']])['items'];
+$f->check(count($in) === 1 && $in[0]['text'] === 'Unsolicited', 'Exactly one message in browser inbox');

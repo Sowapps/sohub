@@ -195,5 +195,7 @@
     "shareStale": "Session peut-être désynchronisée",
     "shareChecked": "Dernière vérification de la session",
     "shareFailed": "Mise à jour impossible. Rouvre les détails pour vérifier.",
+    "linkDelayed": "La session tarde à se connecter. La liste s’actualise automatiquement.",
+    "linkCheck": "La session n’est pas apparue. Vérifie la liaison du serveur.",
     "linkWaiting": "Connexion à la session…"
 }

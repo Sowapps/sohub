@@ -68,3 +68,15 @@ After upgrading the server, set `SOHUB_SESSION_SHARING=1` on a new trusted host 
 Select the conversation name to see the full contact ID. For eligible contacts the original device can choose explicit publication, on-demand refresh or continuous observation. Save the choice before expecting local dialogue. Explicit mode is the initial policy. Only share a trusted session. Conversation text can contain sensitive information. The adapter ignores internal reasoning, tools and the user's draft. Conversation mode includes both sides, final mode includes final answers and progress mode adds supported visible progress text. An ordinary correlated reply is independent of these preferences.
 
 Use `SOHUB_TEST_SHARING=1 python3 -IB tests/bridge.py codex claude` to exercise capture, a switch to manual refresh, a local draft and an ordinary phone message in disposable conversations. The adapter inspects at most the last 8 MiB on attachment, skips unsupported records and reports incomplete observations. It does not import a full transcript. It cannot steer a running turn.
+
+### Explicit message from a session
+
+On a trusted host, set `SOHUB_SESSION_SHARING=1` and `SOHUB_SESSION_OUTBOUND=1` before connecting a new link. The development launcher sets both. The approving device alone receives explicit posts. Automatic publication remains off until the device changes its sharing policy. An older process retains its existing access. Replacing it requires fresh approval and creates a new contact.
+
+The agent runs the following command on the host. Use the private owner-only ledger, the exact contact UUID visible in conversation details, a fresh request UUID and an absolute UTC deadline within 24 hours. Supply the UTF-8 message on standard input.
+
+```sh
+php scripts/publish.php "$ledger" "$contact" "$request" "$expires" < message.txt
+```
+
+The Unix socket belongs to the running adapter and is named for the contact. Any process able to access it can post to the paired device. Keep it private, use a short path, and never expose it to network clients. The session credential stays with the adapter. The returned UUID confirms server acceptance only. After an uncertain attempt retry identical bytes with the same request and deadline. Avoid posting a second copy of text already being shared continuously.

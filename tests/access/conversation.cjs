@@ -13,11 +13,11 @@ module.exports = async function conversation(context, base) {
         id:crypto.randomUUID(), contact_point_id:point.id, content:{text:'Test '+i+' '+ 'content '.repeat(14)},
         deliveries:[{state:'received'}], direction:i%2 ? 'outgoing' : 'incoming'
     }));
-    let end = 30;
+    let end = 30, connected = false;
     await page.route(base+'/app/v1/**', async route => {
         const url = new URL(route.request().url());
         let result = {items:[]};
-        if (url.pathname.endsWith('/contacts.list.v1')) result.items = [point];
+        if (connected && url.pathname.endsWith('/contacts.list.v1')) result.items = [point];
         if (url.pathname.endsWith('/messages.list.v1')) {
             if (url.searchParams.has('cursor')) result.items = rows.slice(0,10).reverse();
             else result = {items:rows.slice(10,end).reverse(), next_cursor:'older'};
@@ -26,6 +26,18 @@ module.exports = async function conversation(context, base) {
     });
     try {
         await page.goto(base+'/app/');
+        await page.getByText('Aucun résultat', {exact:true}).waitFor();
+        await page.evaluate(() => {
+            sessionStorage.setItem('sohub-connecting-'+document.body.dataset.scope, String(Date.now()-13200));
+        });
+        await page.reload();
+        await page.getByText(/La session tarde/).waitFor();
+        await page.evaluate(() => load(false,true));
+        assert.match(await page.locator('#feedback').textContent(), /La session tarde/);
+        await page.locator('#search').fill('Missing');
+        await page.getByText('Aucun résultat', {exact:true}).waitFor();
+        connected = true;
+        await page.locator('#search').fill('');
         await page.locator('#rows button').filter({hasText:point.name}).click();
         const log = page.locator('#history');
         const reading = log.locator('article').filter({hasText:'Test 14 '});

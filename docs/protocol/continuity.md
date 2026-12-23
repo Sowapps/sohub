@@ -17,3 +17,7 @@ A check timestamp describes the source independently of browser refresh. Reconne
 | Host | `sessions.publish.v1` | Submit a snapshot of at most one event or up to four continuous events. An empty batch can confirm a check. |
 
 The browser and host operations have distinct grants. Published items use the existing text inbox and expose the optional `observed_as` field on authorized history and lookup. Local input remains an observation by the session, displayed on the local side. Never impersonate the account to create a phone submission. A source change signal cannot activate a disabled publisher.
+
+### Explicit initiation
+
+An adapter may request `outbound: true` together with sharing support at registration. A successful response includes the sole `recipient_id` and the contact advertises `send.device.v1`. Its session may then invoke `messages.send.v1` through MCP with that contact as target even without a parent. The server verifies the live binding, registering owner and device grants. Existing registrations remain reply-only. Explicit posts are ordinary messages and never enable transcript observation.

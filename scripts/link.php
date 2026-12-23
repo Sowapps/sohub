@@ -43,13 +43,16 @@ try {
         throw new RuntimeException();
     }
     $sharing = getenv('SOHUB_SESSION_SHARING') === '1';
-    $session = TmuxSession::register($host, $pane, $name, $until, static function ($secret) use (&$reply, $forge) {
-        $reply = new SessionReply(getenv('SOHUB_MCP_ORIGIN'), $secret, $forge);
-    }, $sharing) ?? throw new RuntimeException();
+    $outbound = $sharing && getenv('SOHUB_SESSION_OUTBOUND') === '1';
+    $session = TmuxSession::register($host, $pane, $name, $until, static function ($secret, $recipient) use (&$reply, $forge) {
+        $reply = new SessionReply(getenv('SOHUB_MCP_ORIGIN'), $secret, $forge, $recipient);
+    }, $sharing, $outbound) ?? throw new RuntimeException();
     $feed = $sharing ? $log->feed($host, $session) : null;
     $unavailable = false;
     $prompt = new TmuxPrompt($session, $log);
     $driver = new LocalDelivery($ledger, $session->contact, $session->instance, $prompt);
+    $publisher = $outbound && $session->recipient
+        ? new Sowapps\SoHub\Link\LocalPublisher($ledger, $session, $reply) : null;
     $link = new MachineLink($host, [$session->contact => $driver]);
     // Only discovery and an identical, unconfirmed reply can use this policy.
     $retry = static function (int $attempt) use (&$stop, $session, $log): bool {
@@ -68,6 +71,7 @@ try {
     echo "Session registered.\n";
     while (!$stop && $session->observe()) {
         $log->verify();
+        $publisher?->tick();
         $cursor = $link->poll($cursor, $retry);
         for ($try = 1; ; ++$try) {
             try {
@@ -100,6 +104,7 @@ try {
     $status = 1;
 } finally {
     try {
+        unset($publisher);
         $session?->end();
     } catch (Throwable) {
         fwrite(STDERR, "Retirement unconfirmed. Verify or revoke this session on the host.\n");

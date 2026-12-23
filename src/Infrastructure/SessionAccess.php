@@ -55,6 +55,14 @@ final readonly class SessionAccess
             $this->db->run("UPDATE contact_point SET capabilities = capabilities || '[\"sync.session.v1\"]'::jsonb
                 WHERE id = ?", [$contact]);
         }
+        if ($data->outbound ?? false) {
+            if (!($data->sharing ?? false)) {
+                throw Fault::invalid();
+            }
+            $this->db->run("UPDATE contact_point SET capabilities = capabilities || '[\"send.device.v1\"]'::jsonb
+                WHERE id = ?", [$contact]);
+            $result['recipient_id'] = $scope['source_id'];
+        }
         return $result + ['contact_point_id' => $contact];
     }
 

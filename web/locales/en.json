@@ -195,5 +195,7 @@
     "shareStale": "Session may be out of sync",
     "shareChecked": "Last session check",
     "shareFailed": "Could not update. Reopen details to check.",
+    "linkDelayed": "Still waiting for the session. This list will update automatically.",
+    "linkCheck": "The session has not appeared. Check the host connection.",
     "linkWaiting": "Connecting to the session…"
 }
