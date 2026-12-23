@@ -17,16 +17,23 @@ final readonly class MachineLink
     public function __construct(private DeliveryTransport $transport, private array $bindings) {}
 
     /** One bounded page. The caller schedules further polls and owns the cursor. */
-    public function poll(?string $cursor = null): ?string
+    public function poll(?string $cursor = null, ?callable $retryRead = null): ?string
     {
         $parameters = $cursor === null ? [] : ['cursor' => $cursor];
         // Recover a short outage during discovery only. Never repeat dispatch or
         // terminal input when evidence is missing.
-        try {
-            $page = $this->call(Operation::Poll, $parameters)['result'];
-        } catch (LinkUnavailable) {
-            usleep(300000);
-            $page = $this->call(Operation::Poll, $parameters)['result'];
+        for ($attempt = 1; ; ++$attempt) {
+            try {
+                $page = $this->call(Operation::Poll, $parameters)['result'];
+                break;
+            } catch (LinkUnavailable $error) {
+                if ($retryRead ? !$retryRead($attempt) : $attempt > 1) {
+                    throw $error;
+                }
+                if (!$retryRead) {
+                    usleep(300000);
+                }
+            }
         }
         foreach ($page['items'] as $entry) {
             $binding = $this->bindings[$entry['contact_point_id']] ?? null;

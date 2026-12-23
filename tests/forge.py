@@ -42,3 +42,35 @@ with tempfile.TemporaryDirectory() as work:
     assert int(subprocess.check_output(['php', '-r', 'echo strtotime($argv[1]);', recipient[-1]])) == until
     assert host['env']['SOHUB_CODEX_BASH_CHILD'] == '1'
     print('Local link target, pipe and shared expiry passed.')
+
+    identity = ('same process', 'same transcript')
+    monitor = controller['monitor']
+    messages = Mock()
+    with patch('time.sleep'), patch.dict(controller['CHECKS'], check_target=Mock(
+            side_effect=[OSError, subprocess.TimeoutExpired('tmux', 1), identity])):
+        monitor(identity, messages)
+        controller['CHECKS']['check_target'].assert_called_with(allow_paused=True)
+        messages.write.assert_not_called()
+    for failure, attempts in [(ValueError, 1), (OSError, 3)]:
+        check = Mock(side_effect=failure)
+        with patch('time.sleep'), patch.dict(controller['CHECKS'], check_target=check):
+            try:
+                monitor(identity, messages)
+            except failure:
+                assert check.call_count == attempts
+            else:
+                raise AssertionError('Unverifiable pane accepted')
+    with patch.dict(controller['CHECKS'], check_target=lambda **kw: ('replaced',)):
+        try:
+            monitor(identity, messages)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('Changed target accepted')
+    descriptors = private / 'descriptors'
+    descriptors.mkdir()
+    (descriptors/'0').touch()
+    (descriptors/'1').touch()
+    with patch('os.readlink', side_effect=[FileNotFoundError, '/tmp/rollout-test.jsonl']):
+        assert controller['CHECKS']['rollout_files'](descriptors) == {Path('/tmp/rollout-test.jsonl')}
+    print('Transient observations, lost target, replacement and descriptor churn passed.')

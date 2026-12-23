@@ -36,12 +36,28 @@ def output(*args):
     return subprocess.check_output(args, cwd=ROOT, timeout=12, stderr=subprocess.DEVNULL, text=True).strip()
 
 
-def check_target():
+def rollout_files(directory):
+    logs = set()
+    for fd in directory.iterdir():
+        try:
+            path = Path(os.readlink(fd))
+        except FileNotFoundError:
+            # Unrelated descriptors may close between listing and inspection.
+            continue
+        if path.match('rollout-*.jsonl'):
+            logs.add(path)
+    return logs
+
+
+def check_target(allow_paused=False):
     binary, socket, pane, log, *_ = binding()
     data = output('tmux', '-S', socket, 'display-message', '-p', '-t', pane,
-                  '#{pane_id}|#{pane_pid}|#{pane_current_command}|#{pane_dead}|#{pane_in_mode}|#{synchronize-panes}')
-    current, pid, command, dead, mode, sync = data.split('|')
-    if current != pane or command != 'codex' or (dead, mode, sync) != ('0', '0', '0') or not pid.isdigit():
+                  '#{pid}|#{session_id}|#{pane_id}|#{pane_pid}|#{pane_current_command}|#{pane_dead}|#{pane_in_mode}|#{synchronize-panes}')
+    server, session, current, pid, command, dead, mode, sync = data.split('|')
+    if current != pane or command != 'codex' or dead != '0' or not pid.isdigit():
+        raise ValueError('Pane unavailable')
+    permitted = ('0', '1') if allow_paused else ('0',)
+    if mode not in permitted or sync not in permitted:
         raise ValueError('Pane unavailable')
     leader = Path('/proc', pid)
     fields = (leader/'stat').read_text().split()
@@ -53,9 +69,11 @@ def check_target():
             or status[7] != child.name or (child/'exe').resolve() != Path(binary)
             or (child/'cwd').resolve() != ROOT):
         raise ValueError('Unexpected foreground job')
-    logs = {fd.resolve() for fd in (child/'fd').iterdir() if fd.resolve().match('rollout-*.jsonl')}
-    if logs != {Path(log)}:
+    if rollout_files(child/'fd') != {Path(log)}:
         raise ValueError('Wrong conversation')
+    endpoint, transcript = Path(socket).stat(), Path(log).stat()
+    return (server, session, current, pid, fields[21], child.name, status[21],
+            endpoint.st_dev, endpoint.st_ino, transcript.st_dev, transcript.st_ino)
 
 
 def main():

@@ -14,6 +14,7 @@ use Symfony\Component\HttpFoundation\Request;
 $transport = new class($f) implements DeliveryTransport {
     public array $calls = [];
     public ?Operation $drop = null;
+    public int $outage = 0;
     public bool $mismatch = false;
 
     public function __construct(private Fixture $f) {}
@@ -21,6 +22,10 @@ $transport = new class($f) implements DeliveryTransport {
     public function exchange(Operation $operation, array $parameters): string
     {
         $this->calls[] = $operation;
+        if ($this->outage > 0) {
+            --$this->outage;
+            throw new Sowapps\SoHub\Link\LinkUnavailable('Unavailable');
+        }
         $send = $operation->writes();
         $request = Request::create($operation->path(), $send ? 'POST' : 'GET', $send ? [] : $parameters, server: [
             'HTTP_AUTHORIZATION' => 'Bearer test-api-host', 'CONTENT_TYPE' => 'application/json',
@@ -73,12 +78,24 @@ try {
     }
     $link = new MachineLink($transport, [$point => new LocalDelivery($dir, $point, $instance, $prompt)]);
     $transport->calls = [];
+    $transport->outage = 4;
+    try {
+        $link->poll(null, static fn (int $attempt) => $attempt < 2);
+        throw new LogicException('Expected bounded discovery');
+    } catch (Sowapps\SoHub\Link\LinkUnavailable) {
+        $f->check($transport->calls === [Operation::Poll, Operation::Poll] && !$prompt->writes,
+            'Discontinued discovery never requests content');
+    }
+    $link->poll(null, static fn (int $attempt) => $attempt < 3);
+    $f->check($transport->calls === [...array_fill(0, 5, Operation::Poll), Operation::Dispatch, Operation::Acknowledge]
+        && !$prompt->writes, 'Discovery can resume after successive outages without repeating a write');
+    $transport->calls = [];
     $transport->drop = Operation::Poll;
     $link->poll();
     $f->check($transport->calls === [Operation::Poll, Operation::Poll, Operation::Dispatch, Operation::Acknowledge],
         'One read reconnect cannot duplicate dispatch');
     $state = $f->api('phone', $get, 200)['result']['deliveries'][0];
-    $f->check(!$prompt->writes && $state['state'] === 'recorded' && $state['revision'] === 3,
+    $f->check(!$prompt->writes && $state['state'] === 'recorded' && $state['revision'] === 5,
         'A busy client remains pending');
     $prompt->busy = false;
     $link->poll();
@@ -92,7 +109,7 @@ try {
         $transport->mismatch = $drop === null;
         $before = count($prompt->writes);
         try {
-            $link->poll();
+            $link->poll(null, static fn () => throw new LogicException('Write replay attempted'));
             throw new LogicException('Expected disruption');
         } catch (RuntimeException $error) {
             $f->check($drop === null ? $error instanceof UnexpectedValueException : $error->getMessage() === 'Lost reply',

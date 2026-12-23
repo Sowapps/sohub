@@ -19,8 +19,24 @@ def active():
     return sp.run([*MUX, 'has-session', '-t', '=' + SESSION], stderr=sp.DEVNULL).returncode == 0
 
 
+def monitor(identity, messages):
+    for attempt in range(3):
+        try:
+            if identity != CHECKS['check_target'](allow_paused=True):
+                raise ValueError('Target changed')
+            return
+        except ValueError:
+            messages.write(b'Target changed, expired or no longer available.\n')
+            raise
+        except (OSError, sp.SubprocessError):
+            if attempt == 2:
+                messages.write(b'Unable to verify target after three checks.\n')
+                raise
+            time.sleep(.25)
+
+
 def serve():
-    CHECKS['check_target']()
+    identity = CHECKS['check_target']()
     binary, socket, pane, log, actor, org, label, until = CHECKS['binding']()
     ledger = PRIVATE / 'ledger'
     ledger.mkdir(mode=0o700, exist_ok=True)
@@ -49,8 +65,10 @@ def serve():
             offer.stdout.close()
             while driver.poll() is None:
                 if offer.poll() is None:
-                    CHECKS['check_target']()
+                    monitor(identity, messages)
                 time.sleep(3)
+            if driver.returncode:
+                messages.write(b'Local driver exited unsuccessfully.\n')
             return driver.returncode
         finally:
             offer.stdin.close()
@@ -78,6 +96,7 @@ def main():
         return 0
     if sys.argv[1] == 'start' and not active():
         CHECKS['check_target']()
+        (PRIVATE/'link.log').write_bytes(b'')
         sp.run([*MUX, 'new-session', '-d', '-s', SESSION, '-c', str(ROOT),
                 sys.executable, '-IB', str(Path(__file__).resolve()), '_serve'], check=True)
         for _ in range(24):
@@ -90,6 +109,8 @@ def main():
     log = (PRIVATE/'link.log').read_bytes()[-4096:]
     if b'Session registered.' in log or b'Reply confirmed.' in log:
         print('Session registered.')
+    elif b'Waiting for the original pane to resume.' in log:
+        print('Waiting for the original pane to resume.')
     elif b'Waiting for device approval.' in log:
         print('Waiting for device approval.')
     else:

@@ -22,7 +22,7 @@ To exercise the supported client locally with synthetic credentials, private tem
 
 ### Verified clients and limitations
 
-The terminal exercise used tmux 3.6, Codex 0.179.0 in direct mode (`--no-daemon --no-alt-screen`) and Claude Code 2.1.347. Direct Codex resume also passed with the default alternate screen. Claude Code was checked without the bare profile switch. Neither shell-wrapped panes nor a transcript held only by a shared daemon have been qualified. A process lock prevents concurrent local writers. A temporary outage during queue discovery allows one extra read. No automatic replay of a lost dispatch, terminal submission or acknowledgement is attempted. A lost session reply can be retried once with the identical request UUID and parent.
+The terminal exercise used tmux 3.6, Codex 0.179.0 in direct mode (`--no-daemon --no-alt-screen`) and Claude Code 2.1.347. Direct Codex resume also passed with the default alternate screen. Claude Code was checked without the bare profile switch. Neither shell-wrapped panes nor a transcript held only by a shared daemon have been qualified. A process lock prevents concurrent local writers. After a temporary failure the CLI retries discovery or an unconfirmed reply up to seven times, with increasing delays from 300 ms to five seconds. Each retry rechecks the original session and transcript. A reply retains its exact request UUID, parent and payload. The CLI never automatically repeats a lost dispatch, terminal submission or acknowledgement. Permission failures and malformed responses stop the link.
 
 ### Full local exercise
 
@@ -51,7 +51,7 @@ The development controller supports a Codex process started as a direct foregrou
 Use `local/forge/link.conf` owned by the operator with mode 0600. Provide eight lines in order. The first four are the absolute executable, private socket, pane ID and existing conversation log. Follow with the account UUID, organization UUID, session label and expiry as Unix seconds within the next 24 hours. Never commit this file. The thread must also match `local/supervisor/thread`.
 
 1. Run `python3 -IB scripts/dev/diagnose.py` on the host. A missing dedicated link is expected before starting it.
-2. Run `python3 -IB scripts/dev/forge-link.py start`. This opens a private tmux server for the link and a temporary recipient in the development container. Neither the Docker socket nor the terminal is mounted into the app.
+2. Run `python3 -IB scripts/dev/forge-link.py start`. Start outside copy mode with synchronized input off. If the owner pauses after startup, approval can still arrive. The driver waits for the same pane to resume before registering. A changed process, transcript or expired authorization requires a fresh check. This opens a private tmux server for the link and a temporary recipient in the development container. Neither the Docker socket nor the terminal is mounted into the app.
 3. On the intended device, sign in, register or pair, and review the session name and expiry in Messages. Select Connect this session. A one-time credential goes through the local socket to the waiting process. Only this browser receives the session contact.
 4. Use `python3 -IB scripts/dev/forge-link.py status` or `stop`. Confirm retirement and remove an unused server from Administration. An expired or stopped link needs a new approval.
 

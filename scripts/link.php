@@ -28,17 +28,44 @@ try {
             pcntl_signal($signal, static function () use (&$stop) { $stop = true; });
         }
     }
+    // Approval may arrive while the owner is reading scrollback. Keep the
+    // original process and transcript pinned, without registering a paused pane.
+    $deadline = strtotime($until);
+    if (!$editor->current()) {
+        fwrite(STDERR, "Waiting for the original pane to resume.\n");
+    }
+    while (!$editor->current() && !$stop && time() < $deadline) {
+        $log->verify();
+        usleep(250000);
+    }
+    $log->verify();
+    if ($stop || time() >= $deadline) {
+        throw new RuntimeException();
+    }
     $session = TmuxSession::register($host, $pane, $name, $until, static function ($secret) use (&$reply, $forge) {
         $reply = new SessionReply(getenv('SOHUB_MCP_ORIGIN'), $secret, $forge);
     }) ?? throw new RuntimeException();
     $prompt = new TmuxPrompt($session, $log);
     $driver = new LocalDelivery($ledger, $session->contact, $session->instance, $prompt);
     $link = new MachineLink($host, [$session->contact => $driver]);
+    // Only discovery and an identical, unconfirmed reply can use this policy.
+    $retry = static function (int $attempt) use (&$stop, $session, $log): bool {
+        $delays = [300000, 750000, 1500000, 3000000, 5000000, 5000000, 5000000];
+        if ($stop || !isset($delays[$attempt - 1])) {
+            return false;
+        }
+        usleep($delays[$attempt - 1]);
+        if ($stop || !$session->observe()) {
+            return false;
+        }
+        $log->verify();
+        return true;
+    };
     $cursor = null;
     echo "Session registered.\n";
     while (!$stop && $session->observe()) {
         $log->verify();
-        $cursor = $link->poll($cursor);
+        $cursor = $link->poll($cursor, $retry);
         for ($try = 1; ; ++$try) {
             try {
                 if ($prompt->relay($reply)) {
@@ -46,10 +73,9 @@ try {
                 }
                 break;
             } catch (LinkUnavailable $error) {
-                if ($try >= 2 || !$session->observe()) {
+                if (!$retry($try)) {
                     throw $error;
                 }
-                usleep(300000);
             }
         }
         usleep(1000000);
