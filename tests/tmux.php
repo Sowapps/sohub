@@ -108,10 +108,10 @@ try {
     $check(trim($tmux('capture-pane', '-p', '-t', $neighbor)) === '', 'No input outside the private target');
 
     $tmux('set-window-option', '-t', $target, 'synchronize-panes', 'on');
-    $check($bound->snapshot() === null, 'Synchronized input must not be used');
+    $check($session->observe() && $bound->snapshot() === null, 'Synchronized input must not be used');
     $tmux('set-window-option', '-t', $target, 'synchronize-panes', 'off');
     $tmux('copy-mode', '-t', $target);
-    $check($bound->snapshot() === null, 'Copy mode is not a prompt');
+    $check($session->observe() && $bound->snapshot() === null, 'Copy mode is not a prompt');
     $tmux('kill-server');
     $running = false;
     usleep(150000);

@@ -41,7 +41,14 @@ final readonly class TmuxPane
         return $screen;
     }
 
-    private static function identity(string $socket, string $pane): ?string
+    // A user reading scrollback or temporarily synchronizing panes still
+    // owns the same session. Neither state grants a writable prompt.
+    public function attached(): bool
+    {
+        return $this->binding === self::identity($this->socket, $this->pane, true);
+    }
+
+    private static function identity(string $socket, string $pane, bool $allowPaused = false): ?string
     {
         clearstatcache(true, $socket);
         $stat = @lstat($socket);
@@ -53,10 +60,13 @@ final readonly class TmuxPane
             return null;
         }
         $identity = rtrim($raw, "\n");
-        if (!preg_match('/^[0-9]+\|\$[0-9]+\|(%[0-9]+)\|[0-9]+\|0\|0\|0\|[^|\r\n]+$/D', $identity, $match)
-            || $match[1] !== $pane) {
+        if (!preg_match('/^[0-9]+\|\$[0-9]+\|(%[0-9]+)\|[0-9]+\|0\|([01])\|([01])\|[^|\r\n]+$/D', $identity, $match)
+            || $match[1] !== $pane || (!$allowPaused && ($match[2] !== '0' || $match[3] !== '0'))) {
             return null;
         }
+        $parts = explode('|', $identity);
+        unset($parts[5], $parts[6]);
+        $identity = implode('|', $parts);
         return $stat['dev'].'/'.$stat['ino'].'/'.$identity;
     }
 

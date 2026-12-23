@@ -54,6 +54,7 @@ while ($line = fgets(STDIN)) {
                 throw new LogicException('Wrong turn or reply');
             }
         }) ? 'sent' : 'waiting',
+        'observe' => $session->observe() ? 'active' : 'retired',
         'ready' => $driver->supports($session->contact, $session->instance) ? 'yes' : 'no',
         'command' => $driver->submit($command = $make('/exit'))->value,
         'repeat-command' => $driver->supports($session->contact, $session->instance, $command->delivery) ? 'yes' : 'no',

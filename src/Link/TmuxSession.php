@@ -61,7 +61,7 @@ final class TmuxSession
         if ($this->ended) {
             return false;
         }
-        if ($this->closing || $this->pane->snapshot() === null) {
+        if ($this->closing || !$this->pane->attached()) {
             $this->end();
             return false;
         }

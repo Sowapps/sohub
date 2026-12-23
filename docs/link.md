@@ -14,7 +14,7 @@ The foreground process registers a fresh contact, waits for messages and returns
 
 ## Boundaries
 
-The adapter checks the exact process, transcript, editor and deadline. It waits during recognized activity, drafts or unknown screens. A local keystroke can still race with a check. If a paste cannot be verified it leaves the editor intact. The durable ledger contains references and outcomes only. No raw terminal data, tool output or older log records are forwarded. The final model reply may itself contain sensitive information.
+The adapter checks the exact process, transcript, editor and deadline. It waits during recognized activity, drafts or unknown screens. Entering tmux copy mode or enabling synchronized input pauses submission without retiring the original contact. The link rechecks the process and pane modes in tmux for both paste and Enter. Exiting these modes allows a new readiness check. A local keystroke can still race with a check. If a paste cannot be verified it leaves the editor intact. The durable ledger contains references and outcomes only. No raw terminal data, tool output or older log records are forwarded. The final model reply may itself contain sensitive information.
 
 The visible prompt has a non-secret message reference. Multiline or tabbed text is encoded as a JSON string to avoid control keys. The checked adapter currently defers command-like prefixes, format controls and prompts over 1024 UTF-8 bytes including the reference. Unsupported layouts and hidden or abbreviated pastes cannot establish exact input. The first client must emit the matching user event within three seconds. A missing event yields uncertainty. A later correlated answer establishes receipt in the hub. An interrupted bridge can lose an in-flight reply. Check the original session before any new attempt.
 
@@ -22,7 +22,7 @@ To exercise the supported client locally with synthetic credentials, private tem
 
 ### Verified clients and limitations
 
-The terminal exercise used tmux 3.6, Codex 0.179.0 in direct mode (`--no-daemon --no-alt-screen`) and Claude Code 2.1.347. Codex resume was checked separately. Neither shell-wrapped panes nor a transcript held only by a shared daemon have been qualified. A process lock prevents concurrent local writers. A temporary outage during queue discovery allows one extra read. No automatic replay of a lost dispatch, terminal submission or acknowledgement is attempted. A lost session reply can be retried once with the identical request UUID and parent.
+The terminal exercise used tmux 3.6, Codex 0.179.0 in direct mode (`--no-daemon --no-alt-screen`) and Claude Code 2.1.347. Direct Codex resume also passed with the default alternate screen. Claude Code was checked without the bare profile switch. Neither shell-wrapped panes nor a transcript held only by a shared daemon have been qualified. A process lock prevents concurrent local writers. A temporary outage during queue discovery allows one extra read. No automatic replay of a lost dispatch, terminal submission or acknowledgement is attempted. A lost session reply can be retried once with the identical request UUID and parent.
 
 ### Full local exercise
 

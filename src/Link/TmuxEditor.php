@@ -59,7 +59,7 @@ final readonly class TmuxEditor
 
     public function owns(string $file, string $thread): bool
     {
-        if (!$this->current()) {
+        if (!$this->target->attached() || $this->foreground() !== $this->process) {
             return false;
         }
         [$pid, $started] = explode('/', $this->process);
@@ -96,6 +96,20 @@ final readonly class TmuxEditor
             && $this->current();
     }
 
+    // Recheck the process and pane modes inside tmux as well. Only a
+    // generated buffer name and an already validated numeric target enter
+    // these fixed tmux commands. Never interpolate a prompt or a shell.
+    private function write(?string $buffer): bool
+    {
+        [$pid] = explode('/', $this->process);
+        $guard = '#{==:#{pane_pid}|#{pane_dead}|#{pane_in_mode}|#{synchronize-panes},'.$pid.'|0|0|0}';
+        $command = $buffer === null ? 'send-keys -t '.$this->pane.' Enter'
+            : 'paste-buffer -d -p -r -b '.$buffer.' -t '.$this->pane;
+        return TmuxCommand::run($this->socket, [
+            'if-shell', '-F', '-t', $this->pane, $guard, $command, 'display-message -p blocked',
+        ]) === '';
+    }
+
     public function submit(TmuxSession $session, SubmissionRequest $request, NativeTranscript $transcript): Submission
     {
         $valid = function () use ($session, $request, $transcript): bool {
@@ -118,7 +132,7 @@ final readonly class TmuxEditor
                 return Submission::Deferred;
             }
             // No deferral is possible beyond this line. Never clear a changed editor.
-            if (TmuxCommand::run($this->socket, ['paste-buffer', '-d', '-p', '-r', '-b', $name, '-t', $this->pane]) === null) {
+            if (!$this->write($name)) {
                 return Submission::Unknown;
             }
             $limit = hrtime(true) + 1_500_000_000;
@@ -127,7 +141,7 @@ final readonly class TmuxEditor
                 if ($this->matches($literal)) {
                     usleep(60000);
                     if ($this->matches($literal) && $valid()
-                        && TmuxCommand::run($this->socket, ['send-keys', '-t', $this->pane, 'Enter']) !== null) {
+                        && $this->write(null)) {
                         return Submission::Transmitted;
                     }
                     break;

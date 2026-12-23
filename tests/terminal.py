@@ -88,7 +88,7 @@ trust_level = "trusted"
             cfg=root/'.claude'
             cfg.mkdir()
             (cfg/'.claude.json').write_text(json.dumps({'hasCompletedOnboarding':True,'theme':'dark','lastOnboardingVersion':'2.1.347'}))
-            args=[exe,'--bare','--model','sonnet','--tools','','--strict-mcp-config','--setting-sources','']
+            args=[exe,'--model','sonnet','--tools','','--strict-mcp-config','--setting-sources','']
         def mux(*a,check=True):
             r=sp.run(['tmux','-S',name+'/socket','-f','/dev/null',*a],cwd=work,env=env,capture_output=True,text=True,timeout=5,check=check)
             return r.stdout.strip()
@@ -132,7 +132,7 @@ trust_level = "trusted"
                 ident = logs[0].name[-42:-6]
                 mux('kill-pane', '-t', target)
                 time.sleep(.65)
-                args = [exe, 'resume', '--no-daemon', '--sandbox', 'read-only', '--no-alt-screen', ident]
+                args = [exe, 'resume', '--no-daemon', '--sandbox', 'read-only', ident]
                 target = mux('new-window', '-d', '-P', '-F', '#{pane_id}', '-n', 'resume', shlex.join(['exec', *args]))
                 time.sleep(2.4)
                 until(ready, 'resume')
@@ -154,6 +154,18 @@ trust_level = "trusted"
                     result=adapter.stdout.readline().strip()
                     assert result==expected,(client,command,result,expected,screen()[-420:])
                 check('ready','yes')
+                for pause, resume in [
+                    (['copy-mode','-t',target], ['send-keys','-t',target,'-X','cancel']),
+                    (['set-window-option','-t',target,'synchronize-panes','on'],
+                     ['set-window-option','-t',target,'synchronize-panes','off'])
+                ]:
+                    mux(*pause)
+                    check('observe','active')
+                    check('ready','no')
+                    check('send','deferred')
+                    mux(*resume)
+                    check('ready','yes')
+                    assert '[SoHub' not in screen()
                 check('command','deferred')
                 check('repeat-command','no')
                 if client=='codex':
