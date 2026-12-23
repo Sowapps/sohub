@@ -1,6 +1,6 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Exercise real terminal UIs against a loopback-only synthetic model."""
-import re, json, shlex, shutil, subprocess as sp, sys, tempfile, threading, time
+import os, re, json, shlex, shutil, subprocess as sp, sys, tempfile, threading, time
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -48,7 +48,7 @@ class Handler(BaseHTTPRequestHandler):
         for event in events:
             self.wfile.write(('event: '+event['type']+'\ndata: '+json.dumps(event)+'\n\n').encode())
 
-def probe(client):
+def probe(client, browser=False):
     with tempfile.TemporaryDirectory(prefix='sohub-test-') as name, ThreadingHTTPServer(('127.0.0.1',0),Handler) as server:
         root=Path(name)
         work=root/'test'
@@ -127,6 +127,26 @@ trust_level = "trusted"
             time.sleep(.6)
             logs=list((cfg/('sessions' if client=='codex' else 'projects')).rglob('*.jsonl'))
             assert len(logs)==1
+            if client == 'codex' and not browser:
+                # Close and resume this fixture only. Retain the same transcript.
+                ident = logs[0].name[-42:-6]
+                mux('kill-pane', '-t', target)
+                time.sleep(.65)
+                args = [exe, 'resume', '--no-daemon', '--sandbox', 'read-only', '--no-alt-screen', ident]
+                target = mux('new-window', '-d', '-P', '-F', '#{pane_id}', '-n', 'resume', shlex.join(['exec', *args]))
+                time.sleep(2.4)
+                until(ready, 'resume')
+            if browser:
+                ledger = root / 'ledger'
+                ledger.mkdir(mode=0o700)
+                server.release.set()
+                settings = dict(os.environ, TEST_SOCKET=name+'/socket', TEST_PANE=target, TEST_SAMPLE=SAMPLE,
+                                TEST_EXE=exe, TEST_NAME=client, TEST_LOG=str(logs[0]), TEST_LEDGER=str(ledger))
+                sp.run(['node', 'tests/bridge.cjs'], env=settings, timeout=160, check=True)
+                assert server.receipts == [SAMPLE]
+                assert not mux('capture-pane','-p','-t',other)
+                print(client, 'one model receipt, neighboring pane untouched')
+                return
             with sp.Popen(['php','-d','display_errors=stderr','tests/terminal.php',name,target,client,exe,SAMPLE,str(logs[0])],
                           stdin=sp.PIPE,stdout=sp.PIPE,text=True) as adapter:
                 def check(command,expected):
@@ -135,6 +155,7 @@ trust_level = "trusted"
                     assert result==expected,(client,command,result,expected,screen()[-420:])
                 check('ready','yes')
                 check('command','deferred')
+                check('repeat-command','no')
                 if client=='codex':
                     mux('send-keys','-t',target,'-l','--','/permissions')
                     time.sleep(.4)
@@ -183,5 +204,8 @@ trust_level = "trusted"
             server.release.set()
             mux('kill-server',check=False)
             server.shutdown()
-for c in sys.argv[1:]:
-    probe(c)
+if __name__ == '__main__':
+    if len(sys.argv) < 2 or not all(c in ('codex', 'claude') for c in sys.argv[1:]):
+        sys.exit('Usage: python3 -IB tests/terminal.py codex [claude]')
+    for client in sys.argv[1:]:
+        probe(client)

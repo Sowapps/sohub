@@ -12,11 +12,15 @@ final class TmuxPrompt implements GuardedPrompt
     private ?ClientTurn $turn = null;
     private ?array $intent = null;
     private bool $uncertain = false;
+    private array $unsupported = [];
 
     public function __construct(private readonly TmuxSession $session, private readonly NativeTranscript $log) {}
 
-    public function ready(): bool
+    public function ready(?string $delivery = null): bool
     {
+        if ($delivery !== null && isset($this->unsupported[$delivery])) {
+            return false;
+        }
         $this->log->verify();
         return !$this->turn && !$this->uncertain && $this->session->pane === $this->log->editor->target
             && $this->session->active() && $this->log->editor->matches();
@@ -25,7 +29,15 @@ final class TmuxPrompt implements GuardedPrompt
     public function submitIfIdle(SubmissionRequest $request): Submission
     {
         $literal = $this->log->editor->client->literal($request);
-        if ($literal === null || !$this->ready()) {
+        if ($literal === null) {
+            // Unsupported immutable content stays pending without a dispatch loop.
+            if (count($this->unsupported) >= 1024) {
+                array_shift($this->unsupported);
+            }
+            $this->unsupported[$request->delivery] = true;
+            return Submission::Deferred;
+        }
+        if (!$this->ready($request->delivery)) {
             return Submission::Deferred;
         }
         $this->uncertain = true;

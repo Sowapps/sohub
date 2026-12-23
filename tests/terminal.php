@@ -12,6 +12,14 @@ require dirname(__DIR__).'/vendor/autoload.php';
 $client = AgentClient::from($name);
 $pane = TmuxPane::pin($directory.'/socket', $target);
 $editor = $pane->editor($client, $binary);
+try {
+    $pane->editor($client, $binary);
+    throw new LogicException('A second writer claimed the same agent');
+} catch (InvalidArgumentException $expected) {
+    if ($expected->getMessage() !== 'Cannot claim the agent process.') {
+        throw $expected;
+    }
+}
 $host = new class implements DeliveryTransport {
     public function exchange(Operation $operation, array $parameters): string
     {
@@ -47,7 +55,8 @@ while ($line = fgets(STDIN)) {
             }
         }) ? 'sent' : 'waiting',
         'ready' => $driver->supports($session->contact, $session->instance) ? 'yes' : 'no',
-        'command' => $driver->submit($make('/exit'))->value,
+        'command' => $driver->submit($command = $make('/exit'))->value,
+        'repeat-command' => $driver->supports($session->contact, $session->instance, $command->delivery) ? 'yes' : 'no',
         'send' => $driver->submit($last = $make($sample))->value,
         'replay' => $driver->submit($last)->value,
     };

@@ -37,7 +37,8 @@ enum AgentClient: string
         while ($top > 0 && !$rule($rows[$top - 1])) {
             --$top;
         }
-        $tail = implode("\n", array_slice($rows, max(0, $top - 5)));
+        $tail = implode("\n", array_slice($rows, max(0, $top - 5), min(5, $top)))
+            ."\n".implode("\n", array_slice($rows, $y + 1));
         $prefix = $this === self::Codex ? '› ' : "❯\u{00a0}";
         if ($top === 0 || !str_starts_with($rows[$top], $prefix)
             || preg_match('/esc (?:to |· )?(?:interrupt|cancel|stop)|approve|allow once|permission required|confirm with|queued messages/i', $tail)) {

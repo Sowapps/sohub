@@ -2,7 +2,7 @@
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
 declare(strict_types=1);
 
-use Sowapps\SoHub\Link\{AgentClient, HttpsDeliveryTransport, LocalDelivery, MachineLink, NativeTranscript,
+use Sowapps\SoHub\Link\{AgentClient, HttpsDeliveryTransport, LinkUnavailable, LocalDelivery, MachineLink, NativeTranscript,
     SessionReply, TmuxPane, TmuxPrompt, TmuxSession};
 
 require dirname(__DIR__).'/vendor/autoload.php';
@@ -44,7 +44,7 @@ try {
                     echo "Reply confirmed.\n";
                 }
                 break;
-            } catch (RuntimeException $error) {
+            } catch (LinkUnavailable $error) {
                 if ($try >= 2 || !$session->observe()) {
                     throw $error;
                 }

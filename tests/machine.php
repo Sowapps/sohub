@@ -31,7 +31,7 @@ $transport = new class($f) implements DeliveryTransport {
         }
         if ($operation === $this->drop) {
             $this->drop = null;
-            throw new RuntimeException('Lost reply');
+            throw new Sowapps\SoHub\Link\LinkUnavailable('Lost reply');
         }
         if ($operation === Operation::Dispatch && $this->mismatch) {
             $this->mismatch = false;
@@ -72,7 +72,11 @@ try {
         $f->check($transport->calls === [Operation::Poll], 'No content requested without an exact guarded local target');
     }
     $link = new MachineLink($transport, [$point => new LocalDelivery($dir, $point, $instance, $prompt)]);
+    $transport->calls = [];
+    $transport->drop = Operation::Poll;
     $link->poll();
+    $f->check($transport->calls === [Operation::Poll, Operation::Poll, Operation::Dispatch, Operation::Acknowledge],
+        'One read reconnect cannot duplicate dispatch');
     $state = $f->api('phone', $get, 200)['result']['deliveries'][0];
     $f->check(!$prompt->writes && $state['state'] === 'recorded' && $state['revision'] === 3,
         'A busy client remains pending');

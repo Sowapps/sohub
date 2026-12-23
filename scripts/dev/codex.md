@@ -16,3 +16,7 @@ Inspect the installed protocol with `codex app-server generate-json-schema --exp
 - Read `account/rateLimits/read`. Check the active limit, window, used percentage, available count and matching available credit type. Read access was verified. A read-only filesystem prevented startup inside the development sandbox. Use the approved execution path when necessary.
 - Only if authorized and the threshold is reached, read again, persist one unique idempotency key before the call, and use `account/rateLimitResetCredit/consume` with that key and the intended credit ID. A local exclusive attempt record prevents a second supervisor run from repeating the action.
 - Inspect `outcome` and recheck usage. `reset` and `alreadyRedeemed` indicate a completed reset. `nothingToReset` and `noCredit` do not. On an uncertain result, inspect history and counters before any further action. Never generate a new key to retry the same attempt.
+
+## Terminal delivery
+
+On 23 December 2026 the isolated 0.179.0 exercise passed with a direct foreground executable and an already opened rollout file. It also passed after `codex resume --no-daemon --sandbox read-only --no-alt-screen <id>` on a disposable thread. Default daemon startup did not complete in this isolated environment. The link deliberately requires a verifiable process and transcript. Do not silently switch a working client, relaunch it or write to an unrelated shell. Recheck the [terminal and browser exercises](../../docs/link.md) after an upgrade.

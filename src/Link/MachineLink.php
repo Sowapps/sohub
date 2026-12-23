@@ -20,10 +20,17 @@ final readonly class MachineLink
     public function poll(?string $cursor = null): ?string
     {
         $parameters = $cursor === null ? [] : ['cursor' => $cursor];
-        $page = $this->call(Operation::Poll, $parameters)['result'];
+        // Recover a short outage during discovery only. Never repeat dispatch or
+        // terminal input when evidence is missing.
+        try {
+            $page = $this->call(Operation::Poll, $parameters)['result'];
+        } catch (LinkUnavailable) {
+            usleep(300000);
+            $page = $this->call(Operation::Poll, $parameters)['result'];
+        }
         foreach ($page['items'] as $entry) {
             $binding = $this->bindings[$entry['contact_point_id']] ?? null;
-            if (!$binding || !$binding->supports($entry['contact_point_id'], $entry['instance'])) {
+            if (!$binding || !$binding->supports($entry['contact_point_id'], $entry['instance'], $entry['id'])) {
                 // In particular, tmux observation alone cannot request the body.
                 continue;
             }

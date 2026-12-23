@@ -1,0 +1,153 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+const {chromium} = require(process.env.PW);
+const assert = require('node:assert/strict');
+const {spawn} = require('node:child_process');
+const {createInterface} = require('node:readline');
+const e = process.env;
+const hub = e.SOHUB_ORIGIN, account = e.SOHUB_ACCOUNT_ORIGIN;
+const click = (p, name) => p.getByRole('button', {name, exact: true}).click();
+
+async function enroll(desk, phone) {
+    const password = require('node:crypto').randomBytes(20).toString('hex');
+    await desk.goto(e.LINK);
+    await desk.locator('[name=password]').fill(password);
+    await click(desk, 'Confirm');
+    await desk.waitForURL(account+'/sign-in');
+    for (const page of [desk, phone]) {
+        await page.goto(hub+'/app/');
+        await page.locator('[name=email]').fill('alex@example.org');
+        await page.locator('[name=password]').fill(password);
+        await click(page, 'Sign in');
+        await click(page, 'Open');
+        await page.waitForURL(hub+'/app/');
+        if (page === desk) {
+            await page.locator('[name=name]').fill('Computer');
+            await click(page, 'Register this computer');
+            await page.locator('#directory').waitFor();
+            await page.goto(hub+'/app/access');
+        }
+    }
+    await click(desk, 'Get a code');
+    await click(desk, 'Confirm');
+    const code = await desk.locator('dialog textarea').inputValue();
+    await click(desk, 'Close');
+    await click(phone, 'Set up this phone');
+    await phone.locator('dialog input').first().fill(code);
+    await phone.locator('dialog input').last().fill('Telephone');
+    await click(phone, 'Confirm');
+    await phone.getByText(/Confirm on your computer/).waitFor();
+    await click(desk, 'Review request');
+    await desk.locator('dialog').getByText(/Telephone/).waitFor();
+    await click(desk, 'Confirm');
+    await desk.locator('.row').getByText('Telephone', {exact:true}).waitFor();
+    await phone.goto(hub+'/app/access');
+    await click(phone, 'Enroll a new host');
+    await phone.locator('dialog input').first().fill('Build host');
+    await phone.locator('[type=datetime-local]').fill(new Date(Date.now()+3600000).toISOString().slice(0,16));
+    await click(phone, 'Confirm');
+    const token = await phone.locator('dialog textarea').inputValue();
+    assert(/^sh_[a-f0-9]{64}$/.test(token));
+    await click(phone, 'Close');
+    await phone.goto(hub+'/app/');
+    await phone.locator('#directory').waitFor();
+    console.log('Isolated account, two sign-ins, pairing, approval and host enrollment passed');
+    return token;
+}
+
+async function checkPwa(phone) {
+    await phone.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration())?.active);
+    const manifest = await phone.evaluate(async () => {
+        const response = await fetch(document.querySelector('link[rel=manifest]').href);
+        const config = await response.json();
+        for (const icon of config.icons) {
+            const image = new Image();
+            image.src = icon.src;
+            await image.decode();
+            if (icon.sizes !== image.width+'x'+image.height) throw new Error('Icon size');
+        }
+        return config;
+    });
+    assert.equal(manifest.display, 'standalone');
+    assert.equal(manifest.start_url, '/app/');
+    assert.equal(manifest.scope, '/app/');
+    assert.equal(manifest.icons.length, 2);
+    const cdp = await phone.context().newCDPSession(phone);
+    await cdp.send('Page.enable');
+    const report = await cdp.send('Page.getInstallabilityErrors');
+    assert.deepEqual(report.installabilityErrors, []);
+    assert.notEqual(await phone.evaluate(() => Notification.permission), 'granted');
+    console.log('Active service worker, manifest, icons and Chromium installability passed');
+}
+
+async function exchange(phone, token) {
+    const link = spawn('php', ['-d', 'openssl.cafile='+e.TEST_CERT, 'scripts/link.php', e.TEST_NAME,
+        e.TEST_EXE, e.TEST_SOCKET, e.TEST_PANE, e.TEST_LOG, e.TEST_LEDGER, 'Temporary agent',
+        new Date(Date.now()+300000).toISOString().slice(0,19)+'Z'], {
+        stdio: ['pipe', 'pipe', 'inherit'], env: {...e, SOHUB_ORIGIN:'https://127.0.0.1:'+e.PORT,
+            SOHUB_MCP_ORIGIN:'https://localhost:'+e.PORT}
+    });
+    const exited = new Promise(resolve => link.on('exit', resolve));
+    try {
+        const lines = createInterface({input:link.stdout})[Symbol.asyncIterator]();
+        link.stdin.end(token+'\n');
+        assert.equal((await lines.next()).value, 'Session registered.');
+        await phone.locator('button.row').filter({hasText:'Temporary agent'}).click();
+        const draft = phone.locator('#draft');
+        const send = phone.locator('button.primary');
+        let writes = 0;
+        phone.on('request', r => { if (r.url().endsWith('/messages.send.v1')) writes++; });
+        await phone.context().setOffline(true);
+        await phone.locator('#network').waitFor();
+        await draft.fill(e.TEST_SAMPLE);
+        assert(await send.isDisabled());
+        await phone.context().setOffline(false);
+        await phone.locator('#network').waitFor({state:'hidden'});
+        await phone.waitForFunction(() => !document.querySelector('#sync').disabled);
+        assert.equal(await draft.inputValue(), e.TEST_SAMPLE);
+        assert.equal(writes, 0);
+        await send.click();
+        await phone.locator('article.outgoing').filter({hasText:e.TEST_SAMPLE}).waitFor();
+        const reply = phone.locator('article.incoming').filter({hasText:'Echo local 42'});
+        await reply.waitFor({timeout:25000});
+        assert.equal((await lines.next()).value, 'Reply confirmed.');
+        await phone.locator('#sync').click();
+        await phone.waitForFunction(() => !document.querySelector('#sync').disabled);
+        assert.equal(await reply.count(), 1);
+        assert.equal(writes, 1);
+        assert.equal(await phone.locator('#history article').count(), 2);
+        console.log(e.TEST_NAME, 'offline draft preserved, explicit send, automatic reply, no duplicate');
+    } finally {
+        link.kill('SIGTERM');
+        await exited;
+    }
+}
+
+(async () => {
+    const browser = await chromium.launch({args:['--ignore-certificate-errors-spki-list='+e.PIN,
+        '--host-resolver-rules=MAP *.sohub.test:443 127.0.0.1:'+e.PORT+', MAP * ~NOTFOUND', '--no-proxy-server']});
+    const errors = [];
+    async function open(width) {
+        const page = await browser.newPage({locale:'en', timezoneId:'UTC', viewport:{width,height:840}, isMobile:width<500});
+        page.setDefaultTimeout(20000);
+        page.on('pageerror', err => errors.push(err.message));
+        page.on('response', r => { if (r.status() >= 500) errors.push([r.status(), new URL(r.url()).pathname]); });
+        return page;
+    }
+    try {
+        const desk = await open(1100), phone = await open(390);
+        const token = await enroll(desk, phone);
+        await checkPwa(phone);
+        await exchange(phone, token);
+        await phone.goto(hub+'/app/');
+        await desk.goto(account+'/home');
+        await click(desk, 'Sign out everywhere');
+        await desk.waitForURL(account+'/home');
+        await desk.locator('[name=email]').waitFor();
+        await phone.getByText('Access unavailable').waitFor();
+        assert.deepEqual(errors, []);
+        console.log('Cross-device logout passed');
+    } finally {
+        await browser.close();
+    }
+})();

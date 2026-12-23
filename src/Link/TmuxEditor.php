@@ -11,6 +11,7 @@ final readonly class TmuxEditor
 {
     private string $process;
     private string $executable;
+    private mixed $lease;
 
     public function __construct(
         public TmuxPane $target,
@@ -23,6 +24,13 @@ final readonly class TmuxEditor
         if (!str_starts_with($binary, '/') || !is_executable($this->executable)
             || !$target->current($socket, $pane) || !($identity = $this->foreground())) {
             throw new InvalidArgumentException('Expected a pinned foreground agent.');
+        }
+        // A Linux proc directory is specific to this process lifetime. Competing
+        // links cannot race even if they use different ledger directories.
+        [$pid] = explode('/', $identity);
+        $this->lease = @fopen('/proc/'.$pid, 'r');
+        if (!$this->lease || !flock($this->lease, LOCK_EX | LOCK_NB) || $identity !== $this->foreground()) {
+            throw new InvalidArgumentException('Cannot claim the agent process.');
         }
         $this->process = $identity;
     }

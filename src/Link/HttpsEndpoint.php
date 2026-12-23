@@ -47,10 +47,13 @@ final readonly class HttpsEndpoint
         $until = hrtime(true) + 4_000_000_000;
         $stream = @fopen($url, 'rb', false, $context);
         if (!$stream) {
-            throw new RuntimeException('Cannot connect to the configured hub.');
+            throw new LinkUnavailable('Cannot connect to the configured hub.');
         }
         try {
             $headers = stream_get_meta_data($stream)['wrapper_data'] ?? [];
+            if (preg_match('~^HTTP/1\.[01] (502|503|504)(?: |$)~D', $headers[0] ?? '')) {
+                throw new LinkUnavailable('Temporary response failure.');
+            }
             if (!preg_match('~^HTTP/1\.[01] (200|202)(?: |$)~D', $headers[0] ?? '')
                 || !preg_grep('~^content-type:\s*application/json(?:;|$)~i', $headers)) {
                 throw new RuntimeException('Hub refused delivery exchange.');
@@ -59,11 +62,13 @@ final readonly class HttpsEndpoint
             while (!feof($stream)) {
                 $remaining = intdiv($until - hrtime(true), 1000);
                 if ($remaining <= 0 || !stream_set_timeout($stream, intdiv($remaining, 1000000), $remaining % 1000000)) {
-                    throw new RuntimeException('Delivery response timed out.');
+                    throw new LinkUnavailable('Delivery response timed out.');
                 }
                 $part = fread($stream, 8192);
-                if ($part === false || ($part === '' && !feof($stream))
-                    || strlen($body) + strlen($part) > Json::MAX_BYTES) {
+                if ($part === false || ($part === '' && !feof($stream))) {
+                    throw new LinkUnavailable('Interrupted delivery response.');
+                }
+                if (strlen($body) + strlen($part) > Json::MAX_BYTES) {
                     throw new RuntimeException('Invalid delivery response.');
                 }
                 $body .= $part;
