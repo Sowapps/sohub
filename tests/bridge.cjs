@@ -284,7 +284,7 @@ async function sharing(phone, lines) {
     const draft = phone.locator('#draft');
     await draft.fill('Private draft');
     await local('Question from the terminal');
-    await articles.nth(2).waitFor();
+    await articles.nth(2).filter({hasText:'Fixture metadata'}).waitFor();
     assert.equal(await articles.nth(1).locator('p').textContent(), 'Question from the terminal');
     assert(await articles.nth(1).evaluate(node => node.classList.contains('outgoing')));
     assert.equal(await draft.inputValue(), 'Private draft');
@@ -294,7 +294,7 @@ async function sharing(phone, lines) {
     await phone.waitForTimeout(4500);
     assert.equal(await articles.count(), 3);
     await phone.locator('#sync').click();
-    await articles.nth(3).waitFor();
+    await articles.nth(3).filter({hasText:'Fixture metadata'}).waitFor();
     assert.equal(await articles.nth(3).locator('p').textContent(), 'Fixture metadata');
     assert.equal(await articles.count(), 4);
     await mode('continuous');

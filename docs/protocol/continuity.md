@@ -5,3 +5,15 @@ An opted-in host declares observation support during registration. The registeri
 Use separate versioned reads for browser settings and host policy. A revision-checked configuration write requests a fresh check. The host publishes only against its exact contact, instance and policy revision. Derive the recipient from the original registration. Each observation carries a stable event identifier, visible category and text. Accept identical retries once. Never route an observed local input to the terminal. Skip already relayed turns, internal reasoning, commands, tool records, synthetic instructions and secrets outside the supported message fields. Local text may itself be sensitive. Enable sharing only for a trusted conversation.
 
 A check timestamp describes the source independently of browser refresh. Reconnect and explicit refresh may recover only the latest message. Mark gaps instead of promising full history. A snapshot never triggers background push. The normal inbox receipt remains a separate browser operation. Automatic refresh works without the deferred live transport.
+
+## Operations
+
+| Caller | Operation | Effect |
+| --- | --- | --- |
+| Host | `sessions.register.v1` with optional `sharing: true` | Declare `sync.session.v1` on a fresh instance. Default sharing policy is explicit. |
+| Browser | `sessions.preferences.v1` | Read mode, detail, revision, last source check and incomplete flag for the selected contact. |
+| Browser | `sessions.configure.v1` | Set mode and detail at an expected revision. Reapplying the selection requests another source check. |
+| Host | `sessions.observe.v1` | Read the authorized policy for the selected contact and instance. |
+| Host | `sessions.publish.v1` | Submit a snapshot of at most one event or up to four continuous events. An empty batch can confirm a check. |
+
+The browser and host operations have distinct grants. Published items use the existing text inbox and expose the optional `observed_as` field on authorized history and lookup. Local input remains an observation by the session, displayed on the local side. Never impersonate the account to create a phone submission. A source change signal cannot activate a disabled publisher.

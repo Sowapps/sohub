@@ -183,3 +183,11 @@ The operator approved first use, account recovery, responsive administration and
 **Acceptance.** Read-only tools check development routes and report aggregate receipts. No physical phone confirmation was available. Keep the final exchange and external push open at 61/62 (98.4%).
 
 **Clean archive.** The application suite passed 733 core, 196 access, 177 browser access, 28 mobile, 2 mobile browser and 110 account checks. Both terminal clients passed direct exercises and separate paired browser conversations with loopback models. Recovery, worker, tmux, turn correlation and planning checks passed. The development gateway redirected anonymous traffic to sign-in. The application redirected to the account service and rejected unauthenticated queue reads.
+
+## 23 December 2026 · plan I · contact synchronization
+
+The operator allowed deferring optional broadcast. The revised scope retains six new behaviors, from 61/68 (89.7%) to 67/68 (98.5%). The baseline before adding continuity was 61/62 (98.4%). The remaining physical display check is unchanged. The browser acknowledged a linked reply from a real session. Confirmation of what the operator saw on Android remains separate.
+
+The new adapter shares the latest authorized message, observes subsequent local turns and handles explicit, continuous and on-demand selection. Device tests covered silent snapshots, revision conflicts, wrong hosts, a different instance and deduplication. Separate Codex and Claude browser exercises used real terminal clients and simulated model responses. Both preserved the draft, switched modes and produced one terminal receipt for one phone send. The 360 by 460 viewport had a 44 pixel header and at least 293 pixels of history. Messages, Devices and Administration kept the same authorized navigation.
+
+The archive passed 745 core, 196 access, 177 browser access, 28 mobile, 2 mobile browser and 110 account checks, plus session sharing, worker, turn, tmux, planning and development diagnostics. The development stack applied migration 023 with the existing session still registered. Its original grant remains unchanged. A new approved link is needed to exercise observation there.
