@@ -249,6 +249,68 @@ async function wake(context, view, contact) {
     return page;
 }
 
+async function sharing(phone, lines) {
+    const history = phone.locator('#history');
+    const details = phone.locator('#details');
+    const articles = history.locator('article');
+    const mux = (...args) => execFileSync('tmux', ['-S', e.TEST_SOCKET, ...args]);
+    const local = async text => {
+        mux('send-keys', '-t', e.TEST_PANE, '-l', '--', text);
+        await phone.waitForTimeout(400);
+        mux('send-keys', '-t', e.TEST_PANE, 'Enter');
+    };
+    const mode = async value => {
+        await details.click();
+        await phone.locator('#sharing').waitFor();
+        const id = phone.locator('#binding .identifier');
+        assert.equal(await id.innerText(), await id.getAttribute('title'));
+        await phone.locator('#shareMode').selectOption(value);
+        await phone.locator('#saveSharing').click();
+        await phone.locator('#sessionDetails').waitFor({state:'hidden'});
+    };
+    await checkViewport(phone, 360, 460);
+    const space = await phone.evaluate(() => ({
+        header:document.querySelector('#conversation .heading').clientHeight,
+        history:document.querySelector('#history').clientHeight
+    }));
+    assert(space.header <= 48 && space.history > 200, JSON.stringify(space));
+    console.log('Compact viewport', space);
+    assert(await phone.locator('#binding').isHidden());
+    assert(await phone.getByRole('button', {name:'Back to Messages'}).isVisible());
+    await mode('continuous');
+    await articles.filter({hasText:'Fixture metadata'}).waitFor();
+    assert.equal(await articles.count(), 1);
+    console.log('Only last pre-existing message imported');
+    const draft = phone.locator('#draft');
+    await draft.fill('Private draft');
+    await local('Question from the terminal');
+    await articles.nth(2).waitFor();
+    assert.equal(await articles.nth(1).locator('p').textContent(), 'Question from the terminal');
+    assert(await articles.nth(1).evaluate(node => node.classList.contains('outgoing')));
+    assert.equal(await draft.inputValue(), 'Private draft');
+    await mode('demand');
+    await phone.locator('#sourceStatus').waitFor({state:'hidden'});
+    await local('Later local question');
+    await phone.waitForTimeout(4500);
+    assert.equal(await articles.count(), 3);
+    await phone.locator('#sync').click();
+    await articles.nth(3).waitFor();
+    assert.equal(await articles.nth(3).locator('p').textContent(), 'Fixture metadata');
+    assert.equal(await articles.count(), 4);
+    await mode('continuous');
+    await phone.locator('#sourceStatus').waitFor({state:'hidden'});
+    await draft.fill(e.TEST_SAMPLE);
+    await phone.locator('button.primary').click();
+    await articles.filter({hasText:'Echo local 42'}).waitFor();
+    assert.equal((await lines.next()).value, 'Reply confirmed.');
+    await phone.waitForTimeout(3500);
+    assert.equal(await articles.count(), 6);
+    assert(await phone.locator('#check').isHidden());
+    await checkViewport(phone, 360, 420);
+    console.log(e.TEST_NAME, 'sharing modes, draft, local authorship and phone exchange without echo passed');
+    return phone;
+}
+
 async function exchange(phone, token) {
     const link = spawn('php', ['-d', 'openssl.cafile='+e.TEST_CERT, 'scripts/link.php', e.TEST_NAME,
         e.TEST_EXE, e.TEST_SOCKET, e.TEST_PANE, e.TEST_LOG, e.TEST_LEDGER, 'Temporary agent',
@@ -283,6 +345,7 @@ async function exchange(phone, token) {
         }
         assert.equal((await lines.next()).value, 'Session registered.');
         await phone.locator('button.row').filter({hasText:'Temporary agent'}).click();
+        if (e.SOHUB_SESSION_SHARING) return await sharing(phone, lines);
         const draft = phone.locator('#draft');
         const send = phone.locator('button.primary');
         let writes = 0;

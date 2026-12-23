@@ -50,5 +50,5 @@ if (!document.querySelector('#access') && ['messages.inbox', 'messages.receive',
         } catch {
             // A failed receipt remains eligible until the server confirms it or it expires.
         } finally { receiving = false; }
-    }, 5000);
+    }, 2000);
 }

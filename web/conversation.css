@@ -20,23 +20,27 @@
     overflow-anchor: none;
 }
 #conversation textarea { max-height: min(9rem, 22dvh) }
+#conversation .heading { gap: 4px; min-height: 44px }
+#conversation .heading h1 { margin: 0; min-width: 0; flex: 1; font-size: 1.125rem }
+#conversation .heading button { display: flex; align-items: center; justify-content: center; padding: 0; min-height: 44px; min-width: 44px; margin: 0 }
+#conversation .heading #details { justify-content: start; width: 100%; gap: 6px; font: inherit; color: var(--ink) }
+#conversation .heading svg { flex: none }
+#recipient { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; text-align: left }
+#details svg { color: var(--muted) }
+#sessionDetails { width: min(94vw, 430px); max-height: 88dvh; padding: 20px; border: 1px solid var(--line); border-radius: 16px; color: var(--ink) }
+#sessionDetails::backdrop { background: rgb(20 13 10 / 35%) }
+#sessionDetails h2 { overflow-wrap: anywhere; margin: 0 0 12px }
+#sessionDetails #binding { margin: 4px 0 16px; user-select: all }
+#sessionDetails label { display: block; font-size: .9rem; font-weight: 600; margin-bottom: 12px }
+#sessionDetails select { width: 100%; min-height: 44px; margin-top: 6px; padding: 6px; font: inherit; background: white; color: inherit; border: 1px solid var(--muted); border-radius: 10px }
+#sessionDetails button { width: 100%; font-weight: 600; margin-top: 6px }
+#sessionDetails #saveSharing { background: var(--accent); color: white; border-radius: 10px }
+#sessionDetails p, #sourceStatus { font-size: .875rem; line-height: 1.4; color: var(--muted) }
+#conversation #syncStatus:empty, #conversation #notice:empty { display: none }
 @media (max-height: 600px) {
     .shell:has(#conversation:not([hidden])) header { display: none }
-    #conversation:not([hidden]) {
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr);
-        grid-template-rows: auto auto auto auto minmax(64px, 1fr) auto;
-    }
-    #conversation > * { grid-column: 1 / -1 }
-    #conversation #back { grid-area: 1 / 1; align-self: start; margin-bottom: 0 }
-    #conversation .heading { grid-area: 1 / 2 }
-    #recipient { font-size: 1rem; margin: 0 }
-    #binding { grid-row: 2 }
-    #older { grid-row: 3 }
-    #syncStatus { grid-row: 4 }
-    #conversation #history { grid-row: 5; margin-top: 4px }
-    #conversation form { grid-row: 6 }
-    #conversation .compose { margin-top: 4px }
+    #conversation .heading h1 { font-size: 1rem }
+    #conversation #history, #conversation .compose { margin-top: 4px }
     #conversation #notice:not(:empty), #network { padding: 4px }
     .shell:has(#conversation:not([hidden])) .tabs svg { display: none }
 }

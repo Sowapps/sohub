@@ -17,7 +17,17 @@
             if (result.status === 204) {
                 card.remove();
                 if (document.querySelector('#access')) location.assign('/app/');
-                else document.querySelector('#refresh').click();
+                else {
+                    const deadline = Date.now()+12000;
+                    do {
+                        if (blocked || active || view !== 'contacts' || $('#search').value || !navigator.onLine) break;
+                        await load();
+                        if (blocked || active || view !== 'contacts' || $('#search').value
+                            || $('#rows').childElementCount || Date.now() >= deadline || Date.now() < retryAt) break;
+                        $('#feedback').textContent = t.linkWaiting;
+                        await new Promise(resolve => setTimeout(resolve, 1000));
+                    } while (true);
+                }
                 return;
             }
         } catch { /* Leave ambiguous outcomes for the owner to check. */ }

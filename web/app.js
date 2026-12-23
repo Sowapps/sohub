@@ -80,7 +80,7 @@ function controls() {
     if (!active || blocked) return;
     const chat = active;
     const busy = chat.sending || chat.checking;
-    const canCheck = rights.includes('messages.get') && (chat.unknown || chat.last);
+    const canCheck = rights.includes('messages.get') && Boolean(chat.unknown);
     if ($('#sync')) $('#sync').disabled = chat.syncing || busy || !navigator.onLine;
     $('#older').hidden = !chat.cursor;
     $('#older').disabled = chat.syncing || busy || !navigator.onLine;
@@ -119,6 +119,12 @@ function renderChat() {
             bubble.append(quote);
         }
         bubble.append(element('p', item.text ?? t.waiting), element('small', t[item.state] || t.unknown));
+        if (item.observed) {
+            const label = {local:t.localInput, final:t.sessionReply, progress:t.sessionProgress}[item.observed];
+            if (item.observed === 'local') bubble.className = 'outgoing';
+            bubble.setAttribute('aria-label', label);
+            bubble.querySelector('small').textContent = label;
+        }
         $('#history').append(bubble);
     }
     controls();
@@ -133,6 +139,7 @@ function select(point) {
     renderChat();
     network();
     $('#recipient').focus();
+    document.dispatchEvent(new Event('sohub-contact'));
     if (!active.sending && !active.checking) syncHistory();
 }
 
@@ -150,6 +157,7 @@ async function syncHistory(older = false, background = false) {
         const result = await request('messages.list.v1?' + query);
         if (generation !== (chat.change || 0)) return;
         const rows = result.items.filter(item => item.contact_point_id === chat.point.id).reverse().map(item => ({
+            observed: item.observed_as,
             id: item.id, replyTo: item.in_reply_to, text: item.content?.text, state: item.deliveries[0].state, direction: item.direction,
         }));
         let history = rows;
@@ -383,7 +391,10 @@ $('#draft')?.addEventListener('input', event => {
     controls();
 });
 $('form')?.addEventListener('submit', submit);
-$('#sync')?.addEventListener('click', () => syncHistory());
+$('#sync')?.addEventListener('click', () => {
+    document.dispatchEvent(new Event('sohub-contact'));
+    syncHistory();
+});
 $('#older')?.addEventListener('click', () => syncHistory(true));
 $('#check')?.addEventListener('click', checkStatus);
 window.setInterval(() => {

@@ -168,10 +168,11 @@ trust_level = "trusted"
                 settings = dict(os.environ, TEST_SOCKET=name+'/socket', TEST_PANE=target, TEST_SAMPLE=SAMPLE, TEST_LONG=LONG, TEST_SECOND=SECOND,
                                 TEST_EXE=exe, TEST_NAME=client, TEST_LOG=str(logs[0]), TEST_LEDGER=str(ledger))
                 sp.run(['node', 'tests/bridge.cjs'], env=settings, timeout=160, check=True)
-                assert server.receipts == [SAMPLE, ENCODED, SAMPLE]
-                assert len(set(server.references)) == 3
+                expected = [SAMPLE] if settings.get('SOHUB_SESSION_SHARING') else [SAMPLE, ENCODED, SAMPLE]
+                assert server.receipts == expected
+                assert len(set(server.references)) == len(expected)
                 assert not mux('capture-pane','-p','-t',other)
-                print(client, 'three distinct model receipts, neighboring pane untouched')
+                print(client, len(expected), 'distinct model receipts, neighboring pane untouched')
                 return
             with sp.Popen(['php','-d','display_errors=stderr','tests/terminal.php',name,target,client,exe,SAMPLE,str(logs[0]),LONG],
                           stdin=sp.PIPE,stdout=sp.PIPE,text=True) as adapter:

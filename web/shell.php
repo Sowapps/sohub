@@ -124,9 +124,16 @@ $connection = static function () use ($offer, $escape, $label) {
         </section>
         <?php if (($can(Operation::History) || $can(Operation::Send)) && $can(Operation::Contacts)): ?>
         <section id="conversation" hidden>
-            <button id="back">‹ &nbsp;<?= $label('contacts') ?></button>
             <div class="heading">
-                <h1 id="recipient" tabindex="-1"></h1>
+                <button id="back" aria-label="<?= $label('backMessages') ?>" title="<?= $label('backMessages') ?>">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="M20 12H4M11 5l-7 7 7 7"/>
+                    </svg>
+                </button>
+                <h1><button id="details" aria-haspopup="dialog" title="<?= $label('contactDetails') ?>">
+                    <span id="recipient" tabindex="-1"></span><svg width="16" height="16" viewBox="0 0 20 20" fill="none"
+                        stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+                </button></h1>
                 <?php if ($can(Operation::History)): ?>
                 <button id="sync" title="<?= $label('refresh') ?>" aria-label="<?= $label('refresh') ?>">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -135,7 +142,32 @@ $connection = static function () use ($offer, $escape, $label) {
                 </button>
                 <?php endif ?>
             </div>
-            <p class="identifier" id="binding"></p>
+            <dialog id="sessionDetails" aria-labelledby="detailTitle">
+                <h2 id="detailTitle"></h2>
+                <small><?= $label('contactIdentifier') ?></small>
+                <p class="identifier" id="binding"></p>
+                <div id="sharing" hidden>
+                    <label><?= $label('shareMode') ?>
+                        <select id="shareMode">
+                            <option value="explicit"><?= $label('shareExplicit') ?></option>
+                            <option value="demand"><?= $label('shareDemand') ?></option>
+                            <option value="continuous"><?= $label('shareContinuous') ?></option>
+                        </select>
+                    </label>
+                    <label><?= $label('shareDetail') ?>
+                        <select id="shareDetail">
+                            <option value="final"><?= $label('shareFinal') ?></option>
+                            <option value="dialogue"><?= $label('shareDialogue') ?></option>
+                            <option value="progress"><?= $label('shareProgress') ?></option>
+                        </select>
+                    </label>
+                    <p class="meta"><?= $label('shareHelp') ?></p>
+                    <button id="saveSharing" type="button"><?= $label('saveRights') ?></button>
+                </div>
+                <p id="sharingStatus" role="status"></p>
+                <button id="closeDetails" type="button"><?= $label('close') ?></button>
+            </dialog>
+            <small id="sourceStatus" role="status" hidden></small>
             <button id="older" type="button" hidden><?= $label('older') ?></button>
             <p id="syncStatus" role="status"></p>
             <div id="history" tabindex="0" role="log" aria-label="<?= $label('messages') ?>"></div>
