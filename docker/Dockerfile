@@ -26,6 +26,14 @@ COPY scripts/worker.php scripts/worker.php
 COPY scripts/health.php scripts/health.php
 RUN chmod -R a+rX /opt/sohub
 
+FROM application AS forge
+COPY docker/forge.conf /etc/apache2/sites-available/000-default.conf
+COPY docker/forge-keys.sh /opt/sohub/forge-keys.sh
+RUN a2enmod rewrite setenvif env dir >/dev/null \
+    && install -d -m 0700 -o www-data -g www-data /var/lib/sohub \
+    && chmod 0644 /opt/sohub/forge-keys.sh /etc/apache2/sites-available/000-default.conf \
+    && apache2ctl -t
+
 FROM application AS test
 COPY tests/ tests/
 RUN chmod -R a+rX tests/

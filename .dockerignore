@@ -17,3 +17,6 @@ scripts/dev/
 !public/
 !public/**
 !scripts/install.php
+!docker/
+!docker/forge.conf
+!docker/forge-keys.sh

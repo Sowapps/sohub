@@ -1,0 +1,75 @@
+# @author Florent HAZARD <f.hazard@sowapps.com>
+name: sohub-forge
+x-runtime: &runtime
+  image: sowapps/forge-sohub:dev
+  environment:
+    SOHUB_ORIGIN: https://sohub.forge.sowapps.com
+    SOHUB_ACCOUNT_ORIGIN: https://sohub-account.forge.sowapps.com
+    SOHUB_MCP_ORIGIN: https://sohub-mcp.forge.sowapps.com
+    SOHUB_DSN: "pgsql:host=database;dbname=sohub"
+    PGUSER: sohub
+    PGPASSWORD: ${SOHUB_DB_PASSWORD:?Private database password required}
+    SOHUB_SIGNING_KEY_FILE: /var/lib/sohub/issuer.pem
+    SOHUB_AUDIT_KEY_FILE: /var/lib/sohub/audit.key
+    SOHUB_PUSH_KEY: ${SOHUB_PUSH_KEY:?Private notification key required}
+    SOHUB_PUSH_PEM: ${SOHUB_PUSH_PEM:-}
+    SOHUB_PUSH_CONTACT: ${SOHUB_PUSH_CONTACT:-}
+  security_opt: [no-new-privileges:true]
+  depends_on:
+    database:
+      condition: service_healthy
+  volumes:
+    - keys:/var/lib/sohub:ro
+  restart: unless-stopped
+services:
+  database:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${SOHUB_ADMIN_PASSWORD:?Private bootstrap password required}
+      SOHUB_DB_PASSWORD: ${SOHUB_DB_PASSWORD:?Private database password required}
+    volumes:
+      - data:/var/lib/postgresql
+      - ./docker/forge-database.sh:/docker-entrypoint-initdb.d/10-sohub.sh:ro
+    networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U sohub -d sohub"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+  setup:
+    <<: *runtime
+    user: www-data
+    profiles: [maintenance]
+    restart: "no"
+    volumes:
+      - keys:/var/lib/sohub
+    networks: [private]
+    command: ["bash", "forge-keys.sh"]
+  sohub:
+    <<: *runtime
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: forge
+    networks: [private, traefik-public]
+    healthcheck:
+      test: ["CMD", "php", "scripts/health.php"]
+      interval: 30s
+      timeout: 8s
+      retries: 4
+  worker:
+    <<: *runtime
+    user: www-data
+    command: ["php", "scripts/worker.php"]
+    networks: [private, outbound]
+networks:
+  private:
+    internal: true
+  outbound: {}
+  traefik-public:
+    external: true
+volumes:
+  data: {}
+  keys: {}

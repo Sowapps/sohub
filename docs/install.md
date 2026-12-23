@@ -46,3 +46,21 @@ The supported recovery path uses a verified physical base backup, complete Postg
 This path preserves the actual committed state at the trusted point. It gives no authority to resurrect pre-withdrawal data after losing later WAL. It does not impose a new global credential expiry policy. Without a trusted final cut after an unplanned loss, reopening remains unsupported.
 
 Run `python3 -IB tests/recovery.py` as a non-root user with local PostgreSQL 18 tools. The drill uses two private disposable clusters, no TCP and synthetic data.
+
+## Forge development services
+
+The project provides `compose.forge.yaml` and `bash scripts/dev/forge.sh ACTION` for the persistent development installation. This is separate from disposable test containers. It requires the Forge PHP base image, PostgreSQL 18 and an existing proxy network. The development stack publishes no host port.
+
+| Action | Effect |
+| --- | --- |
+| `check` | Validate the definition with placeholders. No Docker engine access or credential generation. |
+| `start` | Build the local image, start PostgreSQL, stop application writers, prepare keys, migrate explicitly, start the application and worker. |
+| `install` | One-time account setup on standard input as described above. Keep the resulting invitation private. |
+| `status`, `health` | Inspect the project services and run the database and queue check. |
+| `restart`, `stop` | Restart the application and worker with the existing image, or stop all three services. Preserve data. |
+
+Only run the engine operations under authorized development access. The project needs independent control of its own services. An infrastructure-managed launcher can enforce that scope. Never delegate privileged execution of a writable project script or arbitrary Compose files. Keep the connector on the agent host. No Docker socket, tmux socket, working sessions or home directory are mounted in the application.
+
+Retain the private `local/forge/instance.env` (0600) together with the separate database and key volumes. Protect both before an update. For optional push set `SOHUB_PUSH_PEM=/var/lib/sohub/push.pem` and the approved mailto contact in the private settings. Never commit credentials or post setup links.
+
+The proposed Forge origins are `sohub.forge.sowapps.com`, `sohub-account.forge.sowapps.com` and `sohub-mcp.forge.sowapps.com`. Each needs HTTPS routing through the Forge proxy to `http://sohub:80` on its private Docker network with the original Host and a proxy-controlled HTTPS scheme. Keep interactive access protected. The host link needs its authenticated API and MCP requests to reach SoHub with their Bearer credentials intact, without an interactive sign-in redirect. Verify this separately from Android browser access.
