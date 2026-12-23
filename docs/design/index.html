@@ -547,8 +547,8 @@ chooser.addEventListener('change',() => { location.search = '?p=' + chooser.valu
 document.title = 'SoHub · ' + page.dataset.title + ' · Preview';
 const scope = pilot ? 'First release' : foundation ? 'Foundation' : 'Design study';
 document.querySelector('#description').textContent = scope+' · '+page.dataset.text;
-const active = [31,35,36,37].includes(current) ? 23 : current>=24 ? ([24,27,28,29,30].includes(current)?8:10) : pilot && !foundation ? 23 : [9,18].includes(current) ? 8 : chat ? 7 : current===3 ? 1 : [5,6].includes(current) ? 4 : current;
-const primary = pilot ? [[17,'⌂','Home'],[8,'▣','Devices'],[23,'✉','Messages'],[10,'⚙','Admin']] : foundation ? [[17,'⌂','Home'],[8,'▣','Devices'],[10,'⚙','Admin']] :
+const active = [31,35,36,37,38].includes(current) ? 23 : current>=24 ? 10 : pilot && !foundation ? 23 : [9,18].includes(current) ? 8 : chat ? 7 : current===3 ? 1 : [5,6].includes(current) ? 4 : current;
+const primary = pilot ? [[23,'✉','Messages'],[8,'▣','Devices'],[10,'⚙','Administration']] : foundation ? [[17,'⌂','Home'],[8,'▣','Devices'],[10,'⚙','Admin']] :
  [[0,'⌂','Home'],[1,'◎','Agents'],[4,'▤','Servers'],[7,'✉','Messages']];
 const tabs = document.querySelector('.tabs');
 const side = document.querySelector('.side');

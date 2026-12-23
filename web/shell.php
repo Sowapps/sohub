@@ -92,12 +92,6 @@ $connection = static function () use ($offer, $escape, $label) {
         <?php endif ?>
         <dialog aria-labelledby="actionTitle"><form method="dialog"></form></dialog>
     </main>
-    <?php if (!$setup): ?>
-    <nav class="tabs" aria-label="<?= $label('navigation') ?>">
-        <a href="/app/"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="1"/><path d="m3 6 9 7 9-7"/></svg><?= $label('messages') ?></a>
-        <a aria-current="page" href="/app/access"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg><?= $label('administration') ?></a>
-    </nav>
-    <?php endif ?>
     <?php else: ?>
     <main>
         <div id="network" role="status" hidden></div>
@@ -185,19 +179,24 @@ $connection = static function () use ($offer, $escape, $label) {
         </section>
         <?php endif ?>
     </main>
+    <?php endif ?>
+    <?php if (!$setup): ?>
     <nav class="tabs" aria-label="<?= $label('navigation') ?>">
-        <?php if ($can(Operation::Contacts)): ?>
-            <button data-view="contacts">
-                <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="1"/><path d="m3 6 9 7 9-7"/></svg>
-                <?= $label('messages') ?></button>
-        <?php endif ?>
-        <?php if ($can(Operation::Devices)): ?>
-            <button data-view="devices">
-                <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></svg>
-                <?= $label('devices') ?></button>
-        <?php endif ?>
+        <?php foreach (['contacts' => [Operation::Contacts, 'messages', '/app/'],
+                       'devices' => [Operation::Devices, 'devices', '/app/#devices']] as $view => [$operation, $key, $url]):
+            if (!$can($operation)) continue; ?>
+            <?php if ($managing): ?><a href="<?= $url ?>"><?php else: ?><button data-view="<?= $view ?>"><?php endif ?>
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                <?php if ($view === 'contacts'): ?>
+                    <rect x="2" y="5" width="20" height="14" rx="1"/><path d="m3 6 9 7 9-7"/>
+                <?php else: ?>
+                    <rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/>
+                <?php endif ?>
+                </svg><?= $label($key) ?>
+            <?php if ($managing): ?></a><?php else: ?></button><?php endif ?>
+        <?php endforeach ?>
         <?php if ($management): ?>
-            <a href="/app/access"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>
+            <a href="/app/access"<?= $managing ? ' aria-current="page"' : '' ?>><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>
                 <?= $label('administration') ?></a>
         <?php endif ?>
     </nav>

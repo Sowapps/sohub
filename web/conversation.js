@@ -45,6 +45,11 @@
     }).observe(log.closest('#conversation'), {attributes:true, attributeFilter:['hidden']});
 })();
 
+if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
+    history.replaceState(null, '', location.pathname);
+    directory('devices');
+}
+
 // Keep the real directory and its controls alongside the thread on large screens.
 (() => {
     const thread = document.querySelector('#conversation');

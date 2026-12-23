@@ -38,3 +38,5 @@ Session counters are private observations. The live reading excludes the unfinis
 When repeated work or a mistake justifies a helper, prototype it with disposable inputs. Check the useful case and likely failures, remove sensitive material and version the validated helper, examples and checks together. Improve the existing helper when the same need recurs. Keep approval for the work separate from an infrastructure permission. A helper is optional when direct evidence is sufficient.
 
 Run `python3 -IB tests/planning.py` to check the calculator and session reader with disposable records.
+
+Use `bash scripts/dev/forge.sh build` to prepare the development image from the committed revision without stopping services. Use `start` when ready to apply migrations and replace the application containers. Check session registrations and receipts before and after the change.

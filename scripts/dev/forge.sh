@@ -4,10 +4,10 @@ set -euo pipefail
 umask 077
 cd -P -- "$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}")")/../.."
 if (( $# != 1 )); then
-    echo "Usage: $0 check|prepare|start|status|health|receipts|restart|install|stop" >&2
+    echo "Usage: $0 check|prepare|build|start|status|health|receipts|restart|install|stop" >&2
     exit 2
 fi
-case "$1" in check|prepare|start|status|health|receipts|restart|install|stop) ;; *) exit 2 ;; esac
+case "$1" in check|prepare|build|start|status|health|receipts|restart|install|stop) ;; *) exit 2 ;; esac
 
 unset DOCKER_CONTEXT DOCKER_TLS DOCKER_TLS_VERIFY DOCKER_CERT_PATH COMPOSE_PROFILES COMPOSE_ENV_FILES
 unset SOHUB_ADMIN_PASSWORD SOHUB_DB_PASSWORD SOHUB_PUSH_KEY SOHUB_PUSH_CONTACT SOHUB_PUSH_PEM
@@ -56,12 +56,13 @@ if [[ ! -f "$settings" || -L "$settings" || ! -O "$settings" || "$(stat -c %a "$
 fi
 compose+=(--env-file "$settings")
 case "$1" in
-    start)
+    build|start)
         # A development checkout can contain unfinished interface work.
         revision=$(git rev-parse --verify HEAD)
         git archive "$revision" | docker build -f docker/Dockerfile --target forge \
             --build-arg PHP_IMAGE=sowapps/sohub-web5-php:8.5 \
             --label "org.opencontainers.image.revision=$revision" --tag sowapps/forge-sohub:dev -
+        if [[ "$1" == build ]]; then exit 0; fi
         "${compose[@]}" up -d --wait database
         "${compose[@]}" stop sohub worker
         "${compose[@]}" run --rm --no-deps -T setup

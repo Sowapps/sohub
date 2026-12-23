@@ -466,6 +466,18 @@ async function exchange(phone, token) {
         let phone = await open(390);
         const token = await enroll(desk, phone);
         await checkPwa(phone);
+        const tabs = phone.locator('nav.tabs');
+        const names = async () => tabs.locator(':scope > *').evaluateAll(nodes => nodes.map(n => n.innerText.trim()));
+        const navigation = await names();
+        assert.deepEqual(navigation, ['Messages', 'Devices', 'Administration']);
+        await tabs.getByText('Administration').click();
+        await phone.waitForURL(hub+'/app/access');
+        assert.deepEqual(await names(), navigation);
+        await tabs.getByText('Devices').click();
+        await phone.locator('#title').getByText('Devices', {exact:true}).or(phone.locator('#title:text-is("Devices")')).waitFor();
+        await tabs.getByText('Messages').click();
+        await phone.locator('#title:text-is("Messages")').waitFor();
+        console.log('Same navigation on all three pages passed');
         if (e.TEST_OUTAGE) await enablePush(phone);
         phone = await exchange(phone, token);
         await phone.goto(hub+'/app/');

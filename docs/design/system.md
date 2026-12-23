@@ -64,3 +64,7 @@ The prepared host card belongs above the contacts and in administration. Display
 Use the existing ink and accent, 44 px minimum controls, a left arrow labelled Back to Messages, a flexible single-line ellipsized name with disclosure chevron and the existing refresh icon. Keep the full name and selectable UUID in details. Show a short warning inline only when the source may be stale. Use native labelled selects and the standard primary Save action inside the dialog. Display local input on the outgoing side, clearly labelled as local. Distinguish progress from final answers by text. Never indicate a phone submission for a local message.
 
 Refresh is the only persistent manual action. It requests a fresh source check when permitted and rereads stored history. Show Check delivery only for an unresolved submission. It looks up the original request without resending the message.
+
+## Primary navigation
+
+Use one primary navigation throughout Messages, Devices and Administration. Keep authorized destinations in that order with identical labels and icons across pages. Move only the current indicator. Hide navigation during first-device setup. The account site remains a separate environment.
