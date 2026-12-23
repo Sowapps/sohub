@@ -101,7 +101,13 @@ async function prepared(phone, password) {
                 body:value})).status, [key, stale]);
         assert.equal(await approve(id, true), 403);
         assert.equal(await approve(crypto.randomUUID(), false), 403);
+        let release;
+        const gate = new Promise(resolve=>{ release=resolve });
+        await phone.route(hub+'/app/connect',async route=>{await gate;await route.continue()},{times:1});
         await click(phone, 'Connect this session');
+        await card.getByText('Waiting for the server…').waitFor();
+        assert(await card.locator('button').isDisabled());
+        release();
         await card.waitFor({state:'detached'});
         const token = (await output.next()).value;
         assert(/^sh_[a-f0-9]{64}$/.test(token));

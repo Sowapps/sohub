@@ -10,9 +10,16 @@
     setTimeout(() => card.remove(), Math.max(0, until.getTime() - Date.now() - 60000));
     const control = card.querySelector('button');
     control.addEventListener('click', async () => {
+        const copy = JSON.parse(document.body.dataset.copy);
+        const previous = control.textContent;
+        const feedback = card.querySelector('[role=status]');
         control.disabled = true;
+        control.textContent = copy.linkWaiting;
+        control.setAttribute('aria-busy','true');
+        feedback.textContent = copy.serverWaiting;
         try {
             const result = await fetch('/app/connect', {method:'POST', cache:'no-store', redirect:'error',
+                signal: AbortSignal.timeout(12000),
                 headers:{'X-SoHub-View':document.body.dataset.scope}, body:control.value});
             if (result.status === 204) {
                 const started = Date.now();
@@ -34,6 +41,8 @@
                 return;
             }
         } catch { /* Leave ambiguous outcomes for the owner to check. */ }
-        card.querySelector('[role=status]').textContent = JSON.parse(document.body.dataset.copy).linkFailed;
+        control.textContent = previous;
+        control.removeAttribute('aria-busy');
+        feedback.textContent = copy.linkFailed;
     }, {once:true});
 })();

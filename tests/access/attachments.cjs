@@ -41,7 +41,13 @@ module.exports = async function images(context,base) {
         assert.equal(await page.locator('#attach').isVisible(),false);
         await page.locator('#back').click();
         await page.getByText('Photos',{exact:true}).click();
-        await page.locator('#draft').fill('Review this');
+        const editor=page.locator('#draft');
+        const resting=await editor.boundingBox();
+        await editor.tap();
+        assert((await editor.boundingBox()).height >= resting.height+22);
+        await editor.blur();
+        assert.equal((await editor.boundingBox()).height,resting.height);
+        await editor.fill('Review this');
         const choose = async (label,count)=>{
             await page.locator('#attach').tap();
             const file = page.waitForEvent('filechooser');

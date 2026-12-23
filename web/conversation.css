@@ -90,6 +90,7 @@
     .shell.editing:has(#conversation:not([hidden])) main { padding-bottom: max(6px,env(safe-area-inset-bottom)) }
     #conversation .compose { margin-inline: -6px }
 }
+#conversation #draft:focus { min-height: min(68px, 27dvh) }
 #attach { color: var(--accent); background: #fff1e8 }
 .imageRail { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; padding: 6px 0; max-width: 100% }
 .imageRail > div { position: relative; flex: none; padding: 6px 10px 0 0 }

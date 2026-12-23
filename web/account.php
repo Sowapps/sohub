@@ -20,6 +20,7 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Sowapps account</title>
     <link rel="stylesheet" href="/account.css">
+    <script defer src="/login.js"></script>
     <?php if ($page === 'invite'): ?><script defer src="/invite.js"></script><?php endif ?>
 </head>
 <body>
@@ -62,7 +63,7 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
         <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>">
             <label class="field"><?= $t('loginEmail') ?><input type="email" name="email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
             <label class="field"><?= $t('password') ?><input type="password" name="password" autocomplete="current-password" required></label>
-            <button name="action" value="login"><?= $t('signIn') ?></button>
+            <button name="action" value="login" data-progress="<?= $t('signingIn') ?>" aria-live="polite"><?= $t('signIn') ?></button>
         </form>
         <details><summary><?= $t('forgot') ?></summary><p class="soft"><?= $t('forgotHelp') ?></p></details>
         <?php elseif ($page === 'temporary'): ?>
@@ -95,7 +96,7 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
         <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>">
             <h1><?= $t('workspaceChoice') ?></h1>
             <?php $organization() ?>
-            <button name="action" value="open"><?= $t('openApp') ?></button>
+            <button name="action" value="open" data-progress="<?= $t('opening') ?>" aria-live="polite"><?= $t('openApp') ?></button>
         </form>
         <?php elseif ($page === 'invite' || $page === 'password'): ?>
         <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>">

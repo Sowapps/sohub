@@ -70,6 +70,7 @@ final readonly class AccountSite
                 case '/keys':
                     return new JsonResponse($this->issuer->keys());
                 case '/account.css':
+                case '/login.js':
                 case '/invite.js':
                     return new Response(file_get_contents(self::ROOT.substr($path, 1)), 200,
                         ['Content-Type' => $path === '/account.css' ? 'text/css' : 'text/javascript']);

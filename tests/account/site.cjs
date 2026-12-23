@@ -43,8 +43,18 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         });
         await ctx.addCookies([{name:'__Host-sohub-device', value:process.env.TEST_DEVICE, url:hub, secure:true}]);
         await page.goto(hub + '/app/');
+        const login = page.locator('button[value=login]');
+        await login.click();
+        assert.equal(await login.getAttribute('aria-busy'),null);
+        await page.evaluate(()=>document.addEventListener('submit',event=>{
+            window.progress = event.submitter.textContent;
+            event.preventDefault();
+        },{once:true}));
         await page.locator('[name=email]').fill('alex@example.org');
         await page.locator('[name=password]').fill(process.env.TEST_PASSWORD);
+        await login.click();
+        assert.equal(await page.evaluate(()=>window.progress),'Signing in…');
+        await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
         await page.getByText('Sign in', {exact:true}).click();
         assert.equal(await page.locator('[name=organization]').inputValue(), '');
         await page.locator('[name=organization]').selectOption({label:'Studio'});

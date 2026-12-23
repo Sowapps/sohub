@@ -190,7 +190,7 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
             field.style.height = (field.scrollHeight + 2) + 'px';
         }
     }
-    field.closest('form').addEventListener('pointerdown', event => {
+    field.closest('#conversation').addEventListener('pointerdown', event => {
         if (document.activeElement === field && event.target.closest('button')) event.preventDefault();
     });
     for (const event of ['focus','blur','input']) field.addEventListener(event, resize);
