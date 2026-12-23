@@ -20,10 +20,13 @@ The operator approved bringing contact synchronization and configurable live bro
 
 Use the existing real-time signal contract. A private notification prompts an authorized reread. Preserve refresh when real-time delivery is disabled or interrupted. Receiving a signal never acknowledges a message. Background push remains a separate opt-in. The [V1 register](v1.md#conversation-continuity) defines the additional outcomes. Full transcript backfill is optional and remains unassigned pending evidence that the latest message and catch-up are insufficient. Review at V1 acceptance.
 
+**Plan I adjustment.** The operator prioritized message compatibility over live broadcast if the latter requires substantial integration. V1 keeps automatic refresh, on-demand recovery and contact sharing. Live broadcast is deferred as described below.
+
 ## Retained work awaiting a release
 
 | Need and origin | Assignment criterion and next review |
 | --- | --- |
+| **Optional live updates** · operator, 23 December. Deliver private change signals to subscribed open clients using Mercure with ordinary refresh on loss. | Review at V1 acceptance for the next release. First qualify the separate service, gateway streaming, private subscription expiry and revocation. |
 | **Mobile wrapper** · operator direction, 22 December 2026. Reuse the web UI, preserve browser and PWA access, and expose supported native capabilities through contact declarations. | After V1. Review at V1 closure and when preparing each later release. Use physical-device results and the first required OS integration to propose a concrete release. Review alongside the inherited Android milestone at the latest. Select platforms, technology and permissions separately. |
 
 For the wrapper, assess device information, system sharing, notification integration and device actions. The comparison of mobile architectures establishes no blanket permission or requirement to collect phone data. Keep device association explicit when several clients run on one phone.

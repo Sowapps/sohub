@@ -58,3 +58,9 @@ Host enrollment has two explicit paths. The selected-device card names the exist
 The [short-screen example](index.html?p=31) uses the same bubbles, reply quotes and composer for any peer. The message log scrolls independently between the contact and the composer. Anchor at the end on entry or an explicit send. Preserve an earlier reading position through background refresh and prepended pages. A multiline draft grows to a bounded height, then scrolls inside the field. Retain the 44 px send target and safe area. On short screens, remove the decorative header, keep back navigation and identity, and condense spacing. Allow page scrolling when zoom or an unusually long notice requires it. Do not cover the editor with fixed navigation.
 
 The prepared host card belongs above the contacts and in administration. Display the proposed session, expiry, effect on this device and a single explicit action. Do not cover the open conversation or reveal the host credential, terminal path or process identifier. Remove the card when consumed or expired.
+
+## Compact conversation header
+
+Use the existing ink and accent, 44 px minimum controls, a left arrow labelled Back to Messages, a flexible single-line ellipsized name with disclosure chevron and the existing refresh icon. Keep the full name and selectable UUID in details. Show a short warning inline only when the source may be stale. Use native labelled selects and the standard primary Save action inside the dialog. Display local input on the outgoing side, clearly labelled as local. Distinguish progress from final answers by text. Never indicate a phone submission for a local message.
+
+Refresh is the only persistent manual action. It requests a fresh source check when permitted and rereads stored history. Show Check delivery only for an unresolved submission. It looks up the original request without resending the message.

@@ -66,3 +66,7 @@ The operator's review identified an unnecessary organization prompt, ambiguous a
 ## Local host enrollment
 
 For a prepared development host, use [the existing enrollment action with a local recipient](index.html?p=35). Show the requested session and expiry to the intended administrator on a registered device. The recipient can decline by ignoring the card. Only an explicit confirmation sends a one-time host credential directly to the waiting process. Other devices receive no session grant. Keep manual enrollment available independently.
+
+## Session continuity
+
+The [compact conversation](index.html?p=36) keeps a single accessible return arrow to Messages, the contact name and refresh on one line. The [details](index.html?p=37) show the complete contact identifier, sharing choices for compatible sessions and the age of the last session check. On small screens open a dialog and return focus to the name. Keep the composer, draft and reading position intact. While connecting show progress until the directory contains the new contact. Do not mistake pending registration for an empty search.

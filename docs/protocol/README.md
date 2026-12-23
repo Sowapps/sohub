@@ -162,3 +162,5 @@ The hub never acquires an interactive shell on the host. A future live terminal 
 ## Review boundary
 
 This draft fixes the proposed common language and the first exchange profiles. Identity pages, installation recovery, concrete client readiness signals, transport time budgets under load and limits for each deployment require their own checks. No schema for future features is required to accept this draft. Implement each new operation only with its input, output, authorization, error cases, bounds, compatibility fixtures and delivery evidence documented.
+
+[Session continuity and local exchanges](continuity.md)

@@ -1,0 +1,7 @@
+# Session continuity
+
+An opted-in host declares observation support during registration. The registering browser controls sharing for that contact. Start with explicit publication until enabled. A host without observation support keeps the existing behavior. Explicit publication preserves linked replies and never reads the local log for sharing. On demand checks the latest eligible visible message on opening or refresh. Continuous additionally follows newly appended visible messages. All modes preserve the ordinary phone-to-session exchange.
+
+Use separate versioned reads for browser settings and host policy. A revision-checked configuration write requests a fresh check. The host publishes only against its exact contact, instance and policy revision. Derive the recipient from the original registration. Each observation carries a stable event identifier, visible category and text. Accept identical retries once. Never route an observed local input to the terminal. Skip already relayed turns, internal reasoning, commands, tool records, synthetic instructions and secrets outside the supported message fields. Local text may itself be sensitive. Enable sharing only for a trusted conversation.
+
+A check timestamp describes the source independently of browser refresh. Reconnect and explicit refresh may recover only the latest message. Mark gaps instead of promising full history. A snapshot never triggers background push. The normal inbox receipt remains a separate browser operation. Automatic refresh works without the deferred live transport.
