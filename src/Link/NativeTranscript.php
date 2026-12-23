@@ -28,6 +28,13 @@ final class NativeTranscript
         $this->verify();
     }
 
+    public function feed(DeliveryTransport $host, TmuxSession $session): SessionFeed
+    {
+        $this->verify();
+        return new SessionFeed($host, $session->contact, $session->instance, $this->editor->client,
+            $this->thread, $this->stream, $this->verify(...));
+    }
+
     public function verify(): void
     {
         clearstatcache(true);

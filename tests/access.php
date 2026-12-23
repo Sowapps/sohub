@@ -78,6 +78,11 @@ try {
     $f->check(!$f->sql("SELECT 1 FROM audit_event WHERE metadata::text LIKE ?", ['%'.$key.'%'])->fetchColumn(), 'No raw credential');
     require __DIR__.'/access/sessions.php';
     require __DIR__.'/access/replies.php';
+    if (in_array('--sharing', $argv, true)) {
+        require __DIR__.'/access/sharing.php';
+        echo "Sharing checks passed.\n";
+        return;
+    }
     $f->sql("UPDATE access_context SET channel = 'web' WHERE id = ?", [$f->id('other')]);
     require __DIR__.'/access/tokens.php';
     require __DIR__.'/access/administration.php';

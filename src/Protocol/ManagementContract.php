@@ -19,9 +19,15 @@ final class ManagementContract
         'targets' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 100, 'items' => self::ID],
     ];
 
+    private const array MODE = ['enum' => ['explicit', 'continuous', 'demand']];
+    private const array DETAIL = ['enum' => ['final', 'dialogue', 'progress']];
+
     public static function input(Operation $op): array
     {
-        if ($op === Operation::Inbox) {
+        if ($op === Operation::Observe) {
+            return self::object(['contact_point_id' => self::ID, 'instance' => self::ID]);
+        }
+        if ($op === Operation::Preferences || $op === Operation::Inbox) {
             return self::object(['contact_point_id' => self::ID]);
         }
         if ($op === Operation::PairReview) {
@@ -34,6 +40,13 @@ final class ManagementContract
             return self::object([]);
         }
         $fields = match ($op) {
+            Operation::Configure => ['contact_point_id' => self::ID, 'mode' => self::MODE, 'detail' => self::DETAIL],
+            Operation::Publish => ['contact_point_id' => self::ID, 'instance' => self::ID,
+                'incomplete' => self::BOOL, 'snapshot' => self::BOOL,
+                'events' => ['type' => 'array', 'maxItems' => 4, 'items' => self::object([
+                    'id' => self::ID, 'category' => ['enum' => ['local', 'final', 'progress']],
+                    'text' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 16384],
+                ])]],
             Operation::Receive => ['delivery_id' => self::ID],
             Operation::PairStart => [],
             Operation::PairOffer => ['challenge_id' => self::ID, 'name' => self::NAME,
@@ -50,11 +63,14 @@ final class ManagementContract
             Operation::Enroll => ['name' => self::NAME, 'valid_until' => self::TIME],
         };
         $request = ['request_id' => self::ID, 'expires_at' => self::TIME, 'input' => self::object($fields)];
+        if ($op === Operation::Register) {
+            $request['input'] = self::object($fields, ['sharing' => ['const' => true]]);
+        }
         if ($op === Operation::Enroll) {
             $request['input'] = self::object($fields, ['device_id' => self::ID, 'create_device' => ['const' => true]])
                 + ['oneOf' => [['required' => ['device_id']], ['required' => ['create_device']]]];
         }
-        if (in_array($op, [Operation::Receive, Operation::RemoveDevice, Operation::Membership, Operation::Role, Operation::SetLocks], true)) {
+        if (in_array($op, [Operation::Configure, Operation::Publish, Operation::Receive, Operation::RemoveDevice, Operation::Membership, Operation::Role, Operation::SetLocks], true)) {
             $request['expected_revision'] = self::REVISION;
         }
         return self::object($request);
@@ -63,6 +79,11 @@ final class ManagementContract
     public static function output(Operation $op): array
     {
         $fields = ['id' => self::ID];
+        if (in_array($op, [Operation::Preferences, Operation::Observe, Operation::Configure, Operation::Publish], true)) {
+            $result = self::object($fields + ['mode' => self::MODE, 'detail' => self::DETAIL,
+                'revision' => self::REVISION, 'incomplete' => self::BOOL], ['checked_at' => self::TIME]);
+            return self::object(['result' => $result] + ($op->writes() ? ['request_id' => self::ID] : []));
+        }
         if ($op === Operation::Inbox) {
             $item = self::object($fields + ['contact_point_id' => self::ID, 'message_id' => self::ID,
                 'revision' => self::REVISION, 'text' => ['type' => 'string']]);

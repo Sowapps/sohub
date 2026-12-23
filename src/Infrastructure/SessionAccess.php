@@ -45,6 +45,16 @@ final readonly class SessionAccess
             [$org, $host->id, $contact, $data->instance]);
         $this->db->run('INSERT INTO allowed_contact VALUES (?, ?, ?), (?, ?, ?)',
             [$org, $scope['id'], $contact, $org, $result['id'], $scope['source_id']]);
+        if ($data->sharing ?? false) {
+            foreach ([Operation::Observe, Operation::Publish] as $permission) {
+                if (!in_array($permission, $host->operations, true)) {
+                    throw Fault::denied();
+                }
+            }
+            $this->db->run('INSERT INTO session_sharing (contact_id) VALUES (?)', [$contact]);
+            $this->db->run("UPDATE contact_point SET capabilities = capabilities || '[\"sync.session.v1\"]'::jsonb
+                WHERE id = ?", [$contact]);
+        }
         return $result + ['contact_point_id' => $contact];
     }
 

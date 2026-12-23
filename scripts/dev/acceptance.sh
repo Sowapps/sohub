@@ -15,6 +15,7 @@ node -e 'require(process.env.PW).chromium.executablePath()'
 find tests src scripts public web -name '*.php' -print0 | xargs -0 -n1 php -l >/dev/null
 php tests/run.php --http
 php tests/access.php
+php tests/access.php --sharing
 php tests/access.php --browser
 php tests/access.php --mobile
 php tests/access.php --mobile --browser
@@ -22,6 +23,7 @@ php tests/account.php --browser
 node tests/access/worker.cjs
 php tests/tmux.php
 php tests/turn.php
+php tests/feed.php
 python3 -IB tests/planning.py
 python3 -IB tests/forge.py
 php scripts/dev/plan.php

@@ -27,14 +27,15 @@ final class TmuxSession
 
     /** @param callable(string): void $receiveSecret */
     public static function register(DeliveryTransport $host, TmuxPane $pane, string $name, string $until,
-        callable $receiveSecret): ?self
+        callable $receiveSecret, bool $sharing = false): ?self
     {
         if ($pane->snapshot() === null) {
             return null;
         }
         $instance = (string) Uuid::v4();
         $result = self::write($host, Operation::Register,
-            self::intent(['instance' => $instance, 'name' => $name, 'valid_until' => $until]));
+            self::intent(['instance' => $instance, 'name' => $name, 'valid_until' => $until]
+                + ($sharing ? ['sharing' => true] : [])));
         $session = new self($host, $pane, $instance, $result->contact_point_id, strtotime($until));
         if (!$session->observe()) {
             return null;

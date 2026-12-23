@@ -16,7 +16,7 @@ final readonly class ManagedAccess implements Management
 {
     private Credentials $credentials;
 
-    public function __construct(private Database $db)
+    public function __construct(private Database $db, private DirectMessages $messages)
     {
         $this->credentials = new Credentials($db);
     }
@@ -24,6 +24,10 @@ final readonly class ManagedAccess implements Management
     // Runs inside Registry's transaction, after a fresh authorization check.
     public function change(Context $caller, Operation $operation, stdClass $input): Outcome
     {
+        $sharing = new SessionSharing($this->db, $this->messages);
+        if ($operation === Operation::Preferences || $operation === Operation::Observe) {
+            return new Outcome($sharing->policy($caller, $input));
+        }
         if ($operation === Operation::Inbox) {
             return new Outcome((new WebInbox($this->db))->pending($caller, $input->contact_point_id));
         }
@@ -42,6 +46,10 @@ final readonly class ManagedAccess implements Management
         }
         $request = $input->request_id;
         $semantic = clone $input;
+        if ($operation === Operation::Publish) {
+            // The management ledger must never duplicate conversation content.
+            $semantic->input = hash('sha256', json_encode($input->input, JSON_THROW_ON_ERROR));
+        }
         if ($operation === Operation::PairOffer) {
             $semantic->input = clone $input->input;
             $semantic->input->code = hash('sha256', $input->input->code);
@@ -58,6 +66,7 @@ final readonly class ManagedAccess implements Management
             return new Outcome(json_decode($old['result'], true, flags: JSON_THROW_ON_ERROR), $request);
         }
         $result = match ($operation) {
+            Operation::Configure, Operation::Publish => $sharing->update($caller, $input),
             Operation::Receive => (new WebInbox($this->db))->receive($caller, $input->input->delivery_id,
                 $input->expected_revision),
             Operation::PairStart, Operation::PairOffer, Operation::PairConfirm =>
@@ -124,6 +133,7 @@ final readonly class ManagedAccess implements Management
         }
         [$actor, $point] = $this->credentials->point($caller->organization, $device, $data->name);
         return $this->credentials->issue($caller, 'host', 'api', $data->name, $data->valid_until, $actor, $point,
-            [Operation::Register, Operation::End, Operation::Poll, Operation::Dispatch, Operation::Acknowledge]);
+            [Operation::Register, Operation::End, Operation::Poll, Operation::Dispatch, Operation::Acknowledge,
+                Operation::Observe, Operation::Publish]);
     }
 }

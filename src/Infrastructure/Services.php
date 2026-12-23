@@ -20,11 +20,11 @@ final class Services
         return new Registry(
             $access,
             new DirectoryQuery($db),
-            new DirectMessages($db, $access, $bus),
+            $messages = new DirectMessages($db, $access, $bus),
             new HostLink($db, $access, $bus),
             $db,
             new OrganizationAudit($db, $auditKeys),
-            new ManagedAccess($db),
+            new ManagedAccess($db, $messages),
         );
     }
 }

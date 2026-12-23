@@ -62,7 +62,7 @@ final readonly class WebPush
             } elseif ($action === 'wake') {
                 $delivery = $this->db->run('SELECT last_delivery FROM web_push
                     WHERE fingerprint = ? AND context_id = ? FOR SHARE', $params)->fetchColumn();
-                if ($delivery && $item = (new WebInbox($this->db))->pending($caller, delivery: $delivery)['items'][0] ?? null) {
+                if ($delivery && $item = (new WebInbox($this->db))->pending($caller, delivery: $delivery, alertsOnly: true)['items'][0] ?? null) {
                     return ['view' => $context, 'contact' => $item['contact_point_id']];
                 }
             } else {
@@ -78,7 +78,7 @@ final readonly class WebPush
             $row = $this->db->run("SELECT w.* FROM web_push w JOIN access_context c ON c.id = w.context_id
                 WHERE w.next_check <= clock_timestamp() AND c.revoked_at IS NULL AND c.expires_at > clock_timestamp()
                 AND EXISTS (SELECT 1 FROM message m JOIN delivery d ON d.message_id = m.id
-                    JOIN delivery_work q ON q.delivery_id = d.id WHERE m.target_id = c.source_id)
+                    JOIN delivery_work q ON q.delivery_id = d.id WHERE m.target_id = c.source_id AND NOT m.silent)
                 ORDER BY next_check LIMIT 1 FOR UPDATE OF w SKIP LOCKED")->fetch(PDO::FETCH_ASSOC);
             if (!$row) {
                 return null;
@@ -87,7 +87,7 @@ final readonly class WebPush
                 [$row['fingerprint']]);
             try {
                 $caller = $this->authorized($row['context_id']);
-                $items = (new WebInbox($this->db))->pending($caller)['items'];
+                $items = (new WebInbox($this->db))->pending($caller, alertsOnly: true)['items'];
             } catch (Fault $error) {
                 if ($error->status !== 403) {
                     throw $error;

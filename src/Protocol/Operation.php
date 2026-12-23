@@ -30,6 +30,10 @@ enum Operation: string
     case RemoveDevice = 'devices.remove.v1';
     case Enroll = 'services.enroll.v1';
 
+    case Preferences = 'sessions.preferences.v1';
+    case Configure = 'sessions.configure.v1';
+    case Observe = 'sessions.observe.v1';
+    case Publish = 'sessions.publish.v1';
     case Register = 'sessions.register.v1';
     case End = 'sessions.end.v1';
     case Poll = 'deliveries.poll.v1';
@@ -55,7 +59,7 @@ enum Operation: string
 
     public function hostOnly(): bool
     {
-        return in_array($this, [self::Register, self::End, self::Poll, self::Dispatch, self::Acknowledge], true);
+        return in_array($this, [self::Observe, self::Publish, self::Register, self::End, self::Poll, self::Dispatch, self::Acknowledge], true);
     }
 
     public function path(): string
@@ -70,7 +74,7 @@ enum Operation: string
 
     public function managed(): bool
     {
-        return in_array($this, [self::Inbox, self::Receive, self::PairStart, self::PairOffer, self::PairReview, self::PairConfirm,
+        return in_array($this, [self::Preferences, self::Configure, self::Observe, self::Publish, self::Inbox, self::Receive, self::PairStart, self::PairOffer, self::PairReview, self::PairConfirm,
             self::Tokens, self::IssueToken, self::WithdrawToken,
             self::Members, self::Membership, self::Role, self::Locks, self::SetLocks,
             self::RemoveDevice, self::Enroll, self::Register, self::End], true);
@@ -83,7 +87,7 @@ enum Operation: string
 
     public function writes(): bool
     {
-        return ($this->managed() && !in_array($this, [self::Inbox, self::PairReview, self::Tokens, self::Members, self::Locks], true))
+        return ($this->managed() && !in_array($this, [self::Preferences, self::Observe, self::Inbox, self::PairReview, self::Tokens, self::Members, self::Locks], true))
             || in_array($this, [self::Send, self::Dispatch, self::Acknowledge], true);
     }
 
@@ -172,6 +176,7 @@ enum Operation: string
             if ($this === self::Message || $this === self::History) {
                 $fields['content'] = self::Send->input()['properties']['input']['properties']['content'];
                 $fields['channel'] = $string;
+                $fields['observed_as'] = ['enum' => ['local', 'final', 'progress']];
             }
             $result = self::object($fields, $required);
             if ($this === self::History) {

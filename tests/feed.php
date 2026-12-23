@@ -1,0 +1,104 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+use Sowapps\SoHub\Link\{AgentClient, DeliveryTransport, LinkUnavailable, SessionFeed, VisibleEvents};
+use Sowapps\SoHub\Protocol\{Operation, Contract, Json};
+use Symfony\Component\Uid\Uuid;
+
+require dirname(__DIR__).'/vendor/autoload.php';
+$uuid = static fn () => (string) Uuid::v7();
+$thread = $uuid();
+$contact = $uuid();
+$check = static function ($condition, string $test) {
+    if (!$condition) {
+        throw new RuntimeException($test);
+    }
+};
+$turn = static function ($text, $answer) use ($thread, $uuid) {
+    $id = $uuid();
+    $wrap = static fn ($type, $p = []) => ['type'=>'event_msg',
+        'payload' => $p + ['type'=>$type, 'turn_id'=>$id, 'thread_id'=>$thread, 'root_turn_id'=>$id]];
+    return [$wrap('task_started'), $wrap('item_completed', ['item'=>['type'=>'UserMessage',
+        'content'=>[['type'=>'text', 'text'=>$text]]]]), $wrap('agent_reasoning', ['message'=>'hidden']),
+        $wrap('agent_message', ['message'=>'working', 'phase'=>'commentary']),
+        $wrap('task_complete', ['last_agent_message'=>$answer])];
+};
+$host = new class implements DeliveryTransport {
+    public array $policy;
+    public array $sent = [];
+    public bool $drop = false;
+    public function exchange(Operation $op, array $parameters): string
+    {
+        Contract::input($op, Json::object(json_encode($parameters)));
+        $response = ['result'=>$this->policy];
+        if ($op === Operation::Publish) {
+            $this->sent[] = $parameters;
+            if ($this->drop) {
+                $this->drop = false;
+                throw new LinkUnavailable();
+            }
+            $response['request_id'] = $parameters['request_id'];
+            $this->policy['checked_at'] = gmdate('Y-m-d\TH:i:s\Z');
+        }
+        return json_encode($response);
+    }
+};
+$host->policy = ['id'=>$contact, 'mode'=>'explicit', 'detail'=>'dialogue', 'revision'=>1, 'incomplete'=>false];
+$stream = fopen('php://temp', 'w+b');
+$append = static function ($rows) use ($stream) {
+    fseek($stream, 0, SEEK_END);
+    foreach ($rows as $row) {
+        fwrite($stream, json_encode($row)."\n");
+    }
+};
+$feed = new SessionFeed($host, $contact, $uuid(), AgentClient::Codex, $thread, $stream, static fn () => true);
+$tick = static function () use ($feed) {
+    (new ReflectionProperty($feed, 'next'))->setValue($feed, 0);
+    $feed->tick();
+};
+$append($turn('Earlier question', 'Earlier answer'));
+$tick();
+$check(!$host->sent, 'Explicit mode must not share');
+$host->policy['mode'] = 'continuous';
+$tick();
+$check(array_column($host->sent[0]['input']['events'], 'text') === ['Earlier answer'], 'Only the last item');
+$append($turn('Here', 'There'));
+$host->drop = true;
+try {
+    $tick();
+    throw new RuntimeException('Outage expected');
+} catch (LinkUnavailable) {
+    $tick();
+}
+$check($host->sent[1] === $host->sent[2] &&
+    array_column($host->sent[2]['input']['events'], 'text') === ['Here','There'], 'Stable retry, no internal events');
+$append($turn(": '[SoHub ".$uuid()."] \"Phone\"'", 'Already relayed'));
+$tick();
+$check(count($host->sent) === 3, 'No duplicate phone exchange');
+$host->policy['mode'] = 'demand';
+$append($turn('Check', 'On request'));
+$tick();
+$check(count($host->sent) === 3, 'No demand');
+unset($host->policy['checked_at']);
+$tick();
+$check(array_column($host->sent[3]['input']['events'], 'text') === ['On request'], 'Demand returns latest');
+$reader = new VisibleEvents(AgentClient::Codex, $thread);
+$rows = $turn('Question', 'Final');
+$rows[2]['payload']['type'] = 'tool_output';
+$rows[2]['payload']['text'] = 'hidden';
+$seen = [];
+foreach ($rows as $i => $line) {
+    if ($entry = $reader->append($line, $i, 'progress')) {
+        $seen[] = $entry['text'];
+    }
+}
+$check($seen === ['Question','working','Final'], 'Visible progress only');
+$reader = new VisibleEvents(AgentClient::Claude, $thread);
+$base = ['sessionId'=>$thread,'isSidechain'=>false];
+$one = ['type'=>'user','uuid'=>$uuid(),'message'=>['role'=>'user','content'=>'Local']] + $base;
+$two = ['type'=>'assistant','uuid'=>$uuid(),'parentUuid'=>$one['uuid'],'message'=>['role'=>'assistant',
+    'stop_reason'=>'end_turn','content'=>[['type'=>'thinking','thinking'=>'hidden'],['type'=>'text','text'=>'Reply']]]] + $base;
+$check(!$reader->append($one, 0, 'final') && !$reader->append(['isSidechain'=>true]+$two, 1, 'final')
+    && $reader->append($two, 2, 'final')['text'] === 'Reply', 'Only visible Claude reply');
+echo "Session sharing, catch-up, retry, origin and filters passed.\n";

@@ -188,7 +188,7 @@ final readonly class Browser implements IdentityProvider
             $this->db->run('UPDATE access_context SET source_id = ? WHERE id = ?', [$point,$context]);
             $this->db->run('INSERT INTO allowed_device VALUES (?,?,?)', [$org,$context,$device]);
             $this->grant($context, [Operation::Devices, Operation::Contacts, Operation::Send, Operation::History,
-                Operation::Message, Operation::Inbox, Operation::Receive, Operation::PairStart, Operation::PairReview,
+                Operation::Message, Operation::Inbox, Operation::Receive, Operation::Preferences, Operation::Configure, Operation::PairStart, Operation::PairReview,
                 Operation::PairConfirm, Operation::Members, Operation::Membership, Operation::Role, Operation::Locks,
                 Operation::SetLocks, Operation::RemoveDevice, Operation::Enroll, Operation::Tokens, Operation::IssueToken,
                 Operation::WithdrawToken]);

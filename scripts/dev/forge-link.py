@@ -48,7 +48,7 @@ def serve():
                'php', 'scripts/offer.php', actor, org, label, deadline]
     host = dict(env, SOHUB_ORIGIN='https://sohub.forge.sowapps.com',
                 SOHUB_MCP_ORIGIN='https://sohub-mcp.forge.sowapps.com',
-                SOHUB_FORGE_LOOPBACK='1', SOHUB_CODEX_BASH_CHILD='1')
+                SOHUB_FORGE_LOOPBACK='1', SOHUB_CODEX_BASH_CHILD='1', SOHUB_SESSION_SHARING='1')
     link = ['bash', '-ec', 'if [[ -f local/runtime/env.sh ]]; then source local/runtime/env.sh; fi; '
             'exec php scripts/link.php "$@"', 'sohub-link', 'codex', binary, socket, pane, log, str(ledger), label, deadline]
 

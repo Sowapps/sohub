@@ -42,9 +42,12 @@ try {
     if ($stop || time() >= $deadline) {
         throw new RuntimeException();
     }
+    $sharing = getenv('SOHUB_SESSION_SHARING') === '1';
     $session = TmuxSession::register($host, $pane, $name, $until, static function ($secret) use (&$reply, $forge) {
         $reply = new SessionReply(getenv('SOHUB_MCP_ORIGIN'), $secret, $forge);
-    }) ?? throw new RuntimeException();
+    }, $sharing) ?? throw new RuntimeException();
+    $feed = $sharing ? $log->feed($host, $session) : null;
+    $unavailable = false;
     $prompt = new TmuxPrompt($session, $log);
     $driver = new LocalDelivery($ledger, $session->contact, $session->instance, $prompt);
     $link = new MachineLink($host, [$session->contact => $driver]);
@@ -76,6 +79,18 @@ try {
                 if (!$retry($try)) {
                     throw $error;
                 }
+            }
+        }
+        if ($feed && !$stop && $session->active()) {
+            try {
+                $feed->tick();
+                $unavailable = false;
+            } catch (Throwable) {
+                // Publication failures must not stop ordinary correlated replies.
+                if (!$unavailable) {
+                    fwrite(STDERR, "Session synchronization delayed.\n");
+                }
+                $unavailable = true;
             }
         }
         usleep(1000000);

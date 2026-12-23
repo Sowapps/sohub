@@ -22,8 +22,13 @@ final readonly class DirectMessages implements Mailbox
 
     public function send(Context $caller, stdClass $write): Outcome
     {
+        return $this->record($caller, $write);
+    }
+
+    public function record(Context $caller, stdClass $write, ?string $category = null, bool $silent = false): Outcome
+    {
         $input = $write->input;
-        if (!isset($input->in_reply_to) && $this->db->run(
+        if ($category === null && !isset($input->in_reply_to) && $this->db->run(
             "SELECT 1 FROM managed_credential WHERE context_id = ? AND kind = 'session'", [$caller->id],
         )->fetchColumn()) {
             throw Fault::denied();
@@ -37,8 +42,8 @@ final readonly class DirectMessages implements Mailbox
         $existing = $this->byRequest($caller, $request);
         if ($existing) {
             $this->access->target($caller, $existing['target_id']);
-            if ($existing['operation'] !== Operation::Send->operation() || $existing['major'] !== Operation::Send->major()
-                || $existing['deadline'] !== $write->expires_at
+            if ($existing['observed_as'] !== $category || $existing['operation'] !== Operation::Send->operation() || $existing['major'] !== Operation::Send->major()
+                || ($category === null && $existing['deadline'] !== $write->expires_at)
                 || $existing['in_reply_to'] !== ($input->in_reply_to ?? null)
                 || (isset($input->target) && $existing['target_id'] !== $input->target->id)
                 || $input->content->type !== $existing['body']->type
@@ -80,10 +85,11 @@ final readonly class DirectMessages implements Mailbox
         );
         $id = $this->db->insert(<<<'SQL'
             INSERT INTO message (id, organization_id, conversation_id, request_id, actor_id, represented_id,
-                client_id, source_id, target_id, target_instance_id, in_reply_to, channel, operation, major, content, expires_at)
+                client_id, source_id, target_id, target_instance_id, in_reply_to, channel, operation, major, content, expires_at, observed_as, silent)
             VALUES (:id, :org, :conversation, :request, :actor, :represented, :client, :source, :target, :instance,
-                :parent, :channel, :operation, :major, :content, :expires)
+                :parent, :channel, :operation, :major, :content, :expires, :category, :silent)
             SQL, [
+                'category' => $category, 'silent' => $silent ? 'true' : 'false',
                 'instance' => $point['instance_id'], 'org' => $caller->organization, 'conversation' => $conversation, 'request' => $request,
                 'actor' => $caller->actor, 'represented' => $caller->represented, 'client' => $caller->client,
                 'source' => $caller->source, 'target' => $target, 'parent' => $parent['id'] ?? null,
@@ -118,7 +124,7 @@ final readonly class DirectMessages implements Mailbox
                 to_char(m.created_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS accepted,
                 to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline,
                 d.id AS delivery_id, d.revision AS delivery_revision, d.state,
-                p.id AS peer, m.channel,
+                p.id AS peer, m.channel, m.observed_as,
                 CASE WHEN m.source_id = s.source THEN 'outgoing' ELSE 'incoming' END AS direction,
                 CASE WHEN m.source_id = s.source OR d.state IN ('transmitted','received','read')
                     THEN m.content END AS body
@@ -165,6 +171,9 @@ final readonly class DirectMessages implements Mailbox
             if ($row['body'] !== null) {
                 $item['content'] = json_decode($row['body'], flags: JSON_THROW_ON_ERROR);
                 $item['channel'] = $row['channel'];
+                if ($row['observed_as']) {
+                    $item['observed_as'] = $row['observed_as'];
+                }
             }
             $items[] = $item;
         }
@@ -185,6 +194,9 @@ final readonly class DirectMessages implements Mailbox
         if ($sender || in_array($row['state'], ['transmitted', 'received', 'read'], true)) {
             $view['content'] = $row['body'];
             $view['channel'] = $row['channel'];
+            if ($row['observed_as']) {
+                $view['observed_as'] = $row['observed_as'];
+            }
         }
         return $view;
     }

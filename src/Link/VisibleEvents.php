@@ -1,0 +1,135 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Link;
+
+use Sowapps\SoHub\Protocol\{Contract, Fault};
+use Symfony\Component\Uid\Uuid;
+
+/** Extract only visible, single-thread dialogue. Never infer authorship from the screen. */
+final class VisibleEvents
+{
+    private ?string $turn = null;
+    private ?string $previous = null;
+    private bool $local = false;
+    private bool $remote = false;
+    public bool $relayed = false;
+    public bool $gap = false;
+
+    public function __construct(private readonly AgentClient $client, private readonly string $thread) {}
+
+    public function append(array $entry, int $offset, string $detail): ?array
+    {
+        $this->relayed = false;
+        $item = $this->client === AgentClient::Codex ? $this->codex($entry, $offset) : $this->claude($entry);
+        if (!$item) {
+            return null;
+        }
+        [$id, $category, $text] = $item;
+        if ($category === 'local' && $detail === 'final' || $category === 'progress' && $detail !== 'progress') {
+            return null;
+        }
+        try {
+            Contract::text($text);
+        } catch (Fault) {
+            $this->gap = true;
+            return null;
+        }
+        return ['id' => (string) Uuid::v5(Uuid::fromString($this->thread), $category.'/'.$id),
+            'category' => $category, 'text' => $text];
+    }
+
+    private function user(string $id, string $text): ?array
+    {
+        $this->remote = preg_match("~^(?:\x3a ')?\\[SoHub [a-f0-9-]{36}\\] ~D", $text) === 1;
+        $this->relayed = $this->remote;
+        $this->local = !$this->remote && !preg_match('~^\\s*(?:[!/#]|<[a-zA-Z_-]+[ >]|\\[Request interrupted)~', $text);
+        return $this->local ? [$id, 'local', $text] : null;
+    }
+
+    private function codex(array $entry, int $offset): ?array
+    {
+        if (($entry['type'] ?? '') !== 'event_msg') {
+            return null;
+        }
+        $p = $entry['payload'] ?? [];
+        $type = $p['type'] ?? '';
+        if (($p['thread_id'] ?? $this->thread) !== $this->thread) {
+            return null;
+        }
+        $id = $p['turn_id'] ?? null;
+        if ($type === 'task_started') {
+            $this->turn = is_string($id) && Uuid::isValid($id) && ($p['root_turn_id'] ?? null) === $id ? $id : null;
+            $this->local = $this->remote = false;
+        }
+        if (!$this->turn || ($id !== null && $id !== $this->turn)
+            || ($p['root_turn_id'] ?? $this->turn) !== $this->turn) {
+            return null;
+        }
+        if ($type === 'item_completed' && ($p['item']['type'] ?? '') === 'UserMessage') {
+            $parts = $p['item']['content'] ?? [];
+            if ($id === $this->turn && ($p['thread_id'] ?? '') === $this->thread && is_array($parts)
+                && count($parts) === 1 && ($parts[0]['type'] ?? '') === 'text' && is_string($parts[0]['text'] ?? null)) {
+                return $this->user($id, $parts[0]['text']);
+            }
+            $this->local = $this->remote = false;
+        }
+        if ($type === 'agent_message' && ($p['phase'] ?? '') === 'commentary'
+            && ($this->local || $this->remote) && is_string($p['message'] ?? null)) {
+            return [$this->turn.'/'.$offset, 'progress', $p['message']];
+        }
+        if ($type === 'task_complete' || $type === 'turn_aborted') {
+            $this->relayed = $this->remote;
+            $this->turn = null;
+            if ($type === 'task_complete' && $this->local && $id && ($p['root_turn_id'] ?? null) === $id
+                && is_string($p['last_agent_message'] ?? null)) {
+                return [$id, 'final', $p['last_agent_message']];
+            }
+        }
+        return null;
+    }
+
+    private function claude(array $entry): ?array
+    {
+        if (($entry['sessionId'] ?? null) !== $this->thread || ($entry['isSidechain'] ?? true) !== false
+            || !is_string($id = $entry['uuid'] ?? null) || !Uuid::isValid($id)) {
+            return null;
+        }
+        $type = $entry['type'] ?? '';
+        $message = $entry['message'] ?? [];
+        $body = $message['content'] ?? null;
+        if ($type === 'user' && is_string($body)) {
+            $this->previous = $id;
+            $this->local = $this->remote = false;
+            if (($entry['isMeta'] ?? false) || ($message['role'] ?? '') !== 'user') {
+                return null;
+            }
+            return $this->user($id, $body);
+        }
+        if (!in_array($type, ['user', 'assistant', 'attachment', 'system'], true) || !$this->previous) {
+            return null;
+        }
+        if (($entry['parentUuid'] ?? '') !== $this->previous) {
+            $this->previous = null;
+            return null;
+        }
+        $this->previous = $id;
+        if ($type !== 'assistant' || !is_array($body) || ($message['role'] ?? '') !== 'assistant'
+            || ($entry['isApiErrorMessage'] ?? false) || ($entry['isMeta'] ?? false)) {
+            return null;
+        }
+        $final = ($message['stop_reason'] ?? '') === 'end_turn';
+        $this->relayed = $this->remote && $final;
+        if (!$this->local && !($this->remote && !$final)) {
+            return null;
+        }
+        $text = [];
+        foreach ($body as $block) {
+            if (($block['type'] ?? '') === 'text' && is_string($block['text'] ?? null)) {
+                $text[] = $block['text'];
+            }
+        }
+        return $text ? [$id, $final ? 'final' : 'progress', implode("\n", $text)] : null;
+    }
+}
