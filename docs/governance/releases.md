@@ -48,3 +48,5 @@ After plan C, five outcomes remained. After plan D, the [implementation register
 **23 December 2026 · plan D.** Checked tmux submission replaces the absolute input guarantee within V1. Local draft handoff to mobile remains an operator idea for later review if the agent client can expose the draft and its owner can approve sharing. Never infer consent from a busy editor. Review with the next client capability assessment.
 
 **23 December 2026 · plan F.** Carry default shared Codex daemon support into the next agent compatibility review. Assign it when a trustworthy live client-to-thread association can be checked across changes of conversation. Direct Codex sessions remain in V1. Draft sharing stays unassigned.
+
+**23 December 2026 · development environment.** The isolated Docker run and the persistent development restart passed. Keep the physical Android exchange, closed-app push, real model, identity and key checks open. Review image build time before the next change to the Forge image. Preserve the supported Web5 PHP recipe, the database driver and the Node-free runtime.

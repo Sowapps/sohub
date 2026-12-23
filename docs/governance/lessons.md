@@ -53,3 +53,7 @@ Report exactly which command ran, its environment and its result. A successful C
 ## Verify content through the entire turn
 
 A paste marker hides the draft and cannot authorize Enter. Test long input with the actual client, then interrupt it after the first visible fragment. A delivery placeholder can appear before the phone receives the text. Check the original text, reply, parent and model receipt count after reconnecting, including two identical prompts with different identifiers.
+
+## Estimate a cold installation separately
+
+The first rootless development build spent about 35 minutes preparing Web5 and PostgreSQL. The application image then spent nearly nine minutes installing the database driver and removing runtime packages, plus 94 seconds setting file permissions. Check for cached layers before estimating. The disposable build reused the package layer. A restart used the existing image. Keep the Compose definitions under docker and check both the resolved build context and the database initialization mount after a move.
