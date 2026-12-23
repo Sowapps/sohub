@@ -5,9 +5,11 @@
     const log = document.querySelector('#history');
     if (!log) return;
     let pinned = true;
-    let anchor, contact, sent;
+    let anchor, contact, sent, width, height;
     function remember() {
         if (!active || !log.clientHeight) return;
+        width = log.clientWidth;
+        height = log.clientHeight;
         pinned = log.scrollHeight - log.clientHeight - log.scrollTop <= 4;
         anchor = null;
         if (pinned) return;
@@ -34,7 +36,11 @@
         }
         remember();
     }
-    log.addEventListener('scroll', remember, {passive: true});
+    log.addEventListener('scroll', () => {
+        // A resize can clamp the scroll offset before ResizeObserver runs.
+        // Keep the previous reader anchor until the new geometry is positioned.
+        if (width === log.clientWidth && height === log.clientHeight) remember();
+    }, {passive: true});
     new MutationObserver(position).observe(log, {childList: true});
     new ResizeObserver(position).observe(log);
     new MutationObserver(() => {

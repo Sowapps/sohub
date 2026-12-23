@@ -41,6 +41,8 @@ with tempfile.TemporaryDirectory() as work:
     assert recipient[-1] == '2030-01-01T00:00:00Z'
     assert int(subprocess.check_output(['php', '-r', 'echo strtotime($argv[1]);', recipient[-1]])) == until
     assert host['env']['SOHUB_CODEX_BASH_CHILD'] == '1'
+    for flag in ('IMAGES', 'STEERING', 'OUTBOUND', 'SHARING'):
+        assert host['env']['SOHUB_SESSION_'+flag] == '1'
     print('Local link target, pipe and shared expiry passed.')
 
     identity = ('same process', 'same transcript')

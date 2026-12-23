@@ -110,6 +110,8 @@ def main():
         ('Application sign-in', lambda: route(hub, '/app/', 302, redirect=('https', account, '/authorize'))),
         ('Account page', lambda: route(account, '/sign-in', 200)),
         ('Anonymous queue access refused', lambda: route(hub, '/api/v1/deliveries.poll.v1', 401)),
+        ('Private image location', lambda: route(hub, '/_sohub_images/00000000-0000-4000-8000-000000000000', 404)),
+        ('Anonymous image access refused', lambda: route(hub, '/api/v1/images/00000000-0000-4000-8000-000000000000', 403)),
         ('Pinned foreground conversation', check_target),
         ('Dedicated link process', lambda: output('tmux', '-S', str(SOCKET), 'has-session', '-t', '=sohub-link')),
     ]

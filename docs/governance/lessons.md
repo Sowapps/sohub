@@ -69,3 +69,9 @@ A worker unit test can verify event routing while missing browser permission and
 ## Keep observation separate from permission to write
 
 A temporary tmux reading mode pauses input. It does not replace the foreground job. Preserve the pinned identity while waiting, reject a replacement and recheck the original transcript before registration. Limit retries to queue reads and the exact same correlated reply. Verify the number of terminal receipts under repeated upstream failures.
+
+## 23 December 2026 · Preserve reading position across phone layout changes
+
+A long reply in the reduced viewport passed on its own. Growing it to 390 by 840 left the latest line 60 pixels below the visible history. The browser could clamp the scroll position before the resize observer handled the changed dimensions. Ignore that intermediate scroll event. Exercise both bottom-following and a reader who deliberately moved up, in sequence, with the real composer and navigation.
+
+A native input queue entry can precede the transcript event. Separate acceptance by the client, correlation with the native turn and confirmation by a receiving browser. Use isolated terminal clients for interrupted requests. Scope a launcher option to the client under test. The Codex Bash mode correctly refused a direct Claude process.

@@ -49,20 +49,20 @@ Run `python3 -IB tests/recovery.py` as a non-root user with local PostgreSQL 18 
 
 ## Forge development services
 
-The project provides `docker/compose.forge.yaml` and `bash scripts/dev/forge.sh ACTION` for the persistent development installation. This is separate from disposable test containers. Use only the Forge account’s rootless Docker engine. The persistent Compose project is `sohub`. Port 8101 forwards to the web container on port 80. The database has no published port.
+The project provides `docker/compose.forge.yaml` and `bash scripts/dev/forge.sh ACTION` for the persistent development installation. This is separate from disposable test containers. Use only the Forge account’s rootless Docker engine. The persistent Compose project is `sohub`. Port 8101 forwards to the unprivileged nginx gateway on port 8080. It forwards requests to Apache on the private service port 80. Neither Apache nor the database publishes a host port. Only the internal nginx location can read the application image volume after authorization. See [image delivery](link.md#image-delivery).
 
 | Action | Effect |
 | --- | --- |
 | `check` | Validate the definition with placeholders. No Docker engine access or credential generation. |
-| `prepare` | Build project-specific Web5 base and PHP 8.5 images from the Forge recipes and fetch PostgreSQL 18 if missing. |
-| `start` | Build the image from the committed Git revision, start PostgreSQL, stop application writers, prepare keys, migrate explicitly, start the application and worker. |
+| `prepare` | Build project-specific Web5 base and PHP 8.5 images from the Forge recipes and fetch PostgreSQL 18 and the pinned nginx image. |
+| `start` | Build the image from the committed Git revision, start PostgreSQL, stop application writers, prepare keys, migrate explicitly, start the application, worker and gateway. |
 | `install` | One-time account setup on standard input as described above. Keep the resulting invitation private. |
 | `status`, `health` | Inspect the project services and run the database and queue check. |
-| `restart`, `stop` | Restart the application and worker with the existing image, or stop all three services. Preserve data. |
+| `restart`, `stop` | Restart the application, worker and gateway with existing images, or stop all four services. Preserve data. |
 
 Only run the engine operations under authorized development access. The project needs independent control of its own services. An infrastructure-managed launcher can enforce that scope. Never delegate privileged execution of a writable project script or arbitrary Compose files. Keep the connector on the agent host. No Docker socket, tmux socket, working sessions or home directory are mounted in the application.
 
-Retain the private `local/forge/instance.env` (0600) together with the separate database and key volumes. Protect both before an update. For optional push set `SOHUB_PUSH_PEM=/var/lib/sohub/push.pem` and the approved mailto contact in the private settings. Never commit credentials or post setup links.
+Retain the private `local/forge/instance.env` (0600) together with the separate database, key and private image volumes. Protect all three before an update. Restore the image volume from the same checkpoint as the database. Database recovery alone cannot restore the image bytes. For optional push set `SOHUB_PUSH_PEM=/var/lib/sohub/push.pem` and the approved mailto contact in the private settings. Never commit credentials or post setup links.
 
 The Forge origins are `sohub.forge.sowapps.com`, `sohub-account.forge.sowapps.com` and `sohub-mcp.forge.sowapps.com`. The proxy preserves the Host and forwards the HTTPS scheme. The browser uses the Forge sign-in on each address. The [host link](link.md) on the Forge has a separate loopback route for API and MCP. Check the browser and the local route independently.
 

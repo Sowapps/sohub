@@ -49,6 +49,12 @@ module.exports = async function conversation(context, base) {
                 && document.querySelector('#draft').getBoundingClientRect().bottom <= innerHeight), true);
             if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/thread'+width+'.png'});
         }
+        for (const [width, height] of [[320,460],[390,840],[360,420],[390,840],[320,760]]) {
+            await page.setViewportSize({width,height});
+            await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+            assert(await log.evaluate(el=>el.scrollHeight-el.clientHeight-el.scrollTop <= 2),
+                'A viewport change detached the latest message');
+        }
         const offset = () => reading.evaluate(row => row.getBoundingClientRect().top -
             row.parentElement.getBoundingClientRect().top);
         await reading.evaluate(row => row.scrollIntoView({block:'start'}));
