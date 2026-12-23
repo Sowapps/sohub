@@ -61,3 +61,11 @@ The first rootless development build spent about 35 minutes preparing Web5 and P
 ## Scope host diagnostics separately
 
 The operator interrupted a one-off service-manager permission request during development. Put repeated checks in a versioned, read-only project diagnostic. Inspect only the selected deployment, conversation identity and link. Exclude terminal contents, secrets and unrelated services. Separate status checks from start and stop operations. Prefer the narrowest existing executable path. A restricted process view does not prove that the selected host process is absent.
+
+## Test background delivery with real browser state
+
+A worker unit test can verify event routing while missing browser permission and cookie behavior. Exercise notifications in a temporary regular Chromium profile. Distinguish closing all application pages from ending the browser session. Keep session expiry and revocation effective. Check the browser acknowledgement independently of rendered history, and distinguish a simulated provider from an actual phone alert.
+
+## Keep observation separate from permission to write
+
+A temporary tmux reading mode pauses input. It does not replace the foreground job. Preserve the pinned identity while waiting, reject a replacement and recheck the original transcript before registration. Limit retries to queue reads and the exact same correlated reply. Verify the number of terminal receipts under repeated upstream failures.

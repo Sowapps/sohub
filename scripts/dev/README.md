@@ -13,6 +13,7 @@ Run from the repository root. These tools reuse the development environment. The
 | `bash scripts/dev/acceptance.sh` | Run PHP lint, database, HTTP, browser, notification worker, isolated tmux and planning checks. Requires SOHUB_TEST_DSN, Node, Chromium and Playwright. No live model or physical device. |
 | `bash scripts/dev/forge.sh check` | Validate the [persistent development stack](../../docs/install.md#forge-development-services) without a daemon |
 | `bash scripts/dev/forge.sh ACTION` | [Prepare and manage the Forge development services](../../docs/install.md#forge-development-services) |
+| `bash scripts/dev/forge.sh receipts` | Read-only instance counts of devices, bindings, subscriptions and web exchanges started in the past 24 hours. An absent delivery row means zero. Browser receipt cannot prove a particular phone showed a notification. |
 | `python3 -IB scripts/dev/diagnose.py` | Read-only checks for the installation, pinned foreground conversation and dedicated link. Requires host process visibility. |
 | `python3 -IB scripts/dev/forge-link.py start\|status\|stop` | Manage only the [prepared development session](../../docs/link.md#prepared-development-session) |
 | `bash scripts/dev/check-docker.sh` | Read-only local container preflight |

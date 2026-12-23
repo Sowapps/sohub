@@ -56,3 +56,7 @@ Use `local/forge/link.conf` owned by the operator with mode 0600. Provide eight 
 4. Use `python3 -IB scripts/dev/forge-link.py status` or `stop`. Confirm retirement and remove an unused server from Administration. An expired or stopped link needs a new approval.
 
 Exercise this path with `SOHUB_TEST_OFFER=1 python3 -IB tests/bridge.py codex` and the foreground exit case with `SOHUB_CODEX_BASH_CHILD=1 python3 -IB tests/terminal.py codex`. These use isolated fixtures.
+
+The prepared browser exercise uses a temporary regular Chromium profile in addition to the lightweight browser. It enables notifications for the test origin and simulates the external subscription, push event and user activation for a click. No external push service receives test traffic. It closes all SoHub pages while a blank tab keeps the browser session active. It checks the real worker, wake request, generic notification, reopening address, conversation and browser receipt. It also checks that revoking the login prevents another wake.
+
+A notification requires a valid browser session. Closing the last browser window can discard session cookies. Losing the login or development gateway access can prevent a wake even with an active subscription. Run `bash scripts/dev/forge.sh receipts` for aggregate development evidence. A received reply is a browser acknowledgement. Confirm the device, notification and visible conversation separately.

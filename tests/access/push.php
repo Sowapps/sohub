@@ -45,6 +45,13 @@ foreach ([Operation::Receive, Operation::Contacts, Operation::Inbox, Operation::
     $grant('phone', $required);
     $f->sql('UPDATE web_push SET next_check = now()');
 }
+foreach ([0, 429, 503] as $status) {
+    $f->check($push->tick(static fn () => $status) && !$push->change($ctx, 'wake', $endpoint),
+        'A transient push failure cannot expose a notification');
+    $f->check(!$push->tick(static fn () => throw new LogicException('Immediate retry')),
+        'A failed send backs off');
+    $f->sql('UPDATE web_push SET next_check = now()');
+}
 $f->check($push->tick($send), 'Worker sent wakeup to test transport');
 $alert = $push->change($ctx, 'wake', $endpoint);
 $f->check($alert === ['view' => $ctx, 'contact' => $active['contact_point_id']], 'No private preview');
@@ -52,3 +59,10 @@ $f->sql("UPDATE web_push SET next_check = now()");
 $f->check(!$push->tick($send), 'No duplicate wakeup');
 $push->change($ctx, 'disable', $endpoint);
 $f->check(!$push->change($ctx, 'status', $endpoint)['enabled'] && !$push->change($ctx, 'wake', $endpoint), 'Opt-out honored');
+foreach ([404, 410] as $status) {
+    $push->change($ctx, 'enable', $endpoint);
+    $f->check($push->tick(static fn () => $status) && !$push->change($ctx, 'status', $endpoint)['enabled'],
+        'A missing subscription is removed');
+    $f->check(!$push->tick($send) && !$push->change($ctx, 'wake', $endpoint),
+        'An expired endpoint cannot receive another alert');
+}

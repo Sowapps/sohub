@@ -4,10 +4,10 @@ set -euo pipefail
 umask 077
 cd -P -- "$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}")")/../.."
 if (( $# != 1 )); then
-    echo "Usage: $0 check|prepare|start|status|health|restart|install|stop" >&2
+    echo "Usage: $0 check|prepare|start|status|health|receipts|restart|install|stop" >&2
     exit 2
 fi
-case "$1" in check|prepare|start|status|health|restart|install|stop) ;; *) exit 2 ;; esac
+case "$1" in check|prepare|start|status|health|receipts|restart|install|stop) ;; *) exit 2 ;; esac
 
 unset DOCKER_CONTEXT DOCKER_TLS DOCKER_TLS_VERIFY DOCKER_CERT_PATH COMPOSE_PROFILES COMPOSE_ENV_FILES
 unset SOHUB_ADMIN_PASSWORD SOHUB_DB_PASSWORD SOHUB_PUSH_KEY SOHUB_PUSH_CONTACT SOHUB_PUSH_PEM
@@ -70,6 +70,10 @@ case "$1" in
         ;;
     status) "${compose[@]}" ps --all ;;
     health) "${compose[@]}" exec -T --user www-data sohub php scripts/health.php ;;
+    receipts)
+        # Instance totals only. Never print identities, message bodies, endpoints or keys.
+        "${compose[@]}" exec -T database psql -XqAt -U sohub -d sohub -v ON_ERROR_STOP=1 < scripts/dev/receipts.sql
+        ;;
     restart)
         "${compose[@]}" stop sohub worker
         "${compose[@]}" up -d --wait --no-build database

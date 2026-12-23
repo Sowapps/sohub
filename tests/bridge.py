@@ -37,6 +37,10 @@ def run(root, client):
     def command(*args, data=None):
         return sp.run(args, input=data, capture_output=True, check=True, env=env, timeout=60).stdout
 
+    if 'SOHUB_ENROLLMENT_DIR' in env:
+        command('openssl','ecparam','-name','prime256v1','-genkey','-noout','-out',root/'push.pem')
+        env.update(SOHUB_PUSH_PEM=str(root/'push.pem'), SOHUB_PUSH_CONTACT='mailto:admin@example.org',
+                   SOHUB_PUSH_KEY=base64.b64encode(os.urandom(32)).decode(), TEST_OUTAGE=str(root/'outage'))
     (root/'audit.key').write_bytes(os.urandom(32))
     command('openssl','genpkey','-algorithm','RSA','-out',root/'issuer.pem')
     command('openssl','req','-x509','-newkey','rsa:2048','-nodes','-keyout',root/'key.pem','-out',root/'tls.pem',
@@ -50,6 +54,7 @@ PidFile "{root}/apache.pid"
 ErrorLog "{root}/error.log"
 ServerName localhost
 Listen 127.0.0.1:{port} https
+CustomLog "{root}/requests.log" "%m %U %>s"
 LoadModule mpm_prefork_module "{modules}/mod_mpm_prefork.so"
 LoadModule authz_core_module "{modules}/mod_authz_core.so"
 LoadModule authz_host_module "{modules}/mod_authz_host.so"
@@ -81,6 +86,8 @@ DocumentRoot "{doc}"
     AllowOverride None
     CGIPassAuth On
     RewriteEngine On
+    RewriteCond "{root}/outage" -f
+    RewriteRule ^(api/v1/deliveries[.]poll[.]v1|mcp)$ - [R=503,L]
     RewriteRule ^ /index.php [END]
     <Files "index.php">
         SetHandler application/x-httpd-php

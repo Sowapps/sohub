@@ -181,6 +181,74 @@ async function checkNotification(phone) {
     await phone.bringToFront();
 }
 
+const fs = require('node:fs');
+const endpoint = 'https://fcm.googleapis.com/fcm/send/isolated-test';
+
+async function enablePush(phone) {
+    const context = phone.context();
+    await context.grantPermissions(['notifications'], {origin:hub});
+    await phone.addInitScript(endpoint => {
+        PushManager.prototype.getSubscription = async () => null;
+        PushManager.prototype.subscribe = async options => {
+            if (!options.userVisibleOnly || !options.applicationServerKey) throw new Error('Invalid push options');
+            return {endpoint};
+        };
+    }, endpoint);
+    await phone.goto(hub+'/app/access');
+    await click(phone, 'Enable notifications');
+    await phone.getByRole('button', {name:'Disable notifications'}).waitFor();
+    await phone.goto(hub+'/app/');
+}
+
+async function wake(context, view, contact) {
+    assert.deepEqual(context.pages().map(page => page.url()), ['about:blank']);
+    // Keep the worker, the HTTP checks, the browser notification and the
+    // reopened conversation real. Only replace the external push provider.
+    execFileSync('php', ['-r', String.raw`
+        require 'vendor/autoload.php';
+        $db = new Sowapps\SoHub\Infrastructure\Database(new PDO(getenv('SOHUB_DSN')));
+        $push = Sowapps\SoHub\Infrastructure\WebPush::configured($db);
+        if (!$push->tick(static fn ($url) => $url === $argv[1] ? 201 : throw new LogicException())) exit(1);
+    `, endpoint]);
+    const worker = context.serviceWorkers().find(w => w.url() === hub+'/app/worker.js');
+    assert(worker);
+    const alert = await worker.evaluate(async endpoint => {
+        let pending, target;
+        const simulate = async event => {
+            pending = null;
+            Object.defineProperty(event, 'waitUntil', {value:promise => { pending = promise; }});
+            self.dispatchEvent(event);
+            if (!pending) throw new Error('Missing event handler');
+            await pending;
+        };
+        self.registration.pushManager.getSubscription = async () => ({endpoint});
+        await simulate(new PushEvent('push'));
+        let list = await self.registration.getNotifications();
+        for (let i=0; i<10 && !list.length; ++i) {
+            await new Promise(resolve => setTimeout(resolve, 100));
+            list = await self.registration.getNotifications();
+        }
+        if (list.length !== 1) throw new Error('Expected one notification, got '+list.length);
+        const [notification] = list;
+        // A synthetic click cannot grant user activation to openWindow.
+        self.clients.openWindow = async value => { target = value; };
+        await simulate(new NotificationEvent('notificationclick', {notification}));
+        return {target, title:notification.title, body:notification.body, data:notification.data};
+    }, endpoint);
+    assert.deepEqual(alert, {title:'SoHub', body:'New message', data:{view, contact},
+        target:'/app/#'+new URLSearchParams({view,contact})});
+    const page = await context.newPage();
+    const receipt = page.waitForResponse(response => response.url().endsWith('/messages.receive.v1')
+        && response.ok(), {timeout:15000});
+    await page.goto(hub+alert.target);
+    await receipt;
+    await page.locator('article.incoming').nth(2).waitFor();
+    assert.equal(await page.locator('#binding .identifier').getAttribute('title'), contact);
+    assert.equal(new URL(page.url()).hash, '');
+    console.log('All app tabs closed, simulated push, private Chromium notification and correct conversation passed');
+    return page;
+}
+
 async function exchange(phone, token) {
     const link = spawn('php', ['-d', 'openssl.cafile='+e.TEST_CERT, 'scripts/link.php', e.TEST_NAME,
         e.TEST_EXE, e.TEST_SOCKET, e.TEST_PANE, e.TEST_LOG, e.TEST_LEDGER, 'Temporary agent',
@@ -191,7 +259,28 @@ async function exchange(phone, token) {
     const exited = new Promise(resolve => link.on('exit', resolve));
     try {
         const lines = createInterface({input:link.stdout})[Symbol.asyncIterator]();
-        link.stdin.end(token+'\n');
+        if (e.TEST_OUTAGE) {
+            const fd = '/proc/'+link.pid+'/fd/';
+            const pinned = () => fs.readdirSync(fd).some(n => {
+                try { return fs.readlinkSync(fd+n) === e.TEST_LOG; }
+                catch (err) { if (err.code !== 'ENOENT') throw err; }
+            });
+            for (let i=0; i<100 && !pinned(); ++i) await new Promise(resolve => setTimeout(resolve, 30));
+            assert(pinned());
+            const mux = (...args) => execFileSync('tmux', ['-S', e.TEST_SOCKET, ...args]);
+            mux('copy-mode', '-t', e.TEST_PANE);
+            try {
+                link.stdin.end(token+'\n');
+                await new Promise(resolve => setTimeout(resolve, 700));
+                assert.equal(link.exitCode, null);
+                assert.equal(execFileSync('psql', ['-XAtc','SELECT count(*) FROM host_binding'],
+                    {encoding:'utf8'}).trim(), '0');
+            } finally {
+                mux('send-keys', '-t', e.TEST_PANE, '-X', 'cancel');
+            }
+        } else {
+            link.stdin.end(token+'\n');
+        }
         assert.equal((await lines.next()).value, 'Session registered.');
         await phone.locator('button.row').filter({hasText:'Temporary agent'}).click();
         const draft = phone.locator('#draft');
@@ -242,16 +331,47 @@ async function exchange(phone, token) {
         await phone.waitForFunction(() => !document.querySelector('#sync').disabled);
         assert.equal(await log.evaluate(el => el.scrollTop), 0);
         await draft.fill(e.TEST_SAMPLE);
-        await send.click();
-        await reply.nth(1).waitFor({timeout:25000});
-        assert.equal((await lines.next()).value, 'Reply confirmed.');
+        if (e.TEST_OUTAGE) {
+            const context = phone.context();
+            const view = await phone.locator('body').getAttribute('data-scope');
+            const contact = await phone.locator('#binding .identifier').getAttribute('title');
+            fs.writeFileSync(e.TEST_OUTAGE, '');
+            try {
+                await send.click();
+                await phone.locator('article.outgoing').nth(2).waitFor();
+                // Closing the final browser window also discards session cookies.
+                // Keep Chromium running with no SoHub tab, as on a locked phone.
+                await context.newPage();
+                await phone.close();
+                await new Promise(resolve => setTimeout(resolve, 3200));
+                assert.equal(link.exitCode, null);
+            } finally {
+                fs.unlinkSync(e.TEST_OUTAGE);
+                const requests = fs.readFileSync(e.PGHOST+'/requests.log', 'utf8');
+                assert((requests.match(/GET \/api\/v1\/deliveries\.poll\.v1 503/g) ?? []).length >= 2,
+                    'Expected repeated discovery failures');
+            }
+            assert.equal((await lines.next()).value, 'Reply confirmed.');
+            phone = await wake(context, view, contact);
+        } else {
+            await send.click();
+            await reply.nth(1).waitFor({timeout:25000});
+            assert.equal((await lines.next()).value, 'Reply confirmed.');
+        }
         await checkViewport(phone, 360, 420);
         await checkNotification(phone);
         console.log('Android emulation, reduced viewport, history and notification links passed');
         assert.equal(writes, 3);
         assert.equal(await phone.locator('#history article').count(), 6);
         assert.equal(await phone.locator('article.incoming blockquote').count(), 3);
+        if (e.TEST_OUTAGE) {
+            const counts = execFileSync('psql', ['-XqAt', '-v', 'ON_ERROR_STOP=1', '-f', 'scripts/dev/receipts.sql'],
+                {encoding:'utf8'}).trim().split('\n');
+            assert.deepEqual(counts, ['Devices|2', 'Session bindings|1', 'Subscriptions|1',
+                'Web to session (24h)|received|3', 'Replies to web (24h)|received|3']);
+        }
         console.log(e.TEST_NAME, 'offline draft, multiline reply across outage and repeated text without duplicates');
+        return phone;
     } finally {
         link.kill('SIGTERM');
         await exited;
@@ -259,32 +379,62 @@ async function exchange(phone, token) {
 }
 
 (async () => {
-    const browser = await chromium.launch({args:['--ignore-certificate-errors-spki-list='+e.PIN,
-        '--host-resolver-rules=MAP *.sohub.test:443 127.0.0.1:'+e.PORT+', MAP * ~NOTFOUND', '--no-proxy-server']});
+    const args = ['--ignore-certificate-errors-spki-list='+e.PIN,
+        '--host-resolver-rules=MAP *.sohub.test:443 127.0.0.1:'+e.PORT+', MAP * ~NOTFOUND', '--no-proxy-server'];
+    const browser = await chromium.launch({args});
+    let profile;
     const errors = [];
     async function open(width) {
-        const context = await browser.newContext({...(width < 500 ? devices['Pixel 7'] : {}),
-            locale:'en', timezoneId:'UTC', viewport:{width,height:840}, isMobile:width<500});
-        const page = await context.newPage();
+        const options = {...(width < 500 ? devices['Pixel 7'] : {}),
+            locale:'en', timezoneId:'UTC', viewport:{width,height:840}, isMobile:width<500};
+        // A temporary regular profile exercises notification permission and installability.
+        if (width < 500 && e.TEST_OUTAGE) {
+            profile = await chromium.launchPersistentContext('', {...options, args, channel:'chromium'});
+        }
+        const context = profile ?? await browser.newContext(options);
+        const page = context.pages()[0] ?? await context.newPage();
         page.setDefaultTimeout(20000);
         page.on('pageerror', err => errors.push(err.message));
         page.on('response', r => { if (r.status() >= 500) errors.push([r.status(), new URL(r.url()).pathname]); });
         return page;
     }
     try {
-        const desk = await open(1100), phone = await open(390);
+        const desk = await open(1100);
+        let phone = await open(390);
         const token = await enroll(desk, phone);
         await checkPwa(phone);
-        await exchange(phone, token);
+        if (e.TEST_OUTAGE) await enablePush(phone);
+        phone = await exchange(phone, token);
         await phone.goto(hub+'/app/');
         await desk.goto(account+'/home');
         await click(desk, 'Sign out everywhere');
         await desk.waitForURL(account+'/home');
         await desk.locator('[name=email]').waitFor();
         await phone.getByText('Access unavailable').waitFor();
+        if (e.TEST_OUTAGE) {
+            const worker = profile.serviceWorkers().find(w => w.url() === hub+'/app/worker.js');
+            const result = await worker.evaluate(async endpoint => {
+                let pending, status;
+                const original = self.fetch;
+                self.fetch = async (...args) => {
+                    const response = await original(...args);
+                    status = response.status;
+                    return response;
+                };
+                self.registration.pushManager.getSubscription = async () => ({endpoint});
+                const event = new PushEvent('push');
+                Object.defineProperty(event, 'waitUntil', {value:p => { pending = p; }});
+                self.dispatchEvent(event);
+                await pending;
+                return [status, (await self.registration.getNotifications()).length];
+            }, endpoint);
+            assert.deepEqual(result, [403, 0]);
+            console.log('Revoked login prevents another wake');
+        }
         assert.deepEqual(errors, []);
         console.log('Cross-device logout passed');
     } finally {
+        await profile?.close();
         await browser.close();
     }
 })();
