@@ -14,6 +14,12 @@ The [implementation register](v1.md) tracks the foundation and the first direct 
 
 See the [mobile acceptance cases](../design/README.md#mobile-decision). These decisions supersede the earlier conditional recommendation about whether to offer a wrapper.
 
+### Conversation continuity · 23 December 2026
+
+The operator approved bringing contact synchronization and configurable live browser updates into V1. A contact can publish continuously, synchronize on request or publish explicitly via API or MCP. Detail selection is independent of the publishing mode. For an open application, follow every authorized conversation message that the contact shares, including local exchanges. Recover the latest available message on connection and refresh within the sharing policy. Explicit publishing cannot grant implicit access to the native transcript. A gap is acceptable if the user can tell that the view may be stale.
+
+Use the existing real-time signal contract. A private notification prompts an authorized reread. Preserve refresh when real-time delivery is disabled or interrupted. Receiving a signal never acknowledges a message. Background push remains a separate opt-in. The [V1 register](v1.md#conversation-continuity) defines the additional outcomes. Full transcript backfill is optional and remains unassigned pending evidence that the latest message and catch-up are insufficient. Review at V1 acceptance.
+
 ## Retained work awaiting a release
 
 | Need and origin | Assignment criterion and next review |
@@ -33,7 +39,7 @@ The original design's delivery section provides the following planning reference
 | V4 | External MCP services, modules, home devices, Android integration and biometrics. |
 | V5 | Hosted service for additional customers, organization registration, quotas, billing and terms. |
 
-Keep open ideas such as activity labels and message detail filters separate from commitments. The seven inherited suggestions and unconfirmed decisions remain outside agreed scope unless explicitly accepted.
+Keep open ideas such as activity labels and the exact client-specific filter choices separate from commitments. The seven inherited suggestions and unconfirmed decisions remain outside agreed scope unless explicitly accepted.
 
 ## Review and carry-forward
 
