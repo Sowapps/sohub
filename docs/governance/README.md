@@ -14,6 +14,7 @@ Keep the [front page](../../README.md) organized by reader goal. Product and ope
 
 Preserve reusable findings beside the decision or test they inform. Link the source, record what it establishes and identify what still needs verification. Distinguish operator requirements, outside examples, proposals and results reproduced in SoHub. Retain private evidence locally and publish only a description that is safe to share.
 
+- [Approved V2 scope](v2.md) separates planned outcomes from the remaining outline.
 - [Release scope and deferred work](releases.md) tracks retained needs, future releases and assignment criteria.
 - [Planning and reporting](planning.md) covers the operator view, scope changes and acceptance during each lot.
 - [Lessons](lessons.md) explain which mistakes changed the process.

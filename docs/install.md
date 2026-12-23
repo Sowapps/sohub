@@ -55,12 +55,14 @@ The project provides `docker/compose.forge.yaml` and `bash scripts/dev/forge.sh 
 | --- | --- |
 | `check` | Validate the definition with placeholders. No Docker engine access or credential generation. |
 | `prepare` | Build project-specific Web5 base and PHP 8.5 images from the Forge recipes and fetch PostgreSQL 18 and the pinned nginx image. |
-| `start` | Build the image from the committed Git revision, start PostgreSQL, stop application writers, prepare keys, migrate explicitly, start the application, worker and gateway. |
+| `start` | Build the image from the committed Git revision, start PostgreSQL, stop application writers, prepare keys, migrate explicitly, start the application, worker, gateway, private hub and relay. |
 | `install` | One-time account setup on standard input as described above. Keep the resulting invitation private. |
 | `status`, `health` | Inspect the project services and run the database and queue check. |
-| `restart`, `stop` | Restart the application, worker and gateway with existing images, or stop all four services. Preserve data. |
+| `restart`, `stop` | Restart SoHub services with existing images, or stop all six services. Preserve data. |
 
 Only run the engine operations under authorized development access. The project needs independent control of its own services. An infrastructure-managed launcher can enforce that scope. Never delegate privileged execution of a writable project script or arbitrary Compose files. Keep the connector on the agent host. No Docker socket, tmux socket, working sessions or home directory are mounted in the application.
+
+The Forge start script adds two independent Mercure keys to the instance settings. Only the gateway exposes a subscription path. Use [the streaming probe](../scripts/dev/README.md) to check the private path through PostgreSQL and the hub. Ordinary refresh remains available independently.
 
 Retain the private `local/forge/instance.env` (0600) together with the separate database, key and private image volumes. Protect all three before an update. Restore the image volume from the same checkpoint as the database. Database recovery alone cannot restore the image bytes. For optional push set `SOHUB_PUSH_PEM=/var/lib/sohub/push.pem` and the approved mailto contact in the private settings. Never commit credentials or post setup links.
 

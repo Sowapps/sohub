@@ -89,3 +89,9 @@ An unchanged background page replaced message objects while old menu handlers re
 A compound shell launch for an isolated client test triggered a local approval and suspended the supervisor. A stopped test process alone does not establish a permissions problem. Check its exit status and logs first. Use the [standalone test command](../../scripts/dev/README.md) with an exact client argument, an isolated process group and a clean committed archive. Check the execution path before an unattended run. Respect the approval boundary. Keep independent checks moving if one fixture is unavailable. Never ask a phone to approve a terminal prompt by sending keystrokes.
 
 Submitting a screenshot locally while a mobile request was running also exposed a correlation failure. Exercise overlapping user input separately from an interrupted connection. Preserve the link after a verified local intervention and suppress an ambiguous reply. Never retry the original request.
+
+## Background work and mobile status · 23 December 2026
+
+A compound retry held the supervisor at a local approval while the operator was away. Exercise the exact scoped development command before unattended work. Use an isolated test directory with a deadline, retain the result, and check whether an interrupted session is still running before repeating anything. A controller can report a local intervention to an opted-in device independently of the waiting client. It cannot grant the permission.
+
+Check both supported Codex editor styles and the Claude cursor. Test a real permission screen and a lookalike. An unknown observation is preferable to a false ready indication. Keep input authorization independent. During live refresh keep a focused form attached to the document. Recreating it and restoring focus later can still dismiss a phone keyboard.

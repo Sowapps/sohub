@@ -1,5 +1,7 @@
 # SoHub protocol 1 · proposed contract
 
+[Agent activity](activity.md) · [Questions and answers](forms.md) · [Private updates](live.md) · [Intervention alerts](alerts.md)
+
 **Revision 3 · design review of revision 2 • 22 December 2026 • Core principles accepted**
 
 The accepted design uses UUIDs with conflict handling by SoHub, versioned operations to identify transmission types, JSON input and output contracts, and capabilities and actions declared by contact points. The wire protocol requires no digest. Application-specific workflows stay outside the core.
