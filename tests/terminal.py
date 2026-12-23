@@ -25,7 +25,12 @@ class Handler(BaseHTTPRequestHandler):
             parts=[{'text':parts}]
         matched = None
         for item in parts:
-            match = re.fullmatch(r'\[SoHub ([a-f0-9-]{36})\] (.*)', item.get('text',''))
+            raw = item.get('text','')
+            match = re.fullmatch(r'\[SoHub ([a-f0-9-]{36})\] (.*)', raw)
+            if raw.startswith(": '[SoHub ") and raw.endswith("'"):
+                quoted = re.fullmatch(r'\[SoHub ([a-f0-9-]{36})\] (.*)', raw[3:-1])
+                body = json.loads(quoted[2])
+                match = (raw, quoted[1], ENCODED if body == LONG else body)
             if match and match[2] in (SAMPLE, ENCODED):
                 matched = match[2]
                 self.server.references.append(match[1])
@@ -137,13 +142,23 @@ trust_level = "trusted"
             time.sleep(.6)
             logs=list((cfg/('sessions' if client=='codex' else 'projects')).rglob('*.jsonl'))
             assert len(logs)==1
-            if client == 'codex' and not browser:
+            if client == 'codex' and (not browser or os.getenv('SOHUB_CODEX_BASH_CHILD') == '1'):
                 # Close and resume this fixture only. Retain the same transcript.
                 ident = logs[0].name[-42:-6]
                 mux('kill-pane', '-t', target)
                 time.sleep(.65)
                 args = [exe, 'resume', '--no-daemon', '--sandbox', 'read-only', ident]
-                target = mux('new-window', '-d', '-P', '-F', '#{pane_id}', '-n', 'resume', shlex.join(['exec', *args]))
+                if os.getenv('SOHUB_CODEX_BASH_CHILD') == '1':
+                    target = mux('new-window', '-d', '-P', '-F', '#{pane_id}', '-n', 'resume', 'exec bash --noprofile --norc -i')
+                    time.sleep(.5)
+                    mux('set-option', '-p', '-t', target, 'window-style', 'fg=#cacaca,bg=#202020')
+                    args += ['--no-alt-screen', '-c', 'tui.fullscreen_transcript=false',
+                             '-c', 'tui.status_line=["current-dir","git-branch","model-with-reasoning","context-used"]']
+                    mux('send-keys', '-t', target, '-l', '--',
+                        'unset TMUX TMUX_PANE; export TERM=xterm-256color COLORTERM=truecolor; '+shlex.join(args))
+                    mux('send-keys', '-t', target, 'Enter')
+                else:
+                    target = mux('new-window', '-d', '-P', '-F', '#{pane_id}', '-n', 'resume', shlex.join(['exec', *args]))
                 time.sleep(2.4)
                 until(ready, 'resume')
             if browser:
@@ -237,6 +252,16 @@ trust_level = "trusted"
                 check('replay','unknown')
                 assert 'RACE' in screen() and server.receipts == [SAMPLE, ENCODED, SAMPLE]
                 assert not mux('capture-pane','-p','-t',other)
+                if client == 'codex' and os.getenv('SOHUB_CODEX_BASH_CHILD') == '1':
+                    check('current', 'yes')
+                    leader = mux('display-message', '-p', '-t', target, '#{pane_pid}')
+                    child = int(Path('/proc', leader, 'stat').read_text().split()[7])
+                    assert child != int(leader) and Path('/proc', str(child), 'exe').resolve() == Path(exe).resolve()
+                    os.kill(child, 15)
+                    until(lambda: mux('display-message', '-p', '-t', target, '#{pane_current_command}') == 'bash', 'shell')
+                    check('current', 'no')
+                    assert mux('capture-pane', '-p', '-t', other) == ''
+                    print('Exited child no longer writable')
                 print(client,'PASS draft, command, busy, three turns, multiline UTF-8, reply retry, replay and concurrent typing')
         finally:
 

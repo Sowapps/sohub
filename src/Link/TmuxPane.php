@@ -71,9 +71,9 @@ final readonly class TmuxPane
     }
 
     /** A separate, explicit local opt-in. The observer remains read-only. */
-    public function editor(AgentClient $client, string $binary): TmuxEditor
+    public function editor(AgentClient $client, string $binary, bool $bashChild = false): TmuxEditor
     {
-        return new TmuxEditor($this, $this->socket, $this->pane, $client, $binary);
+        return new TmuxEditor($this, $this->socket, $this->pane, $client, $binary, $bashChild);
     }
 
     public function current(string $socket, string $pane): bool

@@ -16,7 +16,7 @@ $status = 0;
 try {
     [, $client, $binary, $socket, $target, $file, $ledger, $name, $until] = $argv;
     $pane = TmuxPane::pin($socket, $target) ?? throw new RuntimeException();
-    $editor = $pane->editor(AgentClient::from($client), $binary);
+    $editor = $pane->editor(AgentClient::from($client), $binary, getenv('SOHUB_CODEX_BASH_CHILD') === '1');
     $log = new NativeTranscript($editor, $file);
     $forge = getenv('SOHUB_FORGE_LOOPBACK') === '1';
     $host = new HttpsDeliveryTransport(getenv('SOHUB_ORIGIN'), trim((string) fgets(STDIN, 256)), $forge);

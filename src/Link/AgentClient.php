@@ -30,12 +30,27 @@ enum AgentClient: string
         $raw = explode("\n", $screen);
         $rows = preg_replace('/\x1b\[[0-9;:]*m/', '', $raw);
         $rule = static fn ($row) => preg_match('/^─{20,}$/uD', $row);
-        if (!isset($rows[$y]) || !$rule($rows[$y + 1] ?? '')) {
+        if (!isset($rows[$y], $rows[$y + 1])) {
             return false;
         }
         $top = $y;
-        while ($top > 0 && !$rule($rows[$top - 1])) {
-            --$top;
+        if ($rule($rows[$y + 1])) {
+            while ($top > 0 && !$rule($rows[$top - 1])) {
+                --$top;
+            }
+        } elseif ($this === self::Codex && $rows[$y + 1] === '') {
+            // With a known terminal palette Codex paints a band instead of rules.
+            // Match both the painted padding and the cursor row, never a historic prompt.
+            while ($top > 0 && str_starts_with($rows[$top], '  ')) {
+                --$top;
+            }
+            if ($top === 0 || $rows[$top - 1] !== '' || !str_starts_with($raw[$top], "\033[1m›")
+                || !preg_match('/\x1b\[48;2;\d{1,3};\d{1,3};\d{1,3}m/', $raw[$top - 1], $paint)
+                || !str_contains($raw[$top], $paint[0]) || !str_contains($raw[$y + 2] ?? '', "\033[49m")) {
+                return false;
+            }
+        } else {
+            return false;
         }
         $tail = implode("\n", array_slice($rows, max(0, $top - 5), min(5, $top)))
             ."\n".implode("\n", array_slice($rows, $y + 1));

@@ -40,6 +40,45 @@ final class NativeTranscript
         }
     }
 
+    // A colored empty input also appears during long-running tasks. A terminal
+    // prompt alone is insufficient evidence that the current turn has finished.
+    public function idle(): bool
+    {
+        if ($this->editor->client !== AgentClient::Codex) {
+            return true;
+        }
+        $size = fstat($this->stream)['size'];
+        $start = max(0, $size - self::LINE_LIMIT);
+        if (fseek($this->stream, $start) !== 0) {
+            return false;
+        }
+        $tail = stream_get_contents($this->stream, self::LINE_LIMIT);
+        if (!$tail || !str_ends_with($tail, "\n")) {
+            return false;
+        }
+        $lines = explode("\n", $tail);
+        for ($i = count($lines) - 2; $i >= ($start ? 1 : 0); --$i) {
+            $entry = json_decode($lines[$i], true, 64);
+            if (!is_array($entry)) {
+                return false;
+            }
+            if (($entry['type'] ?? null) !== 'event_msg') {
+                continue;
+            }
+            $event = $entry['payload'] ?? [];
+            $type = $event['type'] ?? null;
+            if ($type === 'task_complete') {
+                return Uuid::isValid($event['turn_id'] ?? '')
+                    && ($event['root_turn_id'] ?? null) === $event['turn_id']
+                    && ($event['thread_id'] ?? $this->thread) === $this->thread;
+            }
+            if (in_array($type, ['task_started', 'turn_aborted', 'task_aborted', 'user_message'], true)) {
+                return false;
+            }
+        }
+        return false;
+    }
+
     public function begin(SubmissionRequest $request, string $literal): ClientTurn
     {
         $this->verify();

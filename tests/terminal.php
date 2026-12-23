@@ -11,9 +11,9 @@ require dirname(__DIR__).'/vendor/autoload.php';
 [, $directory, $target, $name, $binary, $sample] = $argv;
 $client = AgentClient::from($name);
 $pane = TmuxPane::pin($directory.'/socket', $target);
-$editor = $pane->editor($client, $binary);
+$editor = $pane->editor($client, $binary, getenv('SOHUB_CODEX_BASH_CHILD') === '1');
 try {
-    $pane->editor($client, $binary);
+    $pane->editor($client, $binary, getenv('SOHUB_CODEX_BASH_CHILD') === '1');
     throw new LogicException('A second writer claimed the same agent');
 } catch (InvalidArgumentException $expected) {
     if ($expected->getMessage() !== 'Cannot claim the agent process.') {
@@ -69,6 +69,7 @@ while ($line = fgets(STDIN)) {
             }
             $pending = null;
         }) ? 'sent' : 'waiting',
+        'current' => $editor->current() ? 'yes' : 'no',
         'observe' => $session->observe() ? 'active' : 'retired',
         'ready' => $driver->supports($session->contact, $session->instance) ? 'yes' : 'no',
         'command' => $driver->submit($command = $make('/exit'))->value,

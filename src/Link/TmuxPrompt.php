@@ -23,12 +23,12 @@ final class TmuxPrompt implements GuardedPrompt
         }
         $this->log->verify();
         return !$this->turn && !$this->uncertain && $this->session->pane === $this->log->editor->target
-            && $this->session->active() && $this->log->editor->matches();
+            && $this->session->active() && $this->log->idle() && $this->log->editor->matches();
     }
 
     public function submitIfIdle(SubmissionRequest $request): Submission
     {
-        $literal = $this->log->editor->client->literal($request);
+        $literal = $this->log->editor->literal($request);
         if ($literal === null) {
             // Unsupported immutable content stays pending without a dispatch loop.
             if (count($this->unsupported) >= 1024) {
@@ -48,6 +48,8 @@ final class TmuxPrompt implements GuardedPrompt
             return $result;
         }
         if ($result === Submission::Transmitted) {
+            // A busy client can append its receipt after rendering the next frame.
+            // Wait for the same turn only. Never retry a submission on a timeout.
             $limit = hrtime(true) + 3_000_000_000;
             do {
                 $this->log->read($turn);

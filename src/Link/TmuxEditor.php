@@ -6,7 +6,7 @@ namespace Sowapps\SoHub\Link;
 
 use InvalidArgumentException;
 
-// A direct foreground executable with no shell to fall back to on exit.
+// Direct by default. A Codex job under Bash requires an explicit host opt-in.
 final readonly class TmuxEditor
 {
     private string $process;
@@ -19,6 +19,7 @@ final readonly class TmuxEditor
         private string $pane,
         public AgentClient $client,
         string $binary,
+        private bool $bashChild = false,
     ) {
         $this->executable = realpath($binary) ?: '';
         if (!str_starts_with($binary, '/') || !is_executable($this->executable)
@@ -41,15 +42,50 @@ final readonly class TmuxEditor
         if (!ctype_digit($pid)) {
             return null;
         }
-        $stat = @file_get_contents('/proc/'.$pid.'/stat');
-        $fields = $stat ? explode(' ', $stat) : [];
+        $leader = $pid;
+        $fields = $this->stat($leader);
+        if ($this->bashChild) {
+            if ($this->client !== AgentClient::Codex || !$fields || $fields[1] !== '(bash)'
+                || @readlink('/proc/'.$leader.'/exe') !== realpath('/bin/bash')
+                || $fields[4] !== $leader || $fields[5] !== $leader || $fields[7] === $leader
+                || !ctype_digit($fields[7])) {
+                return null;
+            }
+            $pid = $fields[7];
+            $child = $this->stat($pid);
+            if (!$child || $child[3] !== $leader || $child[6] !== $fields[6]) {
+                return null;
+            }
+            $fields = $child;
+        }
         // Linux stat columns 5, 6, 8 and 22 are group, session, foreground group and start time.
-        if (!isset($fields[21]) || $fields[1] !== '('.$this->client->value.')'
-            || $fields[4] !== $pid || $fields[5] !== $pid || $fields[7] !== $pid
+        if (!$fields || $fields[1] !== '('.$this->client->value.')'
+            || $fields[4] !== $pid || $fields[5] !== $leader || $fields[7] !== $pid
             || @readlink('/proc/'.$pid.'/exe') !== $this->executable) {
             return null;
         }
-        return $pid.'/'.$fields[21];
+        return $pid.'/'.$fields[21].'/'.$leader;
+    }
+
+    private function stat(string $pid): ?array
+    {
+        $stat = @file_get_contents('/proc/'.$pid.'/stat');
+        $fields = $stat ? explode(' ', $stat) : [];
+        return isset($fields[21]) && in_array($fields[2], ['S', 'R', 'D'], true) ? $fields : null;
+    }
+
+    public function literal(SubmissionRequest $request): ?string
+    {
+        $literal = $this->client->literal($request);
+        if (!$this->bashChild || $literal === null) {
+            return $literal;
+        }
+        // Even if Bash regains the terminal during a paste, the complete line is
+        // a no-op with a single quoted argument. No user-controlled quote or key.
+        $text = json_encode($request->text, JSON_HEX_APOS | JSON_UNESCAPED_UNICODE
+            | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $line = ": '[SoHub ".$request->message."] ".$text."'";
+        return strlen($line) <= 1024 ? $line : null;
     }
 
     public function current(): bool
@@ -101,8 +137,9 @@ final readonly class TmuxEditor
     // these fixed tmux commands. Never interpolate a prompt or a shell.
     private function write(?string $buffer): bool
     {
-        [$pid] = explode('/', $this->process);
-        $guard = '#{==:#{pane_pid}|#{pane_dead}|#{pane_in_mode}|#{synchronize-panes},'.$pid.'|0|0|0}';
+        [, , $leader] = explode('/', $this->process);
+        $guard = '#{==:#{pane_pid}|#{pane_dead}|#{pane_in_mode}|#{synchronize-panes}|#{pane_current_command},'
+            .$leader.'|0|0|0|'.$this->client->value.'}';
         $command = $buffer === null ? 'send-keys -t '.$this->pane.' Enter'
             : 'paste-buffer -d -p -r -b '.$buffer.' -t '.$this->pane;
         return TmuxCommand::run($this->socket, [
@@ -114,11 +151,11 @@ final readonly class TmuxEditor
     {
         $valid = function () use ($session, $request, $transcript): bool {
             $transcript->verify();
-            return $transcript->editor === $this && $session->active() && $session->pane === $this->target
+            return $transcript->editor === $this && $transcript->idle() && $session->active() && $session->pane === $this->target
                 && $request->contact === $session->contact && $request->instance === $session->instance
                 && time() < $request->deadline;
         };
-        $literal = $this->client->literal($request);
+        $literal = $this->literal($request);
         if ($literal === null || !$valid() || !$this->matches()) {
             return Submission::Deferred;
         }
