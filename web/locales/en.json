@@ -106,7 +106,7 @@
     "pushTitle": "New message",
     "pushEnable": "Enable notifications",
     "pushDisable": "Disable notifications",
-    "pushOff": "Notifications are off. Chat is still available.",
+    "pushOff": "Notifications off. Enable them here, including after signing in again.",
     "pushOn": "On. Only a generic alert appears on the lock screen.",
     "pushUnavailable": "Notifications unavailable. You can still chat.",
     "accountTitle": "Account",
@@ -266,5 +266,13 @@
     "activityUnknown": "Status unknown",
     "activityOffline": "Session ended",
     "activityTime": "Last observation",
-    "activityHelp": "This estimate does not guarantee delivery. Check permission requests in the terminal."
+    "activityHelp": "This estimate does not guarantee delivery. Check permission requests in the terminal.",
+    "linkSeen": "Link active · Recent observation",
+    "linkMissing": "Link unconfirmed · No recent evidence",
+    "linkClosed": "Link closed",
+    "inputRecheck": "Input checked again on delivery",
+    "inputWait": "Messages wait for an available editor",
+    "inputGuide": "Messages wait · Guidance available",
+    "inputUnknown": "Delivery unconfirmed",
+    "queuedWait": "Queued · Awaiting an available editor"
 }

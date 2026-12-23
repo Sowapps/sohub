@@ -8,7 +8,8 @@ function locationLabel(activity) {
 function updateLabel(node, point) {
     const data = point.activity;
     const age = Date.now() - Date.parse(data.observed_at);
-    const state = point.archived_at ? 'offline' : navigator.onLine && age >= -2000 && age < 15000
+    const closed = point.archived_at || Date.parse(point.session_until) <= Date.now();
+    const state = closed ? 'offline' : navigator.onLine && age >= -2000 && age < 15000
         ? data.state : 'unknown';
     const key = 'activity' + state.charAt(0).toUpperCase() + state.slice(1);
     const text = t[key] || t.activityUnknown;
@@ -24,13 +25,22 @@ function showActivity() {
     heading.hidden = note.hidden = !data;
     if (!data) return;
     updateLabel(heading, active.point);
-    const detail = [locationLabel(data), heading.textContent,
+    const state = heading.dataset.state;
+    const link = state === 'offline' ? t.linkClosed : state === 'unknown' ? t.linkMissing : t.linkSeen;
+    const guiding = ['working','thinking'].includes(state) && active.point.capabilities.includes('turn.steer.v1');
+    const readiness = state === 'idle' ? t.inputRecheck : guiding ? t.inputGuide
+        : ['unknown','offline'].includes(state) ? t.inputUnknown : t.inputWait;
+    for (const receipt of document.querySelectorAll('#history [data-queued]')) {
+        const label = ['draft','permission','paused','question'].includes(state) ? t.queuedWait : t.recorded;
+        if (receipt.textContent !== label) receipt.textContent = label;
+    }
+    const detail = [locationLabel(data), heading.textContent, link, readiness,
         t.activityTime + ' · ' + new Date(data.observed_at).toLocaleString(document.documentElement.lang),
         t.activityHelp].join('\n');
     if (note.textContent !== detail) note.textContent = detail;
 }
 
-(() => {
+document.addEventListener('DOMContentLoaded', () => {
     let current, retry, pending;
     const visible = () => !blocked && !document.hidden && navigator.onLine;
     function age() {
@@ -46,7 +56,11 @@ function showActivity() {
     }
     function invalidate() {
         clearTimeout(pending);
-        pending = setTimeout(refreshVisible, 150);
+        pending = setTimeout(() => {
+            if (!visible()) return;
+            document.dispatchEvent(new Event('sohub-change'));
+            refreshVisible();
+        }, 150);
     }
     async function subscribe() {
         if (!visible() || current || !rights.includes('messages.inbox')) return;
@@ -110,4 +124,4 @@ function showActivity() {
     });
     document.addEventListener('sohub-ended', stop);
     resume();
-})();
+});

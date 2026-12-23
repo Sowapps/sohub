@@ -7,8 +7,9 @@ namespace Sowapps\SoHub\Link;
 // UI hints only. This classifier has no authority to inject input into a pane.
 final class Activity
 {
-    public static function sample(NativeTranscript $log): string
+    public static function sample(NativeTranscript $log, ?string &$dialog = null): string
     {
+        $dialog = null;
         $log->verify();
         $editor = $log->editor;
         if (!$editor->current()) return 'paused';
@@ -18,7 +19,15 @@ final class Activity
         $running = $editor->client === AgentClient::Codex && $log->running(time()+1) !== null;
         $status = self::classify($editor->client,$frame,$x,$y,$running,$log->idle());
         $log->verify();
-        return $editor->current() ? $status : 'unknown';
+        if (!$editor->current()) return 'unknown';
+        if ($status === 'permission') {
+            // Distinguish adjacent dialogs locally without exporting text or a digest.
+            $plain = preg_replace('/\x1b\[[0-9;:]*m/', '', $frame);
+            $header = $editor->client === AgentClient::Codex ? 'Would you like to run' : 'Do you want to';
+            $body = substr($plain, (int)strrpos($plain,$header));
+            $dialog = hash('sha256', explode('1. Yes',$body,2)[0]);
+        }
+        return $status;
     }
 
     public static function classify(AgentClient $client,string $frame,int $x,int $y,bool $running,bool $idle): string
@@ -48,10 +57,14 @@ final class Activity
             return preg_match('/(?:^|\n).{0,6}Thinking(?:…|\s*\()/iu',$above) ? 'thinking' : 'working';
         }
         if ($running) return 'working';
-        if ($idle && !$busy && preg_match('/^─{20,}$/uD',$plain[$y+1]??'')
-            && preg_match('/^─{20,}$/uD',$plain[$y-1]??'')
-            && preg_match('/^(?:› |❯\x{00a0})\S/u',$cursor)
-            && !str_contains($cursor,'Ask Codex')) return 'draft';
+        if ($idle && !$busy && preg_match('/^(?:› |❯\x{00a0})\S/u',$cursor)) {
+            // The cursor may be anywhere inside a draft, including at the first character.
+            $ruled = preg_match('/^─{20,}$/uD',$plain[$y+1]??'') && preg_match('/^─{20,}$/uD',$plain[$y-1]??'');
+            $band = $client === AgentClient::Codex && ($plain[$y+1]??null)==='' && ($plain[$y-1]??null)===''
+                && preg_match('/\x1b\[48;2;\d{1,3};\d{1,3};\d{1,3}m/', $rows[$y-1], $paint)
+                && str_contains($rows[$y],$paint[0]) && str_contains($rows[$y+2]??'',"\033[49m");
+            if (($ruled || $band) && !str_contains($rows[$y],"\033[2mAsk Codex")) return 'draft';
+        }
         return 'unknown';
     }
 }

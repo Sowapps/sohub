@@ -104,6 +104,8 @@ def load(name, expiry=True):
     label_of(cfg['label'], 90)
     label_of(cfg['server'], 64)
     label_of(cfg['project'], 64)
+    if any('/' in cfg[k] or chr(92) in cfg[k] for k in ('server','project')):
+        raise ValueError('Use server and project labels only')
     now = time.time()
     if expiry and not now + 60 < cfg['until'] <= now + 86400:
         raise ValueError('Invalid or expired link')
@@ -216,6 +218,8 @@ def serve(name):
     pinned = identity(cfg)
     directory = profile_dir(name)
     ledger = directory / 'ledger'
+    if len(str(ledger).encode()) + 42 >= 108:
+        raise ValueError('Profile path too long for publishing')
     ledger.mkdir(mode=0o700, exist_ok=True)
     owned(ledger, stat.S_ISDIR)
     compose, env, deadline = runtime(cfg['until'])

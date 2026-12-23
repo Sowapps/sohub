@@ -24,7 +24,7 @@ Hub settings (tested image `docker.io/dunglas/mercure@sha256:57e2b79ae7fab2b19c6
 
 - `MERCURE_TRUSTED_ISSUERS` = the issuer above.
 - `MERCURE_EXTRA_DIRECTIVES` sets the resource identifier to the canonical public URL, so it matches the token audience.
-- The hub stays private; only the gateway reaches it.
+- The hub stays private. The gateway subscribes and the relay publishes.
 
 Keys come only from the environment; nothing is stored in the repository.
 

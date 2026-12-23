@@ -61,5 +61,6 @@ if (!document.querySelector('#access') && ['messages.inbox', 'messages.receive',
     document.addEventListener('visibilitychange', receive);
     window.addEventListener('online', receive);
     document.addEventListener('sohub-contact', receive);
+    document.addEventListener('sohub-change', receive);
     window.setInterval(receive, 2000);
 }

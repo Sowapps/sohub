@@ -312,7 +312,11 @@ const questionBoard = (() => {
         const code = error?.message;
         if (blocked || code === 'denied') return;
         let reread = false;
-        if (code === 'offline') state.notice = copy('offlineMessage');
+        if (code === 'already_answered') {
+            state.intent = null;
+            state.answeredId = true;
+            reread = true;
+        } else if (code === 'offline') state.notice = copy('offlineMessage');
         else if (code === 'rate_limited') state.notice = copy('throttled');
         else if (code === 'invalid_input') { state.notice = copy('invalid'); reread = true; }
         else if (['not_found', 'unsupported_capability'].includes(code)) { state.notice = copy('missing'); reread = true; }

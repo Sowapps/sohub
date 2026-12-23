@@ -6,8 +6,10 @@ module.exports = async function messages(context, base) {
     const page = await context.newPage();
     page.setDefaultTimeout(4000);
     const errors = [];
-    page.on('pageerror', e => errors.push(e.message));
+    page.on('pageerror', e => {errors.push(e.message); console.error(e.message)});
     const point = {name:'Studio',id:crypto.randomUUID(),capabilities:['text.receive.v1','sync.session.v1']};
+    point.activity = {client:'Codex',project:'Journal',server:'Orion',state:'permission',observed_at:new Date().toISOString()};
+    point.session_until = new Date(Date.now()+3600000).toISOString();
     const link='https://example.org/studio/composer.html';
     const markdown = ['## Plan', '', '| Lot | Durée |', '| --- | --- |', '| **Chat** | 10 min |',
         '', '1. Lire', '2. Tester', '', link, 'Voir aussi [le site](https://example.org/a).',
@@ -36,16 +38,40 @@ module.exports = async function messages(context, base) {
             missed.content = {text:envelope.text};
             missed.deliveries[0].state = 'received';
         }
-        return r.fulfill({json:{request_id:r.request().postDataJSON()?.request_id, result:{items:url.includes('contacts.list') ? [point]
+        return r.fulfill({json:{request_id:r.request().postDataJSON()?.request_id, result:{activity:point.activity,session_until:point.session_until,items:url.includes('contacts.list') ? [point]
             :url.includes('messages.list') ? [missed,...items]
             :url.includes('messages.inbox') && unlocked && !missed.content ? [envelope] : []}}});
     });
     await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{
         writeText:async text=>{window.copied=text}
     }}));
+    await page.addInitScript(() => {
+        const original = window.fetch.bind(window);
+        window.fetch = async (input, config) => {
+            if (input === '/app/live' && config.headers['X-SoHub-View']) return Response.json({
+                url:location.origin+'/.well-known/mercure', topic:'urn:test', token:'test-only', expires:Date.now()/1000+60
+            });
+            if (String(input).includes('/.well-known/mercure')) {
+                if (config.headers.Authorization !== 'Bearer test-only' || String(input).includes('test-only')) throw Error('Incorrect subscription');
+                return new Response(new ReadableStream({start(controller) {
+                    window.signalChange = () => {
+                        for (const part of ['data: {"chan','ged":true}\r\n\r\n']) controller.enqueue(new TextEncoder().encode(part));
+                    };
+                    window.dropStream = () => controller.error(new Error('Offline'));
+                }}), {headers:{'Content-Type':'text/event-stream'}});
+            }
+            return original(input,config);
+        };
+        // Isolate live refresh from polling, then exercise the real polling callback after a disconnect.
+        const interval = window.setInterval.bind(window);
+        window.setInterval = (fn,ms,...rest) => {
+            if (ms === 5000 && fn.name === 'refreshVisible') { window.poll = fn; return 0; }
+            return interval(fn,ms,...rest);
+        };
+    });
     try {
         await page.goto(base+'/app/');
-        await page.locator('#rows button').first().click();
+        await page.locator('#rows button').first().click({timeout:5000});
         const plan=page.locator('article').first();
         const content=plan.locator('.messageBody');
         await plan.locator('table strong').waitFor();
@@ -131,6 +157,52 @@ module.exports = async function messages(context, base) {
         await page.locator('article.outgoing .bubbleOptions').tap();
         assert.equal(await button('Répondre').count(),0);
         await page.locator('#messageOptions button').first().tap();
+        await page.waitForFunction(()=>window.signalChange && window.poll);
+        await page.locator('#draft').fill('Still here');
+        await page.locator('#attach').tap();
+        const file = page.waitForEvent('filechooser');
+        await page.getByRole('button',{name:'Choisir dans la galerie'}).tap();
+        await (await file).setFiles(__dirname+'/../../web/icon-192.png');
+        await page.locator('#imageRail img').waitFor();
+        const form = [{id:'name',label:'Name',kind:'text',required:true},
+            {id:'size',label:'Size',kind:'single',required:true,options:['S','M']},
+            {id:'tags',label:'Tags',kind:'multiple',required:false,options:['x','y']}];
+        const question = {id:crypto.randomUUID(),contact_point_id:point.id,direction:'incoming',
+            deliveries:[{state:'received'}],content:{text:'Test form',form},question_until:new Date(Date.now()+60000).toISOString()};
+        items.unshift(question);
+        point.activity.observed_at = new Date().toISOString();
+        await page.evaluate(()=>window.signalChange());
+        const card=page.locator('.questionCard');
+        await card.waitFor();
+        assert.equal(await page.locator('#activity').textContent(),'Autorisation locale requise');
+        await page.setViewportSize({width:320,height:550});
+        await card.locator('.questionSend').click();
+        assert(await card.locator('[aria-invalid=true]').count() > 0);
+        await card.locator('select').selectOption({label:'M'});
+        await card.locator('[type=checkbox]').last().check();
+        const field=card.locator('[type=text]');
+        await field.fill('Alex');
+        items.unshift({...question, id:crypto.randomUUID(),content:{text:'Live update'}});
+        point.activity.observed_at = new Date(Date.now()-20000).toISOString();
+        await page.evaluate(()=>window.signalChange());
+        await page.getByText('Live update',{exact:true}).waitFor();
+        assert.equal(await field.inputValue(),'Alex');
+        assert.equal(await page.locator('#activity').textContent(),'État inconnu');
+        assert(await field.evaluate(node=>document.activeElement===node));
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
+        await page.setViewportSize({width:1024,height:740});
+        await card.locator('.questionSend').click();
+        await page.locator('.questionCard[data-state=answered]').waitFor();
+        assert.equal(sent.in_reply_to,question.id);
+        assert.equal(sent.content.text,'Name: "Alex"\nSize: "M"\nTags: "y"');
+        assert.equal(await page.locator('#draft').inputValue(),'Still here');
+        assert.equal(await page.locator('#imageRail img').count(),1);
+        await page.evaluate(()=>window.dropStream());
+        items.unshift({...question,id:crypto.randomUUID(),question_until:new Date(Date.now()-3000).toISOString()});
+        await page.evaluate(()=>window.poll());
+        await page.locator('.questionCard[data-state=expired]').waitFor();
+        assert.equal(await page.locator('.questionSend:visible').count(),0);
+        console.log('Private wake, stale state, poll fallback, form controls, draft, attachments and expiry passed.');
         assert.deepEqual(errors,[]);
         console.log('Touch and keyboard menus, exact source, safe links and formatted copy passed.');
     } finally { await page.close(); }

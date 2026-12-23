@@ -106,7 +106,7 @@
     "pushTitle": "Nouveau message",
     "pushEnable": "Activer les notifications",
     "pushDisable": "Désactiver les notifications",
-    "pushOff": "Notifications désactivées. La discussion reste disponible.",
+    "pushOff": "Notifications désactivées. Active-les ici, y compris après une nouvelle connexion.",
     "pushOn": "Activées. Seule une alerte générique apparaît sur l’écran verrouillé.",
     "pushUnavailable": "Notifications indisponibles. Tu peux toujours discuter.",
     "accountTitle": "Compte",
@@ -266,5 +266,13 @@
     "activityUnknown": "État inconnu",
     "activityOffline": "Session terminée",
     "activityTime": "Dernière observation",
-    "activityHelp": "Cet état estimé ne garantit pas la remise. Vérifie les demandes d’autorisation dans le terminal."
+    "activityHelp": "Cet état estimé ne garantit pas la remise. Vérifie les demandes d’autorisation dans le terminal.",
+    "linkSeen": "Liaison active · Observation récente",
+    "linkMissing": "Liaison incertaine · Aucune observation récente",
+    "linkClosed": "Liaison fermée",
+    "inputRecheck": "Saisie revérifiée à la remise",
+    "inputWait": "Messages en attente de disponibilité",
+    "inputGuide": "Messages en attente · Guidage possible",
+    "inputUnknown": "Remise non confirmée",
+    "queuedWait": "En attente · Saisie indisponible"
 }

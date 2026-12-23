@@ -40,13 +40,13 @@ $connection = static function () use ($offer, $escape, $label) {
     <link rel="stylesheet" href="/app/manage.css">
     <?php endif ?>
     <?php if (!$managing): ?><script defer src="/app/messages.js"></script>
+    <script defer src="/app/live.js"></script>
     <script defer src="/app/questions.js"></script>
     <script defer src="/app/attachments.js"></script><?php endif ?>
     <script defer src="/app/<?= $managing ? 'manage' : 'app' ?>.js"></script>
     <?php if (!$managing): ?>
     <link rel="stylesheet" href="/app/conversation.css">
     <link rel="stylesheet" href="/app/questions.css">
-    <script defer src="/app/live.js"></script>
     <script defer src="/app/conversation.js"></script>
     <?php endif ?>
     <link rel="stylesheet" href="/app/layout.css">

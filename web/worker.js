@@ -9,9 +9,10 @@ self.addEventListener('push', event => event.waitUntil((async () => {
         cache: 'no-store', redirect: 'error', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({action: 'wake', endpoint: sub.endpoint})});
     if (response.status !== 200) return;
-    const {view, contact, title} = await response.json();
+    const {view, contact, title, intervention} = await response.json();
     if (view && contact) await self.registration.showNotification('SoHub',
-        {body: title, icon: '/app/icon-192.png', tag: contact, data: {view, contact}});
+        {body: title, icon: '/app/icon-192.png', tag: intervention ? contact + ':permission' : contact,
+            renotify: Boolean(intervention), data: {view, contact}});
 })()));
 
 self.addEventListener('notificationclick', event => {

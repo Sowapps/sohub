@@ -33,6 +33,9 @@ $f->check($old && $incident()===$old,'One continuing alert');
 $report('idle',7,409);
 $report('idle',0,400,['project'=>'/home/private']);
 $report('unknown',0,400,['draft'=>'secret']);
+$report('permission',3,200,['incident'=>$f->id('another-dialog')]);
+$f->check($incident()===$f->id('another-dialog'),'Adjacent distinct dialog gets its own alert');
+$report('working',2,400,['incident'=>$old]);
 $report('working',2);
 $f->check(!$incident() && $see()['state']==='working','Clear approval');
 $items=$call(Operation::Contacts, $keep+['query'=>'Atlas'])['items'];
@@ -40,3 +43,28 @@ $f->check(count($items)===1 && $items[0]['activity']['project']==='Sample','Fold
 $f->check(!isset($call(Operation::History,$filter)['activity']),'No unrequested details');
 $f->sql("UPDATE session_activity SET observed_at=now()-interval '16 seconds'");
 $f->check($see()['state']==='unknown','Stale observation');
+
+$otherSession = $call(Operation::Register, ['instance'=>$f->id('another.run')]+$registration,bearer:$otherHost['credential']);
+$otherContact = $otherSession['contact_point_id'];
+$report('idle',1,200,['contact_point_id'=>$otherContact,'instance'=>$f->id('another.run'),
+    'client'=>'Claude','project'=>'Journal','server'=>'Orion'],$otherHost['credential']);
+$found = $call(Operation::Contacts, $keep+['query'=>'journal'])['items'];
+$f->check(count($found)===1 && $found[0]['id']===$otherContact,'Two same-name sessions have separate metadata');
+$deliver = fn ($id,$body) => $call(Operation::Send, ['target'=>['kind'=>'contact_point','id'=>$id],
+    'content'=>$text($body)],202);
+$left = $deliver($contact,'Left desk');
+$right = $deliver($otherContact,'Right desk');
+foreach ([[$key,$left,$right],[$otherHost['credential'],$right,$left]] as [$token,$own,$otherMessage]) {
+    $inbox = json_encode($call(Operation::Poll, [], bearer:$token)['items']);
+    $f->check(str_contains($inbox,$own['deliveries'][0]['id']) && !str_contains($inbox,$otherMessage['deliveries'][0]['id']),
+        'Concurrent recipients may only poll their own delivery');
+}
+$headers = ['HTTP_AUTHORIZATION'=>'Bearer test-web-phone','HTTP_X_SOHUB_VIEW'=>$ctx];
+$live = fn ($h) => $web->handle(Symfony\Component\HttpFoundation\Request::create($origin.'/app/live','GET',server:$h));
+$f->check($live($headers)->getStatusCode()===204,'Polling when no hub is configured');
+putenv('SOHUB_MERCURE_PUBLIC_URL=https://example.test/.well-known/mercure');
+putenv('MERCURE_SUBSCRIBER_JWT_KEY='.bin2hex(random_bytes(32)));
+$f->check($live(['HTTP_X_SOHUB_VIEW'=>$f->id('other')]+$headers)->getStatusCode()===403,'Other view rejected');
+$grant = json_decode($live($headers)->getContent(),true);
+$f->check(isset($grant['token']) && $grant['expires']<=time()+60 &&
+    str_ends_with($grant['topic'],':'.$f->id('phone.point')),'Private browser grant with a short deadline');

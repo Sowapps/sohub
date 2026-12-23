@@ -16,6 +16,7 @@ final class SessionActivity
     public static function record(Database $db, Context $host, stdClass $write): Outcome
     {
         $data = $write->input;
+        if (isset($data->incident) && $data->state !== 'permission') throw Fault::invalid();
         $stamp = strtotime($data->observed_at);
         if ($stamp > time()+2 || $stamp < time()-14 || strtotime($write->expires_at) > $stamp+15) {
             throw Fault::invalid();
@@ -41,20 +42,22 @@ final class SessionActivity
             ON CONFLICT (contact_id) DO UPDATE SET
                 state=excluded.state, request_id=excluded.request_id, observed_at=excluded.observed_at,
                 client=excluded.client, server_name=excluded.server_name, project=excluded.project,
-                intervention=CASE WHEN a.state='permission' AND excluded.state='permission'
+                intervention=CASE WHEN ?::uuid IS NOT NULL THEN excluded.intervention
+                    WHEN a.state='permission' AND excluded.state='permission'
                     AND a.observed_at >= excluded.observed_at - interval '15 seconds'
                     THEN a.intervention ELSE excluded.intervention END
             WHERE a.instance_id=excluded.instance_id AND a.observed_at < excluded.observed_at
                 AND a.request_id<>excluded.request_id
             RETURNING contact_id
             SQL, [$id,$data->instance,$write->request_id,$data->state,$data->client,$data->server??null,
-                $data->project??null,$data->observed_at,$data->state==='permission'?(string)Uuid::v7():null])->fetchColumn();
+                $data->project??null,$data->observed_at,$data->state==='permission'?($data->incident??(string)Uuid::v7()):null,
+                $data->incident??null])->fetchColumn();
         if (!$row && !$db->run(<<<'SQL'
             SELECT 1 FROM session_activity WHERE contact_id=? AND instance_id=? AND request_id=? AND state=?
                 AND observed_at=?::timestamptz AND client=? AND server_name IS NOT DISTINCT FROM ?
-                AND project IS NOT DISTINCT FROM ?
+                AND project IS NOT DISTINCT FROM ? AND (?::uuid IS NULL OR intervention=?::uuid)
             SQL, [$id,$data->instance,$write->request_id,$data->state,$data->observed_at,$data->client,
-                $data->server??null,$data->project??null])->fetchColumn()) {
+                $data->server??null,$data->project??null,$data->incident??null,$data->incident??null])->fetchColumn()) {
             throw new Fault('stale_revision',409,'A newer observation is available.');
         }
         return new Outcome(['id'=>$id],$write->request_id);

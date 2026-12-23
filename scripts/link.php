@@ -83,23 +83,28 @@ try {
         return true;
     };
     $activity = getenv('SOHUB_SESSION_ACTIVITY') === '1';
-    $previous = null;
+    $previous = $lastDialog = $incident = $sentIncident = null;
     $again = 0;
     $cursor = null;
     echo "Session registered.\n";
     while (!$stop && $session->observe()) {
         $log->verify();
         if ($activity) {
-            $state = \Sowapps\SoHub\Link\Activity::sample($log);
-            if ($state !== $previous || time() >= $again) {
+            $state = \Sowapps\SoHub\Link\Activity::sample($log,$dialog);
+            if ($dialog !== $lastDialog) {
+                $incident = $dialog ? (string)\Symfony\Component\Uid\Uuid::v7() : null;
+                $lastDialog = $dialog;
+            }
+            if ($state !== $previous || $incident !== $sentIncident || time() >= $again) {
                 try {
-                    $session->report($client,$state,getenv('SOHUB_SESSION_SERVER') ?: null,getenv('SOHUB_SESSION_PROJECT') ?: null);
+                    $session->report($client,$state,getenv('SOHUB_SESSION_SERVER') ?: null,getenv('SOHUB_SESSION_PROJECT') ?: null,$incident);
+                    $previous = $state;
+                    $sentIncident = $incident;
+                    $again = time()+5;
                 } catch (Throwable) {
                     // A missed sample expires independently of the delivery channel.
                     if ($previous === null) fwrite(STDERR,"Activity reporting unavailable.\n");
                 }
-                $previous = $state;
-                $again = time()+5;
             }
         }
         $publisher?->tick();

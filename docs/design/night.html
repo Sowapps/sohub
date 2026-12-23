@@ -20,18 +20,21 @@ form button{background:#c2410c;color:white;border-radius:10px;width:100%}dialog{
 <button class="row">Codex<small>Orion · Journal</small><small class="blue">Working</small></button>
 <button class="row">Claude<small>Orion · Studio</small><small>Status unknown</small></button></section>
 <section id="chat" hidden><header><button id="back" aria-label="Messages">←</button><button id="detail"></button></header>
-<dialog><b></b><p>Last check a moment ago</p><p>Inspect local permissions at the terminal.</p><button>Close</button></dialog>
+<dialog><b></b><p>Last check a moment ago</p><p id="reliability"></p><p id="readiness"></p><button>Close</button></dialog>
 <form><b>What should the review cover?</b>
 <label>Priority *<select required><option value="">Choose</option><option>Normal</option><option>High</option></select></label>
 <fieldset><legend>Screens</legend><label><input type="checkbox"> Messages</label><label><input type="checkbox"> Devices</label></fieldset>
 <label>Notes<input></label><button>Send answer</button><small role="status"></small></form>
-<input aria-label="Message" placeholder="Message"></section>
+<small>Queued · Awaiting an available editor</small><input aria-label="Message" placeholder="Message"></section>
 <footer><small>Interactive preview · No changes are sent</small></footer></main>
 <script>
 const $=s=>document.querySelector(s);
 const rows=[...document.querySelectorAll('.row')];
 $('input').oninput=e=>rows.forEach(row=>row.hidden=!row.textContent.toLowerCase().includes(e.target.value.toLowerCase()));
-rows.forEach(row=>row.onclick=()=>{$('#directory').hidden=true;$('#chat').hidden=false;$('#detail').replaceChildren(row.firstChild.cloneNode(),row.lastChild.cloneNode(true));$('dialog b').textContent=row.children[0].textContent});
+rows.forEach((row,i)=>row.onclick=()=>{
+$('#reliability').textContent=i===3?'Link unconfirmed · No recent evidence':'Link active · Recent observation';
+$('#readiness').textContent=['Messages wait · Inspect local permissions at the terminal.','Input checked again on delivery','Messages wait · Guidance available','Delivery unconfirmed'][i];
+$('#directory').hidden=true;$('#chat').hidden=false;$('#detail').replaceChildren(row.firstChild.cloneNode(),row.lastChild.cloneNode(true));$('dialog b').textContent=row.children[0].textContent});
 $('#back').onclick=()=>{$('#directory').hidden=false;$('#chat').hidden=true};
 $('#detail').onclick=()=>$('dialog').showModal();$('dialog button').onclick=()=>$('dialog').close();
 $('form').onsubmit=e=>{e.preventDefault();$('form button').hidden=true;$('form small').textContent='Answer sent';document.querySelectorAll('form input,select').forEach(el=>el.disabled=true)};

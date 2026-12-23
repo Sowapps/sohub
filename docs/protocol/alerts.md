@@ -23,7 +23,7 @@ expires or loses any condition, there is no alert.
 ## Delivery
 
 - `web_push.last_intervention` holds the last incident announced to a
-  subscription. A new `intervention` value sends one push; the same value never
+  subscription. The announced array retains concurrent active incidents. A new `intervention` value sends one push; the same value never
   sends another, whatever the observation time. Re-enabling the same
   subscription in the same view keeps it.
 - A new incident is sent before regular messages for that subscription; messages
@@ -32,5 +32,4 @@ expires or loses any condition, there is no alert.
 - A failed send restores the previous value and retries after a minute while
   the incident is still eligible. 404 and 410 remove the subscription.
 - `wake` returns `{view, contact, intervention: true}` only while the incident
-  announced to this subscription is still eligible. Otherwise it falls back to
-  regular message behavior. The browser chooses the copy.
+  announced to this subscription is still eligible. A regular message wake is separate. A cleared intervention cannot reopen another alert. The browser uses distinct notification tags for ordinary messages and interventions. After signing in again check notification consent on this device.

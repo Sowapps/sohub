@@ -128,5 +128,6 @@
 #activity { white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
 #activity[data-state=idle], .sessionState[data-state=idle] { color:#17654d }
 #activity[data-state=permission], .sessionState[data-state=permission] { color:var(--accent); font-weight:700 }
-#activity:is([data-state=working],[data-state=thinking]), .sessionState:is([data-state=working],[data-state=thinking]) { color:#24599b }
+#activity:is([data-state=working],[data-state=thinking]), .sessionState:is([data-state=working],[data-state=thinking]) { color:#215692 }
+#activity[data-state=error], .sessionState[data-state=error] { color:#a51b15 }
 #observation { white-space:pre-line; line-height:1.5; overflow-wrap:anywhere }

@@ -182,9 +182,21 @@ function renderChat() {
     showActivity();
     $('#binding').replaceChildren(displayId(active.point.id));
     if ($('#draft') && $('#draft').value !== active.text) $('#draft').value = active.text;
-    $('#history').replaceChildren();
+    const history = $('#history');
     const visible = new Map(active.history.map(item => [item.id, item]));
+    // Removing a focused field dismisses the mobile keyboard even if focus is restored.
+    const focused = document.activeElement?.closest('.questionCard')?.closest('article');
+    let anchor = focused && focused.parentNode === history && focused.questionChat === active
+        && JSON.stringify(visible.get(focused.questionId)) === focused.questionSnapshot ? focused : null;
+    if (anchor) {
+        for (const node of [...history.children]) if (node !== anchor) node.remove();
+    } else history.replaceChildren();
     for (const item of active.history) {
+        if (anchor && anchor.questionId === item.id) {
+            questionRefresh(active);
+            anchor = null;
+            continue;
+        }
         const bubble = element('article', '', item.direction || 'outgoing');
         bubble.setAttribute('aria-label', t[item.direction || 'outgoing']);
         if (item.replyTo) {
@@ -208,12 +220,21 @@ function renderChat() {
             bubble.querySelector(':scope > p').textContent = status;
             bubble.querySelector('small').hidden = true;
         }
+        if (item.state === 'recorded' && item.direction !== 'incoming' && !item.observed && !item.timing) {
+            bubble.querySelector('small').dataset.queued = 'true';
+        }
         messageView(bubble, item, active);
         attachments.show(bubble, item, active);
         const question = questionCard(active, item);
-        if (question) bubble.append(question);
-        $('#history').append(bubble);
+        if (question) {
+            bubble.questionChat = active;
+            bubble.questionId = item.id;
+            bubble.questionSnapshot = JSON.stringify(item);
+            bubble.append(question);
+        }
+        history.insertBefore(bubble, anchor);
     }
+    showActivity();
     controls();
 }
 

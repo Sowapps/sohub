@@ -25,6 +25,11 @@ function fire(name, notification) {
     await fire('push');
     assert.equal(alerts.length, 1);
     assert(!JSON.stringify(alerts).includes('private'));
+    result = {...result, intervention:true, title:'Local approval needed'};
+    await fire('push');
+    assert.equal(alerts.length,2);
+    assert.notEqual(alerts[0].tag,alerts[1].tag);
+    assert.equal(alerts[1].renotify,true);
     await fire('notificationclick', {...alerts[0], close() {}});
     assert.deepEqual(opened, ['/app/#view=viewer&contact=peer']);
     console.log('Notification wake and click checks passed');

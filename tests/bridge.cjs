@@ -432,6 +432,27 @@ async function exchange(phone, token, renewed=false) {
             await phone.getByText('Renewal confirmed',{exact:true}).waitFor();
             assert.equal((await lines.next()).value,'Reply confirmed.');
             assert.equal(await phone.locator('#history article').count(),2);
+            if (e.SOHUB_SESSION_SHARING) {
+                await phone.locator('#activity[data-state=idle]').waitFor();
+                await phone.locator('#details').click();
+                assert.match(await phone.locator('#observation').textContent(),/Orion · Journal/);
+                await phone.locator('#sessionDetails').evaluate(node => node.close());
+                const target = await phone.locator('#binding .identifier').getAttribute('title');
+                const publish = ['scripts/publish.php',e.TEST_LEDGER,target,require('node:crypto').randomUUID(),
+                    new Date(Date.now()+120000).toISOString().slice(0,19)+'Z','--question'];
+                const input = JSON.stringify({text:'Pick a priority',form:[
+                    {id:'priority',kind:'single',label:'Priority',required:true,options:['Low','High']}]});
+                execFileSync('php',publish,{input,encoding:'utf8',timeout:15000});
+                const card = phone.locator('.questionCard');
+                await card.locator('select').selectOption({label:'High'});
+                await phone.locator('#draft').fill('Unrelated draft');
+                await card.locator('.questionSend').click();
+                await phone.getByText('Priority confirmed',{exact:true}).waitFor();
+                assert.equal((await lines.next()).value,'Reply confirmed.');
+                assert.equal(await phone.locator('#draft').inputValue(),'Unrelated draft');
+                assert.equal(await card.getAttribute('data-state'),'answered');
+                console.log(e.TEST_NAME,'activity, structured question, terminal answer, reply and draft passed');
+            }
             return phone;
         }
         if (e.SOHUB_SESSION_SHARING) return await sharing(phone, lines);

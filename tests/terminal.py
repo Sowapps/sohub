@@ -28,7 +28,7 @@ class Handler(BaseHTTPRequestHandler):
             raw = item.get('text','')
             if raw == 'Active local task' and os.getenv('SOHUB_SESSION_STEERING'):
                 self.server.guided.wait(9)
-            quoted_reply = re.search(r' \[Reply to [a-f0-9-]{36} · quoted text "Fixture metadata"\](\x27?)$', raw)
+            quoted_reply = re.search(r' \[Reply to [a-f0-9-]{36} · quoted text "(?:Fixture metadata|Pick a priority)"\](\x27?)$', raw)
             if quoted_reply:
                 raw = raw[:quoted_reply.start()]+quoted_reply[1]
             match = re.fullmatch(r'\[SoHub ([a-f0-9-]{36})\] (.*)', raw)
@@ -37,6 +37,11 @@ class Handler(BaseHTTPRequestHandler):
                 body = json.loads(quoted[2])
                 match = (raw, quoted[1], ENCODED if body == LONG else body)
             if match and os.getenv('TEST_RENEWAL') and match[2] == 'After renewal':
+                matched = match[2]
+                self.server.references.append(match[1])
+                break
+            if match and match[2] == 'Priority: "High"':
+                assert quoted_reply, 'Question reference missing'
                 matched = match[2]
                 self.server.references.append(match[1])
                 break
@@ -63,7 +68,7 @@ class Handler(BaseHTTPRequestHandler):
             self.server.accepted.set()
             if matched != 'Please review':
                 self.server.release.wait(10)
-        text={SAMPLE:REPLY, ENCODED:SECOND, 'Please review':'Guided result', 'After renewal':'Renewal confirmed'}.get(matched, 'Fixture metadata')
+        text={SAMPLE:REPLY, ENCODED:SECOND, 'Please review':'Guided result', 'After renewal':'Renewal confirmed', 'Priority: "High"':'Priority confirmed'}.get(matched, 'Fixture metadata')
         if self.path.startswith('/v1/responses'):
             msg=dict(id='msg_1',type='message',role='assistant',status='completed',content=[dict(type='output_text',text=text,annotations=[])])
             if self.server.approval:
@@ -249,6 +254,8 @@ trust_level = "trusted"
                     print(client, 'matched image bytes and private local copy removed')
                 if settings.get('TEST_RENEWAL'):
                     expected.append('After renewal')
+                    if settings.get('SOHUB_SESSION_SHARING'):
+                        expected.append('Priority: "High"')
                 assert server.receipts == expected
                 assert len(set(server.references)) == len(expected)
                 assert not mux('capture-pane','-p','-t',other)
