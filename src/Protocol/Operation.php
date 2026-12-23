@@ -124,6 +124,19 @@ enum Operation: string
                         'version' => ['const' => 1],
                         'timing' => ['const' => 'steer'],
                         'images' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 4, 'items' => $uuid],
+                        'form' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 8, 'items' => self::object([
+                            'id' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 32],
+                            'label' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 200],
+                            'kind' => ['enum' => ['text', 'single', 'multiple']],
+                            'required' => ['type' => 'boolean'],
+                            'options' => ['type' => 'array', 'minItems' => 2, 'maxItems' => 20,
+                                'items' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 100]],
+                        ], ['id', 'label', 'kind', 'required'])],
+                        'answers' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 8, 'items' => self::object([
+                            'id' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 32],
+                            'values' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 20,
+                                'items' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 1000]],
+                        ], ['id', 'values'])],
                         'text' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 16384,
                             'description' => 'Nonblank plain text, at most 16384 UTF-8 bytes.'],
                     ], ['type', 'version', 'text']),
@@ -186,6 +199,9 @@ enum Operation: string
                 $fields['content'] = self::Send->input()['properties']['input']['properties']['content'];
                 $fields['channel'] = $string;
                 $fields['observed_as'] = ['enum' => ['local', 'final', 'progress']];
+                // Only on a form message: when it closes, and the answer once given.
+                $fields['question_until'] = $time;
+                $fields['answered_by'] = $uuid;
             }
             $result = self::object($fields, $required);
             if ($this === self::History) {

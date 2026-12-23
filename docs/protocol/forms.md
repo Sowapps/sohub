@@ -1,0 +1,120 @@
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+# Questions and answers in a text message
+
+A session can ask its original browser up to 8 questions. The browser answers once. The terminal reads the answer as ordinary text. This extends `messages.send.v1` without a new operation, a new major or a new `content.type`: `content.type` stays `text`, `content.version` stays `1`, and `content.text` stays required. Both new fields are optional. A client that ignores them still shows `text`.
+
+No user supplied code or markup is accepted. Everything below is data.
+
+## Question: `content.form`
+
+The session sends it as an explicit outbound message: `input.target` is the receiving browser's contact point and there is no `in_reply_to`.
+
+```json
+{"request_id": "…", "expires_at": "2026-12-23T10:00:00Z", "input": {
+  "target": {"kind": "contact_point", "id": "…"},
+  "content": {"type": "text", "version": 1,
+    "text": "Please answer: name, color, optional tags",
+    "form": [
+      {"id": "name",  "label": "Your name", "kind": "text",   "required": true},
+      {"id": "color", "label": "Color",     "kind": "single", "required": true, "options": ["red", "blue"]},
+      {"id": "tags",  "label": "Tags",      "kind": "multiple", "required": false, "options": ["a", "b", "c"]}
+    ]}}}
+```
+
+`form` is an array of 1 to 8 objects. Keys are exact: `id`, `label`, `kind` and `required` are mandatory, `options` is allowed only as below. Any other key is refused.
+
+| Key | Rule |
+| --- | --- |
+| `id` | `^[a-z][a-z0-9_]{0,31}$`, unique in the form |
+| `label` | 1 to 200 characters, one line, not blank |
+| `kind` | `text`, `single` or `multiple` |
+| `required` | Boolean |
+| `options` | Forbidden for `text`. Required for `single` and `multiple`: 2 to 20 distinct strings of 1 to 100 characters, one line |
+
+`text` is the fallback for a client without form support. Its normal rules apply (nonblank, at most 16384 bytes).
+
+Rules for the sender:
+
+- Only a session credential may send a form, and only through the same checks as an explicit session outbound message: the session registered with `outbound`, to the single device that approved it, resolved again on every call and retry. Any other sender, target or `category` gets `403`/`404` as for any other outbound refusal.
+- `form` cannot be combined with `answers`, `timing`, `images` or `in_reply_to`. Refused with `400`.
+- `expires_at` of the request is when the question closes. It is returned as `question_until`.
+
+## Answer: `content.answers`
+
+The browser sends a reply linked to the question: `input.in_reply_to` is the question's message ID, and there is no `target`.
+
+```json
+{"request_id": "…", "expires_at": "2026-12-23T10:05:00Z", "input": {
+  "in_reply_to": "…",
+  "content": {"type": "text", "version": 1,
+    "text": "Your name: \"Ada\"\nColor: \"blue\"\nTags: \"a\", \"c\"",
+    "answers": [
+      {"id": "name",  "values": ["Ada"]},
+      {"id": "color", "values": ["blue"]},
+      {"id": "tags",  "values": ["c", "a"]}
+    ]}}}
+```
+
+`answers` is an array of 1 to 8 objects with exactly `id` and `values`. `values` holds 1 to 20 distinct strings of 1 to 1000 characters, one line each. It is refused with `400` when:
+
+- an `id` is repeated, unknown to the question, or a required question has no answer. An optional question is either absent or has at least one value, never an empty list;
+- `text` and `single` have not exactly one value, or `multiple` has none;
+- a `single` or `multiple` value is not one of that question's `options`;
+- it is combined with `form`, `timing` or `images`, or sent without `in_reply_to`;
+- `text` is not the canonical text below.
+
+### Canonical text (what the terminal reads)
+
+`content.text` must equal the server rendering exactly. The server does not rewrite it, so what the person confirmed is what the terminal gets, and replay compares it normally.
+
+- One line per question, in the form's order: `<label>: <value>[, <value>…]`.
+- Each value is a JSON string (double quotes, `\"` and `\\` escaped, no escaping of non-ASCII or `/`).
+- For `multiple`, values follow the order of the question's `options`, whatever order `values` used.
+- An omitted optional question reads `<label>: (no answer)`.
+- Lines are joined with a single `\n`, with no trailing newline.
+
+Example above: `Your name: "Ada"`, `Color: "blue"`, `Tags: "a", "c"`.
+
+The JSON-encoded terminal answer must fit 850 bytes including double quotes, with apostrophes escaped as Unicode. This leaves space for message and parent identifiers. A very long answer is refused with `400`.
+
+## Who may answer, and when
+
+All of these are checked under the lock of the question's delivery, after the request ID replay check. A repeat of an accepted request returns its original receipt (`200`), even after the question has closed.
+
+| Condition | Result |
+| --- | --- |
+| Caller is not the browser contact point the question was delivered to, including another device of the same person | `404` |
+| Caller is a session credential | `403` |
+| Question not yet delivered to the browser (state `recorded`, `expired`, …), or the message is not a form, or has been erased | `404` |
+| Session ended, expired or revoked, device revoked, membership disabled | `404` |
+| Already answered, whatever the request ID | `409 already_answered` |
+| Same request ID with another intent | `409 request_conflict` |
+| `now >= question_until` | `410 expired` |
+| Invalid answers or text | `400` |
+
+One question has one answer. The database enforces it with a unique index, so two concurrent requests cannot both win.
+
+The answer is a normal message: same conversation, `in_reply_to` set, same receipt, same delivery to the terminal through the host link (`content.text` is the canonical text and `content.answers` is also kept). Receipts and delivery states are unchanged.
+
+## History and get
+
+`messages.list.v1` items and `messages.get.v1` results add two optional fields to a form message, when its content is visible to the caller:
+
+| Field | Meaning |
+| --- | --- |
+| `question_until` | UTC date-time (`…Z`) when the question closes (the form request's `expires_at`) |
+| `answered_by` | ID of the answer message, once there is one |
+
+An absent `answered_by` before `question_until` means open. Absent after it means it closed unanswered. `content.form` and `content.answers` are returned in `content` as sent.
+
+## Replay
+
+`form` and `answers` are part of the request's intent. A repeat compares them independently of key order, as it does `text`, `timing` and `images`.
+
+## Storage
+
+Nothing is stored outside `message.content`. Migration `026_forms.sql` adds a check constraint on `message` (a message never has both keys, each is a 1 to 8 element array, a form has no `in_reply_to`, an answer has one, neither has `timing` or `images`) and the unique index `message_one_answer` on `in_reply_to` for answers. Existing rows are untouched.
+
+For an active outbound link, pipe a JSON object with `text` and `form` to
+`php scripts/publish.php LEDGER CONTACT REQUEST_UUID EXPIRY --question`.
+Use the same request ID and payload for an uncertain retry.

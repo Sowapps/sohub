@@ -1,0 +1,66 @@
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+# Scoped development links
+
+`scripts/dev/links.py` manages several independent Codex or Claude Code sessions, each running in its own tmux pane. It is separate from `forge-link.py` and its `local/forge/link.conf`, and uses the same Compose service and environment. Each profile has its own configuration, ledger, private log and dedicated tmux controller. A pipe from `scripts/offer.php` to `scripts/link.php` carries the one-time host credential. Python never receives it.
+
+The controller does not choose or launch an agent. You start the client yourself in a tmux pane, then describe it in a profile. Python never reads the screen and never sends input. It only asks tmux for pane metadata and reads `/proc`. `scripts/link.php` still enforces the exact executable process, the pinned transcript and editor safety.
+
+## Profile
+
+Create `local/forge/links/NAME/config.json`. `NAME` is 1 to 32 lowercase letters, digits or hyphens. It must not start or end with a hyphen. All of the following are required:
+
+- `local/forge`, `local/forge/links` and `NAME` must be real directories (no symlinks) owned by you, with no group or other access (use 0700).
+- `config.json` must be a regular file, not a symlink, owned by you, with mode exactly 0600.
+
+```json
+{
+  "client": "codex",
+  "binary": "/absolute/resolved/path/to/codex",
+  "bash_child": false,
+  "socket": "/absolute/path/to/tmux/socket",
+  "pane": "%3",
+  "log": "/absolute/path/to/rollout-...-THREAD_UUID.jsonl",
+  "actor": "ACCOUNT_UUID",
+  "org": "ORGANIZATION_UUID",
+  "label": "Session name",
+  "until": 1893456000,
+  "server": "Server label",
+  "project": "Project label"
+}
+```
+
+Unknown or mistyped fields are refused. The checks are:
+
+- `client` is `codex` or `claude`.
+- `binary` is absolute, fully resolved, executable and not group or world writable. Its name is the client name. Claude may use a `MAJOR.MINOR.PATCH` version file name.
+- `bash_child` is optional and `true` only for a Codex process that is a direct foreground job of the pane's Bash leader (`SOHUB_CODEX_BASH_CHILD=1`). Otherwise the client must be the pane's own process.
+- `socket` is an absolute, resolved Unix socket you own. `pane` looks like `%3`.
+- `log` is an absolute, resolved regular file you own. Codex uses `rollout-*-UUID.jsonl` and Claude `UUID.jsonl`.
+- `actor` and `org` are canonical lowercase UUIDs.
+- `label` is printable text of at most 90 bytes. `server` and `project` are printable text of at most 64 bytes, with no leading or trailing space.
+- `until` is Unix seconds, more than a minute and at most 24 hours ahead when starting.
+
+## Commands
+
+```sh
+python3 -IB scripts/dev/links.py list
+python3 -IB scripts/dev/links.py start NAME
+python3 -IB scripts/dev/links.py status NAME
+python3 -IB scripts/dev/links.py stop NAME
+```
+
+`start` validates the profile and the exact client process, then opens a private tmux server at `local/forge/links/NAME/ctl.sock` with one controller session. The profile directory path must keep that socket path within 100 bytes. The controller starts the offer and the link, and passes the same flags as `forge-link.py`: loopback, sharing, outbound, images and `SOHUB_CODEX_BASH_CHILD` when selected. It also passes `SOHUB_SESSION_ACTIVITY=1` and the profile's `SOHUB_SESSION_SERVER` and `SOHUB_SESSION_PROJECT`. `SOHUB_SESSION_STEERING=1` is set for Codex only. Only a minimal environment reaches the children. `status` and `list` read the final part of the private log and show only a state: starting, waiting for approval, waiting for pane, registered or stopped. `stop` ends only that profile's controller. Retirement of the session on the host must still be confirmed.
+
+Approve the session on the intended device as in the Prepared development session procedure in `docs/link.md`.
+
+## Safeguards
+
+- A pane (socket and pane ID) or transcript already driven by the main link or another active profile is refused. Starts are serialized by a lock file in the links directory.
+- The controller rechecks the tmux server, session, pane, shell, client process and start time, socket and transcript every three seconds, with three attempts for temporary errors. A replaced or changed client stops the controller and both its processes. It never rebinds. Start again after a fresh check and approval.
+- `scripts/offer.php` allows one waiting offer per actor and organization. Start profiles for the same actor and organization one at a time, and approve each before the next. Any number of registered sessions can coexist.
+- The log and ledger are created with owner-only permissions and are never followed through links. The log holds only link status messages. The host credential never touches it. Do not put credentials in a profile.
+- Changing the client, transcript or pane needs a new check, a new profile start and a new approval. Check the former session in the hub before reusing a pane.
+
+## Tests
+
+`python3 -IB tests/links.py` checks profile validation, command lines, flags, isolation and client replacement with mocks. It uses no real tmux, Docker, network or client. Verify real services separately in an isolated environment.

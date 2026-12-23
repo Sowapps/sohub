@@ -15,6 +15,7 @@ final class Contract
         self::validate($operation->input(), $input);
         if ($operation === Operation::Send) {
             self::text($input->input->content->text);
+            Form::check($input->input);
         }
     }
 
@@ -94,6 +95,12 @@ final class Contract
                 if (isset($schema['properties'][$key])) {
                     self::validate($schema['properties'][$key], $field, $reader);
                 }
+            }
+            return;
+        }
+        if ($schema['type'] === 'boolean') {
+            if (!is_bool($value)) {
+                throw Fault::invalid();
             }
             return;
         }

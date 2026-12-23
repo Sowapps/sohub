@@ -23,7 +23,7 @@ final readonly class Tools
             'description' => match ($op) {
                 Operation::Devices => 'List devices visible in the current organization.',
                 Operation::Contacts => 'List permitted contact points and their declared capabilities.',
-                Operation::Send => 'Record a direct text message or linked reply. Acceptance does not imply delivery.',
+                Operation::Send => 'Record a direct text message or linked reply, optionally with a form of up to 8 questions or the answers to one. Acceptance does not imply delivery.',
                 Operation::History => 'List recent authorized messages, newest first. Pending incoming content stays private.',
                 Operation::Message => 'Look up an authorized message by message ID or original request ID.',
             },

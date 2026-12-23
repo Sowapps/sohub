@@ -38,6 +38,27 @@ final class SessionWindow
             AND b.revoked_at IS NOT DISTINCT FROM p.ended_at
         SQL;
 
+    // A natural login timeout can be followed by a fresh owner view on the same browser.
+    // No implicit consent survives logout or a change of device, client, actor or scope.
+    public static function viewer(Database $db, string $issuer, string $contact): string
+    {
+        $id = $db->run(<<<'SQL'
+            SELECT fresh.id FROM access_context old
+            JOIN access_context fresh ON fresh.source_id=old.source_id AND fresh.actor_id=old.actor_id
+                AND fresh.organization_id=old.organization_id AND fresh.client_id=old.client_id
+                AND fresh.channel=old.channel AND fresh.represented_id IS NULL AND fresh.delegation_id IS NULL
+            JOIN allowed_contact g ON g.context_id=fresh.id AND g.contact_id=?
+            WHERE old.id=? AND old.revoked_at IS NULL AND fresh.revoked_at IS NULL
+              AND fresh.expires_at>statement_timestamp() AND (fresh.id=old.id OR
+                (old.expires_at<=statement_timestamp() AND EXISTS (
+                    SELECT 1 FROM web_login w JOIN web_login original ON original.device_hash=w.device_hash
+                    JOIN login_session s ON s.id=w.login_id AND s.revoked_at IS NULL AND s.deadline>statement_timestamp()
+                    WHERE w.context_id=fresh.id AND original.context_id=old.id)))
+            ORDER BY fresh.expires_at DESC LIMIT 1 FOR SHARE OF old, fresh, g
+            SQL, [$contact,$issuer])->fetchColumn();
+        return $id ?: throw Fault::denied();
+    }
+
     public static function requested(Context $caller, \stdClass $filter): bool
     {
         if (!isset($filter->sessions)) {

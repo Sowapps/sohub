@@ -46,11 +46,11 @@ final class LocalPublisher
             }
             $data = Json::object($line);
             if (($data->contact ?? null) !== $this->session->contact
-                || array_diff(array_keys((array) $data), ['contact', 'request_id', 'expires_at', 'text'])
+                || array_diff(array_keys((array) $data), ['contact', 'request_id', 'expires_at', 'text','form'])
                 || !isset($data->request_id, $data->expires_at, $data->text)) {
                 return;
             }
-            $id = $this->reply->publish($data->request_id, $data->expires_at, $data->text);
+            $id = $this->reply->publish($data->request_id, $data->expires_at, $data->text, $data->form ?? null);
             @fwrite($client, $id."\n");
         } catch (\Throwable) {
             // The caller must handle an unconfirmed outcome. Keep delivery running.

@@ -12,6 +12,7 @@ use Sowapps\SoHub\Application\Context;
 use Sowapps\SoHub\Application\Mailbox;
 use Sowapps\SoHub\Application\Outcome;
 use Sowapps\SoHub\Protocol\Fault;
+use Sowapps\SoHub\Protocol\Form;
 use Sowapps\SoHub\Protocol\Operation;
 use stdClass;
 
@@ -28,22 +29,28 @@ final readonly class DirectMessages implements Mailbox
     public function record(Context $caller, stdClass $write, ?string $category = null, bool $silent = false): Outcome
     {
         $input = $write->input;
-        if ($category === null && !isset($input->in_reply_to) && $this->db->run(
+        $session = $category === null && $this->db->run(
             "SELECT 1 FROM managed_credential WHERE context_id = ? AND kind = 'session'", [$caller->id],
-        )->fetchColumn()) {
+        )->fetchColumn();
+        // A question is an explicit outbound message of a session. Only the
+        // original browser may answer it, and never with a session credential.
+        if ((isset($input->content->form) && !$session) || (isset($input->content->answers) && !in_array($caller->channel, ['web', 'phone'], true))) {
+            throw Fault::denied();
+        }
+        if ($session && !isset($input->in_reply_to)) {
             // Only a new, explicitly enabled binding can initiate a message.
             // Resolve the original receiving device again for every call and retry.
             $recipient = $this->db->run(<<<'SQL'
-                SELECT owner.source_id FROM managed_credential k
+                SELECT owner.id FROM managed_credential k
                 JOIN host_binding b ON b.context_id=k.issuer_id AND b.target_id=? AND b.revoked_at IS NULL
                 JOIN contact_point p ON p.id=b.target_id AND p.instance_id=b.instance_id
                 JOIN managed_credential h ON h.context_id=b.context_id AND h.kind='host'
                 JOIN access_context owner ON owner.id=h.issuer_id
                 JOIN allowed_contact g ON g.context_id=owner.id AND g.contact_id=b.target_id
                 WHERE k.context_id=? AND k.kind='session' AND p.capabilities @> '["send.device.v1"]'::jsonb
-                    AND owner.revoked_at IS NULL AND owner.expires_at>clock_timestamp() FOR SHARE
+                    AND owner.revoked_at IS NULL FOR SHARE
                 SQL, [$caller->source, $caller->id])->fetchColumn();
-            if (!$recipient || $recipient !== $input->target->id) {
+            if (!$recipient || $this->access->current(SessionWindow::viewer($this->db,$recipient,$caller->source))->source !== $input->target->id) {
                 throw Fault::denied();
             }
         }
@@ -64,6 +71,8 @@ final readonly class DirectMessages implements Mailbox
                 || $input->content->version !== $existing['body']->version
                 || ($input->content->timing ?? null) !== ($existing['body']->timing ?? null)
                 || ($input->content->images ?? []) !== ($existing['body']->images ?? [])
+                || Form::canon($input->content->form ?? null) !== Form::canon($existing['body']->form ?? null)
+                || Form::canon($input->content->answers ?? null) !== Form::canon($existing['body']->answers ?? null)
                 || $input->content->text !== $existing['body']->text) {
                 throw new Fault('request_conflict', 409, 'This request already has a different intent.');
             }
@@ -91,6 +100,9 @@ final readonly class DirectMessages implements Mailbox
                 WHERE b.target_id = ? AND b.revoked_at IS NULL AND owner.source_id = ? AND owner.actor_id = ?',
                 [$target, $caller->source, $caller->actor])->fetchColumn())) {
             throw new Fault('unsupported_capability', 409, 'Guidance is unavailable for this sender or session.');
+        }
+        if (isset($input->content->answers)) {
+            $this->checkAnswers($parent, $input->content);
         }
         $seconds = $this->db->run(
             'SELECT EXTRACT(epoch FROM (?::timestamptz - clock_timestamp()))',
@@ -140,6 +152,28 @@ final readonly class DirectMessages implements Mailbox
         return new Outcome($this->receipt($this->byId($caller, $id)), $request, true);
     }
 
+    // The parent is locked and already known to be delivered to this exact browser.
+    private function checkAnswers(array $parent, stdClass $content): void
+    {
+        $form = $parent['body']->form ?? null;
+        if (!is_array($form)) {
+            // Not a question, or erased.
+            throw Fault::hidden();
+        }
+        if ($this->db->run(
+            "SELECT 1 FROM message WHERE in_reply_to = ? AND jsonb_exists(content, 'answers')", [$parent['id']],
+        )->fetchColumn()) {
+            throw new Fault('already_answered', 409, 'This question already has an answer.');
+        }
+        if ($this->db->run('SELECT ?::timestamptz <= clock_timestamp()', [$parent['expires_at']])->fetchColumn()) {
+            throw new Fault('expired', 410, 'The question is closed.');
+        }
+        // The terminal only reads text: it must be exactly the canonical rendering.
+        if ($content->text !== Form::render($form, $content->answers)) {
+            throw Fault::invalid();
+        }
+    }
+
     public function history(Context $caller, stdClass $filter): array
     {
         $cursor = new PageCursor($this->db, $caller, Operation::History, $filter);
@@ -158,6 +192,8 @@ final readonly class DirectMessages implements Mailbox
                 to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline,
                 d.id AS delivery_id, d.revision AS delivery_revision, d.state,
                 p.id AS peer, m.channel, m.observed_as,
+                CASE WHEN jsonb_exists(m.content, 'form') THEN to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END AS question_until,
+                (SELECT a.id FROM message a WHERE a.in_reply_to = m.id AND jsonb_exists(a.content, 'answers')) AS answered_by,
                 (m.target_id=s.source AND m.channel='session' AND d.state='received'
                     AND EXISTS (SELECT 1 FROM delivery actual WHERE actual.id=d.id
                         AND actual.changed_at>=m.expires_at)) AS recovered,
@@ -215,6 +251,7 @@ final readonly class DirectMessages implements Mailbox
                 if ($row['observed_as']) {
                     $item['observed_as'] = $row['observed_as'];
                 }
+                $item += $this->questionView($row);
             }
             $items[] = $item;
         }
@@ -237,6 +274,19 @@ final readonly class DirectMessages implements Mailbox
             $view['channel'] = $row['channel'];
             if ($row['observed_as']) {
                 $view['observed_as'] = $row['observed_as'];
+            }
+            $view += $this->questionView($row);
+        }
+        return $view;
+    }
+
+    private function questionView(array $row): array
+    {
+        $view = [];
+        if ($row['question_until'] !== null) {
+            $view['question_until'] = $row['question_until'];
+            if ($row['answered_by'] !== null) {
+                $view['answered_by'] = $row['answered_by'];
             }
         }
         return $view;
@@ -263,7 +313,9 @@ final readonly class DirectMessages implements Mailbox
     {
         $query = <<<'SQL'
             SELECT m.*, d.id AS delivery_id, d.revision AS delivery_revision, d.state,
-                to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline
+                to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline,
+                CASE WHEN jsonb_exists(m.content, 'form') THEN to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END AS question_until,
+                (SELECT a.id FROM message a WHERE a.in_reply_to = m.id AND jsonb_exists(a.content, 'answers')) AS answered_by
             FROM message m JOIN delivery_status d ON d.message_id = m.id AND d.organization_id = m.organization_id
             SQL;
         if ($lock) {

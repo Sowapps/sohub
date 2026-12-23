@@ -33,7 +33,7 @@ final readonly class SessionSharing
             throw Fault::hidden();
         }
         $access = new CurrentAccess($this->db);
-        $owner = $access->current($row['owner']);
+        $owner = $access->current(SessionWindow::viewer($this->db,$row['owner'],$row['id']));
         $sender = $access->current($row['sender']);
         if (!$owner->source || (!$host && ($caller->source !== $owner->source || $caller->actor !== $owner->actor))
             || !in_array(Operation::Send, $sender->operations, true)

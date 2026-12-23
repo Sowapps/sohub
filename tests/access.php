@@ -113,6 +113,12 @@ try {
         echo "Sharing checks passed.\n";
         return;
     }
+    if (in_array('--forms', $argv, true)) {
+        require __DIR__.'/access/sharing.php';
+        require __DIR__.'/access/forms.php';
+        echo "Form checks passed.\n";
+        return;
+    }
     $f->sql("UPDATE access_context SET channel = 'web' WHERE id = ?", [$f->id('other')]);
     require __DIR__.'/access/tokens.php';
     require __DIR__.'/access/administration.php';

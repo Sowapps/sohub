@@ -29,14 +29,14 @@ final readonly class SessionReply
         $this->send($intent);
     }
 
-    public function publish(string $id, string $expires, string $text): string
+    public function publish(string $id, string $expires, string $text, ?array $form=null): string
     {
         if (!$this->recipient) {
             throw new UnexpectedValueException('No receiving device.');
         }
         return $this->send(['request_id' => $id, 'expires_at' => $expires,
             'input' => ['target' => ['kind' => 'contact_point', 'id' => $this->recipient],
-                'content' => ['type' => 'text', 'version' => 1, 'text' => $text]]]);
+                'content' => ['type' => 'text', 'version' => 1, 'text' => $text]+($form===null ? [] : ['form'=>$form])]]);
     }
 
     private function send(array $intent): string
