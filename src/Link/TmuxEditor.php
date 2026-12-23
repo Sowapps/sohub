@@ -54,7 +54,18 @@ final readonly class TmuxEditor
         if (!$this->current()) {
             return false;
         }
-        [$pid] = explode('/', $this->process);
+        [$pid, $started] = explode('/', $this->process);
+        if ($this->client === AgentClient::Claude) {
+            $root = dirname($file, 3);
+            $record = $root.'/sessions/'.$pid.'.json';
+            if (basename(dirname($file, 2)) !== 'projects' || basename($file) !== $thread.'.jsonl'
+                || realpath($record) !== $record || !is_file($record)) {
+                return false;
+            }
+            $data = json_decode((string) @file_get_contents($record, false, null, 0, 65536), true);
+            return ($data['sessionId'] ?? null) === $thread && ($data['pid'] ?? null) === (int) $pid
+                && ($data['procStart'] ?? null) === $started;
+        }
         $logs = [];
         foreach (glob('/proc/'.$pid.'/fd/*') ?: [] as $fd) {
             $path = @readlink($fd);

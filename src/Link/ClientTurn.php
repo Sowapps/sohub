@@ -15,6 +15,7 @@ final class ClientTurn
     private ?string $turn = null;
     private bool $received = false;
     private ?string $answer = null;
+    private ?string $candidate = null;
 
     public function __construct(
         public readonly string $message,
@@ -36,6 +37,10 @@ final class ClientTurn
     public function append(array $entry): void
     {
         if ($this->answer !== null) {
+            return;
+        }
+        if ($this->client === AgentClient::Claude) {
+            $this->claude($entry);
             return;
         }
         if (($entry['type'] ?? null) !== 'event_msg') {
@@ -66,6 +71,57 @@ final class ClientTurn
         } elseif (in_array($type, ['turn_aborted', 'task_aborted'], true)) {
             throw new UnexpectedValueException('Interrupted turn.');
         }
+    }
+
+    private function claude(array $entry): void
+    {
+        $type = $entry['type'] ?? null;
+        if (!in_array($type, ['user', 'assistant', 'attachment', 'system'], true)) {
+            return;
+        }
+        if (($entry['sessionId'] ?? null) !== $this->thread || ($entry['isSidechain'] ?? false)
+            || !Uuid::isValid($entry['uuid'] ?? '')) {
+            throw new UnexpectedValueException('Unrelated client record.');
+        }
+        $message = $entry['message'] ?? [];
+        $body = $message['content'] ?? null;
+        if (!$this->received) {
+            if ($type !== 'user' || ($message['role'] ?? null) !== 'user'
+                || $body !== $this->literal || ($entry['isMeta'] ?? false)) {
+                throw new UnexpectedValueException('Unrelated input.');
+            }
+            $this->received = true;
+        } else {
+            if (($entry['parentUuid'] ?? null) !== $this->turn) {
+                throw new UnexpectedValueException('Broken client event chain.');
+            }
+            if ($type === 'user') {
+                if (!is_array($body) || !$body) {
+                    throw new UnexpectedValueException('Concurrent turn.');
+                }
+                foreach ($body as $block) {
+                    if (($block['type'] ?? null) !== 'tool_result') {
+                        throw new UnexpectedValueException('Concurrent input.');
+                    }
+                }
+                $this->candidate = null;
+            } elseif ($type === 'assistant') {
+                $this->candidate = null;
+                if (($message['role'] ?? null) === 'assistant' && ($message['stop_reason'] ?? null) === 'end_turn'
+                    && !($entry['isApiErrorMessage'] ?? false) && is_array($body)) {
+                    $text = [];
+                    foreach ($body as $block) {
+                        if (($block['type'] ?? null) === 'text') {
+                            $text[] = $block['text'];
+                        }
+                    }
+                    $this->candidate = implode("\n", $text);
+                }
+            } elseif ($type === 'system' && ($entry['subtype'] ?? null) === 'turn_duration') {
+                $this->finish($this->candidate ?? '');
+            }
+        }
+        $this->turn = $entry['uuid'];
     }
 
     private function finish(string $text): void

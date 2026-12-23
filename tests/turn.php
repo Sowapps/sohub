@@ -48,3 +48,36 @@ if ($turn->answer() !== 'final') {
     throw new LogicException('Incorrect final reply');
 }
 echo "Turn correlation passed.\n";
+
+$claude = new ClientTurn((string) Uuid::v7(), AgentClient::Claude, $thread, 'fixture');
+$previous = null;
+$append = static function (string $type, array $data = []) use ($thread, $claude, &$previous) {
+    $id = (string) Uuid::v4();
+    $claude->append($data + ['sessionId' => $thread, 'type' => $type, 'uuid' => $id,
+        'parentUuid' => $previous, 'isSidechain' => false]);
+    $previous = $id;
+};
+$user = ['message' => ['role' => 'user', 'content' => 'fixture']];
+$append('user', $user);
+$append('attachment');
+$append('assistant', ['message' => ['role' => 'assistant', 'content' => [['type' => 'text', 'text' => 'progress']],
+    'stop_reason' => 'tool_use']]);
+$append('user', ['message' => ['role' => 'user', 'content' => [['type' => 'tool_result', 'content' => 'private']]]]);
+$append('assistant', ['message' => ['role' => 'assistant', 'content' => [
+    ['type' => 'thinking', 'thinking' => 'private'], ['type' => 'text', 'text' => 'done']], 'stop_reason' => 'end_turn']]);
+if ($claude->answer() !== null || !$claude->received()) {
+    throw new LogicException('Premature completion');
+}
+foreach ([$user, ['parentUuid' => null], ['isSidechain' => true], ['sessionId' => $id]] as $conflict) {
+    try {
+        (clone $claude)->append($conflict + ['type' => 'user', 'sessionId' => $thread, 'uuid' => (string) Uuid::v4(),
+            'parentUuid' => $previous]);
+        throw new LogicException('Unrelated record accepted');
+    } catch (UnexpectedValueException) {
+    }
+}
+$append('system', ['subtype' => 'turn_duration']);
+if ($claude->answer() !== 'done') {
+    throw new LogicException('Unexpected client output');
+}
+echo "Claude final text and isolation passed.\n";

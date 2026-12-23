@@ -7,6 +7,7 @@ namespace Sowapps\SoHub\Link;
 enum AgentClient: string
 {
     case Codex = 'codex';
+    case Claude = 'claude';
 
     // Only single-line terminal data. Preserve multiline text as a JSON string
     // so even a disabled bracketed paste mode cannot interpret a newline as Enter.
@@ -37,9 +38,20 @@ enum AgentClient: string
             --$top;
         }
         $tail = implode("\n", array_slice($rows, max(0, $top - 5)));
-        if ($top === 0 || !str_starts_with($rows[$top], '› ')
+        $prefix = $this === self::Codex ? '› ' : "❯\u{00a0}";
+        if ($top === 0 || !str_starts_with($rows[$top], $prefix)
             || preg_match('/esc (?:to |· )?(?:interrupt|cancel|stop)|approve|allow once|permission required|confirm with|queued messages/i', $tail)) {
             return false;
+        }
+        if ($this === self::Claude) {
+            // The inverted space is the Claude cursor. Never trim typed spaces.
+            if (!str_ends_with($raw[$y], "\033[7m \033[0m")) {
+                return false;
+            }
+            $rows[$y] = substr($rows[$y], 0, -1);
+            if ($expected === null) {
+                return $top === $y && $x === 2 && $rows[$y] === $prefix;
+            }
         }
         if ($expected === null) {
             return $top === $y && $x === 2 && $rows[$y] === '› Ask Codex to do anything'
