@@ -18,7 +18,7 @@ $dsn = getenv('SOHUB_TEST_DSN');
 if (!$dsn || !str_starts_with($dsn, 'pgsql:')) {
     throw new RuntimeException('Use a dedicated PostgreSQL test database.');
 }
-$db = new PDO($dsn, getenv('PGUSER') ?: null, getenv('PGPASSWORD') ?: null);
+$db = PDO::connect($dsn, getenv('PGUSER') ?: null, getenv('PGPASSWORD') ?: null);
 $schema = 'test_'.bin2hex(random_bytes(12));
 $db->exec("CREATE SCHEMA $schema");
 try {

@@ -6,6 +6,7 @@ SoHub can tell an authorized web browser that something changed, so it fetches s
 ## Flow
 
 1. A trigger on `message` and `delivery` runs `NOTIFY sohub_change` with `{"o":organization_id,"p":contact_id}` after commit.
+   Changed activity and recovery after a stale observation wake the original approving browser. An unchanged heartbeat stays silent.
 2. `php scripts/realtime.php` listens, coalesces bursts, and publishes to the private topic `urn:sohub:live:{o}:{p}` (exact organization and source point). Payload data is `{"changed":true}`. It runs for one hour, then exits for the supervisor to restart; failed publishes are dropped.
 3. `GET /app/live` (web authentication) returns `{url,token,topic,expires}` for the caller's own source point only, via `Realtime::subscription($caller)`; `null` means realtime is off or unavailable, so the route should answer without a grant. `expires` is unix seconds, and the response is `no-store`.
 4. The browser subscribes with `GET {url}?match={topic}` and `Authorization: Bearer {token}`, never a token in the URL.

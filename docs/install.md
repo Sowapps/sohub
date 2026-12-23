@@ -54,7 +54,7 @@ The project provides `docker/compose.forge.yaml` and `bash scripts/dev/forge.sh 
 | Action | Effect |
 | --- | --- |
 | `check` | Validate the definition with placeholders. No Docker engine access or credential generation. |
-| `prepare` | Build project-specific Web5 base and PHP 8.5 images from the Forge recipes and fetch PostgreSQL 18 and the pinned nginx image. |
+| `prepare` | Build project-specific Web5 base and PHP 8.5 images from the Forge recipes and fetch PostgreSQL 18 and the pinned nginx and Mercure images. |
 | `start` | Build the image from the committed Git revision, start PostgreSQL, stop application writers, prepare keys, migrate explicitly, start the application, worker, gateway, private hub and relay. |
 | `install` | One-time account setup on standard input as described above. Keep the resulting invitation private. |
 | `status`, `health` | Inspect the project services and run the database and queue check. |

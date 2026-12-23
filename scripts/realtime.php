@@ -22,7 +22,7 @@ try {
         fwrite(STDERR, "Realtime is not configured.\n");
         exit(0);
     }
-    $pdo = new PDO($dsn, getenv('PGUSER') ?: null, getenv('PGPASSWORD') ?: null);
+    $pdo = PDO::connect($dsn, getenv('PGUSER') ?: null, getenv('PGPASSWORD') ?: null);
     // Bounded run; recycle under the process supervisor.
     $live->listen($pdo, 3600);
 } catch (Throwable $e) {

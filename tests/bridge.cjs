@@ -353,12 +353,8 @@ async function sharing(phone, lines) {
     return phone;
 }
 
-async function renew(phone) {
+async function signInAgain(phone) {
     const sql = query=>execFileSync('psql',['-XAtq','-v','ON_ERROR_STOP=1','-c',query],{encoding:'utf8'}).trim();
-    const [actor,org,prior,instance] = sql(
-        'SELECT o.actor_id,o.organization_id,b.target_id,b.instance_id FROM host_binding b '+
-        'JOIN managed_credential k ON k.context_id=b.context_id JOIN access_context o ON o.id=k.issuer_id').split('|');
-    const before = sql('SELECT count(*) FROM device');
     const view = await phone.locator('body').getAttribute('data-scope');
     assert.match(view,/^[0-9a-f-]{36}$/);
     sql("UPDATE login_session SET deadline=now()-interval '1 minute' WHERE id IN (SELECT login_id FROM web_login WHERE context_id='"+view+"')");
@@ -368,6 +364,15 @@ async function renew(phone) {
     await phone.locator('[name=password]').fill(testPassword);
     await click(phone,'Sign in');
     await phone.waitForURL(hub+'/app/');
+}
+
+async function renew(phone) {
+    const sql = query=>execFileSync('psql',['-XAtq','-v','ON_ERROR_STOP=1','-c',query],{encoding:'utf8'}).trim();
+    const [actor,org,prior,instance] = sql(
+        'SELECT o.actor_id,o.organization_id,b.target_id,b.instance_id FROM host_binding b '+
+        'JOIN managed_credential k ON k.context_id=b.context_id JOIN access_context o ON o.id=k.issuer_id').split('|');
+    const before = sql('SELECT count(*) FROM device');
+    await signInAgain(phone);
     const old = phone.locator('.row[data-archived]');
     await old.click();
     await phone.locator('#archive').waitFor();
@@ -433,6 +438,8 @@ async function exchange(phone, token, renewed=false) {
             assert.equal((await lines.next()).value,'Reply confirmed.');
             assert.equal(await phone.locator('#history article').count(),2);
             if (e.SOHUB_SESSION_SHARING) {
+                await signInAgain(phone);
+                await phone.locator('button.row:not([data-archived])').filter({hasText:'Temporary agent'}).click();
                 await phone.locator('#activity[data-state=idle]').waitFor();
                 await phone.locator('#details').click();
                 assert.match(await phone.locator('#observation').textContent(),/Orion · Journal/);

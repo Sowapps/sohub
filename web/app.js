@@ -585,7 +585,9 @@ function refreshVisible() {
             refreshCapabilities(active);
             syncHistory(false, true);
         }
-    } else if (!loadingDirectory && !directoryExpanded && document.activeElement !== $('#search')) {
+    }
+    if ((!active || !$('#directory').hidden) && !loadingDirectory && !directoryExpanded
+        && document.activeElement !== $('#search') && !$('#rows').contains(document.activeElement)) {
         load(false, true);
     }
 }

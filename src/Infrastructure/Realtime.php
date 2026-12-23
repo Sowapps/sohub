@@ -100,7 +100,7 @@ final readonly class Realtime
      * Listen for committed changes for a bounded time, then return; the supervisor restarts the process.
      * Failed publishes are dropped: clients keep polling.
      */
-    public function listen(PDO $pdo, int $seconds, ?callable $post = null): int
+    public function listen(\Pdo\Pgsql $pdo, int $seconds, ?callable $post = null): int
     {
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $pdo->exec('LISTEN '.self::CHANNEL);
@@ -108,7 +108,7 @@ final readonly class Realtime
         $probe = time() + 30;
         $sent = 0;
         while (hrtime(true) < $stop) {
-            $first = $pdo->pgsqlGetNotify(PDO::FETCH_ASSOC, 1000);
+            $first = $pdo->getNotify(PDO::FETCH_ASSOC, 1000);
             if (time() >= $probe) {
                 $pdo->query('SELECT 1');
                 $probe = time() + 30;
@@ -118,7 +118,7 @@ final readonly class Realtime
             }
             // Coalesce a short burst into one signal per device.
             $batch = [$first['payload'] => true];
-            for ($i = 0; $i < 200 && ($next = $pdo->pgsqlGetNotify(PDO::FETCH_ASSOC, 10)); $i++) {
+            for ($i = 0; $i < 200 && ($next = $pdo->getNotify(PDO::FETCH_ASSOC, 10)); $i++) {
                 $batch[$next['payload']] = true;
             }
             foreach (array_keys($batch) as $payload) {

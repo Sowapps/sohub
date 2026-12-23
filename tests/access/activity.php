@@ -21,7 +21,14 @@ $report = function (string $state, int $age, int $expected=200, array $extras=[]
     $f->check($result->getStatusCode()===$expected,'Report '.$state.' status '.$result->getStatusCode().' expected '.$expected);
     if ($expected===200) $f->check($api->handle($request)->getStatusCode()===200,'Repeat report');
 };
+$db->exec('LISTEN sohub_change');
+$report('idle',8);
+$event = $db->getNotify(PDO::FETCH_ASSOC,500);
+$payload = json_decode($event['payload'],true);
+$f->check(array_keys($payload) === ['o','p'] && $payload['p']===$f->id('phone.point'),'Signal only the device');
 $report('idle',7);
+$f->check(!$db->getNotify(PDO::FETCH_ASSOC,50),'No heartbeat signal');
+$db->exec('UNLISTEN sohub_change');
 $f->check($see()['state']==='idle','Live status visible');
 $report('working',6,404,['instance'=>$f->id('other-instance')]);
 $report('working',6,404,bearer:$otherHost['credential']);
