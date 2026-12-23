@@ -83,7 +83,7 @@ final readonly class TmuxEditor
         // Even if Bash regains the terminal during a paste, the complete line is
         // a no-op with a single quoted argument. No user-controlled quote or key.
         $line = self::bashLine($request->message, $request->text);
-        return strlen($line) <= 1024 ? $line : null;
+        return AgentClient::context($line, $request, true);
     }
 
     public static function bashLine(string $id, string $body): string

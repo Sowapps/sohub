@@ -1,0 +1,36 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+use Sowapps\SoHub\Protocol\Operation;
+use Sowapps\SoHub\Link\{AgentClient, SubmissionRequest, TmuxEditor};
+
+$selected = ['in_reply_to'=>$answer['id'], 'content'=>$text('More details')];
+$call(Operation::Send, ['in_reply_to'=>$message['id']]+$selected, 404);
+$call(Operation::Send, ['target'=>['kind'=>'contact_point','id'=>$active['contact_point_id']]]+$selected, 400);
+$call(Operation::Send, ['reply_context'=>['excerpt'=>'Forged']]+$selected, 400);
+$request = $f->id('quoted');
+$saved = $call(Operation::Send, $selected, 202, request:$request);
+$f->check($saved['in_reply_to']===$answer['id'], 'Bound to the selected reply');
+$call(Operation::Send, ['in_reply_to'=>$message['id']]+$selected, 409, request:$request);
+$delivery = $saved['deliveries'][0];
+$dispatch = $effect(Operation::Dispatch, ['delivery_id'=>$delivery['id'],'instance'=>$f->id('live.run')],
+    $delivery['revision'], $key);
+$f->check($dispatch['reply_context'] === ['id'=>$answer['id'],'excerpt'=>'Synthetic reply'], 'Server supplied context');
+$submit = fn (array $body) => SubmissionRequest::fromDispatch(['request_id'=>$request,'result'=>$body], $request);
+$input = $submit($dispatch);
+$literal = AgentClient::Codex->literal($input);
+$f->check(str_contains($literal, $answer['id']) && str_contains($literal, 'Synthetic reply'), 'Delivered parent');
+$f->check(str_contains(AgentClient::Claude->literal($input), $answer['id']), 'Same reference for both clients');
+$dispatch['reply_context']['excerpt'] = "It's quoted";
+$input = $submit($dispatch);
+$line = AgentClient::context(TmuxEditor::bashLine($input->message, $input->text), $input, true);
+$f->check(substr_count($line, "'")===2 && str_ends_with($line, "]'"), 'Quote stays inside Bash argument');
+$dispatch['reply_context']['excerpt'] = "two\nlines";
+$f->check($submit($dispatch) === null, 'No terminal control in reference');
+unset($dispatch['reply_context']['excerpt']);
+$dispatch['content']['text'] = '/exit';
+$f->check(AgentClient::Codex->literal($submit($dispatch)) === null, 'Reply cannot bypass command guard');
+$history = $call(Operation::History, $filter)['items'];
+$f->check($history[0]['in_reply_to'] === $answer['id'] && $history[0]['content']['text'] === 'More details',
+    'Reopening resolves the link and preserves unquoted content');

@@ -95,6 +95,55 @@ function network() {
     controls();
 }
 
+const previews = new WeakMap();
+function shortQuote(item) {
+    if (!item?.text) return t.missingQuote;
+    if (previews.has(item)) return previews.get(item);
+    const chars = Array.from(messageView.preview(item.text).trim().replace(/\s+/gu, ' '));
+    const preview = chars.slice(0, 72).join('') + (chars.length > 72 ? '…' : '');
+    previews.set(item,preview);
+    return preview;
+}
+
+function canReply(chat, item) {
+    return active === chat && !blocked && canWrite(chat.point) && !chat.unknown && !chat.sending && !chat.checking
+        && item.direction === 'incoming' && item.observed !== 'local' && typeof item.text === 'string'
+        && ['received','read','transmitted'].includes(item.state)
+        && chat.history.some(row => row.id === item.id && row.text === item.text && row.direction === item.direction
+            && row.observed === item.observed && ['received','read','transmitted'].includes(row.state));
+}
+
+function selectReply(chat, item) {
+    if (!canReply(chat, item)) return;
+    chat.reply = item.id;
+    controls();
+    $('#draft').focus({preventScroll:true});
+}
+
+function cancelReply() {
+    if (!active || active.sending || active.unknown || active.checking) return;
+    active.reply = null;
+    controls();
+    $('#draft').focus({preventScroll:true});
+}
+
+const cancelQuote = $('#cancelReply');
+cancelQuote?.addEventListener('click', cancelReply);
+// Android can suppress the synthetic click immediately following a swipe.
+let cancelTouch;
+cancelQuote?.addEventListener('touchstart', event => {
+    cancelTouch = event.touches.length === 1 ? event.touches[0] : null;
+}, {passive:true});
+cancelQuote?.addEventListener('touchend', event => {
+    const start = cancelTouch, end = event.changedTouches[0];
+    cancelTouch = null;
+    if (!start || !event.cancelable || event.touches.length || start.identifier !== end.identifier
+        || Math.hypot(start.clientX-end.clientX,start.clientY-end.clientY) > 10
+        || document.elementFromPoint(end.clientX,end.clientY) !== cancelQuote) return;
+    event.preventDefault();
+    cancelReply();
+}, {passive:false});
+
 function controls() {
     if (!active || blocked) return;
     const chat = active;
@@ -106,6 +155,12 @@ function controls() {
     $('#syncStatus').textContent = chat.syncNotice || '';
     if (!$('form')) return;
     $('form').hidden = !canWrite(chat.point);
+    $('#quoteDraft').hidden = !chat.reply;
+    $('#cancelReply').disabled = Boolean(chat.unknown || busy);
+    const author = Array.from(chat.point.name);
+    const name = author.slice(0,18).join('') + (author.length > 18 ? '…' : '');
+    const quote = chat.reply ? name + ' — ' + shortQuote(chat.history.find(row => row.id === chat.reply)) : '';
+    if ($('#quoteDraft span').textContent !== quote) $('#quoteDraft span').textContent = quote;
     $('#draft').readOnly = Boolean(chat.unknown || busy);
     const attached = attachments.controls(chat, Boolean(chat.unknown || busy));
     $('#draft').required = !attached;
@@ -131,12 +186,7 @@ function renderChat() {
             const parent = visible.get(item.replyTo);
             const quote = element('blockquote', '');
             quote.append(element('span', t.inReplyTo + ' '));
-            if (parent?.text) {
-                const text = Array.from(parent.text.trim().replace(/\s+/gu, ' '));
-                quote.append(element('bdi', text.slice(0, 72).join('') + (text.length > 72 ? '…' : '')));
-            } else {
-                quote.append(displayId(item.replyTo));
-            }
+            quote.append(element('bdi', shortQuote(parent)));
             bubble.append(quote);
         }
         bubble.append(element('p', item.text ?? t.waiting), element('small', t[item.state] || t.unknown));
@@ -208,7 +258,7 @@ async function syncHistory(older = false, background = false) {
             }
         }
         changed = JSON.stringify(chat.history) !== JSON.stringify(history);
-        chat.history = history;
+        if (changed) chat.history = history;
         chat.cursor = cursor;
         chat.syncNotice = '';
     } catch {
@@ -334,6 +384,7 @@ function directory(name) {
 
 function confirmReceipt(chat, intent, result) {
     if (!result.id || !result.deliveries?.[0]) throw new Error('unavailable');
+    if (result.in_reply_to !== intent.input.in_reply_to) throw new Error('request_conflict');
     if (result.content && (result.content.text !== intent.input.content.text
         || result.content.timing !== intent.input.content.timing
         || JSON.stringify(result.content.images) !== JSON.stringify(intent.input.content.images))) throw new Error('request_conflict');
@@ -342,9 +393,12 @@ function confirmReceipt(chat, intent, result) {
     const item = chat.history.find(entry => entry.id === result.id);
     if (item) item.state = state;
     else chat.history.push({ id: result.id, text: intent.input.content.text, images: intent.input.content.images,
-        timing: intent.input.content.timing, state });
+        replyTo: intent.input.in_reply_to, timing: intent.input.content.timing, state });
     attachments.sent(chat);
-    if (chat.unknown || chat.sending) chat.text = '';
+    if (chat.unknown || chat.sending) {
+        chat.text = '';
+        chat.reply = null;
+    }
     chat.last = intent;
     chat.unknown = false;
     chat.notice = '';
@@ -362,7 +416,7 @@ async function submit(event) {
         request_id: crypto.randomUUID(),
         expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString().replace(/\.\d+Z$/, 'Z'),
         input: {
-            target: { kind: 'contact_point', id: chat.point.id },
+            ...(chat.reply ? {in_reply_to:chat.reply} : {target:{kind:'contact_point', id:chat.point.id}}),
             content: { type: 'text', version: 1, text: chat.text.trim() ? chat.text : t.image },
         },
     };

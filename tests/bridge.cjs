@@ -306,6 +306,9 @@ async function sharing(phone, lines) {
         await click(phone, 'Choose from gallery');
         await (await picker).setFiles('web/icon-192.png');
         await phone.locator('#imageRail img').waitFor();
+        await articles.nth(3).locator('.bubbleOptions').click();
+        await click(phone, 'Reply');
+        assert.match(await phone.locator('#quoteDraft').innerText(),/Fixture metadata/);
     }
     await phone.locator('button.primary').click();
     await articles.filter({hasText:'Echo local 42'}).waitFor();

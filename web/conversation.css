@@ -106,3 +106,15 @@
     #mediaDialog:not(:has(img)) { margin: auto auto 0; max-width: none; border-radius: 20px 20px 0 0; padding-bottom: max(14px, env(safe-area-inset-bottom)) }
 }
 #conversation #timing { padding: 6px 12px; color: var(--accent); background: #fff1e8; border-radius: 22px; margin: 4px 0 }
+
+#history article { position: relative; translate: var(--drag, 0) 0 }
+#history .incoming.replyReady { box-shadow: inset 4px 0 var(--accent) }
+#history article.incoming :is(blockquote,small,.messageBody > :not(.tableWrap,pre)) { touch-action: pan-y pinch-zoom }
+#history article small { min-height: 20px; padding-right: 32px }
+#history article .bubbleOptions { position: absolute; bottom: 0; right: 0; padding: 8px 0 0;
+    width: 44px; height: 44px; color: #58534f; font-size: 1.15rem; line-height: 1 }
+#quoteDraft { border-inline-start: 3px solid var(--accent); background: #fff3ec; border-radius: 4px 12px 12px 4px;
+    display: flex; align-items: center; padding-inline-start: 10px; margin-block: 4px; font-size: .875rem }
+#quoteDraft span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+#conversation #cancelReply { margin: 0; min-width: 44px; padding: 0; font-size: 1.35rem; font-weight: normal }
+@media (prefers-reduced-motion: reduce) { #history article { translate: none } }

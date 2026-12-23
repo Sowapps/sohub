@@ -134,6 +134,10 @@ const messageView = (() => {
             button.onclick = run;
             dialog.append(button);
         };
+        if (canReply(chat,item)) action(t.reply, () => {
+            dialog.close();
+            selectReply(chat,item);
+        });
         action(choices.has(item.id) ? t.showMarkdown : t.showSource, () => {
             if (choices.has(item.id)) choices.delete(item.id);
             else choices.add(item.id);
@@ -185,7 +189,7 @@ const messageView = (() => {
         }
     }
 
-    return (bubble,item,chat) => {
+    const view = (bubble,item,chat) => {
         if (typeof item.text !== 'string' || !item.id) return;
         if (!raw.has(chat)) raw.set(chat,new Set());
         const body = element('div','','messageBody');
@@ -193,10 +197,22 @@ const messageView = (() => {
         bubble.querySelector(':scope > p').replaceWith(body);
         bubble.tabIndex = 0;
         bubble.setAttribute('aria-haspopup','dialog');
-        let timer, held = false, x, y;
+        const more = element('button','⋯','bubbleOptions');
+        more.type = 'button';
+        more.setAttribute('aria-label', t.messageOptions);
+        more.setAttribute('aria-haspopup','dialog');
+        more.onclick = event => show(item,chat,bubble,body,event);
+        bubble.append(more);
+        let timer, held = false, x, y, swipe = null;
+        function reset() {
+            swipe = null;
+            bubble.classList.remove('replyReady');
+            bubble.style.removeProperty('--drag');
+        }
         const stop = () => clearTimeout(timer);
         bubble.addEventListener('contextmenu', event => {
-            if (event.target.closest('a')) return;
+            if (event.target.closest('a,button')) return;
+            reset();
             event.preventDefault();
             stop();
             if (event.pointerType === 'touch') held=true;
@@ -211,16 +227,43 @@ const messageView = (() => {
         });
         bubble.addEventListener('pointerdown', event => {
             stop();
+            reset();
             held=false;
             if (!event.isPrimary || event.pointerType === 'mouse' || event.target.closest('a,button')) return;
             x=event.clientX; y=event.clientY;
-            timer = setTimeout(()=>{held=true; show(item,chat,bubble,body);},500);
+            if (event.pointerType === 'touch' && canReply(chat,item)
+                && !event.target.closest('pre,table,.tableWrap,img')) swipe = event.pointerId;
+            timer = setTimeout(()=>{reset(); held=true; show(item,chat,bubble,body);},500);
         });
-        bubble.addEventListener('pointermove', e=>{if(Math.hypot(e.clientX-x,e.clientY-y)>8)stop()});
-        for (const name of ['pointerup','pointercancel','lostpointercapture']) bubble.addEventListener(name,stop);
+        bubble.addEventListener('pointermove', e=>{
+            const dx=e.clientX-x, dy=Math.abs(e.clientY-y);
+            if (Math.hypot(dx,dy)<=8) return;
+            stop();
+            if (e.pointerId !== swipe) return;
+            if (dx <= 2*dy) return reset();
+            bubble.style.setProperty('--drag', Math.min(20,dx/3)+'px');
+            bubble.classList.toggle('replyReady',dx>=60);
+        });
+        bubble.addEventListener('pointerup', e=>{
+            stop();
+            const answer = e.pointerId === swipe && bubble.classList.contains('replyReady')
+                && e.clientX-x>=60 && e.clientX-x>2*Math.abs(e.clientY-y);
+            reset();
+            if (answer && !$('#messageOptions').open) {
+                selectReply(chat,item);
+            }
+        });
+        for (const name of ['pointercancel','lostpointercapture']) bubble.addEventListener(name,()=>{stop(); reset()});
         bubble.addEventListener('touchend', e=>{
             if(held && e.cancelable)e.preventDefault();
             held=false;
         },{passive:false});
     };
+    view.preview = text => {
+        const node = element('div','');
+        render(node,text,false);
+        for (const child of node.querySelectorAll('p,h3,li,th,td,pre,br')) child.after(' ');
+        return node.textContent;
+    };
+    return view;
 })();

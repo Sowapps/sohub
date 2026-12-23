@@ -53,7 +53,8 @@ final class DeliveryContract
                 'submit_before' => self::TIME,
                 'content' => Operation::Send->input()['properties']['input']['properties']['content'],
             ];
-            $result = self::object($result + $fields, array_keys($reference)) + [
+            $reply = self::object(['id'=>self::UUID, 'excerpt'=>['type'=>'string','maxLength'=>73]], ['id']);
+            $result = self::object($result + $fields + ['reply_context'=>$reply], array_keys($reference)) + [
                 'oneOf' => [['required' => ['state']], ['required' => array_keys($fields)]],
             ];
         } else {

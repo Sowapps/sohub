@@ -209,3 +209,9 @@ These are design checks and expected outcomes. They become executable acceptance
 | A second hosted customer | Organization context on every hop | Tenant lifecycle and quotas. No shared identity, cursor or retry namespace between customers |
 
 The proof of compatibility is a replay of earlier accepted exchanges against a new implementation, with the same observable meaning and access boundaries. New functionality can still require a new operation, profile or major. Nothing here promises compatibility with arbitrary future changes.
+
+## Reply context in a conversation
+
+The editor keeps the selected parent ID with the current draft. A reply uses `input.in_reply_to` in place of `input.target`. Canceling the selection preserves text and attachments. A rejected or ambiguous send retains the choice until the outcome is resolved. History resolves the quote using the visible parent and falls back to a neutral label when it is unavailable.
+
+On the first authorized dispatch of a reply the optional `reply_context` object gives the parent `id`. Its optional `excerpt` comes from the original message. It requires the same organization, conversation, reversed endpoints, visible delivery and current sender permissions. Whitespace is normalized and the limit is 72 Unicode characters plus an optional ellipsis. Neither image bytes nor a browser-provided quotation can enter this field. The adapter labels quoted text and keeps it inside the same terminal input. It can omit the excerpt to fit the line budget. Legacy readers may ignore the additional field. Later retries never return the actionable body again.

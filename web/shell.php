@@ -172,6 +172,10 @@ $connection = static function () use ($offer, $escape, $label) {
             <?php if ($can(Operation::Send)): ?>
             <form>
                 <button id="timing" type="button" aria-haspopup="dialog" hidden></button>
+                <div id="quoteDraft" hidden>
+                    <span dir="auto" role="status"></span>
+                    <button id="cancelReply" type="button" aria-label="<?= $label('cancelReply') ?>">×</button>
+                </div>
                 <div id="imageRail" class="imageRail" hidden></div>
                 <input hidden type="file" id="gallery" accept="image/png,image/jpeg,image/webp" multiple>
                 <input hidden type="file" id="camera" accept="image/png,image/jpeg,image/webp" capture="environment">

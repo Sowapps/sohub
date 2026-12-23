@@ -18,9 +18,19 @@ module.exports = async function messages(context, base) {
     const missed = {id:crypto.randomUUID(), contact_point_id:point.id,
         direction:'incoming',deliveries:[{state:'expired'}]};
     const envelope = {id:crypto.randomUUID(), revision:3, contact_point_id:point.id, text:'After unlock'};
-    let unlocked = false;
+    let unlocked = false, sent;
+    let reject = true;
     await page.route(base+'/app/v1/**',r=>{
         const url = r.request().url();
+        if (url.includes('messages.send')) {
+            const intent = r.request().postDataJSON();
+            sent = intent.input;
+            if (reject) return r.fulfill({status:400,json:{error:{code:'invalid_input'}}});
+            const result = {id:crypto.randomUUID(),in_reply_to:sent.in_reply_to,
+                contact_point_id:point.id,direction:'outgoing',content:sent.content,deliveries:[{state:'recorded'}]};
+            items.unshift(result);
+            return r.fulfill({json:{request_id:intent.request_id,result}});
+        }
         if (url.includes('messages.receive') && r.request().postDataJSON().input.delivery_id === envelope.id) {
             missed.content = {text:envelope.text};
             missed.deliveries[0].state = 'received';
@@ -79,6 +89,45 @@ module.exports = async function messages(context, base) {
         assert.equal(await page.getByText('After unlock').count(),1);
         await page.locator('#attach').waitFor();
         assert.equal(await page.locator('#draft').inputValue(), 'Still writing');
+        await page.setViewportSize({width:360,height:720});
+        const quote=page.locator('#quoteDraft');
+        const swipe = async distance => {
+            const row = late.locator('.messageBody p');
+            await row.scrollIntoViewIfNeeded();
+            const r = await row.boundingBox();
+            const move = async (type,x) => input.send('Input.dispatchTouchEvent',{type,
+                touchPoints:type==='touchEnd'?[]:[{x:r.x+6+x,y:r.y+6}]});
+            await move('touchStart',0);
+            for (let x=10; x<=distance; x+=10) await move('touchMove',x);
+            await move('touchEnd',0);
+        };
+        await swipe(30);
+        assert.equal(await quote.isVisible(),false);
+        await swipe(90);
+        await quote.waitFor();
+        assert.match(await quote.innerText(),/After unlock/);
+        await page.locator('#cancelReply').tap();
+        await quote.waitFor({state:'hidden'});
+        assert.equal(await page.locator('#draft').inputValue(), 'Still writing');
+        await page.evaluate(()=>syncHistory(false,true));
+        await plan.locator('.bubbleOptions').tap();
+        await button('Répondre').tap();
+        await quote.waitFor();
+        assert.match(await quote.innerText(),/Studio — Plan/);
+        if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/reply.png'});
+        await page.locator('.primary').tap();
+        await page.waitForFunction(()=>!active.sending && active.notice);
+        assert.equal(sent.in_reply_to, items[1].id);
+        assert.equal(sent.target,undefined);
+        assert.equal(sent.content.text,'Still writing');
+        assert.equal(await quote.isVisible(),true);
+        reject=false;
+        await page.locator('.primary').tap();
+        await quote.waitFor({state:'hidden'});
+        assert.match(await page.locator('article.outgoing blockquote').innerText(),/Plan/);
+        await page.locator('article.outgoing .bubbleOptions').tap();
+        assert.equal(await button('Répondre').count(),0);
+        await page.locator('#messageOptions button').first().tap();
         assert.deepEqual(errors,[]);
         console.log('Touch and keyboard menus, exact source, safe links and formatted copy passed.');
     } finally { await page.close(); }

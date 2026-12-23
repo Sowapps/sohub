@@ -9,6 +9,8 @@ module.exports = async function images(context,base) {
     page.on('pageerror', e => errors.push(e.message));
     const point = {name:'Photos',id:crypto.randomUUID(),capabilities:['text.receive.v1','image.receive.v1','turn.steer.v1']};
     const legacy = {name:'Legacy',id:crypto.randomUUID(),capabilities:['text.receive.v1']};
+    const reference = {id:crypto.randomUUID(),contact_point_id:point.id,direction:'incoming',
+        content:{text:'Which design?'},deliveries:[{state:'received'}]};
     const history = [];
     const originals = new Map();
     const png = require('node:fs').readFileSync(__dirname+'/../../web/icon-192.png');
@@ -16,13 +18,13 @@ module.exports = async function images(context,base) {
     await page.route(base+'/app/v1/**',r=>{
         const url = r.request().url();
         if (url.includes('messages.send')) {
-            const {content} = r.request().postDataJSON().input;
+            const {content,in_reply_to} = r.request().postDataJSON().input;
             history.unshift({id:crypto.randomUUID(),contact_point_id:point.id,direction:'outgoing',
-                content,deliveries:[{state:'recorded'}]});
+                content,in_reply_to,deliveries:[{state:'recorded'}]});
             return r.fulfill({json:{request_id:r.request().postDataJSON().request_id,result:history[0]}});
         }
         return r.fulfill({json:{result:{items:url.includes('contacts.list')?[legacy,point]:
-            url.includes('messages.list')?history:[]}}});
+            url.includes('messages.list')?[...history,reference]:[]}}});
     });
     await page.route(base+'/app/images/**',r=>{
         const req = r.request();
@@ -69,6 +71,16 @@ module.exports = async function images(context,base) {
         await rail.locator('img').nth(3).waitFor();
         assert(await rail.evaluate(el=>el.scrollWidth>el.clientWidth && el.offsetHeight < 100));
         assert.equal(await page.locator('#draft').inputValue(),'Review this');
+        const reply = async () => {
+            await page.locator('article.incoming .bubbleOptions').tap();
+            await page.getByText('Répondre',{exact:true}).tap();
+            await page.locator('#quoteDraft').waitFor();
+        };
+        await reply();
+        await page.locator('#cancelReply').tap();
+        await page.locator('#quoteDraft').waitFor({state:'hidden'});
+        assert.equal(await rail.locator('img').count(),4);
+        await reply();
         if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/images.png'});
         await rail.locator('img').last().tap({position:{x:12,y:49}});
         await page.locator('#mediaDialog img').waitFor();
@@ -78,10 +90,13 @@ module.exports = async function images(context,base) {
         await page.locator('.primary').tap();
         await page.getByText(/Échec du transfert/).waitFor();
         assert.equal(history.length,0);
+        assert.equal(await page.locator('#quoteDraft').isVisible(),true);
         assert.equal(await rail.locator('img').count(),3);
         await page.locator('.primary').tap();
         await page.locator('article img').last().waitFor();
         assert.equal(history.length,1);
+        assert.equal(history[0].in_reply_to,reference.id);
+        assert.equal(await page.locator('#quoteDraft').isVisible(),false);
         assert.equal(history[0].content.timing,'steer');
         assert(await page.locator('#timing').isHidden());
         assert.equal(history[0].content.text,'Review this');

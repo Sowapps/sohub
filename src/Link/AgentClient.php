@@ -20,8 +20,25 @@ enum AgentClient: string
         if (trim($text) !== $text || strpbrk($text, "\t\n") !== false) {
             $text = json_encode($text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         }
-        $literal = '[SoHub '.$request->message.'] '.$text;
-        return strlen($literal) <= 1024 ? $literal : null;
+        return self::context('[SoHub '.$request->message.'] '.$text, $request);
+    }
+
+    public static function context(string $line, SubmissionRequest $request, bool $bash = false): ?string
+    {
+        if ($request->parent) {
+            $reference = ' [Reply to '.$request->parent;
+            $end = ']'.($bash ? "'" : '');
+            $line = ($bash ? substr($line, 0, -1) : $line).$reference;
+            if ($request->excerpt) {
+                $quote = ' · quoted text '.json_encode($request->excerpt, JSON_HEX_APOS | JSON_UNESCAPED_UNICODE
+                    | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+                if (strlen($line.$quote.$end) <= 1024) {
+                    $line .= $quote;
+                }
+            }
+            $line .= $end;
+        }
+        return strlen($line) <= 1024 ? $line : null;
     }
 
     // Read only the live editor between its rules. Ignore historic prompts.

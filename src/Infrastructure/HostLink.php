@@ -155,7 +155,41 @@ final readonly class HostLink implements Link
             'operation' => $row['operation'], 'version' => $row['major'],
             'submit_before' => $write->expires_at,
             'content' => json_decode($row['content'], flags: JSON_THROW_ON_ERROR),
-        ], $write->request_id, true);
+        ] + $this->replyContext($host, $row), $write->request_id, true);
+    }
+
+    private function replyContext(Context $host, array $row): array
+    {
+        if (!$row['in_reply_to']) {
+            return [];
+        }
+        // Only a previously delivered message from this exact peer pair. The
+        // device supplies an ID, never a quote, a second target or an image.
+        $parent = $this->db->run(<<<'SQL'
+            SELECT m.*, a.context_id, a.delegation_id, a.session_id
+            FROM message m JOIN message_audit a ON a.message_id=m.id
+            JOIN delivery d ON d.message_id=m.id
+            WHERE m.id=? AND m.organization_id=? AND m.conversation_id=?
+                AND m.source_id=? AND m.target_id=? AND d.state IN ('transmitted','received','read')
+                AND m.observed_as IS DISTINCT FROM 'local' FOR SHARE OF m,d
+            SQL, [$row['in_reply_to'], $host->organization, $row['conversation_id'],
+                $row['target_id'], $row['source_id']])->fetch(PDO::FETCH_ASSOC);
+        $reference = ['id'=>$row['in_reply_to']];
+        if ($parent) {
+            try {
+                CurrentAccess::checkSender($this->access, $parent);
+                $text = json_decode($parent['content'], flags: JSON_THROW_ON_ERROR)->text;
+                $text = trim(preg_replace('/[\s\p{C}\p{Z}]+/u', ' ', $text));
+                if ($text !== '') {
+                    $reference['excerpt'] = mb_substr($text, 0, 72).(mb_strlen($text) > 72 ? '…' : '');
+                }
+            } catch (Fault $error) {
+                if (!in_array($error->status, [403,404,409], true)) {
+                    throw $error;
+                }
+            }
+        }
+        return ['reply_context'=>$reference];
     }
 
     public function acknowledge(Context $host, stdClass $write): Outcome
@@ -198,7 +232,7 @@ final readonly class HostLink implements Link
         $this->db->run('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$host->id.$write->request_id]);
         $select = <<<'SQL'
             SELECT d.id, d.revision, d.state, d.message_id, m.source_id, m.target_id, m.channel, m.operation, m.major,
-                m.content, m.actor_id, m.client_id, m.represented_id, audit.session_id, audit.delegation_id,
+                m.content, m.in_reply_to, m.conversation_id, m.actor_id, m.client_id, m.represented_id, audit.session_id, audit.delegation_id,
                 h.instance_id, audit.context_id, to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline
             SQL;
         $row = $this->db->run($select.' '.self::ASSIGNMENT.' AND d.id = :id FOR UPDATE OF d FOR SHARE OF h, p, member',

@@ -78,6 +78,11 @@ try {
     $f->check(!$f->sql("SELECT 1 FROM audit_event WHERE metadata::text LIKE ?", ['%'.$key.'%'])->fetchColumn(), 'No raw credential');
     require __DIR__.'/access/sessions.php';
     require __DIR__.'/access/replies.php';
+    if (in_array('--quote', $argv, true)) {
+        require __DIR__.'/access/quote.php';
+        echo "Reply context checks passed.\n";
+        return;
+    }
     if (in_array('--refresh', $argv, true)) {
         require __DIR__.'/access/refresh.php';
         echo "Driver handover checks passed.\n";

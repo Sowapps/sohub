@@ -18,6 +18,7 @@ php tests/access.php
 php tests/access.php --sharing
 php tests/access.php --late
 php tests/access.php --refresh
+php tests/access.php --quote
 php tests/access.php --images
 php tests/access.php --browser
 php tests/access.php --mobile

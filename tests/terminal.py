@@ -28,6 +28,9 @@ class Handler(BaseHTTPRequestHandler):
             raw = item.get('text','')
             if raw == 'Active local task' and os.getenv('SOHUB_SESSION_STEERING'):
                 self.server.guided.wait(9)
+            quoted_reply = re.search(r' \[Reply to [a-f0-9-]{36} · quoted text "Fixture metadata"\](\x27?)$', raw)
+            if quoted_reply:
+                raw = raw[:quoted_reply.start()]+quoted_reply[1]
             match = re.fullmatch(r'\[SoHub ([a-f0-9-]{36})\] (.*)', raw)
             if raw.startswith(": '[SoHub ") and raw.endswith("'"):
                 quoted = re.fullmatch(r'\[SoHub ([a-f0-9-]{36})\] (.*)', raw[3:-1])
@@ -40,6 +43,7 @@ class Handler(BaseHTTPRequestHandler):
                 break
             if match and os.getenv('SOHUB_SESSION_IMAGES'):
                 body = match[2] if isinstance(match,tuple) else json.loads(match[2])
+                assert quoted_reply, 'Image lost the chosen reply reference'
                 content, _, image = body.partition('\nAttached images:\n')
                 assert re.fullmatch('/tmp/sohub-[a-f0-9]{32}.png',image)
                 assert Path(image).stat().st_mode & 0o077 == 0

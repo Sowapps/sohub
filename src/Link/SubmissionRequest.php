@@ -21,12 +21,15 @@ final readonly class SubmissionRequest
         public int $deadline,
         public array $images = [],
         public ?int $guideAt = null,
+        public ?string $parent = null,
+        public ?string $excerpt = null,
     ) {}
 
     public function withPaths(array $paths): self
     {
         return new self($this->delivery, $this->revision, $this->attempt, $this->message, $this->contact,
-            $this->instance, $this->channel, $this->text."\nAttached images:\n".implode("\n", $paths), $this->deadline, [], $this->guideAt);
+            $this->instance, $this->channel, $this->text."\nAttached images:\n".implode("\n", $paths), $this->deadline, [],
+            $this->guideAt, $this->parent, $this->excerpt);
     }
 
     // Called only on an authenticated response to the original dispatch.
@@ -42,10 +45,17 @@ final readonly class SubmissionRequest
         if (isset($content->timing) !== ($guideAt !== null)) {
             return null;
         }
+        $reference = (object) ($result->reply_context ?? []);
+        if (isset($reference->excerpt)) {
+            Contract::text($reference->excerpt);
+            if (preg_match('/[\p{C}\p{Zl}\p{Zp}]/u', $reference->excerpt)) {
+                return null;
+            }
+        }
         return new self(
             $result->id, $result->revision, $result->attempt_id, $result->message_id,
             $result->contact_point_id, $result->instance, $result->channel, $content->text,
-            strtotime($result->submit_before), $content->images ?? [], $guideAt,
+            strtotime($result->submit_before), $content->images ?? [], $guideAt, $reference->id ?? null, $reference->excerpt ?? null,
         );
     }
 }
