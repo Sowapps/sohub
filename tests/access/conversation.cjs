@@ -13,14 +13,20 @@ module.exports = async function conversation(context, base) {
         id:crypto.randomUUID(), contact_point_id:point.id, content:{text:'Test '+i+' '+ 'content '.repeat(14)},
         deliveries:[{state:'received'}], direction:i%2 ? 'outgoing' : 'incoming'
     }));
-    let end = 30, connected = false;
+    const replacement = {...point,id:crypto.randomUUID()};
+    let end = 30, connected = false, archived = false;
     await page.route(base+'/app/v1/**', async route => {
         const url = new URL(route.request().url());
         let result = {items:[]};
         if (connected && url.pathname.endsWith('/contacts.list.v1')) result.items = [point];
         if (url.pathname.endsWith('/messages.list.v1')) {
+            if (url.searchParams.get('contact_point_id')===replacement.id) return route.fulfill({json:{result}});
             if (url.searchParams.has('cursor')) result.items = rows.slice(0,10).reverse();
             else result = {items:rows.slice(10,end).reverse(), next_cursor:'older'};
+        }
+        if (archived && url.searchParams.get('sessions')==='retained') {
+            if (url.pathname.endsWith('/contacts.list.v1')) result.items = [replacement,point];
+            if (url.pathname.endsWith('/messages.list.v1')) result.archived_at = point.archived_at;
         }
         await route.fulfill({json:{result}});
     });
@@ -85,6 +91,20 @@ module.exports = async function conversation(context, base) {
             const nav = document.querySelector('.tabs').getBoundingClientRect();
             return field.top >= 0 && field.bottom <= (nav.height ? nav.top : innerHeight) && nav.bottom <= innerHeight;
         }), 'Short-screen navigation covers the composer');
+        await page.setViewportSize({width:360,height:720});
+        archived = true;
+        point.archived_at = new Date().toISOString();
+        point.capabilities = [];
+        await page.evaluate(()=>syncHistory(false,true));
+        await page.getByText('Session terminée · Lecture seule').waitFor();
+        assert(await page.locator('#draft').isHidden());
+        assert(await log.getByText(/^Test 30 /).isVisible());
+        await page.locator('#back').click();
+        await page.getByText(/Lecture seule · Fin le/).waitFor();
+        await page.locator('#rows button').first().click();
+        await page.locator('#draft').waitFor();
+        assert.equal(await page.locator('#draft').inputValue(),'');
+        assert.equal(await log.locator('article').count(),0);
         assert.deepEqual(errors, []);
         console.log('Reading position and reduced French viewport passed.');
     } finally {

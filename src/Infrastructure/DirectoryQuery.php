@@ -18,6 +18,7 @@ final readonly class DirectoryQuery implements Directory
     {
         $cursor = new PageCursor($this->db, $caller, $operation, $filter);
         $params = ['context' => $caller->id, 'query' => $filter->query ?? '', 'organization' => $caller->organization];
+        $retained = $operation === Operation::Contacts && SessionWindow::requested($caller, $filter);
         $sql = match ($operation) {
             Operation::Devices => <<<'SQL'
                 SELECT r.id, r.revision, r.name,
@@ -27,15 +28,27 @@ final readonly class DirectoryQuery implements Directory
                 SQL,
             Operation::Contacts => <<<'SQL'
                 SELECT r.id, r.revision, r.name, r.capabilities, r.availability,
+                    to_char(w.deadline, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS session_until,
+                    to_char(w.closed, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS archived_at,
                     to_char(r.observed_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS observed_at
                 FROM contact_point r JOIN allowed_contact g ON g.contact_id = r.id
                 JOIN membership m ON m.organization_id = r.organization_id AND m.actor_id = r.actor_id AND m.enabled
                 LEFT JOIN device d ON d.id = r.device_id
-                WHERE r.ended_at IS NULL
-                AND NOT EXISTS (SELECT 1 FROM unavailable_session WHERE contact_id = r.id) AND d.revoked_at IS NULL
+                LEFT JOIN windows w ON w.contact=r.id
+                WHERE ((r.ended_at IS NULL AND NOT EXISTS (SELECT 1 FROM unavailable_session WHERE contact_id = r.id))
+                    OR w.closed IS NOT NULL) AND d.revoked_at IS NULL
                 AND NOT EXISTS (SELECT 1 FROM person_access WHERE actor_id = r.actor_id AND NOT usable)
                 SQL,
         };
+        if ($operation === Operation::Contacts) {
+            $windows = 'SELECT NULL::uuid AS contact, NULL::timestamptz AS deadline, NULL::timestamptz AS closed WHERE false';
+            if ($retained) {
+                $params['actor'] = $caller->actor;
+                $params['source'] = $caller->source;
+                $windows = SessionWindow::OWNED.' AND owner.actor_id=:actor AND owner.source_id=:source';
+            }
+            $sql = 'WITH windows AS ('.$windows.') '.$sql;
+        }
         if ($operation === Operation::Devices) {
             $params['person'] = $caller->represented ?? $caller->actor;
         }
@@ -58,16 +71,21 @@ final readonly class DirectoryQuery implements Directory
         }
         if ($last = $cursor->after()) {
             $params['last'] = $last['last_id'];
-            $sql .= ' AND r.id > :last';
+            $sql .= $retained ? ' AND r.id < :last' : ' AND r.id > :last';
         }
         $params['size'] = $cursor->limit + 1;
-        $items = $this->db->run($sql.' ORDER BY r.id LIMIT :size', $params)->fetchAll(PDO::FETCH_ASSOC);
+        $items = $this->db->run($sql.' ORDER BY r.id '.($retained ? 'DESC' : 'ASC').' LIMIT :size', $params)->fetchAll(PDO::FETCH_ASSOC);
         $result = $cursor->finish($items);
         foreach ($items as $index => $item) {
             if (isset($item['capabilities'])) {
                 $items[$index]['capabilities'] = json_decode($item['capabilities'], flags: JSON_THROW_ON_ERROR);
-                if ($item['observed_at'] === null) {
+                if ($item['archived_at'] !== null) {
+                    $items[$index]['capabilities'] = [];
+                    $items[$index]['availability'] = 'offline';
                     unset($items[$index]['observed_at']);
+                }
+                foreach (['archived_at','session_until','observed_at'] as $name) {
+                    if ($item[$name] === null) unset($items[$index][$name]);
                 }
             }
         }

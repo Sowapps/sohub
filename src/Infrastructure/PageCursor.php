@@ -26,6 +26,9 @@ final readonly class PageCursor
         if (isset($filter->contact_point_id)) {
             $query[] = $filter->contact_point_id;
         }
+        if (isset($filter->sessions)) {
+            $query[] = ['sessions'=>$filter->sessions];
+        }
         $this->scope = [
             'context' => $caller->id,
             'operation' => $operation->operation(), 'major' => $operation->major(),

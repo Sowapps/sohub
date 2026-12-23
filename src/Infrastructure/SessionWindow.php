@@ -1,0 +1,85 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Infrastructure;
+
+use PDO;
+use Sowapps\SoHub\Application\Context;
+use Sowapps\SoHub\Protocol\{Fault, Operation};
+
+// The original phone and host device, not a mutable session name, identify
+// the participants. A normal End retires the session and binding together.
+// An independent withdrawal of either must never qualify as a normal End.
+final class SessionWindow
+{
+    public const string OWNED = <<<'SQL'
+        SELECT p.id AS contact, p.device_id, p.organization_id, p.name, b.instance_id,
+            owner.actor_id, owner.source_id, owner.id AS issuer,
+            least(s.expires_at,h.expires_at) AS deadline,
+            CASE WHEN least(p.ended_at,s.expires_at,h.expires_at) <= statement_timestamp()
+                THEN least(p.ended_at,s.expires_at,h.expires_at) END AS closed
+        FROM host_binding b
+        JOIN contact_point p ON p.id=b.target_id AND p.instance_id=b.instance_id
+        JOIN device d ON d.id=p.device_id AND d.revoked_at IS NULL
+        JOIN access_context h ON h.id=b.context_id AND h.revoked_at IS NULL
+        JOIN contact_point hp ON hp.id=h.source_id AND hp.ended_at IS NULL AND hp.device_id=d.id
+        JOIN membership hm ON hm.actor_id=h.actor_id AND hm.organization_id=h.organization_id AND hm.enabled
+        JOIN membership sm ON sm.actor_id=p.actor_id AND sm.organization_id=p.organization_id AND sm.enabled
+        JOIN managed_credential k ON k.context_id=h.id AND k.kind='host'
+        JOIN access_context owner ON owner.id=k.issuer_id AND owner.revoked_at IS NULL
+        JOIN allowed_contact ac ON ac.context_id=owner.id AND ac.contact_id=p.id
+        JOIN allowed_device ad ON ad.context_id=owner.id AND ad.device_id=d.id
+        JOIN managed_credential sk ON sk.issuer_id=h.id AND sk.kind='session'
+        JOIN access_context s ON s.id=sk.context_id AND s.source_id=p.id AND s.actor_id=p.actor_id
+        WHERE owner.channel IN ('web','phone') AND owner.represented_id IS NULL
+            AND owner.delegation_id IS NULL AND owner.source_id IS NOT NULL
+            AND s.revoked_at IS NOT DISTINCT FROM p.ended_at
+            AND b.revoked_at IS NOT DISTINCT FROM p.ended_at
+        SQL;
+
+    public static function requested(Context $caller, \stdClass $filter): bool
+    {
+        if (!isset($filter->sessions)) {
+            return false;
+        }
+        if (!$caller->source || $caller->represented || $caller->delegation
+            || !in_array($caller->channel, ['web','phone'], true)
+            || !in_array(Operation::History, $caller->operations, true)) {
+            throw Fault::denied();
+        }
+        return true;
+    }
+
+    public static function describe(Database $db, Context $caller, string $contact): array
+    {
+        $row = $db->run('WITH owned AS ('.self::OWNED.') '.<<<'SQL'
+            SELECT to_char(deadline, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS session_until,
+                to_char(closed, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS archived_at
+            FROM owned o JOIN allowed_contact g ON g.contact_id=o.contact
+            WHERE g.context_id=? AND o.organization_id=? AND o.actor_id=? AND o.source_id=? AND o.contact=?
+            SQL, [$caller->id, $caller->organization, $caller->actor, $caller->source, $contact])->fetch(PDO::FETCH_ASSOC);
+        return array_filter($row ?: []);
+    }
+
+    // Only during a fresh sign-in on the same device. The previously approved
+    // pairing can survive a login timeout, never a revoked login or device.
+    public static function restore(Database $db, string $previous, string $current): void
+    {
+        $db->run('WITH owned AS ('.self::OWNED.'), matched AS ('.<<<'SQL'
+            SELECT o.* FROM owned o
+            JOIN access_context before_login ON before_login.id=? AND before_login.revoked_at IS NULL
+            JOIN allowed_contact prior ON prior.context_id=before_login.id AND prior.contact_id=o.contact
+            JOIN allowed_device device ON device.context_id=before_login.id AND device.device_id=o.device_id
+            JOIN access_context fresh ON fresh.id=? AND fresh.revoked_at IS NULL
+            WHERE fresh.source_id=o.source_id AND fresh.actor_id=o.actor_id AND fresh.organization_id=o.organization_id
+                AND before_login.source_id=fresh.source_id AND before_login.actor_id=fresh.actor_id
+                AND before_login.client_id=fresh.client_id AND before_login.organization_id=fresh.organization_id
+        ), devices AS (
+            INSERT INTO allowed_device SELECT DISTINCT organization_id, ?::uuid, device_id FROM matched
+            ON CONFLICT DO NOTHING
+        )
+        INSERT INTO allowed_contact SELECT organization_id, ?::uuid, contact FROM matched ON CONFLICT DO NOTHING
+        SQL, [$previous,$current,$current,$current]);
+    }
+}

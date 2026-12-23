@@ -163,6 +163,7 @@ $connection = static function () use ($offer, $escape, $label) {
                 <p id="sharingStatus" role="status"></p>
                 <button id="closeDetails" type="button"><?= $label('close') ?></button>
             </dialog>
+            <p id="archive" role="status" hidden></p>
             <small id="sourceStatus" role="status" hidden></small>
             <button id="older" type="button" hidden><?= $label('older') ?></button>
             <p id="syncStatus" role="status"></p>

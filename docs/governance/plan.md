@@ -221,3 +221,5 @@ K4 · Compared the [composer study](../design/composer.html) to French Chromium 
 ## L · Renewing a mobile session
 
 L1 · The workshop and mobile browser both expand the empty editor from 44 to 68 px on focus and return to one line on blur. The touch test checks menu selection and draft images across focus changes. Account submission retains the action field, blocks resubmission and resets on page restore. The server connection shows progress during a held request. Both account origins, stale approval, replay refusal, a paused pane and notification reopening passed in isolation.
+
+L2 · `tests/access.php --window` covers opt-in history, expiry, end, distinct same-name registrations, read-only access, cursor isolation and withdrawal. The mobile browser changes a live editor into a read-only thread without transferring the draft to its replacement. A second account cannot restore the first device's grants.

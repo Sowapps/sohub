@@ -25,3 +25,11 @@ An adapter may request `outbound: true` together with sharing support at registr
 ## Retained replies after a phone reconnects
 
 The alert and delivery deadlines still bound notification and execution. While retained session text remains authorized, the inbox can return the original envelope to its intended browser after this window. A receipt must refer to the current revision. Queue cleanup, stale revisions, duplicate receipts and a revoked session do not create another alert or terminal submission. An incoming history item can include `recovered: true` when the browser acknowledged the reply after its deadline. This marks receipt by a client. It makes no claim that a person has read the message.
+
+## Session history across interruptions
+
+A human browser can opt into retained conversations using `sessions=retained` on `contacts.list.v1` and on `messages.list.v1` scoped to one contact. Include the option on every page. The directory then orders new registrations first. The default catalogue retains its earlier behavior. Session metadata includes the UTC deadline `session_until` and, when closed, `archived_at`. An archived contact advertises no actions. Ordinary delivery, point lookup, submission and image access still use current authorization.
+
+Only the original device and actor in the same organization can reopen an authorized history. Recheck the device, binding, grants, memberships and host. Natural expiry or an ordinary end can leave a readable history. Separate withdrawal, device removal or disabled access must close it. Never disclose a pending recipient body. After fresh authentication on that device, a natural web login timeout can preserve its own managed conversations. An independently revoked view cannot serve as a source for restoring them.
+
+A new instance, including one with the same name, has its own point and empty draft. Neither pending input, uncertain delivery, prior message references nor attachment uploads may be redirected. A client that loses the selected instance must stop sending and return to Messages for the next authorization.

@@ -161,6 +161,7 @@ final readonly class Browser implements IdentityProvider
             JOIN device d ON d.id = p.device_id
             WHERE g.context_id = ? AND c.revoked_at IS NULL AND c.expires_at > clock_timestamp()
             AND d.revoked_at IS NULL AND p.ended_at IS NULL', [$context, $old['id']]);
+        \Sowapps\SoHub\Infrastructure\SessionWindow::restore($this->db, $old['id'], $context);
         $this->db->run('INSERT INTO allowed_operation SELECT ?, operation, major FROM allowed_operation
             WHERE context_id = ?', [$context, $old['id']]);
         return true;

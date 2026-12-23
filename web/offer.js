@@ -33,7 +33,7 @@
                         if (blocked || active || view !== 'contacts' || $('#search').value || !navigator.onLine) break;
                         await load();
                         if (blocked || active || view !== 'contacts' || $('#search').value
-                            || $('#rows').childElementCount || Date.now() >= deadline || Date.now() < retryAt) break;
+                            || $('#rows .row:not([data-archived])') || Date.now() >= deadline || Date.now() < retryAt) break;
                         if ($('#feedback').textContent === t.unavailable) break;
                         await new Promise(resolve => setTimeout(resolve, 1000));
                     } while (true);

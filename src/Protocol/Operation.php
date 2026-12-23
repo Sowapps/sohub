@@ -105,7 +105,8 @@ enum Operation: string
                 'query' => ['type' => 'string', 'maxLength' => 256],
                 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 25],
                 'cursor' => $uuid,
-            ] + ($this === self::History ? ['conversation_id' => $uuid, 'contact_point_id' => $uuid] : [])),
+            ] + ($this !== self::Devices ? ['sessions'=>['enum'=>['retained']]] : [])
+                + ($this === self::History ? ['conversation_id' => $uuid, 'contact_point_id' => $uuid] : [])),
             self::Message => self::object(['message_id' => $uuid, 'original_request_id' => $uuid])
                 + ['oneOf' => [['required' => ['message_id']], ['required' => ['original_request_id']]]],
             self::Send => self::object([
@@ -154,6 +155,7 @@ enum Operation: string
             $required = array_keys($fields);
             if ($this === self::Contacts) {
                 $fields['observed_at'] = $time;
+                $fields['session_until'] = $fields['archived_at'] = $time;
             }
             $result = self::object([
                 'items' => ['type' => 'array', 'items' => self::object($fields, $required), 'maxItems' => 100],
@@ -185,7 +187,7 @@ enum Operation: string
             if ($this === self::History) {
                 $result = self::object([
                     'items' => ['type' => 'array', 'items' => $result, 'maxItems' => 100],
-                    'next_cursor' => $uuid,
+                    'next_cursor' => $uuid, 'session_until' => $time, 'archived_at' => $time,
                 ], ['items']);
             }
         }

@@ -153,6 +153,8 @@ function controls() {
     $('#older').hidden = !chat.cursor;
     $('#older').disabled = chat.syncing || busy || !navigator.onLine;
     $('#syncStatus').textContent = chat.syncNotice || '';
+    $('#archive').hidden = !chat.point.archived_at;
+    $('#archive').textContent = chat.point.archived_at ? t.archived : '';
     if (!$('form')) return;
     $('form').hidden = !canWrite(chat.point);
     $('#quoteDraft').hidden = !chat.reply;
@@ -198,7 +200,7 @@ function renderChat() {
         }
         if (item.recovered && !item.observed) bubble.querySelector('small').textContent = t.recovered;
         if (item.text === undefined) {
-            const status = item.direction === 'incoming' && ['recorded','expired'].includes(item.state)
+            const status = active.point.archived_at ? t.undelivered : item.direction === 'incoming' && ['recorded','expired'].includes(item.state)
                 ? (navigator.onLine ? (active.receiptFailed ? t.unavailable : t.recovering) : t.offlineMessage) : t[item.state] || t.unknown;
             bubble.querySelector(':scope > p').textContent = status;
             bubble.querySelector('small').hidden = true;
@@ -233,9 +235,21 @@ async function syncHistory(older = false, background = false) {
     controls();
     try {
         const query = new URLSearchParams({ contact_point_id: chat.point.id });
+        query.set('sessions','retained');
         if (older && chat.cursor) query.set('cursor', chat.cursor);
         const result = await request('messages.list.v1?' + query);
         if (generation !== (chat.change || 0)) return;
+        if (result.archived_at || (chat.point.session_until && !result.session_until)) {
+            const newlyClosed = !chat.point.archived_at;
+            chat.point = {...chat.point, capabilities:[], archived_at:result.archived_at || chat.point.session_until};
+            if (newlyClosed && active === chat) {
+                $('#sessionDetails')?.close();
+                $('#messageOptions')?.close();
+                $('#mediaDialog')?.close();
+                document.dispatchEvent(new Event('sohub-contact'));
+            }
+            changed = newlyClosed;
+        } else if (result.session_until) chat.point.session_until = result.session_until;
         const rows = result.items.filter(item => item.contact_point_id === chat.point.id).reverse().map(item => ({
             recovered: item.recovered, timing: item.content?.timing, images: item.content?.images,
             observed: item.observed_as,
@@ -258,7 +272,7 @@ async function syncHistory(older = false, background = false) {
                 chat.expanded = false;
             }
         }
-        changed = JSON.stringify(chat.history) !== JSON.stringify(history);
+        changed = changed || JSON.stringify(chat.history) !== JSON.stringify(history);
         if (changed) chat.history = history;
         chat.cursor = cursor;
         chat.syncNotice = '';
@@ -281,7 +295,7 @@ function displayId(id) {
 }
 
 function canWrite(point) {
-    return rights.includes('messages.send') && point.capabilities.includes('text.receive.v1');
+    return !point.archived_at && rights.includes('messages.send') && point.capabilities.includes('text.receive.v1');
 }
 
 function row(item) {
@@ -298,8 +312,16 @@ function row(item) {
     body.append(element('strong', item.name));
     line.append(body);
     if (!device) {
-        body.append(element('small', canWrite(item) ? t.text : enabled ? t.readOnly : t.unsupported));
-        line.append(displayId(item.id));
+        const date = item.archived_at || item.session_until;
+        if (date) {
+            const label = item.archived_at ? t.archivedAt : t.sessionUntil;
+            body.append(element('small', label + ' ' + new Date(date).toLocaleString(document.documentElement.lang,
+                {dateStyle:'short',timeStyle:'short'})));
+            if (item.archived_at) line.dataset.archived = 'true';
+        } else {
+            body.append(element('small', canWrite(item) ? t.text : enabled ? t.readOnly : t.unsupported));
+            line.append(displayId(item.id));
+        }
     }
     if (enabled) line.addEventListener('click', () => select(item));
     return line;
@@ -309,6 +331,7 @@ async function load(append = false, background = false) {
     if (blocked || !view || !navigator.onLine) return;
     const revision = ++generation;
     const params = new URLSearchParams({ query: $('#search').value, limit: '25' });
+    if (view === 'contacts' && rights.includes('messages.list')) params.set('sessions','retained');
     if (append && next) params.set('cursor', next);
     loadingDirectory = true;
     if (!background) {
@@ -318,13 +341,14 @@ async function load(append = false, background = false) {
     try {
         const page = await request(view + '.list.v1?' + params);
         if (revision !== generation) return;
+        const visible = page.items.some(item => !item.archived_at) || (!connectionStarted && page.items.length);
         if (!append) {
             directoryUpdate = Date.now();
             const snapshot = JSON.stringify([view, page.items]);
             if (background && snapshot === directorySnapshot) {
                 next = page.next_cursor;
                 $('#more').hidden = !next;
-                $('#feedback').textContent = directoryNotice(page.items.length);
+                $('#feedback').textContent = directoryNotice(visible);
                 return;
             }
             directorySnapshot = snapshot;
@@ -350,7 +374,7 @@ async function load(append = false, background = false) {
         }
         next = page.next_cursor;
         $('#more').hidden = !next;
-        $('#feedback').textContent = directoryNotice($('#rows').childElementCount);
+        $('#feedback').textContent = directoryNotice(append ? $('#rows').childElementCount : visible);
     } catch {
         if (revision !== generation) return;
         $('#feedback').textContent = t.unavailable;
@@ -502,7 +526,7 @@ window.setInterval(() => {
 window.addEventListener('offline', network);
 // Read-only fallback until the installation supplies real-time change signals.
 async function refreshCapabilities(chat) {
-    if (!rights.includes('contacts.list') || chat.point.capabilities.includes('image.receive.v1')
+    if (chat.point.archived_at || !rights.includes('contacts.list') || chat.point.capabilities.includes('image.receive.v1')
         || !chat.point.capabilities.includes('sync.session.v1') || Date.now() < (chat.nextProbe || 0)) return;
     chat.nextProbe = Date.now() + 15000;
     try {

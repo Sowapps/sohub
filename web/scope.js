@@ -32,7 +32,7 @@ if (!document.querySelector('#access') && ['messages.inbox', 'messages.receive',
     .every(name => rights.includes(name))) {
     let receiving = false;
     async function receive() {
-        if (receiving || blocked || !active || document.hidden || !navigator.onLine || Date.now() < retryAt) return;
+        if (receiving || blocked || !active || active.point.archived_at || document.hidden || !navigator.onLine || Date.now() < retryAt) return;
         const chat = active;
         receiving = true;
         try {
