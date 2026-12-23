@@ -116,6 +116,15 @@ final readonly class Browser implements IdentityProvider
         }
     }
 
+    public function workspace(string $context): array
+    {
+        return $this->db->run('SELECT n.name AS organization, d.name AS device
+            FROM access_context c LEFT JOIN organization_name n ON n.organization_id = c.organization_id
+            LEFT JOIN contact_point p ON p.organization_id = c.organization_id AND p.id = c.source_id
+            LEFT JOIN device d ON d.id = p.device_id AND d.organization_id = c.organization_id
+            WHERE c.id = ?', [$context])->fetch(PDO::FETCH_ASSOC) ?: [];
+    }
+
     public function canInitialize(string $context): bool
     {
         return (bool) $this->db->run('SELECT 1 FROM access_context c JOIN web_login w ON c.id = w.context_id

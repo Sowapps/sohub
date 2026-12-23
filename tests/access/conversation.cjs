@@ -30,6 +30,13 @@ module.exports = async function conversation(context, base) {
         const log = page.locator('#history');
         const reading = log.locator('article').filter({hasText:'Test 14 '});
         await reading.waitFor();
+        for (const width of [1280, 880, 768, 360, 320]) {
+            await page.setViewportSize({width, height:760});
+            await page.locator('#directory').waitFor({state:width >= 1100 ? 'visible' : 'hidden'});
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth
+                && document.querySelector('#draft').getBoundingClientRect().bottom <= innerHeight), true);
+            if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/thread'+width+'.png'});
+        }
         const offset = () => reading.evaluate(row => row.getBoundingClientRect().top -
             row.parentElement.getBoundingClientRect().top);
         await reading.evaluate(row => row.scrollIntoView({block:'start'}));

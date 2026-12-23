@@ -23,7 +23,7 @@ async function enroll(desk, phone) {
         await page.waitForURL(hub+'/app/');
         if (page === desk) {
             await page.locator('[name=name]').fill('Computer');
-            await click(page, 'Register this computer');
+            await click(page, 'Register this device');
             await page.locator('#directory').waitFor();
             await page.goto(hub+'/app/access');
         }
@@ -32,11 +32,11 @@ async function enroll(desk, phone) {
     await click(desk, 'Confirm');
     const code = await desk.locator('dialog textarea').inputValue();
     await click(desk, 'Close');
-    await click(phone, 'Set up this phone');
+    await click(phone, 'Connect this device');
     await phone.locator('dialog input').first().fill(code);
     await phone.locator('dialog input').last().fill('Telephone');
     await click(phone, 'Confirm');
-    await phone.getByText(/Confirm on your computer/).waitFor();
+    await phone.getByText(/Confirm on your registered device/).waitFor();
     await click(desk, 'Review request');
     await desk.locator('dialog').getByText(/Telephone/).waitFor();
     await click(desk, 'Confirm');

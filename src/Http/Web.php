@@ -90,7 +90,7 @@ final readonly class Web
         }
         foreach (['install.js' => 'text/javascript', 'scope.js' => 'text/javascript', 'app.css' => 'text/css', 'app.js' => 'text/javascript',
             'conversation.css' => 'text/css', 'conversation.js' => 'text/javascript',
-            'manage.css' => 'text/css', 'manage.js' => 'text/javascript'] as $name => $type) {
+            'layout.css' => 'text/css', 'manage.css' => 'text/css', 'manage.js' => 'text/javascript'] as $name => $type) {
             if ($request->getPathInfo() === '/app/'.$name) {
                 return new Response(file_get_contents(self::ROOT.$name), 200, $headers + ['Content-Type' => $type]);
             }
@@ -118,6 +118,9 @@ final readonly class Web
         $can = static fn (Operation $op): bool => in_array($op, $visible, true);
         $account = $this->accountOrigin;
         $first = $this->identity instanceof \Sowapps\SoHub\Identity\Browser && $this->identity->canInitialize($context);
+        $workspace = $this->identity instanceof \Sowapps\SoHub\Identity\Browser
+            ? $this->identity->workspace($context) : [];
+        $setup = $can(Operation::PairOffer);
         ob_start();
         require self::ROOT.'shell.php';
         return new Response(ob_get_clean(), 200, $headers);

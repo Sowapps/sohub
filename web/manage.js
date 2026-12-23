@@ -155,7 +155,7 @@ function device(item) {
         actions.push(button(t.remove, () => action(t.remove, description + '. ' + t.cutoff,
             'devices.remove', () => ({device_id: item.id}), item.revision)));
     }
-    return row(item.name, t[item.owner_kind] + ' · ' + item.id, actions);
+    return row(item.name, t[item.owner_kind] + ' · #' + item.id.slice(-8), actions);
 }
 
 function list(title, operation, render) {
@@ -195,7 +195,7 @@ function member(item) {
             'members.role', () => ({actor_id: item.id, administrator: !item.administrator}), item.revision)));
     }
     const parts = [item.self && t.myself, title, !item.enabled && t.suspended];
-    return row(parts.filter(Boolean).join(' · '), item.id, actions);
+    return row(parts.filter(Boolean).join(' · '), '#' + item.id.slice(-8), actions);
 }
 
 async function locks() {
@@ -291,6 +291,17 @@ function tokens() {
 
 let pendingChallenge;
 
+// Only platform hints are available. Never infer a hostname from the website address.
+const platform = navigator.userAgentData?.platform || navigator.userAgent;
+const mobile = /Android|iPhone|iPad|iOS/i.test(platform);
+const suggestion = /Android/i.test(platform) ? t.androidName : /iPad/i.test(platform) ? 'iPad'
+    : /iPhone|iOS/i.test(platform) ? 'iPhone' : /Windows/i.test(platform) ? 'PC Windows'
+    : /Mac/i.test(platform) ? 'Mac' : /Linux/i.test(platform) ? 'PC Linux' : '';
+const deviceName = document.querySelector('form[action="/computer"] input[name=name]');
+if (deviceName && !deviceName.value) deviceName.value = suggestion;
+const help = document.querySelector('#mobileHelp');
+if (help && mobile && !matchMedia('(display-mode: standalone)').matches && !navigator.standalone) help.hidden = false;
+
 function pairing() {
     const controls = [];
     if (can('devices.challenge')) controls.push(button(t.pairStart, () =>
@@ -303,6 +314,7 @@ function pairing() {
         const name = node('input');
         name.required = true;
         name.maxLength = 100;
+        name.value = suggestion;
         action(t.pairPhone, t.phoneHelp, 'devices.prove', () => {
             const [challenge_id, proof] = code.value.trim().split('.');
             return {challenge_id, code: proof, name: name.value.trim()};
@@ -321,7 +333,9 @@ function pairing() {
             }
         }));
     }
-    if (controls.length) sections.append(row(t.pairTitle, t.phoneHelp, controls));
+    if (controls.length) sections.append(can('devices.prove')
+        ? row(t.haveCode, t.phoneHelp, controls)
+        : row(t.pairTitle, t.pairHelp, controls));
 }
 
 function load() {

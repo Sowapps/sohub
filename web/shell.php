@@ -25,45 +25,64 @@ $label = static fn (string $key) => $escape($copy[$key]);
     <link rel="stylesheet" href="/app/conversation.css">
     <script defer src="/app/conversation.js"></script>
     <?php endif ?>
+    <link rel="stylesheet" href="/app/layout.css">
     <script defer src="/app/scope.js"></script>
     <script defer src="/app/install.js"></script>
 </head>
 <body data-scope="<?= $escape($context) ?>" data-copy="<?= $escape(json_encode($copy, JSON_THROW_ON_ERROR)) ?>"
       data-operations="<?= $escape(json_encode($operations, JSON_THROW_ON_ERROR)) ?>">
-<div class="shell">
+<div class="shell<?= $setup ? ' setup' : '' ?>">
     <header>
         <a class="brand" href="/app/" aria-label="SoHub"><b>So</b><span>Hub</span></a>
-        <span class="who" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
-        </span>
+        <?php if ($workspace['organization'] ?? null): ?>
+        <span class="workspace"><?= $escape($workspace['organization']) ?></span>
+        <?php endif ?>
+        <?php if ($account): ?>
+        <a class="profile" href="<?= $escape($account) ?>/home" aria-label="<?= $label('myAccount') ?>">
+            <span class="who"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
+            <span><?= $label('myAccount') ?></span>
+        </a>
+        <?php endif ?>
     </header>
     <?php if ($managing): ?>
     <main id="access" data-admin="<?= (int) $viewer->administrator ?>">
-        <h1><?= $label('administration') ?></h1>
-        <p class="meta"><?= $label('organization') ?> · <?= $escape($viewer->organization) ?></p>
+        <h1><?= $label($first ? 'firstTitle' : ($setup ? 'pairPhone' : 'administration')) ?></h1>
         <p id="feedback" role="status"></p>
-        <?php if ($account): ?><a href="<?= $escape($account) ?>/home"><?= $label('accountTitle') ?></a><?php endif ?>
         <?php if ($first): ?>
-        <form action="/computer" method="post">
+        <p class="intro"><?= $label('firstHelp') ?></p>
+        <form class="card" action="/computer" method="post">
             <input type="hidden" name="view" value="<?= $escape($context) ?>">
-            <label><?= $label('computerName') ?><input name="name" required maxlength="100"></label>
+            <label><?= $label('computerName') ?><input name="name" required maxlength="100" autocomplete="off"></label>
+            <p class="meta"><?= $label('deviceHelp') ?></p>
             <button type="submit" class="primary"><?= $label('firstComputer') ?></button>
         </form>
+        <?php elseif ($workspace['device'] ?? null): ?>
+        <section class="card current">
+            <h2><?= $label('thisDevice') ?></h2>
+            <strong><?= $escape($workspace['device']) ?></strong>
+            <a href="/app/"><?= $label('messages') ?> ›</a>
+        </section>
         <?php endif ?>
         <div id="sections"></div>
-        <section id="install">
-            <h2><?= $label('installTitle') ?></h2>
-            <p><?= $label('installHelp') ?></p>
+        <?php if (!$setup): ?>
+        <section id="install" class="card">
+            <div id="mobileHelp" hidden>
+                <h2><?= $label('installTitle') ?></h2>
+                <p><?= $label('installHelp') ?></p>
+            </div>
             <h2><?= $label('pushTitle') ?></h2>
             <p role="status"><?= $label('pushUnavailable') ?></p>
             <button type="button" hidden></button>
         </section>
+        <?php endif ?>
         <dialog aria-labelledby="actionTitle"><form method="dialog"></form></dialog>
     </main>
+    <?php if (!$setup): ?>
     <nav class="tabs" aria-label="<?= $label('navigation') ?>">
-        <a href="/app/"><?= $label('backToApp') ?></a>
-        <a aria-current="page" href="/app/access"><?= $label('administration') ?></a>
+        <a href="/app/"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="1"/><path d="m3 6 9 7 9-7"/></svg><?= $label('messages') ?></a>
+        <a aria-current="page" href="/app/access"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg><?= $label('administration') ?></a>
     </nav>
+    <?php endif ?>
     <?php else: ?>
     <main>
         <div id="network" role="status" hidden></div>

@@ -44,3 +44,19 @@
         }
     }).observe(log.closest('#conversation'), {attributes:true, attributeFilter:['hidden']});
 })();
+
+// Keep the real directory and its controls alongside the thread on large screens.
+(() => {
+    const thread = document.querySelector('#conversation');
+    if (!thread) return;
+    const directoryPanel = document.querySelector('#directory');
+    const wide = matchMedia('(min-width: 1100px) and (min-height: 601px)');
+    function arrange() {
+        const hide = !thread.hidden && !wide.matches;
+        if (directoryPanel.hidden !== hide) directoryPanel.hidden = hide;
+    }
+    const observer = new MutationObserver(arrange);
+    for (const element of [thread, directoryPanel]) observer.observe(element, {attributeFilter: ['hidden']});
+    wide.addEventListener('change', arrange);
+    arrange();
+})();

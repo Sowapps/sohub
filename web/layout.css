@@ -1,0 +1,68 @@
+/* @author Florent HAZARD <f.hazard@sowapps.com> */
+:root { --width: 660px }
+header { gap: 12px; border-bottom: 1px solid var(--line) }
+.brand { flex: none }
+.workspace { color: var(--muted); font-size: .875rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.profile { margin-left: auto; display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--ink); text-decoration: none; font-size: .875rem; font-weight: 600 }
+.profile:hover, .current a { color: var(--accent) }
+.profile span + span { white-space: nowrap }
+@media (max-width: 479px) { .profile span + span { display: none } }
+#access { padding-top: 20px; line-height: 1.45 }
+#access h1 { margin: 0 0 12px; font-size: 1.5rem }
+#access h2 { font-size: .8125rem; margin-top: 22px }
+#access .intro { color: var(--muted); margin: 0 0 20px }
+#access .card, #sections > section {
+    background: white; padding: 18px; border: 1px solid var(--line); border-radius: 14px; margin: 14px 0;
+}
+#access .card > h2:first-child, #access .card > div:first-child h2,
+#access #install > div[hidden] + h2, #sections > section > h2:first-child { margin-top: 0 }
+#access .card label { gap: 6px; font-weight: 600; font-size: .9375rem }
+#access .card input { font-size: 1rem; font-weight: 400 }
+#access .card .meta { margin: -4px 0 6px }
+#access .current { background: #fff8f2; border-color: #f3d9c4 }
+.current a { display: inline-block; margin-left: 12px; font-weight: 600; text-decoration: none }
+#sections > .row { padding: 16px 2px }
+#access .row:last-child { border-bottom: none; padding-bottom: 4px }
+#access .actions { max-width: 100% }
+#access .actions button { padding: 8px 12px }
+#access button:not(.primary):hover { background: #fff8f2; border-color: var(--accent) }
+#install button { margin-top: 10px }
+#install p { color: var(--muted); font-size: .9375rem }
+.setup main { padding-bottom: 32px }
+@media (min-width: 860px) {
+    :root { --width: 1184px; scroll-padding-bottom: 12px }
+    .shell:not(.setup), .shell:has(#conversation:not([hidden])) {
+        display: grid; grid-template-columns: 218px minmax(0, 1fr); grid-template-rows: auto 1fr;
+    }
+    header { grid-column: 1 / -1; padding: 12px 26px }
+    .shell main { grid-area: 2 / 2; padding: 26px 36px 48px; max-width: 840px; width: 100%; margin-inline: auto; min-width: 0 }
+    .shell.setup main { max-width: 660px; padding-top: clamp(36px, 9vh, 105px) }
+    .shell .tabs {
+        grid-area: 2 / 1; position: static; transform: none; border-top: 0; border-right: 1px solid var(--line);
+        flex-direction: column; padding: 26px 10px; gap: 6px; align-items: stretch; min-height: 0; overflow-y: auto;
+    }
+    .shell .tabs :is(button, a) {
+        font-size: .9375rem; display: flex; align-items: center; gap: 7px; flex: none; text-align: left;
+        padding: 13px 9px; border-radius: 10px; color: var(--ink); overflow-wrap: anywhere;
+    }
+    .shell .tabs svg { margin: 0; flex: none }
+    .shell .tabs [aria-current] { background: #fff1e5; color: var(--accent) }
+    .shell .tabs a:hover { background: #fff8f2 }
+    .shell article { max-width: 78% }
+    #access h1 { font-size: 1.75rem }
+    #access .card, #sections > section { padding: 22px }
+}
+@media (min-width: 1100px) and (min-height: 601px) {
+    .shell:has(#conversation:not([hidden])) { grid-template-columns: 202px minmax(0, 1fr) }
+    .shell:has(#conversation:not([hidden])) main {
+        display: grid; grid-template-columns: 280px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+        padding: 0; max-width: none;
+    }
+    #network { grid-column: 1 / -1; margin: 0 }
+    #directory { min-width: 0 }
+    #directory:has(+ #conversation:not([hidden])) {
+        grid-area: 2 / 1; overflow-y: auto; border-right: 1px solid var(--line); padding: 14px 16px;
+    }
+    #conversation:not([hidden]) { grid-area: 2 / 2; min-width: 0; padding: 16px 26px 22px; overflow-y: auto }
+    #conversation #back { align-self: flex-start }
+}

@@ -28,6 +28,14 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         const confirm = () => click(page.locator('dialog'), 'Confirmer');
         const fit = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth
             && [...document.querySelectorAll('dialog[open], #access')].every(e => e.scrollWidth <= e.clientWidth)), true);
+        await item("Shared").first().waitFor();
+        for (const width of [1280, 860, 768, 360, 320]) {
+            await page.setViewportSize({width, height:760});
+            await fit();
+            const shell = await page.locator('.shell').boundingBox();
+            assert.equal(shell.width, Math.min(width, width >= 860 ? 1184 : 660));
+            if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/access'+width+'.png'});
+        }
         await click(item('Shared'), 'Retirer');
         await fit();
         await click(page, 'Annuler');

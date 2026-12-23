@@ -25,7 +25,7 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         await click(desk, 'Fermer');
         await click(desk, 'Examiner la demande');
         await desk.getByText(/Aucune demande/).waitFor();
-        await click(phone, 'Associer ce téléphone');
+        await click(phone, 'Associer cet appareil');
         await phone.getByLabel('Code à usage unique').fill(code);
         await phone.getByLabel('Nom', {exact: true}).fill('Test phone');
         await click(phone, 'Confirmer');

@@ -46,8 +46,8 @@ try {
             $clientEnv['TEST_PASSWORD'] = $password;
             $clientEnv['TEST_DEVICE'] = $finish->headers->getCookies()[2]->getValue();
         }
-        foreach (['PW', 'HOME', 'PLAYWRIGHT_BROWSERS_PATH'] as $name) {
-            $clientEnv[$name] = getenv($name);
+        foreach (['PW', 'HOME', 'PLAYWRIGHT_BROWSERS_PATH', 'SOHUB_TEST_SHOTS'] as $name) {
+            if (getenv($name) !== false) $clientEnv[$name] = getenv($name);
         }
     }
     $client = proc_open(['node', $script, 'http://'.$address], [1 => STDOUT, 2 => STDERR], $clientPipes,
