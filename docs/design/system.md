@@ -163,3 +163,5 @@ The [remote conversation](flow.html#remote) keeps one status under the name. An 
 Give enabled controls immediate pressed feedback using brightness without moving content. Keep the restoring editor read-only until its owner and draft are confirmed. Returning to an authorized open thread keeps its history visible during a background read.
 
 The [other tab](flow.html#writer) state uses a disabled editor with a short read-only label. Explain how to release the other writer. Keep this explanation steady while checking again. Only show restoring while an actual recovery is pending.
+
+The mobile chat rule and the back and refresh hit areas reach the edges of the shell. Preserve the inner message and typing gutters independently.

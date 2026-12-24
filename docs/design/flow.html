@@ -45,7 +45,7 @@ button,a{font-weight:700}article{font-size:15px;padding:10px 12px;border-radius:
 #connections article{width:100%;max-width:100%;padding:16px;border:1px solid #f3d9c4;background:#fff8f2;margin:12px 0}
 #connections article p{margin:8px 0}#connections article button{margin-top:10px}
 #connections article button:disabled{opacity:.7}
-#remote header{display:flex;align-items:center;gap:4px}#remote header b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#remote header a{position:relative;width:44px;text-align:center;font-size:22px}
+#remote header{margin-inline:-12px;display:flex;align-items:center;gap:4px}#remote header b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#remote header a{position:relative;width:44px;text-align:center;font-size:22px}
 #remote header a:first-child:after{content:"";position:absolute;top:3px;right:4px;width:10px;height:10px;border:2px solid white;border-radius:50%;background:#c2410c}
 #remote header small{font-weight:500}#remote .pill{color:#a5380c;background:#fff1e8;border-radius:22px;padding-inline:14px}
 #remote .history{padding-top:12px}#remote .history p{font-size:13px;text-align:center;color:#655f5b}#remote .tools button{min-width:0}
@@ -148,7 +148,7 @@ function show(){
  const id=location.hash.slice(1)||'list';
  const modal=document.getElementById(id);
  document.querySelectorAll('dialog[open]').forEach(d=>d.close());
- document.querySelectorAll('section').forEach(node=>node.hidden=node.id!==(['mixed','remote','delivery','expired','connections','refused','account','list','resume','reconnect'].includes(id)?id:'chat'));
+ document.querySelectorAll('section').forEach(node=>node.hidden=node.id!==(['writer','mixed','remote','delivery','expired','connections','refused','account','list','resume','reconnect'].includes(id)?id:'chat'));
  if(modal?.tagName==='DIALOG')modal.showModal();
 }
 addEventListener('hashchange',show);show();
