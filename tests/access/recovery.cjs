@@ -8,7 +8,7 @@ module.exports = async function recoveryTest(context,base) {
     const partial=await context.newPage();
     const startup=[];
     partial.on('pageerror',error=>startup.push(error.message));
-    await partial.addScriptTag({path:'web/outbox.js'});
+    await partial.addScriptTag({path:__dirname+'/../../web/outbox.js'});
     await partial.evaluate(()=>{
         for (const name of ['online','offline','beforeunload']) window.dispatchEvent(new Event(name));
     });
