@@ -54,18 +54,25 @@ module.exports = async function acceptance(context,base) {
         await page.keyboard.type('Original draft');
         assert.equal(await draft.inputValue(),'Original draft');
         const originalSize=page.viewportSize();
-        for(const width of [320,393,840,1024]){
+        for(const width of [320,393,840,859,860,1024]){
             await page.setViewportSize({width,height:700});
             await page.waitForTimeout(170);
             const edges=await page.evaluate(()=>{
                 const rect=selector=>document.querySelector(selector).getBoundingClientRect();
                 const area=rect('main'), incoming=rect('#history .incoming'), outgoing=rect('#history .outgoing');
                 const input=rect('#draft');
+                const ratio=innerWidth<860 ? .94 : .78;
+                const target=document.querySelector('#history').clientWidth*ratio;
+                for (const bubble of [incoming,outgoing]) {
+                    if (Math.abs(bubble.width-target)>.1)
+                        throw new Error('Bubble at '+innerWidth+' px measures '+bubble.width+' instead of '+target);
+                }
                 return [incoming.left-area.left, area.right-outgoing.right, input.left-area.left, area.right-input.right,
                     document.documentElement.scrollWidth<=innerWidth];
             });
             assert.deepEqual(edges.slice(0,2),width<860?[9,9]:[36,36]);
-            if(width<860) assert.deepEqual(edges.slice(2),[12,12,true]);
+            assert.equal(edges[4],true);
+            if(width<860) assert.deepEqual(edges.slice(2,4),[12,12]);
             if(process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/entry'+width+'.png'});
         }
         await page.setViewportSize(originalSize);
