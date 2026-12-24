@@ -17,7 +17,7 @@ textarea{min-width:0;height:46px;resize:none}#expand{padding:0;flex:none}.editin
 .editing .extra{display:block;flex:1 0 0;min-width:max-content;border-radius:22px;color:#a43406;background:#fff1e7}.editing .tools{overflow:auto;gap:8px}.editing textarea{height:68px;border-color:#c2410c;outline:2px solid #c2410c;outline-offset:-2px;border-radius:15px;padding:10px 12px}.editing .send,#remote .pill{width:100%;border-radius:14px}
 .editing .send{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:650}
 .editing .send:after{content:"Send"}
-#remote .pill{width:100%;min-height:44px}
+#remote .pill{width:100%;min-height:44px}#remote header .caution{color:#955400}#remote header button,#remote .more{min-width:44px}#deliveryActions{border:1px solid #ded9d3;border-radius:16px;max-width:min(420px,95vw)}#deliveryActions button{width:100%}
 #mixed .strip{display:flex;gap:8px;overflow:auto;padding:6px 0}
 #mixed .strip span{background:#ffead9;border-radius:10px;padding:12px;min-width:54px;text-align:center}
 #mixed .saved{padding:10px;background:#fff2e8;border-left:3px solid #c2410c;font-size:14px}
@@ -57,13 +57,14 @@ button,a{font-weight:700}article{font-size:15px;padding:10px 12px;border-radius:
 <nav><a href="#mixed">Saved draft</a><a href="#remote">Remote work</a><a href="#remote" id="simulate">Change state</a><a href="#delivery">Delivery</a><a href="#list">Messages</a><a href="#resume">Resume</a><a href="#reconnect">Reconnect</a><a href="#connections">Sessions</a><a href="#refused">Refusal</a><a href="#chat">Compose</a><a href="#menu">Actions</a><a href="#contact">Contact</a><a href="#account">Sign in</a><a href="#expired">Access</a></nav>
 <main>
 <section id="remote" class="chat">
-<header><a href="#list" aria-label="Messages · Other new messages">←</a><b>Atlas · Codex<small id="remoteState">Working · Studio</small></b></header>
+<header><a href="#list" aria-label="Messages · Other new messages">←</a><b>Atlas · Codex<small id="remoteState">Working</small></b><a href="#contact" class="caution" aria-label="Session may be out of sync">⚠</a><button aria-label="Previous messages">↶</button><button aria-label="Refresh">↻</button></header>
 <div class="history"><article>I’m running the mobile checks.<small>14:02 · Progress</small></article>
 <article class="out">Include the offline case.<small>14:03 · Queued in Codex</small></article>
 <article class="out">Review the file.<small>14:04 · Reply kept on the computer after local input</small></article>
 <p role="status" id="remoteNote" hidden></p></div>
-<div><button class="pill" aria-pressed="false">Next message · Queue ⌄</button></div>
-<div class="editing"><div class="tools"><i>+</i><button class="extra">Photos</button><button class="extra">Camera</button></div>
+<div><button class="pill" hidden>Guide current work ⌄</button></div>
+<dialog id="deliveryActions"><h2>Next message</h2><p>Normally queued without interrupting the current work.</p><button id="mode">Guide current work</button><button onclick="this.closest('dialog').close()">Close</button></dialog>
+<div class="editing"><div class="tools"><button class="more" aria-label="More actions">+</button><button class="extra">Photos</button><button class="extra">Camera</button></div>
 <textarea aria-label="Message" placeholder="Message"></textarea><button class="send" aria-label="Send">↑</button></div></section>
 <section id="list"><b><strong>So</strong>Hub</b><h1>Messages</h1><input placeholder="Search conversations"><a class="row" href="#remote"><i>A</i><span>Atlas · Codex<small>72bce9</small><small>Working · Journal</small></span><time>08:18</time></a>
 <a class="row" href="#chat"><i>A</i><span>Atlas · Codex<small>e24216</small><small class="green">Available · Studio</small><small>The new version is ready.</small><small class="accent">2 saved on this device</small></span><time>08:12<b class="badge">2</b></time></a>
@@ -152,12 +153,13 @@ document.getElementById('simulate').onclick=()=>{
  document.getElementById('remoteState').textContent=['Working · Studio','Local approval needed','Paused','Error','Unknown'][stage];
  document.getElementById('remoteNote').hidden=!stage;
  document.getElementById('remoteNote').textContent=['','Review the request on the computer.','Input is paused on the computer.','Check the error on the computer.','Updates interrupted. Retrying…'][stage];
- document.querySelector('#remote .pill').hidden=!!stage;
 };
-document.querySelector('#remote .pill').onclick=e=>{
- const guided=e.target.getAttribute('aria-pressed')!=='true';
- e.target.setAttribute('aria-pressed',String(guided));
- e.target.textContent=guided?'Next message · Guide current work ⌄':'Next message · Queue ⌄';
+const nextMode=document.getElementById('deliveryActions'), reminder=document.querySelector('#remote .pill');
+document.querySelector('#remote .more').onclick=reminder.onclick=()=>nextMode.showModal();
+document.getElementById('mode').onclick=e=>{
+ reminder.hidden=!reminder.hidden;
+ e.target.textContent=reminder.hidden?'Guide current work':'Queue without interrupting';
+ nextMode.close();
 };
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>location.hash='chat');
 $('.quote').onclick=()=>{const row=$('#original');row.focus({preventScroll:true});row.scrollIntoView({block:'center'});row.classList.add('highlight');setTimeout(()=>row.classList.remove('highlight'),1800)};

@@ -142,3 +142,7 @@ Candidate v1.0.0-r10 qualifies the existing V1 journey across concurrent contact
 ### X · Approved on 24 December 2026
 
 Target v1.0.0-r11. Consolidate the [acceptance cases](acceptance.md) for all 80 V1 outcomes, 40 approved V2 outcomes and operator refinements. Protect drafts during slow reads, restore unsent images and quotations on an authorized reload, keep single mobile actions full width, preserve a focused directory and explain withheld replies after mixed input. Verify the complete conversation journey and keep physical Android, hosted signal and external provider evidence separate. Do not extend access or carry a draft to a new instance.
+
+### Y · Mobile acceptance and corrections
+
+Target v1.0.0-r12. Physical acceptance revealed repeated controls above and below the thread and a loading state on return to a populated directory. Preserve full-width focused input and Send. Reclaim vertical space, keep delivery choices in the existing action menu, retain visible intervention alerts, and reconcile the same directory without a loading flash. Exercise the original Android cases again after correction. Keep hosted client consent separate from the local client exercise. V1 remains 80 outcomes.

@@ -155,3 +155,7 @@ A paused terminal or explicit client error has an explanatory status while fresh
 In the [draft preview](flow.html#mixed), an unreadable draft leaves a warning that a new draft will replace it. The editor remains usable once the send queue has been checked. Opening or leaving alone must preserve the record. The original images and quote stay together on successful recovery.
 
 Keep the scrolling editor text inside fixed top and bottom insets. Even at minimum height one full 22 px line must fit, including while editing a multi-line message. The focus outline stays within the usable width.
+
+## Mobile field corrections · Y
+
+The [remote conversation](flow.html#remote) keeps one status under the name. An amber warning icon beside it identifies a synchronization warning, explained in session details. Previous messages use a 44 px history control beside refresh. Preserve local permission alerts in the thread. Place normal queue information and guidance inside the existing + menu. Only explicit guidance needs a persistent reminder. The three focused rows retain their gutters and touch targets. Neither normal queueing nor a sync warning may add a row above the focused composer or below the heading. On Back keep available rows while refreshing. Initial loads and changes of destination still announce loading.
