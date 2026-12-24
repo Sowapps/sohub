@@ -242,6 +242,19 @@ module.exports = async function acceptance(context,base) {
         await page.reload();
         await page.waitForFunction(()=>active?.initialized);
         assert.equal(await draft.inputValue(),'Isolated first draft');
+        // The default editor remains reserved after reload even when a
+        // second app opens without inheriting session storage.
+        const other=await context.newPage();
+        try {
+            await other.route(base+'/app/v1/**',r=>r.fulfill({json:{result:{
+                items:r.request().url().includes('contacts.list')?[peers[0]]:[]}}}));
+            await other.goto(base+'/app/');
+            await other.locator('#rows button').first().tap();
+            await other.waitForFunction(()=>active?.initialized);
+            assert.equal(await other.locator('#draft').inputValue(),'');
+            assert.equal(await other.locator('#imageRail img').count(),0);
+            assert(await other.locator('#quoteDraft').isHidden());
+        } finally {await other.close()}
         // Inherit exactly the same session storage and attempt a second edit.
         const hints=await page.evaluate(()=>Object.fromEntries(Object.entries(sessionStorage)
             .filter(([k])=>k.startsWith('sohub-outbox/'))));

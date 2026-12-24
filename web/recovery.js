@@ -301,20 +301,25 @@ const recovery = (() => {
                 if (!chat.leases.has(prior)) unlock();
             }
         }
-        // Only a new authorized open with an empty slot can go back.
-        // Never replace an active edit, even while a send is still pending.
-        if (chat.text || chat.reply || chat.files?.length || chat.queue.length) return;
-        const seen = new Set([chat.writer]);
+        // Retain the older editor across reload as well. A new window
+        // without session hints must not accidentally open its default slot.
+        let writer = chat.writer;
+        const seen = new Set([writer]);
+        let empty = !chat.text && !chat.reply && !chat.files?.length && !chat.queue.length;
         while (chat.authorized && !blocked) {
-            const name = previous(chat.writer);
+            const name = previous(writer);
             const parent = hint(chat,name);
-            if (!validWriter(parent) || seen.has(parent) || await hasDraft(chat,chat.writer)) return;
-            if (await transaction('readonly',s=>s.index('contact').count([scope,chat.point.id]))) return;
+            if (!validWriter(parent) || seen.has(parent)) return;
             const unlock = chat.leases.get(parent) || await lease(chat,parent);
             if (!unlock) return;
             if (blocked || !chat.authorized || !canWrite(chat.point)) { unlock(); return; }
             chat.leases.set(parent,unlock);
             seen.add(parent);
+            // An active edit or an unfinished send takes precedence.
+            if (empty && (await hasDraft(chat,writer)
+                || await transaction('readonly',s=>s.index('contact').count([scope,chat.point.id])))) empty = false;
+            writer = parent;
+            if (!empty || blocked || !chat.authorized) continue;
             chat.writer = parent;
             chat.draftRevision = 0;
             remember(chat,name,null);
