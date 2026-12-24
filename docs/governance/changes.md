@@ -50,3 +50,7 @@ The operator requested a single plan across the remote workflow after separate f
 
 The operator requires at least one concrete scenario and measurable acceptance criterion for each requirement. A passing test run alone missed a full-width action and lost drafts. Keep the [acceptance index](acceptance.md) in step with the registers. Require a test path and explicit evidence type. Reproduce failures before the fix, test the change and its counterexample, then exercise the entire candidate after the last edit. Record warnings, failures and physical checks independently. The operator approved these controls in plan X.
 A test-only review may close under verification authority. It does not grant release authority. Use a single approval for the planned corrections and integrated rerun. Keep private evidence off public branches.
+
+## 24 December · Delivery and mobile acceptance
+
+The operator requested automatic return for all existing pairings, an explicit announcement when an agent starts a long task, two usable editors and the same conversation layout after installation. Check server permission and a native receipt separately. Include the successful flow and a refusal in the same qualification. Distinguish an injected client failure, an interrupted answer and a queued photo burst. Recheck installed Android independently. Use the existing versioned check launcher, acceptance index and private evidence logs. Preserve each failed attempt when rerunning a check.

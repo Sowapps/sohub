@@ -161,3 +161,9 @@ The mobile test checked the right edge of Send. A round 44 px button passed whil
 ## A stopped connector and a live conversation · 24 December 2026
 
 A driver stopped after a terminal submission lacked confirmation. The agent kept working, but its contact became read-only. Another driver stopped after local submission and before the server could confirm the receipt. The previous enrollment retry handled neither case. Treat the driver, server binding, mobile access, native input and reply as separate observations. Resume only the same authorized target after a connector failure. A new approval is inappropriate for a transient driver crash. Test both a real child interruption and a replaced client. Report uncertain delivery separately and never replay by assumption.
+
+## Exercise an interrupted answer and the next send
+
+A new registration line can conceal a lost response. Break the driver after transmission, then again with queued images, and verify one receipt and one reply per original message. A terminal may wrap a completed paste to an empty cursor line. Reproduce the exact width plus a near miss before changing recognition. Leave unverified text and existing drafts untouched. An expired delivery never grants permission to press Enter. See [client findings](../clients.md).
+
+Keep concurrent browser tests open through successful dispatch. Also close the owner during an upload. Each window must retain its own draft in both cases. Test a saved local draft before the first archived response, because an empty draft hides accidental deletion during navigation.

@@ -35,3 +35,7 @@ A local approval prompt can suspend the supervisor without generating a chat mes
 See the [versioned compatibility record](../../docs/clients.md) for foreground Bash, direct children, visible queue boundaries and client-specific turn scheduling. A valid delegated child can keep a separate rollout open in the parent. Pin the root in both the adapter and the diagnostic. A malformed record still requires review. The local app server schema and terminal exercise cover different interfaces. Repeat both after upgrades.
 
 For independent Claude review, verify subscription-only limits through [the development helper](README.md) on each assignment. A missing usage payload leaves capacity unknown. Use foreground execution on an ephemeral runner. A detached tmux server can disappear while a running marker remains. Verify completion and actual counters before counting the review.
+
+### Terminal width and handover
+
+For CLI 0.179.0 with tmux 3.6, see the [client findings](../../docs/clients.md). Run `bash scripts/dev/checks.sh terminal` for the final-column boundary and `bash scripts/dev/checks.sh codex` for supervised answers and queued image recovery. Use the paired routing check before an explicit MCP start. Never test a key sequence on a live operator pane.

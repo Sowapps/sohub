@@ -129,7 +129,7 @@ The extra android, relay and provider labels require separate evidence on the ac
 | resume.payload | Reload after a quoted image submission loses its response | The original bytes, target, quotation, timing and request identity are preserved | access/recovery.cjs | archive |
 | resume.scope | Return to a pending send with a new viewer or contact | Only the authorized original login and target can recover the saved content | access/recovery.cjs | archive |
 | resume.confirm | Reopen an interrupted send and find its server receipt | A confirmed write is removed locally and a missing write requires action | access/recovery.cjs | archive |
-| resume.owner | Open two tabs on the same recipient and close the writer | The second editor explains read-only access until the first writer releases it, then resumes without duplicate sends | access/recovery.cjs | archive |
+| resume.owner | Send a photo and text from two open windows, then repeat with the uploader closed | Both editors remain usable, live sends keep their order and the abandoned transfer resumes once | access/recovery.cjs | archive android |
 | resume.failure | Disable local storage or damage a saved send | The user sees the limitation and later jobs cannot bypass an unreadable head | access/recovery.cjs | archive |
 | poll.budget | Run two connectors and a browser through an admission window | Polling leaves budget for interactive sends without exceeding the limit | access/activity.php | archive |
 | evidence.retry | Throttle delivery evidence repeatedly within the deadline | Retries preserve the exact receipt and never resubmit message text | turn.php | archive |
@@ -168,3 +168,17 @@ The extra android, relay and provider labels require separate evidence on the ac
 | process.forecast | Compare two plans with different amounts of retained and new work | The comparison reports the changed scope and flags unjustified time reuse | planning.py | archive |
 | protocol.version | Submit an unknown major version next to a supported operation | The unsupported operation fails without changing the existing contract | versioning.php | archive |
 | protocol.identity | Reuse the same request reference for a different operation | The conflict is refused and the accepted transmission remains unique | messages.php | archive |
+| recovery.driver | Interrupt a driver twice, including before its first new frame | Only the original server-verified session can return | driver.py reconnect.py | archive codex claude |
+| recovery.answer | Stop the driver after a receipt and before the model replies | One answer reaches the original request without a repeated input | reconnect.py bridge.cjs | codex claude |
+| recovery.sequence | Kill the driver with an image message and two texts behind a local task | The three queued messages survive with their original attachments and ordered replies | bridge.cjs reconnect.py | codex |
+| recovery.frame | Interrupt a checkpoint write and try reading with another owner | The previous complete frame remains private to its binding | turn.php | archive |
+| recovery.proof | A terminal receipt arrives after an uncertain attempt | Only exact delivery evidence can advance the same attempt without another submission | link.php access/late.php | archive |
+| terminal.boundary | End a Codex paste on the last column and change the width or literal | The empty cursor row matches only the exact wrapped input | terminal.py | terminal |
+| agent.begin | Start approved work on a paired contact then change the contact | Only the confirmed contact accepts the explicit progress update | agent.py | archive |
+| thread.successor | Leave an archive open while a live replacement appears | Only one authorized successor with matching history can restore composition | access/window.php access/thread.cjs | archive |
+| thread.retention | Save an unsent local draft before a continuous switch | The prior draft stays separate and the new editor starts empty | access/thread.cjs | archive |
+| thread.gaps | Display consecutive archived items without available bodies | One quiet history note replaces misleading delivery errors | access/thread.cjs | archive |
+| thread.guidance | Request guidance behind an already queued turn | The pending guidance indicates its position and stays distinct from a failure | access/thread.cjs | archive |
+| thread.heading | Inspect a short screen with messages and a focused editor | One status and a readable header leave room for full-width controls | access/session-sheet.cjs access/conversation.cjs | archive android |
+| thread.earlier | Load older entries using the first control inside the thread | The original reading position survives and the header carries no history button | access/conversation.cjs | archive android |
+| thread.preview | Open images in a cold second window and refuse access to a private image | Authorized previews load and denied data stays hidden behind a text action | access/attachments.cjs | archive android |

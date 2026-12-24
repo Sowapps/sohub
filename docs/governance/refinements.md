@@ -32,3 +32,19 @@ The [executable index](acceptance.md) carries the concrete procedure and test fo
 - `process.forecast` The comparison reports the changed scope and flags unjustified time reuse.
 - `protocol.version` The unsupported operation fails without changing the existing contract.
 - `protocol.identity` The conflict is refused and the accepted transmission remains unique.
+
+## Mobile continuity and supervised recovery
+- `recovery.driver` Only the original server-verified session can return.
+- `recovery.answer` One answer reaches the original request without a repeated input.
+- `recovery.sequence` The three queued messages survive with their original attachments and ordered replies.
+- `recovery.frame` The previous complete frame remains private to its binding.
+- `recovery.proof` Only exact delivery evidence can advance the same attempt without another submission.
+- `terminal.boundary` The empty cursor row matches only the exact wrapped input.
+- `agent.begin` Only the confirmed contact accepts the explicit progress update.
+- `thread.successor` Only one authorized successor with matching history can restore composition.
+- `thread.retention` The prior draft stays separate and the new editor starts empty.
+- `thread.gaps` One quiet history note replaces misleading delivery errors.
+- `thread.guidance` The pending guidance indicates its position and stays distinct from a failure.
+- `thread.heading` One status and a readable header leave room for full-width controls.
+- `thread.earlier` The original reading position survives and the header carries no history button.
+- `thread.preview` Authorized previews load and denied data stays hidden behind a text action.
