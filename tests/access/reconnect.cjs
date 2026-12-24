@@ -1,0 +1,61 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+const assert = require('node:assert/strict');
+
+module.exports = async function reconnect(context,base) {
+    const page=await context.newPage();
+    page.setDefaultTimeout(5500);
+    const errors=[], approvals=[];
+    page.on('pageerror',err=>errors.push(err.message));
+    const previous={id:crypto.randomUUID(),name:'Same name',capabilities:['text.receive.v1'],
+        session_until:new Date(Date.now()+3600000).toISOString(),
+        activity:{state:'working',client:'Codex',observed_at:new Date().toISOString()}};
+    let offer={id:crypto.randomUUID(),name:previous.name,renewal:true,until:previous.session_until};
+    let linked=false, fresh=true;
+    const wake=()=>page.evaluate(()=>window.dispatchEvent(new Event('online')));
+    await page.route(base+'/app/v1/**',r=>r.fulfill({json:{result:{
+        items:r.request().url().includes('contacts.list')?[previous]:[],
+        session_until:previous.session_until,activity:fresh?previous.activity:undefined}}}));
+    await page.route(base+'/app/connect**',async r=>{
+        if (r.request().method()==='POST') {
+            approvals.push(r.request().postData());
+            if (approvals.length===1) return r.fulfill({status:429,headers:{'Retry-After':'1'}});
+            offer=null;
+            return r.fulfill({status:204});
+        }
+        const check=new URL(r.request().url()).searchParams.get('check');
+        return r.fulfill({json:{offer,linked:linked && check===approvals[1]}});
+    });
+    try {
+        await page.goto(base+'/app/');
+        await page.locator('#rows button').waitFor();
+        await wake();
+        const button=page.locator('#connection button');
+        await button.waitFor();
+        const old=offer.id;
+        offer={...offer,id:crypto.randomUUID()};
+        await wake();
+        await page.waitForFunction(old=>document.querySelector('#connection button')?.value!==old,old);
+        const expected=offer.id;
+        await button.tap();
+        await page.locator('#connection [role=status]').getByText(/non confirmée/).waitFor();
+        assert(await button.isDisabled());
+        await button.tap();
+        await page.locator('#connection').waitFor({state:'detached'});
+        await page.evaluate(()=>load(false,true));
+        assert.match(await page.locator('#feedback').textContent(),/Connexion à la session/);
+        assert.deepEqual(approvals,[expected,expected]);
+        linked=true;
+        await wake();
+        await page.waitForFunction(()=>!connectionStarted && !document.querySelector('#feedback').textContent);
+        await page.locator('#rows button').click();
+        await page.locator('#activity[data-state=working]').waitFor();
+        await page.waitForFunction(()=>!active.syncing);
+        fresh=false;
+        await page.evaluate(()=>syncHistory(false,true));
+        assert(await page.locator('#activity').isHidden());
+        assert.equal(await page.locator('#detailState').textContent(),'');
+        assert.deepEqual(errors,[]);
+        console.log('Replaced offer, explicit delayed retry, same-name isolation and stale activity removal passed.');
+    } finally { await page.close(); }
+};

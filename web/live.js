@@ -1,6 +1,8 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 
+let liveConnected = false;
+let activityCutoff = 0;
 function locationLabel(activity) {
     return [activity.server, activity.project, activity.client].filter(Boolean).join(' · ');
 }
@@ -9,7 +11,7 @@ function updateLabel(node, point) {
     const data = point.activity;
     const age = Date.now() - Date.parse(data.observed_at);
     const closed = point.archived_at || Date.parse(point.session_until) <= Date.now();
-    const state = closed ? 'offline' : navigator.onLine && age >= -2000 && age < 15000
+    const state = closed ? 'offline' : navigator.onLine && Date.parse(data.observed_at) >= activityCutoff && age >= -2000 && age < 15000
         ? data.state : 'unknown';
     const key = 'activity' + state.charAt(0).toUpperCase() + state.slice(1);
     const location = node.classList.contains('sessionState')
@@ -25,10 +27,16 @@ function showActivity() {
     const heading = $('#activity');
     const note = $('#observation');
     heading.hidden = note.hidden = !data;
-    if (!data) return;
+    const summary = $('#detailState');
+    if (!data) {
+        heading.textContent = note.textContent = summary.textContent = '';
+        delete heading.dataset.state;
+        delete summary.dataset.state;
+        for (const receipt of document.querySelectorAll('#history [data-queued]')) receipt.textContent = t.recorded;
+        return;
+    }
     updateLabel(heading, active.point);
     const state = heading.dataset.state;
-    const summary = $('#detailState');
     summary.dataset.state = state;
     summary.textContent = [heading.textContent,locationLabel(data)].filter(Boolean).join(' · ');
     const link = state === 'offline' ? t.linkClosed : state === 'unknown' ? t.linkMissing : t.linkSeen;
@@ -57,6 +65,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function stop() {
         clearTimeout(retry);
         clearTimeout(pending);
+        liveConnected = false;
         current?.abort();
         current = null;
     }
@@ -90,6 +99,7 @@ document.addEventListener('DOMContentLoaded', () => {
             clearTimeout(timer);
             timer = setTimeout(() => { delay = 400; controller.abort(); }, 54000);
             const reader = stream.body.getReader();
+            if (current === controller && !signal.aborted) liveConnected = true;
             const decoder = new TextDecoder();
             let buffer = '';
             while (visible() && !signal.aborted) {
@@ -109,12 +119,14 @@ document.addEventListener('DOMContentLoaded', () => {
             clearTimeout(timer);
             controller.abort();
             if (current === controller) {
+                liveConnected = false;
                 current = null;
                 if (delay && visible()) retry = setTimeout(subscribe, delay);
             }
         }
     }
     function resume() {
+        if (document.hidden || !navigator.onLine) activityCutoff = Date.now();
         age();
         if (visible()) subscribe();
         else stop();

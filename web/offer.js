@@ -4,20 +4,51 @@
 (() => {
     const copy = JSON.parse(document.body.dataset.copy);
     const slot = document.querySelector('#offerSlot');
-    const initial = document.querySelector('#connection');
-    if (!initial && !slot) return;
-    let fetching = false;
-    let consumed;
+    if (!slot) return;
+    const management = !!document.querySelector('#access');
+    const headers = {'X-SoHub-View':document.body.dataset.scope};
+    let fetching = false, approving = false, revision = 0, timer;
+    function remember(value) {
+        const started = value ? Date.now() : 0;
+        try {
+            const prefix = 'sohub-connecting-'+scope;
+            const key = 'sohub-offer-'+scope;
+            if (value) {
+                sessionStorage.setItem(prefix,String(started));
+                sessionStorage.setItem(key,value);
+            } else {
+                sessionStorage.removeItem(prefix);
+                sessionStorage.removeItem(key);
+            }
+        } catch {}
+        if (!management) {
+            connectingOffer = value;
+            connectionStarted = started;
+        }
+    }
+    function schedule(delay) {
+        clearTimeout(timer);
+        timer = setTimeout(discover,delay);
+    }
     async function discover() {
-        if (!slot || fetching || document.hidden || !navigator.onLine || !slot.isConnected
-            || slot.closest('[hidden]') || document.querySelector('#connection')) return;
+        if (fetching || approving || document.hidden || !navigator.onLine || !slot.isConnected || slot.closest('[hidden]')) return;
+        const version = revision;
+        const check = management ? null : connectingOffer;
         fetching = true;
         try {
-            const response = await fetch('/app/connect',{cache:'no-store',redirect:'error',
-                headers:{'X-SoHub-View':document.body.dataset.scope},signal:AbortSignal.timeout(5000)});
+            const response = await fetch('/app/connect'+(check ? '?check='+encodeURIComponent(check) : ''),
+                {cache:'no-store',redirect:'error',headers,signal:AbortSignal.timeout(5000)});
             if (!response.ok) return;
-            const {offer} = await response.json();
-            if (!offer || consumed === offer.id || !slot.isConnected) return;
+            const {offer,linked} = await response.json();
+            if (!slot.isConnected || version !== revision || approving) return;
+            if (check && linked && check === connectingOffer) {
+                remember(null);
+                if (view === 'contacts' && !active) void load();
+            }
+            const existing = document.querySelector('#connection');
+            if (existing && existing.querySelector('button').value === offer?.id) return;
+            existing?.remove();
+            if (!offer || offer.id === check || Date.parse(offer.until) <= Date.now()+60000) return;
             const card = slot.content.firstElementChild.cloneNode(true);
             card.querySelector('strong').textContent = offer.name;
             card.querySelector('p').textContent = offer.renewal ? copy.renewHelp : copy.linkHelp;
@@ -26,60 +57,69 @@
             card.querySelector('button').textContent = offer.renewal ? copy.renewSession : copy.linkSession;
             slot.after(card);
             bind(card);
-        } catch { /* The next visible directory update can retry discovery only. */ }
-        finally { fetching = false; }
+        } catch { /* A later visible check can repeat discovery only. */ }
+        finally {
+            fetching = false;
+            if (!management && connectingOffer && Date.now()-connectionStarted < 12000) schedule(1000);
+        }
     }
 
     function bind(card) {
         const time = card.querySelector('time');
         const until = new Date(time.dateTime);
         time.textContent = until.toLocaleString(document.documentElement.lang, {dateStyle:'short', timeStyle:'short'});
-        setTimeout(() => card.remove(), Math.max(0, until.getTime() - Date.now() - 60000));
+        const expires = until.getTime()-60000;
+        setTimeout(() => { card.remove(); void discover(); }, Math.max(0,expires-Date.now()));
         const control = card.querySelector('button');
+        const feedback = card.querySelector('[role=status]');
         control.addEventListener('click', async () => {
+            if (approving || !card.isConnected || Date.now() >= expires || !navigator.onLine) return;
+            ++revision;
+            approving = true;
             const previous = control.textContent;
-            const feedback = card.querySelector('[role=status]');
-            consumed = control.value;
             control.disabled = true;
             control.textContent = copy.linkWaiting;
             control.setAttribute('aria-busy','true');
             feedback.textContent = copy.serverWaiting;
             try {
-                const result = await fetch('/app/connect', {method:'POST', cache:'no-store', redirect:'error',
-                    signal: AbortSignal.timeout(12000),
-                    headers:{'X-SoHub-View':document.body.dataset.scope}, body:control.value});
+                const result = await fetch('/app/connect', {method:'POST',cache:'no-store',redirect:'error',
+                    signal:AbortSignal.timeout(12000),headers,body:control.value});
+                if (!slot.isConnected) return;
                 if (result.status === 204) {
-                    const started = Date.now();
-                    try { sessionStorage.setItem('sohub-connecting-'+document.body.dataset.scope, String(started)); } catch {}
+                    remember(control.value);
                     card.remove();
-                    if (document.querySelector('#access')) location.assign('/app/');
+                    if (management) location.assign('/app/');
                     else {
-                        connectionStarted = started;
-                        const deadline = started+12000;
-                        do {
-                            if (blocked || active || view !== 'contacts' || $('#search').value || !navigator.onLine) break;
-                            await load();
-                            if (blocked || active || view !== 'contacts' || $('#search').value
-                                || $('#rows .row:not([data-archived])') || Date.now() >= deadline || Date.now() < retryAt) break;
-                            if ($('#feedback').textContent === t.unavailable) break;
-                            await new Promise(resolve => setTimeout(resolve, 1000));
-                        } while (true);
+                        if (view === 'contacts' && !active) $('#feedback').textContent = connectionNotice();
+                        schedule(250);
                     }
                     return;
                 }
-            } catch { /* Leave ambiguous outcomes for the owner to check. */ }
-            control.textContent = previous;
-            control.removeAttribute('aria-busy');
-            feedback.textContent = copy.linkFailed;
-        }, {once:true});
+                // Retry a definite refusal only on another tap, after its delay.
+                if (result.status === 429) {
+                    const delay = Number(result.headers.get('Retry-After')) || 30;
+                    setTimeout(()=>{control.disabled = false;},Math.min(60,Math.max(1,delay))*1000);
+                } else schedule(500);
+            } catch {
+                // A lost response might already have enrolled the host. Read
+                // the original receipt instead of repeating an approval.
+                if (slot.isConnected && !management) remember(control.value);
+                schedule(500);
+            } finally {
+                approving = false;
+                control.textContent = previous;
+                control.removeAttribute('aria-busy');
+                feedback.textContent = copy.linkFailed;
+            }
+        });
     }
 
+    const initial = document.querySelector('#connection');
     if (initial) bind(initial);
-    if (slot) {
-        window.setInterval(discover, 10000);
-        document.addEventListener('visibilitychange',discover);
-        window.addEventListener('online',discover);
-        const directory = slot.closest('#directory');
-        if (directory) new MutationObserver(discover).observe(directory,{attributes:true,attributeFilter:['hidden']});
-    }
+    if (!management && connectingOffer) schedule(250);
+    window.setInterval(discover, 10000);
+    document.addEventListener('visibilitychange',discover);
+    window.addEventListener('online',discover);
+    const directory = slot.closest('#directory');
+    if (directory) new MutationObserver(discover).observe(directory,{attributes:true,attributeFilter:['hidden']});
 })();

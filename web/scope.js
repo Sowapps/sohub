@@ -65,7 +65,7 @@ if (!document.querySelector('#access') && ['messages.inbox', 'messages.receive',
     window.setInterval(() => {
         // A fresh history already says whether the active contact has an
         // incoming body to collect. Explicit wake signals still run immediately.
-        if (active && Date.now() - active.updated < 1400 && !active.receiptFailed
+        if (active && Date.now() - active.updated < (liveConnected ? 5400 : 1400) && !active.receiptFailed
             && !active.history.some(item=>item.direction==='incoming' && item.text === undefined)) return;
         receive();
     }, 2000);

@@ -458,6 +458,10 @@ async function exchange(phone, token, renewed=false) {
             link.stdin.end(token+'\n');
         }
         assert.equal((await lines.next()).value, 'Session registered.');
+        if (renewed || e.SOHUB_ENROLLMENT_DIR) {
+            await phone.waitForFunction(()=>!connectionStarted);
+            assert.equal(await phone.evaluate(()=>sessionStorage.getItem('sohub-offer-'+scope)),null);
+        }
         await phone.locator('button.row:not([data-archived])').filter({hasText:'Temporary agent'}).click();
         if (renewed) {
             assert.equal(await phone.locator('#history article').count(),0);

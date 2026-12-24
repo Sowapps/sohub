@@ -15,6 +15,7 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         await require('./messages.cjs')(context, base);
         await require('./outbox.cjs')(context, base);
         await require('./recovery.cjs')(context, base);
+        await require('./reconnect.cjs')(context, base);
         await require('./attachments.cjs')(context, base);
         const page = await context.newPage();
         page.setDefaultTimeout(5000);

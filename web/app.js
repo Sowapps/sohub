@@ -18,7 +18,11 @@ let loadingDirectory = false;
 let directoryExpanded = false;
 let directorySnapshot;
 let connectionStarted = 0;
-try { connectionStarted = Number(sessionStorage.getItem('sohub-connecting-'+scope)) || 0; } catch {}
+let connectingOffer;
+try {
+    connectionStarted = Number(sessionStorage.getItem('sohub-connecting-'+scope)) || 0;
+    connectingOffer = sessionStorage.getItem('sohub-offer-'+scope);
+} catch {}
 
 function connectionNotice() {
     if (!connectionStarted || view !== 'contacts' || $('#search').value) return '';
@@ -29,11 +33,11 @@ function connectionNotice() {
 }
 
 function directoryNotice(any) {
-    if (any && view === 'contacts' && !$('#search').value && connectionStarted) {
+    if (any && !connectingOffer && view === 'contacts' && !$('#search').value && connectionStarted) {
         connectionStarted = 0;
         try { sessionStorage.removeItem('sohub-connecting-'+scope); } catch {}
     }
-    return any ? '' : connectionNotice() || t.blank;
+    return connectionNotice() || (any ? '' : t.blank);
 }
 
 function element(tag, text, className = '') {
