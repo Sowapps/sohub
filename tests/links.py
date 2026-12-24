@@ -1,5 +1,7 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Check scoped link profiles with mocks only. No tmux, Docker, network or real client is used."""
+import contextlib
+import io
 import json
 import os
 import runpy
@@ -187,8 +189,77 @@ with tempfile.TemporaryDirectory(dir='/tmp') as raw:
         assert links['state']('alpha') == 'waiting for approval'
         (directory / 'link.log').write_bytes(b'Session registered.\n')
         assert links['state']('alpha') == 'registered'
+        # The most recent marker wins, whatever its kind.
+        (directory / 'link.log').write_bytes(b'Waiting for device approval.\nSession registered.\n')
+        assert links['state']('alpha') == 'registered'
+        (directory / 'link.log').write_bytes(b'Session registered.\nWaiting for the original pane to resume.\n')
+        assert links['state']('alpha') == 'waiting for pane'
+        (directory / 'link.log').write_bytes(b'Session registered.\nWaiting for device approval.\n')
+        assert links['state']('alpha') == 'waiting for approval'
+        (directory / 'link.log').write_bytes(b'nothing yet\n')
+        assert links['state']('alpha') == 'starting'
+        # A past deadline is reported while the controller is still active, and only then.
+        write(directory, dict(cfg, until=int(time.time()) - 5))
+        (directory / 'link.log').write_bytes(b'Session registered.\n')
+        assert links['state']('alpha') == 'registered; deadline passed, controller still active'
+        with patch.dict(glob, active=lambda name: False):
+            assert links['state']('alpha') == 'stopped'
+        write(directory, dict(cfg, label='bad\nlabel'))
+        assert links['state']('alpha') == 'registered'
+        write(directory, cfg)
         (directory / 'link.log').chmod(0o644)
         refused(lambda: links['state']('alpha'), 'shared log')
+        (directory / 'link.log').chmod(0o600)
+    print('Latest marker and expired-but-active reporting passed.')
+
+    # An empty first setup lists zero profiles, while unsafe permissions still fail.
+    def listed():
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            assert links['listing']() == 0
+        return out.getvalue()
+    with tempfile.TemporaryDirectory(dir='/tmp') as other:
+        fresh = Path(other).resolve() / 'forge'
+        with patch.dict(glob, PRIVATE=fresh, BASE=fresh / 'links'):
+            assert listed() == ''
+            fresh.mkdir(mode=0o700)
+            assert listed() == ''
+            (fresh / 'links').mkdir(mode=0o700)
+            assert listed() == ''
+            (fresh / 'links').chmod(0o750)
+            refused(links['listing'], 'shared links directory')
+            (fresh / 'links').chmod(0o700)
+            fresh.chmod(0o755)
+            refused(links['listing'], 'shared private directory')
+            fresh.chmod(0o700)
+    with patch.dict(glob, active=lambda name: False):
+        assert 'alpha\tstopped\n' in listed()
+    print('Empty setup and permission failures passed.')
+
+    # Aliases of a bound conversation are refused, including the dedicated main link.
+    with patch.dict(glob, active=lambda name: name == 'alpha'):
+        alias = private / ('rollout-2030-' + str(uuid.uuid4()) + '.jsonl')
+        os.link(cfg['log'], alias)
+        write(twin, dict(twin_cfg, log=str(alias)))
+        refused(lambda: links['exclusive']('gamma', links['load']('gamma')), 'hard link to the same transcript')
+        alias.unlink()
+        (private / 'copy').mkdir(mode=0o700)
+        same_thread = private / 'copy' / Path(cfg['log']).name
+        same_thread.write_text('{}\n')
+        write(twin, dict(twin_cfg, log=str(same_thread)))
+        refused(lambda: links['exclusive']('gamma', links['load']('gamma')), 'same thread elsewhere')
+    write(twin, twin_cfg)
+    main_conf = private / 'link.conf'
+    main_conf.write_text('\n'.join(['main', cfg['socket'], cfg['pane'], cfg['log']]) + '\n')
+    with patch.dict(glob, active=lambda name: False):
+        with patch('subprocess.run', lambda *a, **k: Mock(returncode=0)):
+            refused(lambda: links['exclusive']('alpha', links['load']('alpha')), 'main link pane and transcript')
+            main_conf.write_text('\n'.join(['main', 'other.sock', '%9', cfg['log']]) + '\n')
+            refused(lambda: links['exclusive']('gamma', dict(links['load']('gamma'), log=cfg['log'])), 'main link transcript')
+        with patch('subprocess.run', lambda *a, **k: Mock(returncode=1)):
+            links['exclusive']('alpha', links['load']('alpha'))
+    main_conf.unlink()
+    print('Alias and dedicated link binding prevention passed.')
     for endpoint in held:
         endpoint.close()
     print('Scoped link profile checks passed.')

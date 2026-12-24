@@ -61,6 +61,19 @@ def compare(samples):
     yield f"Latest {last['mode']} deployment {last['seconds']:.1f}s, {len(peers)} comparable successes."
 
 
+def baseline(samples):
+    for name in sorted(samples):
+        times = [duration for duration, status in samples[name] if status == 0]
+        if times:
+            yield f'{name} median {statistics.median(times[-5:]):.1f}s ({min(len(times),5)} comparable successes).'
+
+
+def changes(root,base,head):
+    def names(*args):
+        return sp.check_output(['git','diff','--name-only',*args,'--'],cwd=root,text=True).splitlines()
+    return names(base,head), names(head)
+
+
 def main(phase):
     local = ROOT/'local'
     supervisor = local/'supervisor'
@@ -70,16 +83,23 @@ def main(phase):
     journal = local/'forge/deployments.jsonl'
     samples = [json.loads(line) for line in journal.read_text().splitlines()] if journal.exists() else []
     print(*compare(samples),sep='\n')
+    recent = collections.defaultdict(list)
     for item in sorted(supervisor.glob('*.closed.json')):
         prior = json.loads(item.read_text())
+        for name, seconds in prior.get('review',{}).get('checks',{}).items():
+            if type(seconds) in (float,int) and seconds >= 0:
+                recent[name].append((seconds,0))
         if prior.get('review',{}).get('follow_up') and not prior.get('resolved'):
             print('Review outstanding follow-up in',item.name)
     if phase=='plan':
+        print(*baseline(recent),sep='\n')
         print('Challenge the need, permissions, simpler alternative and measured baseline.')
         return
     record = json.loads(path.read_text())
-    changed = sp.check_output(['git','diff','--name-only',record['base']],cwd=ROOT,text=True).splitlines()
-    print(len(changed),'tracked changes')
+    changed, local_changes = changes(ROOT,record['base'],head)
+    print(len(changed),'committed changes and',len(local_changes),'local tracked changes')
+    if phase=='work':
+        changed += local_changes
     if any(f.startswith('web/') for f in changed) and not any(f.startswith('docs/design/') for f in changed):
         print('Check design evidence before any interface change.')
     if any(f.startswith('database/') for f in changed):

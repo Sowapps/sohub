@@ -149,11 +149,24 @@ def state(name):
     if not active(name):
         return 'stopped'
     log = tail(name)
+    # The most recent marker wins, so a later phase is never hidden by an earlier one.
+    latest, current = -1, 'starting'
     for marker, text in ((b'Session registered.', 'registered'), (b'Reply confirmed.', 'registered'),
                          (b'Waiting for the original pane to resume.', 'waiting for pane'), (WAITING, 'waiting for approval')):
-        if marker in log:
-            return text
-    return 'starting'
+        position = log.rfind(marker)
+        if position > latest:
+            latest, current = position, text
+    if overdue(name):
+        current += '; deadline passed, controller still active'
+    return current
+
+
+def overdue(name):
+    """True when the configured deadline is past. An unreadable profile never changes the reported state."""
+    try:
+        return load(name, expiry=False)['until'] <= time.time()
+    except (ValueError, OSError):
+        return False
 
 
 def proc(pid):
@@ -268,9 +281,23 @@ def serve(name):
                         process.kill()
 
 
+def claims(endpoint, pane, log):
+    """Identify a pane and a conversation by path, file identity and thread id, so aliases still collide."""
+    found = {('pane', endpoint, pane), ('log', log)}
+    try:
+        info = os.stat(log)
+        found.add(('inode', info.st_dev, info.st_ino))
+    except OSError:
+        pass
+    thread = re.search(r'([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jsonl$', log)
+    if thread:
+        found.add(('thread', thread.group(1)))
+    return found
+
+
 def exclusive(name, cfg):
-    """Refuse a pane or conversation already driven by the main controller or another profile."""
-    mine = {cfg['socket'] + ' ' + cfg['pane'], cfg['log']}
+    """Refuse a pane or conversation already driven by the main controller (dedicated link) or another profile."""
+    mine = claims(cfg['socket'], cfg['pane'], cfg['log'])
     try:
         lines = MAIN.read_text().splitlines() if MAIN.is_file() and not MAIN.is_symlink() else []
     except OSError:
@@ -278,13 +305,13 @@ def exclusive(name, cfg):
     if len(lines) >= 4:
         main = sp.run(['tmux', '-S', str(PRIVATE / 'link.sock'), 'has-session', '-t', '=sohub-link'],
                       stderr=sp.DEVNULL).returncode == 0
-        if main and mine & {lines[1] + ' ' + lines[2], lines[3]}:
+        if main and mine & claims(lines[1], lines[2], lines[3]):
             raise ValueError('Already bound by the main link')
     for other in sorted(os.listdir(BASE)):
         if other == name or not NAME.fullmatch(other) or not active(other):
             continue
         theirs = load(other, expiry=False)
-        if mine & {theirs['socket'] + ' ' + theirs['pane'], theirs['log']}:
+        if mine & claims(theirs['socket'], theirs['pane'], theirs['log']):
             raise ValueError('Already bound by another profile')
 
 
@@ -323,8 +350,12 @@ def stop(name):
 
 
 def listing():
-    owned(PRIVATE, stat.S_ISDIR)
-    owned(BASE, stat.S_ISDIR)
+    # A missing directory is a first setup with zero profiles. Wrong type, owner or permissions still fail.
+    try:
+        owned(PRIVATE, stat.S_ISDIR)
+        owned(BASE, stat.S_ISDIR)
+    except FileNotFoundError:
+        return 0
     for name in sorted(os.listdir(BASE)):
         if NAME.fullmatch(name):
             try:

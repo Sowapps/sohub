@@ -16,6 +16,86 @@ ENV = {key:os.environ[key] for key in ('HOME','USER','PATH','LANG') if key in os
 ENV['GIT_TERMINAL_PROMPT'] = '0'
 
 
+def parse_start(text):
+    """Return the Linux start time (clock ticks since boot) from /proc/PID/stat, or None.
+    The command name may contain spaces and parentheses, so split after the last one."""
+    head, sep, tail = text.rpartition(')')
+    fields = tail.split()
+    if not sep or len(fields) < 20 or fields[0] == 'Z' or not fields[19].isdigit():
+        return None
+    return int(fields[19])
+
+
+def identity(pid):
+    """Start time of a live process, or None when it is gone, a zombie or unreadable."""
+    if type(pid) is not int or pid < 1:
+        return None
+    try:
+        return parse_start(Path('/proc/%d/stat' % pid).read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def write_atomic(path, text):
+    """Replace the file whole or not at all. The result stays private to the owner."""
+    path = Path(path)
+    fd, name = tempfile.mkstemp(dir=path.parent, prefix='.'+path.name+'.')
+    try:
+        with os.fdopen(fd, 'w') as stream:
+            stream.write(text)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(name, 0o600)
+        os.replace(name, path)
+    except BaseException:
+        try:
+            os.unlink(name)
+        except OSError:
+            pass
+        raise
+    dirfd = os.open(path.parent, os.O_RDONLY)
+    try:
+        os.fsync(dirfd)
+    finally:
+        os.close(dirfd)
+
+
+def record_runner(job):
+    """Persist the identity of the current process before any running status."""
+    start = identity(os.getpid())
+    if start is None:
+        return False
+    write_atomic(job/'runner.json',json.dumps(dict(pid=os.getpid(),start=start))+'\n')
+    return True
+
+
+def assignment_state(job):
+    """Report the verified state of an assignment directory. Nothing is killed or retried.
+    running: recorded process alive with the same start time.
+    stale: recorded process gone or its PID reused by another process.
+    incomplete: status or identity missing, unreadable or legacy, so liveness is unknown."""
+    job = Path(job)
+    try:
+        status = json.loads((job/'status.json').read_text())
+        state = status['state']
+        if not isinstance(state,str):
+            raise ValueError
+    except (OSError, ValueError, KeyError, TypeError):
+        return 'incomplete'
+    if state != 'running':
+        return state
+    try:
+        runner = json.loads((job/'runner.json').read_text())
+        pid, start = runner['pid'], runner['start']
+        if type(pid) is not int or type(start) is not int or pid < 1:
+            raise ValueError
+    except (OSError, ValueError, KeyError, TypeError):
+        return 'incomplete'
+    if not Path('/proc/self/stat').exists():
+        return 'incomplete'
+    return 'running' if identity(pid) == start else 'stale'
+
+
 def options(write=False):
     tools = 'Read,Glob,Grep' + (',Write,Edit' if write else '')
     return ['claude','--print','--restricted','--tools',tools,'--allowedTools',tools,
@@ -90,7 +170,9 @@ def main():
     started = time.monotonic()
     report = dict(state='running',revision=sp.check_output(['git','rev-parse','HEAD'],cwd=work,text=True).strip())
     def save():
-        (job/'status.json').write_text(json.dumps(report,indent=2)+'\n')
+        write_atomic(job/'status.json',json.dumps(report,indent=2)+'\n')
+    if not record_runner(job):
+        raise RuntimeError('Cannot read the process identity')
     save()
     try:
         result = sp.run(args_cli,input=prompt,env=ENV,cwd=work,capture_output=True,text=True,timeout=1200)

@@ -64,3 +64,5 @@ Approve the session on the intended device as in the Prepared development sessio
 ## Tests
 
 `python3 -IB tests/links.py` checks profile validation, command lines, flags, isolation and client replacement with mocks. It uses no real tmux, Docker, network or client. Verify real services separately in an isolated environment.
+
+An empty installation lists zero profiles. The latest status marker takes precedence. A controller still running past expiry has a separate warning. Starting a profile checks the same pane, transcript path, file identity and conversation UUID against active links. A repeated title alone cannot identify a session.

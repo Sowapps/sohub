@@ -83,3 +83,9 @@ For legacy Codex history on the development host use `python3 -IB scripts/dev/hi
 Run `python3 -IB scripts/dev/review.py plan` before proposing work, `work` in the working checkout after each lot, `release` before publication and `close` before archiving the approval. These commands read private records and report counts without prompts. Keep the private approval's `review` object with the original `started` Unix time, `minutes` range, `alternative`, `observation`, `independent` review outcome, tested `counterexample` and full reviewed `revision`. The publication and deployment checks require the four written findings for the verified commit. Update the review after changes. Keep outstanding items in `follow_up`. Mark a closed record `resolved` only after all such items have evidence or a recorded disposition.
 
 The timing alert compares successful deployments of the same kind after at least three examples, using the last five and flagging elapsed times above 150% of the median. Treat this as a signal to investigate. The service replacement and build checks apply to every code-only delivery, including the first one.
+
+### Unattended work
+
+Run `bash scripts/dev/checks.sh status` in the same process namespace as the launcher. An active process must match both PID and Linux start time. A stale record means the runner disappeared or the PID changed. An incomplete one lacks usable identity information. Recheck from the host if the sandbox hides processes. A completed review still needs inspection of its result and diff. Never retry by status alone.
+
+For each supervised closure, record successful final-revision exercise durations in seconds under `review.checks` by exercise name. The next planning review reports medians of up to five recent successes. For parallel runs budget elapsed time using the slowest concurrent path and include setup separately. The release comparison excludes unfinished tracked changes, which remain visible during work.

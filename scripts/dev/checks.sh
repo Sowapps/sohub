@@ -15,10 +15,17 @@ if [[ "$action" == status && $# -le 1 ]]; then
     if [[ -f local/supervisor/active.json ]]; then python3 -IB scripts/dev/review.py work; fi
     python3 -IB - <<'PY'
 from pathlib import Path
+import importlib.util
 import json
-for file in sorted(Path('local/assignments').glob('*/status.json')):
-    item = json.loads(file.read_text())
-    print(file.parent.name, item.get('state'), item.get('seconds',''))
+spec = importlib.util.spec_from_file_location('claude_runner', 'scripts/dev/claude.py')
+runner = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(runner)
+for job in sorted(p.parent for p in Path('local/assignments').glob('*/status.json')):
+    try:
+        seconds = json.loads((job/'status.json').read_text()).get('seconds','')
+    except (OSError, ValueError, AttributeError):
+        seconds = ''
+    print(job.name, runner.assignment_state(job), seconds)
 for path in sorted(Path('local/checks').glob('*.log'),key=lambda p:p.stat().st_mtime)[-10:]:
     with path.open('rb') as stream:
         stream.seek(max(0,path.stat().st_size-5000))

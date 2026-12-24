@@ -22,3 +22,20 @@ warnings=' '.join(review['compare']([base]*3+[latest]))
 assert all(word in warnings for word in ('Unexpected','Unrelated','median','failed'))
 assert 'median' not in ' '.join(review['compare']([base]*3+[dict(latest,mode='runtime')]))
 print('Review alerts, retry evidence and comparable timings passed.')
+
+assert list(review['baseline']({'browser':[(300,1),(50,0),(60,0),(None,None)]})) == [
+    'browser median 55.0s (2 comparable successes).']
+with tempfile.TemporaryDirectory() as work:
+    import subprocess as sp
+    def git(*args):
+        return sp.check_output(['git','-c','user.name=Test','-c','user.email=test@example.org',*args],cwd=work)
+    git('init','-q')
+    for name in ['interface','release']:
+        Path(work,name).write_text('first')
+    git('add','.')
+    git('commit','-qm','Baseline')
+    Path(work,'release').write_text('second')
+    git('commit','-qam','Release')
+    Path(work,'interface').write_text('private')
+    assert review['changes'](work,'HEAD~1','HEAD') == (['release'], ['interface'])
+print('Comparable successful tests and local change separation passed.')
