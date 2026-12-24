@@ -75,6 +75,7 @@ module.exports = async function thread(context, base) {
         const allowed = await page.evaluate(()=>active.history.map(item=>canReply(active,item)));
         assert.deepEqual(allowed,[false,true]);
         assert.equal(await page.locator('.sessionBoundary').count(),2);
+        await page.setViewportSize({width:320,height:740});
         const display = await page.evaluate(()=>{
             const previous = active.history;
             const missing = Array.from({length:4},()=>({id:crypto.randomUUID(), direction:'incoming',
@@ -84,7 +85,13 @@ module.exports = async function thread(context, base) {
             active.history = [...missing,...previous,queued,guide];
             renderChat();
             const notes = [...document.querySelectorAll('#history .missingHistory')].filter(n=>n.getClientRects().length);
-            const checks = [notes.length===1, !document.querySelector('#history').innerText.includes(t.undelivered),
+            const thread = document.querySelector('#history');
+            const bubble = [...thread.querySelectorAll('.incoming:has(.sessionBoundary)')].at(-1);
+            const date = bubble.querySelector('.sessionBoundary');
+            const left = date.getBoundingClientRect().left;
+            bubble.style.setProperty('--drag','20px');
+            const checks = [notes.length===1 && notes[0].offsetWidth===thread.clientWidth,
+                Math.abs(date.getBoundingClientRect().left-left)<.1 && thread.scrollWidth===thread.clientWidth, !document.querySelector('#history').innerText.includes(t.undelivered),
                 deliveryLabel(guide,active)===t.guideBehind];
             queued.startedAt='now';
             checks.push(deliveryLabel(guide,active)===t.guidePending);
@@ -92,7 +99,8 @@ module.exports = async function thread(context, base) {
             renderChat();
             return checks;
         });
-        assert.deepEqual(display,[true,true,true,true]);
+        assert.deepEqual(display,[true,true,true,true,true]);
+        await page.setViewportSize({width:430,height:740});
         console.log('Missing archived bodies grouped without false failure, queued guidance distinguished');
         if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/renewed.png'});
         const before=probes;

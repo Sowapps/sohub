@@ -121,7 +121,7 @@
     #conversation .compose { margin-inline: -6px }
     /* Extend the thread into half the 18px main inset. Keep composer insets separate. */
     #conversation #history { margin-top: 2px; margin-inline: -9px }
-    #conversation #history article { max-width: 94% }
+    #history article { max-width: 94% }
 }
 #conversation #draft:focus { min-height: min(68px, 27dvh); outline:2px solid var(--accent); outline-offset:-2px }
 #archive { margin: 4px 0; padding: 8px 10px; background: #fff3ec; border-radius: 10px; font-size: .875rem }
@@ -148,7 +148,7 @@
 #history article { position: relative; translate: var(--drag, 0) 0 }
 @media (max-width:859px) {
     /* Only the gap beside a 94% bubble is available during swipe-to-reply. */
-    #history article { translate: min(var(--drag, 0px), 6cqi) 0 }
+    #history article { --offset: min(var(--drag, 0px), 6cqi); translate: var(--offset) 0 }
 }
 #history .incoming.replyReady { box-shadow: inset 4px 0 var(--accent) }
 #history article.incoming :is(blockquote,small,.messageBody > :not(.tableWrap,pre)) { touch-action: pan-y pinch-zoom }
@@ -159,7 +159,7 @@
     display: flex; align-items: center; padding-inline-start: 10px; margin-block: 4px; font-size: .875rem }
 #quoteDraft span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 #conversation #cancelReply { margin: 0; min-width: 44px; padding: 0; font-size: 1.35rem; font-weight: normal }
-@media (prefers-reduced-motion: reduce) { #history article { translate: none } }
+@media (prefers-reduced-motion: reduce) { #history article { --offset: 0px; translate: none } }
 
 #details .peer { display:grid; row-gap:2px; min-width:0; text-align:left; line-height:1.15 }
 #activity, .sessionState { color:var(--muted); font-size:.8125rem; font-weight:500; line-height:1.35 }
@@ -246,7 +246,7 @@ article.local button { min-height: 44px; margin-top: 6px; max-width: 100%; white
     position: absolute; top: -34px; right: 0; width: 100cqi; color: var(--muted);
     font-size: .8125rem; font-weight: 500; text-align: center; pointer-events: none;
 }
-#history .incoming .sessionBoundary { left: 0; right: auto }
+#history .incoming .sessionBoundary { left: calc(0px - var(--offset, 0px)); right: auto }
 #back { position:relative }
 #back[data-new]::after {
     content:""; position:absolute; top:3px; right:4px;
