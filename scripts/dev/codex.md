@@ -39,3 +39,5 @@ For independent Claude review, verify subscription-only limits through [the deve
 ### Terminal width and handover
 
 For CLI 0.179.0 with tmux 3.6, see the [client findings](../../docs/clients.md). Run `bash scripts/dev/checks.sh terminal` for the final-column boundary and `bash scripts/dev/checks.sh codex` for supervised answers and queued image recovery. Use the paired routing check before an explicit MCP start. Never test a key sequence on a live operator pane.
+
+For an approved mobile task, follow [the agent guide](../../docs/agent.md). A successful `start` can precede the final answer by many minutes. Preserve the request key across an uncertain response. When another phone message appears in the native queue, keep its pending checkpoint through a controller replacement. A running turn, queued item, started message and correlated answer are four different observations. Record each separately. See [the editor checks](../../docs/clients.md#24-december-2026--interrupted-editor-input).

@@ -167,3 +167,9 @@ A driver stopped after a terminal submission lacked confirmation. The agent kept
 A new registration line can conceal a lost response. Break the driver after transmission, then again with queued images, and verify one receipt and one reply per original message. A terminal may wrap a completed paste to an empty cursor line. Reproduce the exact width plus a near miss before changing recognition. Leave unverified text and existing drafts untouched. An expired delivery never grants permission to press Enter. See [client findings](../clients.md).
 
 Keep concurrent browser tests open through successful dispatch. Also close the owner during an upload. Each window must retain its own draft in both cases. Test a saved local draft before the first archived response, because an empty draft hides accidental deletion during navigation.
+
+## 24 December 2026 · Recovery across layers
+
+A clear editor can still leave the next input blocked at the hub. Always follow the original attempt to its terminal state and prove eligibility of the next message. Exercise both supported terminals and concurrent typing. Validate a controller transition against real pending counts before rotating a live link. Distinguish the lifetime of the controller from the service and the authenticated browser. Track pre-sleep reads separately from post-resume reads.
+
+A link count cannot prove report readability. Inspect screenshots at the narrowest approved width using realistic headings, long words and mixed Markdown. Check the first column width, cell alignment, touch targets, source copy and the return to formatted mode. Update the workshop first when layout changes.

@@ -182,3 +182,18 @@ The extra android, relay and provider labels require separate evidence on the ac
 | thread.heading | Inspect a short screen with messages and a focused editor | One status and a readable header leave room for full-width controls | access/session-sheet.cjs access/conversation.cjs | archive android |
 | thread.earlier | Load older entries using the first control inside the thread | The original reading position survives and the header carries no history button | access/conversation.cjs | archive android |
 | thread.preview | Open images in a cold second window and refuse access to a private image | Authorized previews load and denied data stays hidden behind a text action | access/attachments.cjs | archive android |
+| editor.interruption | Restart after a paste but before Enter in each supported terminal | Only an exact unsubmitted paste is withdrawn and the next input can proceed | terminal.php terminal.py | terminal |
+| editor.concurrent | Type during the last withdrawal check or alter a wrapped draft | Every divergent draft remains untouched and no receipt is invented | terminal.php terminal.py | terminal |
+| editor.outcome | Queue an input behind a timed out attempt and submit a stale withdrawal | Only current terminal failure evidence frees the next message without redispatch | messages.php link.php | archive |
+| editor.wrapping | Wrap the last input line in Codex and Claude with a continuation row | A recognized editor reports a draft while unfamiliar frames stay unconfirmed | terminal.py | terminal |
+| lease.renew | Continue a live pair and repeat after a lost response | The same credentials gain one bounded extension with one audit entry and intact order | access/refresh.php driver.py | archive |
+| lease.denial | Change the thread, instance, keys or recipient and withdraw the owner | Any mismatch, expiry or revocation blocks continuation | access/refresh.php driver.py | archive |
+| lease.exit | Exit the driver between the approved extension and its notification | The next driver uses the committed deadline without asking for a second pairing | driver.py | archive |
+| lease.handover | Replace a controller with a pending turn or substitute a named file | Only a resumed pairing can retain its own anonymous checkpoint | driver.py turn.php | archive |
+| report.links | Display two links in strong text, nested lists, a quote and code | Targets are touchable, literal code stays inert and source copy preserves markup | access/messages.cjs | archive android |
+| report.layout | Compare a report at 320, 393 and 840 pixels with a right aligned numeric column | Phone descriptions stack legibly and wider tables keep column alignment | access/messages.cjs | archive android |
+| report.safety | Embed unsafe destinations, HTML, escaped delimiters and pipe characters | Only safe links are active and cell content survives the source round trip | access/messages.cjs | archive |
+| status.reason | Wait on a local draft, permission, paused session, question or incident | Details and the message show the same current reason and remove it when stale | access/messages.cjs | archive |
+| status.start | Lose the first MCP start response or change the process before retry | A single bounded retry keeps the full intent and stops on a binding change | agent.py | archive |
+| resume.thaw | Thaw a visible page with an unsent draft and then return an older read | Read current history immediately and keep the draft without reviving stale state | access/reconnect.cjs | archive android |
+| resume.notification | Interrupt a wake read, replace the subscription or deny access | Retry a transient wake once and suppress duplicate or unauthorized notices | access/worker.cjs access/push.php | archive outage provider |

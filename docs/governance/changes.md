@@ -54,3 +54,7 @@ A test-only review may close under verification authority. It does not grant rel
 ## 24 December · Delivery and mobile acceptance
 
 The operator requested automatic return for all existing pairings, an explicit announcement when an agent starts a long task, two usable editors and the same conversation layout after installation. Check server permission and a native receipt separately. Include the successful flow and a refusal in the same qualification. Distinguish an injected client failure, an interrupted answer and a queued photo burst. Recheck installed Android independently. Use the existing versioned check launcher, acceptance index and private evidence logs. Preserve each failed attempt when rerunning a check.
+
+## 24 December 2026 · AA · Continuity and reports
+
+The operator reported a silent session and literal Markdown links on Android. Reproduce the actual boundaries in isolated terminals and use a representative full report in the browser. Confirm recovery with the hub, the terminal and the next reply independently. Keep private operational evidence outside the public tree. The [acceptance matrix](acceptance.md) separates the verified software paths from device and provider observations. This adds 15 refinements and leaves the V1 denominator unchanged.

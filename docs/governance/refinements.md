@@ -48,3 +48,21 @@ The [executable index](acceptance.md) carries the concrete procedure and test fo
 - `thread.heading` One status and a readable header leave room for full-width controls.
 - `thread.earlier` The original reading position survives and the header carries no history button.
 - `thread.preview` Authorized previews load and denied data stays hidden behind a text action.
+
+## 24 December · Live continuity and mobile reports
+
+- `editor.interruption` Only an exact unsubmitted paste is withdrawn and the next input can proceed.
+- `editor.concurrent` Every divergent draft remains untouched and no receipt is invented.
+- `editor.outcome` Only current terminal failure evidence frees the next message without redispatch.
+- `editor.wrapping` A recognized editor reports a draft while unfamiliar frames stay unconfirmed.
+- `lease.renew` The same credentials gain one bounded extension with one audit entry and intact order.
+- `lease.denial` Any mismatch, expiry or revocation blocks continuation.
+- `lease.exit` The next driver uses the committed deadline without asking for a second pairing.
+- `lease.handover` Only a resumed pairing can retain its own anonymous checkpoint.
+- `report.links` Targets are touchable, literal code stays inert and source copy preserves markup.
+- `report.layout` Phone descriptions stack legibly and wider tables keep column alignment.
+- `report.safety` Only safe links are active and cell content survives the source round trip.
+- `status.reason` Details and the message show the same current reason and remove it when stale.
+- `status.start` A single bounded retry keeps the full intent and stops on a binding change.
+- `resume.thaw` Read current history immediately and keep the draft without reviving stale state.
+- `resume.notification` Retry a transient wake once and suppress duplicate or unauthorized notices.

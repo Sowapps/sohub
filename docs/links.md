@@ -98,3 +98,5 @@ With the approved continuity scope, `python3 -IB scripts/dev/links.py upgrade NA
 ### Driver failures
 
 All managed profiles use [automatic recovery](link.md#automatic-recovery--v100-r13) by default. This also applies to the dedicated project controller. The supervisor reports reconnecting during a retry. A new enrollment, a normal end and a new authorization period are separate operations.
+
+The dedicated controller and additional profiles now share [automatic continuation](link.md#automatic-continuation-of-a-live-pairing). The current registered driver handles it by default. A separate offer watcher is unnecessary for a healthy running pairing. Only the private settings deadline changes. Check the loaded supervisor and the server deadline independently after a deployment.

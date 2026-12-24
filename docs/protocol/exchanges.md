@@ -219,3 +219,7 @@ On the first authorized dispatch of a reply the optional `reply_context` object 
 ### Live successor of archived history
 
 An authorized web or phone history result for an archived contact can include the optional UUID `successor_id`. It identifies the sole continuous live endpoint visible to that viewer for the same device and thread. Omit it on ambiguity, absence or lost access. Recheck the directory, permission and history scope before selecting it. Never transfer an intent, draft or target by matching a display name. Older readers can ignore the hint.
+
+### Terminal withdrawal evidence
+
+A late `failed` report from the same authorized executor may settle an unresolved attempt after proven pre-submit withdrawal. It requires the exact attempt and current revision, including the revision assigned to an earlier `unknown` report. The recipient cannot read the body from this outcome. The attempt stays closed, the next ordered message becomes eligible and repeating the original receipt is idempotent. A stale report cannot roll back transmission. Deferral still requires proof of zero input before the deadline.
