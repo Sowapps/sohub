@@ -49,6 +49,12 @@ def checkpoint(raw, ledger, until):
 
 
 def supervise(command, env, link, host, messages, monitor, recheck, until, package=None):
+    # A new anonymous buffer for this binding only. The offer never inherits it.
+    with os.fdopen(os.memfd_create('sohub-turns'), 'w+b') as turns:
+        return _drive(command, env, link, host, messages, monitor, recheck, until, package, turns.fileno())
+
+
+def _drive(command, env, link, host, messages, monitor, recheck, until, package, turns):
     approved = False
     failures = 0
     while True:
@@ -57,12 +63,12 @@ def supervise(command, env, link, host, messages, monitor, recheck, until, packa
         try:
             if package is None:
                 offer = sp.Popen(command, env=env, stdin=sp.PIPE, stdout=sp.PIPE, stderr=messages)
-            child = dict(host, SOHUB_RECOVERY_FD=str(write))
+            child = dict(host, SOHUB_RECOVERY_FD=str(write), SOHUB_TURNS_FD=str(turns))
             if approved:
                 child['SOHUB_DRIVER_HANDOVER'] = '1'
             started = time.monotonic()
             driver = sp.Popen(link, env=child, stdin=offer.stdout if offer else sp.PIPE,
-                              pass_fds=(write,), stdout=messages, stderr=messages)
+                              pass_fds=(write, turns), stdout=messages, stderr=messages)
             os.close(write)
             write = None
             if offer:

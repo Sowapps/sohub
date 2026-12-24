@@ -19,6 +19,8 @@ child=None
 crashed=False
 verified=False
 offset=0
+waiting=Path(os.environ['TEST_LEDGER']).parent/'pending-turn'
+recovering=None
 def launch(*args,**kwargs):
     global child
     child=spawn(*args,**kwargs)
@@ -29,7 +31,13 @@ def finish(*_):
 signal.signal(signal.SIGTERM,finish)
 with tempfile.TemporaryFile() as output:
     def monitor():
-        global crashed,offset,verified
+        global crashed,offset,verified,recovering
+        if verified and not recovering and waiting.exists():
+            sql="SELECT count(*) FROM delivery WHERE state='transmitted'"
+            if int(sp.check_output(['psql','-XAtc',sql],text=True)):
+                recovering=waiting
+                verified=False
+                child.kill()
         lines=os.pread(output.fileno(),65536,offset).splitlines(keepends=True)
         for line in lines:
             if not line.endswith(b'\n'): break
@@ -42,6 +50,11 @@ with tempfile.TemporaryFile() as output:
                 verified=True
             elif line in (b'Session registered.\n',b'Reply confirmed.\n'):
                 assert verified
+                if recovering and line==b'Session registered.\n':
+                    recovering.unlink()
+                    print('Verified replacement during pending answer',file=sys.stderr)
+                    recovering=None
+                    continue
                 sys.stdout.buffer.write(line)
                 sys.stdout.flush()
             elif line==b'Reconnecting the same session.\n':

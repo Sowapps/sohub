@@ -20,6 +20,67 @@ final class TmuxPrompt implements GuardedPrompt
     private ?array $crowded = null;
 
     private array $files = [];
+    private ?TurnBuffer $buffer = null;
+    private ?array $ack = null;
+    private ?array $late = null;
+    private bool $preserve = false;
+
+    // Never submit from the checkpoint. Replay only the normal, pinned transcript
+    // reader from its original boundary. An intervening local input still wins.
+    public function attach(TurnBuffer $buffer): void
+    {
+        $this->buffer = $buffer;
+        $state = $buffer->read();
+        if (!$state) return;
+        $this->ack = $state['ack'];
+        $this->late = $state['late'];
+        $this->intent = $state['intent'];
+        $this->files = $state['files'];
+        foreach ($state['pending'] as $entry) {
+            $entry['turn'] = $this->log->restore($entry, !$this->pending);
+            $this->pending[] = $entry;
+        }
+    }
+
+    public function preserve(): void
+    {
+        $this->preserve = (bool)$this->buffer;
+    }
+
+    public function acknowledgement(): ?array
+    {
+        return $this->ack;
+    }
+
+    public function evidence(?array $ack): void
+    {
+        $this->ack = $ack;
+        $this->save();
+    }
+
+    private function save(): void
+    {
+        if (!$this->buffer) return;
+        $pending = [];
+        foreach ($this->pending as $entry) {
+            if (!isset($entry['offset'])) return; // legacy explicit handover
+            unset($entry['turn']);
+            $pending[] = $entry;
+        }
+        $this->buffer->save(['ack'=>$this->ack,'late'=>$this->late,'pending'=>$pending,
+            'files'=>$this->files,'intent'=>$this->intent]);
+    }
+
+    // When the pane failed to show the input, only the matching native event
+    // can upgrade the unknown attempt. No additional keypress is permitted.
+    private function confirmLate(ClientTurn $turn): void
+    {
+        if (!$this->late || !$turn->received() || $this->late['message'] !== $turn->message) return;
+        $this->ack = $this->late['proof'];
+        $this->ack['expires_at'] = gmdate('Y-m-d\TH:i:s\Z', time()+90);
+        $this->late = null;
+        $this->save();
+    }
 
     public function __construct(private readonly TmuxSession $session, private readonly NativeTranscript $log,
         private readonly ?ImageTransport $images = null,
@@ -39,7 +100,7 @@ final class TmuxPrompt implements GuardedPrompt
 
     public function __destruct()
     {
-        $this->clearImages();
+        if (!$this->preserve) $this->clearImages();
     }
 
     private function download(SubmissionRequest $request): ?SubmissionRequest
@@ -132,6 +193,7 @@ final class TmuxPrompt implements GuardedPrompt
 
     public function ready(?string $delivery = null, ?int $guideAt = null): bool
     {
+        if ($this->late || $this->ack) return false;
         if ($delivery !== null && isset($this->unsupported[$delivery])) {
             return false;
         }
@@ -206,6 +268,7 @@ final class TmuxPrompt implements GuardedPrompt
         $cursor = $this->log->position();
         $turn = $followUp ? $this->log->followUp($request, $literal, $this->pending ? null : $running)
             : $this->log->begin($request, $literal, $running);
+        $offset = $this->log->position();
         $result = $this->log->editor->submit($this->session, $request, $this->log, $running, $queue, $introduce);
         if ($result === Submission::Deferred) {
             $this->log->resume($cursor);
@@ -218,12 +281,20 @@ final class TmuxPrompt implements GuardedPrompt
                 // A guide replaces the active reply target. Keep its images.
                 $files += array_shift($this->pending)['files'];
             }
-            $this->pending[] = ['turn' => $turn, 'files' => $files, 'queued' => (bool)$followUp];
+            $this->pending[] = ['turn'=>$turn, 'files'=>$files, 'queued'=>(bool)$followUp,
+                'offset'=>$offset,'message'=>$request->message,'literal'=>$literal,
+                'running'=>$followUp ? null : $running, 'after'=>$followUp && !$this->pending ? $running : null];
+            // If interrupted before the evidence is prepared, wait for the real
+            // input in the log. The dispatch revision is still current.
+            $this->late = ['message'=>$request->message, 'proof'=>[
+                'request_id'=>(string)Uuid::v4(), 'expected_revision'=>$request->revision,
+                'input'=>['delivery_id'=>$request->delivery,'attempt_id'=>$request->attempt,'evidence'=>'transmitted']]];
+            $this->save();
             $limit = hrtime(true) + 3_000_000_000;
             do {
                 // The queue can drain before the first frame is captured.
                 // Read in order, preserving earlier answers until confirmed.
-                foreach ($this->pending as $entry) {
+                foreach ($this->pending as $index => $entry) {
                     if (!$entry['turn']->complete()) {
                         // A long local task leaves more than one read window
                         // before the first queued receipt. Catch up in order so
@@ -233,6 +304,10 @@ final class TmuxPrompt implements GuardedPrompt
                             $this->log->read($entry['turn']);
                         } while (!$entry['turn']->complete() && $this->log->position() > $before
                             && hrtime(true) < $limit);
+                        if ($entry['turn']->complete() && isset($this->pending[$index+1])) {
+                            $this->pending[$index]['end'] = $this->log->position();
+                            $this->pending[$index+1]['offset'] = $this->log->position();
+                        }
                         if (!$entry['turn']->complete()) {
                             break;
                         }
@@ -251,12 +326,19 @@ final class TmuxPrompt implements GuardedPrompt
                     $confirmed = $confirmed && $root === $this->log->running($at);
                 }
                 if ($confirmed) {
+                    $this->late = null;
                     if ($introduce) $this->introduced = true;
                     $this->uncertain = false;
                     return Submission::Transmitted;
                 }
                 usleep(50000);
             } while (hrtime(true) < $limit);
+            $this->uncertain = false;
+            $this->late['proof']['expected_revision']++;
+        } else {
+            // A partial paste is never proof of a send. Keep existing turns.
+            $this->uncertain = false;
+            $this->clearImages($from);
         }
         return Submission::Unknown;
     }
@@ -273,8 +355,19 @@ final class TmuxPrompt implements GuardedPrompt
             return false;
         }
         $this->uncertain = true;
-        $this->log->read($turn);
+        try {
+            $this->log->read($turn);
+        } catch (\UnexpectedValueException $error) {
+            // A mismatched or interrupted native turn may never be published.
+            $this->pending = [];
+            $this->late = $this->intent = null;
+            $this->clearImages();
+            $this->save();
+            throw $error;
+        }
         $this->uncertain = false;
+        $this->confirmLate($turn);
+        if ($this->ack) return false;
         if (!$turn->complete()) {
             return false;
         }
@@ -286,13 +379,23 @@ final class TmuxPrompt implements GuardedPrompt
                 'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 300),
                 'input' => ['in_reply_to' => $turn->message,
                     'content' => ['type' => 'text', 'version' => 1, 'text' => $turn->answer()]]];
+            if ($this->intent['input']['in_reply_to'] !== $turn->message
+                || $this->intent['input']['content']['text'] !== $turn->answer()) {
+                throw new RuntimeException('Different recovered answer.');
+            }
+            $this->save();
             $send($this->intent);
             $this->intent = null;
         }
-        $count = array_shift($this->pending)['files'];
+        $done = array_shift($this->pending);
+        $count = $done['files'];
         foreach (array_splice($this->files, 0, $count) as $file) {
             @unlink($file);
         }
+        if ($this->pending) {
+            $this->pending[0]['offset'] = $done['end'] ?? $this->log->position();
+        }
+        $this->save();
         return !$turn->superseded();
     }
 }

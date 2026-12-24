@@ -14,12 +14,17 @@ use UnexpectedValueException;
 final readonly class MachineLink
 {
     /** @param array<string, LocalDelivery> $bindings Indexed by the approved contact ID. */
-    public function __construct(private DeliveryTransport $transport, private array $bindings) {}
+    public function __construct(private DeliveryTransport $transport, private array $bindings,
+        private ?TmuxPrompt $prompt = null) {}
 
     /** One bounded page. The caller schedules further polls and owns the cursor. */
     public function poll(?string $cursor = null, ?callable $retryRead = null, ?bool &$advanced = null): ?string
     {
         $advanced = false;
+        if ($ack = $this->prompt?->acknowledgement()) {
+            $this->acknowledge($ack);
+            $advanced = true;
+        }
         $parameters = $cursor === null ? [] : ['cursor' => $cursor];
         // Recover a short outage during discovery only. Never repeat dispatch or
         // terminal input when evidence is missing.
@@ -60,19 +65,32 @@ final readonly class MachineLink
                 throw new UnexpectedValueException('Unexpected dispatch response.');
             }
             $outcome = $binding->submit($submission);
-            $evidence = $this->call(Operation::Acknowledge, [
+            $ack = [
                 'request_id' => (string) Uuid::v4(), 'expected_revision' => $submission->revision,
                 'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 90),
                 'input' => ['delivery_id' => $submission->delivery,
                     'attempt_id' => $submission->attempt, 'evidence' => $outcome->value],
-            ])['result'];
-            if ($evidence['id'] !== $submission->delivery || $evidence['attempt_id'] !== $submission->attempt
-                || $evidence['revision'] <= $submission->revision) {
-                throw new UnexpectedValueException('Unexpected delivery evidence response.');
-            }
+            ];
+            $this->prompt?->evidence($ack);
+            $this->acknowledge($ack);
             if ($outcome === Submission::Transmitted) $advanced = true;
         }
         return $page['next_cursor'] ?? null;
+    }
+
+    private function acknowledge(array $ack): void
+    {
+        if (strtotime($ack['expires_at']) <= time()) {
+            // An unconfirmed write can only be retried under the original intent.
+            $this->prompt?->evidence(null);
+            return;
+        }
+        $evidence = $this->call(Operation::Acknowledge, $ack)['result'];
+        if ($evidence['id'] !== $ack['input']['delivery_id'] || $evidence['attempt_id'] !== $ack['input']['attempt_id']
+            || $evidence['revision'] <= $ack['expected_revision']) {
+            throw new UnexpectedValueException('Unexpected delivery evidence response.');
+        }
+        $this->prompt?->evidence(null);
     }
 
     private function call(Operation $operation, array $parameters): array

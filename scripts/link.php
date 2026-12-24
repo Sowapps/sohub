@@ -118,7 +118,11 @@ try {
         if ($result->result->id !== $session->contact) throw new RuntimeException();
         fwrite(STDERR, "Original session verified by server.\n");
     }
-    $link = new MachineLink($host, [$session->contact => $driver]);
+    $turns = getenv('SOHUB_TURNS_FD');
+    if ($checkpoint && is_string($turns) && ctype_digit($turns) && (int)$turns >= 3) {
+        $prompt->attach($log->turnBuffer((int)$turns,$session));
+    }
+    $link = new MachineLink($host, [$session->contact => $driver], $prompt);
     // Only discovery and an identical, unconfirmed reply can use this policy.
     $retry = static function (int $attempt) use (&$stop, $session, $log): bool {
         $delays = [300000, 750000, 1500000, 3000000, ...array_fill(0, 17, 5000000)];
@@ -197,6 +201,7 @@ try {
         && (!($resuming ?? false) || ($connected ?? false)
             || $failure instanceof LinkUnavailable || $failure instanceof LinkThrottled)) {
         fwrite(STDERR, "Reconnecting the same session.\n");
+        $prompt->preserve();
         $status = 76;
     } else {
         fwrite(STDERR, "Link stopped. Check local binding, access and uncertain deliveries before restarting.\n");

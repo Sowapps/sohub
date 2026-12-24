@@ -252,6 +252,29 @@ final class NativeTranscript
     private int $started = 0;
     private bool $seen = false;
 
+    public function turnBuffer(int $fd, TmuxSession $session): TurnBuffer
+    {
+        $this->verify();
+        $stat = fstat($this->stream);
+        $stream = fopen("php://fd/$fd", 'r+b');
+        return new TurnBuffer($stream, [$session->contact,$session->instance,$session->recipient,
+            $this->threadKey(),$stat['dev'],$stat['ino']]);
+    }
+
+    public function restore(array $entry, bool $first): ClientTurn
+    {
+        $this->verify();
+        if ($first) {
+            $offset = $entry['offset'];
+            if ($offset < 1 || fseek($this->stream,$offset-1) !== 0 || fgetc($this->stream) !== "\n") {
+                throw new RuntimeException('Missing turn boundary.');
+            }
+            $this->position = $offset;
+        }
+        return new ClientTurn($entry['message'], $this->editor->client, $this->thread, $entry['literal'],
+            $entry['running'], $entry['after']);
+    }
+
     public function position(): int
     {
         return $this->position;

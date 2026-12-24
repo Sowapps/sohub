@@ -96,6 +96,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.server.references.append(match[1])
                 break
         if matched:
+            if matched == SAMPLE and self.server.barrier and os.getenv('TEST_RENEWAL') and os.getenv('SOHUB_SESSION_SHARING'):
+                wait = self.server.barrier.with_name('pending-turn')
+                wait.touch()
+                for _ in range(260):
+                    if not wait.exists(): break
+                    time.sleep(.1)
+                else: raise RuntimeError('No verified recovery before completion')
             self.server.receipts.append(matched)
             self.server.accepted.set()
             if matched != 'Please review':
