@@ -103,3 +103,9 @@ The [composer preview](composer.html) includes a delayed message. Swipe right on
 The [interactive directory and question](night.html) extend the compact chat, shared form and details dialog. The directory shows a server and folder label only on declared sessions. Filter by these labels or the agent name. Inside a conversation show activity below the name within the existing header. Open details for the last observation, reliability and input options. Never display a local command, transcript fragment or draft. Recheck after returning from suspension. An intervention can require the terminal. It never adds an approval button to the phone.
 
 A question card keeps the original title and fields together in history. Type, pick one or select several. Show validation, confirmation and expiry in place. The normal composer and image drafts stay independent. Keep both mobile and desktop controls usable after refresh. A private notification can signal a pending intervention. Its destination is the same conversation after a fresh access check.
+
+## Ordered conversations · plan N
+
+[Interactive screens](flow.html) · [Message actions](flow.html#menu) · [Session details](flow.html#contact) · [Sign in](flow.html#account)
+
+An explicit send transfers an immutable snapshot to the conversation queue immediately. A visible local item is distinct from an accepted message and a confirmed terminal submission. Test a photo followed by multiple messages, interruption in every phase, changed access, reduced motion and narrow keyboards. The oldest unresolved item blocks only its own stream. Do not lose or silently resend an uncertain message. Keep guidance an explicit choice. Never claim that native queue acceptance means the model read a message.

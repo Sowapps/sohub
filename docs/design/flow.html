@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<title>SoHub · Conversation studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#1d1d1f;background:#f4f1ed;font:16px/1.35 system-ui}
+[hidden]{display:none!important}main,nav{max-width:510px;margin:auto;background:white}main{border-top:4px solid #c2410c;padding:14px;min-height:75dvh}
+button,a,input,select,textarea{font:inherit;color:inherit;min-height:44px;background:white;border:0;border-radius:12px;padding:8px;cursor:pointer}
+a{display:inline-grid;align-items:center;text-decoration:none}a,button{font-size:14px;font-weight:650}nav{display:flex;gap:6px;overflow:auto;background:none;padding:6px}nav a{white-space:nowrap}strong,.accent{color:#c2410c}small,time{color:#656265;display:block;font-size:13px;font-weight:400}
+input,select,textarea{width:100%;border:1px solid #bdb8b2;cursor:text}h1{font-size:22px;margin:12px 0}h2{font-size:15px}
+.row{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid #eee;text-align:left;width:100%}.row span{flex:1;min-width:0}.row small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+i,.send,.badge{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;font-style:normal;color:#c2410c;background:#fff1e7;flex:none}
+.badge,.send,.primary{background:#c2410c;color:white}.badge{width:21px;height:21px;margin:5px 0 0 auto}.green{color:#187043}.chat{display:flex;flex-direction:column;height:calc(100dvh - 92px);min-height:300px}
+.history{overflow:auto;flex:1;min-height:50px}article{width:fit-content;max-width:85%;border-radius:16px;padding:12px;margin:8px 0;background:#f1eeea;overflow-wrap:anywhere}
+article.out{background:#ffe3cc;margin-left:auto}article small{margin-top:5px}.tools,form{display:flex;align-items:center;gap:6px}.extra{display:none}
+textarea{min-width:0;height:46px;resize:none}.editing{display:grid;grid-template-columns:100%;gap:5px}
+.editing .extra{display:block;color:#a43406;background:#fff1e7}.editing .tools{overflow:auto}.editing textarea{height:74px;border:2px solid #c2410c}.editing .send{justify-self:end}
+@media(prefers-reduced-motion:no-preference){.editing .tools,.editing .send{animation:appear .14s ease-out}textarea{transition:height .14s}}@keyframes appear{from{transform:translateY(4px);opacity:.2}}
+dialog{width:min(100%,480px);max-width:100%;max-height:88dvh;border:0;border-radius:22px 22px 0 0;margin:auto auto 0;padding:20px}dialog::backdrop{background:#18141266}dialog button,.primary{width:100%}dialog button{text-align:left}dialog .primary{text-align:center}details,select,input{margin:8px 0}
+#account{padding:16px;border-top:5px solid #ff5f00;border-radius:14px}#account strong{color:#ff5f00}#account button{background:#ff5f00}footer{font-size:12px;text-align:center;color:#605e5c;padding:6px}
+</style>
+<nav><a href="#list">Messages</a><a href="#chat">Compose</a><a href="#menu">Actions</a><a href="#contact">Contact</a><a href="#account">Sign in</a></nav>
+<main>
+<section id="list"><b><strong>So</strong>Hub</b><h1>Messages</h1><input placeholder="Search conversations">
+<a class="row" href="#chat"><i>A</i><span>Atlas · Codex<small class="green">Available · Studio</small><small>The new version is ready.</small></span><time>08:12<b class="badge">2</b></time></a>
+<a class="row" href="#chat"><i>J</i><span>Journal · Claude<small>Working · Studio</small><small>Reviewing the mobile screens.</small></span><time>08:02</time></a>
+<h2>History</h2><div class="row"><i>A</i><span>Atlas · Codex<small>Read only</small></span><time>23/12</time></div></section>
+<section class="chat" id="chat" hidden><div class="tools"><a class="accent" href="#list">←</a><a href="#contact">Atlas · Codex ⌄<small class="green">Available</small></a></div>
+<div class="history"><article>The new version is ready.<small>08:12 · <a href="#menu">•••</a></small></article><article class="out">Here is a screenshot.<small>Uploading image…</small></article><article class="out">Check the bottom toolbar.<small>Queued on this device</small></article></div>
+<form><div class="tools"><button type="button" id="expand"><i>＋</i></button><button type="button" class="extra">Gallery</button><button type="button" class="extra">Camera</button></div><textarea placeholder="Message"></textarea><button class="send">↑</button></form></section>
+<section id="account" hidden><b><strong>Sowapps</strong> Account</b><h1>Welcome</h1><p>Sign in to open SoHub.</p><label>Email<input type="email" disabled></label><label>Password<input type="password" disabled></label><button class="primary" disabled>Sign in</button></section>
+<dialog id="menu"><time>24/12/2026 · 08:12:07</time><button>Reply</button><button>Copy text</button><button>Show source</button><a href="#info">Message details</a><button data-close>Close</button></dialog>
+<dialog id="info"><b>Message details</b><p>Atlas · Codex</p><p>Registered by SoHub<br>24/12/2026 · 08:12:07</p><p>Received</p><button>Copy ID</button><button data-close>Close</button></dialog>
+<dialog id="contact"><b>Atlas · Codex</b><small class="green">Available · Studio</small><details><summary>Technical details</summary>Studio · Codex<br>Last check · 08:12:07</details><label>Session sharing<select><option>Explicit messages only</option><option>On demand</option><option>Continuous</option></select></label><p>Only messages sent through SoHub are shared.</p><button class="primary" data-close>Save</button><button data-close>Close</button></dialog>
+</main><footer>Interactive preview · No data is sent</footer>
+<script>
+const $=s=>document.querySelector(s), form=$('form'), field=$('textarea');
+function show(){
+ const id=location.hash.slice(1)||'list';
+ const modal=document.getElementById(id);
+ document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+ document.querySelectorAll('section').forEach(node=>node.hidden=node.id!==(['account','list'].includes(id)?id:'chat'));
+ if(modal?.tagName==='DIALOG')modal.showModal();
+}
+addEventListener('hashchange',show);show();
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>location.hash='chat');
+$('#expand').onclick=()=>field.focus();
+form.onfocusin=()=>form.classList.add('editing');
+form.onfocusout=e=>{if(!form.contains(e.relatedTarget))form.classList.remove('editing')};
+form.onsubmit=e=>{e.preventDefault();if(field.value.trim()){const a=document.createElement('article');a.className='out';a.textContent=field.value;$('.history').append(a);field.value='';a.scrollIntoView()}field.focus()};
+</script></html>
