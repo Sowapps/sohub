@@ -132,3 +132,7 @@ Use stacked full-width labeled native selects, minimum touch height 44 px. Place
 ### Connection group
 
 Stack the existing warm-tinted connection cards above the ordinary contacts. One compact heading per group. Use the existing text hierarchy for project name, scope and local deadline. On narrow screens the single action fills the inner card width with at least 44 px of height. Wrap the name and show the short request reference on collisions. Each card owns its busy, retry and expiry messages. Announce unresolved failures outside cards removed by refresh. Preserve focus and reading position on unchanged cards. Never use color alone to distinguish states. See [parallel requests](flow.html#connections).
+
+### Delivery evidence · 24 December
+
+Use the existing secondary text row below each outgoing bubble and the same wording in message details. Give the latest proven milestone in words, independent of color. Include a time for each observed milestone in details. An ordinary message waits in order. Guidance has an explicit per-send label and may wait. Client submission alone says nothing about processing. Working or thinking in the header describes the session, never an individual message. No inferred receipt from elapsed time, an active tab, or a terminal screenshot.

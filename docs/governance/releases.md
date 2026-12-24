@@ -130,3 +130,7 @@ Target `v1.0.0-r7`. Support concurrent device approvals and renewals for differe
 ## U · approved on 24 December 2026
 
 Target `v1.0.0-r8`. Diagnose the wait before a first attempt, distinguish a native queue from a reply, improve delivery during work and recover host drivers without replay. Recheck independent conversations, mobile suspend and wake, and deployment. Keep the 80 V1 outcomes and the outstanding physical checks separate.
+
+## V · approved on 24 December 2026
+
+Target v1.0.0-r9. Show evidence per message from the host queue through the client turn and correlated answer. Keep ordinary queueing separate from guiding the current task. Check long turns, bursts and interruptions. Include reusable agent instructions, a contact-bound MCP publication path and a verifiable channel exercise. A successful socket test cannot establish model understanding. Keep physical checks and real per-client confirmations separate from the unchanged V1 register.

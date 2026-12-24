@@ -141,3 +141,5 @@ A [connection failure](flow.html#refused) must stay readable after a background 
 ### Concurrent connection requests
 
 [Studio · independent sessions](flow.html#connections). On Messages and Administration each pending session has its own action, distinction between renewal and first connection, deadline and status. A slow, rejected or replaced request leaves the other sessions available. Identical names require a visible distinguishing reference. A renewal opens only the last explicitly selected session, after the exact registration is confirmed and only while the user is still on the list. Ordinary messages remain accessible during a connection.
+
+[Delivery milestones](flow.html#delivery) · Compare the milestones of a single outgoing message and the separate guidance choice. The timeline is illustrative. Only the latest supported label appears in each actual bubble.
