@@ -302,7 +302,7 @@ function sync(){
  rail.hidden=!rail.children.length;
  $('#send').disabled=!field.value.trim() && rail.hidden;
  field.style.height='auto';
- field.style.height=(field.scrollHeight+2)+'px';
+ field.style.height=(field.scrollHeight+field.offsetHeight-field.clientHeight)+'px';
  if(bottom)log.scrollTop=log.scrollHeight;
 }
 function sample([type,name],initial=false){
