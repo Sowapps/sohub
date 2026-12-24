@@ -113,7 +113,7 @@ export SOHUB_TEST_DSN="pgsql:host=$work;dbname=sohub_test"
 case "$action" in
     offers) php tests/access.php --offers ;;
     sharing) php tests/feed.php && php tests/access.php --sharing ;;
-    window) php tests/access.php --window && php tests/access.php --refresh && python3 -IB tests/forge.py ;;
+    window) php tests/access.php --window && php tests/access.php --refresh && python3 -IB tests/forge.py && python3 -IB tests/links.py && python3 -IB tests/driver.py ;;
     archive) bash scripts/dev/acceptance.sh ;;
     browser) php tests/access.php --browser ;;
     account) php tests/account.php --browser ;;

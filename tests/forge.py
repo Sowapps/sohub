@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory() as work:
     with patch('time.sleep'), patch.dict(controller['CHECKS'], check_target=Mock(
             side_effect=[OSError, subprocess.TimeoutExpired('tmux', 1), identity])):
         monitor(identity, messages)
-        controller['CHECKS']['check_target'].assert_called_with(allow_paused=True)
+        controller['CHECKS']['check_target'].assert_called_with(allow_paused=True, renewal=True)
         messages.write.assert_not_called()
     for failure, attempts in [(ValueError, 1), (OSError, 3)]:
         check = Mock(side_effect=failure)

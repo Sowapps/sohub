@@ -9,12 +9,15 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import signal
 import stat
 import subprocess as sp
 import sys
 import time
 import uuid
+
+supervise = runpy.run_path(str(Path(__file__).with_name('driver.py')))['supervise']
 
 ROOT = Path(__file__).resolve().parents[2]
 PRIVATE = ROOT / 'local/forge'
@@ -151,7 +154,8 @@ def state(name):
     log = tail(name)
     # The most recent marker wins, so a later phase is never hidden by an earlier one.
     latest, current = -1, 'starting'
-    for marker, text in ((b'Session registered.', 'registered'), (b'Reply confirmed.', 'registered'),
+    for marker, text in ((b'Waiting for the web service to return.', 'service restarting'),
+                         (b'Session registered.', 'registered'), (b'Reply confirmed.', 'registered'),
                          (b'Waiting for the original pane to resume.', 'waiting for pane'), (WAITING, 'waiting for approval')):
         position = log.rfind(marker)
         if position > latest:
@@ -226,9 +230,11 @@ def runtime(until):
     return compose, env, time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(until))
 
 
-def serve(name):
+def serve(name, *, renewal=(), expected=None):
     cfg = load(name)
     pinned = identity(cfg)
+    if expected is not None and pinned != expected:
+        raise ValueError('Original client changed')
     directory = profile_dir(name)
     ledger = directory / 'ledger'
     if len(str(ledger).encode()) + 42 >= 108:
@@ -236,7 +242,7 @@ def serve(name):
     ledger.mkdir(mode=0o700, exist_ok=True)
     owned(ledger, stat.S_ISDIR)
     compose, env, deadline = runtime(cfg['until'])
-    offer_cmd = [*compose, 'php', 'scripts/offer.php', cfg['actor'], cfg['org'], cfg['label'], deadline]
+    offer_cmd = [*compose, 'php', 'scripts/offer.php', cfg['actor'], cfg['org'], cfg['label'], deadline, *renewal]
     host = dict(env, SOHUB_ORIGIN='https://sohub.forge.sowapps.com',
                 SOHUB_MCP_ORIGIN='https://sohub-mcp.forge.sowapps.com', SOHUB_FORGE_LOOPBACK='1',
                 SOHUB_SESSION_IMAGES='1', SOHUB_SESSION_SHARING='1', SOHUB_SESSION_OUTBOUND='1',
@@ -254,31 +260,17 @@ def serve(name):
 
     signal.signal(signal.SIGHUP, stop)
     signal.signal(signal.SIGTERM, stop)
+    def recheck():
+        if cfg != load(name) or identity(cfg) != pinned:
+            raise ValueError('Pending target changed')
+        exclusive(name, cfg)
+
     with open_log(name) as messages:
-        offer = driver = None
         try:
-            offer = sp.Popen(offer_cmd, env=env, stdin=sp.PIPE, stdout=sp.PIPE, stderr=messages)
-            # The one-time credential flows between the two processes only, never through this one.
-            driver = sp.Popen(link, env=host, stdin=offer.stdout, stdout=messages, stderr=messages)
-            offer.stdout.close()
-            while driver.poll() is None:
-                monitor(cfg, pinned, messages)
-                time.sleep(3)
-            if driver.returncode:
-                messages.write(b'Local driver exited unsuccessfully.\n')
-            return driver.returncode
+            return supervise(offer_cmd, env, link, host, messages,
+                             lambda: monitor(cfg, pinned, messages), recheck, cfg['until'])
         except (ValueError, OSError, sp.SubprocessError):
             return 1
-        finally:
-            if offer and offer.stdin:
-                offer.stdin.close()
-            for process in (driver, offer):
-                if process and process.poll() is None:
-                    process.terminate()
-                    try:
-                        process.wait(timeout=8)
-                    except sp.TimeoutExpired:
-                        process.kill()
 
 
 def claims(endpoint, pane, log):
@@ -315,6 +307,73 @@ def exclusive(name, cfg):
             raise ValueError('Already bound by another profile')
 
 
+def watching(name):
+    return sp.run([*mux(name), 'has-session', '-t', '=' + session(name) + '-renew'],
+                  stderr=sp.DEVNULL).returncode == 0
+
+
+def renew(name, cfg, pinned, pair, eligible):
+    # A proposal may outlive a service replacement, never its original client.
+    while time.time() < cfg['until']:
+        if not active(name) and cfg['until']-time.time() > 5:
+            raise ValueError('Early retirement')
+        if identity(cfg) != pinned:
+            raise ValueError('Client changed before expiry')
+        time.sleep(min(15, max(0, cfg['until']-time.time())))
+    for _ in range(30):
+        if not active(name):
+            break
+        time.sleep(1)
+    if active(name) or identity(cfg) != pinned or load(name, expiry=False) != cfg:
+        raise ValueError('Expected the original retired session')
+    eligible([cfg[k] for k in ('actor','org','label','until')], pair, closed=True)
+    fd = os.open(BASE / '.lock', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, 'w'):
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        exclusive(name,cfg)
+        if active(name) or load(name, expiry=False) != cfg or identity(cfg) != pinned:
+            raise ValueError('Target changed')
+        directory = profile_dir(name)
+        pending = directory / str(uuid.uuid4())
+        with pending.open('x') as out:
+            json.dump(dict(cfg,until=int(time.time())+86400),out)
+        os.replace(pending,directory/'config.json')
+        sp.run([*mux(name),'rename-session','-t','='+session(name)+'-renew',session(name)],check=True)
+    return serve(name,renewal=pair,expected=pinned)
+
+
+def watch(name):
+    cfg = load(name)
+    if state(name) != 'registered':
+        raise ValueError('Only a registered session can prepare renewal')
+    pinned = identity(cfg)
+    main = runpy.run_path(str(Path(__file__).with_name('forge-link.py')))
+    pair = main['current_pair'](profile_dir(name)/'ledger')
+    eligible = main['eligible']
+    eligible([cfg[k] for k in ('actor','org','label','until')],pair)
+    sp.run([*mux(name),'set-option','-t','='+session(name)+'-renew:', '@prepared','yes'], check=True)
+    return renew(name,cfg,pinned,pair,eligible)
+
+
+def schedule(name):
+    profile_dir(name)
+    if not active(name):
+        raise ValueError('No active profile')
+    target = session(name)+'-renew'
+    if not watching(name):
+        sp.run([*mux(name),'new-session','-d','-s',target,'-c',str(ROOT),
+                sys.executable,'-IB',str(Path(__file__).resolve()),'_watch',name],check=True)
+    for _ in range(48):
+        if not watching(name):
+            break
+        if sp.run([*mux(name),'show-options','-qv','-t','='+target+':','@prepared'],
+                  stderr=sp.DEVNULL,stdout=sp.PIPE).stdout.strip()==b'yes':
+            print('One renewal proposal scheduled. Device approval required.')
+            return 0
+        time.sleep(.25)
+    raise ValueError('Renewal unavailable')
+
+
 def start(name):
     cfg = load(name)
     fd = os.open(BASE / '.lock', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
@@ -344,6 +403,8 @@ def report(name):
 
 def stop(name):
     profile_dir(name)
+    if watching(name):
+        sp.run([*mux(name),'kill-session','-t','='+session(name)+'-renew'],check=True)
     if active(name):
         sp.run([*mux(name), 'kill-session', '-t', '=' + session(name)], check=True)
     return 0
@@ -371,9 +432,13 @@ def main():
     args = sys.argv[1:]
     if args == ['list']:
         return listing()
-    if len(args) != 2 or args[0] not in ('start', 'stop', 'status', '_serve'):
-        sys.exit('Usage: python3 -IB scripts/dev/links.py list|start NAME|status NAME|stop NAME')
+    if len(args) != 2 or args[0] not in ('start', 'stop', 'status', 'watch', '_watch', '_serve'):
+        sys.exit('Usage: python3 -IB scripts/dev/links.py list|start NAME|status NAME|watch NAME|stop NAME')
     command, name = args
+    if command == 'watch':
+        return schedule(name)
+    if command == '_watch':
+        return watch(name)
     if command == 'start':
         return start(name)
     if command == 'stop':

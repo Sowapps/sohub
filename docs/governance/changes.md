@@ -25,3 +25,7 @@ Replacing server containers does not reload running host scripts. During a scope
 ## 24 December 2026 · S7 · Installation evidence
 
 Acceptance observation. Reusing an existing image cannot verify first installation. Run the [disposable runtime check](../../scripts/dev/qualify.py) separately from a normal deployment. Verify initial keys, partial state refusal, a read-only release and a populated schema upgrade. Keep normal code-only delivery and its rollback rules unchanged. Use the schema path when a migration is required. Keep private deployment records out of the public tree.
+
+## 24 December 2026 · T1 · Independent renewals
+
+Operator approval for concurrent sessions. One pending request per account prevented renewing a working project while another project waited. Each pending connection now has its own ID, expiring endpoint and approval. The [profile controller](../../scripts/dev/links.py) supports one scheduled renewal per eligible profile. A server restart can replace a pending request only after the [pipe check](../../scripts/dev/driver.py). The requirement to approve on the correct device remains. A service replacement must preserve registered drivers. Check [overlapping approvals](../../tests/offers.php), [reversed responses](../../tests/access/parallel.cjs), [profile identity](../../tests/links.py) and [interruption](../../tests/driver.py).

@@ -46,6 +46,7 @@ Unknown or mistyped fields are refused. The checks are:
 python3 -IB scripts/dev/links.py list
 python3 -IB scripts/dev/links.py start NAME
 python3 -IB scripts/dev/links.py status NAME
+python3 -IB scripts/dev/links.py watch NAME
 python3 -IB scripts/dev/links.py stop NAME
 ```
 
@@ -81,3 +82,9 @@ python3 -IB scripts/dev/links.py status atlas
 The arguments are the profile name, sibling directory and display name. The read-only check matches the resumed conversation, exact project path, pane, executable and open root log on the same tmux server. It never writes to the terminal. The preparation step also checks the active scope on supervised installations and refuses an existing profile. It uses the installation owner's account and organization from the verified primary configuration. Attach only an explicitly authorized project. A matching process confers no message access.
 
 Approve the named offer in Messages on the intended device. Several unapproved offers may coexist. Each requires a separate gesture. A short reference distinguishes identical names. Check the intended target before approving. After approval, multiple independent links can coexist. Each new profile starts with explicit publication. Set a sharing policy separately in its contact sheet. Close an inactive profile only after checking its state and preserving its ledger. Recheck client ownership after an upgrade. Never infer a new grant from an old name or an expired connection.
+
+## Renewing an additional profile
+
+Use `watch NAME` on a registered profile with a single active publisher and a confirmed delivery on that instance. This schedules one proposal at normal expiry. It checks the original device and both binding identifiers, rechecks the exact foreground client, configuration and transcript, waits for retirement and checks the closed binding again. The new proposal remains limited to the original device and needs another explicit approval. It expires within a day. `stop NAME` also cancels the named watcher. A changed target, an early stop or withdrawal prevents renewal.
+
+While awaiting device approval, the [pipe supervisor](../scripts/dev/driver.py) recognizes an empty input pipe before registration. If the web process was interrupted it can present a new proposal after rechecking the same configuration, target and deadline. It waits 1, 2, 4, 8, 15, 20 and 30 seconds between attempts. Every new ID requires its own approval. An ambiguous process outcome, a partially received credential and a registered driver cannot use this retry. A stopped agent or a restarted machine requires a new identity check. Never transfer an access grant based on a matching display name.

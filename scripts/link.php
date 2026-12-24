@@ -30,7 +30,13 @@ try {
             $recovered = $log->recover($pin);
         }
     }
-    $host = new HttpsDeliveryTransport(getenv('SOHUB_ORIGIN'), $pin['host'] ?? trim((string) fgets(STDIN, 256)), $forge);
+    $credential = $pin['host'] ?? fgets(STDIN, 256);
+    if ($forge && !$pin && $credential === false && feof(STDIN)) {
+        // Reserved for the local supervisor. No credential consumed and no registration attempted.
+        exit(75);
+    }
+    $host = new HttpsDeliveryTransport(getenv('SOHUB_ORIGIN'), trim((string) $credential), $forge);
+    unset($credential);
     fclose(STDIN);
     $stop = false;
     if (function_exists('pcntl_async_signals')) {

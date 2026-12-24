@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import uuid
+
 from pathlib import Path
 import runpy
 import signal
@@ -12,6 +13,7 @@ import subprocess as sp
 import sys
 import time
 
+supervise = runpy.run_path(str(Path(__file__).with_name('driver.py')))['supervise']
 CHECKS = runpy.run_path(str(Path(__file__).with_name('diagnose.py')))
 ROOT, PRIVATE, SOCKET = (CHECKS[key] for key in ('ROOT', 'PRIVATE', 'SOCKET'))
 MUX = ['tmux', '-S', str(SOCKET), '-f', '/dev/null']
@@ -26,7 +28,7 @@ def active(name=SESSION):
 def monitor(identity, messages):
     for attempt in range(3):
         try:
-            if identity != CHECKS['check_target'](allow_paused=True):
+            if identity != CHECKS['check_target'](allow_paused=True, renewal=True):
                 raise ValueError('Target changed')
             return
         except ValueError:
@@ -319,34 +321,13 @@ def serve(message=None, check=False, *, renewal=(), expected=None):
 
     signal.signal(signal.SIGHUP, stop)
     signal.signal(signal.SIGTERM, stop)
+    def recheck():
+        if CHECKS['binding']() != (binary, socket, pane, log, actor, org, label, until) or identity != CHECKS['check_target']():
+            raise ValueError('Pending target changed')
+
     with (PRIVATE/'link.log').open('wb') as messages:
-        offer = None if package else sp.Popen(compose, env=env, stdin=sp.PIPE, stdout=sp.PIPE, stderr=messages)
-        driver = None
-        try:
-            driver = sp.Popen(link, env=host, stdin=sp.PIPE if package else offer.stdout, stdout=messages, stderr=messages)
-            if package:
-                driver.stdin.write(package)
-                driver.stdin.close()
-                del package
-            else:
-                offer.stdout.close()
-            while driver.poll() is None:
-                if not offer or offer.poll() is None:
-                    monitor(identity, messages)
-                time.sleep(3)
-            if driver.returncode:
-                messages.write(b'Local driver exited unsuccessfully.\n')
-            return driver.returncode
-        finally:
-            if offer:
-                offer.stdin.close()
-            for process in [driver, offer]:
-                if process and process.poll() is None:
-                    process.terminate()
-                    try:
-                        process.wait(timeout=8)
-                    except sp.TimeoutExpired:
-                        process.kill()
+        return supervise(compose, env, link, host, messages, lambda: monitor(identity, messages),
+                         recheck, until, package)
 
 
 def publisher_identity():

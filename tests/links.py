@@ -260,6 +260,32 @@ with tempfile.TemporaryDirectory(dir='/tmp') as raw:
             links['exclusive']('alpha', links['load']('alpha'))
     main_conf.unlink()
     print('Alias and dedicated link binding prevention passed.')
+    # Prepare a renewal only for the retired original pair and a still-pinned client.
+    config = links['load']('alpha')
+    pair = (str(uuid.uuid4()),str(uuid.uuid4()))
+    eligible = Mock()
+    def renew():
+        return links['renew']('alpha',config,PIN,pair,eligible)
+    with patch('time.time',return_value=config['until']+1), patch('time.sleep'), \
+            patch.dict(glob, identity=lambda _: PIN, active=lambda _: False, serve=Mock(return_value=0)), \
+            patch('subprocess.run') as start:
+        with patch.dict(glob, identity=lambda _: ('different',)):
+            refused(renew,'changed client at expiry')
+        with patch.dict(glob, active=lambda _: True):
+            refused(renew,'old driver still running')
+        eligible.side_effect = ValueError('withdrawn')
+        refused(renew,'revoked binding')
+        assert not start.called
+        eligible.side_effect = None
+        old = os.umask(0o077)
+        try:
+            assert renew()==0
+        finally:
+            os.umask(old)
+        eligible.assert_called_with([config[k] for k in ('actor','org','label','until')],pair,closed=True)
+        glob['serve'].assert_called_once_with('alpha',renewal=pair,expected=PIN)
+        assert links['load']('alpha')==dict(config,until=config['until']+1+86400)
+    print('Original device renewal, new approval, withdrawal and changed target passed.')
     for endpoint in held:
         endpoint.close()
     print('Scoped link profile checks passed.')
