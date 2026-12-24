@@ -48,7 +48,7 @@ const recovery = (() => {
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error);
         });
-        if (!blocked) await sweep();
+        if (!blocked) { await sweep(); purgeDrafts(false); }
         else {
             key = null;
             if (withdrawn) await sweep(true);
@@ -59,6 +59,67 @@ const recovery = (() => {
             db = key = opening = null;
             throw error;
         });
+    }
+    // A draft never enters the delivery journal. Reuse the authorized view's
+    // in-memory key with a distinct purpose and a fresh IV on each edit.
+    const draftPrefix = 'sohub.draft.v1/'+document.body.dataset.scope+'/';
+    const draftName = chat => draftPrefix+chat.point.id;
+    function purgeDrafts(withdraw) {
+        try {
+            for (const name of Object.keys(localStorage)) {
+                if (name.startsWith('sohub.draft.v1/') && name.startsWith(draftPrefix) === withdraw)
+                    localStorage.removeItem(name);
+            }
+        } catch { /* Storage can be disabled. */ }
+    }
+    function draft(chat) {
+        const name = draftName(chat);
+        const text = chat.text;
+        const revision = chat.draftRevision = (chat.draftRevision || 0)+1;
+        if (blocked || !key || !chat.release || !canWrite(chat.point)) return;
+        chat.draftSaving = true;
+        const save = async () => {
+            try {
+                if (!text) localStorage.removeItem(name);
+                else {
+                    const iv = crypto.getRandomValues(new Uint8Array(12));
+                    const cipher = await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encoder.encode(name)},
+                        key,encoder.encode(text));
+                    if (revision !== chat.draftRevision || blocked || !key || !canWrite(chat.point)) return;
+                    const bytes = new Uint8Array(iv.length+cipher.byteLength);
+                    bytes.set(iv);
+                    bytes.set(new Uint8Array(cipher),iv.length);
+                    localStorage.setItem(name,btoa(String.fromCharCode(...bytes)));
+                }
+                chat.savedDraft = text;
+                chat.draftFailed = false;
+            } catch {
+                chat.draftFailed = true;
+            } finally {
+                if (revision === chat.draftRevision) {
+                    chat.draftSaving = false;
+                    if (active !== chat) leave(chat);
+                    else if (!blocked) controls();
+                }
+            }
+        };
+        void save();
+    }
+    async function readDraft(chat) {
+        if (chat.draftRevision || chat.text) {
+            if (chat.savedDraft !== chat.text) draft(chat);
+            return;
+        }
+        try {
+            const name = draftName(chat);
+            const saved = localStorage.getItem(name);
+            if (!saved) return;
+            const bytes = Uint8Array.from(atob(saved),c=>c.charCodeAt(0));
+            const plain = await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12),
+                additionalData:encoder.encode(name)},key,bytes.slice(12));
+            if (!blocked && chat.authorized && !chat.draftRevision && !chat.text && canWrite(chat.point))
+                chat.text = chat.savedDraft = new TextDecoder().decode(plain);
+        } catch { chat.draftFailed = true; }
     }
     async function save(job) {
         if (!db || !key || blocked) return;
@@ -114,7 +175,7 @@ const recovery = (() => {
         });
     }
     function leave(chat) {
-        if (!chat || chat.queue.length || chat.recovering) return;
+        if (!chat || chat.queue.length || chat.recovering || chat.draftSaving) return;
         chat.release?.();
         chat.release = null;
         chat.initialized = chat.authorized = false;
@@ -144,10 +205,11 @@ const recovery = (() => {
                 };
             });
             // A fresh history is required before displaying saved content.
-            if (jobs.length && !chat.authorized) {
+            if (!chat.authorized) {
                 chat.recoveryFailed = !chat.syncing;
                 return;
             }
+            await readDraft(chat);
             chat.recoveryFailed = false;
             const restored = [];
             for (const [record,slot] of jobs) {
@@ -179,6 +241,7 @@ const recovery = (() => {
     }
     function close(preserve) {
         withdrawn = !preserve;
+        if (withdrawn) purgeDrafts(true);
         for (const chat of chats.values()) chat.release?.();
         key = null;
         if (withdrawn && db) void sweep(true).catch(()=>{});
@@ -190,5 +253,5 @@ const recovery = (() => {
             if (count && body.isConnected && !blocked) body.append(element('small',t.savedHere+' · '+count,'savedHere'));
         }).catch(()=>{});
     }
-    return {start,leave,save,forget,close,badge,eligible};
+    return {start,leave,save,forget,close,badge,eligible,draft};
 })();

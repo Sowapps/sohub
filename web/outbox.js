@@ -36,6 +36,7 @@ const outbox = (() => {
             refresh(chat);
         });
         chat.text = chat.notice = '';
+        recovery.draft(chat);
         chat.files = [];
         chat.reply = null;
         chat.guide = false;

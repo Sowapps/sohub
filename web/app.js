@@ -182,7 +182,33 @@ function controls() {
     $('#draft').required = !attached;
     $('.primary').disabled = (recovery.eligible() && !chat.initialized) || !!chat.selecting || !navigator.onLine || (!chat.text.trim() && !attached);
     $('#notice').textContent = chat.locked ? t.anotherTab : chat.recoveryFailed ? t.recoveryFailed
-        : chat.notice || (chat.memoryOnly ? t.memoryOnly : '');
+        : chat.notice || (chat.draftFailed ? t.draftFailed : chat.memoryOnly ? t.memoryOnly : '');
+}
+
+async function revealMessage(chat, id) {
+    if (active !== chat || chat.seeking || blocked) return;
+    chat.seeking = true;
+    const seen = new Set();
+    try {
+        while (!chat.history.some(item=>item.id===id) && chat.cursor && !seen.has(chat.cursor)) {
+            if (chat.syncing || !navigator.onLine || Date.now()<retryAt) break;
+            seen.add(chat.cursor);
+            await syncHistory(true);
+            if (active !== chat || blocked || chat.syncNotice) return;
+        }
+        const index = chat.history.findIndex(item=>item.id===id);
+        const log = $('#history'), row = log.children[index];
+        if (!row) {
+            chat.syncNotice = t.sourceMissing;
+            controls();
+            return;
+        }
+        row.focus({preventScroll:true});
+        log.scrollTop += row.getBoundingClientRect().top-log.getBoundingClientRect().top
+            - Math.max(0,(log.clientHeight-row.offsetHeight)/2);
+        row.classList.add('highlight');
+        setTimeout(()=>row.classList.remove('highlight'),1800);
+    } finally { chat.seeking = false; }
 }
 
 function renderChat() {
@@ -213,8 +239,12 @@ function renderChat() {
         if (item.replyTo) {
             const parent = visible.get(item.replyTo);
             const quote = element('blockquote', '');
-            quote.append(element('span', t.inReplyTo + ' '));
-            quote.append(element('bdi', shortQuote(parent)));
+            const jump = element('button','','jump');
+            jump.type = 'button';
+            jump.append(element('span', t.inReplyTo + ' '),element('bdi', shortQuote(parent)));
+            const current = active;
+            jump.onclick = () => revealMessage(current,item.replyTo);
+            quote.append(jump);
             bubble.append(quote);
         }
         bubble.append(element('p', item.text ?? t.waiting), element('small', t[item.state] || t.unknown));
@@ -250,7 +280,12 @@ function renderChat() {
     controls();
 }
 
+// Keep the contact out of URLs. History alone never authorizes a conversation.
 function select(point) {
+    if (history.state?.scope !== scope || history.state?.contact !== point.id) {
+        const operation = active ? 'replaceState' : 'pushState';
+        history[operation]({scope,contact:point.id},'');
+    }
     if (!chats.has(point.id)) {
         chats.set(point.id, { point, history: [], text: '', notice: '', sending: false, queue: [] });
     }
@@ -508,8 +543,43 @@ function directory(name) {
     load();
 }
 
+function navigate(name) {
+    if (blocked || (!navigator.onLine && name !== view)) return;
+    if (active && name === 'contacts' && history.state?.contact) {
+        history.back();
+        return;
+    }
+    if (name !== view || active) {
+        const operation = active || view !== 'contacts' ? 'replaceState' : 'pushState';
+        history[operation]({scope,view:name},'');
+    }
+    directory(name);
+}
+async function restoreThread(state) {
+    if (!state?.contact || state.scope !== scope || blocked || !navigator.onLine) return;
+    let cursor;
+    try {
+        do {
+            const query = new URLSearchParams({limit:'100',sessions:'retained'});
+            if (cursor) query.set('cursor',cursor);
+            const page = await request('contacts.list.v1?'+query);
+            if (blocked || active || history.state?.contact !== state.contact || view !== 'contacts') return;
+            const point = page.items.find(item=>item.id===state.contact);
+            if (point) return select(point);
+            cursor = page.next_cursor;
+        } while (cursor);
+        history.replaceState({scope,view},'');
+    } catch { /* Remain in the directory until a successful authorized read. */ }
+}
+window.addEventListener('popstate',event=>{
+    if (blocked) return;
+    const state = event.state?.scope === scope ? event.state : null;
+    directory(state?.view === 'devices' ? 'devices' : 'contacts');
+    $('#title').focus({preventScroll:true});
+    void restoreThread(state);
+});
 for (const button of document.querySelectorAll('nav button')) {
-    button.addEventListener('click', () => directory(button.dataset.view));
+    button.addEventListener('click', () => navigate(button.dataset.view));
 }
 $('#refresh').addEventListener('click', () => load());
 $('#more').addEventListener('click', () => load(true));
@@ -523,11 +593,12 @@ $('#search').addEventListener('input', () => {
     typing = setTimeout(() => load(), 200);
 });
 $('#back')?.addEventListener('click', () => {
-    directory('contacts');
-    $('#title').focus();
+    navigate('contacts');
 });
 $('#draft')?.addEventListener('input', event => {
+    if (!active || blocked) return;
     active.text = event.target.value;
+    recovery.draft(active);
     controls();
 });
 outbox.bind();
@@ -584,6 +655,8 @@ window.addEventListener('pageshow', event => {
     if (event.persisted) location.reload();
 });
 if (view) {
-    directory(view);
+    if (history.state?.scope !== scope) history.replaceState({scope,view},'');
+    directory(history.state?.view === 'devices' ? 'devices' : view);
+    if (!location.hash) void restoreThread(history.state);
     network();
 } else endAccess();

@@ -52,6 +52,8 @@
     "cancelReply": "Annuler la réponse",
     "missingQuote": "Message indisponible",
     "messageOptions": "Options du message",
+    "draftFailed": "Brouillon disponible uniquement sur cette page.",
+    "sourceMissing": "Le message d’origine est indisponible.",
     "inReplyTo": "En réponse à",
     "readOnly": "Lecture seule",
     "administration": "Administration",

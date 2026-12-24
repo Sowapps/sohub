@@ -584,11 +584,11 @@ async function exchange(phone, token, renewed=false) {
             try {
                 await send.click();
                 await phone.locator('article.outgoing:not(.local)').nth(2).waitFor();
-                // Closing the final browser window also discards session cookies.
+                // Cover a service replacement longer than the old retry window.
                 // Keep Chromium running with no SoHub tab, as on a locked phone.
                 await context.newPage();
                 await phone.close();
-                await new Promise(resolve => setTimeout(resolve, 3200));
+                await new Promise(resolve => setTimeout(resolve, 26000));
                 assert.equal(link.exitCode, null);
             } finally {
                 fs.unlinkSync(e.TEST_OUTAGE);

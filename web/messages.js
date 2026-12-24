@@ -52,7 +52,7 @@ const messageView = (() => {
             body.append(p);
             return;
         }
-        const lines = text.split('\n');
+        const lines = text.replace(/\r\n?/g,'\n').split('\n');
         let paragraph = [], list;
         function flush() {
             if (paragraph.length) {
@@ -76,7 +76,8 @@ const messageView = (() => {
                 block.tabIndex = 0;
                 body.append(block);
             } else if (line.includes('|') && lines[i+1]?.includes('|') &&
-                cells(lines[i+1]).every(s=>/^:?-{3,}:?$/.test(s))) {
+                cells(line).length === cells(lines[i+1]).length &&
+                cells(lines[i+1]).every(s=>/^:?-+:?$/.test(s))) {
                 flush();
                 const wrap = element('div','','tableWrap');
                 wrap.tabIndex = 0;
