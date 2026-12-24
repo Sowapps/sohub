@@ -172,7 +172,17 @@ module.exports = async function messages(context, base) {
             deliveries:[{state:'received'}],content:{text:'Test form',form},question_until:new Date(Date.now()+60000).toISOString()};
         items.unshift(question);
         point.activity.observed_at = new Date().toISOString();
-        await page.evaluate(()=>window.signalChange());
+        await page.evaluate(async ()=>{
+            let count=0;
+            const onChange=()=>++count;
+            document.addEventListener('sohub-change',onChange);
+            for (let i=0;i<8;i++) {
+                window.signalChange();
+                await new Promise(resolve=>setTimeout(resolve,65));
+            }
+            document.removeEventListener('sohub-change',onChange);
+            if (count!==1) throw Error('Live burst starved or repeated the first read');
+        });
         const card=page.locator('.questionCard');
         await card.waitFor();
         assert.equal(await page.locator('#activity').textContent(),'Autorisation locale requise');

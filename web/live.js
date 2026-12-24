@@ -2,7 +2,8 @@
 'use strict';
 
 let liveConnected = false;
-let activityCutoff = 0;
+// On resume only a fresh authorized read may restore a recent observation.
+const suspendedActivity = new WeakSet();
 let clockOffset = 0;
 // Use the server clock for the sample window, even on a phone with a skewed clock.
 function observeClock(response, started) {
@@ -22,7 +23,7 @@ function updateLabel(node, point) {
     const observed = Date.parse(data.observed_at) - clockOffset;
     const age = Date.now() - observed;
     const closed = point.archived_at || Date.parse(point.session_until) <= Date.now()+clockOffset;
-    const state = closed ? 'offline' : navigator.onLine && observed >= activityCutoff && age >= -2000 && age < 15000
+    const state = closed ? 'offline' : navigator.onLine && !document.hidden && !suspendedActivity.has(data) && age >= -2000 && age < 15000
         ? data.state : 'unknown';
     const key = 'activity' + state.charAt(0).toUpperCase() + state.slice(1);
     const location = node.classList.contains('sessionState')
@@ -67,7 +68,7 @@ function showActivity() {
 
 document.addEventListener('DOMContentLoaded', () => {
     if (typeof blocked === 'undefined') return;
-    let current, retry, pending;
+    let current, retry, pending, suspended = false, nextWake = 0;
     const visible = () => !blocked && !document.hidden && navigator.onLine;
     function age() {
         if (blocked) return;
@@ -77,17 +78,21 @@ document.addEventListener('DOMContentLoaded', () => {
     function stop() {
         clearTimeout(retry);
         clearTimeout(pending);
+        pending = null;
         liveConnected = false;
         current?.abort();
         current = null;
     }
     function invalidate() {
-        clearTimeout(pending);
+        // A continuous stream must neither postpone the first read nor flood the shared budget.
+        if (pending) return;
         pending = setTimeout(() => {
+            pending = null;
             if (!visible()) return;
+            nextWake = performance.now() + 1000;
             document.dispatchEvent(new Event('sohub-change'));
             refreshVisible();
-        }, 150);
+        }, Math.max(150, nextWake - performance.now()));
     }
     async function subscribe() {
         if (!visible() || current || !rights.includes('messages.inbox')) return;
@@ -138,7 +143,16 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
     function resume() {
-        if (document.hidden || !navigator.onLine) activityCutoff = Date.now();
+        if (!visible() || suspended) {
+            suspended = !visible();
+            directorySnapshot = null;
+            for (const chat of chats.values()) {
+                if (chat.point?.activity) suspendedActivity.add(chat.point.activity);
+            }
+            for (const node of document.querySelectorAll('#rows .sessionState')) {
+                if (node.point?.activity) suspendedActivity.add(node.point.activity);
+            }
+        }
         age();
         if (visible()) {
             clearTimeout(retry);

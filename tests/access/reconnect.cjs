@@ -61,6 +61,20 @@ module.exports = async function reconnect(context,base) {
         await page.locator('#rows button').click();
         await page.locator('#activity[data-state=working]').waitFor();
         await page.waitForFunction(()=>!active.syncing);
+        // The last sample is recent. Require a new read, even if the server still has the same sample.
+        const resumed=await page.evaluate(async ()=>{
+            Object.defineProperty(navigator,'onLine',{configurable:true,value:false});
+            window.dispatchEvent(new Event('offline'));
+            const paused=document.querySelector('#activity').dataset.state;
+            delete navigator.onLine;
+            showActivity();
+            const cached=document.querySelector('#activity').dataset.state;
+            window.dispatchEvent(new Event('online'));
+            return [paused,cached];
+        });
+        assert.deepEqual(resumed,['unknown','unknown']);
+        await page.locator('#activity[data-state=working]').waitFor();
+        await page.waitForFunction(()=>!active.syncing);
         fresh=false;
         await page.evaluate(()=>syncHistory(false,true));
         assert(await page.locator('#activity').isHidden());
