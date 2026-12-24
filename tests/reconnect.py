@@ -17,6 +17,7 @@ deadline=int(time.mktime(time.strptime(sys.argv[-1],'%Y-%m-%dT%H:%M:%SZ'))-time.
 spawn=sp.Popen
 child=None
 crashed=False
+verified=False
 offset=0
 def launch(*args,**kwargs):
     global child
@@ -28,7 +29,7 @@ def finish(*_):
 signal.signal(signal.SIGTERM,finish)
 with tempfile.TemporaryFile() as output:
     def monitor():
-        global crashed,offset
+        global crashed,offset,verified
         lines=os.pread(output.fileno(),65536,offset).splitlines(keepends=True)
         for line in lines:
             if not line.endswith(b'\n'): break
@@ -36,7 +37,11 @@ with tempfile.TemporaryFile() as output:
             if line==b'Session registered.\n' and not crashed:
                 child.kill()
                 crashed=True
+            elif line==b'Original session verified by server.\n':
+                assert crashed
+                verified=True
             elif line in (b'Session registered.\n',b'Reply confirmed.\n'):
+                assert verified
                 sys.stdout.buffer.write(line)
                 sys.stdout.flush()
             elif line==b'Reconnecting the same session.\n':

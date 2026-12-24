@@ -78,8 +78,16 @@ def supervise(command, env, link, host, messages, monitor, recheck, until, packa
             if code == 0:
                 return 0
             os.set_blocking(read,False)
-            raw = os.read(read,2049)
-            if code == EMPTY_PIPE and not approved and offer and not raw and offer.wait(timeout=8)!=0:
+            try:
+                raw = os.read(read,2049)
+            except BlockingIOError:
+                return 1
+            if code == EMPTY_PIPE and not approved and offer and not raw:
+                try:
+                    if offer.wait(timeout=8)==0:
+                        return 1
+                except sp.TimeoutExpired:
+                    return 1
                 if failures >= len(BACKOFF):
                     return 1
                 status = b'Waiting for the web service to return.\n'

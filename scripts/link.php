@@ -75,6 +75,7 @@ try {
         $sessionKey = $secret;
         $reply = new SessionReply(getenv('SOHUB_MCP_ORIGIN'), $secret, $forge, $recipient);
     };
+    $resuming = isset($pin['resume_thread']);
     if ($pin !== null) {
         $session = TmuxSession::resume($host, $pane, $pin, $until);
         $accept($pin['session'], $session->recipient);
@@ -83,7 +84,6 @@ try {
         $session = TmuxSession::register($host, $pane, $name, $until, $accept, $sharing, $outbound, $images, $steering, $log->threadKey())
             ?? throw new RuntimeException();
     }
-    $resuming = isset($pin['resume_thread']);
     $feed = $sharing ? $log->feed($host, $session) : null;
     $unavailable = false;
     $prompt = new TmuxPrompt($session, $log, $images ? $host : null, $steering, $recovered ?? null);
@@ -95,6 +95,7 @@ try {
         // live controller holds this after the driver exits. No transcript or
         // interrupted command can be replayed by a replacement.
         $socket = lstat($ledger.'/'.$session->contact.'.sock');
+        if (!$socket || ($socket['mode'] & 0170000) !== 0140000) throw new RuntimeException();
         $packet = json_encode(['contact'=>$session->contact, 'instance'=>$session->instance,
             'recipient'=>$session->recipient, 'deadline'=>$until, 'resume_thread'=>$log->threadKey(),
             'host'=>trim($credential), 'session'=>$sessionKey, 'socket'=>[$socket['dev'],$socket['ino']]],
@@ -115,6 +116,7 @@ try {
             ['contact_point_id'=>$session->contact,'instance'=>$session->instance]));
         Sowapps\SoHub\Protocol\Contract::received($op,$result);
         if ($result->result->id !== $session->contact) throw new RuntimeException();
+        fwrite(STDERR, "Original session verified by server.\n");
     }
     $link = new MachineLink($host, [$session->contact => $driver]);
     // Only discovery and an identical, unconfirmed reply can use this policy.
