@@ -116,15 +116,9 @@ final readonly class Browser implements IdentityProvider
         }
     }
 
-    public function connected(string $context, string $offer): bool
+    public function connection(string $context, string $offer): ?string
     {
-        if (!Uuid::isValid($offer)) return false;
-        return (bool) $this->db->run('WITH owned AS ('.\Sowapps\SoHub\Infrastructure\SessionWindow::OWNED.') '.<<<'SQL'
-            SELECT 1 FROM management_receipt r
-            JOIN host_binding b ON b.context_id::text = r.result->>'id'
-            JOIN owned o ON o.contact=b.target_id AND o.issuer=r.context_id AND o.closed IS NULL
-            WHERE r.context_id=? AND r.request_id=? AND r.operation=? LIMIT 1
-            SQL, [$context,$offer,Operation::Enroll->value])->fetchColumn();
+        return \Sowapps\SoHub\Infrastructure\LocalEnrollment::connection($this->db,$context,$offer);
     }
 
     public function workspace(string $context): array

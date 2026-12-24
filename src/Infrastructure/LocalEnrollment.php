@@ -97,6 +97,19 @@ final class LocalEnrollment
         }
     }
 
+    public static function connection(Database $db, string $context, string $offer): ?string
+    {
+        if (!Uuid::isValid($offer)) return null;
+        return $db->run('WITH owned AS ('.SessionWindow::OWNED.') '.<<<'SQL'
+            SELECT CASE WHEN EXISTS (
+                SELECT 1 FROM host_binding b
+                JOIN owned o ON o.contact=b.target_id AND o.issuer=r.context_id AND o.closed IS NULL
+                WHERE b.context_id=(r.result->>'id')::uuid AND b.revoked_at IS NULL
+            ) THEN 'linked' ELSE 'approved' END
+            FROM management_receipt r WHERE r.context_id=? AND r.request_id=? AND r.operation=?
+            SQL, [$context,$offer,Operation::Enroll->value])->fetchColumn() ?: null;
+    }
+
     public static function approve(Registry $registry, Context $viewer, string $id): void
     {
         $info = self::offer($viewer);

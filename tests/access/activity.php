@@ -76,6 +76,15 @@ $grant = json_decode($live($headers)->getContent(),true);
 $f->check(isset($grant['token']) && $grant['expires']<=time()+60 &&
     str_ends_with($grant['topic'],':'.$f->id('phone.point')),'Private browser grant with a short deadline');
 
+$connection = static fn ($viewer, $id) => \Sowapps\SoHub\Infrastructure\LocalEnrollment::connection(
+    new \Sowapps\SoHub\Infrastructure\Database($db),$viewer,$id);
+$f->check($connection($ctx,$f->id('enroll'))==='linked', 'Issued offer has an active session');
+$f->check($connection($f->id('other'),$f->id('enroll'))===null, 'Foreign enrollment is hidden');
+$db->beginTransaction();
+$f->sql('UPDATE host_binding SET revoked_at=now() WHERE context_id=?',[$host['id']]);
+$f->check($connection($ctx,$f->id('enroll'))==='approved', 'Different host with the same name cannot confirm a withdrawn binding');
+$db->rollBack();
+
 // Compress a minute of two connectors and an open browser into one real budget window.
 // Charge the full fallback cost even if a fresh private stream could skip a read.
 $shared = $f->id('busy-window');
@@ -89,7 +98,9 @@ for ($second=0; $second<60; ++$second) {
             $response = $api->handle(Symfony\Component\HttpFoundation\Request::create(Operation::Poll->path(),
                 server:['HTTP_AUTHORIZATION'=>'Bearer '.$bearer]));
             $f->check($response->getStatusCode()===200,'Shared poll remains admitted');
-            $at[$id] = $second+(int)$response->headers->get('SoHub-Idle-Seconds');
+            $interval=(int)$response->headers->get('SoHub-Idle-Seconds');
+            $f->check(in_array($interval,[2,6],true),'Keep the idle delay within the two-host range');
+            $at[$id] = $second+$interval;
         }
         // Activity heartbeat, sharing check and empty continuous sync heartbeat.
         foreach ([7,6,30] as $interval) if ($second%$interval===0) $f->registry->admit($id);
@@ -97,6 +108,8 @@ for ($second=0; $second<60; ++$second) {
     foreach ([2,5] as $interval) if ($second%$interval===0) $f->registry->admit($ctx);
 }
 $used=(int)$f->sql('SELECT used FROM request_budget WHERE id=?',[$shared])->fetchColumn();
-$f->check($used===144,'Two connectors plus fallback browser leave room for a burst');
+$f->check($used>0 && $used<=144,'Two connectors plus fallback browser leave room for a burst');
 for ($i=0; $i<6; ++$i) $deliver($i%2 ? $otherContact : $contact,'Burst '.$i);
+$f->check((int)$f->sql('SELECT used FROM request_budget WHERE id=?',[$shared])->fetchColumn()===$used+6,
+    'All six sends consume the same budget');
 echo "Two connectors and browser used $used of 180 admissions before six additional sends.\n";

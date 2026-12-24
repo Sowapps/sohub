@@ -8,6 +8,7 @@
     const management = !!document.querySelector('#access');
     const headers = {'X-SoHub-View':document.body.dataset.scope};
     let fetching = false, approving = false, revision = 0, timer;
+    let uncertain;
     function remember(value) {
         const started = value ? Date.now() : 0;
         try {
@@ -33,22 +34,34 @@
     async function discover() {
         if (fetching || approving || document.hidden || !navigator.onLine || !slot.isConnected || slot.closest('[hidden]')) return;
         const version = revision;
-        const check = management ? null : connectingOffer;
+        if (!management && connectingOffer && Date.now()-connectionStarted > 600000) remember(null);
+        const check = uncertain || (management ? null : connectingOffer);
         fetching = true;
         try {
-            const response = await fetch('/app/connect'+(check ? '?check='+encodeURIComponent(check) : ''),
-                {cache:'no-store',redirect:'error',headers,signal:AbortSignal.timeout(5000)});
+            const response = await fetch('/app/connect',{cache:'no-store',redirect:'error',
+                headers:check ? {...headers,'X-SoHub-Offer':check} : headers,signal:AbortSignal.timeout(5000)});
             if (!response.ok) return;
-            const {offer,linked} = await response.json();
+            const {offer,connection} = await response.json();
             if (!slot.isConnected || version !== revision || approving) return;
-            if (check && linked && check === connectingOffer) {
+            const existing = document.querySelector('#connection');
+            if (uncertain && check === uncertain) {
+                uncertain = null;
+                if (connection) {
+                    existing?.remove();
+                    remember(check);
+                    if (management) return location.assign('/app/');
+                } else if (offer?.id === check && existing) {
+                    existing.querySelector('button').disabled = false;
+                    return;
+                }
+            }
+            if (!management && check && connection === 'linked' && check === connectingOffer) {
                 remember(null);
                 if (view === 'contacts' && !active) void load();
             }
-            const existing = document.querySelector('#connection');
-            if (existing && existing.querySelector('button').value === offer?.id) return;
+            if (existing?.isConnected && existing.querySelector('button').value === offer?.id) return;
             existing?.remove();
-            if (!offer || offer.id === check || Date.parse(offer.until) <= Date.now()+60000) return;
+            if (!offer || (connection && offer.id === check) || Date.parse(offer.until) <= Date.now()+60000) return;
             const card = slot.content.firstElementChild.cloneNode(true);
             card.querySelector('strong').textContent = offer.name;
             card.querySelector('p').textContent = offer.renewal ? copy.renewHelp : copy.linkHelp;
@@ -99,11 +112,14 @@
                 if (result.status === 429) {
                     const delay = Number(result.headers.get('Retry-After')) || 30;
                     setTimeout(()=>{control.disabled = false;},Math.min(60,Math.max(1,delay))*1000);
-                } else schedule(500);
+                } else {
+                    uncertain = control.value;
+                    schedule(500);
+                }
             } catch {
                 // A lost response might already have enrolled the host. Read
                 // the original receipt instead of repeating an approval.
-                if (slot.isConnected && !management) remember(control.value);
+                if (slot.isConnected) uncertain = control.value;
                 schedule(500);
             } finally {
                 approving = false;

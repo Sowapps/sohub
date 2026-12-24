@@ -129,10 +129,11 @@ final readonly class Web
                 return new Response('', 403, $headers);
             }
             $pending = LocalEnrollment::offer($viewer);
-            $checking = $request->query->get('check');
-            $linked = is_string($checking) && $this->identity instanceof \Sowapps\SoHub\Identity\Browser
-                && in_array(Operation::Contacts, $visible, true) && $this->identity->connected($context, $checking);
-            return new JsonResponse(['linked'=>$linked, 'offer'=>$pending ? [
+            $checking = $request->headers->get('X-SoHub-Offer');
+            $state = is_string($checking) && $this->identity instanceof \Sowapps\SoHub\Identity\Browser
+                && in_array(Operation::Contacts, $visible, true) && in_array(Operation::Enroll, $visible, true)
+                ? $this->identity->connection($context, $checking) : null;
+            return new JsonResponse(['connection'=>$state, 'offer'=>$pending ? [
                 'id'=>$pending['id'], 'name'=>$pending['name'], 'until'=>gmdate('c',$pending['until']),
                 'renewal'=>isset($pending['prior']),
             ] : null], 200, $headers);

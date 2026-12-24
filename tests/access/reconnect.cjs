@@ -20,11 +20,12 @@ module.exports = async function reconnect(context,base) {
         if (r.request().method()==='POST') {
             approvals.push(r.request().postData());
             if (approvals.length===1) return r.fulfill({status:429,headers:{'Retry-After':'1'}});
+            if (approvals.length===2) return r.abort();
             offer=null;
             return r.fulfill({status:204});
         }
-        const check=new URL(r.request().url()).searchParams.get('check');
-        return r.fulfill({json:{offer,linked:linked && check===approvals[1]}});
+        const check=r.request().headers()['x-sohub-offer'];
+        return r.fulfill({json:{offer,connection:linked && check===approvals[2] ? 'linked' : null}});
     });
     try {
         await page.goto(base+'/app/');
@@ -41,10 +42,13 @@ module.exports = async function reconnect(context,base) {
         await page.locator('#connection [role=status]').getByText(/non confirmée/).waitFor();
         assert(await button.isDisabled());
         await button.tap();
+        await page.waitForFunction(()=>!document.querySelector('#connection button')?.disabled);
+        assert.equal(approvals.length,2);
+        await button.tap();
         await page.locator('#connection').waitFor({state:'detached'});
         await page.evaluate(()=>load(false,true));
         assert.match(await page.locator('#feedback').textContent(),/Connexion à la session/);
-        assert.deepEqual(approvals,[expected,expected]);
+        assert.deepEqual(approvals,[expected,expected,expected]);
         linked=true;
         await wake();
         await page.waitForFunction(()=>!connectionStarted && !document.querySelector('#feedback').textContent);
