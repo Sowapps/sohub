@@ -31,7 +31,11 @@ final class TmuxPrompt implements GuardedPrompt
     {
         $this->buffer = $buffer;
         $state = $buffer->read();
-        if (!$state) return;
+        if (!$state) {
+            if ($this->pending) $this->save();
+            return;
+        }
+        if ($this->pending) throw new RuntimeException('Duplicate handover.');
         $this->ack = $state['ack'];
         $this->late = $state['late'];
         $this->intent = $state['intent'];
@@ -66,7 +70,7 @@ final class TmuxPrompt implements GuardedPrompt
         if (!$this->buffer) return;
         $pending = [];
         foreach ($this->pending as $entry) {
-            if (!isset($entry['offset'])) return; // legacy explicit handover
+            if (!isset($entry['offset'])) throw new RuntimeException('Missing handover boundary.');
             unset($entry['turn']);
             $pending[] = $entry;
         }
@@ -87,10 +91,12 @@ final class TmuxPrompt implements GuardedPrompt
 
     public function __construct(private readonly TmuxSession $session, private readonly NativeTranscript $log,
         private readonly ?ImageTransport $images = null,
-        private readonly bool $steering = false, ?ClientTurn $recovered = null)
+        private readonly bool $steering = false, ?ClientTurn $recovered = null, ?array $boundary = null)
     {
         if ($recovered) {
-            $this->pending[] = ['turn' => $recovered, 'files' => 0, 'queued' => !$recovered->received()];
+            $this->pending[] = ['turn' => $recovered, 'files' => 0, 'queued' => !$recovered->received(),
+                'message'=>$recovered->message, 'literal'=>$recovered->literal, 'running'=>null,
+                'offset'=>$boundary['offset'] ?? null, 'after'=>$boundary['after'] ?? null];
         }
     }
 
@@ -283,7 +289,7 @@ final class TmuxPrompt implements GuardedPrompt
             'running'=>$followUp ? null : $running, 'after'=>$followUp && !$this->pending ? $running : null];
         // If interrupted before the evidence is prepared, wait for the real
         // input in the log. The dispatch revision is still current.
-        $this->late = ['message'=>$request->message, 'proof'=>[
+        $this->late = ['message'=>$request->message, 'until'=>$request->deadline, 'proof'=>[
             'request_id'=>(string)Uuid::v4(), 'expected_revision'=>$request->revision,
             'input'=>['delivery_id'=>$request->delivery,'attempt_id'=>$request->attempt,'evidence'=>'transmitted']]];
         $this->save();
@@ -368,6 +374,18 @@ final class TmuxPrompt implements GuardedPrompt
             throw $error;
         }
         $this->uncertain = false;
+        // A crash can also precede the very first keystroke. Only retire
+        // this observation after expiry and complete, positive idle evidence.
+        if ($this->late && $this->late['message'] === $turn->message && !$turn->received()
+            && count($this->pending) === 1 && time() >= $this->late['until']
+            && $this->log->idle() && $this->log->editor->matches()) {
+            $this->late = null;
+            $this->pending = [];
+            $this->clearImages();
+            $this->save();
+            fwrite(STDERR,"Expired attempt without a native receipt.\n");
+            return false;
+        }
         $this->confirmLate($turn);
         if ($this->ack) return false;
         if (!$turn->complete()) {
@@ -379,7 +397,7 @@ final class TmuxPrompt implements GuardedPrompt
         } else {
             if ($this->intent && strtotime($this->intent['expires_at']) <= time()) {
                 // Receipt unknown. Never change an expired reply into a new send.
-                $this->withheld[$turn->message] = time() + 60;
+                fwrite(STDERR,"Reply confirmation expired. No new send.\n");
                 $this->intent = null;
                 $skipped = true;
             } else {

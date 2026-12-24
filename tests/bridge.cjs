@@ -423,6 +423,13 @@ async function sharing(phone, lines) {
                     && item.state==='transmitted' && item.queuedAt && !item.startedAt).length===3,undefined,{timeout:20000});
                 assert(fs.existsSync(barrier));
                 assert.equal(await articles.count(), 16);
+                if (e.TEST_RENEWAL) {
+                    const pending=e.TEST_LEDGER+'/../pending-turn';
+                    fs.writeFileSync(pending,'',{flag:'wx'});
+                    for (let i=0;i<140 && fs.existsSync(pending);i++) await phone.waitForTimeout(100);
+                    assert(!fs.existsSync(pending) && fs.existsSync(barrier));
+                    console.log('Replaced the driver with all three messages still queued');
+                }
             } finally { fs.rmSync(barrier,{force:true}); }
             for (const [i,text] of ['Photos received','Reply to queue 1','Reply to queue 2'].entries()) {
                 await articles.nth(16+i).filter({hasText:text}).waitFor();

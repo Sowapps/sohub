@@ -16,7 +16,7 @@ module.exports = async function recoveryTest(context,base) {
     assert.deepEqual(startup,[]);
     const contact = {name:'Recovery',id:crypto.randomUUID(),capabilities:['text.receive.v1','image.receive.v1']};
     const errors=[], writes=[], uploads=[], receipts=new Map();
-    let stall=true, denied=false, release;
+    let stall=true, denied=false, release, gate;
     const hold=new Promise(resolve=>{release=resolve});
     const open=async (offset=0)=>{
         const page=await context.newPage();
@@ -30,6 +30,7 @@ module.exports = async function recoveryTest(context,base) {
             const size=route.request().postDataBuffer().length;
             uploads.push([route.request().url(),route.request().headers()['x-sohub-digest'],size]);
             if (stall) return hold;
+            if (gate) await gate;
             return route.fulfill({json:{offset:size}});
         });
         await page.route(base+'/app/v1/**',async route=>{
@@ -117,6 +118,19 @@ module.exports = async function recoveryTest(context,base) {
         assert.deepEqual(writes,['Private image','Private second','Private third','New window']);
         assert.deepEqual(await storage(page),[]);
         console.log('Concurrent drafts, stalled upload, owner exit and ordered recovery passed');
+        let resume;
+        gate=new Promise(resolve=>{resume=resolve});
+        const peer=await open();
+        await submit(page,'Live photo',true);
+        await submit(peer,'Live text');
+        await peer.waitForFunction(()=>active.queue[0]?.state==='waitingWindow');
+        assert.equal(writes.length,4);
+        resume();
+        gate=null;
+        for (const live of [page,peer]) await live.waitForFunction(()=>!active.queue.length);
+        assert.deepEqual(writes.slice(-2),['Live photo','Live text']);
+        await peer.close();
+        console.log('Two live editors dispatched in order without a takeover');
         const sent=page.waitForRequest('**/messages.send.v1');
         await submit(page,'Accepted');
         await sent;
@@ -127,7 +141,7 @@ module.exports = async function recoveryTest(context,base) {
         assert.equal(await page.locator('article.local').count(),1);
         await page.getByRole('button',{name:'Retirer',exact:true}).tap();
         assert.deepEqual(await storage(page),[]);
-        assert.equal(writes.length,5);
+        assert.equal(writes.length,7);
         stall=true;
         await submit(page,'Damaged',true);
         await submit(page,'Still here');
@@ -150,7 +164,7 @@ module.exports = async function recoveryTest(context,base) {
         await page.getByRole('button',{name:'Retirer',exact:true}).tap();
         await page.locator('.resumeSending').waitFor();
         await page.getByText('Still here').waitFor();
-        assert.equal(writes.length,5);
+        assert.equal(writes.length,7);
         await page.getByRole('button',{name:'Retirer',exact:true}).tap();
         await page.evaluate(()=>{
             const add=IDBObjectStore.prototype.add;

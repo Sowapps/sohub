@@ -337,7 +337,10 @@ const recovery = (() => {
     async function first(chat,job) {
         if (!db || !chat.release) return true;
         const head = await transaction('readonly',store=>store.index('contact').getKey([scope,chat.point.id]));
-        return head == null || head===job.slot;
+        // A failed local write has no key. Never make it wait on
+        // its own successor if storage becomes writable again.
+        return head == null || head===job.slot
+            || (!job.slot && chat.queue.slice(1).some(later=>later.slot===head));
     }
     function leave(chat) {
         if (!chat || chat.queue.length || chat.recovering || chat.draftSaving) return;

@@ -36,6 +36,7 @@ try {
             }
         } else {
             $recovered = $log->recover($pin);
+            $boundary = ['offset'=>$pin['offset'],'after'=>$pin['queued_after'] ?? null];
         }
     }
     $credential = $pin['host'] ?? fgets(STDIN, 256);
@@ -86,7 +87,7 @@ try {
     }
     $feed = $sharing ? $log->feed($host, $session) : null;
     $unavailable = false;
-    $prompt = new TmuxPrompt($session, $log, $images ? $host : null, $steering, $recovered ?? null);
+    $prompt = new TmuxPrompt($session, $log, $images ? $host : null, $steering, $recovered ?? null, $boundary ?? null);
     $driver = new LocalDelivery($ledger, $session->contact, $session->instance, $prompt);
     $publisher = $outbound && $session->recipient
         ? new Sowapps\SoHub\Link\LocalPublisher($ledger, $session, $reply) : null;
