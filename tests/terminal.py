@@ -231,6 +231,26 @@ trust_level = "trusted"
                 return ('❯ ' in snapshot and 'Claude Code' in snapshot and
                         'trust this folder' not in snapshot and 'API key?' not in snapshot)
             until(ready,'startup')
+            if client=='codex' and not browser and not approval:
+                # The final cursor is two columns into the next, blank line.
+                # Exercise this with the actual client, then remove our own fixture.
+                literal='X'*117
+                mux('set-buffer','-b','wrapped','--',literal)
+                mux('paste-buffer','-b','wrapped','-p','-d','-t',target)
+                time.sleep(.4)
+                co=mux('display-message','-p','-t',target,'#{cursor_x} #{cursor_y} #{pane_width}')
+                data=sp.check_output(['tmux','-S',name+'/socket','capture-pane','-p','-e','-t',target],text=True)
+                probe=r"""require 'vendor/autoload.php';
+[$frame,$literal,$coords]=json_decode(stream_get_contents(STDIN),true);
+[$x,$y,$width]=array_map('intval',explode(' ',$coords));
+$check=fn($expected,$cols)=>Sowapps\SoHub\Link\AgentClient::Codex->matches($frame,$x,$y,$expected,columns:$cols);
+if ($x!==2 || !$check($literal,$width) || $check(null,$width)
+    || $check($literal.'!', $width) || $check($literal, $width+1)) exit(1);
+"""
+                sp.run(['php','-r',probe],input=json.dumps([data,literal,co]),text=True,check=True)
+                mux('send-keys','-t',target,'C-u')
+                until(ready,'removed exact fixture')
+                print('Exact Codex wrap, changed width, unrelated draft and empty-input refusal passed')
             other=mux('new-window','-P','-F','#{pane_id}','-n','other','exec cat')
             assert mux('display-message','-p','#{pane_id}')==other and other!=target
 

@@ -46,7 +46,7 @@ enum AgentClient: string
 
     // Read only the live editor between its rules. Ignore historic prompts.
     public function matches(string $screen, int $x, int $y, ?string $expected, bool $guiding = false,
-        array $queue = [], ?string $guidance = null): bool
+        array $queue = [], ?string $guidance = null, ?int $columns = null): bool
     {
         $raw = explode("\n", $screen);
         $rows = preg_replace('/\x1b\[[0-9;:]*m/', '', $raw);
@@ -54,7 +54,12 @@ enum AgentClient: string
         if (!isset($rows[$y], $rows[$y + 1])) {
             return false;
         }
-        $top = $y;
+        // Codex reserves the last column and draws a blank cursor line on
+        // exact fit. Never classify that line alone as an empty editor.
+        $wrap = $this === self::Codex && $expected !== null && $columns >= 40 && $x === 2
+            && $y > 0 && $rows[$y] === '' && mb_strwidth($rows[$y-1]) === $columns-1;
+        $last = $wrap ? $y-1 : $y;
+        $top = $last;
         if ($rule($rows[$y + 1])) {
             while ($top > 0 && !$rule($rows[$top - 1])) {
                 --$top;
@@ -111,7 +116,7 @@ enum AgentClient: string
                 && str_contains($raw[$y], "\033[2mAsk Codex");
         }
         // Both editors visually wrap words, suppressing the inter-word space.
-        for ($i = $top; $i <= $y; ++$i) {
+        for ($i = $top; $i <= $last; ++$i) {
             if ($i > $top && !str_starts_with($rows[$i], '  ')) {
                 return false;
             }
@@ -120,10 +125,10 @@ enum AgentClient: string
                 return false;
             }
             $expected = substr($expected, strlen($part));
-            if ($i < $y && str_starts_with($expected, ' ')) {
+            if ($i < $last && str_starts_with($expected, ' ')) {
                 $expected = ltrim($expected, ' ');
             }
         }
-        return $expected === '' && $x === mb_strwidth($rows[$y]);
+        return $expected === '' && ($wrap || $x === mb_strwidth($rows[$y]));
     }
 }

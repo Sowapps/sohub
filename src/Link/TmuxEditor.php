@@ -136,8 +136,8 @@ final readonly class TmuxEditor
 
     public function matches(?string $draft = null, bool $guiding = false, array $queue = []): bool
     {
-        $sample = $this->frame();
-        return $sample && $this->client->matches(...[...$sample,$draft,$guiding,$queue]) && $this->current();
+        $sample = $this->frame($columns);
+        return $sample && $this->client->matches(...[...$sample,$draft,$guiding,$queue,null,$columns]) && $this->current();
     }
 
     /** @return array{string,int,int}|null */
