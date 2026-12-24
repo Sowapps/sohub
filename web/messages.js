@@ -18,30 +18,74 @@ const messageView = (() => {
         } catch { return null; }
     }
 
-    function inline(node, value, plain = false) {
+    // A delimiter stack lets an emphasized span contain links and code.
+    // Unclosed delimiters stay literal. Never feed message text to an HTML parser.
+    function inline(node, value, plain = false, links = true) {
         const bare = /https?:\/\/[^\s<>"'`]+/ig;
-        const tokens = /\[([^\]\n]{1,512})\]\((https?:\/\/[^\s<>"()]+)\)|`([^`\n]+)`|\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|https?:\/\/[^\s<>"'`]+/ig;
+        const tokens = /\\([\\`*_[\]|])|`([^`\n]+)`|\[([^\]\n]{1,512})\]\((https?:\/\/(?:[^\s<>"()]|\([^\s<>"()]*\))+)\)|https?:\/\/[^\s<>"'`]+|\*{1,3}|_{1,3}/ig;
+        const stack = [];
         let offset = 0;
-        for (const match of value.matchAll(plain ? bare : tokens)) {
-            const [text, label, href, code, strong, emphasis] = match;
-            node.append(value.slice(offset, match.index));
-            if (label) node.append(anchor(href, label) || text);
-            else if (code) node.append(element('code', code));
-            else if (strong) node.append(element('strong', strong));
-            else if (emphasis) node.append(element('em', emphasis));
-            else {
-                let url = text.replace(/[.,!?;:…\]}»]+$/u, '');
-                let extra = (url.match(/\)/g)?.length || 0) - (url.match(/\(/g)?.length || 0);
-                while (extra-- > 0 && url.endsWith(')')) url = url.slice(0, -1);
-                node.append(anchor(url, url) || url, text.slice(url.length));
-            }
-            offset = match.index + text.length;
+        function close(matched) {
+            const {parent,marker} = stack.pop();
+            if (matched) parent.append(node);
+            else parent.append(marker,...Array.from(node.childNodes));
+            node = parent;
         }
-        node.append(value.slice(offset));
+        for (const match of value.matchAll(plain ? bare : tokens)) {
+            const [text, escaped, code, label, href] = match;
+            if (match.index > offset) node.append(value.slice(offset,match.index));
+            offset = match.index+text.length;
+            if (escaped) node.append(escaped);
+            else if (code) node.append(element('code',code));
+            else if (label) {
+                const link = links && anchor(href,'');
+                if (link) {
+                    inline(link,label,false,false);
+                    node.append(link);
+                } else node.append(text);
+            } else if (text.startsWith('*') || text.startsWith('_')) {
+                const before = value[match.index-1] || '', after = value[offset] || '';
+                if (text[0]==='_' && /[\p{L}\d]/u.test(before) && /[\p{L}\d]/u.test(after)) {
+                    node.append(text);
+                    continue;
+                }
+                let rest = text;
+                while (rest && stack.length && !/\s/.test(before) && rest.startsWith(stack.at(-1).marker)) {
+                    rest = rest.slice(stack.at(-1).marker.length);
+                    close(true);
+                }
+                while (rest && stack.length<8 && after && !/\s/.test(after)) {
+                    const marker = rest.slice(0,2);
+                    stack.push({parent:node,marker});
+                    node = element(marker.length===2?'strong':'em','');
+                    rest = rest.slice(marker.length);
+                }
+                if (rest) node.append(rest);
+            } else {
+                let url = text;
+                if (stack.length && text.endsWith(stack.at(-1).marker)) {
+                    url = text.slice(0,-stack.at(-1).marker.length);
+                }
+                const suffix = text.slice(url.length);
+                const display = url;
+                url = url.replace(/[.,!?;:…\]}»]+$/u,'');
+                let extra = (url.match(/\)/g)?.length || 0) - (url.match(/\(/g)?.length || 0);
+                while (extra-- > 0 && url.endsWith(')')) url = url.slice(0,-1);
+                node.append((links && anchor(url,url)) || url,display.slice(url.length));
+                if (suffix) close(true);
+            }
+        }
+        if (offset<value.length) node.append(value.slice(offset));
+        while (stack.length) close(false);
     }
 
     function cells(row) {
-        return row.trim().replace(/^\||\|$/g, '').split('|').map(value => value.trim());
+        const values = [''];
+        for (const part of row.trim().replace(/^\||\|$/g,'').match(/\\\||`[^`]*`|[^]/g) || []) {
+            if (part==='|') values.push('');
+            else values[values.length-1]+=part;
+        }
+        return values.map(value=>value.trim());
     }
     function render(body, text, source) {
         body.replaceChildren();
@@ -53,7 +97,8 @@ const messageView = (() => {
             return;
         }
         const lines = text.replace(/\r\n?/g,'\n').split('\n');
-        let paragraph = [], list;
+        let paragraph = [];
+        const lists = [];
         function flush() {
             if (paragraph.length) {
                 const p = element('p','');
@@ -65,8 +110,8 @@ const messageView = (() => {
         for (let i=0; i<lines.length; i++) {
             const line = lines[i];
             const title = /^(#{1,6})\s+(.+)$/.exec(line);
-            const bullet = /^\s*(?:[-*+]|(\d{1,6})[.)])\s+(.+)$/.exec(line);
-            if (!bullet) list = null;
+            const bullet = /^(\s*)(?:[-*+]|(\d{1,6})[.)])\s+(.+)$/.exec(line);
+            if (!bullet) lists.length=0;
             if (/^\s*```/.test(line)) {
                 flush();
                 const block = element('pre','');
@@ -75,6 +120,9 @@ const messageView = (() => {
                 block.append(element('code', lines.slice(start,i).join('\n')));
                 block.tabIndex = 0;
                 body.append(block);
+            } else if (/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
+                flush();
+                body.append(element('hr',''));
             } else if (line.includes('|') && lines[i+1]?.includes('|') &&
                 cells(line).length === cells(lines[i+1]).length &&
                 cells(lines[i+1]).every(s=>/^:?-+:?$/.test(s))) {
@@ -82,10 +130,12 @@ const messageView = (() => {
                 const wrap = element('div','','tableWrap');
                 wrap.tabIndex = 0;
                 const table = element('table','');
+                const align = cells(lines[i+1]).map(s=>s.endsWith(':')?(s.startsWith(':')?'center':'right'):'left');
                 function row(values, type) {
                     const tr = table.insertRow();
                     for (const value of values) {
                         const cell = element(type,'');
+                        cell.style.textAlign=align[tr.cells.length-1] || 'left';
                         inline(cell,value);
                         tr.append(cell);
                     }
@@ -98,19 +148,24 @@ const messageView = (() => {
             } else if (title || /^> /.test(line)) {
                 flush();
                 const part = element(title ? 'h3' : 'blockquote','');
+                if (title) part.dataset.level=String(title[1].length);
                 inline(part,title ? title[2] : line.slice(2));
                 body.append(part);
             } else if (bullet) {
                 flush();
-                const tag = bullet[1] ? 'ol' : 'ul';
-                if (list?.localName !== tag) {
-                    list = element(tag,'');
-                    if (bullet[1]) list.start = Number(bullet[1]);
-                    body.append(list);
+                const tag = bullet[2] ? 'ol' : 'ul';
+                const indent = Math.min(12,bullet[1].length);
+                while (lists.length && lists.at(-1).indent > indent) lists.pop();
+                if (lists.at(-1)?.indent === indent && lists.at(-1).list.localName !== tag) lists.pop();
+                if (lists.at(-1)?.indent !== indent) {
+                    const list = element(tag,'');
+                    if (bullet[2]) list.start = Number(bullet[2]);
+                    (lists.at(-1)?.list.lastElementChild || body).append(list);
+                    lists.push({indent,list});
                 }
                 const li = element('li','');
-                inline(li,bullet[2]);
-                list.append(li);
+                inline(li,bullet[3]);
+                lists.at(-1).list.append(li);
             } else if (!line.trim()) flush();
             else paragraph.push(line);
         }
@@ -309,7 +364,7 @@ const messageView = (() => {
     view.preview = text => {
         const node = element('div','');
         render(node,text,false);
-        for (const child of node.querySelectorAll('p,h3,li,th,td,pre,br')) child.after(' ');
+        for (const child of node.querySelectorAll('p,h3,li,th,td,pre,br,blockquote,hr')) child.after(' ');
         return node.textContent;
     };
     return view;

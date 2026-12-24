@@ -11,9 +11,18 @@ module.exports = async function messages(context, base) {
     point.activity = {client:'Codex',project:'Journal',server:'Orion',state:'permission',observed_at:new Date().toISOString()};
     point.session_until = new Date(Date.now()+3600000).toISOString();
     const link='https://example.org/studio/composer.html';
+    const report = ['# Plan Z terminé — v1.0.0-r14','',
+        '**[Ouvrir SoHub](https://sohub.forge.sowapps.com/app/) · [Voir la recette et les captures](https://share.forge.sowapps.com/sohub/recette-r14.html)**',
+        '', 'La version est déployée sur la FORGE et [publiée sur GitHub](https://github.com/Sowapps/sohub).',
+        '', '| Lot | Résultat |', '| --- | --- |', '| Communications | Reprise après interruption, messages ordonnés avec images, annonces MCP |',
+        '| Continuité mobile | Deux fenêtres utilisables simultanément, brouillons indépendants, restauration des images |',
+        '', '### Bilan','1. Vérifier','   - *[Un lien](https://example.org/a(b))*', '2. **Confirmer *le résultat***',
+        '> [**Revenir**](https://example.org/back)', '> _code_ et `**littéral**`',
+        '', '| Nom | Test |', '| --- | ---: |', '| A\\|B | `A|B` |','---','snake_case_id',
+        '**[interdit](javascript:alert)** · **[refus](https://user@example.org/path)**'];
     const markdown = ['## Plan', '', '| Lot | Durée |', '| --- | --- |', '| **Chat** | 10 min |',
         '', '1. Lire', '2. Tester', '', link, 'Voir aussi [le site](https://example.org/a).',
-        '```js','const n = 1 < 2;', '```'].join('\n');
+        '```js','const n = 1 < 2;','```','',...report].join('\n');
     const danger = '<script>alert(1)</script> [test](javascript:null) https://foo@example.org/x (https://example.org/ok).';
     const items = [danger,markdown].map(text=>({id:crypto.randomUUID(), contact_point_id:point.id,
         direction:'incoming',content:{text},deliveries:[{state:'received'}]}));
@@ -75,7 +84,31 @@ module.exports = async function messages(context, base) {
         const plan=page.locator('article').first();
         const content=plan.locator('.messageBody');
         await plan.locator('table strong').waitFor();
-        assert.equal(await plan.locator('li').count(),2);
+        assert.equal(await plan.locator('li').count(),5);
+        const links=content.locator('strong a');
+        assert.deepEqual(await links.allTextContents(),['Ouvrir SoHub','Voir la recette et les captures']);
+        assert.deepEqual(await links.evaluateAll(nodes=>nodes.map(node=>node.href)),
+            ['https://sohub.forge.sowapps.com/app/','https://share.forge.sowapps.com/sohub/recette-r14.html']);
+        assert.equal(await content.locator('li ul li em a').getAttribute('href'),'https://example.org/a(b)');
+        assert.equal(await content.locator('li strong em').textContent(),'le résultat');
+        assert.equal(await content.locator('blockquote a strong').textContent(),'Revenir');
+        assert.equal(await content.locator('blockquote code').textContent(),'**littéral**');
+        assert.equal(await content.locator('table').last().locator('td').first().textContent(),'A|B');
+        assert.equal(await content.locator('td code').textContent(),'A|B');
+        assert.equal(await content.locator('hr').count(),1);
+        assert.equal(await content.locator('a').count(),7);
+        assert.match(await content.innerText(),/snake_case_id/);
+        const viewport=page.viewportSize();
+        for(const width of [320,393,840]){
+            await page.setViewportSize({width,height:730});
+            await plan.locator('h3[data-level="1"]').evaluate(node=>node.scrollIntoView({block:'start'}));
+            assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+            assert(await links.first().evaluate(node=>node.matches('a[target="_blank"][rel~="noopener"]')
+                && node.getClientRects().length && getComputedStyle(node).textDecoration.includes('underline')));
+            if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/report'+width+'.png'});
+        }
+        await page.setViewportSize(viewport);
+        console.log('Nested report links, emphasis, literal code, table cells and unsafe links checked');
         assert.equal(await plan.locator('pre').textContent(),'const n = 1 < 2;');
         assert.equal(await plan.locator('a').first().getAttribute('href'),link);
         assert.equal(await page.locator('article script').count(),0);
@@ -84,8 +117,8 @@ module.exports = async function messages(context, base) {
         assert.equal(await other.locator('a').getAttribute('href'),'https://example.org/ok');
         const options=page.locator('#messageOptions');
         const button=label=>options.getByRole('button',{name:label,exact:true});
-        await plan.locator('h3').scrollIntoViewIfNeeded();
-        const rect=await plan.locator('h3').boundingBox();
+        await plan.locator('h3').first().scrollIntoViewIfNeeded();
+        const rect=await plan.locator('h3').first().boundingBox();
         const input=await context.newCDPSession(page);
         await input.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:rect.x+10,y:rect.y+10}]});
         await page.waitForTimeout(600);
