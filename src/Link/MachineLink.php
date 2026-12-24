@@ -62,7 +62,7 @@ final readonly class MachineLink
             $outcome = $binding->submit($submission);
             $evidence = $this->call(Operation::Acknowledge, [
                 'request_id' => (string) Uuid::v4(), 'expected_revision' => $submission->revision,
-                'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 30),
+                'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 90),
                 'input' => ['delivery_id' => $submission->delivery,
                     'attempt_id' => $submission->attempt, 'evidence' => $outcome->value],
             ])['result'];
@@ -77,7 +77,22 @@ final readonly class MachineLink
 
     private function call(Operation $operation, array $parameters): array
     {
-        $raw = $this->transport->exchange($operation, $parameters);
+        try {
+            $raw = $this->transport->exchange($operation, $parameters);
+        } catch (LinkThrottled $refusal) {
+            // Preserve a completed terminal effect. Only an explicit refusal
+            // before admission permits resubmitting its identical evidence.
+            if ($operation !== Operation::Acknowledge) throw $refusal;
+            if (time() + $refusal->seconds >= strtotime($parameters['expires_at'])) {
+                throw new \RuntimeException('Acknowledgement would expire during backoff.');
+            }
+            if (sleep($refusal->seconds)) throw new \RuntimeException('Acknowledgement interrupted.');
+            try {
+                $raw = $this->transport->exchange($operation, $parameters);
+            } catch (LinkThrottled $again) {
+                throw new \RuntimeException('Acknowledgement still refused.', previous: $again);
+            }
+        }
         // Check wire shapes before associative decoding can turn an object into a list.
         Contract::received($operation, Json::object($raw));
         $payload = json_decode($raw, true, 32, JSON_THROW_ON_ERROR);

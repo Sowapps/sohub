@@ -66,6 +66,13 @@ final readonly class HttpsEndpoint
         }
         try {
             $headers = stream_get_meta_data($stream)['wrapper_data'] ?? [];
+            if (preg_match('~^HTTP/1\.[01] 429(?: |$)~D', $headers[0] ?? '')) {
+                $delay = preg_grep('/^retry-after:/i', $headers);
+                if (count($delay) === 1 && preg_match('/^retry-after:\s*([1-9][0-9]?)$/iD', reset($delay), $match)
+                    && (int) $match[1] <= 60) {
+                    throw new LinkThrottled((int) $match[1]);
+                }
+            }
             if (preg_match('~^HTTP/1\.[01] (502|503|504)(?: |$)~D', $headers[0] ?? '')) {
                 throw new LinkUnavailable('Temporary response failure.');
             }

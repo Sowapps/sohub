@@ -8,7 +8,7 @@ module.exports = async function ordered(context,base) {
     const errors = [], writes = [], receipts = new Map(), uploads = new Set();
     page.on('pageerror',err=>{errors.push(err.message);console.error(err.message)});
     const contact = {name:'Queue',id:crypto.randomUUID(),capabilities:['text.receive.v1','image.receive.v1']};
-    let resume, checks=0, failed, jpegBytes=0;
+    let resume, checks=0, failed, jpegBytes=0, refused;
     const slow = new Promise(resolve=>{resume=resolve});
     await page.route(base+'/app/images/**', async r=>{
         await slow;
@@ -21,6 +21,13 @@ module.exports = async function ordered(context,base) {
         const url = new URL(r.request().url());
         if (url.pathname.endsWith('messages.send.v1')) {
             const {request_id,input}=r.request().postDataJSON();
+            if (input.content.text==='Item 2') {
+                if (!refused) {
+                    refused = r.request().postData();
+                    return r.fulfill({status:429,headers:{'Retry-After':'1'},json:{error:{code:'rate_limited'}}});
+                }
+                assert.equal(r.request().postData(),refused);
+            }
             if (input.content.text==='Lost before commit') {
                 if (!failed) { failed=r.request().postData();return r.abort(); }
                 assert.equal(r.request().postData(),failed);

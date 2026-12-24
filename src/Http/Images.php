@@ -75,7 +75,8 @@ final readonly class Images
             return new Response('', 200, self::HEADERS + ['Content-Type' => 'application/octet-stream',
                 'X-Accel-Redirect' => '/_sohub_images/'.$row['storage_id']]);
         } catch (Fault $error) {
-            return new Response('', $error->status, self::HEADERS);
+            return new Response('', $error->status, self::HEADERS + ($error->retryAfter === null
+                ? [] : ['Retry-After' => (string) $error->retryAfter]));
         }
     }
 }

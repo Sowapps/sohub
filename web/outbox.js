@@ -53,6 +53,13 @@ const outbox = (() => {
     async function drain(chat) {
         const job = chat.queue[0];
         if (!job || chat.sending || chat.formPending || !current(chat,job) || job.error || !navigator.onLine) return;
+        if (job.resumeAt > Date.now()) {
+            job.state = 'localQueued';
+            clearTimeout(job.wake);
+            job.wake = setTimeout(()=>{if (current(chat,job)) void drain(chat);},job.resumeAt-Date.now()+10);
+            refresh(chat);
+            return;
+        }
         chat.sending = true;
         let submitted = false;
         try {
@@ -83,7 +90,13 @@ const outbox = (() => {
             const code = error.message;
             const rejected = {rate_limited:t.throttled, invalid_input:t.invalid, not_found:t.missing,
                 unsupported_capability:t.missing, expired:t.expired};
-            if (job.uncertain) {
+            // A 429 with a bounded delay was refused before admission. Preserve
+            // the request and its deadline. Never apply this to ambiguous failures.
+            if (code === 'rate_limited' && error.resumeAt && !job.backedOff) {
+                job.backedOff = true;
+                job.resumeAt = error.resumeAt;
+            }
+            else if (job.uncertain) {
                 job.missing = code === 'not_found';
                 job.error = job.missing ? t.noProof : t.uncertain;
             }

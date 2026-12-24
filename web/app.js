@@ -56,6 +56,13 @@ function endAccess() {
     document.body.replaceChildren(element('p', t.denied, 'end'));
 }
 
+function throttle(response) {
+    const delay = response.headers.get('Retry-After');
+    if (response.status !== 429 || !/^[1-9][0-9]?$/.test(delay) || Number(delay)>60) return;
+    retryAt = Math.max(retryAt, Date.now()+Number(delay)*1000);
+    throw Object.assign(new Error('rate_limited'),{resumeAt:retryAt});
+}
+
 async function request(path, write) {
     if (blocked || !navigator.onLine) throw new Error('offline');
     const headers = { 'X-SoHub-View': scope };
@@ -68,6 +75,7 @@ async function request(path, write) {
         endAccess();
         throw new Error('denied');
     }
+    throttle(response);
     if (response.status === 429 || response.status === 503) {
         const wait = Number(response.headers.get('Retry-After')) || 30;
         retryAt = Math.max(retryAt, Date.now() + wait * 1000);

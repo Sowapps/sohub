@@ -2,7 +2,7 @@
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
 declare(strict_types=1);
 
-use Sowapps\SoHub\Link\{AgentClient, HttpsDeliveryTransport, LinkUnavailable, LocalDelivery, MachineLink, NativeTranscript,
+use Sowapps\SoHub\Link\{AgentClient, HttpsDeliveryTransport, LinkThrottled, LinkUnavailable, LocalDelivery, MachineLink, NativeTranscript,
     SessionReply, TmuxPane, TmuxPrompt, TmuxSession};
 
 require dirname(__DIR__).'/vendor/autoload.php';
@@ -101,6 +101,9 @@ try {
                     $previous = $state;
                     $sentIncident = $incident;
                     $again = time()+5;
+                } catch (LinkThrottled $refusal) {
+                    sleep($refusal->seconds);
+                    continue;
                 } catch (Throwable) {
                     // A missed sample expires independently of the delivery channel.
                     if ($previous === null) fwrite(STDERR,"Activity reporting unavailable.\n");
@@ -108,13 +111,23 @@ try {
             }
         }
         $publisher?->tick();
-        $cursor = $link->poll($cursor, $retry, $advanced);
+        try {
+            $cursor = $link->poll($cursor, $retry, $advanced);
+        } catch (LinkThrottled $refusal) {
+            // Recheck identity, eligibility and deadline on a fresh poll.
+            $cursor = null;
+            sleep($refusal->seconds);
+            continue;
+        }
         for ($try = 1; ; ++$try) {
             try {
                 if ($prompt->relay($reply)) {
                     echo "Reply confirmed.\n";
                 }
                 break;
+            } catch (LinkThrottled $refusal) {
+                sleep($refusal->seconds);
+                continue 2;
             } catch (LinkUnavailable $error) {
                 if (!$retry($try)) {
                     throw $error;

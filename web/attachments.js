@@ -208,6 +208,7 @@ const attachments = (() => {
             ...options, headers:{'X-SoHub-View':scope,...options.headers}, credentials:'same-origin',
             cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000),
         });
+        throttle(response);
         if (!response.ok || blocked) throw new Error();
         return response;
     }

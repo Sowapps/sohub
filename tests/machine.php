@@ -16,12 +16,24 @@ $transport = new class($f) implements DeliveryTransport {
     public ?Operation $drop = null;
     public int $outage = 0;
     public bool $mismatch = false;
+    public bool $throttleAck = false;
+    public array $ack = [];
 
     public function __construct(private Fixture $f) {}
 
     public function exchange(Operation $operation, array $parameters): string
     {
         $this->calls[] = $operation;
+        if ($operation === Operation::Acknowledge && $this->throttleAck) {
+            $this->throttleAck = false;
+            $this->ack = $parameters;
+            throw new Sowapps\SoHub\Link\LinkThrottled(1);
+        }
+        if ($this->ack) {
+            $this->f->check($operation === Operation::Acknowledge && $this->ack === $parameters,
+                'Only the refused evidence is resubmitted with identical intent');
+            $this->ack = [];
+        }
         if ($this->outage > 0) {
             --$this->outage;
             throw new Sowapps\SoHub\Link\LinkUnavailable('Unavailable');
@@ -98,6 +110,7 @@ try {
     $f->check(!$prompt->writes && $state['state'] === 'recorded' && $state['revision'] === 5,
         'A busy client remains pending');
     $prompt->busy = false;
+    $transport->throttleAck = true;
     $link->poll();
     $link->poll();
     $f->check($prompt->writes === [$outgoing['input']['content']['text']], 'Single local submission');
