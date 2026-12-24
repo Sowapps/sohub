@@ -294,7 +294,10 @@ async function sharing(phone, lines) {
     assert(await phone.locator('#binding').isHidden());
     assert(await phone.getByRole('button', {name:'Back to Messages'}).isVisible());
     await mode('continuous');
-    await articles.nth(4).waitFor();
+    // Inbox placeholders can appear before the authorized text is available.
+    await articles.nth(4).filter({hasText:'Fixture metadata'}).waitFor();
+    await phone.waitForFunction(() => !Array.from(document.querySelectorAll('#history article p'))
+        .some(node=>node.textContent==='Retrieving message…'));
     assert.deepEqual(await articles.locator('p').allTextContents(),[
         'Fixture metadata','Previous input 1','Fixture metadata','Previous input 2','Fixture metadata'
     ]);
