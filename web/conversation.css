@@ -146,6 +146,10 @@
 #conversation #timing { padding: 6px 12px; color: var(--accent); background: #fff1e8; border-radius: 22px; margin: 4px 0 }
 
 #history article { position: relative; translate: var(--drag, 0) 0 }
+@media (max-width:859px) {
+    /* Only the gap beside a 94% bubble is available during swipe-to-reply. */
+    #history article { translate: min(var(--drag, 0px), 6cqi) 0 }
+}
 #history .incoming.replyReady { box-shadow: inset 4px 0 var(--accent) }
 #history article.incoming :is(blockquote,small,.messageBody > :not(.tableWrap,pre)) { touch-action: pan-y pinch-zoom }
 #history article small { min-height: 20px; padding-right: 32px }

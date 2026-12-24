@@ -161,7 +161,7 @@ module.exports = async function messages(context, base) {
         assert.equal(await late.locator('small').innerText(),'Récupéré à la reconnexion');
         await page.locator('#attach').waitFor();
         assert.equal(await page.locator('#draft').inputValue(), 'Still writing');
-        await page.setViewportSize({width:360,height:720});
+        await page.setViewportSize({width:320,height:720});
         const quote=page.locator('#quoteDraft');
         const swipe = async distance => {
             const row = late.locator('.messageBody p');
@@ -171,6 +171,14 @@ module.exports = async function messages(context, base) {
                 touchPoints:type==='touchEnd'?[]:[{x:r.x+6+x,y:r.y+6}]});
             await move('touchStart',0);
             for (let x=10; x<=distance; x+=10) await move('touchMove',x);
+            if (distance>=60) {
+                await page.waitForSelector('#history .incoming.replyReady');
+                assert(await late.evaluate(node=>{
+                    const thread=node.closest('#history');
+                    return node.getBoundingClientRect().right<=thread.getBoundingClientRect().right+.1
+                        && thread.scrollWidth===thread.clientWidth;
+                }), 'The moving reply must stay inside the thread');
+            }
             await move('touchEnd',0);
         };
         await swipe(30);
@@ -178,6 +186,7 @@ module.exports = async function messages(context, base) {
         await swipe(90);
         await quote.waitFor();
         assert.match(await quote.innerText(),/After unlock/);
+        await page.setViewportSize({width:360,height:720});
         await page.locator('#cancelReply').tap();
         await quote.waitFor({state:'hidden'});
         assert.equal(await page.locator('#draft').inputValue(), 'Still writing');
