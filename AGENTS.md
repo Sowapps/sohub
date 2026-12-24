@@ -19,6 +19,10 @@ Read and maintain the [release register](docs/governance/releases.md) across ses
 
 Use the [repeatable checks](scripts/dev/README.md#repeatable-checks) for setup, tests, log summaries and assignment reviews. When a repeated procedure is missing, add a scoped script and reference it in the development guide within the approved tooling scope.
 
+## Plans and process changes
+
+Read [working practice changes](docs/governance/changes.md) on resumption. Group available work across topics into independent lots under one explicit plan approval. Continue other authorized work when a lot is blocked. Document every process change alongside its rule, scripts and tests in the same lot. Record why it changed, who decided, what it supersedes and how to verify it. Keep private evidence local.
+
 ## Systematic challenge
 
 Use the [four review stages](docs/governance/planning.md#systematic-review) on every plan. Challenge the workflow as well as the implementation. Read the prior measurements and open improvements before proposing work. Record a simpler alternative, an observation, an independent counter-review and a tested failure case before publishing. Revisit unresolved findings at closure. A finding never authorizes extra scope.

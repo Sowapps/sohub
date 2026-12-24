@@ -19,10 +19,16 @@ Lead with the result the user will be able to observe. Show the few points that 
 | Lot | Observable outcome and acceptance | Estimated active time |
 | --- | --- | --- |
 | First useful change | State the behavior, including the most important refusal or failure case | Range |
-| Next dependent change | Explain what this adds to the same journey | Range |
+| Another lot | State its own result, independence or prerequisite | Range |
 | Integration | Check the complete journey and report remaining gaps | Range |
 
 Mention decisions that affect scope, time or authority. End the plan with **total estimated time · V1 current → target**. Announce a finish time only once execution begins.
+
+## One approval for multiple lots
+
+A plan is the unit of approval, reporting and autonomy. A lot is a unit of execution and acceptance. Group ready product, design, infrastructure, tooling and governance work even when unrelated. Include design, corrections, scripts, documentation, checks and intended releases. Order independent work around external dependencies. A blocked device check does not suspend development elsewhere. Allow a long unattended run when useful work warrants it.
+
+Review earlier measurements before estimating. Separate reusable work, newly added outcomes and external waits. The time budget never determines the amount of work claimed. Once the V1 register is complete, preserve its denominator and report additional approved scope separately. Track implementation, field acceptance and plan completion independently.
 
 ## How to size it
 
@@ -41,7 +47,7 @@ Close with the outcome, original estimate, elapsed and active time, waits and ca
 
 ## Approval boundary
 
-The operator approves one presented plan at a time. Before starting or resuming a lot, match the explicit GO, scope, checkout and release using the [supervisor scope check](../../scripts/dev/README.md#supervisor-scope). A correction reported during review belongs in the next proposal. Record the decision and the affected outcome. Include any publication and hosting operations in the approved plan. Close the private record immediately after delivery or suspension.
+The operator approves one presented plan at a time. Before starting or resuming a lot, match the explicit GO, scope, checkout and release using the [supervisor scope check](../../scripts/dev/README.md#supervisor-scope). Fix defects within approved outcomes during execution. An unrelated request, example or suggestion grants no new scope. Defer it or obtain explicit approval for the change. Update [the change log](changes.md) for every process change. Record the decision and the affected outcome. Include any publication and hosting operations in the approved plan. Close the private record at plan completion or suspension. An intermediate delivery leaves the remaining approved lots active.
 
 ## Systematic review
 

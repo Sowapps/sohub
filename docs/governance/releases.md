@@ -117,4 +117,8 @@ Target `v1.0.0-r5`. Systematic review, runtime separation, fast development deli
 
 ### Next review
 
-The operator requested a configurable catch-up window for visible messages, suggesting five as the default. Review when planning the next chat increment. Preserve the contact's sharing policy, deduplicate earlier messages and avoid retrospective notifications. Separately assess a second project using the same development service. Require distinct verified conversations and independent delivery. Both await their own plan.
+The operator requested a configurable catch-up window for visible messages, suggesting five as the default. Review when planning the next chat increment. Preserve the contact's sharing policy, deduplicate earlier messages and avoid retrospective notifications. Separately assess a second project using the same development service. Require distinct verified conversations and independent delivery. Both entered plan S below.
+
+## S · approved on 24 December 2026
+
+Target `v1.0.0-r6`. The two requests above are now assigned. Offer a configurable window of five eligible messages by default and an independent connection for another project on the same development service. Check consent, isolation, recovery, duplicate publication and earlier connectors. Keep connection failures visible through automatic refresh. Include the [working practice changes](changes.md), client checks, development scripts and qualification of the V1 baseline. Keep physical checks and live external provider results separate. Native packaging, voice and general files retain their original assignment criteria.

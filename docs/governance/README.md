@@ -16,6 +16,7 @@ Preserve reusable findings beside the decision or test they inform. Link the sou
 
 - [Approved V2 scope](v2.md) separates planned outcomes from the remaining outline.
 - [Release scope and deferred work](releases.md) tracks retained needs, future releases and assignment criteria.
+- [Changes to working practices](changes.md) records each process change, decision, superseded rule and verification.
 - [Planning and reporting](planning.md) covers the operator view, scope changes and acceptance during each lot.
 - [Lessons](lessons.md) explain which mistakes changed the process.
 - [V1 register](v1.md) gives the common basis for every progress percentage.

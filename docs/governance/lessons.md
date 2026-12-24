@@ -135,3 +135,7 @@ Measure host approval to first registration separately from user gesture to usab
 ## A working deployment can still waste time
 
 A code-only delivery rebuilt an image and stopped unrelated infrastructure. The previous checks established revision integrity but never asked which inputs had actually changed. Compare the runtime inputs, schema and application separately. Trace the serving code, process identities, time without a usable gateway and retained session. The regression exercise must catch a needless build and replacement of unaffected services. Use the same approach when reviewing repeated setup or manual diagnostics.
+
+## Fragmented approvals · 24 December 2026
+
+Multiple brief proposals made the operator coordinate work that could have continued unattended. Group ready tasks across subjects and check the whole plan before asking for approval. Identify the specific dependency behind any pause. Preserve the [decision and verification](changes.md).
