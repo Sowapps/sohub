@@ -45,7 +45,7 @@ function show(){
 addEventListener('hashchange',show);show();
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>location.hash='chat');
 $('#expand').onclick=()=>field.focus();
-form.onfocusin=()=>form.classList.add('editing');
-form.onfocusout=e=>{if(!form.contains(e.relatedTarget))form.classList.remove('editing')};
+form.addEventListener('focusin',()=>form.classList.add('editing'));
+form.addEventListener('focusout',e=>{if(!form.contains(e.relatedTarget))form.classList.remove('editing')});
 form.onsubmit=e=>{e.preventDefault();if(field.value.trim()){const a=document.createElement('article');a.className='out';a.textContent=field.value;$('.history').append(a);field.value='';a.scrollIntoView()}field.focus()};
 </script></html>
