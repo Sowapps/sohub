@@ -42,14 +42,19 @@ with tempfile.TemporaryDirectory() as work:
         path=root/name
         path.parent.mkdir(exist_ok=True,parents=True)
         path.write_text('first')
+    lease=root/'scripts/lease.php'
+    lease.unlink()
     first=commit()
+    lease.write_text('continuation')
     (root/'web/app.js').write_text('second')
     second=commit()
     (root/'web/app.js').write_text('unfinished')
     (root/'local/private').write_text('secret')
     with patch.dict(release['stage'].__globals__,ROOT=root,PRIVATE=private):
         stage=release['stage']
+        assert not (stage(first)/'scripts/lease.php').exists()
         folder=stage(second)
+        assert (folder/'scripts/lease.php').read_text()=='continuation'
         assert (folder/'web/app.js').read_text()=='second'
         assert not (folder/'scripts/dev').exists() and not (folder/'local').exists()
         assert stage(second)==folder

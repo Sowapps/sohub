@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PRIVATE = ROOT/'local/forge'
 PARTS = ('public','src','web','scripts','database')
 SCRIPTS = tuple('scripts/'+name+'.php' for name in
-                ('health','history','install','migrate','offer','realtime','refresh','worker'))
+                ('health','history','install','lease','migrate','offer','realtime','refresh','worker'))
 FILES = ('public','src','web','database',*SCRIPTS)
 ENVIRONMENT = ('composer.json','composer.lock','docker/forge.conf','docker/forge-keys.sh')
 BUILD = (*ENVIRONMENT,'docker/Dockerfile')
@@ -66,7 +66,12 @@ def tracked():
 
 
 def contents(revision):
-    raw=git('archive','--format=tar',sha(revision),'--',*FILES)
+    # A rollback can target a release from before live continuation existed.
+    # Check that revision's tree, never the developer's working files.
+    files = FILES
+    if not git('ls-tree','--name-only',sha(revision),'--','scripts/lease.php'):
+        files = tuple(path for path in FILES if path != 'scripts/lease.php')
+    raw=git('archive','--format=tar',sha(revision),'--',*files)
     with tarfile.open(fileobj=io.BytesIO(raw),mode='r:') as archive:
         for member in archive:
             path=Path(member.name)

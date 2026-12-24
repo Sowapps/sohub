@@ -175,3 +175,5 @@ A clear editor can still leave the next input blocked at the hub. Always follow 
 A link count cannot prove report readability. Inspect screenshots at the narrowest approved width using realistic headings, long words and mixed Markdown. Check the first column width, cell alignment, touch targets, source copy and the return to formatted mode. Update the workshop first when layout changes.
 
 Run reconciliation between a simulated loss and its acknowledgement. Observing an elapsed window must preserve the executor revision until evidence arrives. Separate transport failure, admission throttling and an otherwise unconfirmed local publication in diagnostics. Never infer that a missing confirmation permits a new request.
+
+For a new server-side command, inspect the release allowlist before running the final matrix. Exercise both the staged release containing the command and the previous revision without it. A passing source-tree test cannot prove a command exists on a mounted application path.
