@@ -255,6 +255,20 @@ Approved on 24 December 2026. Preserve the [visual target](../design/flow.html) 
 | N4 · phone interface | [Browser assertions](../../tests/access/session-sheet.cjs) check archive separation, a preview, message evidence to the second, immediate cached values, competing edits, revision refresh, toolbar geometry and reduced motion. The sign-in check covers branding, field placement, login progress and two origins. |
 | N5 · integration | Repeat offline recovery and clean archive checks. Verify aggregate timings, private signal delivery and the correct foreground process. Keep [version-specific observations](../clients.md) and actual device checks separate. |
 
-The browser queue is in memory. Keep the page open until SoHub confirms the pending sends. A browser shutdown, storage pressure or loss of access can discard unsent items. An older unresolved message can delay later transmissions to that same instance. A physical phone check remains open for Android keyboard behavior, actual JPEG readability and delivery while suspended. A new session proposal still requires consent on the original device.
+N kept the browser queue in memory. O supersedes this limit for a current login. A browser shutdown, storage pressure or loss of access can discard unsent items. An older unresolved message can delay later transmissions to that same instance. A physical phone check remains open for Android keyboard behavior, actual JPEG readability and delivery while suspended. A new session proposal still requires consent on the original device.
 
 The combined fixture reached the issuing account's rate limit on an image read and the following deferral. It then exercised recovery with a held local model. All three messages reached transmitted before release, their replies arrived in order and the three private files were removed. The [browser bridge](../../tests/bridge.cjs) exercises this chain with a local barrier, live session registration and a real terminal. The test allows time for a shared budget reset. It provides no guaranteed latency on a physical device.
+
+## O · mobile continuity
+
+The operator approved completion through development hosting in one plan on 24 December. Estimate 30–46 minutes. The [approved V2 subset](v2.md#o--mobile-continuity) grows from 31 to 40 outcomes. V1 remains at 100%.
+
+| Lot | Acceptance |
+| --- | --- |
+| O1 · workshop | Updated [target](../design/README.md), [system](../design/system.md), [resume](../design/flow.html#resume) and [reconnect](../design/flow.html#reconnect) before UI work. Reviewed at 320, 390 and 1100 px and compared the two implemented states at 320 px. |
+| O2 · saved sends | [Mobile browser](../../tests/access/recovery.cjs) verifies sealed text, identical image bytes, one writer, explicit ordered resume, a lost receipt and discard. Interruption cases include account refusal, corruption, expiry, full storage and early navigation. [Web tests](../../tests/web.php) check key isolation. |
+| O3 · concurrent hosts | [Admission](../../tests/admission.php) and [activity](../../tests/access/activity.php) check pacing, the unchanged cap and six more sends after a modeled minute. [Machine delivery](../../tests/machine.php) verifies identical acknowledgements after two refusals and a single terminal effect. |
+| O4 · renewal | [Browser](../../tests/access/reconnect.cjs) checks offer replacement, a refusal, a lost approval request, same-name contacts and obsolete activity. The database test distinguishes current authorization, another owner and a withdrawn binding. |
+| O5 · integration | [Renewal](../../scripts/dev/renewal.py) exercises the installed Codex and Claude terminals against loopback models. The [browser bridge](../../tests/bridge.cjs) loses an upload response after the gateway has stored a quoted image. Reload, compare the reference and expiry, resume and require a correlated reply. Codex recorded seven distinct model inputs and Claude three. A separate outage run verified three Codex inputs, a preserved offline draft, simulated wake and denial after logout. |
+
+These exercises use synthetic accounts and a mobile Chromium profile. Physical keyboard, Android process eviction, browser storage policy, actual push service and operator consent on a running device remain separate field observations. A received notification does not prove that the operator read it.

@@ -109,3 +109,9 @@ The phone and terminal have independent queues. Test both while deliberately hol
 For overlapping client, server and browser work, time concurrent branches together. Add integration, visual review and the final critical test path once. Count only expected repeated runs, including the cost of a failed fixture when previous records justify it. Compare each forecast to the closest delivered plan using the same launch mode and toolchain. A shared account window and an operator's time away are independent of engineering time.
 
 The mobile and terminal suites can both pass while their combination exhausts a shared request budget. Hold the model in an integrated test until the browser has observed each transmission. Keep the same request limit and verify both a rejected acknowledgement and a lost response. An interrupted group of tests requires checking each exit status and running any incomplete fixture independently.
+
+## Interrupt the real path · 24 December 2026
+
+A browser fixture may map a private hostname inside Chromium alone. A separate Node request can fail at name resolution. Interrupt the browser response after confirming that the actual gateway stored the upload. Reopen the gallery through its visible action after a reload. Assigning a file directly to a hidden field can rely on a change listener left behind by a previous selection.
+
+Navigation can start before deferred application scripts finish. Install lifecycle handlers after application state exists. Exercise a partial load, a second tab taking over, an unreadable saved record, full storage, expiry, withdrawal and a reply already committed before the page closed. Record a script stack on fixture error. A success line before process termination is insufficient evidence.

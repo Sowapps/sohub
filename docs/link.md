@@ -117,3 +117,11 @@ The dedicated Codex controller has two entry points.
 In Messages on the original device, sign in again if required and inspect the proposal. Opening the directory or returning online discovers offers. Confirm to create a fresh session with its own deadline. The original conversation remains read-only while authorized. A new authorization never retries an earlier submission. The proposal expires within a day and needs a new explicit decision each time.
 
 If another local user input joins an acknowledged Codex turn, its final answer no longer has a unique phone audience. The link waits for idle before serving another request. A changed conversation or an ambiguous first receipt still stops the driver.
+
+### Shared-window pacing
+
+The optional SoHub-Idle-Seconds HTTP response header on a successful deliveries.poll.v1 is an idle scheduling hint. Older peers can ignore it. The JSON contract and admission limit remain unchanged. The connector accepts only 1, 2, 4 or 6 seconds and defaults to 1. One through three bound hosts sharing a budget normally use 1, 2 and 4 seconds respectively. Four or more or at least 80% consumption use 6 seconds. Successful transmissions and further pages keep the fast drain path. Local reply collection and activity checks continue between polls. The sharing policy refresh interval is three times the hint, capped at twelve seconds.
+
+An HTTP 429 with one valid Retry-After from 1 to 60 seconds is a pre-admission refusal. For an acknowledgement, wait and submit only identical evidence under the original 90-second deadline. Stop on ambiguous failure or an insufficient remaining window. Never repeat terminal input to manufacture evidence.
+
+The development approval page checks the original enrollment receipt against the current owner and a live binding. Keep a pending connection visible when another same-name session is active. A replacement offer requires a new gesture. A deployment that stops a pending offer needs a fresh proposal on the original device. See the [development scripts](../scripts/dev/README.md).
