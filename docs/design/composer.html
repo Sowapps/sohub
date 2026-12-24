@@ -132,6 +132,7 @@ textarea:focus{min-height:min(68px,27dvh)}
 .input textarea{border:1px solid white;border-block-width:11px;padding-block:0;line-height:22px;outline:1px solid #938d88;outline-offset:-1px}
 .input textarea:focus{outline:2px solid #c2410c;outline-offset:-2px}
 main>header{min-height:56px;padding-block:6px;box-sizing:border-box}
+@media(max-width:859px){#log{padding-inline:9px}}
 </style>
 </head>
 <body>
@@ -483,6 +484,7 @@ $('#send').onclick=()=>{
 };
 sync();
 log.scrollTop=log.scrollHeight;
+field.focus({preventScroll:true});
 </script>
 </body>
 </html>

@@ -168,3 +168,7 @@ The [two-window preview](flow.html#writer) also shows an earlier draft during re
 ### Long reports and blocked sends
 
 Use the [report and source](flow.html#report) and [observed waiting states](flow.html#waiting) on a narrow phone. Test a real report with two emphasized links, a table, a quote and code. Change the status while a message is still waiting. Renewing a live binding leaves the thread open without a new approval page. A genuinely new pairing still requires consent.
+
+### Opening a conversation · 24 December
+
+From [Messages](flow.html#list) choose the working agent. In the [open chat](flow.html#remote) type without tapping again. Compare both edges against the [attachment preview](composer.html). Use [offline entry](flow.html#offline) to simulate sending the new text after recovery and reopening the same conversation with its earlier draft. Nothing is transmitted by the workshop.

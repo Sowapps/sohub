@@ -164,3 +164,7 @@ Approved 24 December. Preserve ordered submissions and the reply across driver i
 ### AA · v1.0.0-r15
 
 Approved 24 December after Android feedback on nested links and a stalled session. Include interrupted paste handling, same-pairing continuation, formatted reports and source, truthful activity and explicit progress, wake and multi-window recovery. Verify CLI boundaries and the complete message journey. No change to the 80 V1 outcomes. Keep provider approval and physical device checks separate. Revisit the wrapper and local speech transcription after V1 acceptance.
+
+### AB · v1.0.0-r16
+
+Approved 24 December after phone feedback about focus and message margins. Open a writable conversation on the composer and halve phone message gutters. Preserve drafts across offline entry, duplicated tabs and installed app use. Exercise ordered image delivery while a client works, repeated renewal, sleep, history and notifications. Keep the 80 V1 outcomes and external device checks distinct. Native wrapping and local dictation remain scheduled for review after V1 acceptance.

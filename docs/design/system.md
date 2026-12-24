@@ -185,3 +185,9 @@ For narrow phone reports, two left-aligned text columns share the full bubble wi
 ### Network loss during first open
 
 The [offline draft](flow.html#offline) keeps the existing offline notice, local-only warning and text input. A user can type while waiting for the first authorized read. Keep sending and attachment actions unavailable until the verified editor is ready. Never disclose or replace an earlier saved draft before verification.
+
+### Chat entry and message spacing · 24 December
+
+The operator requested direct typing and half the phone message margins. Below 860 px use 9 px between incoming bubbles and the left edge of the conversation, and between outgoing bubbles and the right edge. The former value was 18 px. Preserve the 12 px editor inset, full-width top rule, message padding, vertical rhythm and desktop layout. Measure bubbles on both edges, including at 320 px with a visible keyboard.
+
+On entering a writable conversation focus the message field once, without scrolling the document or outlining the peer name. Preserve the keyboard indicator for interactive controls. Use the heading as a neutral reading position in an archive. Never take focus back from a dialog, an answer, the history or a user who closed the keyboard during a refresh. Saved text is protected during verification. A fresh offline draft must stay separate. After sending or clearing that text and reopening the same authorized thread, recover its previous draft only if the editor is free. Never merge drafts, send old text implicitly or transfer it across devices.
