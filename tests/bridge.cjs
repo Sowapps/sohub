@@ -410,9 +410,13 @@ async function sharing(phone, lines) {
                 await click(phone, 'Choose from gallery');
                 await (await gallery).setFiles(Array(3).fill('web/icon-192.png'));
                 await phone.locator('#imageRail img').nth(2).waitFor();
-                for (const text of ['Three images','queue 1','queue 2']) {
+                const batch=['Three images','queue 1','queue 2'];
+                const tapped=[];
+                for (const text of batch) {
                     await draft.fill(text);
+                    tapped.push(Date.now());
                     await phone.locator('button.primary').click();
+                    assert(await draft.evaluate(node=>!node.value && !node.readOnly && document.activeElement===node));
                 }
                 await draft.fill('Unrelated text');
                 // The same account has just exercised every sharing mode.
@@ -423,6 +427,22 @@ async function sharing(phone, lines) {
                     && item.state==='transmitted' && item.queuedAt && !item.startedAt).length===3,undefined,{timeout:20000});
                 assert(fs.existsSync(barrier));
                 assert.equal(await articles.count(), 16);
+                const queued=await phone.evaluate(()=>active.history.filter(m=>m.direction==='outgoing' &&
+                    m.state==='transmitted').map(m=>({text:m.text,id:m.id,images:m.images?.length||0})));
+                assert.deepEqual(queued.map(m=>m.text),batch);
+                assert.deepEqual(queued.map(m=>m.images),[3,0,0]);
+                const ids=queued.map(m=>m.id);
+                assert(ids.every(id=>/^[0-9a-f-]{36}$/.test(id)) && new Set(ids).size===3);
+                // Synthetic environment only. Use database precision, never rounded UI labels.
+                const timings=execFileSync('psql',['-XAtq','-v','ON_ERROR_STOP=1','-c',
+                    "SELECT round(extract(epoch from m.created_at)*1000),round(extract(epoch from d.queued_at)*1000) "+
+                    "FROM message m JOIN delivery d ON d.message_id=m.id WHERE d.started_at IS NULL AND "+
+                    "m.id IN ('"+ids.join("','")+"') ORDER BY m.created_at,m.id"],{encoding:'utf8'}).trim().split('\n')
+                    .map(line=>line.split('|').map(Number));
+                assert.equal(timings.length,3);
+                assert(timings.every(([accepted,native],i)=>accepted>=tapped[i] && native>=accepted));
+                console.log('Busy batch ms to hub / native queue',JSON.stringify(
+                    timings.map(([accepted,native],i)=>[accepted-tapped[i],native-tapped[i]])));
                 if (e.TEST_RENEWAL) {
                     const pending=e.TEST_LEDGER+'/../pending-turn';
                     fs.writeFileSync(pending,'',{flag:'wx'});

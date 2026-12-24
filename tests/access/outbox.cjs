@@ -71,6 +71,16 @@ module.exports = async function ordered(context,base) {
         assert.equal(await page.locator('article.local').count(),10);
         assert.equal(writes.length,0);
         await draft.fill('Next draft');
+        // Keep the initiating origin alive through a freeze and a network change.
+        await page.evaluate(()=>{
+            document.dispatchEvent(new Event('freeze'));
+            document.dispatchEvent(new Event('resume'));
+            window.dispatchEvent(new Event('online'));
+        });
+        await page.waitForFunction(()=>active.queue.length===10 && !active.queue.some(job=>job.saving));
+        assert.equal(await draft.inputValue(),'Next draft');
+        assert.equal(writes.length,0);
+        console.log('Ten saved sends behind a photo survived resume before upload');
         resume();
         await page.waitForFunction(()=>active.queue.length===0);
         assert.deepEqual(writes.map(r=>r.text),Array.from({length:10},(_,i)=>'Item '+i));
