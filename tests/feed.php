@@ -125,3 +125,23 @@ $large=$request();
 $check($large['incomplete'] && count($large['events'])===2 && str_ends_with($large['events'][1]['text'],'10'),
     'Bounded JSON snapshot preserves newest suffix');
 echo "Contact history depth, source order, privacy and size limits passed.\n";
+
+$host->policy['mode']='continuous';
+$host->policy['detail']='dialogue';
+$host->policy['catch_up']=5;
+$append($turn('Fresh','Start'));
+$request();
+foreach (range(1,3) as $i) $append($turn("Next $i","Done $i"));
+$tick();
+$first=end($host->sent)['input'];
+$tick();
+$rest=end($host->sent)['input'];
+$check(!$first['snapshot'] && count($first['events'])===4 && count($rest['events'])===2,
+    'Continuous batches retain four-event limit');
+$append($turn('Pending','Later'));
+$host->drop=true;
+try { $tick(); } catch (LinkUnavailable) {}
+$host->policy['detail']='final';
+$host->policy['catch_up']=1;
+$check(array_column($request()['events'],'text')===['Later'],'A policy change discards pending local input');
+echo "Continuous batch and policy revision checks passed.\n";

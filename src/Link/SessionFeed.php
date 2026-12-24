@@ -75,8 +75,13 @@ final class SessionFeed
                 $this->offset = max(0, $size - self::WINDOW);
                 $this->recent = [];
                 if ($this->offset > 0) {
-                    fseek($this->stream, $this->offset);
-                    fgets($this->stream, self::LINE + 1);
+                    fseek($this->stream, $this->offset - 1);
+                    if (fgetc($this->stream) !== "\n") {
+                        // Only skip a partial record, including one over the line budget.
+                        do {
+                            $tail = fgets($this->stream, self::LINE + 1);
+                        } while ($tail && !str_ends_with($tail, "\n") && ftell($this->stream)<$size);
+                    }
                     $this->offset = ftell($this->stream);
                 }
             }
@@ -123,6 +128,9 @@ final class SessionFeed
             if ($snapshot || !$events && !isset($policy['checked_at'])) {
                 $snapshot = true;
                 $events = array_values($this->recent);
+                if (count($events)<$limit && $size>self::WINDOW) {
+                    $this->reader->gap = true;
+                }
             }
             $this->pending = ['request_id' => (string) Uuid::v4(), 'expected_revision' => $policy['revision'],
                 'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 120),

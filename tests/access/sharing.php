@@ -8,7 +8,8 @@ $grant('phone', Operation::Preferences);
 $grant('phone', Operation::Configure);
 $grant('other', Operation::Preferences);
 $runId = $f->id('sync.run');
-$shared = $call(Operation::Register, ['sharing' => true, 'instance' => $runId] + $registration, bearer: $key);
+$threadHash = hash('sha256','shared thread');
+$shared = $call(Operation::Register, ['thread_key'=>$threadHash, 'sharing' => true, 'instance' => $runId] + $registration, bearer: $key);
 $peer = ['contact_point_id' => $shared['contact_point_id']];
 $binding = $peer + ['instance' => $runId];
 $call(Operation::Preferences, ['contact_point_id' => $active['contact_point_id']], 404);
@@ -73,16 +74,22 @@ $more = ['events'=>$batch] + $snapshot;
 $window = ['catch_up'=>5] + $settings;
 $call(Operation::Configure, $window, revision:4);
 $call(Operation::Publish, $more, 403, bearer:$key, revision:5);
-$call(Operation::Publish, $five, bearer:$key, revision:5);
+$lastOnly = ['events'=>[$batch[4]]] + $snapshot;
+$call(Operation::Publish, $lastOnly, bearer:$key, revision:5);
 $call(Operation::Publish, $five, 403, bearer:$key, revision:5);
 $call(Operation::Configure, ['mode'=>'continuous'] + $window, revision:5);
 $call(Operation::Publish, ['snapshot'=>false] + $five, 403, bearer:$key, revision:6);
+$call(Operation::Publish, $five, bearer:$key, revision:6);
 $call(Operation::Publish, $five, bearer:$key, revision:6);
 $inbox = $call(Operation::Inbox,$peer)['items'];
 $f->check(count($inbox)===5 && !$push->tick($send), 'Five silent messages, no duplicates or alerts');
 foreach ($inbox as $item) {
     $call(Operation::Receive, ['delivery_id'=>$item['id']], revision:$item['revision']);
 }
+$f->check($summary($shared['contact_point_id'])['preview']['text']==='Recent 5','Older inserts preserve the preview');
+$firstPage = $call(Operation::History,['limit'=>2]+$peer);
+$nextPage = $call(Operation::History,['limit'=>2,'cursor'=>$firstPage['next_cursor']]+$peer);
+$f->check($nextPage['items'][0]['content']['text']==='Recent 3','Stable positions across pages');
 $texts = array_map(fn($item)=>$item['content']['text'], $call(Operation::History,$peer)['items']);
 $f->check(array_slice($texts,0,5)===['Recent 5','Recent 4','Recent 3','Recent 2','Recent 1'], 'Snapshot order');
 $call(Operation::Configure, ['catch_up'=>2] + $settings, revision:6);
@@ -92,6 +99,17 @@ $f->check(count($call(Operation::History,$peer)['items'])===7, 'Narrowing retain
 $call(Operation::End, $binding, bearer:$key);
 $call(Operation::Observe, $binding, 404, bearer:$key);
 
+if (in_array('--sharing',$argv,true)) {
+    $id = $f->id('sync.renewed');
+    $fresh = $call(Operation::Register, ['sharing'=>true,'thread_key'=>$threadHash,'instance'=>$id]+$registration,bearer:$key);
+    $renewed = ['contact_point_id'=>$fresh['contact_point_id']];
+    $call(Operation::Configure,$renewed + $window,revision:1);
+    $call(Operation::Publish,$renewed + ['instance'=>$id] + $five,bearer:$key,revision:2);
+    $f->check(!$call(Operation::Inbox,$renewed)['items'], 'No replay after renewal of same thread');
+    $journey=$call(Operation::History,$renewed + ['sessions'=>'continuous']);
+    $f->check(count($journey['items'])===7,'Previously received observations remain visible once');
+    $call(Operation::End,$renewed + ['instance'=>$id],bearer:$key);
+}
 $enabled = $call(Operation::Register, ['sharing'=>true, 'outbound'=>true,
     'instance'=>$f->id('outbound.run')] + $registration, bearer:$key);
 $f->check($enabled['recipient_id'] === $f->id('phone.point'), 'Only the approving device is returned');
@@ -107,3 +125,19 @@ $f->check($unopened['unread'] === 1 && $unopened['preview']['direction'] === 'in
     && !isset($unopened['preview']['text']), 'Badge is scoped to the phone without a premature disclosure');
 $in = $call(Operation::Inbox, ['contact_point_id'=>$enabled['contact_point_id']])['items'];
 $f->check(count($in) === 1 && $in[0]['text'] === 'Unsolicited', 'Exactly one message in browser inbox');
+
+if (in_array('--sharing', $argv, true)) {
+    // Reproduce the previous layout in this disposable schema with real policies in place.
+    $db->beginTransaction();
+    try {
+        $db->exec('ALTER TABLE session_sharing DROP COLUMN catch_up');
+        $db->exec('ALTER TABLE message DROP COLUMN history_at');
+        $f->sql("UPDATE session_sharing SET mode='demand' WHERE contact_id=?", [$peer['contact_point_id']]);
+        $db->exec(file_get_contents(__DIR__.'/../../database/032_recent_messages.sql'));
+        $depth = fn ($point) => $f->sql('SELECT catch_up FROM session_sharing WHERE contact_id=?',
+            [$point['contact_point_id']])->fetchColumn();
+        $f->check($depth($peer) === 1 && $depth($enabled) === 5, 'Upgrade preserves consent on enabled contacts');
+    } finally {
+        $db->rollBack();
+    }
+}

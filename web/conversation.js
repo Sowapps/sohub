@@ -106,14 +106,16 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
         try {
             let policy = confirmed ?? await read(chat);
             if (sequence !== epoch || active !== chat) return;
-            if (demand && policy.mode !== 'explicit' && policy.checked_at) {
+            const needsCheck = policy.mode === 'demand' || (policy.mode === 'continuous'
+                && (policy.incomplete || Date.now()-Date.parse(policy.checked_at) > 60000));
+            if (demand && needsCheck && policy.checked_at) {
                 policy = await configure(policy, policy.mode, policy.detail);
                 if (sequence !== epoch || active !== chat) return;
             }
             chat.policy = policy;
             if (!dialog.open) display(policy);
             if (!policy.checked_at && policy.mode !== 'explicit') {
-                for (const delay of [1800,2300,3000]) {
+                for (const delay of [1800,2300,3000,3500,4000]) {
                     await new Promise(resolve => setTimeout(resolve, delay));
                     if (sequence !== epoch || active !== chat || blocked || !navigator.onLine) return;
                     policy = await read(chat);

@@ -47,7 +47,7 @@ final readonly class SessionSharing
             $access->target($caller, $row['id']);
         }
         $policy = array_intersect_key($row, array_flip(['id', 'mode', 'detail', 'catch_up', 'revision', 'incomplete', 'checked_at']));
-        return [array_filter($policy, static fn ($value) => $value !== null), $sender, $owner->source];
+        return [array_filter($policy, static fn ($value) => $value !== null), $sender, $owner];
     }
 
     public function policy(Context $caller, stdClass $data): array
@@ -58,7 +58,7 @@ final readonly class SessionSharing
     public function update(Context $caller, stdClass $write): array
     {
         $data = $write->input;
-        [$policy, $sender, $recipient] = $this->binding($caller, $data, true);
+        [$policy, $sender, $owner] = $this->binding($caller, $data, true);
         if ($policy['revision'] !== $write->expected_revision) {
             throw new Fault('stale_revision', 409, 'Review the current sharing settings.');
         }
@@ -73,12 +73,26 @@ final readonly class SessionSharing
                 || ($policy['mode'] === 'demand' && (!$data->snapshot || isset($policy['checked_at'])))) {
                 throw Fault::denied();
             }
+            $recipient = $owner->source;
+            $past = $data->snapshot && $data->events ? $this->archived($owner, $policy['id'], $data->events) : [];
+            $ordered = [];
             foreach ($data->events as $event) {
                 if (($event->category === 'local' && $policy['detail'] === 'final')
                     || ($event->category === 'progress' && $policy['detail'] !== 'progress')) {
                     throw Fault::denied();
                 }
                 Contract::text($event->text);
+                if (isset($ordered[$event->id])) {
+                    throw Fault::invalid();
+                }
+                if (isset($past[$event->id])) {
+                    $prior = $past[$event->id];
+                    if ($prior['observed_as'] !== $event->category || $prior['body'] !== $event->text) {
+                        throw new Fault('request_conflict', 409, 'This event has already been recorded.');
+                    }
+                    $ordered[$event->id] = [$prior['id'], false];
+                    continue;
+                }
                 $message = (object) [
                     'request_id' => $event->id, 'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 86390),
                     'input' => (object) [
@@ -86,11 +100,47 @@ final readonly class SessionSharing
                         'content' => (object) ['type' => 'text', 'version' => 1, 'text' => $event->text],
                     ],
                 ];
-                $this->messages->record($sender, $message, $event->category, $data->snapshot || $event->category !== 'final');
+                $result = $this->messages->record($sender, $message, $event->category, $data->snapshot || $event->category !== 'final');
+                $ordered[$event->id] = [$result->result['id'], $result->created];
+            }
+            if ($data->snapshot && count($ordered)>1) {
+                $this->orderSnapshot(array_reverse($ordered));
             }
             $this->db->run('UPDATE session_sharing SET checked_at = clock_timestamp(), incomplete = ? WHERE contact_id = ?',
                 [$data->incomplete ? 'true' : 'false', $policy['id']]);
         }
         return $this->policy($caller, $data);
+    }
+
+    /** Reuse only received observations already visible in this exact continuous thread. */
+    private function archived(Context $owner, string $contact, array $events): array
+    {
+        $family = SessionWindow::continuous();
+        return $this->db->run(<<<SQL
+            WITH family AS ($family)
+            SELECT m.request_id, m.id, m.observed_as, m.content->>'text' AS body
+            FROM family f JOIN message m ON m.source_id=f.contact AND m.target_id=f.source_id
+                AND m.organization_id=f.organization_id
+            JOIN delivery d ON d.message_id=m.id AND d.state IN ('received','read')
+            WHERE f.head=:contact AND f.closed IS NOT NULL AND m.observed_as IS NOT NULL
+                AND m.request_id=ANY(CAST(:events AS uuid[]))
+            SQL, ['source'=>$owner->source,'context'=>$owner->id,'actor'=>$owner->actor,
+                'organization'=>$owner->organization,'contact'=>$contact,
+                'events'=>'{'.implode(',',array_column($events,'id')).'}'])->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
+    }
+
+    /** New older events precede their nearest known successor. Existing positions never change. */
+    private function orderSnapshot(array $newestFirst): void
+    {
+        $next = null;
+        foreach ($newestFirst as [$id, $new]) {
+            if ($new && $next !== null) {
+                $this->db->run(<<<'SQL'
+                    UPDATE message m SET history_at=coalesce(n.history_at,n.created_at)-interval '1 microsecond'
+                    FROM message n WHERE m.id=? AND n.id=? AND m.created_at>=coalesce(n.history_at,n.created_at)
+                    SQL, [$id,$next]);
+            }
+            $next = $id;
+        }
     }
 }

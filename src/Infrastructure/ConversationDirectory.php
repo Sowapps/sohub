@@ -42,14 +42,14 @@ final class ConversationDirectory
             FROM page p CROSS JOIN viewer v
             LEFT JOIN waiting w ON w.source_id=p.id
             LEFT JOIN LATERAL (
-                (SELECT m.id, m.created_at, m.source_id, m.content, m.observed_as FROM message m
+                (SELECT m.id, m.created_at, coalesce(m.history_at,m.created_at) AS position_at, m.source_id, m.content, m.observed_as FROM message m
                     WHERE m.organization_id=v.org AND m.source_id=v.id AND m.target_id $peer
-                    ORDER BY m.created_at DESC, m.id DESC LIMIT 1)
+                    ORDER BY coalesce(m.history_at,m.created_at) DESC, m.id DESC LIMIT 1)
                 UNION ALL
-                (SELECT m.id, m.created_at, m.source_id, m.content, m.observed_as FROM message m
+                (SELECT m.id, m.created_at, coalesce(m.history_at,m.created_at) AS position_at, m.source_id, m.content, m.observed_as FROM message m
                     WHERE m.organization_id=v.org AND m.source_id $peer AND m.target_id=v.id
-                    ORDER BY m.created_at DESC, m.id DESC LIMIT 1)
-                ORDER BY created_at DESC, id DESC LIMIT 1
+                    ORDER BY coalesce(m.history_at,m.created_at) DESC, m.id DESC LIMIT 1)
+                ORDER BY position_at DESC, id DESC LIMIT 1
             ) last ON true
             LEFT JOIN delivery d ON d.organization_id=v.org AND d.message_id=last.id
             ORDER BY p.id DESC

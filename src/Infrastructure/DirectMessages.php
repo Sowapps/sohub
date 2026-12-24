@@ -195,7 +195,7 @@ final readonly class DirectMessages implements Mailbox
             : 'NULL';
         $sql = <<<SQL
             WITH {$family}scope AS (SELECT CAST(:source AS uuid) AS source)
-            SELECT $stamp AS segments, m.id, m.revision, m.conversation_id, m.in_reply_to, m.created_at,
+            SELECT $stamp AS segments, m.id, m.revision, m.conversation_id, m.in_reply_to, coalesce(m.history_at,m.created_at) AS created_at,
                 to_char(m.created_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS accepted,
                 to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline,
                 d.id AS delivery_id, d.revision AS delivery_revision, d.state,
@@ -251,9 +251,9 @@ final readonly class DirectMessages implements Mailbox
         if ($last = $cursor->after()) {
             $params['time'] = $last['last_at'];
             $params['last'] = $last['last_id'];
-            $sql .= ' AND (m.created_at, m.id) < (:time, :last)';
+            $sql .= ' AND (coalesce(m.history_at,m.created_at), m.id) < (:time, :last)';
         }
-        $sql .= ' ORDER BY m.created_at DESC, m.id DESC LIMIT :size';
+        $sql .= ' ORDER BY coalesce(m.history_at,m.created_at) DESC, m.id DESC LIMIT :size';
         $rows = $this->db->run($sql, $params)->fetchAll(PDO::FETCH_ASSOC);
         $next = $cursor->finish($rows);
         if ($continuous && isset($rows[0]['segments'])) {
