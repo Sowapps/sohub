@@ -258,9 +258,15 @@ a.row:hover,.threadLink:hover,.side a:hover { background:#fff8f2; }
 			<p class="sub">Refused while the installation is locked for new devices.</p>
 		<a class="btn main wide" href="?p=18">Review the new device</a>
 </section>
-<section class="page" data-title="Administration" data-text="Members, locks and tokens">
-			<h1>Administration</h1>
-			<h2>Studio · members</h2>
+<section class="page" data-title="Settings" data-text="Personal settings and administration">
+ <h1>Settings</h1>
+ <a class="row" href="preferences.html"><div class="t"><b>Interrupt ongoing work</b><small>Account default · Off</small></div><span>›</span></a>
+ <h2>This device</h2><p>Installation and notifications</p>
+ <h2>Personal tokens</h2>
+            <a class="btn" href="?p=26">Create token</a>
+			<div class="row"><div class="t"><b>Backup script</b><small>Device listing · expires 2027-03-01 · used today</small></div><button class="btn">Remove</button></div>
+		<h1>Administration</h1>
+ <h2>Studio · members</h2>
             <a href="?p=25" class="row"><div class="t"><b>Maya</b><small>Member · active</small></div><span>Manage ›</span></a>
 			<div class="row"><div class="t"><b>Alex</b><small>Administrator</small></div></div>
 			<button class="btn">Manage accounts and invitations</button>
@@ -268,10 +274,7 @@ a.row:hover,.threadLink:hover,.side a:hover { background:#fff8f2; }
 			<h2>Installation locks</h2>
 			<div class="row"><div class="t"><b>New devices</b><small>Allowed</small></div><button class="btn">Lock</button></div>
 			<div class="row"><div class="t"><b>Registrations</b><small>By invitation only</small></div><button class="btn">Lock</button></div>
-			<h2>Personal tokens</h2>
-            <a class="btn" href="?p=26">Create token</a>
-			<div class="row"><div class="t"><b>Backup script</b><small>Device listing · expires 2027-03-01 · used today</small></div><button class="btn">Remove</button></div>
-		</section><!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+			</section><!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 <section class="page" data-title="Person" data-text="Shared conversation layout">
  <h1>Maya Chen</h1>
  <div class="stamp"><span class="dot ok"></span>Online · web</div>
@@ -479,7 +482,7 @@ What about the keyboard?</textarea><button type="button" class="btn main">Send</
 </section>
 <section class="page" data-title="Add this device" data-text="Existing account">
  <h1>Connect this device</h1>
- <div class="card"><p>On your registered device, open Administration and request a code. Approve this device there after submitting.</p>
+ <div class="card"><p>On your registered device, open Settings and request a code. Approve this device there after submitting.</p>
  <div class="fields"><label>Device name<input value="Windows PC"></label><label>One-time code<input placeholder="Code"></label></div>
  <button class="btn wide main">Request access</button></div>
 </section>
@@ -531,7 +534,7 @@ What about the keyboard?</textarea><button type="button" class="btn main">Send</
 <section class="page" data-title="Delivery timing" data-text="Compatible agent">
  <h1>Atlas · Working</h1>
  <div class="msg peer">Checking the first part of the plan.</div>
- <div class="card"><label>Delivery<select><option>When available</option><option>Guide current work</option></select></label>
+ <div class="card"><a href="preferences.html">Interrupt ongoing work · Use account default</a>
  <p class="note">If the current task changes, the message will wait.</p></div>
  <div class="compose"><input value="Include mobile screens"><button class="btn main">Send</button></div>
  <p class="note" role="status">Waiting for the editor to be available.</p>
@@ -566,7 +569,7 @@ document.title = 'SoHub · ' + page.dataset.title + ' · Preview';
 const scope = pilot ? 'First release' : foundation ? 'Foundation' : 'Design study';
 document.querySelector('#description').textContent = scope+' · '+page.dataset.text;
 const active = [31,35,36,37,38,39,40].includes(current) ? 23 : current>=24 ? 10 : pilot && !foundation ? 23 : [9,18].includes(current) ? 8 : chat ? 7 : current===3 ? 1 : [5,6].includes(current) ? 4 : current;
-const primary = pilot ? [[23,'✉','Messages'],[8,'▣','Devices'],[10,'⚙','Administration']] : foundation ? [[17,'⌂','Home'],[8,'▣','Devices'],[10,'⚙','Admin']] :
+const primary = pilot ? [[23,'✉','Messages'],[8,'▣','Devices'],[10,'⚙','Settings']] : foundation ? [[17,'⌂','Home'],[8,'▣','Devices'],[10,'⚙','Admin']] :
  [[0,'⌂','Home'],[1,'◎','Agents'],[4,'▤','Servers'],[7,'✉','Messages']];
 const tabs = document.querySelector('.tabs');
 const side = document.querySelector('.side');

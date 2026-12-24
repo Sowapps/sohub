@@ -1,0 +1,87 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoHub · Personal settings</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#1d1d1f;background:#f4f1ed;font:15px/1.45 system-ui,sans-serif;--accent:#c2410c;--line:#e6e2dd}
+main{width:min(100%,660px);background:white;min-height:100dvh;margin:auto;display:flex;flex-direction:column;border-top:4px solid var(--accent)}
+header,nav,.row,.tools{display:flex;align-items:center;gap:10px}header{padding:12px 18px;font-size:19px;border-bottom:1px solid var(--line)}header strong{color:var(--accent)}
+header small{margin-left:auto}nav{margin-top:auto;position:sticky;bottom:0;background:white;justify-content:space-around;border-top:1px solid var(--line)}
+nav button{font-size:13px}section{padding:0 18px 20px}h1{font-size:22px;margin:20px 0 12px}h2{font-size:16px;margin:0}
+small,p{display:block;color:#625f5e;font-size:14px;margin:3px 0}article{padding:15px;border:1px solid var(--line);border-radius:14px;margin:14px 0}
+button,select,input{font:inherit;color:inherit;background:white;cursor:pointer;border:none;min-height:44px;font-weight:600;border-radius:12px;padding:8px}
+button[aria-current],.accent{color:var(--accent)}button[role=switch]{background:none;margin-left:auto;display:flex;align-items:center;gap:4px;padding:0;min-width:44px}
+i{display:block;width:42px;background:#76736f;padding:3px;border-radius:22px}
+i:after{content:'';display:block;width:19px;height:19px;background:white;border-radius:50%}
+[aria-checked=true] i,.primary{background:var(--accent);color:white}[aria-checked=true] i:after{margin-left:auto}
+select,input{border:1px solid #827a73;width:100%;margin:6px 0;font-weight:400}.primary{width:100%;margin-top:7px}
+#chat{padding:0 9px 16px;flex:1;display:flex;flex-direction:column}#chat[hidden],[hidden]{display:none}
+#chat article{width:94%;background:#f1eeea;border:0;padding:10px 12px;margin:8px 0}#chat article.sent{margin-left:auto;background:#ffe3cc}
+#chat .tools{margin-top:auto;gap:6px}.tools button{background:#fff1e8;color:var(--accent);border-radius:24px;padding:6px 10px;font-size:14px}
+.tools #plus{font-size:22px;width:44px}.tools #local{margin:0;padding:0 2px}
+#chat .row{justify-content:space-between}#chat input{height:68px}dialog{border:none;border-radius:18px;padding:20px;width:min(100%,430px);max-width:100%;color:inherit}dialog::backdrop{background:#1d1d1f66}dialog button{width:100%}
+@media(max-width:600px){dialog{margin:auto 0 0;border-radius:20px 20px 0 0}}#origin{font-size:13px;color:#625f5e}
+</style>
+<main>
+<header><b><strong>So</strong>Hub</b><small>Interactive preview</small></header>
+<section id="settings">
+<h1>Settings</h1>
+<article><div class="row"><h2>Interrupt ongoing work</h2><button id="account" role="switch" aria-label="Interrupt ongoing work" aria-checked="false"><i></i></button></div>
+<p>By default, send guidance to compatible agents while they work. Otherwise messages join the queue.</p><small role="status" id="pending"></small></article>
+<article><h2>This device</h2><p>Studio phone</p><p>Notifications · Enabled</p></article>
+<button class="accent" id="open">See the conversation with Atlas →</button>
+<h1>Administration</h1>
+<article><h2>Studio</h2><p>Members and devices</p><p>Installation locks</p></article>
+</section>
+<section id="chat" hidden>
+<div class="row"><button id="details">Atlas ⌄</button><small>Working</small></div>
+<article>I'm checking how the chat looks on a small screen.<small>14:22</small></article>
+<article class="sent">Can you check the tablet too?<small>14:23 · Queued</small></article>
+<button id="reminder" class="accent" hidden></button>
+<div class="tools"><button id="plus" aria-label="More actions">+</button><button id="local" role="switch" aria-checked="false" aria-label="Interrupt in this conversation"><svg stroke="currentColor" fill="none" stroke-width="2" width="17" height="20" viewBox="0 0 20 24"><path d="M12 2 3 14h6l-1 8 9-12h-6Z"/></svg><i></i></button><span id="origin"></span></div>
+<input aria-label="Message" value="Check landscape mode too."><button class="primary" id="send">↑ Send</button>
+</section>
+<section id="devices" hidden><h1>Devices</h1><article>Studio phone</article></section>
+<nav><button data-view="chat">Messages</button><button data-view="devices">Devices</button><button data-view="settings" aria-current="page">Settings</button></nav>
+</main>
+<dialog id="sheet"><h2>Atlas</h2><label>Interrupt ongoing work<select id="rule"><option value="inherit">Use my account setting</option><option value="steer">On</option><option value="queue">Off</option></select></label>
+<label>Session sharing<select><option>On demand</option><option>Continuous</option><option>Explicit only</option></select></label>
+<button id="save" class="primary">Save sharing</button><button id="conflict" class="accent">Simulate concurrent edit</button>
+<div id="review" hidden><p>Sharing changed elsewhere. The server now uses explicit messages only.</p><button class="primary" id="keep">Use my change</button><button id="discard">Keep server settings</button></div>
+<button onclick="this.closest('dialog').close()">Close</button></dialog>
+<dialog id="actions"><h2>Next message only</h2><button id="next"></button><button onclick="this.closest('dialog').close()">Close</button></dialog>
+<script>
+const $=q=>document.querySelector(q),rule=$('#rule');
+let account=false,once=null;
+const effective=()=>rule.value==='inherit'?account:rule.value==='steer';
+function view(id){
+ document.querySelectorAll('section').forEach(n=>n.hidden=n.id!==id);
+ document.querySelectorAll('nav button').forEach(n=>n.dataset.view===id?n.setAttribute('aria-current','page'):n.removeAttribute('aria-current'));
+}
+function update(){
+ $('#account').setAttribute('aria-checked',account);
+ $('#local').setAttribute('aria-checked',effective());
+ $('#origin').textContent=rule.value==='inherit'?'Account default':'This conversation';
+ $('#reminder').hidden=once===null;
+ $('#reminder').textContent=(once?'Guide current work':'Queue next message')+' ×';
+ $('#next').textContent=effective()?'Queue without interrupting':'Guide current work';
+}
+document.querySelectorAll('nav button').forEach(n=>n.onclick=()=>view(n.dataset.view));
+$('#account').onclick=()=>{account=!account;update();$('#pending').textContent='Syncing…';setTimeout(()=>$('#pending').textContent='Saved',800)};
+$('#open').onclick=()=>view('chat');
+$('#local').onclick=()=>{rule.value=effective()?'queue':'steer';once=null;update()};
+$('#details').onclick=()=>$('#sheet').showModal();
+rule.onchange=()=>{once=null;update()};
+$('#conflict').onclick=()=>$('#review').hidden=false;
+for(const n of ['#keep','#discard','#save'])$(n).onclick=()=>{$('#review').hidden=true;$('#sheet').close()};
+$('#plus').onclick=()=>$('#actions').showModal();
+$('#next').onclick=()=>{once=!effective();$('#actions').close();update()};
+$('#reminder').onclick=()=>{once=null;update()};
+$('#send').onclick=()=>{
+ const field=$('#chat input');if(!field.value.trim())return;
+ const bubble=document.createElement('article'),label=document.createElement('small');
+ bubble.className='sent';bubble.textContent=field.value;label.textContent=(once??effective())?'Guidance requested':'Queued';bubble.append(label);
+ $('#reminder').before(bubble);field.value='';once=null;update();
+};
+update();
+</script></html>
