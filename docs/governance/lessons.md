@@ -123,3 +123,7 @@ A five-pixel outline and offset filled a five-pixel gap even though the element 
 ## A correction request during review · 24 December 2026
 
 A layout report led to an unplanned deployment that interrupted a live connector. Technical access and an earlier approval were mistaken for authority to start a new plan. Require the current plan check before editing and an accepted revision before deployment. Test the connector across service replacement, including an active turn.
+
+## Repeated commands · 24 December 2026
+
+Repeated inline setup and manual log inspection obscured which checks completed. Use the [check runner](../../scripts/dev/README.md#repeatable-checks). Keep the final status writer in the exercise process group. A launcher termination alone provides no result. Check the revision and the final record before rerunning a job.

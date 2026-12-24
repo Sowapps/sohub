@@ -41,6 +41,16 @@ case "$action" in
 esac
 [[ $# == 1 ]] || exit 2
 python3 -IB scripts/dev/authority.py --hook verify
+# Keep cleanup and the completion record with the exercise, independently
+# of the terminal process group used by the interactive launcher.
+if [[ ${SOHUB_CHECK_CHILD:-} != 1 ]]; then
+    exec python3 -IB - "$action" <<'PYTHON'
+import os,subprocess,sys
+run = subprocess.run(['bash','scripts/dev/checks.sh',sys.argv[1]],start_new_session=True,
+                     stdin=subprocess.DEVNULL,env=dict(os.environ,SOHUB_CHECK_CHILD='1'))
+sys.exit(run.returncode)
+PYTHON
+fi
 mkdir -p "$results"
 record=$(mktemp --suffix=.log "$results/$short-$action-XXXXXXXX")
 echo "Run $(basename "$record" .log)"
