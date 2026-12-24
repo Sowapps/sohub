@@ -214,7 +214,7 @@ function controls() {
     $('#draft').readOnly = restoring || !!chat.locked;
     $('.primary').disabled = (recovery.eligible() && !chat.initialized) || !!chat.selecting || !navigator.onLine || (!chat.text.trim() && !attached);
     $('#notice').textContent = chat.locked ? t.anotherTab : chat.recoveryFailed ? t.recoveryFailed
-        : chat.notice || (chat.draftFailed ? t.draftFailed : chat.memoryOnly ? t.memoryOnly : '');
+        : chat.draftUnavailable ? t.draftUnavailable : chat.notice || (chat.draftFailed ? t.draftFailed : chat.memoryOnly ? t.memoryOnly : '');
 }
 
 async function revealMessage(chat, id) {

@@ -117,7 +117,7 @@ The extra android, relay and provider labels require separate evidence on the ac
 | outbox.order | Delay an image upload and continue typing | The next draft remains editable and later messages do not bypass the upload | access/outbox.cjs | archive |
 | outbox.lookup | Drop the HTTP reply after acceptance | The original request is checked and an absent receipt requires an explicit retry | access/recovery.cjs | archive |
 | image.reduce | Prepare a large compressible JPEG and a poor candidate | Dimensions are preserved and a replacement needs at least 20 percent savings | access/outbox.cjs | archive |
-| delivery.order | Defer a claimed message while another waits on the same instance | The later delivery cannot overtake the unresolved head | link.php | archive |
+| delivery.order | Defer a claimed message while another waits on the same instance | The later delivery cannot overtake the unresolved head | access/quote.php | archive |
 | codex.follow | Submit ordinary follow-ups to a busy verified Codex pane | Queued turns stay distinct from guidance applied to the active turn | terminal.py | terminal |
 | codex.images | Queue three images behind a private local prompt | Image bytes and answers match the intended messages and no private answer escapes | terminal.py | terminal |
 | pin.children | Open a verified direct child transcript beside the parent | The intended root stays pinned while unrelated children are refused | forge.py | archive |
@@ -145,7 +145,7 @@ The extra android, relay and provider labels require separate evidence on the ac
 | draft.slow | Return to a saved draft and try typing before history finishes | Neither the previous draft nor a later authorized edit is silently overwritten | access/acceptance.cjs | archive |
 | draft.media | Reload a draft with a quotation and four images on the same login | Text, reference and four previews are restored for the intended contact without submitting anything | access/acceptance.cjs | archive |
 | directory.focus | Keep keyboard focus on one row while a second receives a message | The second row updates its count and the first retains focus | access/acceptance.cjs | archive |
-| delivery.mixed | Add a local instruction during a mobile turn | The phone can identify a withheld answer without receiving the mixed response or private instructions | turn.php | archive |
+| delivery.mixed | Add a local instruction during a Codex mobile turn and report the completed turn | The phone can identify a withheld answer without receiving the mixed response or private instructions | turn.php feed.php access/activity.php access/acceptance.cjs | archive |
 | history.depth | Connect to a session with more than five visible messages then reduce the window | The newest five eligible messages appear in order by default and the narrower setting is respected | bridge.cjs | codex claude |
 | navigation.back | Return from a chat on mobile and retry an interrupted notification destination | Back restores the directory and retry never substitutes a similarly named contact | access/remote.cjs | endurance android |
 | navigation.tabs | Visit messages, devices and administration on the same mobile login | All authorized tabs keep their names and sequence across the three views | bridge.cjs | codex |

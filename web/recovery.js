@@ -138,6 +138,7 @@ const recovery = (() => {
                     ? store.put({body,parts},name) : store.delete(name));
                 try { localStorage.removeItem(name); } catch { /* No legacy storage. */ }
                 if (revision !== chat.draftRevision) return;
+                chat.draftUnavailable = false;
                 chat.savedDraft = text;
                 chat.draftFailed = false;
             } catch {
@@ -168,7 +169,7 @@ const recovery = (() => {
             for (const [index,{id,type}] of contents.files.entries()) {
                 const part = saved.parts[index];
                 const file = new Blob([await openPart(name,part,id)],{type});
-                const image = {id,file,ready:attachments.prepare(file)};
+                const image = {id,file,ready:attachments.schedule(file)};
                 sealedFiles.set(image,Promise.resolve(part));
                 files.push(image);
             }
@@ -292,7 +293,14 @@ const recovery = (() => {
                 chat.recoveryFailed = !chat.syncing;
                 return;
             }
-            await readDraft(chat);
+            // An unreadable, unsent draft must never block the ordered send queue.
+            // Preserve it until the writer edits or withdraws this conversation.
+            try {
+                await readDraft(chat);
+                chat.draftUnavailable = false;
+            } catch {
+                chat.draftUnavailable = true;
+            }
             chat.recoveryFailed = false;
             const restored = [];
             for (const [record,slot] of jobs) {

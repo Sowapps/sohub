@@ -72,9 +72,11 @@ module.exports = async function settings(context,base) {
         await page.locator('#timing').tap();
         await page.getByText('Mettre en file sans interrompre',{exact:true}).tap();
         assert(await choice.isVisible());
-        await page.evaluate(()=>{active.point.activity.state='permission';showActivity()});
-        assert(await choice.isHidden());
-        assert.match(await page.locator('#localAttention').innerText(),/ordinateur/);
+        for (const state of ['permission','paused','error']) {
+            await page.evaluate(state=>{active.point.activity.state=state;showActivity()},state);
+            assert(await choice.isHidden());
+            assert.match(await page.locator('#localAttention').innerText(),/ordinateur/);
+        }
         await page.evaluate(()=>{active.point.activity.observed_at=new Date(0).toISOString();showActivity()});
         assert(await page.locator('#localAttention').isHidden());
         await page.locator('.bubbleOptions').tap();

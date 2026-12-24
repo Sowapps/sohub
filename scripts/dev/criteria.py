@@ -40,13 +40,16 @@ def index(root):
         key, scenario, expected, test, evidence = parts
         if key in result or key not in ids or scenario == expected or min(len(scenario), len(expected)) < 12:
             raise ValueError('Invalid or repeated case ' + key)
-        path = root / ('' if test.startswith('scripts/') else 'tests') / test
-        if not path.is_file() or not path.resolve().is_relative_to((root / ('scripts' if test.startswith('scripts/') else 'tests')).resolve()):
-            raise ValueError('Missing test for ' + key)
+        paths = []
+        for name in test.split():
+            path = root / ('' if name.startswith('scripts/') else 'tests') / name
+            if not path.is_file() or not path.resolve().is_relative_to((root / ('scripts' if name.startswith('scripts/') else 'tests')).resolve()):
+                raise ValueError('Missing test for ' + key)
+            paths.append(str(path.relative_to(root)))
         labels = set(evidence.split())
         if not labels & SUITES or labels - SUITES - FIELD:
             raise ValueError('Invalid evidence for ' + key)
-        result[key] = dict(group=ids[key], test=str(path.relative_to(root)), required=sorted(labels))
+        result[key] = dict(group=ids[key], tests=paths, scenario=scenario, criterion=expected, required=sorted(labels))
     if ids.keys() != result.keys():
         raise ValueError('Missing cases ' + ', '.join(sorted(ids.keys() - result.keys())))
     return result

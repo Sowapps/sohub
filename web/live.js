@@ -58,13 +58,14 @@ function showActivity() {
     const link = state === 'offline' ? t.linkClosed : state === 'unknown' ? t.linkMissing : t.linkSeen;
     const guiding = ['working','thinking'].includes(state) && active.point.capabilities.includes('turn.steer.v1');
     if (queue) queue.hidden = !guiding || active.guide || !canWrite(active.point);
-    const action = {permission:t.localPermission,draft:t.localDraft,question:t.localQuestion}[state] || '';
+    const action = {permission:t.localPermission,draft:t.localDraft,question:t.localQuestion,
+        paused:t.localPaused,error:t.localError}[state] || '';
     attention.hidden = !action;
     if (attention.textContent !== action) attention.textContent = action;
     const readiness = state === 'idle' ? t.inputRecheck : guiding ? t.inputGuide
         : ['unknown','offline'].includes(state) ? t.inputUnknown : t.inputWait;
     for (const receipt of document.querySelectorAll('#history [data-queued]')) {
-        const label = ['draft','permission','paused','question'].includes(state)
+        const label = ['draft','permission','paused','question','error'].includes(state)
             ? t.queueReason+' · '+heading.textContent : t.recorded;
         if (receipt.textContent !== label) receipt.textContent = label;
     }

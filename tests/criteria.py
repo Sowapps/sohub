@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory() as work:
     assert len(evaluate(valid, {'archive': [(10, 0), (None, None)]})) == 3
     assert len(evaluate(valid, {'archive': [(10, 1)]})) == 3
     for invalid in [baseline+line.format('vone'), baseline.replace('The correct history appears',''),
-                    baseline.replace('test.py','absent.py'), baseline.split('\n',1)[1]]:
+                    baseline.replace('test.py','test.py absent.py'), baseline.split('\n',1)[1]]:
         cases.write_text(invalid)
         try:
             index(place)

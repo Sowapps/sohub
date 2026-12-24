@@ -12,6 +12,8 @@ module.exports = async function acceptance(context,base) {
         capabilities:['text.receive.v1','image.receive.v1','turn.steer.v1']}));
     const ref = {id:crypto.randomUUID(),contact_point_id:peers[0].id,direction:'incoming',
         created_at:new Date().toISOString(),content:{text:'Answer this with a photo'},deliveries:[{state:'received'}]};
+    const held={...ref,id:crypto.randomUUID(),direction:'outgoing',deliveries:[{state:'transmitted'}],
+        content:{text:'Mobile request'},withheld_at:ref.created_at,started_at:ref.created_at};
     let unread = 0, gate;
     await page.route(base+'/app/v1/**',async route=>{
         const req=route.request(), url=new URL(req.url()), op=url.pathname.split('/').pop();
@@ -20,7 +22,7 @@ module.exports = async function acceptance(context,base) {
         if(op==='contacts.list.v1') result.items=[peers[0],{...peers[1],unread}];
         if(op==='messages.list.v1' && url.searchParams.get('contact_point_id')===peers[0].id) {
             if (gate) await gate;
-            result.items=[ref];
+            result.items=[held,ref];
         }
         if(op==='messages.inbox.v1') result.unopened=unread>0;
         return route.fulfill({json:{result}});
@@ -38,6 +40,8 @@ module.exports = async function acceptance(context,base) {
         }
         await rows.first().tap();
         await draft.fill('Original draft');
+        assert.equal(await page.locator('#history article.outgoing small').innerText(),
+            'Intervention locale · Réponse conservée sur l’ordinateur');
         const saved=()=>page.waitForFunction(()=>active.initialized && !active.draftSaving && !active.draftFailed && active.savedDraft===active.text);
         await saved();
         await page.goBack();
@@ -50,6 +54,11 @@ module.exports = async function acceptance(context,base) {
         await page.keyboard.type('early edit');
         release();
         await page.waitForFunction(()=>document.querySelector('#draft').value==='Original draft');
+        await draft.fill('Edit after recovery');
+        await saved();
+        await page.reload();
+        await page.waitForFunction(()=>active?.initialized);
+        assert.equal(await draft.inputValue(),'Edit after recovery');
         await page.locator('article.incoming .bubbleOptions').tap();
         await page.getByText('Répondre',{exact:true}).tap();
         await page.locator('#quoteDraft').waitFor();
@@ -86,12 +95,47 @@ module.exports = async function acceptance(context,base) {
         assert.equal(await draft.inputValue(),text);
         assert.equal(await page.locator('#imageRail img').count(),4,'Mixed draft lost its images');
         assert.equal(await page.evaluate(()=>active.reply),ref.id);
+        assert(await page.evaluate(async()=>{
+            const expected=new Uint8Array(await (await fetch('/app/icon-192.png')).arrayBuffer());
+            for (const {file} of active.files) {
+                const bytes=new Uint8Array(await file.arrayBuffer());
+                if (file.type!=='image/png'||bytes.length!==expected.length||bytes.some((v,i)=>v!==expected[i])) return false;
+            }
+            return true;
+        }));
+        await page.setViewportSize({width:393,height:810});
+        await page.locator('#imageRail div button:last-child').first().tap();
+        await saved();
+        await page.reload();
+        await page.waitForFunction(()=>active?.initialized);
+        assert.equal(await page.locator('#imageRail img').count(),3);
         await page.goBack();
         await rows.nth(1).tap();
         await page.waitForFunction(()=>active?.initialized);
         assert.equal(await draft.inputValue(),'');
         assert.equal(await page.locator('#imageRail img').count(),0);
         assert(await page.locator('#quoteDraft').isHidden());
+        // A damaged record must neither send nor freeze the editor or another contact.
+        await page.evaluate(async()=>new Promise((resolve,reject)=>{
+            const req=indexedDB.open('sohub-drafts');
+            req.onsuccess=()=>{
+                const tx=req.result.transaction('drafts','readwrite');
+                tx.objectStore('drafts').put({parts:[]},'sohub.draft.v1/'+document.body.dataset.scope+'/'+active.point.id);
+                tx.oncomplete=()=>{req.result.close(); resolve()};
+                tx.onabort=()=>reject(tx.error);
+            };
+        }));
+        for (let i=0;i<2;i++) {
+            await page.reload();
+            await page.waitForFunction(()=>active?.initialized);
+            assert.match(await page.locator('#notice').innerText(),/illisible/);
+            assert(await draft.isEditable());
+        }
+        await draft.fill('New after warning');
+        await saved();
+        await page.reload();
+        await page.waitForFunction(()=>active?.initialized);
+        assert.equal(await draft.inputValue(),'New after warning');
         assert.deepEqual(writes,[]);
         assert.deepEqual(errors,[]);
         console.log('Focused directory, delayed read, mixed draft, full width and reduced viewport passed.');

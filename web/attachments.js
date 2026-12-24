@@ -65,6 +65,11 @@ const attachments = (() => {
 
     // Bound the number of decoded photos alive during camera bursts.
     let preparation = Promise.resolve();
+    function schedule(file) {
+        const ready = preparation.then(()=>prepare(file));
+        preparation = ready.then(()=>{});
+        return ready;
+    }
     // A selected file still being decoded belongs to this draft. Keep typing
     // enabled, but never let a quick send transfer it to the next draft.
     async function selecting(chat, read) {
@@ -102,9 +107,7 @@ const attachments = (() => {
             const item = {id:crypto.randomUUID(), file, url};
             chat.files.push(item);
             recovery.draft(chat);
-            const ready = preparation.then(()=>prepare(file));
-            preparation = ready.then(()=>{});
-            item.ready = ready;
+            item.ready = schedule(file);
             notice(chat,'');
             $('#imageRail').lastChild?.scrollIntoView({block:'nearest',inline:'end'});
         }
@@ -315,5 +318,5 @@ const attachments = (() => {
         cache.clear();
         dialog?.close();
     }
-    return {controls:sync, upload, sent, show, queued, clear, prepare};
+    return {controls:sync, upload, sent, show, queued, clear, schedule};
 })();
