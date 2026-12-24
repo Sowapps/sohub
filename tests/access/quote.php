@@ -34,3 +34,21 @@ $f->check(AgentClient::Codex->literal($submit($dispatch)) === null, 'Reply canno
 $history = $call(Operation::History, $filter)['items'];
 $f->check($history[0]['in_reply_to'] === $answer['id'] && $history[0]['content']['text'] === 'More details',
     'Reopening resolves the link and preserves unquoted content');
+
+// A later message, even in a different thread, cannot overtake the claimed head.
+$later = $call(Operation::Send, ['target'=>['kind'=>'contact_point','id'=>$active['contact_point_id']],
+    'content'=>$text('Second message')], 202);
+$next = ['delivery_id'=>$later['deliveries'][0]['id'],'instance'=>$f->id('live.run')];
+$f->check(!$call(Operation::Poll, [], bearer:$key)['items'], 'No overtaking a claimed message');
+$effect(Operation::Dispatch, $next, 1, $key, 409);
+$effect(Operation::Acknowledge, ['delivery_id'=>$delivery['id'],'attempt_id'=>$dispatch['attempt_id'],
+    'evidence'=>'deferred'], 2, $key);
+$f->check(array_column($call(Operation::Poll, [], bearer:$key)['items'],'id') === [$delivery['id']],
+    'Only deferred head is discoverable');
+$effect(Operation::Dispatch, $next, 1, $key, 409);
+$again = $effect(Operation::Dispatch, ['delivery_id'=>$delivery['id'],'instance'=>$next['instance']], 3, $key);
+$effect(Operation::Acknowledge,['delivery_id'=>$delivery['id'],'attempt_id'=>$again['attempt_id'],
+    'evidence'=>'transmitted'], 4, $key);
+$f->check(array_column($call(Operation::Poll, [], bearer:$key)['items'],'id') === [$next['delivery_id']],
+    'Following message is ready before first reply');
+$effect(Operation::Dispatch, $next, 1, $key);

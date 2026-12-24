@@ -104,7 +104,7 @@ try {
     $f->check($f->api('phone', $get, 200)['result']['deliveries'][0]['state'] === 'transmitted',
         'No implicit read or receipt');
     foreach ([Operation::Dispatch, Operation::Acknowledge, null] as $i => $drop) {
-        $f->api('phone', 'messages.send.v1', 202, $f->write('disruption-'.$i));
+        $case = $f->api('phone', 'messages.send.v1', 202, $f->write('disruption-'.$i))['result'];
         $transport->drop = $drop;
         $transport->mismatch = $drop === null;
         $before = count($prompt->writes);
@@ -120,6 +120,10 @@ try {
         $f->check($transport->calls === [Operation::Poll]
             && count($prompt->writes) === $before + (int) ($drop === Operation::Acknowledge),
             'Neither a lost response nor unrelated content permits another submission');
+        // Expire the isolated case before exercising the next loss on the same pair.
+        $f->sql("UPDATE delivery_attempt SET submit_before = now()-interval '1 second' WHERE delivery_id=?",
+            [$case['deliveries'][0]['id']]);
+        $f->sql("UPDATE message SET expires_at = now()-interval '1 second' WHERE id=?", [$case['id']]);
     }
 } finally {
     foreach (glob($dir.'/*') as $path) {

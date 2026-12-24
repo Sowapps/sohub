@@ -108,7 +108,7 @@ try {
             }
         }
         $publisher?->tick();
-        $cursor = $link->poll($cursor, $retry);
+        $cursor = $link->poll($cursor, $retry, $advanced);
         for ($try = 1; ; ++$try) {
             try {
                 if ($prompt->relay($reply)) {
@@ -133,7 +133,8 @@ try {
                 $unavailable = true;
             }
         }
-        usleep(1000000);
+        // Drain a burst promptly. A deferral or an empty poll restores the normal cadence.
+        usleep($advanced ? 50000 : 1000000);
     }
 } catch (Throwable) {
     fwrite(STDERR, "Link stopped. Check local binding, access and uncertain deliveries before restarting.\n");

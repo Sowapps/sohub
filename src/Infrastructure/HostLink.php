@@ -29,6 +29,19 @@ final readonly class HostLink implements Link
             AND NOT EXISTS (SELECT 1 FROM device WHERE id = p.device_id AND revoked_at IS NOT NULL)
         SQL;
 
+    // Each new top-level message can have a different conversation_id. Order the
+    // originating device's stream to this exact instance, even across replies.
+    // Include heads that have been claimed or deferred and have no work row.
+    private const string FIRST = <<<'SQL'
+        NOT EXISTS (
+            SELECT 1 FROM message earlier JOIN delivery prior ON prior.message_id = earlier.id
+            WHERE earlier.organization_id = m.organization_id AND earlier.source_id = m.source_id
+                AND earlier.target_id = m.target_id AND earlier.target_instance_id = m.target_instance_id
+                AND (earlier.created_at, earlier.id) < (m.created_at, m.id)
+                AND prior.state IN ('recorded','unknown') AND earlier.expires_at > statement_timestamp()
+        )
+        SQL;
+
     public function __construct(private Database $db, private Access $access, private MessageBusInterface $bus) {}
 
     public static function authorizeImage(Database $db, Context $host, string $attempt, string $message): void
@@ -87,6 +100,7 @@ final readonly class HostLink implements Link
                     AND sp.ended_at IS NULL AND sd.revoked_at IS NULL
             )
             SQL;
+        $sql .= ' AND '.self::FIRST;
         if ($last = $cursor->after()) {
             $params['last'] = $last['last_id'];
             $sql .= ' AND d.id > :last';
@@ -113,7 +127,7 @@ final readonly class HostLink implements Link
         if ($prior) {
             return $this->status($row, $prior, $write);
         }
-        if ($row['state'] !== 'recorded' || $row['revision'] !== $write->expected_revision
+        if (!$row['first_in_stream'] || $row['state'] !== 'recorded' || $row['revision'] !== $write->expected_revision
             || $this->db->run("SELECT 1 FROM delivery_attempt WHERE delivery_id = ? AND outcome IS DISTINCT FROM 'deferred'",
                 [$row['id']])->fetchColumn()) {
             throw self::stale();
@@ -235,7 +249,7 @@ final readonly class HostLink implements Link
                 m.content, m.in_reply_to, m.conversation_id, m.actor_id, m.client_id, m.represented_id, audit.session_id, audit.delegation_id,
                 h.instance_id, audit.context_id, to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline
             SQL;
-        $row = $this->db->run($select.' '.self::ASSIGNMENT.' AND d.id = :id FOR UPDATE OF d FOR SHARE OF h, p, member',
+        $row = $this->db->run($select.', '.self::FIRST.' AS first_in_stream '.self::ASSIGNMENT.' AND d.id = :id FOR UPDATE OF d FOR SHARE OF h, p, member',
             ['org' => $host->organization, 'context' => $host->id, 'id' => $write->input->delivery_id])->fetch(PDO::FETCH_ASSOC);
         if (!$row) {
             throw Fault::hidden();

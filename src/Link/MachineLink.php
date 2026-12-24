@@ -17,8 +17,9 @@ final readonly class MachineLink
     public function __construct(private DeliveryTransport $transport, private array $bindings) {}
 
     /** One bounded page. The caller schedules further polls and owns the cursor. */
-    public function poll(?string $cursor = null, ?callable $retryRead = null): ?string
+    public function poll(?string $cursor = null, ?callable $retryRead = null, ?bool &$advanced = null): ?string
     {
+        $advanced = false;
         $parameters = $cursor === null ? [] : ['cursor' => $cursor];
         // Recover a short outage during discovery only. Never repeat dispatch or
         // terminal input when evidence is missing.
@@ -69,6 +70,7 @@ final readonly class MachineLink
                 || $evidence['revision'] <= $submission->revision) {
                 throw new UnexpectedValueException('Unexpected delivery evidence response.');
             }
+            if ($outcome === Submission::Transmitted) $advanced = true;
         }
         return $page['next_cursor'] ?? null;
     }

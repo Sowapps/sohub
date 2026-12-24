@@ -36,6 +36,15 @@ A new instance, including one with the same name, has its own point and empty dr
 
 Host enrollment can include `resume_contact` with `device_id`. It must name a closed session with that device, the same authorized source, actor, organization and host name. The ordinary enrollment, operation and deadline checks still apply. The offer pins the prior instance locally. Only an authorized browser on the same device can confirm the pending proposal. Discovery returns a name, proposal identifier, deadline and renewal flag. It never returns a host credential.
 
+## Conversation directory
+
+With `sessions=retained`, the browser may get a `preview` and an `unread` count with each contact. The default catalogue, including assistant and personal-token results, contains neither. The server checks history rights and scopes both fields to the original source point and the exact peer in the current organization. Contact search still matches names and activity labels only.
+
+- `preview` identifies the newest envelope by `id`, `created_at` (UTC acceptance time) and `direction`. Omit it for an empty exchange. The optional `text` contains up to 120 Unicode characters of plain source. Incoming text stays hidden until handoff, exactly as in history. A delivered observation of a local prompt appears on the outgoing side.
+- `unread` counts outstanding ordinary inbox messages for the device. Silent snapshots, progress, observed local prompts and archived sessions have no badge. A late session reply can count after its alert expires. Recheck authorization when retrieving it. The browser acknowledges decoded messages while that conversation is open and visible. Directory refresh never claims work, marks a message as read or discloses an unopened body.
+
+The pair index in migration 030 supports the newest entry in each direction. The partial delivery index restricts badge calculation to outstanding records and potential late recoveries. Exercise the [retained view](../../tests/access/window.php), [late receipt](../../tests/access/late.php) and [sharing](../../tests/access/sharing.php) cases on a disposable database.
+
 ## Short-lived host observations
 
 On a newly enrolled host, enable SOHUB_SESSION_ACTIVITY=1 to publish a sample on change and every five seconds. SOHUB_SESSION_SERVER and SOHUB_SESSION_PROJECT are optional display labels. They never select a terminal or authorize access. No inference from local directory names is required. The host-only sessions.activity.v1 operation checks the active instance, contact, sample time and short deadline. One row per contact accepts identical repeats and rejects conflicting or older samples. The original owner can read activity in retained contacts and scoped history. Never use a displayed status as input authorization.
@@ -43,3 +52,9 @@ On a newly enrolled host, enable SOHUB_SESSION_ACTIVITY=1 to publish a sample on
 Use a 15-second validity window, unknown after a missed heartbeat and offline on ordinary closure. Readiness is an estimate based on a verified foreground process, transcript and empty editor. Terminal reading mode pauses input. Claude activity requires a recognizable prompt or live indicator. Codex requires a matching root turn. A native thinking indicator is optional. Local permissions are detected only for recognizable modal layouts. No prompt text, tool arguments, reasoning, credentials, drafts or paths belong in the observation. Activity updates never acknowledge messages.
 
 For client upgrades run the terminal suite for both clients, then repeat with SOHUB_TEST_DIALOG=1. The latter uses a loopback model to present a genuine command question on Codex and a file creation prompt on Claude in temporary directories. It never approves them. Check the separate settings menu, typed draft and active work cases as counterexamples.
+
+## Ordered mobile sends
+
+A tap snapshots a new request ID, expiry, contact or reply, attachments and optional guidance in the authenticated page. The next editor is independent. The page prepares large JPEGs during composition and serializes submission per contact. A transfer failure leaves the file and request on that page for explicit retry. A missing send response triggers a read by original request ID, never a speculative second write. Both the receipt and the history supply server creation time. Outgoing web history can additionally carry the sending device's original web request ID to reconcile an interrupted response. Clear pending data on loss of access. No background replay on a different document or identity.
+
+At the host boundary, discovery and the dispatch transaction both check earlier unresolved deliveries from the same source to the same contact instance. This includes deferred entries, quoted replies and in-flight attempts. A confirmed transmission releases the next item without waiting for a model answer. Expiry ends that item's submission window. The ordering domain is one originating input stream. Independent device clocks do not establish global order.
