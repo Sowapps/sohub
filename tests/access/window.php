@@ -10,17 +10,34 @@ $contact = $active['contact_point_id'];
 $read = fn () => $call(Operation::History, $filter+$keep);
 $list = fn () => array_column($call(Operation::Contacts, $keep)['items'], null, 'id');
 $before = $list()[$contact];
+$f->check($before['preview'] === [
+    'id' => $answer['id'], 'created_at' => $read()['items'][0]['created_at'],
+    'direction' => 'incoming', 'text' => 'Synthetic reply',
+] && $before['unread'] === 0, 'Open phone history supplies the latest delivered preview');
+$plain = array_column($call(Operation::Contacts, [])['items'], null, 'id')[$contact];
+$f->check(!array_key_exists('preview', $plain) && !array_key_exists('unread', $plain), 'No preview in the default catalogue');
+$f->sql("DELETE FROM allowed_operation WHERE context_id = ? AND operation = 'messages.list'", [$ctx]);
+$call(Operation::Contacts, $keep, 403);
+$grant('phone', Operation::History);
 $renew = ['resume_contact'=>$contact,'name'=>$registration['name']]+$enroll;
 $call(Operation::Enroll, $renew, 404);
 $f->check($before['session_until'] === $until && !isset($before['archived_at']), 'Original expiry');
 $call(Operation::History, $keep, 400);
 $call(Operation::Contacts, $keep, 403, 'other');
+// Even a second authenticated browser with a grant to the very same peer has an independent history.
+$f->sql("UPDATE access_context SET channel='web' WHERE id=?", [$f->id('other')]);
+$f->sql('INSERT INTO allowed_contact VALUES (?, ?, ?)', [$f->id('home'), $f->id('other'), $contact]);
+$separate = array_column($call(Operation::Contacts, $keep, actor:'other')['items'], null, 'id')[$contact];
+$f->check(!isset($separate['preview']) && $separate['unread'] === 0, 'Directory summaries are device scoped');
+$f->sql('DELETE FROM allowed_contact WHERE context_id=? AND contact_id=?', [$f->id('other'), $contact]);
+$f->sql("UPDATE access_context SET channel='mcp' WHERE id=?", [$f->id('other')]);
 $page = $call(Operation::Contacts, ['limit'=>1]+$keep);
 $call(Operation::Contacts, ['cursor'=>$page['next_cursor']], 400);
 $call(Operation::Contacts, ['cursor'=>$page['next_cursor']]+$keep);
 $f->sql("UPDATE access_context SET expires_at=now()-interval '1 minute' WHERE id=?", [$active['id']]);
 $f->check(!in_array($contact,$contacts()) && !$call(Operation::History, $filter)['items'], 'Live views remain closed');
 $closed = $list()[$contact];
+$f->check($closed['preview'] === $before['preview'] && $closed['unread'] === 0, 'Retained history on the original device');
 $f->check(isset($closed['archived_at']) && !$closed['capabilities'] && $closed['availability']==='offline', 'Read-only');
 $f->check($read()['items'][0]['content']['text'] === 'Synthetic reply', 'Owner history after expiry');
 $call(Operation::Send, ['in_reply_to'=>$answer['id'],'content'=>$text('No transfer')],404);
@@ -30,6 +47,14 @@ $call(Operation::Enroll, ['device_id'=>$f->id('remote')]+$renew, 404);
 $fresh = $call(Operation::Register, ['instance'=>$f->id('renewed')]+$registration,bearer:$nextHost['credential']);
 $f->check($fresh['contact_point_id'] !== $contact && !$call(Operation::History,
     ['contact_point_id'=>$fresh['contact_point_id']]+$keep)['items'], 'A new instance starts empty');
+$newContact = $fresh['contact_point_id'];
+$f->check(!isset($list()[$newContact]['preview']) && $list()[$newContact]['unread'] === 0,
+    'No preview inherited from a contact with the same name');
+$long = str_repeat('é', 120).'Hidden suffix';
+$outgoing = $call(Operation::Send, ['target'=>['kind'=>'contact_point','id'=>$newContact], 'content'=>$text($long)], 202);
+$preview = $list()[$newContact]['preview'];
+$f->check($preview['direction'] === 'outgoing' && $preview['id'] === $outgoing['id']
+    && $preview['text'] === str_repeat('é', 120), 'Sender sees at most 120 Unicode characters');
 $call(Operation::End, ['instance'=>$f->id('live.run'),'contact_point_id'=>$contact],bearer:$key);
 $f->check(count($read()['items'])===2,'End keeps the original history');
 $store = new Database($db);

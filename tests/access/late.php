@@ -16,6 +16,9 @@ $late = function (string $name) use ($tool, $active, $reply, $f) {
     return $result;
 };
 $stale = $late('missed');
+$summary = fn () => array_column($call(Operation::Contacts, ['sessions'=>'retained'])['items'], null, 'id')
+    [$active['contact_point_id']];
+$f->check($summary()['unread'] === 1, 'Unopened late reply counts before maintenance');
 $before = $call(Operation::Inbox, $filter)['items'];
 $f->check(count($before) === 1 && $before[0]['message_id'] === $stale['id'], 'Recover before queue maintenance');
 $worker->reconcile();
@@ -26,6 +29,7 @@ $f->check(!$f->sql('SELECT 1 FROM delivery_work WHERE delivery_id=?', [$before[0
 $alerts = $store->transaction(fn () => (new WebInbox($store))->pending(
     (new Sowapps\SoHub\Infrastructure\CurrentAccess($store))->current($ctx), alertsOnly:true));
 $f->check(!$alerts['items'], 'No second notification');
+$f->check($summary()['unread'] === 1, 'Directory browsing and maintenance do not acknowledge a reply');
 $item = $call(Operation::Inbox, $filter)['items'][0];
 $f->check($item['message_id'] === $stale['id'] && $item['text'] === 'Synthetic reply', 'Same text after expiry');
 $accept = ['delivery_id'=>$item['id']];
@@ -33,6 +37,7 @@ $call(Operation::Receive, $accept, 404, revision:$before[0]['revision']);
 $call(Operation::Receive, $accept, revision:$item['revision']);
 $call(Operation::Receive, $accept, 404, revision:$item['revision']);
 $f->check(!$call(Operation::Inbox, $filter)['items'], 'Recovered once');
+$f->check($summary()['unread'] === 0, 'Actual browser acknowledgement clears the badge');
 $record = $call(Operation::Message, ['message_id'=>$stale['id']]);
 $f->check($record['content']['text'] === $item['text'] && $record['deliveries'][0]['state'] === 'received',
     'Reopening resolves the actual text');

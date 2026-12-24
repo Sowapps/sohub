@@ -39,11 +39,18 @@ $bad = $local;
 $bad['events'][0]['text'] = 'Different';
 $call(Operation::Publish, $bad, 409, bearer:$key, revision:3);
 $f->check(!$push->tick($send), 'Local input is silent');
+$summary = fn ($id) => array_column($call(Operation::Contacts, ['sessions'=>'retained'])['items'], null, 'id')[$id];
+$awaiting = $summary($shared['contact_point_id']);
+$f->check($awaiting['unread'] === 0 && !isset($awaiting['preview']['text']),
+    'Silent updates have no badge and pending bodies stay private');
 $pending = $call(Operation::Inbox, $peer)['items'];
 $f->check(count($pending) === 2, 'Snapshot deduplicated and local input queued once');
 foreach ($pending as $item) {
     $call(Operation::Receive, ['delivery_id'=>$item['id']], revision:$item['revision']);
 }
+$latest = $summary($shared['contact_point_id']);
+$f->check($latest['preview']['direction'] === 'outgoing' && $latest['preview']['text'] === 'Local question',
+    'Delivered local prompts keep the direction shown in the thread');
 $items = $call(Operation::History, $peer)['items'];
 $f->check(array_column($items, 'observed_as') === ['local', 'final'], 'History retains local authorship');
 $f->check(!$call(Operation::Poll, [], bearer:$key)['items'], 'No observed message routed back to the terminal');
@@ -65,5 +72,8 @@ $f->check(!$posted['isError'] && $tool($enabled['credential'], Operation::Send, 
 $direct['input']['target']['id'] = $f->id('other.point');
 $direct['request_id'] = $f->id('wrong.device');
 $f->check($tool($enabled['credential'], Operation::Send, $direct)['isError'], 'No unrelated device');
+$unopened = $summary($enabled['contact_point_id']);
+$f->check($unopened['unread'] === 1 && $unopened['preview']['direction'] === 'incoming'
+    && !isset($unopened['preview']['text']), 'Badge is scoped to the phone without a premature disclosure');
 $in = $call(Operation::Inbox, ['contact_point_id'=>$enabled['contact_point_id']])['items'];
 $f->check(count($in) === 1 && $in[0]['text'] === 'Unsolicited', 'Exactly one message in browser inbox');

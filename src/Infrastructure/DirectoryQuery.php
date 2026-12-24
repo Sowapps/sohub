@@ -82,15 +82,25 @@ final readonly class DirectoryQuery implements Directory
             $sql .= $retained ? ' AND r.id < :last' : ' AND r.id > :last';
         }
         $params['size'] = $cursor->limit + 1;
-        $items = $this->db->run($sql.' ORDER BY r.id '.($retained ? 'DESC' : 'ASC').' LIMIT :size', $params)->fetchAll(PDO::FETCH_ASSOC);
+        $sql .= ' ORDER BY r.id '.($retained ? 'DESC' : 'ASC').' LIMIT :size';
+        if ($retained) {
+            $params['reader'] = $caller->source;
+            $params['workspace'] = $caller->organization;
+            $params['receiving'] = in_array(Operation::Inbox, $caller->operations, true)
+                && in_array(Operation::Receive, $caller->operations, true) ? 'true' : 'false';
+            $sql = ConversationDirectory::project($sql);
+        }
+        $items = $this->db->run($sql, $params)->fetchAll(PDO::FETCH_ASSOC);
         $result = $cursor->finish($items);
         foreach ($items as $index => $item) {
             if (isset($item['capabilities'])) {
                 $items[$index]['capabilities'] = json_decode($item['capabilities'], flags: JSON_THROW_ON_ERROR);
-                if (isset($item['activity'])) {
-                    $items[$index]['activity'] = json_decode($item['activity'], true, flags: JSON_THROW_ON_ERROR);
-                } else {
-                    unset($items[$index]['activity']);
+                foreach (['activity', 'preview'] as $name) {
+                    if (isset($item[$name])) {
+                        $items[$index][$name] = json_decode($item[$name], true, flags: JSON_THROW_ON_ERROR);
+                    } else {
+                        unset($items[$index][$name]);
+                    }
                 }
                 if ($item['archived_at'] !== null) {
                     $items[$index]['capabilities'] = [];

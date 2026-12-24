@@ -192,6 +192,7 @@ final readonly class DirectMessages implements Mailbox
                 to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline,
                 d.id AS delivery_id, d.revision AS delivery_revision, d.state,
                 p.id AS peer, m.channel, m.observed_as,
+                CASE WHEN m.source_id=s.source AND m.channel='web' THEN m.request_id END AS original_request_id,
                 CASE WHEN jsonb_exists(m.content, 'form') THEN to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END AS question_until,
                 (SELECT a.id FROM message a WHERE a.in_reply_to = m.id AND jsonb_exists(a.content, 'answers')) AS answered_by,
                 (m.target_id=s.source AND m.channel='session' AND d.state='received'
@@ -242,6 +243,9 @@ final readonly class DirectMessages implements Mailbox
             $item = $this->receipt($row) + [
                 'direction' => $row['direction'], 'contact_point_id' => $row['peer'], 'created_at' => $row['accepted'],
             ];
+            if ($caller->channel === 'web' && isset($row['original_request_id'])) {
+                $item['original_request_id'] = $row['original_request_id'];
+            }
             if ($row['recovered']) {
                 $item['recovered'] = true;
             }
@@ -312,7 +316,7 @@ final readonly class DirectMessages implements Mailbox
     private function find(string $where, array $params, bool $lock = false): ?array
     {
         $query = <<<'SQL'
-            SELECT m.*, d.id AS delivery_id, d.revision AS delivery_revision, d.state,
+            SELECT m.*, to_char(m.created_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS accepted, d.id AS delivery_id, d.revision AS delivery_revision, d.state,
                 to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline,
                 CASE WHEN jsonb_exists(m.content, 'form') THEN to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END AS question_until,
                 (SELECT a.id FROM message a WHERE a.in_reply_to = m.id AND jsonb_exists(a.content, 'answers')) AS answered_by
@@ -335,7 +339,7 @@ final readonly class DirectMessages implements Mailbox
     {
         $receipt = [
             'id' => $row['id'], 'revision' => $row['revision'], 'conversation_id' => $row['conversation_id'],
-            'state' => 'recorded', 'expires_at' => $row['deadline'],
+            'state' => 'recorded', 'expires_at' => $row['deadline'], 'created_at' => $row['accepted'],
             'deliveries' => [[
                 'id' => $row['delivery_id'], 'revision' => $row['delivery_revision'], 'state' => $row['state'],
             ]],

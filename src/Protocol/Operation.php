@@ -171,6 +171,12 @@ enum Operation: string
             $required = array_keys($fields);
             if ($this === self::Contacts) {
                 $fields['activity'] = $activity;
+                $fields['preview'] = self::object([
+                    'id' => $uuid, 'created_at' => $time,
+                    'direction' => ['enum' => ['incoming', 'outgoing']],
+                    'text' => ['type' => 'string', 'maxLength' => 120],
+                ], ['id', 'created_at', 'direction']);
+                $fields['unread'] = ['type' => 'integer', 'minimum' => 0];
                 $fields['observed_at'] = $time;
                 $fields['session_until'] = $fields['archived_at'] = $time;
             }
@@ -188,10 +194,11 @@ enum Operation: string
             ];
             $required = array_keys($fields);
             $fields['in_reply_to'] = $uuid;
+            $fields['created_at'] = $time;
             if ($this === self::History) {
                 $fields['contact_point_id'] = $uuid;
                 $fields['direction'] = ['enum' => ['incoming', 'outgoing']];
-                $fields['created_at'] = $time;
+                $fields['original_request_id'] = $uuid;
                 $fields['recovered'] = ['const'=>true];
                 array_push($required, 'contact_point_id', 'direction', 'created_at');
             }
