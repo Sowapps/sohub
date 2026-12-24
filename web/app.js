@@ -462,6 +462,9 @@ function row(item) {
     body.append(element('strong', item.name));
     line.append(body);
     if (!device) {
+        const reference = element('small','','peerReference');
+        reference.hidden = true;
+        body.append(reference);
         if (item.archived_at) {
             line.dataset.archived = 'true';
             body.append(element('small',t.archivedAt+' '+new Date(item.archived_at).toLocaleString(document.documentElement.lang,
@@ -568,6 +571,7 @@ async function load(append = false, background = false) {
             if (group.id === 'rows') group.insertBefore(row(item), $('#archives'));
             else group.append(row(item));
         }
+        if (view === 'contacts') document.dispatchEvent(new Event('sohub-rows'));
         next = page.next_cursor;
         $('#more').hidden = !next;
         $('#feedback').textContent = directoryNotice(append ? $('#rows').childElementCount : visible);
@@ -619,8 +623,11 @@ function navigate(name) {
     }
     directory(name);
 }
+let restoring;
 async function restoreThread(state) {
-    if (!state?.contact || state.scope !== scope || blocked || !navigator.onLine) return;
+    if (!state?.contact || state.scope !== scope || blocked || !navigator.onLine || document.hidden
+        || active || view !== 'contacts' || restoring === state.contact || $('#search').value) return;
+    restoring = state.contact;
     let cursor;
     try {
         do {
@@ -628,14 +635,16 @@ async function restoreThread(state) {
             if (cursor) query.set('cursor',cursor);
             const epoch = startRead();
             const page = await request('contacts.list.v1?'+query);
-            if (blocked || active || history.state?.contact !== state.contact || view !== 'contacts') return;
+            if (blocked || active || history.state?.contact !== state.contact || view !== 'contacts'
+                || $('#search').value || document.hidden) return;
             const point = page.items.find(item=>item.id===state.contact);
             if (point && lateRead(epoch)) holdActivity(point.activity);
             if (point) return select(point);
             cursor = page.next_cursor;
         } while (cursor);
         history.replaceState({scope,view},'');
-    } catch { /* Remain in the directory until a successful authorized read. */ }
+    } catch { /* The next visible refresh retries only this exact pending destination. */ }
+    finally { if (restoring === state.contact) restoring = null; }
 }
 window.addEventListener('popstate',event=>{
     if (blocked) return;
@@ -650,6 +659,7 @@ for (const button of document.querySelectorAll('nav button')) {
 $('#refresh').addEventListener('click', () => load());
 $('#more').addEventListener('click', () => load(true));
 $('#search').addEventListener('input', () => {
+    if (!active && history.state?.contact) history.replaceState({scope,view},'');
     clearTimeout(typing);
     directorySnapshot = null;
     loadingDirectory = false;
@@ -697,6 +707,7 @@ async function refreshCapabilities(chat) {
 
 function refreshVisible() {
     if (blocked || document.hidden || !navigator.onLine || Date.now() < retryAt) return;
+    if (!active && history.state?.contact) void restoreThread(history.state);
     if (active) {
         if (!active.sending) {
             refreshCapabilities(active);

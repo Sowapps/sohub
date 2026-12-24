@@ -110,3 +110,5 @@ Run `bash scripts/dev/forge.sh receipts` to separate time before the first attem
 ### Cross-conversation qualification
 
 Run `bash scripts/dev/checks.sh inbox` for late receipts, unopened markers, revoked access, alerts and notification activation. Use `remote` for one browser round trip and `endurance` for 180 switches with a synthetic inbox and matching names. The exercise keeps its draft, loses one acknowledgement and checks receipt identity and access withdrawal. Repeat on the accepted revision. A synthetic browser or push event cannot establish Android notification delivery.
+
+Use `python3 -IB scripts/dev/agent.py status` in the paired foreground client before an extended remote session. It reports whether the current foreground process and publisher match and whether the separate routing check is current. No message is sent. A sandbox hiding the parent process cannot confirm the channel. The ordinary final reply uses the connector automatically. An unconfirmed check never authorizes selecting another contact.

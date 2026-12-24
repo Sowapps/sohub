@@ -17,6 +17,8 @@ async function pair(context,base,reverse) {
     const until = new Date(Date.now()+3600000).toISOString();
     const make = () => ({id:id(),name:'Studio · Codex',renewal:true,until});
     const left = make(), right = make();
+    // Time-ordered IDs can share their prefix, and random suffixes can collide too.
+    right.id = left.id.slice(0,-7)+(left.id.at(-7)==='a'?'b':'a')+left.id.slice(-6);
     const alpha = id(), beta = id();
     const checked = new Set();
     let unlock, delayedReads=0;
@@ -56,6 +58,9 @@ async function pair(context,base,reverse) {
         const a = group.locator('button[value="'+left.id+'"]');
         const b = group.locator('button[value="'+right.id+'"]');
         await b.waitFor();
+        await page.locator('#rows .peerReference').first().waitFor();
+        const labels = await page.locator('#rows .peerReference').allTextContents();
+        assert.equal(new Set(labels).size,2);
         const refs = await group.locator('.reference').allTextContents();
         assert.equal(new Set(refs).size,2);
         assert(refs.every(x=>x.trim()));

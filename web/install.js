@@ -6,19 +6,10 @@
     if (!target && location.hash) {
         const params = new URLSearchParams(location.hash.slice(1));
         const id = params.get('contact');
-        if (id) history.replaceState(null, '', location.pathname);
+        if (id) history.replaceState({scope,view}, '', location.pathname);
         if (id && params.get('view') === scope && rights.includes('contacts.list') && rights.includes('messages.list')) {
-            let cursor;
-            const initial = generation;
-            do {
-                const args = new URLSearchParams({limit: '100'});
-                if (cursor) args.set('cursor', cursor);
-                const page = await request('contacts.list.v1?' + args);
-                if (active || blocked || generation !== initial) return;
-                const point = page.items.find(item => item.id === id);
-                if (point) return select(point);
-                cursor = page.next_cursor;
-            } while (cursor);
+            history.pushState({scope,contact:id},'');
+            await restoreThread(history.state);
         }
     }
     if (!target || !rights.includes('messages.inbox') || !rights.includes('messages.receive') || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;

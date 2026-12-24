@@ -75,6 +75,15 @@ def main(args):
     ledger, contact, client, pin = resolve()
     check = ledger.parent / ('agent-'+contact+'.json')
     receipt = {'client':client,'contact':contact,'process':list(pin),'guide':GUIDE.stat().st_mtime_ns}
+    if args == ['status']:
+        confirmed = False
+        if check.exists():
+            LINKS['owned'](check,stat.S_ISREG,0o600)
+            confirmed = json.loads(check.read_text()) == receipt
+        print(client, 'foreground binding and local publisher found.')
+        print('Final reply automatic on a matching turn. Separate update routing',
+              'confirmed.' if confirmed else 'requires the local check.')
+        return 0
     if args == ['check']:
         print(client, 'paired contact', contact)
         print('Confirm locally with confirm CONTACT FINAL UPDATE. Choose automatic or post for FINAL, and post or duplicate for a separate authorized UPDATE.')

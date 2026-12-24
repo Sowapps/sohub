@@ -1,6 +1,7 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Exercise routing with a synthetic caller. No terminal or credentials."""
 import io
+from contextlib import redirect_stdout
 import os
 from pathlib import Path
 import runpy
@@ -38,10 +39,17 @@ with tempfile.TemporaryDirectory() as root:
         refused(lambda:agent['select']({6}))
         refused(lambda:agent['select']({8}))
     with patch.dict(module, resolve=lambda:target), patch('subprocess.run') as publish:
+        def status():
+            with redirect_stdout(io.StringIO()) as output:
+                assert call(['status'])==0 and not publish.called
+            assert contact not in output.getvalue()
+            return output.getvalue()
+        assert 'requires the local check' in status()
         refused(post)
         refused(lambda:call(['confirm',contact,'post','duplicate']))
         refused(lambda:call(['confirm',str(uuid.uuid4()),'automatic','post']))
         assert call(['confirm',contact,'automatic','post'])==0 and not publish.called
+        assert 'routing confirmed' in status()
         publish.return_value.returncode = 0
         assert post()==0 and publish.call_args.args[0][-3]==contact
         assert publish.call_args.kwargs['input']==b'Approved update'

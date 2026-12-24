@@ -1,7 +1,34 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 
+// UUID time prefixes can be identical. Keep the full identity for routing.
+function distinguish(entries) {
+    const groups = new Map();
+    for (const {name,id,node} of entries) {
+        if (!groups.has(name)) groups.set(name,[]);
+        groups.get(name).push({id,node});
+    }
+    for (const group of groups.values()) {
+        const ids = new Set(group.map(row=>row.id));
+        for (const {id,node} of group) {
+            let size = 6;
+            while (size < id.length && [...ids].some(other=>other!==id && other.endsWith(id.slice(-size)))) size++;
+            const text = ids.size>1 ? ' · '+id.slice(-size) : '';
+            if (node.textContent !== text) node.textContent = text;
+            node.hidden = !text;
+        }
+    }
+}
+
 (() => {
+    function markPeers() {
+        distinguish([...document.querySelectorAll('#rows .peerReference')].map(node=>{
+            const {id,name} = node.closest('.row').point;
+            return {id,name,node};
+        }));
+    }
+    document.addEventListener('sohub-rows',markPeers);
+    markPeers();
     const stop = document.querySelector('#access') ? disconnect : endAccess;
     const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('sohub-view') : null;
     const messaging = !document.querySelector('#access');

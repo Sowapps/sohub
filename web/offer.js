@@ -78,21 +78,16 @@
         if (!card) return;
         card.remove();
         cards.delete(id);
+        references();
         if (!cards.size) {
             group.remove();
             group = null;
         }
     }
     function references() {
-        const names = new Map();
-        for (const card of cards.values()) {
-            const name = card.querySelector('strong').textContent;
-            names.set(name, (names.get(name) || 0)+1);
-        }
-        for (const [id,card] of cards) {
-            const repeated = names.get(card.querySelector('strong').textContent)>1;
-            card.querySelector('.reference').textContent = repeated ? ' · '+id.slice(0,8) : '';
-        }
+        distinguish([...cards].map(([id,card])=>({
+            id, name:card.querySelector('strong').textContent, node:card.querySelector('.reference')
+        })));
     }
     function reconcile(offers) {
         const current = new Set(offers.map(o=>o.id));
