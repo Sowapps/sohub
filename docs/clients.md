@@ -1,0 +1,37 @@
+# Client and host compatibility
+
+Last checked on 24 December 2026. Record the date, executable and launch mode, observed behavior, failure case, workaround, proof and limits for each change. Match the executable of the running process before transferring results to an installed upgrade. Keep real session references, screenshots and measurements private.
+
+## What was exercised
+
+| Component | Evidence and scope |
+| --- | --- |
+| Codex CLI 0.179.0, tmux 3.6 | Real terminal, isolated home and loopback model. Direct launch and the foreground child of a Bash pane both passed the [terminal exercise](../tests/terminal.py). Earlier direct resume passed with both screen styles. A shared daemon that alone holds the transcript cannot establish ownership for this adapter. |
+| Claude Code 2.1.347, tmux 3.6 | Real terminal, isolated home, loopback model. Idle text, UTF-8 fragments, an image path, a linked answer and permission detection. Require the exact event chain through turn duration. A tool result is intermediate. No active queue or guidance advertised. |
+| Mobile Chromium | [Browser checks](../tests/access/browser.cjs) use a synthetic device. A separate physical Android exchange before this increment supplied three readable JPEGs to the active conversation. The state at delivery was unknown. Rerun on physical Android for keyboard movement, image quality, background suspension and notifications. |
+| Linux test host | Ubuntu 26.04.1 x86_64, PHP CLI 8.5.14, PostgreSQL 18.7, nginx 1.28.3 and Node 24.24.0 in the isolated exercise. Docker CLI 29.10.2 and Compose 5.8.1 observed separately. Verify container health independently of the local versions. |
+| Additional clients | No Gemini or OpenCode terminal exercise. Require a proven identity, input boundary and final event before advertising capabilities. |
+
+### Terminal evidence
+
+- A Codex process can hold several rollout files when it delegates. Pin the original file, executable, foreground process, inode and thread. Accept extra files only with a complete first metadata record naming this root as direct parent, depth one and matching file identity. Never ingest child messages. A second root, missing record or changed owner stops the link. See [the ownership check](../src/Link/CodexLogs.php) and [diagnostic cases](../tests/forge.py).
+- In the tested English layout, Tab enqueues a follow-up during a recognized user turn. Enter guides the current turn. Verify a clear editor, the full ordered native queue and the root again. The native preview can wrap image paths or abbreviate long input. A transmitted preview is weaker evidence than the exact user event. A queued message can start while the next Tab is being verified. Consume completed entries in order and compare the remaining list only on the confirmed successor. Reject foreign, reordered or ambiguous entries. See [turn fixtures](../tests/turn.php).
+- A local task can precede a remote queue. Skip its answer. A competing local input on a remote root can change the audience. Suppress the ambiguous final reply. An explicit guide updates the reply target of that turn. A later guide cannot overtake earlier ordinary messages. A stopped link cannot reconstruct unconfirmed effects from a screenshot.
+- Each queued input owns its private image paths through the correlated reply. Verify bytes on the host. A model fixture proves transport and cleanup only. File visibility to a particular model sandbox and actual interpretation need separate checks. Test wrapped paths and long inputs again when the layout changes.
+- Terminal reading mode, synchronized input, an approval prompt, an unrecognized editor, a foreign queue, a draft or insufficient space can defer a message. The activity estimate is independent of permission to write. A screen can still change after a check. Never answer a local permission on behalf of a phone.
+
+### Delivery interfaces
+
+The [MCP transport specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) describes message exchange. A connected tool server alone gives no evidence that a specific interactive client can launch a model turn on receipt. SoHub can publish explicitly through MCP. The tested path into an existing terminal uses the [host link](link.md).
+
+The [Codex App Server](https://developers.openai.com/codex/app-server/) offers turn/start and turn/steer. The installed generated TurnSteerParams schema requires threadId, expectedTurnId and input, including a localImage option. Check with the [local schema procedure](../scripts/dev/codex.md). These observations establish a candidate for a managed session. Attaching to an unrelated terminal remains unverified. [Claude Code channels](https://code.claude.com/docs/en/channels) describe opt-in event delivery with client configuration and authentication. The local help check alone was inconclusive. Neither candidate is enabled by this increment.
+
+### Reproduction and diagnostics
+
+Run the [local exercises](link.md#full-local-exercise) after each client, tmux, language or layout change. Repeat the Codex terminal run with SOHUB_CODEX_BASH_CHILD=1 and the permission runs with SOHUB_TEST_DIALOG=1. Compare held local and remote turns, a burst, a wrapped image, an unrelated pane and a local intervention. Keep independently stoppable test processes separate. A signal exit is inconclusive.
+
+A browser can prepare a JPEG while the user types. A 1600 × 1250 synthetic image decreased from 5,866,131 to 1,740,464 bytes in [the transfer test](../tests/access/outbox.cjs). This is one codec measurement. Re-encoding is lossy and may remove metadata. Measure real phone quality separately. Server creation follows the upload. The [aggregate receipt tool](../scripts/dev/README.md) separates server wait, handoff and response intervals. Missing samples cannot establish a cause. A single last-known activity observation cannot reconstruct an earlier pause.
+
+### Shared request budget
+
+On 24 December a combined sign-in, sharing, guided turn and multi-image burst reached the issuing web context's shared budget (180 requests in 60 seconds). The server refused an image GET and then the deferred delivery acknowledgement with HTTP 429. The old link treated the refusal as fatal. Preserve the existing budget. Honor a bounded Retry-After on explicit pre-admission refusal. Recheck context before another dispatch. Keep the same acknowledgement reference and contents when retrying that rejected evidence. A lost acknowledgement is a different case and cannot authorize another terminal submission. See [the transport test](../tests/machine.php) and [the mobile queue test](../tests/access/outbox.cjs).

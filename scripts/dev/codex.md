@@ -28,3 +28,10 @@ On the isolated 0.179.0 client, Enter during work can display a pending message 
 ## Unattended checks
 
 A local approval prompt can suspend the supervisor without generating a chat message. Use a single scoped invocation for each supported exercise. Shell substitutions and compound commands can require separate approval even when individual programs are allowed. A signal exit such as 143 is insufficient to diagnose a missing permission. Check the test logs and process isolation before changing the execution context. Avoid interactive fallbacks during unattended work. Never interpret elapsed time or a terminal screenshot as approval.
+
+
+## Follow-ups and delegation · 24 December 2026
+
+See the [versioned compatibility record](../../docs/clients.md) for foreground Bash, direct children, visible queue boundaries and client-specific turn scheduling. A valid delegated child can keep a separate rollout open in the parent. Pin the root in both the adapter and the diagnostic. A malformed record still requires review. The local app server schema and terminal exercise cover different interfaces. Repeat both after upgrades.
+
+For independent Claude review, verify subscription-only limits through [the development helper](README.md) on each assignment. A missing usage payload leaves capacity unknown. Use foreground execution on an ephemeral runner. A detached tmux server can disappear while a running marker remains. Verify completion and actual counters before counting the review.
