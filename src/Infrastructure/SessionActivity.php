@@ -27,6 +27,13 @@ final class SessionActivity
             }
         }
         $id = $data->contact_point_id;
+        $queue = $data->queued_messages ?? [];
+        $started = $data->started_message ?? null;
+        $messages = $started ? [...$queue,$started] : $queue;
+        if (($queue && $data->client !== 'codex') || count($messages) !== count(array_unique(array_map('strtolower',$messages)))) {
+            throw Fault::invalid();
+        }
+        $fingerprint = $messages ? hash('sha256',json_encode([$queue,$started], JSON_THROW_ON_ERROR)) : null;
         $point = $db->run(<<<'SQL'
             SELECT b.target_id FROM host_binding b
             JOIN contact_point p ON p.id=b.target_id AND p.instance_id=b.instance_id
@@ -38,9 +45,9 @@ final class SessionActivity
         if (!$point) throw Fault::hidden();
         $row = $db->run(<<<'SQL'
             INSERT INTO session_activity AS a (contact_id, instance_id, request_id, state, client, server_name,
-                project, observed_at, intervention) VALUES (?,?,?,?,?,?,?,?::timestamptz,?)
+                project, observed_at, intervention, milestone_key) VALUES (?,?,?,?,?,?,?,?::timestamptz,?,?)
             ON CONFLICT (contact_id) DO UPDATE SET
-                state=excluded.state, request_id=excluded.request_id, observed_at=excluded.observed_at,
+                state=excluded.state, milestone_key=excluded.milestone_key, request_id=excluded.request_id, observed_at=excluded.observed_at,
                 client=excluded.client, server_name=excluded.server_name, project=excluded.project,
                 intervention=CASE WHEN ?::uuid IS NOT NULL THEN excluded.intervention
                     WHEN a.state='permission' AND excluded.state='permission'
@@ -51,14 +58,38 @@ final class SessionActivity
             RETURNING contact_id
             SQL, [$id,$data->instance,$write->request_id,$data->state,$data->client,$data->server??null,
                 $data->project??null,$data->observed_at,$data->state==='permission'?($data->incident??(string)Uuid::v7()):null,
-                $data->incident??null])->fetchColumn();
+                $fingerprint,$data->incident??null])->fetchColumn();
         if (!$row && !$db->run(<<<'SQL'
             SELECT 1 FROM session_activity WHERE contact_id=? AND instance_id=? AND request_id=? AND state=?
                 AND observed_at=?::timestamptz AND client=? AND server_name IS NOT DISTINCT FROM ?
-                AND project IS NOT DISTINCT FROM ? AND (?::uuid IS NULL OR intervention=?::uuid)
+                AND project IS NOT DISTINCT FROM ? AND milestone_key IS NOT DISTINCT FROM ? AND (?::uuid IS NULL OR intervention=?::uuid)
             SQL, [$id,$data->instance,$write->request_id,$data->state,$data->observed_at,$data->client,
-                $data->server??null,$data->project??null,$data->incident??null,$data->incident??null])->fetchColumn()) {
+                $data->server??null,$data->project??null,$fingerprint,$data->incident??null,$data->incident??null])->fetchColumn()) {
             throw new Fault('stale_revision',409,'A newer observation is available.');
+        }
+        if ($row && $messages) {
+            // Keep the first evidence only. A host cannot promote a different
+            // session, a pending dispatch, a local observation or a guided queue.
+            $count = $db->run(<<<'SQL'
+                WITH eligible AS (
+                    SELECT d.id, (m.id IS NOT DISTINCT FROM ?::uuid) AS started
+                    FROM delivery d JOIN message m ON m.id=d.message_id AND m.organization_id=d.organization_id
+                    JOIN delivery_attempt a ON a.delivery_id=d.id AND a.outcome='transmitted'
+                    WHERE m.target_id=? AND m.target_instance_id=? AND m.organization_id=?
+                        AND m.id IN (SELECT value::uuid FROM jsonb_array_elements_text(?::jsonb))
+                        AND a.context_id=? AND a.instance_id=m.target_instance_id AND d.state='transmitted'
+                        AND m.channel='web' AND (m.id=?::uuid OR NOT jsonb_exists(m.content,'timing'))
+                    FOR UPDATE OF d
+                ), marked AS (
+                    UPDATE delivery d SET
+                        queued_at=CASE WHEN NOT e.started THEN clock_timestamp() ELSE d.queued_at END,
+                        started_at=CASE WHEN e.started THEN clock_timestamp() END
+                    FROM eligible e WHERE e.id=d.id AND d.started_at IS NULL
+                        AND (e.started OR d.queued_at IS NULL)
+                ) SELECT count(*) FROM eligible
+                SQL, [$started,$id,$data->instance,$host->organization,json_encode($messages,JSON_THROW_ON_ERROR),
+                    $host->id,$started])->fetchColumn();
+            if ((int)$count !== count($messages)) throw Fault::hidden();
         }
         return new Outcome(['id'=>$id],$write->request_id);
     }

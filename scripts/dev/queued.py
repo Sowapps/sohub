@@ -35,15 +35,50 @@ def snapshot(cfg):
     return queue_line(screen,int(y))
 
 
+def last_lifecycle(stream, size, reach=268435456, window=4194304):
+    """Start offset of the last task lifecycle line within `reach` bytes of EOF.
+
+    Bounded backwards windows; never a guess: raises when nothing is proven."""
+    stream.seek(size-1)
+    if stream.read(1) != b'\n':
+        raise ValueError('Incomplete event')
+    floor = max(0, size-reach)
+    end = size
+    while end > floor:
+        start = max(floor, end-window)
+        stream.seek(start)
+        data = stream.read(end-start)
+        skip = 0
+        if start:
+            skip = data.find(b'\n')+1
+            if not skip or skip >= len(data):
+                if start == floor:
+                    break
+                raise ValueError('Event too large')
+        lines = data[skip:].split(b'\n')[:-1]
+        cursor = end
+        for raw in reversed(lines):
+            cursor -= len(raw)+1
+            if len(raw)+1 > 2097152:
+                raise ValueError('Event too large')
+            if not re.search(rb'"(?:task_started|task_complete|task_aborted|turn_aborted)"', raw):
+                continue
+            row = json.loads(raw)
+            payload = row.get('payload') if isinstance(row, dict) else None
+            if (isinstance(payload, dict) and row.get('type') == 'event_msg'
+                    and payload.get('type') in ('task_started','task_complete','task_aborted','turn_aborted')):
+                return cursor
+        end = floor if start == floor and skip else start+skip
+    raise ValueError('Local root unavailable')
+
+
 def boundary(path):
     thread = str(uuid.UUID(Path(path).stem[-36:]))
     root = None
     local = False
     with open(path,'rb') as stream:
         size = os.fstat(stream.fileno()).st_size
-        if size > 33554432:
-            stream.seek(size-33554432)
-            stream.readline()
+        stream.seek(last_lifecycle(stream,size) if size > 33554432 else 0)
         while stream.tell() < size:
             raw = stream.readline(2097153)
             if not raw.endswith(b'\n'):

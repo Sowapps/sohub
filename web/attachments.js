@@ -262,9 +262,6 @@ const attachments = (() => {
     }
 
     function show(bubble,item,chat) {
-        if (item.timing === 'steer' && ['recorded','transmitted'].includes(item.state)) {
-            bubble.querySelector('small').textContent = item.state === 'recorded' ? t.guidePending : t.guideSent;
-        }
         if (!item.images?.length) return;
         const row = element('div','','imageRail');
         item.images.forEach((id,index)=>{

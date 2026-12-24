@@ -9,7 +9,7 @@ use Symfony\Component\Uid\Uuid;
 
 final class TmuxPrompt implements GuardedPrompt
 {
-    /** @var list<array{turn: ClientTurn, files: int}> In exact native submission order. */
+    /** @var list<array{turn: ClientTurn, files: int, queued: bool}> In exact native submission order. */
     private array $pending = [];
     private ?array $intent = null;
     private bool $uncertain = false;
@@ -23,7 +23,7 @@ final class TmuxPrompt implements GuardedPrompt
         private readonly bool $steering = false, ?ClientTurn $recovered = null)
     {
         if ($recovered) {
-            $this->pending[] = ['turn' => $recovered, 'files' => 0];
+            $this->pending[] = ['turn' => $recovered, 'files' => 0, 'queued' => !$recovered->received()];
         }
     }
 
@@ -85,6 +85,23 @@ final class TmuxPrompt implements GuardedPrompt
         }
         // Never allow guidance to overtake a previously queued message.
         return $guideAt && ($head?->superseded() || $this->queue()) ? null : $root;
+    }
+
+    // Never infer an individual receipt from the activity of the session.
+    public function milestones(): array
+    {
+        if ($this->uncertain) return [];
+        $result = [];
+        foreach (array_slice($this->pending, 0, 32) as $index => $entry) {
+            $turn = $entry['turn'];
+            if ($turn->complete() || $turn->superseded()) continue;
+            if ($turn->received()) {
+                if ($index === 0) $result['started_message'] = $turn->message;
+            } elseif ($entry['queued']) {
+                $result['queued_messages'][] = $turn->message;
+            }
+        }
+        return $result;
     }
 
     private function queue(): array
@@ -183,14 +200,21 @@ final class TmuxPrompt implements GuardedPrompt
                 // A guide replaces the active reply target. Keep its images.
                 $files += array_shift($this->pending)['files'];
             }
-            $this->pending[] = ['turn' => $turn, 'files' => $files];
+            $this->pending[] = ['turn' => $turn, 'files' => $files, 'queued' => (bool)$followUp];
             $limit = hrtime(true) + 3_000_000_000;
             do {
                 // The queue can drain before the first frame is captured.
                 // Read in order, preserving earlier answers until confirmed.
                 foreach ($this->pending as $entry) {
                     if (!$entry['turn']->complete()) {
-                        $this->log->read($entry['turn']);
+                        // A long local task leaves more than one read window
+                        // before the first queued receipt. Catch up in order so
+                        // a drain is never judged from a stale cursor.
+                        do {
+                            $before = $this->log->position();
+                            $this->log->read($entry['turn']);
+                        } while (!$entry['turn']->complete() && $this->log->position() > $before
+                            && hrtime(true) < $limit);
                         if (!$entry['turn']->complete()) {
                             break;
                         }

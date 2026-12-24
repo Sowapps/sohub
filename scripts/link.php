@@ -96,8 +96,8 @@ try {
     };
     $activity = getenv('SOHUB_SESSION_ACTIVITY') === '1' ? new \Sowapps\SoHub\Link\ActivityReporter(
         static fn (&$dialog) => \Sowapps\SoHub\Link\Activity::sample($log, $dialog),
-        static fn ($state, $incident) => $session->report($client, $state, getenv('SOHUB_SESSION_SERVER') ?: null,
-            getenv('SOHUB_SESSION_PROJECT') ?: null, $incident)
+        static fn ($state, $incident, $milestones) => $session->report($client, $state, getenv('SOHUB_SESSION_SERVER') ?: null,
+            getenv('SOHUB_SESSION_PROJECT') ?: null, $incident, $milestones)
     ) : null;
     $pollAt = $feedAt = 0;
     $cursor = null;
@@ -133,7 +133,7 @@ try {
                 }
             }
         }
-        $activity?->tick(time(), $host->idleSeconds());
+        $activity?->tick(time(), $host->idleSeconds(), $prompt->milestones());
         if ($feed && !$stop && time() >= $feedAt && $session->active()) {
             try {
                 $feed->tick($host->idleSeconds());

@@ -14,6 +14,7 @@ module.exports = async function settings(context,base) {
         unread:2,preview:{id:crypto.randomUUID(),direction:'outgoing',created_at:date,text:'Review the latest version'}};
     const old = {name:'Journal · Claude', id:crypto.randomUUID(),capabilities:[], archived_at:date};
     const history=[{id:contact.preview.id,content:{text:contact.preview.text},direction:'outgoing',created_at:date,
+        queued_at:'2026-12-24T11:12:09Z',started_at:'2026-12-24T11:12:12Z',answered:true,
         contact_point_id:contact.id,transmitted_at:'2026-12-24T11:12:08Z',received_at:'2026-12-24T11:12:17Z',
         deliveries:[{state:'received'}]}];
     let release, hold, writes=0, policy={id:contact.id,mode:'explicit',detail:'dialogue',catch_up:5,revision:1};
@@ -47,10 +48,19 @@ module.exports = async function settings(context,base) {
         await shot('inbox');
         await page.getByText(contact.name,{exact:true}).tap();
         await page.waitForFunction(()=>active?.policy?.revision===1);
+        assert.equal(await page.locator('#history article small').innerText(),'Réponse reçue');
+        assert.deepEqual(await page.evaluate(()=>{
+            const message = {state:'transmitted',direction:'outgoing'};
+            const show = patch=>deliveryLabel({...message,...patch},active);
+            return [show({}),show({queuedAt:1}),show({queuedAt:1,startedAt:2}),show({timing:'steer'}),
+                show({startedAt:2,timing:'steer'}),show({direction:'incoming'})];
+        }),['Transmis · Début non confirmé','En file dans Codex','Traitement commencé','Guidage · Transmis',
+            'Guidage · Traitement commencé','Transmis']);
         await page.locator('.bubbleOptions').tap();
         assert.match(await page.locator('#messageOptions time').innerText(),/24.12.2026.*:12:07/);
         await page.getByText('Informations du message',{exact:true}).tap();
         const evidence=await page.locator('#messageOptions dl').innerText();
+        assert(evidence.includes('En file dans Codex') && /:12:09/.test(evidence) && /:12:12/.test(evidence));
         assert(evidence.includes(contact.preview.id) && /:12:08/.test(evidence) && /:12:17/.test(evidence));
         await shot('evidence');
         await page.locator('.messageTitle button').tap();

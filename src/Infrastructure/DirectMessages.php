@@ -200,6 +200,11 @@ final readonly class DirectMessages implements Mailbox
                 to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline,
                 d.id AS delivery_id, d.revision AS delivery_revision, d.state,
                 p.id AS peer, m.channel, m.observed_as,
+                to_char(proof.queued_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS queued_at,
+                to_char(proof.started_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS started_at,
+                (m.source_id=s.source AND m.channel='web' AND d.state IN ('received','read')
+                    AND EXISTS (SELECT FROM message r WHERE r.in_reply_to=m.id
+                        AND r.source_id=m.target_id AND r.target_id=s.source AND r.channel='session')) AS answered,
                 (SELECT to_char(e.observed_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
                     FROM delivery_attempt a JOIN delivery_evidence e ON e.attempt_id=a.id
                     WHERE a.delivery_id=d.id AND e.evidence='transmitted' LIMIT 1) AS transmitted_at,
@@ -216,6 +221,7 @@ final readonly class DirectMessages implements Mailbox
                     THEN m.content END AS body
             FROM message m CROSS JOIN scope s
             JOIN delivery_status d ON d.message_id = m.id AND d.organization_id = m.organization_id
+            JOIN delivery proof ON proof.id=d.id
             JOIN contact_point p ON p.organization_id = m.organization_id
                 AND p.id = CASE WHEN m.source_id = s.source THEN m.target_id ELSE m.source_id END
             JOIN allowed_contact a ON a.contact_id = p.id AND a.context_id = :context
@@ -267,7 +273,8 @@ final readonly class DirectMessages implements Mailbox
             if ($caller->channel === 'web' && isset($row['original_request_id'])) {
                 $item['original_request_id'] = $row['original_request_id'];
             }
-            foreach (['transmitted_at','received_at'] as $timestamp) {
+            if ($row['answered']) $item['answered'] = true;
+            foreach (['transmitted_at','queued_at','started_at','received_at'] as $timestamp) {
                 if (isset($row[$timestamp])) $item[$timestamp] = $row[$timestamp];
             }
             if ($row['recovered']) {

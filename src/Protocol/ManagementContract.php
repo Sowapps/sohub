@@ -70,7 +70,9 @@ final class ManagementContract
             $request['input'] = self::object($fields, ['catch_up' => self::CATCH_UP]);
         }
         if ($op === Operation::Activity) {
-            $request['input'] = self::object($fields, ['server'=>self::NAME,'project'=>self::NAME,'incident'=>self::ID]);
+            $request['input'] = self::object($fields, ['server'=>self::NAME,'project'=>self::NAME,'incident'=>self::ID,
+                'queued_messages'=>['type'=>'array','items'=>self::ID,'minItems'=>1,'maxItems'=>32],
+                'started_message'=>self::ID]);
         }
         if ($op === Operation::Register) {
             $request['input'] = self::object($fields, [

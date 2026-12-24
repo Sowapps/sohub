@@ -84,14 +84,14 @@ final class TmuxSession
         return true;
     }
 
-    public function report(string $client, string $state, ?string $server, ?string $project, ?string $incident=null): void
+    public function report(string $client, string $state, ?string $server, ?string $project, ?string $incident=null, array $milestones=[]): void
     {
         $now = time();
         $result = self::write($this->host, Operation::Activity, [
             'request_id'=>(string) Uuid::v7(), 'expires_at'=>gmdate('Y-m-d\TH:i:s\Z',$now+12),
             'input'=>['contact_point_id'=>$this->contact,'instance'=>$this->instance,
                 'observed_at'=>gmdate('Y-m-d\TH:i:s\Z',$now),'client'=>$client,'state'=>$state]
-                + array_filter(compact('server','project','incident'),static fn ($label)=>$label!==null),
+                + $milestones + array_filter(compact('server','project','incident'),static fn ($label)=>$label!==null),
         ]);
         if ($result->id !== $this->contact) throw new UnexpectedValueException('Unexpected observation.');
     }

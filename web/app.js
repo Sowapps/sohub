@@ -136,6 +136,19 @@ function shortQuote(item) {
     return preview;
 }
 
+function deliveryLabel(item, chat) {
+    const fallback = t[item.state] || t.unknown;
+    if (item.observed || item.direction === 'incoming') return fallback;
+    const guide = item.timing === 'steer';
+    if (item.answered) return guide ? t.guideAnswered : t.replyReceived;
+    if (item.state === 'recorded' && guide) return t.guidePending;
+    if (item.state !== 'transmitted') return fallback;
+    if (item.startedAt) return guide ? t.guideStarted : t.clientStarted;
+    if (guide) return t.guideSent;
+    if (item.queuedAt) return t.clientQueue;
+    return chat.point.session_until ? t.submittedOnly : fallback;
+}
+
 function canReply(chat, item) {
     return active === chat && !item.earlier && !blocked && canWrite(chat.point)
         && item.direction === 'incoming' && item.observed !== 'local' && typeof item.text === 'string'
@@ -261,7 +274,7 @@ function renderChat() {
             quote.append(jump);
             bubble.append(quote);
         }
-        bubble.append(element('p', item.text ?? t.waiting), element('small', t[item.state] || t.unknown));
+        bubble.append(element('p', item.text ?? t.waiting), element('small', deliveryLabel(item, active)));
         if (item.observed) {
             const label = {local:t.localInput, final:t.sessionReply, progress:t.sessionProgress}[item.observed];
             if (item.observed === 'local') bubble.className = 'outgoing';
@@ -377,6 +390,7 @@ async function syncHistory(older = false, background = false) {
         const rows = result.items.filter(item => (item.contact_point_id === chat.point.id || result.history_scope)
             && !(head && chat.sending && item.original_request_id === head.intent.request_id)).reverse().map(item => ({
             earlier:item.contact_point_id === chat.point.id ? null : item.contact_point_id,
+            queuedAt:item.queued_at, startedAt:item.started_at, answered:item.answered,
             acceptedAt:item.created_at, transmittedAt:item.transmitted_at, receivedAt:item.received_at,
             recovered: item.recovered, timing: item.content?.timing, images: item.content?.images,
             form: item.content?.form, questionUntil: item.question_until, answeredBy: item.answered_by,

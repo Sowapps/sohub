@@ -200,6 +200,8 @@ enum Operation: string
                 $fields['direction'] = ['enum' => ['incoming', 'outgoing']];
                 $fields['original_request_id'] = $uuid;
                 $fields['transmitted_at'] = $time;
+                $fields['queued_at'] = $fields['started_at'] = $time;
+                $fields['answered'] = ['const'=>true];
                 $fields['received_at'] = $time;
                 $fields['recovered'] = ['const'=>true];
                 array_push($required, 'contact_point_id', 'direction', 'created_at');

@@ -413,6 +413,8 @@ async function sharing(phone, lines) {
                 // Keep the synthetic task open through a possible Retry-After.
                 await phone.waitForFunction(()=>active.history.filter(item=>item.direction==='outgoing'
                     && item.state==='transmitted').length===3,undefined,{timeout:45000});
+                await phone.waitForFunction(()=>active.history.filter(item=>item.direction==='outgoing'
+                    && item.state==='transmitted' && item.queuedAt && !item.startedAt).length===3,undefined,{timeout:20000});
                 assert(fs.existsSync(barrier));
                 assert.equal(await articles.count(), 16);
             } finally { fs.rmSync(barrier,{force:true}); }

@@ -200,8 +200,10 @@ const messageView = (() => {
             add(t.toLabel,incoming ? t.outgoing : chat.point.name);
             if (item.acceptedAt) add(t.registeredAt,date(item.acceptedAt));
             if (item.transmittedAt) add(t.submittedAt,date(item.transmittedAt));
+            if (item.queuedAt) add(t.clientQueue,date(item.queuedAt));
+            if (item.startedAt) add(t.clientStarted,date(item.startedAt));
             if (item.receivedAt) add(t.confirmedAt,date(item.receivedAt));
-            add(t.deliveryState,t[item.state] || t.unknown);
+            add(t.deliveryState,deliveryLabel(item, chat));
             add(t.messageId,item.id);
             dialog.replaceChildren(heading,info);
             action(t.copyId,async()=>{

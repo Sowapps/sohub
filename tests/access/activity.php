@@ -66,6 +66,24 @@ foreach ([[$key,$left,$right],[$otherHost['credential'],$right,$left]] as [$toke
     $f->check(str_contains($inbox,$own['deliveries'][0]['id']) && !str_contains($inbox,$otherMessage['deliveries'][0]['id']),
         'Concurrent recipients may only poll their own delivery');
 }
+// Milestones are scoped to this host, instance and acknowledged message.
+$queue = ['client'=>'codex','queued_messages'=>[$left['id']]];
+$start = ['client'=>'codex','started_message'=>$left['id']];
+$report('working',7,404,$queue);
+$simulate($left,$f->id('live.run'),$key);
+$report('working',7,400,$queue+$start);
+$report('working',7,404,['queued_messages'=>[$left['id'],$right['id']]]+$queue);
+$report('working',7,200,$queue);
+$latest = fn () => array_column($call(Operation::History,$filter)['items'],null,'id')[$left['id']];
+$queued = $latest();
+$f->check(isset($queued['queued_at']) && !isset($queued['started_at']) && !isset($queued['answered']),
+    'Queue does not imply processing');
+$report('working',6,200,$start);
+$began = $latest();
+$f->check(isset($began['started_at']) && $began['queued_at']===$queued['queued_at']
+    && $began['deliveries'][0]['state']==='transmitted','Start does not imply a reply');
+$report('working',5,200,$queue);
+$f->check($latest()['started_at']===$began['started_at'],'A later queue sample cannot undo processing');
 $headers = ['HTTP_AUTHORIZATION'=>'Bearer test-web-phone','HTTP_X_SOHUB_VIEW'=>$ctx];
 $live = fn ($h) => $web->handle(Symfony\Component\HttpFoundation\Request::create($origin.'/app/live','GET',server:$h));
 $f->check($live($headers)->getStatusCode()===204,'Polling when no hub is configured');

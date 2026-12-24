@@ -116,14 +116,35 @@ final class NativeTranscript
         // A long task can produce more than one line window. Track only the
         // latest root and user receipt, independently of the reply cursor.
         $size = fstat($this->stream)['size'];
-        if ($size < $this->probe || fseek($this->stream, $this->probe) !== 0) {
+        if ($size < $this->probe) {
             return false;
         }
-        if ($this->probe === 0 && $size > 33554432) {
-            if (fseek($this->stream, $size - 33554432) !== 0 || !fgets($this->stream, self::LINE_LIMIT + 1)) {
+        // Locate the latest lifecycle line once. A root older than the current
+        // tail is found by bounded backward windows, then verified forward. An
+        // unproven or ambiguous history is refused and never guessed.
+        if (!$this->located) {
+            if ($size === $this->refused) {
                 return false;
             }
-            $this->probe = ftell($this->stream);
+            if ($size > self::TAIL) {
+                $floor = max($this->barren, $size - self::REACH);
+                try {
+                    $found = self::lastLifecycle($this->stream, $size, $floor, $floor === $this->barren);
+                } catch (RuntimeException) {
+                    $this->refused = $size;
+                    return false;
+                }
+                if ($found === null) {
+                    // Remember the exhausted range. A later poll reads only the new suffix.
+                    $this->barren = $size;
+                    return false;
+                }
+                $this->probe = $found;
+            }
+            $this->located = true;
+        }
+        if (fseek($this->stream, $this->probe) !== 0) {
+            return false;
         }
         while ($this->probe < $size) {
             $line = fgets($this->stream, self::LINE_LIMIT + 1);
@@ -164,6 +185,68 @@ final class NativeTranscript
         return true;
     }
 
+    /**
+     * Offset of the line starting the last task lifecycle event within $floor..$size,
+     * or null if the searched range has none. Reads bounded windows backwards, so memory
+     * stays small. Throws on an unterminated end, an oversized line or invalid JSON.
+     * @param bool $aligned Whether $floor is known to begin a line.
+     */
+    private static function lastLifecycle(mixed $stream, int $size, int $floor = 0, bool $aligned = true): ?int
+    {
+        if ($floor < 0 || $floor > $size || ($size > 0 && (fseek($stream, $size - 1) !== 0 || fgetc($stream) !== "\n"))) {
+            throw new RuntimeException('Incomplete transcript boundary.');
+        }
+        $end = $size;
+        while ($end > $floor) {
+            $start = max($floor, $end - self::WINDOW);
+            $length = $end - $start;
+            if (fseek($stream, $start) !== 0 || strlen($buffer = (string) stream_get_contents($stream, $length)) !== $length) {
+                throw new RuntimeException('Unreadable client log.');
+            }
+            $skip = 0;
+            if ($start !== 0 && !($aligned && $start === $floor)) {
+                // Discard the first, possibly partial line. The next window ends right before it.
+                $newline = strpos($buffer, "\n");
+                if ($newline === false || $newline + 1 >= $length) {
+                    if ($start === $floor) {
+                        return null;
+                    }
+                    throw new RuntimeException('Client event too large.');
+                }
+                $skip = $newline + 1;
+            }
+            $lines = explode("\n", $skip ? substr($buffer, $skip) : $buffer);
+            unset($buffer);
+            array_pop($lines);
+            for ($cursor = $end, $i = count($lines) - 1; $i >= 0; --$i) {
+                $cursor -= strlen($lines[$i]) + 1;
+                if (strlen($lines[$i]) + 1 > self::LINE_LIMIT) {
+                    throw new RuntimeException('Client event too large.');
+                }
+                if (!preg_match('/"(?:task_started|task_complete|task_aborted|turn_aborted)"/', $lines[$i])) {
+                    continue;
+                }
+                $entry = json_decode($lines[$i], true, 64);
+                if (!is_array($entry)) {
+                    throw new RuntimeException('Ambiguous client event.');
+                }
+                $type = is_array($entry['payload'] ?? null) ? ($entry['payload']['type'] ?? null) : null;
+                if (($entry['type'] ?? null) === 'event_msg'
+                    && in_array($type, ['task_started', 'task_complete', 'task_aborted', 'turn_aborted'], true)) {
+                    return $cursor;
+                }
+            }
+            $end = $start === $floor && $skip ? $floor : $start + $skip;
+        }
+        return null;
+    }
+
+    private const int TAIL = 33554432;
+    private const int REACH = 268435456;
+    private const int WINDOW = 4194304;
+    private bool $located = false;
+    private int $barren = 0;
+    private int $refused = -1;
     private int $probe = 0;
     private ?string $root = null;
     private int $started = 0;

@@ -199,3 +199,75 @@ $activity->tick(125, 1);
 if (count($reports) !== 7 || $reports[4][1] === $reports[3][1] || $reports[5] !== ['working',null]
     || $reports[6] !== $reports[5]) throw new LogicException('Stale or repeated incident');
 echo "Advisory sampling, throttling and incident recovery passed.\n";
+
+// Long turns: find a root older than the 32 MiB tail by bounded backward windows.
+$filler = '{"type":"response_item","payload":"'.str_repeat('a', 1048000)."\"}\n";
+$row = static fn (array $entry): string => json_encode($entry)."\n";
+$begin = static fn (string $root, string $trigger = 'user') => $row(['type' => 'event_msg', 'payload' => [
+    'type' => 'task_started', 'turn_id' => $root, 'root_turn_id' => $root,
+    'turn_attribution' => ['turn_trigger' => $trigger], 'started_at' => 1000]]);
+$receipt = static fn (string $root) => $row(['type' => 'event_msg', 'payload' => [
+    'type' => 'item_completed', 'turn_id' => $root, 'root_turn_id' => $root, 'thread_id' => $thread,
+    'item' => ['type' => 'UserMessage', 'content' => [['type' => 'text', 'text' => 'local']]]]]);
+$scan = static function (string $content, int $fillerMiB, ?string $suffix = null) use ($filler, $thread) {
+    $file = tempnam(sys_get_temp_dir(), 'sohub-tail');
+    $stream = fopen($file, 'w+b');
+    fwrite($stream, $content);
+    for ($i = 0; $i < $fillerMiB; ++$i) {
+        fwrite($stream, $filler);
+    }
+    fwrite($stream, $suffix ?? '');
+    fflush($stream);
+    $bound = Closure::bind(static function ($stream) use ($thread) {
+        $log = (new ReflectionClass(Sowapps\SoHub\Link\NativeTranscript::class))->newInstanceWithoutConstructor();
+        $log->stream = $stream;
+        $log->thread = $thread;
+        $first = $log->scanRoot();
+        $probe = $log->probe;
+        $again = $log->scanRoot();
+        return [$first, $log->root, $log->seen, $log->started, $again && $probe === $log->probe];
+    }, null, Sowapps\SoHub\Link\NativeTranscript::class);
+    try {
+        return $bound($stream);
+    } finally {
+        fclose($stream);
+        unlink($file);
+    }
+};
+$long = (string) Uuid::v7();
+$head = $begin($long).$receipt($long);
+// Root 40 MiB behind EOF is recovered and verified forward, without rescanning on the next poll.
+if (($found = $scan($head, 40)) !== [true, $long, true, 1000, true]) {
+    throw new LogicException('Long root not recovered: '.json_encode($found));
+}
+// The same distance after a completion or an abort is never a running turn.
+foreach (['task_complete', 'turn_aborted'] as $type) {
+    $closed = $row(['type' => 'event_msg', 'payload' => ['type' => $type, 'turn_id' => $long, 'root_turn_id' => $long]]);
+    if (($found = $scan($head.$closed, 40))[0] !== true || $found[1] !== null) {
+        throw new LogicException('Closed long root accepted');
+    }
+}
+// Another thread or a non-user root resets the state. Malformed or unterminated history is refused.
+$foreign = $row(['type' => 'event_msg', 'payload' => ['type' => 'agent_message', 'thread_id' => (string) Uuid::v7()]]);
+if (($found = $scan($head, 40, $foreign))[0] !== true || $found[1] !== null) {
+    throw new LogicException('Foreign thread accepted');
+}
+if (($found = $scan($begin($long, 'automation').$receipt($long), 40))[1] !== null) {
+    throw new LogicException('Non-user root accepted');
+}
+if ($scan($head, 40, '{"type":"event_msg","payload":{"type":"task_complete"')[0] !== false
+    || $scan($head, 40, $row(['type' => 'event_msg', 'payload' => ['type' => 'task_complete']])."{broken task_started")[0] !== false) {
+    throw new LogicException('Unterminated or malformed tail accepted');
+}
+if ($scan($head."{not json \"task_started\"}\n", 40)[0] !== false) {
+    throw new LogicException('Malformed lifecycle line accepted');
+}
+// Beyond 256 MiB there is no proof, so there is no guess.
+if (($found = $scan($head, 260))[0] !== false || $found[1] !== null) {
+    throw new LogicException('Root beyond the reach accepted');
+}
+// A single oversized line in the search range is refused.
+if ($scan($head.str_repeat('x', 3000000)."\n", 40)[0] !== false) {
+    throw new LogicException('Oversized line accepted');
+}
+echo "Bounded long-turn observation passed.\n";

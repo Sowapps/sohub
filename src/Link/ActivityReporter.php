@@ -18,7 +18,7 @@ final class ActivityReporter
 
     public function __construct(private readonly \Closure $sample, private readonly \Closure $report) {}
 
-    public function tick(int $now, int $idleSeconds): void
+    public function tick(int $now, int $idleSeconds, array $milestones = []): void
     {
         if ($now < $this->sampleAt) return;
         // Observations are stored at whole-second precision, even during a burst.
@@ -29,10 +29,10 @@ final class ActivityReporter
             $this->incident = $dialog === null ? null : (string) Uuid::v7();
             $this->dialog = $dialog;
         }
-        if (!$this->failed && $now < $this->refreshAt && $this->published === [$state, $this->incident]) return;
+        if (!$this->failed && $now < $this->refreshAt && $this->published === [$state, $this->incident, $milestones]) return;
         try {
-            ($this->report)($state, $this->incident);
-            $this->published = [$state, $this->incident];
+            ($this->report)($state, $this->incident, $milestones);
+            $this->published = [$state, $this->incident, $milestones];
             $this->refreshAt = $now + ($idleSeconds === 1 ? 5 : 7);
             $this->failed = false;
         } catch (\Throwable $error) {
