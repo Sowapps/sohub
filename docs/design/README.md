@@ -109,3 +109,11 @@ A question card keeps the original title and fields together in history. Type, p
 [Interactive screens](flow.html) · [Message actions](flow.html#menu) · [Session details](flow.html#contact) · [Sign in](flow.html#account)
 
 An explicit send transfers an immutable snapshot to the conversation queue immediately. A visible local item is distinct from an accepted message and a confirmed terminal submission. Test a photo followed by multiple messages, interruption in every phase, changed access, reduced motion and narrow keyboards. The oldest unresolved item blocks only its own stream. Do not lose or silently resend an uncertain message. Keep guidance an explicit choice. Never claim that native queue acceptance means the model read a message.
+
+## Mobile continuity · plan O
+
+[Interrupted transfer](flow.html#resume) · [Messages](flow.html#list) · [Reconnection](flow.html#reconnect)
+
+An interrupted conversation identifies saved text and photos on this device. Restore only within the original authenticated view and contact. Check the original request before allowing a new transmission. A proven receipt reconciles the bubble. Otherwise wait for the user to resume the ordered queue or discard a confirmed unsent item. Keep the original deadline. Never send an offline draft, post to an archived session, or transfer a queue to its replacement. Check competing tabs, a lost response, denied storage, expired rights and a server pause while images are in flight.
+
+On wake, distinguish offline, checking, a current observation, expired evidence and a local intervention. A new connection must match the specific approved proposal, even among other agents with identical names. Preserve independent approval on the original device.

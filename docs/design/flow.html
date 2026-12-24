@@ -18,16 +18,26 @@ textarea{min-width:0;height:46px;resize:none}.editing{display:grid;grid-template
 @media(prefers-reduced-motion:no-preference){.editing .tools,.editing .send{animation:appear .14s ease-out}textarea{transition:height .14s}}@keyframes appear{from{transform:translateY(4px);opacity:.2}}
 dialog{width:min(100%,480px);max-width:100%;max-height:88dvh;border:0;border-radius:22px 22px 0 0;margin:auto auto 0;padding:20px}dialog::backdrop{background:#18141266}dialog button,.primary{width:100%}dialog button{text-align:left}dialog .primary{text-align:center}details,select,input{margin:8px 0}
 #account{padding:16px;border-top:5px solid #ff5f00;border-radius:14px}#account strong{color:#ff5f00}#account button{background:#ff5f00}footer{font-size:12px;text-align:center;color:#605e5c;padding:6px}
+.photo{height:56px;width:78px;border:3px solid white;border-radius:10px;margin-bottom:8px;background:linear-gradient(140deg,#d9e7fa 55%,#5f9485 55% 75%,#427269 75%)}
+.actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.actions .primary{width:auto}#reconnect article{max-width:100%;width:100%}#reconnect small{margin-top:5px}
 </style>
-<nav><a href="#list">Messages</a><a href="#chat">Compose</a><a href="#menu">Actions</a><a href="#contact">Contact</a><a href="#account">Sign in</a></nav>
+<nav><a href="#list">Messages</a><a href="#resume">Resume</a><a href="#reconnect">Reconnect</a><a href="#chat">Compose</a><a href="#menu">Actions</a><a href="#contact">Contact</a><a href="#account">Sign in</a></nav>
 <main>
 <section id="list"><b><strong>So</strong>Hub</b><h1>Messages</h1><input placeholder="Search conversations">
-<a class="row" href="#chat"><i>A</i><span>Atlas · Codex<small class="green">Available · Studio</small><small>The new version is ready.</small></span><time>08:12<b class="badge">2</b></time></a>
+<a class="row" href="#chat"><i>A</i><span>Atlas · Codex<small class="green">Available · Studio</small><small>The new version is ready.</small><small class="accent">2 saved on this device</small></span><time>08:12<b class="badge">2</b></time></a>
 <a class="row" href="#chat"><i>J</i><span>Journal · Claude<small>Working · Studio</small><small>Reviewing the mobile screens.</small></span><time>08:02</time></a>
 <h2>History</h2><div class="row"><i>A</i><span>Atlas · Codex<small>Read only</small></span><time>23/12</time></div></section>
 <section class="chat" id="chat" hidden><div class="tools"><a class="accent" href="#list">←</a><a href="#contact">Atlas · Codex ⌄<small class="green">Available</small></a></div>
 <div class="history"><article>The new version is ready.<small>08:12 · <a href="#menu">•••</a></small></article><article class="out">Here is a screenshot.<small>Uploading image…</small></article><article class="out">Check the bottom toolbar.<small>Queued on this device</small></article></div>
 <form><div class="tools"><button type="button" id="expand"><i>＋</i></button><button type="button" class="extra">Gallery</button><button type="button" class="extra">Camera</button></div><textarea placeholder="Message"></textarea><button class="send">↑</button></form></section>
+<section class="chat" id="resume" hidden><div class="tools"><a class="accent" href="#list">←</a><a href="#contact">Atlas · Codex<small>Checking availability…</small></a></div>
+<div class="history"><article>The new version is ready.<small>08:12</small></article>
+<article class="out"><div class="photo" aria-label="Photo"></div>Here is a screenshot.<small>Saved on this device · 2 pending</small>
+<div class="actions"><button class="primary" data-resume>Resume sending</button><button data-remove>Remove</button></div></article>
+<article class="out">Check the bottom toolbar.<small>Waiting for the previous message</small></article></div>
+<div class="tools"><i>＋</i><textarea placeholder="Message"></textarea><i class="send">↑</i></div></section>
+<section id="reconnect" hidden><h1>Messages</h1><article><b>Atlas · Codex</b><p>Reconnect this session to this device?</p><button class="primary" data-connect>Reconnect</button><small role="status"></small></article>
+<div class="row"><i>J</i><span>Journal · Claude<small>Working · Studio</small></span></div></section>
 <section id="account" hidden><b><strong>Sowapps</strong> Account</b><h1>Welcome</h1><p>Sign in to open SoHub.</p><label>Email<input type="email" disabled></label><label>Password<input type="password" disabled></label><button class="primary" disabled>Sign in</button></section>
 <dialog id="menu"><time>24/12/2026 · 08:12:07</time><button>Reply</button><button>Copy text</button><button>Show source</button><a href="#info">Message details</a><button data-close>Close</button></dialog>
 <dialog id="info"><b>Message details</b><p>Atlas · Codex</p><p>Registered by SoHub<br>24/12/2026 · 08:12:07</p><p>Received</p><button>Copy ID</button><button data-close>Close</button></dialog>
@@ -39,7 +49,7 @@ function show(){
  const id=location.hash.slice(1)||'list';
  const modal=document.getElementById(id);
  document.querySelectorAll('dialog[open]').forEach(d=>d.close());
- document.querySelectorAll('section').forEach(node=>node.hidden=node.id!==(['account','list'].includes(id)?id:'chat'));
+ document.querySelectorAll('section').forEach(node=>node.hidden=node.id!==(['account','list','resume','reconnect'].includes(id)?id:'chat'));
  if(modal?.tagName==='DIALOG')modal.showModal();
 }
 addEventListener('hashchange',show);show();
@@ -48,4 +58,7 @@ $('#expand').onclick=()=>field.focus();
 form.addEventListener('focusin',()=>form.classList.add('editing'));
 form.addEventListener('focusout',e=>{if(!form.contains(e.relatedTarget))form.classList.remove('editing')});
 form.onsubmit=e=>{e.preventDefault();if(field.value.trim()){const a=document.createElement('article');a.className='out';a.textContent=field.value;$('.history').append(a);field.value='';a.scrollIntoView()}field.focus()};
+$('[data-connect]').onclick=e=>{e.target.disabled=true;e.target.nextElementSibling.textContent='Waiting for the session…'};
+$('[data-resume]').onclick=()=>{$('#resume .actions').hidden=true;$('#resume .out small').textContent='Checking delivery…'};
+$('[data-remove]').onclick=()=>$('#resume .out').remove();
 </script></html>
