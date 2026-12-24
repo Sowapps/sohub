@@ -168,3 +168,7 @@ Approved 24 December after Android feedback on nested links and a stalled sessio
 ### AB · v1.0.0-r16
 
 Approved 24 December after phone feedback about focus and message margins. Open a writable conversation on the composer and halve phone message gutters. Preserve drafts across offline entry, duplicated tabs and installed app use. Exercise ordered image delivery while a client works, repeated renewal, sleep, history and notifications. Keep the 80 V1 outcomes and external device checks distinct. Native wrapping and local dictation remain scheduled for review after V1 acceptance.
+
+### AB94 · v1.0.0-r17
+
+Approved 24 December after comparing 85% and 94% in the phone preview. Widen mobile conversation bubbles to 94% of the thread while retaining the aligned inset and desktop layout. Verify both sides of the breakpoint under `chat.margins`. This refines an existing V1 outcome.

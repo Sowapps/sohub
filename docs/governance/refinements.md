@@ -70,7 +70,7 @@ The [executable index](acceptance.md) carries the concrete procedure and test fo
 ## 24 December · Conversation entry, draft return and delivery checks
 
 - `chat.entry` The composer has focus and the peer name has no outline.
-- `chat.margins` Phone messages have 9 px side margins, the focused field has 12 px and desktop margins stay unchanged.
+- `chat.margins` Both directions use 94% of the mobile thread between 9 px insets, the focused field keeps 12 px and desktop retains 78% between 36 px insets.
 - `chat.keyboard` Request the keyboard only for the original active tap and preserve the current control and text selection.
 - `chat.jump` The original becomes visible and remains in view after the resize.
 - `draft.previous` Opening the same chat again restores the old reply and images without resending either draft.
