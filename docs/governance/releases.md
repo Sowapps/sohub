@@ -126,3 +126,7 @@ Target `v1.0.0-r6`. The two requests above are now assigned. Offer a configurabl
 ## T · approved on 24 December 2026
 
 Target `v1.0.0-r7`. Support concurrent device approvals and renewals for different projects. Preserve registered agents during a code update. Recover pending offers after a service interruption only with fresh evidence of the original target. Check activity freshness, delivery and synchronization under load, the Android browser journey and existing per-device access. Rehearse a code-only rollback. Keep the 80 V1 outcomes and the outstanding physical and external checks separate.
+
+## U · approved on 24 December 2026
+
+Target `v1.0.0-r8`. Diagnose the wait before a first attempt, distinguish a native queue from a reply, improve delivery during work and recover host drivers without replay. Recheck independent conversations, mobile suspend and wake, and deployment. Keep the 80 V1 outcomes and the outstanding physical checks separate.

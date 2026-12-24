@@ -14,10 +14,13 @@ enum AgentClient: string
     public function literal(SubmissionRequest $request): ?string
     {
         $text = $request->text;
-        if (preg_match('/^[\s\p{Z}]*[!\/#?@]/u', $text) || preg_match('/[\p{Cf}\p{Zl}\p{Zp}]/u', $text)) {
+        // Plain punctuation is chat. Command-like input with a payload stays deferred.
+        $punctuation = preg_match('/\A[\s\p{Z}]*[!?][\s\p{Z}!?]*\z/u', $text);
+        if ((!$punctuation && preg_match('/^[\s\p{Z}]*[!\/#?@]/u', $text))
+            || preg_match('/[\p{Cf}\p{Zl}\p{Zp}]/u', $text)) {
             return null;
         }
-        if (trim($text) !== $text || strpbrk($text, "\t\n") !== false) {
+        if ($punctuation || trim($text) !== $text || strpbrk($text, "\t\n") !== false) {
             $text = json_encode($text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         }
         return self::context('[SoHub '.$request->message.'] '.$text, $request);

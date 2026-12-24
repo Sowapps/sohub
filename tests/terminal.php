@@ -65,6 +65,16 @@ while ($line = fgets(STDIN)) {
         echo Sowapps\SoHub\Link\Activity::sample(new Sowapps\SoHub\Link\NativeTranscript($editor,$argv[6]))."\n";
         continue;
     }
+    if (trim($line) === 'punctuation') {
+        foreach (['?', '??', '! ', ' ?!', '!!!'] as $allowed) {
+            if (!$editor->literal($make($allowed))) throw new LogicException('Chat punctuation refused');
+        }
+        foreach (['!exit', '/exit', '@file', '#cmd', '?help', ' ? /exit'] as $blocked) {
+            if ($editor->literal($make($blocked)) !== null) throw new LogicException('Command accepted');
+        }
+        echo "checked\n";
+        continue;
+    }
     if (trim($line) === 'send') {
         clearstatcache();
         $offset = filesize($argv[6]);

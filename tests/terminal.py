@@ -329,6 +329,7 @@ trust_level = "trusted"
                     mux(*resume)
                     check('ready','yes')
                     assert '[SoHub' not in screen()
+                check('punctuation','checked')
                 check('command','deferred')
                 check('repeat-command','no')
                 if client=='codex':
