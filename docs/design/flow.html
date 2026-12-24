@@ -45,8 +45,8 @@ button,a{font-weight:700}article{font-size:15px;padding:10px 12px;border-radius:
 #connections article{width:100%;max-width:100%;padding:16px;border:1px solid #f3d9c4;background:#fff8f2;margin:12px 0}
 #connections article p{margin:8px 0}#connections article button{margin-top:10px}
 #connections article button:disabled{opacity:.7}
-#remote header{display:flex;align-items:center;gap:12px}#remote header a{position:relative;width:44px;text-align:center;font-size:22px}
-#remote header a:after{content:"";position:absolute;top:3px;right:4px;width:10px;height:10px;border:2px solid white;border-radius:50%;background:#c2410c}
+#remote header{display:flex;align-items:center;gap:4px}#remote header b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#remote header a{position:relative;width:44px;text-align:center;font-size:22px}
+#remote header a:first-child:after{content:"";position:absolute;top:3px;right:4px;width:10px;height:10px;border:2px solid white;border-radius:50%;background:#c2410c}
 #remote header small{font-weight:500}#remote .pill{color:#a5380c;background:#fff1e8;border-radius:22px;padding-inline:14px}
 #remote .history{padding-top:12px}#remote .history p{font-size:13px;text-align:center;color:#655f5b}#remote .tools button{min-width:0}
 
@@ -63,7 +63,7 @@ button,a{font-weight:700}article{font-size:15px;padding:10px 12px;border-radius:
 <article class="out">Review the file.<small>14:04 · Reply kept on the computer after local input</small></article>
 <p role="status" id="remoteNote" hidden></p></div>
 <div><button class="pill" hidden>Guide current work ⌄</button></div>
-<dialog id="deliveryActions"><h2>Next message</h2><p>Normally queued without interrupting the current work.</p><button id="mode">Guide current work</button><button onclick="this.closest('dialog').close()">Close</button></dialog>
+<dialog id="deliveryActions"><h2>Next message</h2><p>Normally queued without interrupting the current work.</p><button id="nextDeliveryMode">Guide current work</button><button onclick="this.closest('dialog').close()">Close</button></dialog>
 <div class="editing"><div class="tools"><button class="more" aria-label="More actions">+</button><button class="extra">Photos</button><button class="extra">Camera</button></div>
 <textarea aria-label="Message" placeholder="Message"></textarea><button class="send" aria-label="Send">↑</button></div></section>
 <section id="list"><b><strong>So</strong>Hub</b><h1>Messages</h1><input placeholder="Search conversations"><a class="row" href="#remote"><i>A</i><span>Atlas · Codex<small>72bce9</small><small>Working · Journal</small></span><time>08:18</time></a>
@@ -156,7 +156,7 @@ document.getElementById('simulate').onclick=()=>{
 };
 const nextMode=document.getElementById('deliveryActions'), reminder=document.querySelector('#remote .pill');
 document.querySelector('#remote .more').onclick=reminder.onclick=()=>nextMode.showModal();
-document.getElementById('mode').onclick=e=>{
+document.getElementById('nextDeliveryMode').onclick=e=>{
  reminder.hidden=!reminder.hidden;
  e.target.textContent=reminder.hidden?'Guide current work':'Queue without interrupting';
  nextMode.close();
