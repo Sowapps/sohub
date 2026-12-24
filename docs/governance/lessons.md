@@ -115,3 +115,7 @@ The mobile and terminal suites can both pass while their combination exhausts a 
 A browser fixture may map a private hostname inside Chromium alone. A separate Node request can fail at name resolution. Interrupt the browser response after confirming that the actual gateway stored the upload. Reopen the gallery through its visible action after a reload. Assigning a file directly to a hidden field can rely on a change listener left behind by a previous selection.
 
 Navigation can start before deferred application scripts finish. Install lifecycle handlers after application state exists. Exercise a partial load, a second tab taking over, an unreadable saved record, full storage, expiry, withdrawal and a reply already committed before the page closed. Record a script stack on fixture error. A success line before process termination is insufficient evidence.
+
+## Focused mobile layouts · 24 December 2026
+
+A five-pixel outline and offset filled a five-pixel gap even though the element boxes never overlapped. Compare painted boundaries as well as box sizes. Check both edges of each row, keyboard clearance and the collapsed state at the reported viewport. Use the same icon as the application in the preview. In an isolated checkout, resolve autoloaded sources inside that checkout before measuring the served styles.

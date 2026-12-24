@@ -2,6 +2,13 @@
 
 The project lead maintains this register across plans and sessions. Record each retained need when it is agreed, even if its release is unknown. Link to the detailed criteria instead of duplicating them. Keep the original source and dated interpretation in the private record. Only an approved plan authorizes implementation.
 
+## Delivery numbering
+
+Operator decision, 24 December 2026. Every delivery report includes a version and the verified revision. Use `vX.Y.Z-rN` for unpublished candidates and `vX.Y.Z` for stable releases. Publishing a commit on the default branch does not make it stable.
+
+- `v1.0.0-r1` identifies the initial numbered development baseline at `0e64666`.
+- `v1.0.0-r2` aligns the mobile composer and its action row, with visible space around the focused editor. Browser checks cover 320, 360, 393 and 430 px, blur and desktop layout. Physical keyboard and inset behavior still need device confirmation.
+
 ## V1 · agreed scope
 
 **Plan K · 23 December.** The operator approved [mobile continuity and quoting](v1.md#mobile-continuity-and-quoting). Delayed replies remain available within access and retention limits. Preserve the conversation when upgrading the connector for the same running process. Reply from a rightward swipe or the message menu. Review the existing image actions and copy menu. General file attachments remain assigned to V3.
