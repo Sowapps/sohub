@@ -100,10 +100,10 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
         warning.hidden = false;
         warning.textContent = t.shareStale;
     }
-    async function refresh(chat, sequence, demand) {
+    async function refresh(chat, sequence, demand, confirmed) {
         if (!eligible(chat) || !navigator.onLine || blocked) return;
         try {
-            let policy = await read(chat);
+            let policy = confirmed ?? await read(chat);
             if (sequence !== epoch || active !== chat) return;
             if (demand && policy.mode !== 'explicit' && policy.checked_at) {
                 policy = await configure(policy, policy.mode, policy.detail);
@@ -112,8 +112,8 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
             chat.policy = policy;
             if (!dialog.open) display(policy);
             if (!policy.checked_at && policy.mode !== 'explicit') {
-                for (let i=0; i<5; ++i) {
-                    await new Promise(resolve => setTimeout(resolve, 1300));
+                for (const delay of [1800,2300,3000]) {
+                    await new Promise(resolve => setTimeout(resolve, delay));
                     if (sequence !== epoch || active !== chat || blocked || !navigator.onLine) return;
                     policy = await read(chat);
                     if (sequence !== epoch || active !== chat) return;
@@ -240,7 +240,7 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
             chat.policy = policy;
             display(policy);
             dialog.close();
-            refresh(chat, ++epoch, false);
+            refresh(chat, ++epoch, false, policy);
         } catch (error) {
             if (!current(chat,n)) return;
             denied(chat,error);

@@ -36,6 +36,14 @@ class Handler(BaseHTTPRequestHandler):
                 quoted = re.fullmatch(r'\[SoHub ([a-f0-9-]{36})\] (.*)', raw[3:-1])
                 body = json.loads(quoted[2])
                 match = (raw, quoted[1], ENCODED if body == LONG else body)
+            if raw == 'Private browser barrier' and self.server.barrier:
+                self.server.barrier.touch()
+                for _ in range(550):
+                    if not self.server.barrier.exists():
+                        break
+                    time.sleep(.1)
+                else:
+                    raise RuntimeError('Browser did not confirm the entire queue in time')
             if raw == 'Hold a private local turn':
                 self.server.accepted.set()
                 self.server.release.wait(24)
@@ -139,6 +147,7 @@ def probe(client, browser=False):
         approval = os.getenv('SOHUB_TEST_DIALOG') == '1' and not browser
         server.approval = approval
         server.sample = str(work/'fixture.txt')
+        server.barrier = root/"held" if browser else None
         server.receipts=[]
         server.references=[]
         server.queued_images=[]
@@ -265,6 +274,9 @@ trust_level = "trusted"
                 expected = [SAMPLE] if settings.get('SOHUB_SESSION_SHARING') else [SAMPLE, ENCODED, SAMPLE]
                 if settings.get('SOHUB_SESSION_STEERING'):
                     expected.append('Please review')
+                    if settings.get('SOHUB_SESSION_IMAGES'):
+                        expected.extend(['Three images','queue 1','queue 2'])
+                        assert len(server.queued_images)==3 and not any(p.exists() for p in server.queued_images)
                     turns = {}
                     for line in logs[0].read_text().splitlines():
                         event = json.loads(line).get('payload', {})

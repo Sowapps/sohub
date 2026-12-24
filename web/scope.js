@@ -62,5 +62,11 @@ if (!document.querySelector('#access') && ['messages.inbox', 'messages.receive',
     window.addEventListener('online', receive);
     document.addEventListener('sohub-contact', receive);
     document.addEventListener('sohub-change', receive);
-    window.setInterval(receive, 2000);
+    window.setInterval(() => {
+        // A fresh history already says whether the active contact has an
+        // incoming body to collect. Explicit wake signals still run immediately.
+        if (active && Date.now() - active.updated < 1400 && !active.receiptFailed
+            && !active.history.some(item=>item.direction==='incoming' && item.text === undefined)) return;
+        receive();
+    }, 2000);
 }

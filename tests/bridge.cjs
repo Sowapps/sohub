@@ -349,6 +349,34 @@ async function sharing(phone, lines) {
         assert(await phone.locator('#timing').isHidden());
         assert.equal(await articles.count(),9);
         console.log('Guidance on active local work matched exactly one phone reply');
+        if (e.SOHUB_SESSION_IMAGES) {
+            // Hold a private turn until three transmissions are proven in the hub.
+            const barrier = e.TEST_LEDGER+'/../held';
+            await local('Private browser barrier');
+            for (let i=0; i<80 && !fs.existsSync(barrier); ++i) await phone.waitForTimeout(100);
+            assert(fs.existsSync(barrier));
+            try {
+                await phone.locator('#gallery').setInputFiles(Array(3).fill('web/icon-192.png'));
+                await phone.locator('#imageRail img').nth(2).waitFor();
+                for (const text of ['Three images','queue 1','queue 2']) {
+                    await draft.fill(text);
+                    await phone.locator('button.primary').click();
+                }
+                await draft.fill('Unrelated text');
+                // The same account has just exercised every sharing mode.
+                // Keep the synthetic task open through a possible Retry-After.
+                await phone.waitForFunction(()=>active.history.filter(item=>item.direction==='outgoing'
+                    && item.state==='transmitted').length===3,undefined,{timeout:45000});
+                assert(fs.existsSync(barrier));
+                assert.equal(await articles.count(),12);
+            } finally { fs.rmSync(barrier,{force:true}); }
+            for (const [i,text] of ['Photos received','Reply to queue 1','Reply to queue 2'].entries()) {
+                await articles.nth(12+i).filter({hasText:text}).waitFor();
+                assert.equal((await lines.next()).value,'Reply confirmed.');
+            }
+            assert.equal(await draft.inputValue(),'Unrelated text');
+            console.log('Three transmissions before local completion, image paths and linked answers in order');
+        }
     }
     console.log(e.TEST_NAME, 'sharing modes, draft, local authorship and phone exchange without echo passed');
     return phone;
@@ -548,8 +576,14 @@ async function exchange(phone, token, renewed=false) {
         if (e.TEST_OUTAGE) {
             const counts = execFileSync('psql', ['-XqAt', '-v', 'ON_ERROR_STOP=1', '-f', 'scripts/dev/receipts.sql'],
                 {encoding:'utf8'}).trim().split('\n');
-            assert.deepEqual(counts, ['Devices|2', 'Session bindings|1', 'Subscriptions|1',
+            assert.deepEqual(counts.slice(0,5), ['Devices|2', 'Session bindings|1', 'Subscriptions|1',
                 'Web to session (24h)|received|3', 'Replies to web (24h)|received|3']);
+            assert.equal(counts.length,8);
+            for (const row of counts.slice(5)) {
+                const [label,stage,count,median,maximum] = row.split('|');
+                assert.match(label,/^Seconds/);
+                assert(stage && count==='3' && Number(median)>=0 && Number(maximum)>=Number(median));
+            }
         }
         console.log(e.TEST_NAME, 'offline draft, multiline reply across outage and repeated text without duplicates');
         return phone;
