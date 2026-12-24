@@ -52,6 +52,14 @@ $append = static function ($rows) use ($stream) {
         fwrite($stream, json_encode($row)."\n");
     }
 };
+$private = new VisibleEvents(AgentClient::Codex,$thread);
+$events = $turn(": '[SoHub ".$uuid()."] \"Mobile\"'",'Private final');
+$second = $events[1];
+$second['payload']['item']['content'][0]['text']='Private follow-up';
+array_splice($events,2,0,[$second,$second]);
+foreach ($events as $position=>$entry) {
+    $check($private->append($entry,$position,'progress')===null, 'A mixed turn must not reappear via sharing');
+}
 $feed = new SessionFeed($host, $contact, $uuid(), AgentClient::Codex, $thread, $stream, static fn () => true);
 $tick = static function () use ($feed) {
     (new ReflectionProperty($feed, 'next'))->setValue($feed, 0);

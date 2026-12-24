@@ -141,6 +141,7 @@ function deliveryLabel(item, chat) {
     if (item.observed || item.direction === 'incoming') return fallback;
     const guide = item.timing === 'steer';
     if (item.answered) return guide ? t.guideAnswered : t.replyReceived;
+    if (item.withheldAt) return t.replyWithheld;
     if (item.state === 'recorded' && guide) return t.guidePending;
     if (item.state !== 'transmitted') return fallback;
     if (item.startedAt) return guide ? t.guideStarted : t.clientStarted;
@@ -396,7 +397,7 @@ async function syncHistory(older = false, background = false) {
             && !(head && chat.sending && item.original_request_id === head.intent.request_id)).reverse().map(item => ({
             unopened:item.unopened ? item.deliveries[0] : undefined,
             earlier:item.contact_point_id === chat.point.id ? null : item.contact_point_id,
-            queuedAt:item.queued_at, startedAt:item.started_at, answered:item.answered,
+            queuedAt:item.queued_at, startedAt:item.started_at, withheldAt:item.withheld_at, answered:item.answered,
             acceptedAt:item.created_at, transmittedAt:item.transmitted_at, receivedAt:item.received_at,
             recovered: item.recovered, timing: item.content?.timing, images: item.content?.images,
             form: item.content?.form, questionUntil: item.question_until, answeredBy: item.answered_by,

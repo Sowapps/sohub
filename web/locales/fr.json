@@ -21,6 +21,7 @@
     "check": "Vérifier cet envoi",
     "recorded": "En attente dans SoHub",
     "clientQueue": "En file dans Codex",
+    "replyWithheld": "Intervention locale · Réponse conservée sur l’ordinateur",
     "clientStarted": "Traitement commencé",
     "replyReceived": "Réponse reçue",
     "submittedOnly": "Transmis · Début non confirmé",

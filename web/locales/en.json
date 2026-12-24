@@ -21,6 +21,7 @@
     "check": "Check delivery",
     "recorded": "Waiting in SoHub",
     "clientQueue": "Queued in Codex",
+    "replyWithheld": "Local input · Reply kept on the computer",
     "clientStarted": "Processing started",
     "replyReceived": "Reply received",
     "submittedOnly": "Submitted · Start unconfirmed",

@@ -15,6 +15,8 @@ final class TmuxPrompt implements GuardedPrompt
     private bool $introduced = false;
     private bool $uncertain = false;
     private array $unsupported = [];
+    /** @var array<string,int> Advisory notice only, independent of the delivery queue. */
+    private array $withheld = [];
     private ?array $crowded = null;
 
     private array $files = [];
@@ -88,11 +90,23 @@ final class TmuxPrompt implements GuardedPrompt
         return $guideAt && ($head?->superseded() || $this->queue()) ? null : $root;
     }
 
+    public function reported(array $milestones): void
+    {
+        if (isset($milestones['withheld_message'])) unset($this->withheld[$milestones['withheld_message']]);
+    }
+
     // Never infer an individual receipt from the activity of the session.
     public function milestones(): array
     {
         if ($this->uncertain) return [];
         $result = [];
+        foreach ($this->withheld as $message => $until) {
+            if ($until < time()) unset($this->withheld[$message]);
+            else {
+                $result['withheld_message'] = $message;
+                break;
+            }
+        }
         foreach (array_slice($this->pending, 0, 32) as $entry) {
             $turn = $entry['turn'];
             if ($turn->complete() || $turn->superseded()) continue;
@@ -264,7 +278,10 @@ final class TmuxPrompt implements GuardedPrompt
         if (!$turn->complete()) {
             return false;
         }
-        if (!$turn->superseded()) {
+        if ($turn->superseded()) {
+            // The final answer now has a different audience. Send only the original reference.
+            $this->withheld[$turn->message] = time() + 60;
+        } else {
             $this->intent ??= ['request_id' => (string) Uuid::v4(),
                 'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 300),
                 'input' => ['in_reply_to' => $turn->message,

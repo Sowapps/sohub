@@ -96,8 +96,11 @@ try {
     };
     $activity = getenv('SOHUB_SESSION_ACTIVITY') === '1' ? new \Sowapps\SoHub\Link\ActivityReporter(
         static fn (&$dialog) => \Sowapps\SoHub\Link\Activity::sample($log, $dialog),
-        static fn ($state, $incident, $milestones) => $session->report($client, $state, getenv('SOHUB_SESSION_SERVER') ?: null,
-            getenv('SOHUB_SESSION_PROJECT') ?: null, $incident, $milestones)
+        static function ($state, $incident, $milestones) use ($session, $client, $prompt): void {
+            $session->report($client, $state, getenv('SOHUB_SESSION_SERVER') ?: null,
+                getenv('SOHUB_SESSION_PROJECT') ?: null, $incident, $milestones);
+            $prompt->reported($milestones);
+        }
     ) : null;
     $pollAt = $feedAt = 0;
     $cursor = null;

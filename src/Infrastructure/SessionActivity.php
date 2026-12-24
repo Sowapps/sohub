@@ -29,11 +29,14 @@ final class SessionActivity
         $id = $data->contact_point_id;
         $queue = $data->queued_messages ?? [];
         $started = $data->started_message ?? null;
+        $withheld = $data->withheld_message ?? null;
+        if ($withheld && $data->client !== 'codex') throw Fault::invalid();
         $messages = $started ? [...$queue,$started] : $queue;
+        if ($withheld) $messages[] = $withheld;
         if (($queue && $data->client !== 'codex') || count($messages) !== count(array_unique(array_map('strtolower',$messages)))) {
             throw Fault::invalid();
         }
-        $fingerprint = $messages ? hash('sha256',json_encode([$queue,$started], JSON_THROW_ON_ERROR)) : null;
+        $fingerprint = $messages ? hash('sha256',json_encode($withheld ? [$queue,$started,$withheld] : [$queue,$started], JSON_THROW_ON_ERROR)) : null;
         $point = $db->run(<<<'SQL'
             SELECT b.target_id FROM host_binding b
             JOIN contact_point p ON p.id=b.target_id AND p.instance_id=b.instance_id
@@ -72,23 +75,25 @@ final class SessionActivity
             // session, a pending dispatch, a local observation or a guided queue.
             $count = $db->run(<<<'SQL'
                 WITH eligible AS (
-                    SELECT d.id, (m.id IS NOT DISTINCT FROM ?::uuid) AS started
+                    SELECT d.id, (m.id IS NOT DISTINCT FROM ?::uuid) AS started,
+                        (m.id IS NOT DISTINCT FROM ?::uuid) AS withheld
                     FROM delivery d JOIN message m ON m.id=d.message_id AND m.organization_id=d.organization_id
                     JOIN delivery_attempt a ON a.delivery_id=d.id AND a.outcome='transmitted'
                     WHERE m.target_id=? AND m.target_instance_id=? AND m.organization_id=?
                         AND m.id IN (SELECT value::uuid FROM jsonb_array_elements_text(?::jsonb))
                         AND a.context_id=? AND a.instance_id=m.target_instance_id AND d.state='transmitted'
-                        AND m.observed_as IS NULL AND (m.id=?::uuid OR NOT jsonb_exists(m.content,'timing'))
+                        AND m.observed_as IS NULL AND (m.id=?::uuid OR m.id=?::uuid OR NOT jsonb_exists(m.content,'timing'))
                     FOR UPDATE OF d
                 ), marked AS (
                     UPDATE delivery d SET
-                        queued_at=CASE WHEN NOT e.started THEN clock_timestamp() ELSE d.queued_at END,
-                        started_at=CASE WHEN e.started THEN clock_timestamp() END
-                    FROM eligible e WHERE e.id=d.id AND d.started_at IS NULL
-                        AND (e.started OR d.queued_at IS NULL)
+                        queued_at=CASE WHEN NOT e.started AND NOT e.withheld THEN clock_timestamp() ELSE d.queued_at END,
+                        started_at=CASE WHEN e.started THEN clock_timestamp() ELSE d.started_at END,
+                        withheld_at=CASE WHEN e.withheld THEN clock_timestamp() END
+                    FROM eligible e WHERE e.id=d.id AND d.withheld_at IS NULL
+                        AND (e.withheld OR (d.started_at IS NULL AND (e.started OR d.queued_at IS NULL)))
                 ) SELECT count(*) FROM eligible
-                SQL, [$started,$id,$data->instance,$host->organization,json_encode($messages,JSON_THROW_ON_ERROR),
-                    $host->id,$started])->fetchColumn();
+                SQL, [$started,$withheld,$id,$data->instance,$host->organization,json_encode($messages,JSON_THROW_ON_ERROR),
+                    $host->id,$started,$withheld])->fetchColumn();
             if ((int)$count !== count($messages)) throw Fault::hidden();
         }
         return new Outcome(['id'=>$id],$write->request_id);

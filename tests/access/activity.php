@@ -84,6 +84,15 @@ $f->check(isset($began['started_at']) && $began['queued_at']===$queued['queued_a
     && $began['deliveries'][0]['state']==='transmitted','Start does not imply a reply');
 $report('working',5,200,$queue);
 $f->check($latest()['started_at']===$began['started_at'],'A later queue sample cannot undo processing');
+$withheld = ['client'=>'codex','withheld_message'=>$left['id']];
+$report('working',4,400,$withheld+$start);
+$report('working',4,404,['withheld_message'=>$right['id']]+$withheld);
+$report('working',4,200,$withheld);
+$held = $latest();
+$f->check(isset($held['withheld_at']) && !isset($held['answered']) && $held['started_at']===$began['started_at']
+    && $held['deliveries'][0]['state']==='transmitted','Mixed input keeps the reply on the host');
+$report('idle',3,200,$withheld);
+$f->check($latest()['withheld_at']===$held['withheld_at'], 'The first local intervention time is stable');
 $headers = ['HTTP_AUTHORIZATION'=>'Bearer test-web-phone','HTTP_X_SOHUB_VIEW'=>$ctx];
 $live = fn ($h) => $web->handle(Symfony\Component\HttpFoundation\Request::create($origin.'/app/live','GET',server:$h));
 $f->check($live($headers)->getStatusCode()===204,'Polling when no hub is configured');

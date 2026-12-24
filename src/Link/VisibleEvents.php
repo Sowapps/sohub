@@ -14,6 +14,7 @@ final class VisibleEvents
     private ?string $previous = null;
     private bool $local = false;
     private bool $remote = false;
+    private bool $mixed = false;
     public bool $relayed = false;
     public bool $gap = false;
 
@@ -61,13 +62,20 @@ final class VisibleEvents
         $id = $p['turn_id'] ?? null;
         if ($type === 'task_started') {
             $this->turn = is_string($id) && Uuid::isValid($id) && ($p['root_turn_id'] ?? null) === $id ? $id : null;
-            $this->local = $this->remote = false;
+            $this->local = $this->remote = $this->mixed = false;
         }
         if (!$this->turn || ($id !== null && $id !== $this->turn)
             || ($p['root_turn_id'] ?? $this->turn) !== $this->turn) {
             return null;
         }
         if ($type === 'item_completed' && ($p['item']['type'] ?? '') === 'UserMessage') {
+            // Once local input follows a mobile request in this turn, the feed
+            // must not export it or the answer as a separate local exchange.
+            if ($this->remote || $this->mixed) {
+                $this->local = $this->remote = false;
+                $this->mixed = $this->relayed = true;
+                return null;
+            }
             $parts = $p['item']['content'] ?? [];
             if ($id === $this->turn && ($p['thread_id'] ?? '') === $this->thread && is_array($parts)
                 && count($parts) === 1 && ($parts[0]['type'] ?? '') === 'text' && is_string($parts[0]['text'] ?? null)) {

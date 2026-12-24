@@ -53,9 +53,9 @@ module.exports = async function settings(context,base) {
             const message = {state:'transmitted',direction:'outgoing'};
             const show = patch=>deliveryLabel({...message,...patch},active);
             return [show({}),show({queuedAt:1}),show({queuedAt:1,startedAt:2}),show({timing:'steer'}),
-                show({startedAt:2,timing:'steer'}),show({direction:'incoming'})];
+                show({startedAt:2,timing:'steer'}),show({direction:'incoming'}),show({startedAt:1,withheldAt:2})];
         }),['Transmis · Début non confirmé','En file dans Codex','Traitement commencé','Guidage · Transmis',
-            'Guidage · Traitement commencé','Transmis']);
+            'Guidage · Traitement commencé','Transmis','Intervention locale · Réponse conservée sur l’ordinateur']);
         // A busy status alone never enables steering. A stale sample hides the shortcut.
         await page.evaluate(()=>{
             active.point.activity.state='working';

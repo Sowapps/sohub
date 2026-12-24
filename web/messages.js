@@ -202,6 +202,7 @@ const messageView = (() => {
             if (item.transmittedAt) add(t.submittedAt,date(item.transmittedAt));
             if (item.queuedAt) add(t.clientQueue,date(item.queuedAt));
             if (item.startedAt) add(t.clientStarted,date(item.startedAt));
+            if (item.withheldAt) add(t.replyWithheld,date(item.withheldAt));
             if (item.receivedAt) add(t.confirmedAt,date(item.receivedAt));
             add(t.deliveryState,deliveryLabel(item, chat));
             add(t.messageId,item.id);
