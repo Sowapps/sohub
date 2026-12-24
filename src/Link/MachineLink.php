@@ -67,7 +67,7 @@ final readonly class MachineLink
             $outcome = $binding->submit($submission);
             $ack = [
                 'request_id' => (string) Uuid::v4(), 'expected_revision' => $submission->revision,
-                'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 90),
+                'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 3600),
                 'input' => ['delivery_id' => $submission->delivery,
                     'attempt_id' => $submission->attempt, 'evidence' => $outcome->value],
             ];
@@ -90,7 +90,7 @@ final readonly class MachineLink
             || $evidence['revision'] <= $ack['expected_revision']) {
             throw new UnexpectedValueException('Unexpected delivery evidence response.');
         }
-        $this->prompt?->evidence(null);
+        $this->prompt?->evidence(null, $evidence['revision']);
     }
 
     private function call(Operation $operation, array $parameters): array

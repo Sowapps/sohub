@@ -10,6 +10,10 @@ Read this at startup or when the connector first identifies a mobile message. So
 
 From the checkout containing **this guide**, run `python3 -IB scripts/dev/agent.py check`. It identifies the foreground caller and the paired contact. Before posting, run the printed `confirm CONTACT FINAL UPDATE` command with your answers to the routing check. Repeat it after a guide, contact or process change. The check is local. It never sends a test message or modifies the project receiving messages. If unavailable or the active thread conflicts, stop explicit publication and report the limitation locally. Keep answering normally in the original conversation.
 
+## Starting approved work
+
+For an approved long task from a phone, send one explicit start message through MCP immediately after the routing check. Use `python3 -IB scripts/dev/agent.py start CONTACT REQUEST EXPIRES_AT` with the same arguments as a separate update. On standard input give the short operator-facing objective on the first line and the duration, local estimated finish and active assignments below it. Use the operator’s language. Keep the same request ID, deadline and input on an uncertain retry. A status sample cannot identify the intended task. Do not send a second start if one has already been accepted. A question, a draft or an unapproved proposal alone does not start work.
+
 ## Separate update
 
 Use `python3 -IB scripts/dev/agent.py post CONTACT REQUEST EXPIRES_AT` with the exact returned contact, a new UUID and a UTC expiration in the next five minutes (YYYY-MM-DDTHH:MM:SSZ). Supply the approved UTF-8 message on standard input. The private connector calls SoHub over MCP. No service credentials are needed in the agent. Acceptance means the hub recorded it. Only retry an uncertain post with the identical request, expiration and content after checking the link. A changed contact needs a new check and approval for any outstanding post.

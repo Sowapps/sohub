@@ -53,7 +53,16 @@ with tempfile.TemporaryDirectory() as root:
         publish.return_value.returncode = 0
         assert post()==0 and publish.call_args.args[0][-3]==contact
         assert publish.call_args.kwargs['input']==b'Approved update'
+        key=['start',contact,str(uuid.uuid4()),time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(time.time()+60))]
+        def announce(body):
+            with patch.object(sys,'stdin',io.TextIOWrapper(io.BytesIO(body))):
+                return call(key)
+        refused(lambda:announce(b'No estimate'))
+        for _ in range(2):
+            assert announce(b'Checking recovery\n5 min, finish 10:42')==0
+            assert publish.call_args.args[0][-3:]==key[1:]
+            assert publish.call_args.kwargs['input']==b'**Checking recovery**\n\n5 min, finish 10:42'
         target = directory,contact,'codex',pin+(9,)
         refused(post)
-        assert publish.call_count==1
+        assert publish.call_count==3
 print('Agent routing, wrong caller, wrong answer, changed binding and explicit post passed.')

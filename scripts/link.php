@@ -120,7 +120,12 @@ try {
     }
     $turns = getenv('SOHUB_TURNS_FD');
     if ($checkpoint && is_string($turns) && ctype_digit($turns) && (int)$turns >= 3) {
-        $prompt->attach($log->turnBuffer((int)$turns,$session));
+        try {
+            $prompt->attach($log->turnBuffer((int)$turns,$session));
+        } catch (Throwable $unrelated) {
+            $checkpoint = false;
+            throw $unrelated;
+        }
     }
     $link = new MachineLink($host, [$session->contact => $driver], $prompt);
     // Only discovery and an identical, unconfirmed reply can use this policy.

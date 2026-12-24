@@ -52,8 +52,11 @@ final class TmuxPrompt implements GuardedPrompt
         return $this->ack;
     }
 
-    public function evidence(?array $ack): void
+    public function evidence(?array $ack, ?int $revision = null): void
     {
+        if ($this->late && $revision !== null && ($this->ack['input']['evidence'] ?? null) === 'unknown') {
+            $this->late['proof']['expected_revision'] = $revision;
+        }
         $this->ack = $ack;
         $this->save();
     }
@@ -75,9 +78,9 @@ final class TmuxPrompt implements GuardedPrompt
     // can upgrade the unknown attempt. No additional keypress is permitted.
     private function confirmLate(ClientTurn $turn): void
     {
-        if (!$this->late || !$turn->received() || $this->late['message'] !== $turn->message) return;
+        if ($this->ack || !$this->late || !$turn->received() || $this->late['message'] !== $turn->message) return;
         $this->ack = $this->late['proof'];
-        $this->ack['expires_at'] = gmdate('Y-m-d\TH:i:s\Z', time()+90);
+        $this->ack['expires_at'] = gmdate('Y-m-d\TH:i:s\Z', time()+3600);
         $this->late = null;
         $this->save();
     }
@@ -269,77 +272,75 @@ final class TmuxPrompt implements GuardedPrompt
         $turn = $followUp ? $this->log->followUp($request, $literal, $this->pending ? null : $running)
             : $this->log->begin($request, $literal, $running);
         $offset = $this->log->position();
+        $previous = $this->pending;
+        $files = count($this->files) - $from;
+        if (!$followUp && $this->pending) {
+            // A guide replaces the active reply target. Keep its images.
+            $files += array_shift($this->pending)['files'];
+        }
+        $this->pending[] = ['turn'=>$turn, 'files'=>$files, 'queued'=>(bool)$followUp,
+            'offset'=>$offset,'message'=>$request->message,'literal'=>$literal,
+            'running'=>$followUp ? null : $running, 'after'=>$followUp && !$this->pending ? $running : null];
+        // If interrupted before the evidence is prepared, wait for the real
+        // input in the log. The dispatch revision is still current.
+        $this->late = ['message'=>$request->message, 'proof'=>[
+            'request_id'=>(string)Uuid::v4(), 'expected_revision'=>$request->revision,
+            'input'=>['delivery_id'=>$request->delivery,'attempt_id'=>$request->attempt,'evidence'=>'transmitted']]];
+        $this->save();
         $result = $this->log->editor->submit($this->session, $request, $this->log, $running, $queue, $introduce);
-        if ($result === Submission::Deferred) {
+        if ($result !== Submission::Transmitted) {
             $this->log->resume($cursor);
             $this->uncertain = false;
+            $this->pending = $previous;
+            $this->late = null;
+            $this->clearImages($from);
+            $this->save();
             return $result;
         }
-        if ($result === Submission::Transmitted) {
-            $files = count($this->files) - $from;
-            if (!$followUp && $this->pending) {
-                // A guide replaces the active reply target. Keep its images.
-                $files += array_shift($this->pending)['files'];
-            }
-            $this->pending[] = ['turn'=>$turn, 'files'=>$files, 'queued'=>(bool)$followUp,
-                'offset'=>$offset,'message'=>$request->message,'literal'=>$literal,
-                'running'=>$followUp ? null : $running, 'after'=>$followUp && !$this->pending ? $running : null];
-            // If interrupted before the evidence is prepared, wait for the real
-            // input in the log. The dispatch revision is still current.
-            $this->late = ['message'=>$request->message, 'proof'=>[
-                'request_id'=>(string)Uuid::v4(), 'expected_revision'=>$request->revision,
-                'input'=>['delivery_id'=>$request->delivery,'attempt_id'=>$request->attempt,'evidence'=>'transmitted']]];
-            $this->save();
-            $limit = hrtime(true) + 3_000_000_000;
-            do {
-                // The queue can drain before the first frame is captured.
-                // Read in order, preserving earlier answers until confirmed.
-                foreach ($this->pending as $index => $entry) {
+        $limit = hrtime(true) + 3_000_000_000;
+        do {
+            // The queue can drain before the first frame is captured.
+            // Read in order, preserving earlier answers until confirmed.
+            foreach ($this->pending as $index => $entry) {
+                if (!$entry['turn']->complete()) {
+                    // A long local task leaves more than one read window
+                    // before the first queued receipt. Catch up in order so
+                    // a drain is never judged from a stale cursor.
+                    do {
+                        $before = $this->log->position();
+                        $this->log->read($entry['turn']);
+                    } while (!$entry['turn']->complete() && $this->log->position() > $before
+                        && hrtime(true) < $limit);
+                    if ($entry['turn']->complete() && isset($this->pending[$index+1])) {
+                        $this->pending[$index]['end'] = $this->log->position();
+                        $this->pending[$index+1]['offset'] = $this->log->position();
+                    }
                     if (!$entry['turn']->complete()) {
-                        // A long local task leaves more than one read window
-                        // before the first queued receipt. Catch up in order so
-                        // a drain is never judged from a stale cursor.
-                        do {
-                            $before = $this->log->position();
-                            $this->log->read($entry['turn']);
-                        } while (!$entry['turn']->complete() && $this->log->position() > $before
-                            && hrtime(true) < $limit);
-                        if ($entry['turn']->complete() && isset($this->pending[$index+1])) {
-                            $this->pending[$index]['end'] = $this->log->position();
-                            $this->pending[$index+1]['offset'] = $this->log->position();
-                        }
-                        if (!$entry['turn']->complete()) {
-                            break;
-                        }
+                        break;
                     }
                 }
-                $confirmed = $turn->received();
-                if (!$confirmed && $running) {
-                    $at = $request->guideAt ?? (time()+1);
-                    $root = $this->log->running($at);
-                    if ($followUp && $root) {
-                        $remaining = CodexQueue::remaining(array_column($this->pending, 'turn'), $root);
-                        $confirmed = $remaining && $this->log->editor->matches(null, true, $remaining);
-                    } elseif (!$followUp && $root === $running) {
-                        $confirmed = $this->log->editor->queued($literal);
-                    }
-                    $confirmed = $confirmed && $root === $this->log->running($at);
+            }
+            $confirmed = $turn->received();
+            if (!$confirmed && $running) {
+                $at = $request->guideAt ?? (time()+1);
+                $root = $this->log->running($at);
+                if ($followUp && $root) {
+                    $remaining = CodexQueue::remaining(array_column($this->pending, 'turn'), $root);
+                    $confirmed = $remaining && $this->log->editor->matches(null, true, $remaining);
+                } elseif (!$followUp && $root === $running) {
+                    $confirmed = $this->log->editor->queued($literal);
                 }
-                if ($confirmed) {
-                    $this->late = null;
-                    if ($introduce) $this->introduced = true;
-                    $this->uncertain = false;
-                    return Submission::Transmitted;
-                }
-                usleep(50000);
-            } while (hrtime(true) < $limit);
-            $this->uncertain = false;
-            $this->late['proof']['expected_revision']++;
-        } else {
-            // A partial paste is never proof of a send. Keep existing turns.
-            $this->uncertain = false;
-            $this->clearImages($from);
-        }
+                $confirmed = $confirmed && $root === $this->log->running($at);
+            }
+            if ($confirmed) {
+                $this->late = null;
+                if ($introduce) $this->introduced = true;
+                $this->uncertain = false;
+                return Submission::Transmitted;
+            }
+            usleep(50000);
+        } while (hrtime(true) < $limit);
+        $this->uncertain = false;
         return Submission::Unknown;
     }
 
@@ -349,6 +350,7 @@ final class TmuxPrompt implements GuardedPrompt
         if ($this->uncertain || !$this->session->active()) {
             throw new RuntimeException('Session requires local review.');
         }
+        if ($this->ack) return false;
         $this->log->verify();
         $turn = $this->pending[0]['turn'] ?? null;
         if (!$turn) {
@@ -375,17 +377,24 @@ final class TmuxPrompt implements GuardedPrompt
             // The final answer now has a different audience. Send only the original reference.
             $this->withheld[$turn->message] = time() + 60;
         } else {
-            $this->intent ??= ['request_id' => (string) Uuid::v4(),
-                'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 300),
-                'input' => ['in_reply_to' => $turn->message,
-                    'content' => ['type' => 'text', 'version' => 1, 'text' => $turn->answer()]]];
-            if ($this->intent['input']['in_reply_to'] !== $turn->message
-                || $this->intent['input']['content']['text'] !== $turn->answer()) {
-                throw new RuntimeException('Different recovered answer.');
+            if ($this->intent && strtotime($this->intent['expires_at']) <= time()) {
+                // Receipt unknown. Never change an expired reply into a new send.
+                $this->withheld[$turn->message] = time() + 60;
+                $this->intent = null;
+                $skipped = true;
+            } else {
+                $this->intent ??= ['request_id' => (string) Uuid::v4(),
+                    'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 300),
+                    'input' => ['in_reply_to' => $turn->message,
+                        'content' => ['type' => 'text', 'version' => 1, 'text' => $turn->answer()]]];
+                if ($this->intent['input']['in_reply_to'] !== $turn->message
+                    || $this->intent['input']['content']['text'] !== $turn->answer()) {
+                    throw new RuntimeException('Different recovered answer.');
+                }
+                $this->save();
+                $send($this->intent);
+                $this->intent = null;
             }
-            $this->save();
-            $send($this->intent);
-            $this->intent = null;
         }
         $done = array_shift($this->pending);
         $count = $done['files'];
@@ -396,6 +405,6 @@ final class TmuxPrompt implements GuardedPrompt
             $this->pending[0]['offset'] = $done['end'] ?? $this->log->position();
         }
         $this->save();
-        return !$turn->superseded();
+        return !$turn->superseded() && !isset($skipped);
     }
 }

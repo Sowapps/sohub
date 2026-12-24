@@ -57,6 +57,7 @@ def supervise(command, env, link, host, messages, monitor, recheck, until, packa
 def _drive(command, env, link, host, messages, monitor, recheck, until, package, turns):
     approved = False
     failures = 0
+    last_frame = None
     while True:
         offer = driver = None
         read, write = os.pipe()
@@ -102,6 +103,11 @@ def _drive(command, env, link, host, messages, monitor, recheck, until, package,
                 recheck()
                 if raw:
                     package = checkpoint(raw,link[-3],until)
+                    last_frame = raw if package else None
+                elif last_frame and code < 0:
+                    # Killed before the new child's frame. A different socket
+                    # still prevents reuse of the previous registration.
+                    package = checkpoint(last_frame,link[-3],until)
                 if not package:
                     return 1
                 approved = True

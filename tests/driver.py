@@ -88,6 +88,7 @@ else:
  assert os.environ['SOHUB_DRIVER_HANDOVER']=='1'
  assert json.loads(data)['instance']==sys.argv[2]
 with path.open('a') as f: print('run',file=f)
+if len(path.read_text().splitlines())==2: os.kill(os.getpid(),9)
 if len(path.read_text().splitlines())==3: sys.exit(0)
 os.write(int(os.environ['SOHUB_RECOVERY_FD']),"""+repr(valid)+""")
 sys.exit(76)

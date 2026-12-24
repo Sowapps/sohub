@@ -121,3 +121,5 @@ After archive, endurance, terminal, codex, claude, outage and restore, run `pyth
 ### Driver recovery checks
 
 Run `python3 -IB tests/driver.py` for pre-registration failure, two consecutive restarts and refusal on expiry, changed clients, incomplete state or a different socket. Use `bash scripts/dev/checks.sh codex` and `bash scripts/dev/checks.sh claude` on a clean revision. Both exercise the real supervisor through `tests/reconnect.py`, terminate only a disposable driver, verify a single unrevoked binding, then continue exchanging messages. Check for the same-contact marker before relying on a successful run. Status alone does not establish a phone receipt.
+
+On a long approved mobile task, follow [the session guide](../../docs/agent.md). After confirming the exact local route, use `agent.py start` with the contact, request UUID and UTC expiry. Supply the objective then the estimate on separate lines. The publisher uses MCP. It never writes terminal input or replaces automatic final answer routing. See `tests/agent.py`, `tests/driver.py` and the Codex and Claude renewal exercises for the refusal and crash cases.

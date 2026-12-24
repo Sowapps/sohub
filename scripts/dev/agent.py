@@ -97,7 +97,8 @@ def main(args):
         os.replace(tmp,check)
         print('Routing confirmed for this process and contact. No message sent.')
         return 0
-    if len(args)!=4 or args[:2]!=['post',contact] or sys.stdin.isatty():
+    starting = len(args)==4 and args[:2]==['start',contact]
+    if len(args)!=4 or (not starting and args[:2]!=['post',contact]) or sys.stdin.isatty():
         raise ValueError()
     request = LINKS['uuid_of'](args[2])
     expires = datetime.datetime.strptime(args[3],'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
@@ -107,6 +108,13 @@ def main(args):
     if json.loads(check.read_text()) != receipt:
         raise ValueError()
     body = sys.stdin.buffer.read(16385)
+    if starting:
+        # Keep the original text and key stable on an identical MCP retry.
+        # The calling agent supplies the operator-facing objective and estimate.
+        title, separator, estimate = body.decode('utf-8').strip().partition('\n')
+        if not title.strip() or not separator or not estimate.strip() or len(body)>1000:
+            raise ValueError()
+        body = ('**'+title.strip()+'**\n\n'+estimate.strip()).encode()
     if not body.strip() or len(body)>16384 or resolve() != (ledger,contact,client,pin):
         raise ValueError()
     command = ['bash','-ec','if [[ -f local/runtime/env.sh ]]; then source local/runtime/env.sh; fi; '

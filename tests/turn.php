@@ -281,3 +281,20 @@ if (substr_count($intro,"'") !== 2 || !str_ends_with($intro,"/test/docs/agent.md
     throw new LogicException('Unsafe agent introduction');
 }
 echo "Onboarding envelope and long message fallback passed.\n";
+
+$memory = fopen('php://temp', 'w+b');
+$binding = ['contact','instance','recipient','thread',1,2];
+$buffer = new Sowapps\SoHub\Link\TurnBuffer($memory,$binding);
+$buffer->save(['position'=>1]);
+$buffer->save(['position'=>2]);
+$read = static fn () => (new Sowapps\SoHub\Link\TurnBuffer($memory,$binding))->read();
+if ($read() !== ['position'=>2]) throw new RuntimeException('Missing latest position.');
+fseek($memory,73);
+fwrite($memory,'?');
+if ($read() !== ['position'=>1]) throw new RuntimeException('Accepted a torn record.');
+try {
+    new Sowapps\SoHub\Link\TurnBuffer($memory,['other']);
+    throw new LogicException('Wrong owner read another stream.');
+} catch (RuntimeException) {}
+fclose($memory);
+echo "Turn buffer interrupted update and changed owner passed.\n";
