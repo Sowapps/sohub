@@ -101,10 +101,13 @@ module.exports = async function messages(context, base) {
         const viewport=page.viewportSize();
         for(const width of [320,393,840]){
             await page.setViewportSize({width,height:730});
+            await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
             await plan.locator('h3[data-level="1"]').evaluate(node=>node.scrollIntoView({block:'start'}));
             assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
             assert(await links.first().evaluate(node=>node.matches('a[target="_blank"][rel~="noopener"]')
                 && node.getClientRects().length && getComputedStyle(node).textDecoration.includes('underline')));
+            await page.waitForFunction(()=>document.querySelector('.messageBody strong a').getBoundingClientRect().top>0);
+            await links.first().tap({trial:true});
             if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/report'+width+'.png'});
         }
         await page.setViewportSize(viewport);
@@ -134,7 +137,8 @@ module.exports = async function messages(context, base) {
         assert.equal(await page.evaluate(()=>window.copied),markdown);
         await plan.press('Shift+F10');
         await button('Afficher le Markdown').click();
-        await plan.locator('table').waitFor();
+        await plan.locator('table').first().waitFor();
+        assert.equal(await plan.locator('table').count(),3);
         await plan.press('Enter');
         await button('Copier le texte').click();
         assert.match(await page.evaluate(()=>window.copied),/Chat\t10 min/);

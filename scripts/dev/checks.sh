@@ -103,7 +103,10 @@ esac
 case "$action" in
     restore) python3 -IBu tests/recovery.py; exit ;;
     outage) SOHUB_TEST_OFFER=1 python3 -IBu tests/bridge.py codex; exit ;;
-    terminal) SOHUB_CODEX_BASH_CHILD=1 python3 -IBu tests/terminal.py codex; exit ;;
+    terminal)
+        SOHUB_CODEX_BASH_CHILD=1 python3 -IBu tests/terminal.py codex
+        python3 -IBu tests/terminal.py claude
+        exit ;;
 esac
 export PGHOST="$work"
 cluster="$work/pgdata"
