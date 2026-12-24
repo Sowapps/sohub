@@ -136,3 +136,7 @@ Stack the existing warm-tinted connection cards above the ordinary contacts. One
 ### Delivery evidence · 24 December
 
 Use the existing secondary text row below each outgoing bubble and the same wording in message details. Give the latest proven milestone in words, independent of color. Include a time for each observed milestone in details. An ordinary message waits in order. Guidance has an explicit per-send label and may wait. Client submission alone says nothing about processing. Working or thinking in the header describes the session, never an individual message. No inferred receipt from elapsed time, an active tab, or a terminal screenshot.
+
+### Concurrent conversations
+
+Use an accent dot with a white keyline inside the 44 px back control and an accessible name when another conversation needs attention. Keep counts in directory rows. Never add incoming text to another thread. Busy clients with steering can expose the next-message choice in a compact accent pill. Local blocks and unavailable updates use short, non-interactive status text. Suppress stale busy choices. Keep header height and full-width focused input stable. Preserve keyboard focus, 320 px layouts, reduced motion and the separate account identity.

@@ -31,12 +31,24 @@ button,a{font-weight:700}article{font-size:15px;padding:10px 12px;border-radius:
 #connections article{width:100%;max-width:100%;padding:16px;border:1px solid #f3d9c4;background:#fff8f2;margin:12px 0}
 #connections article p{margin:8px 0}#connections article button{margin-top:10px}
 #connections article button:disabled{opacity:.7}
+#remote header{display:flex;align-items:center;gap:12px}#remote header a{position:relative;width:44px;text-align:center;font-size:22px}
+#remote header a:after{content:"";position:absolute;top:3px;right:4px;width:10px;height:10px;border:2px solid white;border-radius:50%;background:#c2410c}
+#remote header small{font-weight:500}#remote .pill{color:#a5380c;background:#fff1e8;border-radius:22px;padding-inline:14px}
+#remote .history{padding-top:12px}#remote .history p{font-size:13px;text-align:center;color:#655f5b}#remote .tools button{min-width:0}
 </style>
-<nav><a href="#delivery">Delivery</a><a href="#list">Messages</a><a href="#resume">Resume</a><a href="#reconnect">Reconnect</a><a href="#connections">Sessions</a><a href="#refused">Refusal</a><a href="#chat">Compose</a><a href="#menu">Actions</a><a href="#contact">Contact</a><a href="#account">Sign in</a><a href="#expired">Access</a></nav>
+<nav><a href="#remote">Remote work</a><a href="#remote" id="simulate">Change state</a><a href="#delivery">Delivery</a><a href="#list">Messages</a><a href="#resume">Resume</a><a href="#reconnect">Reconnect</a><a href="#connections">Sessions</a><a href="#refused">Refusal</a><a href="#chat">Compose</a><a href="#menu">Actions</a><a href="#contact">Contact</a><a href="#account">Sign in</a><a href="#expired">Access</a></nav>
 <main>
+<section id="remote" class="chat">
+<header><a href="#list" aria-label="Messages · Other new messages">←</a><b>Atlas · Codex<small id="remoteState">Working · Studio</small></b></header>
+<div class="history"><article>I’m running the mobile checks.<small>14:02 · Progress</small></article>
+<article class="out">Include the offline case.<small>14:03 · Queued in Codex</small></article>
+<p role="status" id="remoteNote" hidden></p></div>
+<div><button class="pill" aria-pressed="false">Next message · Queue ⌄</button></div>
+<div class="editing"><div class="tools"><i>+</i><button class="extra">Photos</button><button class="extra">Camera</button></div>
+<textarea aria-label="Message" placeholder="Message"></textarea><button class="send" aria-label="Send">↑</button></div></section>
 <section id="list"><b><strong>So</strong>Hub</b><h1>Messages</h1><input placeholder="Search conversations">
 <a class="row" href="#chat"><i>A</i><span>Atlas · Codex<small class="green">Available · Studio</small><small>The new version is ready.</small><small class="accent">2 saved on this device</small></span><time>08:12<b class="badge">2</b></time></a>
-<a class="row" href="#chat"><i>J</i><span>Journal · Claude<small>Working · Studio</small><small>Reviewing the mobile screens.</small></span><time>08:02</time></a>
+<a class="row" href="#chat"><i>J</i><span>Journal · Claude<small id="remoteState">Working · Studio</small><small>Reviewing the mobile screens.</small></span><time>08:02</time></a>
 <h2>History</h2><div class="row"><i>A</i><span>Orion · Codex<small>Read only</small></span><time>23/12</time></div></section>
 <section class="chat" id="chat" hidden><div class="tools"><a class="accent" href="#list">←</a><a href="#contact">Atlas · Codex ⌄<small class="green">Available</small></a></div>
 <div class="history"><article>Atlas<small>23/12 · 21:15 · Earlier session</small></article><small class="boundary">Session reconnected · 24/12</small><article id="original" tabindex="-1">The new version is ready.<table><tr><th>Version</th><th>Status</th></tr><tr><td>v1.0.0-r4</td><td>Preview</td></tr></table><small>08:12 · <a href="#menu">•••</a></small></article><article class="out"><button class="quote" type="button">The new version is ready.</button>Here is a screenshot.<small>Uploading image…</small></article><article class="out">Check the bottom toolbar.<small>Queued on this device</small></article></div>
@@ -62,13 +74,13 @@ button,a{font-weight:700}article{font-size:15px;padding:10px 12px;border-radius:
 <dialog><h2>Message details</h2><p>Recorded · 09:00:01</p><p>Submitted · 09:00:02</p><p>Queued in Codex · 09:00:03</p><p>Processing started · 09:04:11</p><p>Confirmed · 09:04:28</p><button onclick="this.parentElement.close()">Close</button></dialog>
 </section>
 <section id="reconnect" hidden><h1>Messages</h1><article><b>Atlas · Codex</b><p>Reconnect this session to this device?</p><button class="primary" data-connect>Reconnect</button><small role="status"></small></article>
-<div class="row"><i>J</i><span>Journal · Claude<small>Working · Studio</small></span></div></section>
+<div class="row"><i>J</i><span>Journal · Claude<small id="remoteState">Working · Studio</small></span></div></section>
 <section id="connections" hidden><h1>Messages</h1><h2>Server connection</h2>
 <article><b>Atlas · Codex</b><p>Reconnect this device to resume the conversation.</p><small>Access until 25 Dec, 10:15</small><button class="primary">Reconnect</button><small role="status"></small></article>
 <article><b>Journal · Claude</b><p>Messages from this device will reach the running session. Final replies will appear here.</p><small>Access until 25 Dec, 11:57</small><button class="primary">Connect this session</button><small role="status"></small></article>
-<div class="row"><i>S</i><span>Studio · Codex<small>Working · Studio</small></span></div></section>
+<div class="row"><i>S</i><span>Studio · Codex<small id="remoteState">Working · Studio</small></span></div></section>
 <section id="refused"  hidden><h1>Messages</h1><p role="status">Connection unconfirmed. Check your contacts and devices before trying again.</p>
-<div class="row"><i>J</i><span>Journal · Claude<small>Working · Studio</small></span></div></section>
+<div class="row"><i>J</i><span>Journal · Claude<small id="remoteState">Working · Studio</small></span></div></section>
 <section id="expired"  hidden><h1>Access unavailable</h1><a style="display:block;text-align:center" class="primary" href="#account">Return to SoHub</a></section>
 <section id="account" hidden><b><strong>Sowapps</strong> Account</b><h1>Welcome</h1><p>Sign in to open SoHub.</p><label>Email<input type="email" disabled></label><label>Password<input type="password" disabled></label><button class="primary" disabled>Sign in</button></section>
 <dialog id="menu"><time>24/12/2026 · 08:12:07</time><button>Reply</button><button>Copy text</button><button>Show source</button><a href="#info">Message details</a><button data-close>Close</button></dialog>
@@ -91,10 +103,23 @@ function show(){
  const id=location.hash.slice(1)||'list';
  const modal=document.getElementById(id);
  document.querySelectorAll('dialog[open]').forEach(d=>d.close());
- document.querySelectorAll('section').forEach(node=>node.hidden=node.id!==(['delivery','expired','connections','refused','account','list','resume','reconnect'].includes(id)?id:'chat'));
+ document.querySelectorAll('section').forEach(node=>node.hidden=node.id!==(['remote','delivery','expired','connections','refused','account','list','resume','reconnect'].includes(id)?id:'chat'));
  if(modal?.tagName==='DIALOG')modal.showModal();
 }
 addEventListener('hashchange',show);show();
+let stage=0;
+document.getElementById('simulate').onclick=()=>{
+ stage=(stage+1)%3;
+ document.getElementById('remoteState').textContent=['Working · Studio','Local approval needed','Unknown'][stage];
+ document.getElementById('remoteNote').hidden=!stage;
+ document.getElementById('remoteNote').textContent=['','Review the request on the computer.','Updates interrupted. Retrying…'][stage];
+ document.querySelector('#remote .pill').hidden=!!stage;
+};
+document.querySelector('#remote .pill').onclick=e=>{
+ const guided=e.target.getAttribute('aria-pressed')!=='true';
+ e.target.setAttribute('aria-pressed',String(guided));
+ e.target.textContent=guided?'Next message · Guide current work ⌄':'Next message · Queue ⌄';
+};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>location.hash='chat');
 $('.quote').onclick=()=>{const row=$('#original');row.focus({preventScroll:true});row.scrollIntoView({block:'center'});row.classList.add('highlight');setTimeout(()=>row.classList.remove('highlight'),1800)};
 $('#expand').onclick=()=>field.focus();

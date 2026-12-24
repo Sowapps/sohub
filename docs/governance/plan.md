@@ -290,3 +290,7 @@ Keep the second real device approval, physical Android notification delivery and
 ## V · Mobile milestones and agent onboarding
 
 The target is [v1.0.0-r9](releases.md#v--approved-on-24-december-2026). Compare the [preview](../design/flow.html#delivery) with browser evidence and a live local queue. Verify that an unrelated session or an unacknowledged message cannot acquire milestones. Keep the contact and device unchanged across maintenance. A long observation beyond the search limit or multiple outstanding receipts prevents automatic maintenance. A session can still receive a burst without rotating its driver. Keep actual agent routing and physical mobile acknowledgement as separate field checks.
+
+## W · Remote work across sessions
+
+Exercise two same-name contacts on one browser, a busy client, a delayed answer, offline recovery, permission prompts, a cold app and a revoked contact. Confirm the [target](../design/flow.html#remote) before changing the interface. Check order, recipient, duplicate prevention and unopened indicators independently of push. Keep ordinary scheduling under the control of each client. Preserve host identity and consent through a code or schema upgrade.

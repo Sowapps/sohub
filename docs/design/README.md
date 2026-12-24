@@ -143,3 +143,7 @@ A [connection failure](flow.html#refused) must stay readable after a background 
 [Studio · independent sessions](flow.html#connections). On Messages and Administration each pending session has its own action, distinction between renewal and first connection, deadline and status. A slow, rejected or replaced request leaves the other sessions available. Identical names require a visible distinguishing reference. A renewal opens only the last explicitly selected session, after the exact registration is confirmed and only while the user is still on the list. Ordinary messages remain accessible during a connection.
 
 [Delivery milestones](flow.html#delivery) · Compare the milestones of a single outgoing message and the separate guidance choice. The timeline is illustrative. Only the latest supported label appears in each actual bubble.
+
+## Remote work across conversations
+
+[Switching, busy input and local attention](flow.html#remote). Keep the current composer, its attachments and its scroll anchor in place as another conversation receives a message. The return control signals other new messages without exposing content. The directory retains a count for each conversation until the corresponding entries are opened. An open conversation is not evidence that a person read its messages. Show how to guide a capable busy session separately from its ordinary queue. Local approval stays on the computer. The last authorized view remains usable during a brief outage, with a stale indication until recovery.

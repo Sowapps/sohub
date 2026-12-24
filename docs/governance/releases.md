@@ -134,3 +134,7 @@ Target `v1.0.0-r8`. Diagnose the wait before a first attempt, distinguish a nati
 ## V · approved on 24 December 2026
 
 Target v1.0.0-r9. Show evidence per message from the host queue through the client turn and correlated answer. Keep ordinary queueing separate from guiding the current task. Check long turns, bursts and interruptions. Include reusable agent instructions, a contact-bound MCP publication path and a verifiable channel exercise. A successful socket test cannot establish model understanding. Keep physical checks and real per-client confirmations separate from the unchanged V1 register.
+
+### W · Approved on 24 December 2026
+
+Candidate v1.0.0-r10 qualifies the existing V1 journey across concurrent contacts. Receive shared messages while another chat is open, preserve unopened indicators, isolate drafts, make queued and guided input distinguishable, and recover after suspension or reconnection. Keep access deadlines and per-contact sharing policies. A browser receipt, opening a thread, a physical notification and human reading require different evidence. Retain the physical Android check at the release boundary. The V1 denominator remains 80.

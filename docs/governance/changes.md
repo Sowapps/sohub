@@ -41,3 +41,7 @@ Operator approval for delay diagnosis and driver continuity. Check the [aggregat
 ## 24 December · Reusable mobile channel instructions
 
 The operator approved reusable agent onboarding and a routing check. Supply the [agent guide](../agent.md) through the connector or the launcher. Keep the receiving project's governance unchanged. Distinguish the connector check from an agent's actual routing response and from receipt on the device. Exercise a wrong contact and a changed process before delivery. Record evidence privately and repeat the check on a new association.
+
+## 24 December · Whole-journey acceptance
+
+The operator requested a single plan across the remote workflow after separate fixes missed the interaction between contacts. Replace single-chat sign-off with a cross-contact exercise alongside the original isolated checks. Include background receipt, suspended refresh, reopening, an unrelated draft and a negative authorization case. A passing browser fixture never establishes physical notification delivery. Keep unresolved device evidence in the release register.
