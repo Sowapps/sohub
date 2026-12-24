@@ -223,7 +223,7 @@
     "pasteImage": "Paste an image",
     "removeImage": "Remove image",
     "imageLimit": "Select up to four JPEG, PNG or WebP images, 8 MiB each, up to 20 megapixels.",
-    "imageFailed": "Could not upload the image. Your draft is still here.",
+    "imageFailed": "Upload failed. Images remain on this page.",
     "imageUnavailable": "Image unavailable.",
     "clipboardUnavailable": "No accessible image. Try pasting in the text field.",
     "noImages": "This session does not accept images.",
@@ -274,5 +274,10 @@
     "inputWait": "Messages wait for an available editor",
     "inputGuide": "Messages wait · Guidance available",
     "inputUnknown": "Delivery unconfirmed",
-    "queuedWait": "Queued · Awaiting an available editor"
+    "queuedWait": "Queued · Awaiting an available editor",
+    "localQueued": "Queued on this device",
+    "uploading": "Uploading images…",
+    "checkingSend": "Checking delivery…",
+    "retrySend": "Retry",
+    "waitForMessages": "Finish pending sends before answering."
 }

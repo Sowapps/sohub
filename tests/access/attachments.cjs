@@ -96,10 +96,11 @@ module.exports = async function images(context,base) {
         await page.locator('.primary').tap();
         await page.getByText(/Échec du transfert/).waitFor();
         assert.equal(history.length,0);
-        assert.equal(await page.locator('#quoteDraft').isVisible(),true);
-        assert.equal(await rail.locator('img').count(),3);
-        await page.locator('.primary').tap();
-        await page.locator('article img').last().waitFor();
+        assert.equal(await page.locator('#quoteDraft').isVisible(),false);
+        assert.equal(await page.locator('article.local img').count(),3);
+        assert.equal(await editor.inputValue(),'');
+        await page.locator('.retrySend').tap();
+        await page.locator('article.outgoing:not(.local) img').last().waitFor();
         assert.equal(history.length,1);
         assert.equal(history[0].in_reply_to,reference.id);
         assert.equal(await page.locator('#quoteDraft').isVisible(),false);

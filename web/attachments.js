@@ -8,7 +8,7 @@ const attachments = (() => {
     let shown = '';
     const allowed = chat => chat.point.capabilities.includes('image.receive.v1');
     const steerable = chat => chat.point.capabilities.includes('turn.steer.v1');
-    const editable = chat => chat && chat === active && !blocked && !chat.unknown && !chat.sending && !chat.checking;
+    const editable = chat => chat && chat === active && !blocked && canWrite(chat.point);
     const digest = async file => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer())),
         byte => byte.toString(16).padStart(2, '0')).join('');
 
@@ -47,6 +47,24 @@ const attachments = (() => {
         }
     }
 
+    // Preserve screenshot text, transparency and animations. Only recompress large
+    // JPEGs, at native dimensions, when the measured transfer saving is substantial.
+    async function prepare(file) {
+        if (file.type !== 'image/jpeg' || file.size < 1048576) return file;
+        try {
+            const image = await createImageBitmap(file);
+            try {
+                const canvas = new OffscreenCanvas(image.width,image.height);
+                canvas.getContext('2d').drawImage(image,0,0);
+                const candidate = await canvas.convertToBlob({type:'image/jpeg',quality:0.92});
+                if (candidate.type === file.type && candidate.size > 0 && candidate.size <= file.size * 0.8) return candidate;
+            } finally { image.close(); }
+        } catch { /* Unsupported codec or memory pressure. Keep the original file. */ }
+        return file;
+    }
+
+    // Bound the number of decoded photos alive during camera bursts.
+    let preparation = Promise.resolve();
     async function add(chat, files) {
         if (!editable(chat)) return;
         if (!allowed(chat)) return notice(chat,t.noImages);
@@ -66,7 +84,11 @@ const attachments = (() => {
                 URL.revokeObjectURL(url);
                 return notice(chat,t.imageLimit);
             }
-            chat.files.push({id:crypto.randomUUID(), file, url, offset:0});
+            const item = {id:crypto.randomUUID(), file, url};
+            chat.files.push(item);
+            const ready = preparation.then(()=>prepare(file));
+            preparation = ready.then(()=>{});
+            item.ready = ready;
             notice(chat,'');
             $('#imageRail').lastChild?.scrollIntoView({block:'nearest',inline:'end'});
         }
@@ -168,23 +190,27 @@ const attachments = (() => {
         return response;
     }
 
-    async function upload(chat) {
-        for (const item of chat.files) {
-            const {file,id} = item;
+    async function upload(job) {
+        for (const item of job.files) {
+            if (item.uploaded) continue;
+            const id = item.id;
+            const file = await item.ready;
+            if (blocked) throw new Error();
             item.hash ??= await digest(file);
             // Probe a committed prefix on retry, including when a reservation has expired.
             let offset = 0;
             while (offset < file.size) {
                 const response = await exchange(id, {method:'POST', headers:{
-                    'Content-Type':'application/octet-stream','X-SoHub-Target':chat.point.id,
+                    'Content-Type':'application/octet-stream','X-SoHub-Target':job.target,
                     'X-SoHub-Digest':item.hash,'X-SoHub-Size':String(file.size),'X-SoHub-Offset':String(offset),
                 },body:file.slice(offset,offset+1048576)});
                 const next = (await response.json()).offset;
                 if (!Number.isInteger(next) || next <= offset || next > file.size) throw new Error();
                 offset = next;
             }
+            item.uploaded = true;
         }
-        return chat.files.map(item=>item.id);
+        return job.files.map(item=>item.id);
     }
 
     function retain(id, item) {
@@ -232,16 +258,34 @@ const attachments = (() => {
         bubble.prepend(row);
     }
 
+    function queued(bubble,job) {
+        if (!job.files.length) return;
+        const row = element('div','','imageRail');
+        job.files.forEach((file,index)=>{
+            const view = button('',()=>preview(file));
+            const img = new Image();
+            img.src = file.url;
+            img.alt = t.image+' '+(index+1);
+            view.append(img);
+            row.append(view);
+        });
+        bubble.prepend(row);
+    }
+
     function sent(chat) {
-        for (const item of chat.files || []) retain(item.id,item);
+        for (const item of chat.files || []) retain(item.id,{url:item.url});
         chat.guide = false;
         chat.files = [];
     }
     function clear() {
-        for (const chat of chats.values()) for (const item of chat.files || []) URL.revokeObjectURL(item.url);
+        for (const chat of chats.values()) {
+            for (const item of chat.files || []) URL.revokeObjectURL(item.url);
+            for (const job of chat.queue) for (const item of job.files) URL.revokeObjectURL(item.url);
+            chat.queue.length = 0;
+        }
         for (const item of cache.values()) URL.revokeObjectURL(item.url);
         cache.clear();
         dialog?.close();
     }
-    return {controls:sync, upload, sent, show, clear};
+    return {controls:sync, upload, sent, show, queued, clear};
 })();

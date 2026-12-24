@@ -108,7 +108,7 @@ function shortQuote(item) {
 }
 
 function canReply(chat, item) {
-    return active === chat && !blocked && canWrite(chat.point) && !chat.unknown && !chat.sending && !chat.checking
+    return active === chat && !blocked && canWrite(chat.point)
         && item.direction === 'incoming' && item.observed !== 'local' && typeof item.text === 'string'
         && ['received','read','transmitted'].includes(item.state)
         && chat.history.some(row => row.id === item.id && row.text === item.text && row.direction === item.direction
@@ -123,7 +123,7 @@ function selectReply(chat, item) {
 }
 
 function cancelReply() {
-    if (!active || active.sending || active.unknown || active.checking) return;
+    if (!active) return;
     active.reply = null;
     controls();
     $('#draft').focus({preventScroll:true});
@@ -149,28 +149,22 @@ cancelQuote?.addEventListener('touchend', event => {
 function controls() {
     if (!active || blocked) return;
     const chat = active;
-    const busy = chat.sending || chat.checking;
-    const canCheck = rights.includes('messages.get') && Boolean(chat.unknown);
-    if ($('#sync')) $('#sync').disabled = chat.syncing || busy || !navigator.onLine;
+    if ($('#sync')) $('#sync').disabled = chat.syncing || !navigator.onLine;
     $('#older').hidden = !chat.cursor;
-    $('#older').disabled = chat.syncing || busy || !navigator.onLine;
+    $('#older').disabled = chat.syncing || !navigator.onLine;
     $('#syncStatus').textContent = chat.syncNotice || '';
     $('#archive').hidden = !chat.point.archived_at;
     $('#archive').textContent = chat.point.archived_at ? t.archived : '';
     if (!$('form')) return;
     $('form').hidden = !canWrite(chat.point);
     $('#quoteDraft').hidden = !chat.reply;
-    $('#cancelReply').disabled = Boolean(chat.unknown || busy);
     const author = Array.from(chat.point.name);
     const name = author.slice(0,18).join('') + (author.length > 18 ? '…' : '');
     const quote = chat.reply ? name + ' — ' + shortQuote(chat.history.find(row => row.id === chat.reply)) : '';
     if ($('#quoteDraft span').textContent !== quote) $('#quoteDraft span').textContent = quote;
-    $('#draft').readOnly = Boolean(chat.unknown || busy);
-    const attached = attachments.controls(chat, Boolean(chat.unknown || busy));
+    const attached = attachments.controls(chat, false);
     $('#draft').required = !attached;
-    $('.primary').disabled = !navigator.onLine || busy || chat.unknown || (!chat.text.trim() && !attached);
-    $('#check').hidden = !canCheck;
-    $('#check').disabled = busy || !navigator.onLine;
+    $('.primary').disabled = !navigator.onLine || (!chat.text.trim() && !attached);
     $('#notice').textContent = chat.notice;
 }
 
@@ -234,13 +228,14 @@ function renderChat() {
         }
         history.insertBefore(bubble, anchor);
     }
+    outbox.render(active,history);
     showActivity();
     controls();
 }
 
 function select(point) {
     if (!chats.has(point.id)) {
-        chats.set(point.id, { point, history: [], text: '', notice: '', sending: false, checking: false, unknown: false });
+        chats.set(point.id, { point, history: [], text: '', notice: '', sending: false, queue: [] });
     }
     active = chats.get(point.id);
     active.point = point;
@@ -248,7 +243,7 @@ function select(point) {
     network();
     $('#recipient').focus();
     document.dispatchEvent(new Event('sohub-contact'));
-    if (!active.sending && !active.checking) syncHistory();
+    if (!active.sending) syncHistory();
 }
 
 async function syncHistory(older = false, background = false) {
@@ -280,10 +275,21 @@ async function syncHistory(older = false, background = false) {
             chat.point.activity = result.activity;
             if (active === chat) showActivity();
         }
-        const rows = result.items.filter(item => item.contact_point_id === chat.point.id).reverse().map(item => ({
+        // A live update can beat the POST response or supply its lost receipt.
+        const head = chat.queue[0];
+        if (head && !chat.sending && head.uncertain && result.items.some(item =>
+            item.direction === 'outgoing' && item.contact_point_id === chat.point.id
+            && item.original_request_id === head.intent.request_id)) {
+            attachments.sent(head);
+            chat.queue.shift();
+            changed = true;
+            queueMicrotask(() => outbox.drain(chat));
+        }
+        const rows = result.items.filter(item => item.contact_point_id === chat.point.id
+            && !(head && chat.sending && item.original_request_id === head.intent.request_id)).reverse().map(item => ({
             recovered: item.recovered, timing: item.content?.timing, images: item.content?.images,
             form: item.content?.form, questionUntil: item.question_until, answeredBy: item.answered_by,
-            observed: item.observed_as,
+            observed: item.observed_as, createdAt: item.created_at,
             id: item.id, replyTo: item.in_reply_to, text: item.content?.text, state: item.deliveries[0].state, direction: item.direction,
         }));
         let history = rows;
@@ -445,90 +451,6 @@ function directory(name) {
     load();
 }
 
-function confirmReceipt(chat, intent, result) {
-    if (!result.id || !result.deliveries?.[0]) throw new Error('unavailable');
-    if (result.in_reply_to !== intent.input.in_reply_to) throw new Error('request_conflict');
-    if (result.content && (result.content.text !== intent.input.content.text
-        || result.content.timing !== intent.input.content.timing
-        || JSON.stringify(result.content.images) !== JSON.stringify(intent.input.content.images))) throw new Error('request_conflict');
-    chat.change = (chat.change || 0) + 1;
-    const state = result.deliveries[0].state;
-    const item = chat.history.find(entry => entry.id === result.id);
-    if (item) item.state = state;
-    else chat.history.push({ id: result.id, text: intent.input.content.text, images: intent.input.content.images,
-        replyTo: intent.input.in_reply_to, timing: intent.input.content.timing, state });
-    attachments.sent(chat);
-    if (chat.unknown || chat.sending) {
-        chat.text = '';
-        chat.reply = null;
-    }
-    chat.last = intent;
-    chat.unknown = false;
-    chat.notice = '';
-}
-
-async function submit(event) {
-    event.preventDefault();
-    if (!active || !canWrite(active.point) || $('.primary').disabled || !navigator.onLine) return;
-    const chat = active;
-    if (new TextEncoder().encode(chat.text).length > 16384) {
-        chat.notice = t.invalid;
-        return controls();
-    }
-    const intent = {
-        request_id: crypto.randomUUID(),
-        expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString().replace(/\.\d+Z$/, 'Z'),
-        input: {
-            ...(chat.reply ? {in_reply_to:chat.reply} : {target:{kind:'contact_point', id:chat.point.id}}),
-            content: { type: 'text', version: 1, text: chat.text.trim() ? chat.text : t.image },
-        },
-    };
-    if (chat.guide) intent.input.content.timing = 'steer';
-    chat.sending = true;
-    chat.notice = t.pending;
-    controls();
-    try {
-        if (chat.files?.length) {
-            try {
-                intent.input.content.images = await attachments.upload(chat);
-            } catch {
-                chat.notice = t.imageFailed;
-                return;
-            }
-        }
-        confirmReceipt(chat, intent, await request('messages.send.v1', intent));
-    } catch (error) {
-        if (error.message === 'rate_limited') chat.notice = t.throttled;
-        else if (error.message === 'invalid_input') chat.notice = t.invalid;
-        else if (['not_found', 'unsupported_capability'].includes(error.message)) chat.notice = t.missing;
-        else if (error.message === 'expired') chat.notice = t.expired;
-        else {
-            chat.unknown = intent;
-            chat.notice = error.message === 'request_conflict' ? t.conflict : t.uncertain;
-        }
-    } finally {
-        chat.sending = false;
-        if (chat === active) renderChat();
-    }
-}
-
-async function checkStatus() {
-    const chat = active;
-    const intent = chat.unknown || chat.last;
-    if (!intent || chat.checking || !navigator.onLine) return;
-    chat.checking = true;
-    controls();
-    try {
-        const result = await request('messages.get.v1?original_request_id=' + intent.request_id);
-        confirmReceipt(chat, intent, result);
-    } catch (error) {
-        chat.notice = error.message === 'not_found' ? t.noProof : t.uncertain;
-    } finally {
-        chat.checking = false;
-        if (active === chat) renderChat();
-    }
-}
-
 for (const button of document.querySelectorAll('nav button')) {
     button.addEventListener('click', () => directory(button.dataset.view));
 }
@@ -551,13 +473,13 @@ $('#draft')?.addEventListener('input', event => {
     active.text = event.target.value;
     controls();
 });
-$('form')?.addEventListener('submit', submit);
+$('form')?.addEventListener('submit', outbox.submit);
 $('#sync')?.addEventListener('click', () => {
     document.dispatchEvent(new Event('sohub-contact'));
     syncHistory();
 });
 $('#older')?.addEventListener('click', () => syncHistory(true));
-$('#check')?.addEventListener('click', checkStatus);
+
 window.setInterval(() => {
     if (!navigator.onLine && !document.hidden) network();
 }, 10000);
@@ -581,7 +503,7 @@ async function refreshCapabilities(chat) {
 function refreshVisible() {
     if (blocked || document.hidden || !navigator.onLine || Date.now() < retryAt) return;
     if (active) {
-        if (!active.sending && !active.checking) {
+        if (!active.sending) {
             refreshCapabilities(active);
             syncHistory(false, true);
         }

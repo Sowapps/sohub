@@ -1,0 +1,148 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+
+// One FIFO per conversation in the current authenticated document. No data crosses sign-out.
+// Every queued send owns its reference, recipient, reply, delivery mode and attachment objects.
+const outbox = (() => {
+    const current = (chat, job) => !blocked && chats.get(chat.point.id) === chat
+        && chat.queue[0] === job && canWrite(chat.point);
+    const refresh = chat => { if (!blocked && active === chat) renderChat(); };
+    function submit(event) {
+        event.preventDefault();
+        const chat = active;
+        if (!chat || blocked || !canWrite(chat.point) || $('.primary').disabled || !navigator.onLine) return;
+        if (new TextEncoder().encode(chat.text).length > 16384) {
+            chat.notice = t.invalid;
+            return controls();
+        }
+        const content = {type:'text', version:1, text:chat.text.trim() ? chat.text : t.image};
+        if (chat.guide) content.timing = 'steer';
+        const now = Date.now();
+        const intent = {
+            request_id: crypto.randomUUID(),
+            expires_at: new Date(now + 15 * 60 * 1000).toISOString().replace(/\.\d+Z$/, 'Z'),
+            input: {...(chat.reply ? {in_reply_to:chat.reply} : {target:{kind:'contact_point',id:chat.point.id}}),content},
+        };
+        const job = {intent, target:chat.point.id, files:chat.files || [], at:new Date(now).toISOString(), state:'localQueued'};
+        chat.queue.push(job);
+        chat.text = chat.notice = '';
+        chat.files = [];
+        chat.reply = null;
+        chat.guide = false;
+        chat.last = intent;
+        $('#draft').value = '';
+        $('#draft').focus({preventScroll:true});
+        refresh(chat);
+        void drain(chat);
+    }
+
+    function accept(chat, job, result) {
+        const {input} = job.intent;
+        if (!result?.id || !result.deliveries?.[0] || result.in_reply_to !== input.in_reply_to
+            || (result.content && result.content.text !== input.content.text)) throw new Error('request_conflict');
+        if (!current(chat,job)) return;
+        chat.change = (chat.change || 0) + 1;
+        const item = chat.history.find(i => i.id === result.id);
+        if (!item) chat.history.push({id:result.id, direction:'outgoing', createdAt:result.created_at,
+            text:input.content.text, images:input.content.images, replyTo:input.in_reply_to,
+            timing:input.content.timing, state:result.deliveries[0].state});
+        attachments.sent(job);
+        chat.queue.shift();
+    }
+
+    async function drain(chat) {
+        const job = chat.queue[0];
+        if (!job || chat.sending || chat.formPending || !current(chat,job) || job.error || !navigator.onLine) return;
+        chat.sending = true;
+        let submitted = false;
+        try {
+            if (job.uncertain) {
+                // A missing acknowledgement can only trigger a read, never another POST.
+                job.state = 'checkingSend';
+                refresh(chat);
+                const result = await request('messages.get.v1?original_request_id=' + job.intent.request_id);
+                accept(chat,job,result);
+            } else {
+                if (Date.parse(job.intent.expires_at) <= Date.now()) {
+                    job.error = t.expired;
+                    return;
+                }
+                if (job.files.length) {
+                    job.state = 'uploading';
+                    refresh(chat);
+                    job.intent.input.content.images = await attachments.upload(job);
+                }
+                if (!current(chat,job)) return;
+                job.state = 'pending';
+                refresh(chat);
+                submitted = true;
+                accept(chat,job,await request('messages.send.v1',job.intent));
+            }
+        } catch (error) {
+            if (!current(chat,job)) return;
+            const code = error.message;
+            const rejected = {rate_limited:t.throttled, invalid_input:t.invalid, not_found:t.missing,
+                unsupported_capability:t.missing, expired:t.expired};
+            if (job.uncertain) job.error = code === 'not_found' ? t.noProof : t.uncertain;
+            else if (!submitted) job.error = t.imageFailed;
+            else if (Object.hasOwn(rejected,code)) job.error = rejected[code];
+            else {
+                job.uncertain = true;
+                if (!rights.includes('messages.get') || code === 'request_conflict') job.error = t.uncertain;
+            }
+        } finally {
+            chat.sending = false;
+            refresh(chat);
+            if (!blocked && canWrite(chat.point) && chat.queue[0] && !chat.queue[0].error) void drain(chat);
+        }
+    }
+
+    function render(chat, history) {
+        for (const job of chat.queue) {
+            const bubble = element('article','','outgoing local');
+            const {content,in_reply_to} = job.intent.input;
+            if (in_reply_to) bubble.append(element('blockquote',shortQuote(chat.history.find(row=>row.id===in_reply_to))));
+            attachments.queued(bubble,job);
+            bubble.append(element('p',content.text),element('small',job.error || t[job.state]));
+            if (job.error && canWrite(chat.point)) {
+                const retry = element('button',job.uncertain ? t.check : t.retrySend,'retrySend');
+                retry.type = 'button';
+                retry.disabled = !navigator.onLine || (job.uncertain && !rights.includes('messages.get'));
+                retry.onclick = () => {
+                    if (!current(chat,job) || chat.sending) return;
+                    job.error = '';
+                    void drain(chat);
+                };
+                bubble.append(retry);
+                if (!job.uncertain) {
+                    const cancel = element('button',t.cancel);
+                    cancel.type = 'button';
+                    cancel.onclick = () => {
+                        if (!current(chat,job) || chat.sending) return;
+                        for (const file of job.files) URL.revokeObjectURL(file.url);
+                        chat.queue.shift();
+                        refresh(chat);
+                        void drain(chat);
+                    };
+                    bubble.append(cancel);
+                }
+            }
+            history.append(bubble);
+        }
+    }
+
+    window.addEventListener('online', () => {
+        for (const chat of chats.values()) {
+            const head = chat.queue[0];
+            if (head?.uncertain) head.error = '';
+            if (head) { refresh(chat); void drain(chat); }
+        }
+    });
+    window.addEventListener('beforeunload',event=>{
+        if (!blocked && [...chats.values()].some(chat=>chat.queue.length)) {
+            event.preventDefault();
+            event.returnValue = true;
+        }
+    });
+    return {submit,render,drain};
+})();

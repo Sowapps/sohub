@@ -42,6 +42,7 @@ $connection = static function () use ($offer, $escape, $label) {
     <?php if (!$managing): ?><script defer src="/app/messages.js"></script>
     <script defer src="/app/live.js"></script>
     <script defer src="/app/questions.js"></script>
+    <script defer src="/app/outbox.js"></script>
     <script defer src="/app/attachments.js"></script><?php endif ?>
     <script defer src="/app/<?= $managing ? 'manage' : 'app' ?>.js"></script>
     <?php if (!$managing): ?>

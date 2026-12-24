@@ -295,6 +295,8 @@ const questionBoard = (() => {
             chat.history.push({ id: result.id, text: content.text, replyTo: item.id, state: result.deliveries[0].state });
         }
         const held = state.node.contains(document.activeElement);
+        state.chat.formPending = null;
+        queueMicrotask(()=>outbox.drain(chat));
         state.answeredId = result.id;
         state.intent = null;
         state.notice = '';
@@ -327,12 +329,20 @@ const questionBoard = (() => {
             state.notice = code === 'request_conflict' ? copy('conflict') : '';
         }
         apply(state);
+        if (!state.intent) {
+            state.chat.formPending = null;
+            queueMicrotask(()=>outbox.drain(state.chat));
+        }
         // The server decides whether the question is answered, expired or archived.
         if (reread && active === state.chat) syncHistory(false, true);
     }
 
     async function submit(state) {
         if (state.sending || state.checking || mode(state) !== 'open' || !navigator.onLine) return;
+        if (state.chat.queue.length || state.chat.formPending) {
+            state.notice = copy('waitForMessages');
+            return apply(state);
+        }
         const answer = validate(state);
         if (!answer) return;
         const intent = {
@@ -343,6 +353,7 @@ const questionBoard = (() => {
                 content: { type: 'text', version: 1, text: answer.text, answers: answer.answers },
             },
         };
+        state.chat.formPending = state;
         state.sending = true;
         state.notice = '';
         if (state.node.contains(document.activeElement) && document.activeElement !== state.send) {

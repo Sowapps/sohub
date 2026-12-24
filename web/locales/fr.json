@@ -223,7 +223,7 @@
     "pasteImage": "Coller une image",
     "removeImage": "Retirer l’image",
     "imageLimit": "Choisis jusqu’à quatre images JPEG, PNG ou WebP de 8 Mio et 20 mégapixels maximum chacune.",
-    "imageFailed": "Échec du transfert de l’image. Ton brouillon est conservé.",
+    "imageFailed": "Échec du transfert. Les images sont conservées dans cette page.",
     "imageUnavailable": "Image indisponible.",
     "clipboardUnavailable": "Aucune image accessible. Essaie de coller dans le champ de saisie.",
     "noImages": "Cette session n’accepte pas les images.",
@@ -274,5 +274,10 @@
     "inputWait": "Messages en attente de disponibilité",
     "inputGuide": "Messages en attente · Guidage possible",
     "inputUnknown": "Remise non confirmée",
-    "queuedWait": "En attente · Saisie indisponible"
+    "queuedWait": "En attente · Saisie indisponible",
+    "localQueued": "En attente sur cet appareil",
+    "uploading": "Transfert des images…",
+    "checkingSend": "Vérification de l’envoi…",
+    "retrySend": "Réessayer",
+    "waitForMessages": "Termine les envois en attente avant de répondre."
 }
