@@ -140,7 +140,8 @@
         for (const [id,info] of requests) {
             if (now()-info.started >= 600000 && !posting.has(id)) failure(id);
         }
-        const queue = [...requests.keys()].filter(id=>!posting.has(id));
+        const queue = [...requests.keys()].filter(id=>!posting.has(id)
+            && (!management || !requests.get(id).approved));
         const check = queue.length ? queue[cursor++ % queue.length] : null;
         const version = revision;
         discovery = new AbortController();
@@ -170,7 +171,7 @@
         } catch { /* Repeat discovery only. No implicit approval on a lost response. */ }
         finally {
             discovery = null;
-            if (requests.size) {
+            if (requests.size && (!management || [...requests.values()].some(info=>!info.approved))) {
                 const age = now()-[...requests.values()].at(-1).started;
                 if (age < 120000) schedule(age < 3000 ? 400 : age < 12000 ? 900 : 2000);
             }
