@@ -213,14 +213,29 @@ final readonly class TmuxEditor
         if ($log->editor !== $this || $literal === '' || !str_contains($literal, '[SoHub ')) return false;
         $first = $this->frame($columns);
         if (!$first || !$this->client->matches(...[...$first,$literal,false,[],null,$columns])) return false;
-        usleep(100000);
-        $log->verify();
-        if (!$log->idle() || $first !== $this->frame($width) || $width !== $columns) return false;
-        $consume();
-        if (!$this->current() || !$this->write(null,false,[$first[1],$first[2],$columns])) return false;
-        for ($i=0; $i<12; ++$i) {
-            usleep(50000);
-            if ($this->matches()) return true;
+        for ($step=0; $step<32; ++$step) {
+            usleep(100000);
+            $log->verify();
+            if (!$log->idle() || $first !== $this->frame($width) || $width !== $columns) return false;
+            if (!$step) $consume();
+            if (!$this->current() || !$this->write(null,false,[$first[1],$first[2],$columns])) return false;
+            for ($i=0; $i<12; ++$i) {
+                usleep(50000);
+                $next = $this->frame($width);
+                if (!$next || $width !== $columns) return false;
+                if ($this->client->matches(...[...$next,null])) return true;
+                if ($next !== $first) break;
+            }
+            // Claude cuts one displayed line at a time. Only continue on
+            // the exact shorter prefix predicted from that line, cursor at end.
+            if ($this->client !== AgentClient::Claude || $next === $first) return false;
+            $line = explode("\n",preg_replace('/\x1b\[[0-9;:]*m/', '', $first[0]))[$first[2]];
+            if (!str_starts_with($line,'  ') || !str_ends_with($line,' ')) return false;
+            $suffix = substr($line,2,-1);
+            if ($suffix === '' || !str_ends_with($literal,$suffix)) return false;
+            $literal = substr($literal,0,-strlen($suffix));
+            if (!$this->client->matches(...[...$next,$literal,false,[],null,$columns])) return false;
+            $first = $next;
         }
         return false;
     }
