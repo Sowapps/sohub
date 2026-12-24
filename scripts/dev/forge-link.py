@@ -428,7 +428,9 @@ def main():
     if not active():
         sys.exit('Link inactive.')
     log = (PRIVATE/'link.log').read_bytes()[-4096:]
-    if b'Session registered.' in log or b'Reply confirmed.' in log:
+    if log.rfind(b'Reconnecting the same session.') > max(log.rfind(b'Session registered.'),log.rfind(b'Reply confirmed.')):
+        print('Reconnecting.')
+    elif b'Session registered.' in log or b'Reply confirmed.' in log:
         print('Session registered.')
     elif b'Waiting for the original pane to resume.' in log:
         print('Waiting for the original pane to resume.')

@@ -155,7 +155,7 @@ def state(name):
     log = tail(name)
     # The most recent marker wins, so a later phase is never hidden by an earlier one.
     latest, current = -1, 'starting'
-    for marker, text in ((b'Waiting for the web service to return.', 'service restarting'),
+    for marker, text in ((b'Reconnecting the same session.', 'reconnecting'), (b'Waiting for the web service to return.', 'service restarting'),
                          (b'Session registered.', 'registered'), (b'Reply confirmed.', 'registered'),
                          (b'Waiting for the original pane to resume.', 'waiting for pane'), (WAITING, 'waiting for approval')):
         position = log.rfind(marker)

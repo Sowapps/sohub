@@ -1,0 +1,48 @@
+# @author Florent HAZARD <f.hazard@sowapps.com>
+"""Exercise real local driver replacement only inside the disposable bridge."""
+from pathlib import Path
+from unittest.mock import patch
+import os
+import runpy
+import signal
+import subprocess as sp
+import sys
+import tempfile
+import time
+
+assert os.environ.get('TEST_RENEWAL') and os.environ.get('TEST_LEDGER') == sys.argv[-3]
+assert sys.argv[1:3] == ['php','-d'] and sys.argv[4]=='scripts/link.php'
+start=runpy.run_path('scripts/dev/driver.py')['supervise']
+deadline=int(time.mktime(time.strptime(sys.argv[-1],'%Y-%m-%dT%H:%M:%SZ'))-time.timezone)
+spawn=sp.Popen
+child=None
+crashed=False
+offset=0
+def launch(*args,**kwargs):
+    global child
+    child=spawn(*args,**kwargs)
+    return child
+def finish(*_):
+    raise SystemExit(0)
+
+signal.signal(signal.SIGTERM,finish)
+with tempfile.TemporaryFile() as output:
+    def monitor():
+        global crashed,offset
+        lines=os.pread(output.fileno(),65536,offset).splitlines(keepends=True)
+        for line in lines:
+            if not line.endswith(b'\n'): break
+            offset+=len(line)
+            if line==b'Session registered.\n' and not crashed:
+                child.kill()
+                crashed=True
+            elif line in (b'Session registered.\n',b'Reply confirmed.\n'):
+                sys.stdout.buffer.write(line)
+                sys.stdout.flush()
+            elif line==b'Reconnecting the same session.\n':
+                print('Restarting isolated link after child failure',file=sys.stderr)
+            else:
+                print('Bridge driver status',line[:90],file=sys.stderr)
+    with patch('subprocess.Popen',launch):
+        sys.exit(start([],os.environ,sys.argv[1:],os.environ,output,monitor,lambda:None,
+                       deadline,sys.stdin.buffer.readline(256)))

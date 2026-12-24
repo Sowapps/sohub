@@ -13,6 +13,10 @@ if (PHP_SAPI !== 'cli' || $argc !== 9 || stream_isatty(STDIN)) {
 }
 $session = null;
 $status = 0;
+$checkpoint = false;
+$stop = false;
+$fd = getenv('SOHUB_RECOVERY_FD');
+$managed = is_string($fd) && ctype_digit($fd) && (int)$fd >= 3;
 try {
     [, $client, $binary, $socket, $target, $file, $ledger, $name, $until] = $argv;
     $pane = TmuxPane::pin($socket, $target) ?? throw new RuntimeException();
@@ -20,9 +24,13 @@ try {
     $log = new NativeTranscript($editor, $file);
     $forge = getenv('SOHUB_FORGE_LOOPBACK') === '1';
     $pin = null;
-    if ($forge && getenv('SOHUB_DRIVER_HANDOVER') === '1') {
+    if (($forge || $managed) && getenv('SOHUB_DRIVER_HANDOVER') === '1') {
         $pin = json_decode(fgets(STDIN, 8192), true, 8, JSON_THROW_ON_ERROR);
-        if (isset($pin['completed_thread'])) {
+        if (isset($pin['resume_thread'])) {
+            if (!$managed || !hash_equals($log->threadKey(), $pin['resume_thread'])) {
+                throw new RuntimeException();
+            }
+        } elseif (isset($pin['completed_thread'])) {
             if (!hash_equals($log->threadKey(), $pin['completed_thread'])) {
                 throw new RuntimeException();
             }
@@ -36,7 +44,7 @@ try {
         exit(75);
     }
     $host = new HttpsDeliveryTransport(getenv('SOHUB_ORIGIN'), trim((string) $credential), $forge);
-    unset($credential);
+
     fclose(STDIN);
     $stop = false;
     if (function_exists('pcntl_async_signals')) {
@@ -63,7 +71,8 @@ try {
     $steering = $client === 'codex' && getenv('SOHUB_SESSION_STEERING') === '1';
     $images = getenv('SOHUB_SESSION_IMAGES') === '1';
     $outbound = $sharing && getenv('SOHUB_SESSION_OUTBOUND') === '1';
-    $accept = static function ($secret, $recipient) use (&$reply, $forge) {
+    $accept = static function ($secret, $recipient) use (&$reply, &$sessionKey, $forge) {
+        $sessionKey = $secret;
         $reply = new SessionReply(getenv('SOHUB_MCP_ORIGIN'), $secret, $forge, $recipient);
     };
     if ($pin !== null) {
@@ -74,12 +83,39 @@ try {
         $session = TmuxSession::register($host, $pane, $name, $until, $accept, $sharing, $outbound, $images, $steering, $log->threadKey())
             ?? throw new RuntimeException();
     }
+    $resuming = isset($pin['resume_thread']);
     $feed = $sharing ? $log->feed($host, $session) : null;
     $unavailable = false;
     $prompt = new TmuxPrompt($session, $log, $images ? $host : null, $steering, $recovered ?? null);
     $driver = new LocalDelivery($ledger, $session->contact, $session->instance, $prompt);
     $publisher = $outbound && $session->recipient
         ? new Sowapps\SoHub\Link\LocalPublisher($ledger, $session, $reply) : null;
+    if ($managed && $outbound && $sharing && $publisher) {
+        // A single atomic frame through a private, inherited pipe. Only the
+        // live controller holds this after the driver exits. No transcript or
+        // interrupted command can be replayed by a replacement.
+        $socket = lstat($ledger.'/'.$session->contact.'.sock');
+        $packet = json_encode(['contact'=>$session->contact, 'instance'=>$session->instance,
+            'recipient'=>$session->recipient, 'deadline'=>$until, 'resume_thread'=>$log->threadKey(),
+            'host'=>trim($credential), 'session'=>$sessionKey, 'socket'=>[$socket['dev'],$socket['ino']]],
+            JSON_THROW_ON_ERROR)."\n";
+        $pipe = fopen("php://fd/$fd", 'wb');
+        if (!$pipe || strlen($packet)>2048 || fwrite($pipe,$packet)!==strlen($packet)) {
+            throw new RuntimeException();
+        }
+        fclose($pipe);
+        unset($packet);
+        $checkpoint = true;
+    }
+    unset($sessionKey,$credential);
+    if ($resuming) {
+        // Reconfirm the exact device and instance before reporting availability.
+        $op = Sowapps\SoHub\Protocol\Operation::Observe;
+        $result = Sowapps\SoHub\Protocol\Json::object($host->exchange($op,
+            ['contact_point_id'=>$session->contact,'instance'=>$session->instance]));
+        Sowapps\SoHub\Protocol\Contract::received($op,$result);
+        if ($result->result->id !== $session->contact) throw new RuntimeException();
+    }
     $link = new MachineLink($host, [$session->contact => $driver]);
     // Only discovery and an identical, unconfirmed reply can use this policy.
     $retry = static function (int $attempt) use (&$stop, $session, $log): bool {
@@ -104,6 +140,7 @@ try {
     ) : null;
     $pollAt = $feedAt = 0;
     $cursor = null;
+    $connected = true;
     echo "Session registered.\n";
     while (!$stop && $session->observe()) {
         $log->verify();
@@ -153,13 +190,20 @@ try {
         // Drain a burst promptly. A deferral or an empty poll restores the normal cadence.
         usleep(max(50000, min(500000, intdiv($pollAt - hrtime(true), 1000))));
     }
-} catch (Throwable) {
-    fwrite(STDERR, "Link stopped. Check local binding, access and uncertain deliveries before restarting.\n");
-    $status = 1;
+} catch (Throwable $failure) {
+    if ($checkpoint && !$stop && $session?->active()
+        && (!($resuming ?? false) || ($connected ?? false)
+            || $failure instanceof LinkUnavailable || $failure instanceof LinkThrottled)) {
+        fwrite(STDERR, "Reconnecting the same session.\n");
+        $status = 76;
+    } else {
+        fwrite(STDERR, "Link stopped. Check local binding, access and uncertain deliveries before restarting.\n");
+        $status = 1;
+    }
 } finally {
     try {
         unset($publisher);
-        $session?->end();
+        if ($status !== 76) $session?->end();
     } catch (Throwable) {
         fwrite(STDERR, "Retirement unconfirmed. Verify or revoke this session on the host.\n");
         $status = 1;

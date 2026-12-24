@@ -480,7 +480,9 @@ async function renew(phone) {
 }
 
 async function exchange(phone, token, renewed=false) {
-    const link = spawn('php', ['-d', 'openssl.cafile='+e.TEST_CERT, 'scripts/link.php', e.TEST_NAME,
+    const crash = !renewed && e.TEST_RENEWAL && e.SOHUB_SESSION_SHARING;
+    const prefix = crash ? ['-IB','tests/reconnect.py','php'] : [];
+    const link = spawn(crash ? 'python3' : 'php', [...prefix,'-d', 'openssl.cafile='+e.TEST_CERT, 'scripts/link.php', e.TEST_NAME,
         e.TEST_EXE, e.TEST_SOCKET, e.TEST_PANE, e.TEST_LOG, e.TEST_LEDGER, 'Temporary agent',
         new Date(Date.now()+300000).toISOString().slice(0,19)+'Z'], {
         stdio: ['pipe', 'pipe', 'inherit'], env: {...e, SOHUB_ORIGIN:'https://127.0.0.1:'+e.PORT,
@@ -512,6 +514,11 @@ async function exchange(phone, token, renewed=false) {
             link.stdin.end(token+'\n');
         }
         assert.equal((await lines.next()).value, 'Session registered.');
+        if (crash) {
+            assert.equal(execFileSync('psql',['-XAtc','SELECT count(*),count(revoked_at) FROM host_binding'],
+                {encoding:'utf8'}).trim(),'1|0');
+            console.log('Same contact after driver crash without another approval');
+        }
         if (renewed || e.SOHUB_ENROLLMENT_DIR) {
             await phone.waitForFunction(()=>!connectionStarted);
             assert.equal(await phone.evaluate(()=>sessionStorage.getItem('sohub-offer-'+scope)),null);
