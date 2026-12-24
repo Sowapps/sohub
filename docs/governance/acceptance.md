@@ -129,7 +129,7 @@ The extra android, relay and provider labels require separate evidence on the ac
 | resume.payload | Reload after a quoted image submission loses its response | The original bytes, target, quotation, timing and request identity are preserved | access/recovery.cjs | archive |
 | resume.scope | Return to a pending send with a new viewer or contact | Only the authorized original login and target can recover the saved content | access/recovery.cjs | archive |
 | resume.confirm | Reopen an interrupted send and find its server receipt | A confirmed write is removed locally and a missing write requires action | access/recovery.cjs | archive |
-| resume.owner | Open two tabs on the same recipient and close the writer | One writer at a time can submit and the remaining tab can take ownership | access/recovery.cjs | archive |
+| resume.owner | Open two tabs on the same recipient and close the writer | The second editor explains read-only access until the first writer releases it, then resumes without duplicate sends | access/recovery.cjs | archive |
 | resume.failure | Disable local storage or damage a saved send | The user sees the limitation and later jobs cannot bypass an unreadable head | access/recovery.cjs | archive |
 | poll.budget | Run two connectors and a browser through an admission window | Polling leaves budget for interactive sends without exceeding the limit | access/activity.php | archive |
 | evidence.retry | Throttle delivery evidence repeatedly within the deadline | Retries preserve the exact receipt and never resubmit message text | turn.php | archive |

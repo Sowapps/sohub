@@ -55,8 +55,12 @@ button,a{font-weight:700}article{font-size:15px;padding:10px 12px;border-radius:
 .editing textarea:focus{outline:2px solid #c2410c;outline-offset:-2px}
 :is(button:enabled,a[href]):active{filter:brightness(.86);background-color:#fae3d8}
 </style>
-<nav><a href="#mixed">Saved draft</a><a href="#remote">Remote work</a><a href="#remote" id="simulate">Change state</a><a href="#delivery">Delivery</a><a href="#list">Messages</a><a href="#resume">Resume</a><a href="#reconnect">Reconnect</a><a href="#connections">Sessions</a><a href="#refused">Refusal</a><a href="#chat">Compose</a><a href="#menu">Actions</a><a href="#contact">Contact</a><a href="#account">Sign in</a><a href="#expired">Access</a></nav>
+<nav><a href="#writer">Other tab</a><a href="#mixed">Saved draft</a><a href="#remote">Remote work</a><a href="#remote" id="simulate">Change state</a><a href="#delivery">Delivery</a><a href="#list">Messages</a><a href="#resume">Resume</a><a href="#reconnect">Reconnect</a><a href="#connections">Sessions</a><a href="#refused">Refusal</a><a href="#chat">Compose</a><a href="#menu">Actions</a><a href="#contact">Contact</a><a href="#account">Sign in</a><a href="#expired">Access</a></nav>
 <main>
+<section id="writer" class="chat"><header><a href="#list">←</a> Atlas · Codex</header>
+<div class="history"><article>Latest message<small>Received</small></article></div>
+<p role="status">Close this conversation in the other tab or app. Editing resumes automatically here.</p>
+<textarea disabled placeholder="Read only" aria-label="Message"></textarea></section>
 <section id="remote" class="chat">
 <header><a href="#list" aria-label="Messages · Other new messages">←</a><b>Atlas · Codex<small id="remoteState">Working</small></b><a href="#contact" class="caution" aria-label="Session may be out of sync">⚠</a><button aria-label="Previous messages">↶</button><button aria-label="Refresh">↻</button></header>
 <div class="history"><article>I’m running the mobile checks.<small>14:02 · Progress</small></article>
