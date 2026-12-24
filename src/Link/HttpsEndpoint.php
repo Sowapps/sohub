@@ -32,7 +32,7 @@ final readonly class HttpsEndpoint
         return ['origin' => $this->origin];
     }
 
-    public function request(string $path, ?string $body, array $headers, bool $binary = false): string
+    public function request(string $path, ?string $body, array $headers, bool $binary = false, ?int &$idle = null): string
     {
         // Explicit development-only transport behind the Forge sign-in.
         // The destination and port never come from the peer or a message.
@@ -81,6 +81,9 @@ final readonly class HttpsEndpoint
                     : '~^content-type:\s*application/json(?:;|$)~i', $headers)) {
                 throw new RuntimeException('Hub refused delivery exchange.');
             }
+            $hint = preg_grep('/^sohub-idle-seconds:/i', $headers);
+            $idle = count($hint) === 1 && preg_match('/^sohub-idle-seconds:\s*([1246])$/iD', reset($hint), $match)
+                ? (int) $match[1] : 1;
             $body = '';
             while (!feof($stream)) {
                 $remaining = intdiv($until - hrtime(true), 1000);

@@ -41,12 +41,12 @@ final class SessionFeed
         return (array) $payload->result;
     }
 
-    public function tick(): void
+    public function tick(int $idleSeconds = 1): void
     {
         if (time() < $this->next) {
             return;
         }
-        $this->next = time() + 3;
+        $this->next = time() + min(12, 3 * $idleSeconds);
         $policy = $this->exchange(Operation::Observe, $this->binding);
         $continuous = $policy['mode'] === 'continuous';
         if ($policy['mode'] === 'explicit' || (!$continuous && isset($policy['checked_at']))) {

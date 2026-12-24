@@ -23,9 +23,9 @@ final readonly class Registry
 
     // Called once per authenticated HTTP request, independently of any
     // transaction that may subsequently fail validation or be rolled back.
-    public function admit(string $contextId): void
+    public function admit(string $contextId, bool $poll = false): int
     {
-        $this->transaction->transaction(fn () => $this->access->admit($contextId));
+        return $this->transaction->transaction(fn () => $this->access->admit($contextId, $poll));
     }
 
     public function view(string $contextId): Context

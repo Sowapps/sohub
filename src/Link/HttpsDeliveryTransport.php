@@ -11,9 +11,15 @@ use Sowapps\SoHub\Protocol\Operation;
 
 // The local installation supplies one trusted origin and a host credential.
 // Delivery metadata and message text can never select a URL or header.
-final readonly class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport
+final class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport
 {
-    private HttpsEndpoint $endpoint;
+    private readonly HttpsEndpoint $endpoint;
+    private int $idle = 1;
+
+    public function idleSeconds(): int
+    {
+        return $this->idle;
+    }
 
     public function __construct(string $origin, #[\SensitiveParameter] string $credential, bool $forge = false)
     {
@@ -54,6 +60,8 @@ final readonly class HttpsDeliveryTransport implements DeliveryTransport, ImageT
         if (!$operation->writes() && $parameters) {
             $path .= '?'.http_build_query($parameters, '', '&', PHP_QUERY_RFC3986);
         }
-        return $this->endpoint->request($path, $operation->writes() ? $input : null, ['Accept: application/json']);
+        $raw = $this->endpoint->request($path, $operation->writes() ? $input : null, ['Accept: application/json'], idle: $idle);
+        if ($operation === Operation::Poll) $this->idle = $idle;
+        return $raw;
     }
 }

@@ -20,3 +20,18 @@ $f->sql("UPDATE request_budget SET resets_at = now() - interval '1 second'");
 $f->api('phone', 'devices.list.v1', 200);
 $f->check($f->sql('SELECT used FROM request_budget')->fetchColumn() === 1, 'New time window');
 $f->sql('UPDATE access_context SET budget_id = NULL WHERE budget_id = ?', [$budget]);
+$f->sql('UPDATE request_budget SET capacity=180, used=0 WHERE id=?', [$budget]);
+$f->sql('UPDATE access_context SET budget_id=? WHERE id=?', [$budget,$f->id('host')]);
+$interval = static function ($host) use ($f) {
+    $request = Request::create('/api/v1/deliveries.poll.v1',server:['HTTP_AUTHORIZATION'=>'Bearer test-api-'.$host]);
+    return $f->api->handle($request)->headers->get('SoHub-Idle-Seconds');
+};
+$f->check($interval('host') === '1', 'A single connector keeps its fast discovery cadence');
+$f->sql('UPDATE access_context SET budget_id=? WHERE id=?', [$budget,$f->id('mobile-link')]);
+$f->check($interval('host') === '2' && $interval('mobile-link') === '2', 'Concurrent connectors share idle capacity');
+$f->sql('UPDATE request_budget SET used=143 WHERE id=?', [$budget]);
+$f->check($interval('host') === '6', 'Reduce background traffic near capacity');
+$f->sql('UPDATE request_budget SET used=179 WHERE id=?', [$budget]);
+$f->check($interval('host') === '6' && $interval('mobile-link') === null, 'Pacing cannot bypass admission');
+$f->sql('UPDATE access_context SET budget_id = NULL WHERE budget_id = ?', [$budget]);
+$f->sql("UPDATE request_budget SET capacity=2,used=0 WHERE id=?", [$budget]);

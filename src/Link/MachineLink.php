@@ -77,20 +77,20 @@ final readonly class MachineLink
 
     private function call(Operation $operation, array $parameters): array
     {
-        try {
-            $raw = $this->transport->exchange($operation, $parameters);
-        } catch (LinkThrottled $refusal) {
-            // Preserve a completed terminal effect. Only an explicit refusal
-            // before admission permits resubmitting its identical evidence.
-            if ($operation !== Operation::Acknowledge) throw $refusal;
-            if (time() + $refusal->seconds >= strtotime($parameters['expires_at'])) {
-                throw new \RuntimeException('Acknowledgement would expire during backoff.');
-            }
-            if (sleep($refusal->seconds)) throw new \RuntimeException('Acknowledgement interrupted.');
+        while (true) {
             try {
                 $raw = $this->transport->exchange($operation, $parameters);
-            } catch (LinkThrottled $again) {
-                throw new \RuntimeException('Acknowledgement still refused.', previous: $again);
+                break;
+            } catch (LinkThrottled $refusal) {
+                // Retry only explicitly refused evidence, never terminal input.
+                if ($operation !== Operation::Acknowledge) throw $refusal;
+                $deadline = strtotime($parameters['expires_at']);
+                if ($refusal->seconds < 1 || $refusal->seconds > 60 || time() + $refusal->seconds >= $deadline) {
+                    throw new \RuntimeException('Acknowledgement would expire during backoff.');
+                }
+                if (sleep($refusal->seconds) || time() >= $deadline) {
+                    throw new \RuntimeException('Acknowledgement interrupted.');
+                }
             }
         }
         // Check wire shapes before associative decoding can turn an object into a list.

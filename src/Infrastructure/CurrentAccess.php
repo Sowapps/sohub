@@ -14,9 +14,9 @@ final readonly class CurrentAccess implements Access
 {
     public function __construct(private Database $db) {}
 
-    public function admit(string $contextId): void
+    public function admit(string $contextId, bool $poll = false): int
     {
-        $wait = $this->db->run(<<<'SQL'
+        $window = $this->db->run(<<<'SQL'
             UPDATE request_budget b SET
                 used = CASE WHEN b.resets_at <= statement_timestamp() THEN 1
                             ELSE least(b.used + 1, b.capacity::bigint + 1) END,
@@ -26,16 +26,33 @@ final readonly class CurrentAccess implements Access
             FROM access_context a
             WHERE a.id = ? AND a.budget_id = b.id AND a.revoked_at IS NULL AND a.expires_at > statement_timestamp()
             RETURNING CASE WHEN b.used > b.capacity
-                THEN greatest(1, ceil(extract(epoch FROM b.resets_at - statement_timestamp()))::bigint) ELSE 0 END
-            SQL, [$contextId])->fetchColumn();
-        if ($wait) {
-            throw new Fault('rate_limited', 429, 'Request limit reached.', (int) $wait);
+                THEN greatest(1, ceil(extract(epoch FROM b.resets_at - statement_timestamp()))::bigint) ELSE 0 END AS wait_seconds,
+                b.id, b.used, b.capacity
+            SQL, [$contextId])->fetch(PDO::FETCH_ASSOC);
+        if ($window && $window['wait_seconds']) {
+            throw new Fault('rate_limited', 429, 'Request limit reached.', (int) $window['wait_seconds']);
         }
         $this->db->run(<<<'SQL'
             UPDATE managed_credential k SET last_used_at = clock_timestamp()
             FROM access_context c WHERE c.id = ? AND k.context_id = c.id AND k.kind = 'personal'
                 AND c.revoked_at IS NULL AND c.expires_at > clock_timestamp()
             SQL, [$contextId]);
+        if (!$poll || !$window) return 1;
+        // A browser and its derived connectors share one admission window.
+        // Count only live owners of bindings, without disclosing their identities.
+        $hosts = (int) $this->db->run(<<<'SQL'
+            SELECT count(DISTINCT h.id) FROM access_context h
+            JOIN host_binding b ON b.context_id=h.id AND b.revoked_at IS NULL
+            JOIN contact_point p ON p.id=b.target_id AND p.ended_at IS NULL
+            WHERE h.budget_id=? AND h.revoked_at IS NULL AND h.expires_at>statement_timestamp()
+            SQL, [$window['id']])->fetchColumn();
+        if ($window['used'] * 5 >= $window['capacity'] * 4) return 6;
+        return match (true) {
+            $hosts <= 1 => 1,
+            $hosts === 2 => 2,
+            $hosts === 3 => 4,
+            default => 6,
+        };
     }
 
     public function current(string $contextId): Context

@@ -24,8 +24,8 @@ final readonly class Api
             if ($context === null) {
                 throw new Fault('unauthenticated', 401, 'Authentication required.');
             }
-            $this->registry->admit($context);
             $path = $request->getPathInfo();
+            $interval = $this->registry->admit($context, $this->audience === 'api' && $path === Operation::Poll->path());
             if ($this->audience === 'web') {
                 if ($request->headers->get('X-SoHub-View') !== $context) {
                     throw Fault::denied();
@@ -52,6 +52,7 @@ final readonly class Api
                 $input = $this->query($query);
             }
             $outcome = $this->registry->call($context, $op, $input);
+            if ($op === Operation::Poll) $headers['SoHub-Idle-Seconds'] = (string) $interval;
             return new JsonResponse($outcome->payload(), $outcome->created ? 202 : 200, $headers);
         } catch (Fault $fault) {
             if ($fault->retryAfter !== null) {

@@ -84,7 +84,7 @@ try {
     };
     $activity = getenv('SOHUB_SESSION_ACTIVITY') === '1';
     $previous = $lastDialog = $incident = $sentIncident = null;
-    $again = 0;
+    $again = $pollAt = 0;
     $cursor = null;
     echo "Session registered.\n";
     while (!$stop && $session->observe()) {
@@ -100,7 +100,7 @@ try {
                     $session->report($client,$state,getenv('SOHUB_SESSION_SERVER') ?: null,getenv('SOHUB_SESSION_PROJECT') ?: null,$incident);
                     $previous = $state;
                     $sentIncident = $incident;
-                    $again = time()+5;
+                    $again = time()+($host->idleSeconds() === 1 ? 5 : 7);
                 } catch (LinkThrottled $refusal) {
                     sleep($refusal->seconds);
                     continue;
@@ -112,7 +112,11 @@ try {
         }
         $publisher?->tick();
         try {
-            $cursor = $link->poll($cursor, $retry, $advanced);
+            $advanced = false;
+            if (hrtime(true) >= $pollAt) {
+                $cursor = $link->poll($cursor, $retry, $advanced);
+                $pollAt = $advanced || $cursor ? 0 : hrtime(true) + $host->idleSeconds() * 1_000_000_000;
+            }
         } catch (LinkThrottled $refusal) {
             // Recheck identity, eligibility and deadline on a fresh poll.
             $cursor = null;
@@ -136,7 +140,7 @@ try {
         }
         if ($feed && !$stop && $session->active()) {
             try {
-                $feed->tick();
+                $feed->tick($host->idleSeconds());
                 $unavailable = false;
             } catch (Throwable) {
                 // Publication failures must not stop ordinary correlated replies.
@@ -147,7 +151,7 @@ try {
             }
         }
         // Drain a burst promptly. A deferral or an empty poll restores the normal cadence.
-        usleep($advanced ? 50000 : 1000000);
+        usleep($advanced || $cursor ? 50000 : 500000);
     }
 } catch (Throwable) {
     fwrite(STDERR, "Link stopped. Check local binding, access and uncertain deliveries before restarting.\n");

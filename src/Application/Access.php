@@ -6,7 +6,7 @@ namespace Sowapps\SoHub\Application;
 
 interface Access
 {
-    public function admit(string $contextId): void;
+    public function admit(string $contextId, bool $poll = false): int;
 
     public function current(string $contextId): Context;
 
