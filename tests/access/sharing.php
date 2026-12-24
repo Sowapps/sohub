@@ -19,8 +19,13 @@ $f->check($call(Operation::Observe, $binding, bearer:$key)['mode'] === 'explicit
 $snapshot = $binding + ['events' => [['id' => $f->id('visible.final'), 'category' => 'final', 'text' => 'Local result']],
     'incomplete' => false, 'snapshot' => true];
 $call(Operation::Publish, $snapshot, 403, bearer:$key, revision:1);
+$f->check($call(Operation::Preferences,$peer)['catch_up'] === 5, 'New contact proposes five');
+foreach ([0,11,'5',1.5] as $limit) {
+    $call(Operation::Configure, $peer + ['mode'=>'demand','detail'=>'dialogue','catch_up'=>$limit], 400, revision:1);
+}
 $settings = $peer + ['mode' => 'demand', 'detail' => 'final'];
-$call(Operation::Configure, $settings, revision:1);
+$legacy = $call(Operation::Configure, $settings, revision:1);
+$f->check($legacy['catch_up'] === 1, 'An older browser enables only one item');
 $call(Operation::Configure, $settings, 409, revision:1);
 $call(Operation::Publish, $snapshot, 409, bearer:$key, revision:1);
 $call(Operation::Publish, ['snapshot' => false] + $snapshot, 403, bearer:$key, revision:2);
@@ -59,6 +64,31 @@ $f->check(!$f->sql("SELECT 1 FROM management_receipt WHERE intent::text LIKE '%L
 $call(Operation::Configure, ['mode'=>'explicit'] + $settings, revision:3);
 $call(Operation::Publish, $snapshot, 409, bearer:$key, revision:3);
 $call(Operation::Publish, $snapshot, 403, bearer:$key, revision:4);
+$batch = [];
+foreach (range(1,6) as $i) {
+    $batch[] = ['id'=>$f->id('sync.item.'.$i),'category'=>'final','text'=>'Recent '.$i];
+}
+$five = ['events'=>array_slice($batch,0,5)] + $snapshot;
+$more = ['events'=>$batch] + $snapshot;
+$window = ['catch_up'=>5] + $settings;
+$call(Operation::Configure, $window, revision:4);
+$call(Operation::Publish, $more, 403, bearer:$key, revision:5);
+$call(Operation::Publish, $five, bearer:$key, revision:5);
+$call(Operation::Publish, $five, 403, bearer:$key, revision:5);
+$call(Operation::Configure, ['mode'=>'continuous'] + $window, revision:5);
+$call(Operation::Publish, ['snapshot'=>false] + $five, 403, bearer:$key, revision:6);
+$call(Operation::Publish, $five, bearer:$key, revision:6);
+$inbox = $call(Operation::Inbox,$peer)['items'];
+$f->check(count($inbox)===5 && !$push->tick($send), 'Five silent messages, no duplicates or alerts');
+foreach ($inbox as $item) {
+    $call(Operation::Receive, ['delivery_id'=>$item['id']], revision:$item['revision']);
+}
+$texts = array_map(fn($item)=>$item['content']['text'], $call(Operation::History,$peer)['items']);
+$f->check(array_slice($texts,0,5)===['Recent 5','Recent 4','Recent 3','Recent 2','Recent 1'], 'Snapshot order');
+$call(Operation::Configure, ['catch_up'=>2] + $settings, revision:6);
+$call(Operation::Publish, $five, 409, bearer:$key, revision:6);
+$call(Operation::Publish, $five, 403, bearer:$key, revision:7);
+$f->check(count($call(Operation::History,$peer)['items'])===7, 'Narrowing retains history');
 $call(Operation::End, $binding, bearer:$key);
 $call(Operation::Observe, $binding, 404, bearer:$key);
 

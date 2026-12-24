@@ -17,7 +17,7 @@ final readonly class SessionSharing
     private function binding(Context $caller, stdClass $data, bool $write): array
     {
         $row = $this->db->run(<<<'SQL'
-            SELECT s.contact_id AS id, s.mode, s.detail, s.revision, s.incomplete,
+            SELECT s.contact_id AS id, s.mode, s.detail, s.catch_up, s.revision, s.incomplete,
                 to_char(s.checked_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS checked_at,
                 b.instance_id, b.context_id AS host, k.issuer_id AS owner, c.id AS sender
             FROM session_sharing s
@@ -46,7 +46,7 @@ final readonly class SessionSharing
         if (!$host) {
             $access->target($caller, $row['id']);
         }
-        $policy = array_intersect_key($row, array_flip(['id', 'mode', 'detail', 'revision', 'incomplete', 'checked_at']));
+        $policy = array_intersect_key($row, array_flip(['id', 'mode', 'detail', 'catch_up', 'revision', 'incomplete', 'checked_at']));
         return [array_filter($policy, static fn ($value) => $value !== null), $sender, $owner->source];
     }
 
@@ -63,11 +63,13 @@ final readonly class SessionSharing
             throw new Fault('stale_revision', 409, 'Review the current sharing settings.');
         }
         if (!isset($data->instance)) {
-            $this->db->run('UPDATE session_sharing SET mode = ?, detail = ?, checked_at = NULL,
+            // An older UI enabling sharing promised a one-message import.
+            $count = $data->catch_up ?? ($policy['mode'] === 'explicit' && $data->mode !== 'explicit' ? 1 : $policy['catch_up']);
+            $this->db->run('UPDATE session_sharing SET mode = ?, detail = ?, catch_up = ?, checked_at = NULL,
                 incomplete = false, revision = revision + 1 WHERE contact_id = ?',
-                [$data->mode, $data->detail, $policy['id']]);
+                [$data->mode, $data->detail, $count, $policy['id']]);
         } else {
-            if ($policy['mode'] === 'explicit' || ($data->snapshot && count($data->events) > 1)
+            if ($policy['mode'] === 'explicit' || (count($data->events) > ($data->snapshot ? $policy['catch_up'] : 4))
                 || ($policy['mode'] === 'demand' && (!$data->snapshot || isset($policy['checked_at'])))) {
                 throw Fault::denied();
             }

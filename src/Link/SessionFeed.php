@@ -15,7 +15,7 @@ final class SessionFeed
     private const int LINE = 2097152;
     private int $offset = 0;
     private ?VisibleEvents $reader = null;
-    private ?array $last = null;
+    private array $recent = [];
     private ?array $pending = null;
     private int $next = 0;
     private int $heartbeat = 0;
@@ -50,12 +50,15 @@ final class SessionFeed
         $policy = $this->exchange(Operation::Observe, $this->binding);
         $continuous = $policy['mode'] === 'continuous';
         if ($policy['mode'] === 'explicit' || (!$continuous && isset($policy['checked_at']))) {
-            $this->profile = $this->reader = $this->pending = $this->last = null;
+            $this->profile = $this->reader = $this->pending = null;
+            $this->recent = [];
             return;
         }
-        $profile = $policy['mode'].'/'.$policy['detail'];
+        $limit = $policy['catch_up'] ?? 1;
+        $profile = $policy['mode'].'/'.$policy['detail'].'/'.$limit.'/'.$policy['revision'];
         if ($profile !== $this->profile || $this->pending && $policy['revision'] !== $this->pending['expected_revision']) {
-            $this->reader = $this->pending = $this->last = null;
+            $this->reader = $this->pending = null;
+            $this->recent = [];
             $this->profile = $profile;
         }
         ($this->verify)();
@@ -70,7 +73,7 @@ final class SessionFeed
                 $this->reader = new VisibleEvents($this->client, $this->thread);
                 $this->reader->gap = $gap;
                 $this->offset = max(0, $size - self::WINDOW);
-                $this->last = null;
+                $this->recent = [];
                 if ($this->offset > 0) {
                     fseek($this->stream, $this->offset);
                     fgets($this->stream, self::LINE + 1);
@@ -100,10 +103,13 @@ final class SessionFeed
                 } else {
                     $entry = $this->reader->append($row, $this->offset, $policy['detail']);
                     if ($this->reader->relayed) {
-                        $this->last = null;
+                        $this->recent = [];
                     }
                     if ($entry) {
-                        $this->last = $entry;
+                        $this->recent[$entry['id']] = $entry;
+                        if (count($this->recent) > $limit) {
+                            array_shift($this->recent);
+                        }
                         if (!$snapshot) {
                             $events[] = $entry;
                         }
@@ -116,11 +122,17 @@ final class SessionFeed
             }
             if ($snapshot || !$events && !isset($policy['checked_at'])) {
                 $snapshot = true;
-                $events = $this->last ? [$this->last] : [];
+                $events = array_values($this->recent);
             }
             $this->pending = ['request_id' => (string) Uuid::v4(), 'expected_revision' => $policy['revision'],
                 'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 120),
                 'input' => $this->binding + ['events'=>$events, 'incomplete'=>$this->reader->gap, 'snapshot'=>$snapshot]];
+            // Match the exact JSON encoding used by HttpsDeliveryTransport. Escaped
+            // Unicode can exceed the wire budget even within the text limit.
+            while (strlen(json_encode($this->pending, JSON_THROW_ON_ERROR)) > Json::MAX_BYTES) {
+                $this->reader->gap = $this->pending['input']['incomplete'] = true;
+                array_shift($this->pending['input']['events']);
+            }
         }
         ($this->verify)();
         if (strtotime($this->pending['expires_at']) <= time()) {

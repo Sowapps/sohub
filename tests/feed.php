@@ -102,3 +102,26 @@ $two = ['type'=>'assistant','uuid'=>$uuid(),'parentUuid'=>$one['uuid'],'message'
 $check(!$reader->append($one, 0, 'final') && !$reader->append(['isSidechain'=>true]+$two, 1, 'final')
     && $reader->append($two, 2, 'final')['text'] === 'Reply', 'Only visible Claude reply');
 echo "Session sharing, catch-up, retry, origin and filters passed.\n";
+
+$host->policy['mode'] = 'demand';
+$host->policy['catch_up'] = 5;
+$request = static function () use ($host, $tick) {
+    $host->policy['revision']++;
+    unset($host->policy['checked_at']);
+    $tick();
+    return end($host->sent)['input'];
+};
+foreach (range(1,4) as $n) $append($turn("Ask $n","Reply $n"));
+$recent = $request();
+$check(array_column($recent['events'],'text')===['Reply 2','Ask 3','Reply 3','Ask 4','Reply 4'], 'Newest five in source order');
+$check($recent===$request(), 'Stable IDs after rescan');
+$host->policy['detail']='final';
+$check(array_column($request()['events'],'text')===['On request','Reply 1','Reply 2','Reply 3','Reply 4'], 'Filter before limiting, stop at phone exchange');
+$host->policy['catch_up']=2;
+$check(array_column($request()['events'],'text')===['Reply 3','Reply 4'], 'Updated depth');
+$host->policy['catch_up']=10;
+foreach (range(1,10) as $n) $append($turn("Large $n",str_repeat('é',8100).$n));
+$large=$request();
+$check($large['incomplete'] && count($large['events'])===2 && str_ends_with($large['events'][1]['text'],'10'),
+    'Bounded JSON snapshot preserves newest suffix');
+echo "Contact history depth, source order, privacy and size limits passed.\n";

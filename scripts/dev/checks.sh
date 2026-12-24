@@ -44,8 +44,8 @@ if [[ "$action" == log && $# == 2 && $2 =~ ^[a-zA-Z0-9-]+$ ]]; then
     exit 0
 fi
 case "$action" in
-    archive|window|browser|account|codex|claude|outage|terminal) ;;
-    *) echo 'Usage: checks.sh status|review NAME|log RUN|archive|window|browser|account|codex|claude|outage|terminal' >&2; exit 2 ;;
+    archive|sharing|window|browser|account|codex|claude|outage|terminal) ;;
+    *) echo 'Usage: checks.sh status|review NAME|log RUN|archive|sharing|window|browser|account|codex|claude|outage|terminal' >&2; exit 2 ;;
 esac
 [[ $# == 1 ]] || exit 2
 python3 -IB scripts/dev/authority.py --hook verify
@@ -111,6 +111,7 @@ pg_ctl -D "$cluster" -o "-c listen_addresses='' -k $work -c jit=off" -l "$work/p
 createdb sohub_test
 export SOHUB_TEST_DSN="pgsql:host=$work;dbname=sohub_test"
 case "$action" in
+    sharing) php tests/feed.php && php tests/access.php --sharing ;;
     window) php tests/access.php --window ;;
     archive) bash scripts/dev/acceptance.sh ;;
     browser) php tests/access.php --browser ;;

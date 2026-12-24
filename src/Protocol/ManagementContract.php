@@ -19,6 +19,7 @@ final class ManagementContract
         'targets' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 100, 'items' => self::ID],
     ];
 
+    private const array CATCH_UP = ['type' => 'integer', 'minimum' => 1, 'maximum' => 10];
     private const array MODE = ['enum' => ['explicit', 'continuous', 'demand']];
     private const array DETAIL = ['enum' => ['final', 'dialogue', 'progress']];
 
@@ -43,7 +44,7 @@ final class ManagementContract
             Operation::Configure => ['contact_point_id' => self::ID, 'mode' => self::MODE, 'detail' => self::DETAIL],
             Operation::Publish => ['contact_point_id' => self::ID, 'instance' => self::ID,
                 'incomplete' => self::BOOL, 'snapshot' => self::BOOL,
-                'events' => ['type' => 'array', 'maxItems' => 4, 'items' => self::object([
+                'events' => ['type' => 'array', 'maxItems' => 10, 'items' => self::object([
                     'id' => self::ID, 'category' => ['enum' => ['local', 'final', 'progress']],
                     'text' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 16384],
                 ])]],
@@ -65,6 +66,9 @@ final class ManagementContract
             Operation::Enroll => ['name' => self::NAME, 'valid_until' => self::TIME],
         };
         $request = ['request_id' => self::ID, 'expires_at' => self::TIME, 'input' => self::object($fields)];
+        if ($op === Operation::Configure) {
+            $request['input'] = self::object($fields, ['catch_up' => self::CATCH_UP]);
+        }
         if ($op === Operation::Activity) {
             $request['input'] = self::object($fields, ['server'=>self::NAME,'project'=>self::NAME,'incident'=>self::ID]);
         }
@@ -88,7 +92,7 @@ final class ManagementContract
         $fields = ['id' => self::ID];
         if (in_array($op, [Operation::Preferences, Operation::Observe, Operation::Configure, Operation::Publish], true)) {
             $result = self::object($fields + ['mode' => self::MODE, 'detail' => self::DETAIL,
-                'revision' => self::REVISION, 'incomplete' => self::BOOL], ['checked_at' => self::TIME]);
+                'revision' => self::REVISION, 'incomplete' => self::BOOL], ['checked_at' => self::TIME, 'catch_up' => self::CATCH_UP]);
             return self::object(['result' => $result] + ($op->writes() ? ['request_id' => self::ID] : []));
         }
         if ($op === Operation::Inbox) {

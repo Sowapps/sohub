@@ -20,7 +20,7 @@ The browser and host operations have distinct grants. Published items use the ex
 
 ### Recent-message window
 
-The optional integer `catch_up` is scoped to the contact. Values range from 1 to 10, with a default of 5 for new selections. Existing enabled policies keep their prior limit of 1. Omitting the field on configuration preserves the current value. An older host can still publish a single event. An updated host receiving no limit from an older server uses one. Explicit sharing never reads a transcript for this purpose.
+The optional integer `catch_up` is scoped to the contact. Values range from 1 to 10, with a default of 5 for new selections. Existing enabled policies keep their prior limit of 1. Omitting the field preserves the current value except when an older client first enables sharing. That transition retains its original one-message limit. An older host can still publish a single event. An updated host receiving no limit from an older server uses one. Explicit sharing never reads a transcript for this purpose.
 
 Select the newest eligible events after filtering, in transcript order, with stable IDs. Do not cross a phone exchange already relayed through the service. A refresh in continuous mode keeps following new items. A changed policy invalidates unconfirmed batches. A snapshot is one bounded request. If its encoded size would exceed the JSON budget, retain the newest fitting suffix and report the gap. A smaller limit never trims authorized stored history.
 
