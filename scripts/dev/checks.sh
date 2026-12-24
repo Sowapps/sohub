@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# @author Florent HAZARD <f.hazard@sowapps.com>
+# Run from the checkout being verified. Never read credentials from the Forge deployment.
+set -euo pipefail
+umask 077
+cd -P -- "$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}")")/../.."
+project=$PWD
+results=$project/local/checks
+revision=$(git rev-parse HEAD)
+short=${revision:0:10}
+action=${1:-status}
+if [[ "$action" == status && $# -le 1 ]]; then
+    TZ=Europe/Paris date '+%H:%M:%S'
+    git status --short --branch
+    python3 -IB - <<'PY'
+from pathlib import Path
+import json
+for file in sorted(Path('local/assignments').glob('*/status.json')):
+    item = json.loads(file.read_text())
+    print(file.parent.name, item.get('state'), item.get('seconds',''))
+for path in sorted(Path('local/checks').glob('*.log'),key=lambda p:p.stat().st_mtime)[-10:]:
+    with path.open('rb') as stream:
+        stream.seek(max(0,path.stat().st_size-5000))
+        lines=stream.read().decode(errors='replace').splitlines()
+    print(path.stem, *[line[:160] for line in lines[-2:]],sep=' | ')
+PY
+    exit 0
+fi
+if [[ "$action" == review && $# == 2 && $2 =~ ^[a-z][a-z0-9-]{0,40}$ ]]; then
+    file=local/assignments/$2/report.txt
+    if [[ -s "$file" ]]; then cat "$file"; else echo 'Review not yet available.'; fi
+    exit 0
+fi
+if [[ "$action" == log && $# == 2 && $2 =~ ^[a-zA-Z0-9-]+$ ]]; then
+    tail -n 40 "$results/$2.log"
+    exit 0
+fi
+case "$action" in
+    archive|browser|account|codex|claude|outage|terminal) ;;
+    *) echo 'Usage: checks.sh status|review NAME|log RUN|archive|browser|account|codex|claude|outage|terminal' >&2; exit 2 ;;
+esac
+[[ $# == 1 ]] || exit 2
+python3 -IB scripts/dev/authority.py --hook verify
+mkdir -p "$results"
+record=$(mktemp --suffix=.log "$results/$short-$action-XXXXXXXX")
+echo "Run $(basename "$record" .log)"
+exec >>"$record" 2>&1
+start=$SECONDS
+echo "Start $revision $action"
+work=
+cluster=
+finish() {
+    code=$?
+    trap - EXIT
+    if [[ -n "$cluster" && -e "$cluster/postmaster.pid" ]]; then
+        pg_ctl -D "$cluster" -m fast -w stop || code=1
+    fi
+    if [[ -n "$work" && ! -e "$cluster/postmaster.pid" ]]; then
+        python3 -IB -c 'import shutil,sys;shutil.rmtree(sys.argv[1])' "$work" || code=1
+    fi
+    echo "End $action $((SECONDS-start))s exit $code"
+    exit "$code"
+}
+trap finish EXIT
+if [[ -f local/runtime/env.sh ]]; then
+    source local/runtime/env.sh
+    export SOHUB_TEST_PREFIX="$ROOT"
+fi
+unset SOHUB_TEST_OFFER SOHUB_TEST_NGINX SOHUB_TEST_SHARING SOHUB_TEST_RENEWAL SOHUB_TEST_DIALOG SOHUB_CODEX_BASH_CHILD SOHUB_TEST_DSN
+export PW="$(dirname "$(realpath "$(command -v playwright)")")"
+export SOHUB_TEST_SHOTS=${record%.log}
+mkdir "$SOHUB_TEST_SHOTS"
+case "$action" in
+    codex|claude) python3 -IB scripts/dev/renewal.py "$action"; exit ;;
+esac
+work=$(mktemp -d /tmp/sohub-check-XXXXXXXX)
+case "$action" in
+    archive|outage|terminal)
+        mkdir "$work/source"
+        git archive "$revision" | tar -xf - -C "$work/source"
+        cd "$work/source"
+        COMPOSER_DISABLE_NETWORK=1 composer install --no-dev --no-plugins --no-scripts --no-interaction --no-progress --prefer-dist
+        ;;
+esac
+case "$action" in
+    outage) SOHUB_TEST_OFFER=1 python3 -IBu tests/bridge.py codex; exit ;;
+    terminal) SOHUB_CODEX_BASH_CHILD=1 python3 -IBu tests/terminal.py codex; exit ;;
+esac
+export PGHOST="$work"
+cluster="$work/pgdata"
+initdb -D "$cluster" --auth-local=trust --auth-host=reject --locale=C.UTF-8 >/dev/null
+pg_ctl -D "$cluster" -o "-c listen_addresses='' -k $work -c jit=off" -l "$work/pgsql.log" -w start
+createdb sohub_test
+export SOHUB_TEST_DSN="pgsql:host=$work;dbname=sohub_test"
+case "$action" in
+    archive) bash scripts/dev/acceptance.sh ;;
+    browser) php tests/access.php --browser ;;
+    account) php tests/account.php --browser ;;
+esac

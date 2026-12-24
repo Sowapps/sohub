@@ -76,7 +76,11 @@ const recovery = (() => {
         const name = draftName(chat);
         const text = chat.text;
         const revision = chat.draftRevision = (chat.draftRevision || 0)+1;
-        if (blocked || !key || !chat.release || !canWrite(chat.point)) return;
+        if (blocked || !canWrite(chat.point)) return;
+        if (!key || !chat.release) {
+            chat.draftFailed = !!text;
+            return;
+        }
         chat.draftSaving = true;
         const save = async () => {
             try {
@@ -176,6 +180,15 @@ const recovery = (() => {
     }
     function leave(chat) {
         if (!chat || chat.queue.length || chat.recovering || chat.draftSaving) return;
+        if (!canWrite(chat.point)) {
+            try { localStorage.removeItem(draftName(chat)); } catch {}
+        }
+        // Once ownership passes to another tab its newer saved draft wins.
+        if (chat.release && chat.savedDraft === chat.text && !chat.draftFailed) {
+            chat.text = '';
+            chat.savedDraft = undefined;
+            chat.draftRevision = 0;
+        }
         chat.release?.();
         chat.release = null;
         chat.initialized = chat.authorized = false;

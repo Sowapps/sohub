@@ -180,6 +180,7 @@ function controls() {
     if ($('#quoteDraft span').textContent !== quote) $('#quoteDraft span').textContent = quote;
     const attached = attachments.controls(chat, false);
     $('#draft').required = !attached;
+    $('#draft').readOnly = !!chat.locked;
     $('.primary').disabled = (recovery.eligible() && !chat.initialized) || !!chat.selecting || !navigator.onLine || (!chat.text.trim() && !attached);
     $('#notice').textContent = chat.locked ? t.anotherTab : chat.recoveryFailed ? t.recoveryFailed
         : chat.notice || (chat.draftFailed ? t.draftFailed : chat.memoryOnly ? t.memoryOnly : '');
@@ -317,6 +318,7 @@ async function syncHistory(older = false, background = false) {
         if (result.archived_at || (chat.point.session_until && !result.session_until)) {
             const newlyClosed = !chat.point.archived_at;
             chat.point = {...chat.point, capabilities:[], archived_at:result.archived_at || chat.point.session_until};
+            if (newlyClosed) recovery.leave(chat);
             if (newlyClosed && active === chat) {
                 $('#sessionDetails')?.close();
                 $('#messageOptions')?.close();
@@ -384,7 +386,7 @@ async function syncHistory(older = false, background = false) {
 }
 
 function displayId(id) {
-    const tag = element('span', '#' + id.slice(-8), 'identifier');
+    const tag = element('span', id, 'identifier');
     tag.title = id;
     return tag;
 }

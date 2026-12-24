@@ -185,7 +185,6 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
         $('#detailExpiry').hidden = !date;
         if (date) $('#detailExpiry').textContent = (chat.point.archived_at ? t.archivedAt : t.sessionUntil)
             +' '+new Date(date).toLocaleString(document.documentElement.lang);
-        $('#binding .identifier').textContent = chat.point.id;
         $('#sharing').hidden = true;
         save.textContent = t.saveRights;
         save.disabled = true;

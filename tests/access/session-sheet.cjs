@@ -73,6 +73,9 @@ module.exports = async function settings(context,base) {
         assert.equal(policy.mode,'continuous');
         await page.locator('#details').tap();
         await page.locator('#saveSharing:enabled').waitFor();
+        await page.locator('#technical summary').click();
+        await page.evaluate(()=>renderChat());
+        assert.equal(await page.locator('#binding .identifier').innerText(),contact.id);
         await shot('sheet');
         await page.locator('#closeDetails').tap();
         const field=page.locator('#draft');

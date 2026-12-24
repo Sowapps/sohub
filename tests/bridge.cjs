@@ -338,8 +338,10 @@ async function sharing(phone, lines) {
         await phone.locator('article.local .retrySend').waitFor();
         assert.equal(await phone.evaluate(()=>window.uploaded),200);
         const before = await phone.evaluate(()=>active.queue[0].intent);
+        const selected = await phone.evaluate(()=>active.point.id);
         await phone.reload();
-        await phone.locator('button.row:not([data-archived])').filter({hasText:'Temporary agent'}).click();
+        await phone.waitForFunction(id=>active?.point.id===id,selected);
+        assert(await phone.locator('#directory').isHidden());
         await phone.locator('.resumeSending').waitFor();
         const after = await phone.evaluate(()=>active.queue[0].intent);
         assert.equal(before.request_id,after.request_id);

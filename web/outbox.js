@@ -236,7 +236,7 @@ const outbox = (() => {
         });
         window.addEventListener('offline',()=>{ if (active?.queue.length) refresh(active); });
         window.addEventListener('beforeunload',event=>{
-            if (!blocked && [...chats.values()].some(chat=>chat.queue.some(job=>!job.slot))) {
+            if (!blocked && [...chats.values()].some(chat=>chat.draftSaving || chat.queue.some(job=>!job.slot))) {
                 event.preventDefault();
                 event.returnValue = true;
             }

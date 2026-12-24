@@ -58,3 +58,19 @@ Add `--detach` for a long assignment on a persistent host with tmux. Only the pr
 After the operator approves a named plan, keep a private mode-0600 `local/supervisor/active.json` in each supervised checkout. Record `plan`, candidate `version`, full starting commit `base`, `approval` equal to `GO`, the source and time in `evidence` and an array of approved action names in `scope`. Run `python3 -IB scripts/dev/authority.py ACTION` before each lot. Check the actual conversation. The record is a reminder, not proof of consent. The tool cannot decide whether a change belongs to a lot.
 
 After acceptance set `verified` to the full tested HEAD. In supervised checkouts the pre-push hook checks `publish` and the outgoing commit, and the Forge controller checks `deploy` for service changes. Configure `core.hooksPath` as `scripts/dev/hooks`. Preserve the directory and archive the active file privately on suspension or closure. Ordinary contributor checkouts have no supervisor directory.
+
+## Repeatable checks
+
+From the checkout under test, use `bash scripts/dev/checks.sh ACTION`. The runner loads the optional private runtime, resolves Playwright once, creates isolated PostgreSQL clusters when needed and retains private exit records and screenshots under `local/checks/`. It requires the existing local tools and a populated Composer cache. No Forge services or real model endpoints are used.
+
+| Action | Source and outcome |
+| --- | --- |
+| `status` | Working tree, assignment states and latest ten test summaries, including run IDs |
+| `review NAME` or `log RUN` | Completed review or last 40 lines of one run |
+| `browser` or `account` | Current checkout including local edits, using its own installed dependencies |
+| `archive` | Full acceptance on committed HEAD |
+| `terminal` | Committed Codex foreground child, busy queue, drafts and safety guards |
+| `codex` or `claude` | Committed mobile renewal exercise with HTTPS, images and a synthetic model |
+| `outage` | Committed discovery outage, simulated push and revocation |
+
+Use separate processes for independent exercises. Wait for the end record and verify the revision before attributing a result. An interrupted launch or an incomplete log is inconclusive.
