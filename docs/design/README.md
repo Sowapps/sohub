@@ -147,3 +147,5 @@ A [connection failure](flow.html#refused) must stay readable after a background 
 ## Remote work across conversations
 
 [Switching, busy input and local attention](flow.html#remote). Keep the current composer, its attachments and its scroll anchor in place as another conversation receives a message. The return control signals other new messages without exposing content. The directory retains a count for each conversation until the corresponding entries are opened. An open conversation is not evidence that a person read its messages. Show how to guide a capable busy session separately from its ordinary queue. Local approval stays on the computer. The last authorized view remains usable during a brief outage, with a stale indication until recovery.
+
+[Same-name approvals](flow.html#connections) retain distinct labels even for requests created within one millisecond. [Conversation list](flow.html#list) uses the same distinction for otherwise identical rows. Opening a notification must not replace a different selection made while it was loading. Preserve the active organization and require its current device rights again on return.

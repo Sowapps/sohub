@@ -140,3 +140,7 @@ Use the existing secondary text row below each outgoing bubble and the same word
 ### Concurrent conversations
 
 Use an accent dot with a white keyline inside the 44 px back control and an accessible name when another conversation needs attention. Keep counts in directory rows. Never add incoming text to another thread. Busy clients with steering can expose the next-message choice in a compact accent pill. Local blocks and unavailable updates use short, non-interactive status text. Suppress stale busy choices. Keep header height and full-width focused input stable. Preserve keyboard focus, 320 px layouts, reduced motion and the separate account identity.
+
+### Same-name connections and recovery
+
+Distinguish simultaneous identical labels using the shortest distinct trailing reference starting at six characters. Show it as secondary metadata only where ambiguity exists. A renewal reference belongs to its offer. Keep the approved contact ID for routing. The Messages tab may show the same accent dot from another area. Keep stale data labeled during a failed refresh and restore the reading anchor of each conversation on return.
