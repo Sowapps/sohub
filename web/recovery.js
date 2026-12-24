@@ -1,7 +1,7 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 
-// The browser stores sealed, already submitted intents only. The session key
+// Drafts and submitted intents have separate stores. The session key
 // is never persisted. A tab owns a single recipient's writer until it leaves.
 const recovery = (() => {
     let opening, db, key, withdrawn = false;
@@ -48,7 +48,9 @@ const recovery = (() => {
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error);
         });
-        if (!blocked) { await sweep(); purgeDrafts(false); }
+        drafts = await openDrafts().catch(()=>null);
+        await purgeDrafts(withdrawn);
+        if (!blocked) await sweep();
         else {
             key = null;
             if (withdrawn) await sweep(true);
@@ -60,45 +62,86 @@ const recovery = (() => {
             throw error;
         });
     }
-    // A draft never enters the delivery journal. Reuse the authorized view's
-    // in-memory key with a distinct purpose and a fresh IV on each edit.
+    // Keep unsent content separate from pending transmissions. Older tabs can
+    // finish their sends without blocking an upgrade to the outbox database.
     const draftPrefix = 'sohub.draft.v1/'+document.body.dataset.scope+'/';
     const draftName = chat => draftPrefix+chat.point.id;
-    function purgeDrafts(withdraw) {
+    let drafts;
+    const sealedFiles = new WeakMap();
+    function draftStore(mode, action) {
+        return new Promise((resolve,reject)=>{
+            const tx = drafts.transaction('drafts',mode);
+            tx.onabort = () => reject(tx.error);
+            const result = action(tx.objectStore('drafts'));
+            tx.oncomplete = () => resolve(result?.result);
+        });
+    }
+    function openDrafts() {
+        return new Promise((resolve,reject)=>{
+            const req = indexedDB.open('sohub-drafts',1);
+            req.onupgradeneeded = () => req.result.createObjectStore('drafts');
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+        });
+    }
+    async function purgeDrafts(withdraw) {
+        const remove = name=>name.startsWith(draftPrefix) === withdraw;
         try {
             for (const name of Object.keys(localStorage)) {
-                if (name.startsWith('sohub.draft.v1/') && name.startsWith(draftPrefix) === withdraw)
-                    localStorage.removeItem(name);
+                if (name.startsWith('sohub.draft.v1/') && remove(name)) localStorage.removeItem(name);
             }
-        } catch { /* Storage can be disabled. */ }
+        } catch { /* Legacy text storage may be disabled. */ }
+        if (drafts) await draftStore('readwrite',store=>{
+            const cursor = store.openKeyCursor();
+            cursor.onsuccess = () => {
+                const row = cursor.result;
+                if (!row) return;
+                if (remove(row.key)) store.delete(row.key);
+                row.continue();
+            };
+        });
+    }
+    const purpose = (name,id='body') => encoder.encode(JSON.stringify(['sohub.draft.v2',name,id]));
+    async function sealDraft(name,bytes,id) {
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const cipher = await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:purpose(name,id)},key,bytes);
+        return {iv,blob:new Blob([cipher])};
+    }
+    async function openPart(name,part,id) {
+        const bytes = await part.blob.arrayBuffer();
+        return crypto.subtle.decrypt({name:'AES-GCM',iv:part.iv,additionalData:purpose(name,id)},key,bytes);
     }
     function draft(chat) {
-        const name = draftName(chat);
-        const text = chat.text;
-        const revision = chat.draftRevision = (chat.draftRevision || 0)+1;
         if (blocked || !canWrite(chat.point)) return;
-        if (!key || !chat.release) {
-            chat.draftFailed = !!text;
+        const name = draftName(chat);
+        const text = chat.text, reply = chat.reply || null, images = [...(chat.files || [])];
+        const revision = chat.draftRevision = (chat.draftRevision || 0)+1;
+        if (!key || !chat.release || !drafts) {
+            chat.draftFailed = !!(text || reply || images.length);
             return;
         }
         chat.draftSaving = true;
         const save = async () => {
             try {
-                if (!text) localStorage.removeItem(name);
-                else {
-                    const iv = crypto.getRandomValues(new Uint8Array(12));
-                    const cipher = await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encoder.encode(name)},
-                        key,encoder.encode(text));
-                    if (revision !== chat.draftRevision || blocked || !key || !canWrite(chat.point)) return;
-                    const bytes = new Uint8Array(iv.length+cipher.byteLength);
-                    bytes.set(iv);
-                    bytes.set(new Uint8Array(cipher),iv.length);
-                    localStorage.setItem(name,btoa(String.fromCharCode(...bytes)));
+                const files = images.map(({id,file})=>({id,type:file.type}));
+                const body = await sealDraft(name,encoder.encode(JSON.stringify({text,reply,files})));
+                const parts = [];
+                for (const image of images) {
+                    if (revision !== chat.draftRevision || blocked) return;
+                    if (!sealedFiles.has(image)) {
+                        sealedFiles.set(image,image.file.arrayBuffer().then(bytes=>sealDraft(name,bytes,image.id)));
+                    }
+                    parts.push(await sealedFiles.get(image));
                 }
+                if (revision !== chat.draftRevision || blocked || !key || !chat.release || !canWrite(chat.point)) return;
+                await draftStore('readwrite',store=>text || reply || files.length
+                    ? store.put({body,parts},name) : store.delete(name));
+                try { localStorage.removeItem(name); } catch { /* No legacy storage. */ }
+                if (revision !== chat.draftRevision) return;
                 chat.savedDraft = text;
                 chat.draftFailed = false;
             } catch {
-                chat.draftFailed = true;
+                if (revision === chat.draftRevision) chat.draftFailed = true;
             } finally {
                 if (revision === chat.draftRevision) {
                     chat.draftSaving = false;
@@ -110,20 +153,41 @@ const recovery = (() => {
         void save();
     }
     async function readDraft(chat) {
-        if (chat.draftRevision || chat.text) {
-            if (chat.savedDraft !== chat.text) draft(chat);
+        if (chat.draftRevision || chat.text || chat.files?.length || chat.reply) {
+            if (chat.draftFailed) draft(chat);
             return;
         }
-        try {
-            const name = draftName(chat);
-            const saved = localStorage.getItem(name);
-            if (!saved) return;
-            const bytes = Uint8Array.from(atob(saved),c=>c.charCodeAt(0));
+        const name = draftName(chat);
+        const saved = drafts && await draftStore('readonly',store=>store.get(name));
+        let text, reply, files = [];
+        if (saved) {
+            const contents = JSON.parse(new TextDecoder().decode(await openPart(name,saved.body)));
+            text = contents.text;
+            reply = contents.reply;
+            if (contents.files.length !== saved.parts.length) throw new Error('incomplete');
+            for (const [index,{id,type}] of contents.files.entries()) {
+                const part = saved.parts[index];
+                const file = new Blob([await openPart(name,part,id)],{type});
+                const image = {id,file,ready:attachments.prepare(file)};
+                sealedFiles.set(image,Promise.resolve(part));
+                files.push(image);
+            }
+        } else {
+            // Support the previous release's text-only draft on the same login.
+            let legacy;
+            try { legacy = localStorage.getItem(name); } catch { return; }
+            if (!legacy) return;
+            const bytes = Uint8Array.from(atob(legacy),c=>c.charCodeAt(0));
             const plain = await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12),
                 additionalData:encoder.encode(name)},key,bytes.slice(12));
-            if (!blocked && chat.authorized && !chat.draftRevision && !chat.text && canWrite(chat.point))
-                chat.text = chat.savedDraft = new TextDecoder().decode(plain);
-        } catch { chat.draftFailed = true; }
+            text = new TextDecoder().decode(plain);
+        }
+        if (blocked || !chat.authorized || !chat.release || !canWrite(chat.point) || chat.draftRevision) return;
+        if (files.length && !chat.point.capabilities.includes('image.receive.v1')) throw new Error('images unavailable');
+        for (const image of files) image.url = URL.createObjectURL(image.file);
+        chat.files = files;
+        chat.reply = reply || null;
+        chat.text = chat.savedDraft = text;
     }
     async function save(job) {
         if (!db || !key || blocked) return;
@@ -182,9 +246,13 @@ const recovery = (() => {
         if (!chat || chat.queue.length || chat.recovering || chat.draftSaving) return;
         if (!canWrite(chat.point)) {
             try { localStorage.removeItem(draftName(chat)); } catch {}
+            if (drafts) void draftStore('readwrite',store=>store.delete(draftName(chat))).catch(()=>{});
         }
         // Once ownership passes to another tab its newer saved draft wins.
         if (chat.release && chat.savedDraft === chat.text && !chat.draftFailed) {
+            for (const item of chat.files || []) URL.revokeObjectURL(item.url);
+            chat.files = [];
+            chat.reply = null;
             chat.text = '';
             chat.savedDraft = undefined;
             chat.draftRevision = 0;
@@ -197,6 +265,7 @@ const recovery = (() => {
         if (chat.initialized || chat.recovering || !canWrite(chat.point) || !eligible()) return;
         chat.recovering = true;
         chat.locked = false;
+        chat.recoveryFailed = false;
         controls();
         try {
             await ready();
@@ -206,6 +275,7 @@ const recovery = (() => {
                 chat.initialized = true;
                 return;
             }
+            if (!chat.authorized) return;
             if (!await claim(chat)) { chat.locked = true; return; }
             const jobs = [];
             await transaction('readonly',store=>{
@@ -248,13 +318,21 @@ const recovery = (() => {
             chat.recoveryFailed = true;
         } finally {
             chat.recovering = false;
-            if (!chat.initialized || active !== chat) leave(chat);
+            if (!chat.initialized || active !== chat) {
+                const authorized = chat.authorized;
+                leave(chat);
+                // A history response may have arrived while opening the database.
+                if (active === chat && authorized && !chat.initialized && !chat.locked && !chat.recoveryFailed && !blocked) {
+                    chat.authorized = true;
+                    queueMicrotask(()=>start(chat));
+                }
+            }
             if (!blocked && active === chat) renderChat();
         }
     }
     function close(preserve) {
         withdrawn = !preserve;
-        if (withdrawn) purgeDrafts(true);
+        if (withdrawn) void purgeDrafts(true).catch(()=>{});
         for (const chat of chats.values()) chat.release?.();
         key = null;
         if (withdrawn && db) void sweep(true).catch(()=>{});
@@ -266,5 +344,6 @@ const recovery = (() => {
             if (count && body.isConnected && !blocked) body.append(element('small',t.savedHere+' · '+count,'savedHere'));
         }).catch(()=>{});
     }
-    return {start,leave,save,forget,close,badge,eligible,draft};
+    const pending = chat => eligible() && !chat.initialized;
+    return {start,leave,save,forget,close,badge,eligible,draft,pending};
 })();

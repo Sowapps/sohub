@@ -8,7 +8,7 @@ const attachments = (() => {
     let shown = '';
     const allowed = chat => chat.point.capabilities.includes('image.receive.v1');
     const steerable = chat => chat.point.capabilities.includes('turn.steer.v1');
-    const editable = chat => chat && chat === active && !blocked && canWrite(chat.point);
+    const editable = chat => chat && chat === active && !blocked && canWrite(chat.point) && !recovery.pending(chat);
     const digest = async file => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer())),
         byte => byte.toString(16).padStart(2, '0')).join('');
 
@@ -101,6 +101,7 @@ const attachments = (() => {
             }
             const item = {id:crypto.randomUUID(), file, url};
             chat.files.push(item);
+            recovery.draft(chat);
             const ready = preparation.then(()=>prepare(file));
             preparation = ready.then(()=>{});
             item.ready = ready;
@@ -179,6 +180,7 @@ const attachments = (() => {
             tools.append(button(t.galleryShort,()=>pick(active,'#gallery'),'M3 4h18v16H3zM3 17l5-5 4 4 4-6 5 7M8 8h1'),
                 button(t.cameraShort,()=>pick(active,'#camera'),'M3 6h5l2-3h4l2 3h5v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0'));
         }
+        for (const button of tools.children) button.disabled = busy;
         const rail = $('#imageRail');
         const files = chat.files || [];
         const key = [chat.point.id,busy,...files.map(file=>file.id)].join('/');
@@ -196,6 +198,7 @@ const attachments = (() => {
                 const remove = button('×',()=>{
                     if (!editable(chat)) return;
                     chat.files.splice(index,1);
+                    recovery.draft(chat);
                     URL.revokeObjectURL(file.url);
                     notice(chat,'');
                 });
@@ -312,5 +315,5 @@ const attachments = (() => {
         cache.clear();
         dialog?.close();
     }
-    return {controls:sync, upload, sent, show, queued, clear};
+    return {controls:sync, upload, sent, show, queued, clear, prepare};
 })();

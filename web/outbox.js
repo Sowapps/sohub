@@ -36,9 +36,9 @@ const outbox = (() => {
             refresh(chat);
         });
         chat.text = chat.notice = '';
-        recovery.draft(chat);
         chat.files = [];
         chat.reply = null;
+        recovery.draft(chat);
         chat.guide = false;
         chat.last = intent;
         $('#draft').value = '';
@@ -236,7 +236,7 @@ const outbox = (() => {
         });
         window.addEventListener('offline',()=>{ if (active?.queue.length) refresh(active); });
         window.addEventListener('beforeunload',event=>{
-            if (!blocked && [...chats.values()].some(chat=>chat.draftSaving || chat.queue.some(job=>!job.slot))) {
+            if (!blocked && [...chats.values()].some(chat=>chat.draftSaving || chat.draftFailed || chat.queue.some(job=>!job.slot))) {
                 event.preventDefault();
                 event.returnValue = true;
             }

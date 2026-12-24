@@ -58,6 +58,7 @@
     "cancelReply": "Cancel reply",
     "missingQuote": "Message unavailable",
     "messageOptions": "Message options",
+    "restoringDraft": "Restoring draft…",
     "draftFailed": "This draft is only available in the current page.",
     "sourceMissing": "The original message is unavailable.",
     "inReplyTo": "In reply to",

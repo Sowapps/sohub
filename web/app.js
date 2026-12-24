@@ -158,8 +158,9 @@ function canReply(chat, item) {
 }
 
 function selectReply(chat, item) {
-    if (!canReply(chat, item)) return;
+    if (!canReply(chat, item) || recovery.pending(chat)) return;
     chat.reply = item.id;
+    recovery.draft(chat);
     controls();
     $('#draft').focus({preventScroll:true});
 }
@@ -167,6 +168,7 @@ function selectReply(chat, item) {
 function cancelReply() {
     if (!active) return;
     active.reply = null;
+    recovery.draft(active);
     controls();
     $('#draft').focus({preventScroll:true});
 }
@@ -204,9 +206,11 @@ function controls() {
     const name = author.slice(0,18).join('') + (author.length > 18 ? '…' : '');
     const quote = chat.reply ? name + ' — ' + shortQuote(chat.history.find(row => row.id === chat.reply)) : '';
     if ($('#quoteDraft span').textContent !== quote) $('#quoteDraft span').textContent = quote;
-    const attached = attachments.controls(chat, false);
+    const restoring = recovery.pending(chat);
+    const attached = attachments.controls(chat, restoring);
+    $('#draft').placeholder = restoring ? t.restoringDraft : t.placeholder;
     $('#draft').required = !attached;
-    $('#draft').readOnly = !!chat.locked;
+    $('#draft').readOnly = restoring || !!chat.locked;
     $('.primary').disabled = (recovery.eligible() && !chat.initialized) || !!chat.selecting || !navigator.onLine || (!chat.text.trim() && !attached);
     $('#notice').textContent = chat.locked ? t.anotherTab : chat.recoveryFailed ? t.recoveryFailed
         : chat.notice || (chat.draftFailed ? t.draftFailed : chat.memoryOnly ? t.memoryOnly : '');
@@ -518,6 +522,8 @@ async function load(append = false, background = false) {
         const late = lateRead(epoch);
         if (late) for (const item of page.items) holdActivity(item.activity);
         const visible = page.items.some(item => !item.archived_at) || (!connectionStarted && page.items.length);
+        const focusedId = background && !append && $('#rows').contains(document.activeElement)
+            ? document.activeElement.closest('.row')?.point?.id : null;
         if (!append) {
             if (!late) directoryUpdate = Date.now();
             const snapshot = JSON.stringify([view, page.items]);
@@ -525,19 +531,6 @@ async function load(append = false, background = false) {
                 next = page.next_cursor;
                 $('#more').hidden = !next;
                 $('#feedback').textContent = directoryNotice(visible);
-                return;
-            }
-            // Refresh samples without destroying keyboard focus on a row.
-            if (background && $('#rows').contains(document.activeElement)) {
-                for (const node of document.querySelectorAll('#rows .sessionState')) {
-                    const current = page.items.find(point=>point.id===node.point.id);
-                    if (current?.activity) {
-                        Object.assign(node.point,current);
-                        updateLabel(node,node.point);
-                    }
-                }
-                // Rows were not rebuilt, so no snapshot describes them any more.
-                directorySnapshot = null;
                 return;
             }
             // A pre-sleep response must not become the reference for later reads.
@@ -573,6 +566,10 @@ async function load(append = false, background = false) {
             else group.append(row(item));
         }
         if (view === 'contacts') document.dispatchEvent(new Event('sohub-rows'));
+        if (focusedId) {
+            const target = [...document.querySelectorAll('#rows button.row')].find(row=>row.point.id===focusedId);
+            target?.focus({preventScroll:true});
+        }
         next = page.next_cursor;
         $('#more').hidden = !next;
         $('#feedback').textContent = directoryNotice(append ? $('#rows').childElementCount : visible);
