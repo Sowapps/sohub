@@ -44,7 +44,7 @@ module.exports = async function images(context,base) {
         const editor=page.locator('#draft');
         const resting=await editor.boundingBox();
         await editor.tap();
-        assert((await editor.boundingBox()).height >= resting.height+22);
+        assert((await editor.boundingBox()).height >= resting.height+22,JSON.stringify([resting,await editor.boundingBox()]));
         await editor.blur();
         assert.equal((await editor.boundingBox()).height,resting.height);
         await editor.fill('Review this');
