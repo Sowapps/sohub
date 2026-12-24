@@ -29,7 +29,7 @@ button,a{font-weight:700}article{font-size:15px;padding:10px 12px;border-radius:
 [data-connect]{transition:opacity .15s}[data-connect]:disabled{opacity:.7}
 @media(prefers-reduced-motion:reduce){[data-connect]{transition:none}}
 </style>
-<nav><a href="#list">Messages</a><a href="#resume">Resume</a><a href="#reconnect">Reconnect</a><a href="#chat">Compose</a><a href="#menu">Actions</a><a href="#contact">Contact</a><a href="#account">Sign in</a><a href="#expired">Access</a></nav>
+<nav><a href="#list">Messages</a><a href="#resume">Resume</a><a href="#reconnect">Reconnect</a><a href="#refused">Refusal</a><a href="#chat">Compose</a><a href="#menu">Actions</a><a href="#contact">Contact</a><a href="#account">Sign in</a><a href="#expired">Access</a></nav>
 <main>
 <section id="list"><b><strong>So</strong>Hub</b><h1>Messages</h1><input placeholder="Search conversations">
 <a class="row" href="#chat"><i>A</i><span>Atlas · Codex<small class="green">Available · Studio</small><small>The new version is ready.</small><small class="accent">2 saved on this device</small></span><time>08:12<b class="badge">2</b></time></a>
@@ -46,19 +46,31 @@ button,a{font-weight:700}article{font-size:15px;padding:10px 12px;border-radius:
 <div class="tools"><i><svg aria-hidden="true" width="18" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></i><textarea placeholder="Message"></textarea><i class="send"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></i></div></section>
 <section id="reconnect" hidden><h1>Messages</h1><article><b>Atlas · Codex</b><p>Reconnect this session to this device?</p><button class="primary" data-connect>Reconnect</button><small role="status"></small></article>
 <div class="row"><i>J</i><span>Journal · Claude<small>Working · Studio</small></span></div></section>
-<section id="expired" hidden><h1>Access unavailable</h1><a style="display:block;text-align:center" class="primary" href="#account">Return to SoHub</a></section>
+<section id="refused" hidden><h1>Messages</h1><p role="status">Connection unconfirmed. Check your contacts and devices before trying again.</p>
+<div class="row"><i>J</i><span>Journal · Claude<small>Working · Studio</small></span></div></section>
+<section id="expired"  hidden><h1>Access unavailable</h1><a style="display:block;text-align:center" class="primary" href="#account">Return to SoHub</a></section>
 <section id="account" hidden><b><strong>Sowapps</strong> Account</b><h1>Welcome</h1><p>Sign in to open SoHub.</p><label>Email<input type="email" disabled></label><label>Password<input type="password" disabled></label><button class="primary" disabled>Sign in</button></section>
 <dialog id="menu"><time>24/12/2026 · 08:12:07</time><button>Reply</button><button>Copy text</button><button>Show source</button><a href="#info">Message details</a><button data-close>Close</button></dialog>
 <dialog id="info"><b>Message details</b><p>Atlas · Codex</p><p>Registered by SoHub<br>24/12/2026 · 08:12:07</p><p>Received</p><button>Copy ID</button><button data-close>Close</button></dialog>
-<dialog id="contact"><b>Atlas · Codex</b><small class="green">Available · Studio</small><details><summary>Technical details</summary>Studio · Codex<br>Last check · 08:12:07</details><label>Session sharing<select><option>Explicit messages only</option><option>On demand</option><option>Continuous</option></select></label><p>Only messages sent through SoHub are shared.</p><button class="primary" data-close>Save</button><button data-close>Close</button></dialog>
+<dialog id="contact"><b>Atlas · Codex</b><small class="green">Available · Studio</small><details><summary>Technical details</summary>Studio · Codex<br>Last check · 08:12:07</details><label>Session sharing<select id="mode"><option>Explicit messages only</option><option selected>On demand</option><option>Continuous</option></select></label>
+<div id="choices"><label>Include<select><option>Final replies only</option><option selected>Conversation</option><option>Conversation and progress</option></select></label>
+<label>Recent messages to retrieve<select id="recent"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></label></div>
+<p id="help"></p><button class="primary" data-close>Save</button><button data-close>Close</button></dialog>
 </main><footer>Interactive preview · No data is sent</footer>
 <script>
 const $=s=>document.querySelector(s), form=$('form'), field=$('textarea');
+function setting(){
+ const i=$('#mode').selectedIndex;
+ $('#choices').hidden=i===0;
+ $('#help').textContent=['Only explicit messages are shared.','When opened or refreshed, retrieve recent messages. They may contain sensitive text.','Retrieve recent messages and follow new ones. They may contain sensitive text.'][i];
+}
+$('#mode').onchange=setting;
+setting();
 function show(){
  const id=location.hash.slice(1)||'list';
  const modal=document.getElementById(id);
  document.querySelectorAll('dialog[open]').forEach(d=>d.close());
- document.querySelectorAll('section').forEach(node=>node.hidden=node.id!==(['expired','account','list','resume','reconnect'].includes(id)?id:'chat'));
+ document.querySelectorAll('section').forEach(node=>node.hidden=node.id!==(['expired','refused','account','list','resume','reconnect'].includes(id)?id:'chat'));
  if(modal?.tagName==='DIALOG')modal.showModal();
 }
 addEventListener('hashchange',show);show();

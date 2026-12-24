@@ -131,3 +131,9 @@ In the [conversation studio](flow.html#chat), follow the quoted text back to its
 Show one row and a continuous history when the same phone reconnects to a verified thread on the same host. Keep independent and unverified conversations separate, even when their names match. Preserve the last visible preview while the new instance is empty. The history remains readable alongside a pending connection. Acknowledge the tap, distinguish approval from registration and update the conversation automatically when ready. Earlier sessions cannot receive new replies or form submissions.
 
 After an access refusal clear the private view immediately. Offer a single return to the authenticated application entry, which can reuse an existing login or ask for one. A transport outage alone must leave the current document intact. An approval may be checked again without resending it. Open only the exact renewed contact and only if the user has stayed in Messages.
+
+### Recent messages and connection outcomes
+
+The [contact sheet](flow.html#contact) offers explicit publication, on-demand checks or continuous sharing. For a participating connector, show a contact-specific selection of one to ten eligible recent messages beside the detail level. Suggest five for new selections. Existing authorized one-message settings retain that limit until changed. An explicit-only contact has no history controls. Saving a smaller value never deletes existing history. Changes require a fresh authorized read and a matching revision.
+
+A [connection failure](flow.html#refused) must stay readable after a background refresh. Keep it independent of directory loading, empty results and known messages. Clear it on a new attempt or a relevant confirmed connection. Do not retry an approval by itself.

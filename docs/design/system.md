@@ -124,3 +124,7 @@ Back closes the conversation before leaving Messages. Preserve unsent text local
 ### Continuity
 
 Use a muted, centered divider with the local date at a session boundary. Keep message actions attached to the original bubble. In narrow layouts, a single labeled action on its own line fills the available width within the card padding, including while busy. Small icon controls and paired actions keep their own layout. Show a short busy transition with reduced motion support and announce changes in a live status region.
+
+### Contact controls and connection feedback
+
+Use stacked full-width labeled native selects, minimum touch height 44 px. Place delivery mode, visible categories and recent count in that order. Hide inactive controls. State that the limit applies to a recent import and that signed-in contacts can share sensitive text. Keep the sheet scrollable with the action reachable on short screens. A connection failure has its own persistent live status next to the offer, separate from the updating directory. Use plain text with an action the user can take. The directory remains usable.
