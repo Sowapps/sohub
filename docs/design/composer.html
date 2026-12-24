@@ -119,6 +119,9 @@ dialog .art{height:min(57dvh,370px);border-radius:12px}
 article blockquote{margin:5px 0;padding:6px 9px;border-left:3px solid var(--accent);background:#ffffffa8;border-radius:4px;font-size:13px}
 article.plan{touch-action:pan-y pinch-zoom}
 article.replyReady{box-shadow:inset 4px 0 var(--accent)}
+@media(max-width:859px) and (prefers-reduced-motion:no-preference){
+ #log article.replyReady{translate:min(20px,6cqi) 0}
+}
 textarea:focus{min-height:min(68px,27dvh)}
 @media(max-width:859px){
  .input:has(textarea:focus){display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
@@ -132,7 +135,7 @@ textarea:focus{min-height:min(68px,27dvh)}
 .input textarea{border:1px solid white;border-block-width:11px;padding-block:0;line-height:22px;outline:1px solid #938d88;outline-offset:-1px}
 .input textarea:focus{outline:2px solid #c2410c;outline-offset:-2px}
 main>header{min-height:56px;padding-block:6px;box-sizing:border-box}
-@media(max-width:859px){#log{padding-inline:9px}#log article{max-width:94%}}
+@media(max-width:859px){#log{padding-inline:9px;container-type:inline-size}#log article{max-width:94%}}
 </style>
 </head>
 <body>
