@@ -224,19 +224,22 @@ const outbox = (() => {
         }
     }
 
-    window.addEventListener('online', () => {
-        for (const chat of chats.values()) {
-            const head = chat.queue[0];
-            if (head?.uncertain && !head.missing) head.error = '';
-            if (head) { refresh(chat); void drain(chat); }
-        }
-    });
-    window.addEventListener('offline',()=>{ if (active?.queue.length) refresh(active); });
-    window.addEventListener('beforeunload',event=>{
-        if (!blocked && [...chats.values()].some(chat=>chat.queue.some(job=>!job.slot))) {
-            event.preventDefault();
-            event.returnValue = true;
-        }
-    });
-    return {submit,render,drain};
+    // Navigation can interrupt deferred scripts before app.js creates its state.
+    function bind() {
+        window.addEventListener('online', () => {
+            for (const chat of chats.values()) {
+                const head = chat.queue[0];
+                if (head?.uncertain && !head.missing) head.error = '';
+                if (head) { refresh(chat); void drain(chat); }
+            }
+        });
+        window.addEventListener('offline',()=>{ if (active?.queue.length) refresh(active); });
+        window.addEventListener('beforeunload',event=>{
+            if (!blocked && [...chats.values()].some(chat=>chat.queue.some(job=>!job.slot))) {
+                event.preventDefault();
+                event.returnValue = true;
+            }
+        });
+    }
+    return {bind,submit,render,drain};
 })();

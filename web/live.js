@@ -55,6 +55,7 @@ function showActivity() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    if (typeof blocked === 'undefined') return;
     let current, retry, pending;
     const visible = () => !blocked && !document.hidden && navigator.onLine;
     function age() {

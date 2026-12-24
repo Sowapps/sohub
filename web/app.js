@@ -516,6 +516,7 @@ $('#draft')?.addEventListener('input', event => {
     active.text = event.target.value;
     controls();
 });
+outbox.bind();
 $('form')?.addEventListener('submit', outbox.submit);
 $('#sync')?.addEventListener('click', () => {
     document.dispatchEvent(new Event('sohub-contact'));

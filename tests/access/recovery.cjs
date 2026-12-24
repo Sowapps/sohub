@@ -3,6 +3,17 @@
 const assert = require('node:assert/strict');
 
 module.exports = async function recoveryTest(context,base) {
+    // A user can leave between deferred scripts. No outbox handler should
+    // reference globals before the application has initialized them.
+    const partial=await context.newPage();
+    const startup=[];
+    partial.on('pageerror',error=>startup.push(error.message));
+    await partial.addScriptTag({path:'web/outbox.js'});
+    await partial.evaluate(()=>{
+        for (const name of ['online','offline','beforeunload']) window.dispatchEvent(new Event(name));
+    });
+    await partial.close();
+    assert.deepEqual(startup,[]);
     const contact = {name:'Recovery',id:crypto.randomUUID(),capabilities:['text.receive.v1','image.receive.v1']};
     const errors=[], writes=[], uploads=[], receipts=new Map();
     let stall=true, denied=false, release;

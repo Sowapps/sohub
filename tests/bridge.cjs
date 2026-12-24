@@ -645,7 +645,7 @@ async function exchange(phone, token, renewed=false) {
         const context = profile ?? await browser.newContext(options);
         const page = context.pages()[0] ?? await context.newPage();
         page.setDefaultTimeout(20000);
-        page.on('pageerror', err => errors.push(err.message));
+        page.on('pageerror', err => errors.push(err.stack || err.message));
         page.on('response', r => { if (r.status() >= 500) errors.push([r.status(), new URL(r.url()).pathname]); });
         return page;
     }
