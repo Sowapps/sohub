@@ -51,7 +51,7 @@ final readonly class Api
                 }
                 $input = $this->query($query);
             }
-            $outcome = $this->registry->call($context, $op, $input);
+            $outcome = $this->registry->call($context, $op, $input, web: $this->audience === 'web');
             if ($op === Operation::Poll) $headers['SoHub-Idle-Seconds'] = (string) $interval;
             return new JsonResponse($outcome->payload(), $outcome->created ? 202 : 200, $headers);
         } catch (Fault $fault) {

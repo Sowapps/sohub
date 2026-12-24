@@ -93,6 +93,31 @@ final readonly class ManagedAccess implements Management
         return new Outcome($result, $request);
     }
 
+    public function timing(Context $caller, ?string $contact, ?stdClass $change): array
+    {
+        if ($contact && !CurrentAccess::canGuide($this->db, $caller, $contact)) {
+            throw Fault::denied();
+        }
+        $key = [$caller->actor, $contact];
+        if (!$change) {
+            $row = $this->db->run('SELECT mode, revision FROM message_timing
+                WHERE actor_id = ? AND contact_id IS NOT DISTINCT FROM ?', $key)->fetch(PDO::FETCH_ASSOC);
+            return $row ?: ['mode' => $contact ? 'inherit' : 'queue', 'revision' => 0];
+        }
+        // Separate creation and compare-and-swap. A stale nonzero revision
+        // must never insert a new row after removal.
+        if ($change->expected_revision === 0) {
+            $row = $this->db->run('INSERT INTO message_timing (actor_id, contact_id, organization_id, mode, revision)
+                VALUES (?, ?, ?, ?, 1) ON CONFLICT DO NOTHING RETURNING mode, revision',
+                [...$key, $contact ? $caller->organization : null, $change->mode]);
+        } else {
+            $row = $this->db->run('UPDATE message_timing SET mode = ?, revision = revision + 1
+                WHERE actor_id = ? AND contact_id IS NOT DISTINCT FROM ? AND revision = ?
+                RETURNING mode, revision', [$change->mode, ...$key, $change->expected_revision]);
+        }
+        return $row->fetch(PDO::FETCH_ASSOC) ?: throw new Fault('revision_conflict', 409, 'Preference has changed.');
+    }
+
     private function removeDevice(Context $caller, stdClass $write): array
     {
         $device = $this->db->run(<<<'SQL'

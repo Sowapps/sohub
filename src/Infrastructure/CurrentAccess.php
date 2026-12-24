@@ -140,6 +140,20 @@ final readonly class CurrentAccess implements Access
         );
     }
 
+    // Being allowed to send ordinary messages is not permission to guide a turn.
+    // The browser directory, preference resource and actual send use the same binding.
+    public const string GUIDANCE_TARGETS = <<<'SQL'
+        SELECT b.target_id FROM host_binding b JOIN managed_credential k ON k.context_id = b.context_id
+        JOIN access_context owner ON owner.id = k.issuer_id
+        WHERE b.revoked_at IS NULL AND owner.source_id = :guide_source AND owner.actor_id = :guide_actor
+        SQL;
+
+    public static function canGuide(Database $db, Context $caller, string $contact): bool
+    {
+        return (bool) $db->run(self::GUIDANCE_TARGETS.' AND b.target_id = :contact',
+            ['guide_source' => $caller->source, 'guide_actor' => $caller->actor, 'contact' => $contact])->fetchColumn();
+    }
+
     public function target(Context $caller, string $contactId): array
     {
         if (!$this->db->run(

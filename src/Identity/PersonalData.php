@@ -30,6 +30,11 @@ final readonly class PersonalData
                     JOIN organization o ON o.id = m.organization_id AND o.enabled
                     JOIN membership a ON a.organization_id = o.id AND a.actor_id = m.actor_id AND a.enabled
                     WHERE m.actor_id = ? AND m.represented_id IS NULL ORDER BY m.created_at, m.id'),
+                'timing' => $query('SELECT t.organization_id, t.mode, count(*) AS entries
+                    FROM message_timing t LEFT JOIN membership m ON m.organization_id = t.organization_id AND m.actor_id = t.actor_id
+                    LEFT JOIN organization o ON o.id = t.organization_id
+                    WHERE t.actor_id = ? AND (t.organization_id IS NULL OR (o.enabled AND m.enabled))
+                    GROUP BY t.organization_id, t.mode ORDER BY t.organization_id, t.mode'),
                 'sessions' => $query('SELECT created_at, deadline, revoked_at FROM login_session WHERE actor_id = ?
                     ORDER BY created_at'),
                 'events' => $query('SELECT occurred_at, event FROM login_event WHERE actor_id = ? ORDER BY sequence'),

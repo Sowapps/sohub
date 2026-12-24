@@ -14,11 +14,21 @@ final readonly class DirectoryQuery implements Directory
 {
     public function __construct(private Database $db) {}
 
-    public function page(Context $caller, Operation $operation, stdClass $filter): array
+    public function page(Context $caller, Operation $operation, stdClass $filter, bool $web = false): array
     {
         $cursor = new PageCursor($this->db, $caller, $operation, $filter);
         $params = ['context' => $caller->id, 'query' => $filter->query ?? '', 'organization' => $caller->organization];
         $retained = $operation === Operation::Contacts && SessionWindow::requested($caller, $filter);
+        $capabilities = 'r.capabilities';
+        if ($web && $operation === Operation::Contacts) {
+            $capabilities = "r.capabilities - 'turn.steer.v1'";
+            if ($caller->canChooseTiming()) {
+                $params['guide_source'] = $caller->source;
+                $params['guide_actor'] = $caller->actor;
+                $capabilities = 'CASE WHEN r.id IN ('.CurrentAccess::GUIDANCE_TARGETS.') THEN r.capabilities'
+                    ." ELSE r.capabilities - 'turn.steer.v1' END";
+            }
+        }
         $sql = match ($operation) {
             Operation::Devices => <<<'SQL'
                 SELECT r.id, r.revision, r.name,
@@ -26,8 +36,8 @@ final readonly class DirectoryQuery implements Directory
                 FROM device r JOIN allowed_device g ON g.device_id = r.id
                 WHERE r.revoked_at IS NULL AND (r.owner_id IS NULL OR r.owner_id = :person)
                 SQL,
-            Operation::Contacts => <<<'SQL'
-                SELECT r.id, r.revision, r.name, r.capabilities, r.availability,
+            Operation::Contacts => <<<SQL
+                SELECT r.id, r.revision, r.name, $capabilities AS capabilities, r.availability,
                     CASE WHEN a.contact_id IS NOT NULL THEN json_strip_nulls(json_build_object(
                         'client', a.client, 'server', a.server_name, 'project', a.project,
                         'observed_at', to_char(a.observed_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),

@@ -53,12 +53,20 @@ if (in_array($operation, ['remove_admin', 'remove_super'], true)) {
     }
     exit;
 }
-$request = Request::create('/api/v1/'.$operation.'.v1', 'POST', server: [
-    'HTTP_AUTHORIZATION' => 'Bearer test-api-'.($operation === 'messages.send' ? 'phone' : 'host'), 'CONTENT_TYPE' => 'application/json',
-], content: json_encode($write, JSON_THROW_ON_ERROR));
 echo "ready\n";
 if (fgets(STDIN) !== "go\n") {
     exit(1);
 }
-$response = $fixture->api->handle($request);
+if ($operation === 'preferences') {
+    $web = new \Sowapps\SoHub\Http\Web($fixture->registry, $fixture, 'https://hub.test');
+    $response = $web->handle(Request::create('/app/preferences', 'POST', server: [
+        'HTTP_AUTHORIZATION' => 'Bearer test-web-phone', 'CONTENT_TYPE' => 'application/json',
+        'HTTP_X_SOHUB_VIEW' => $ids['phone'], 'HTTP_ORIGIN' => 'https://hub.test',
+    ], content: json_encode($write, JSON_THROW_ON_ERROR)));
+} else {
+    $request = Request::create('/api/v1/'.$operation.'.v1', 'POST', server: [
+        'HTTP_AUTHORIZATION' => 'Bearer test-api-'.($operation === 'messages.send' ? 'phone' : 'host'), 'CONTENT_TYPE' => 'application/json',
+    ], content: json_encode($write, JSON_THROW_ON_ERROR));
+    $response = $fixture->api->handle($request);
+}
 echo json_encode([$response->getStatusCode(), $response->getContent()], JSON_THROW_ON_ERROR)."\n";

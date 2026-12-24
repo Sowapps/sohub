@@ -9,5 +9,5 @@ use stdClass;
 
 interface Directory
 {
-    public function page(Context $caller, Operation $operation, stdClass $filter): array;
+    public function page(Context $caller, Operation $operation, stdClass $filter, bool $web = false): array;
 }

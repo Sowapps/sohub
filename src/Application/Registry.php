@@ -33,16 +33,39 @@ final readonly class Registry
         return $this->transaction->transaction(fn () => $this->access->current($contextId));
     }
 
+    // Personal web defaults are not grants or agent operations.
+    public function timing(string $contextId, ?string $contact, ?stdClass $change): array
+    {
+        return $this->transaction->transaction(function () use ($contextId, $contact, $change) {
+            $caller = $this->access->current($contextId);
+            if (!$caller->canChooseTiming()) {
+                throw Fault::denied();
+            }
+            if ($contact !== null) {
+                $point = $this->access->target($caller, $contact);
+                if (!in_array('text.receive.v1', $point['capabilities'], true)
+                    || !in_array('turn.steer.v1', $point['capabilities'], true)) {
+                    throw Fault::denied();
+                }
+            }
+            $result = $this->management->timing($caller, $contact, $change);
+            if ($change) {
+                $this->access->current($contextId);
+            }
+            return $result;
+        });
+    }
+
     public function visible(string $contextId): array
     {
         return $this->view($contextId)->operations;
     }
 
-    public function call(string $contextId, Operation $operation, stdClass $input): Outcome
+    public function call(string $contextId, Operation $operation, stdClass $input, bool $web = false): Outcome
     {
         $caller = null;
         try {
-            return $this->transaction->transaction(function () use ($contextId, $operation, $input, &$caller) {
+            return $this->transaction->transaction(function () use ($contextId, $operation, $input, $web, &$caller) {
                 $caller = $this->access->current($contextId);
                 if (!in_array($operation, $caller->operations, true)) {
                     throw Fault::denied();
@@ -51,7 +74,7 @@ final readonly class Registry
                 $result = $operation->managed()
                     ? $this->management->change($caller, $operation, $input)
                     : match ($operation) {
-                    Operation::Devices, Operation::Contacts => new Outcome($this->directory->page($caller, $operation, $input)),
+                    Operation::Devices, Operation::Contacts => new Outcome($this->directory->page($caller, $operation, $input, $web)),
                     Operation::Poll => new Outcome($this->link->poll($caller, $input)),
                     Operation::Dispatch => $this->link->dispatch($caller, $input),
                     Operation::Acknowledge => $this->link->acknowledge($caller, $input),

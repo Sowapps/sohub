@@ -8,6 +8,8 @@ use Sowapps\SoHub\Application\Registry;
 use Sowapps\SoHub\Infrastructure\WebPush;
 use Sowapps\SoHub\Infrastructure\LocalEnrollment;
 use Sowapps\SoHub\Protocol\Fault;
+use Sowapps\SoHub\Protocol\Json;
+use Symfony\Component\Uid\Uuid;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Sowapps\SoHub\Protocol\Operation;
 use Symfony\Component\HttpFoundation\Request;
@@ -15,7 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class Web
 {
-    private const string VERSION = 'v1.0.0-r17';
+    private const string VERSION = 'v1.0.0-r18';
     private const string ROOT = __DIR__.'/../../web/';
 
     public function __construct(
@@ -53,10 +55,58 @@ final readonly class Web
         }
     }
 
+    private function preferences(Request $request): Response
+    {
+        $headers = ['Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff'];
+        try {
+            $context = $this->identity->authenticate($request, 'web');
+            if (!$context) {
+                return new Response('', 401, $headers);
+            }
+            if ($request->headers->get('X-SoHub-View') !== $context) {
+                throw Fault::denied();
+            }
+            $query = $request->server->get('QUERY_STRING', '');
+            $contact = null;
+            if ($query !== '') {
+                if (!preg_match('/^contact_point_id=([a-f0-9-]{36})$/D', $query, $match) || !Uuid::isValid($match[1])) {
+                    throw Fault::invalid();
+                }
+                $contact = $match[1];
+            }
+            $change = null;
+            if ($request->getRealMethod() === 'POST') {
+                $this->registry->admit($context);
+                if ($request->getContentTypeFormat() !== 'json') {
+                    throw Fault::invalid();
+                }
+                $change = Json::object(RequestBody::read($request));
+                if (count((array) $change) !== 2 || !is_int($change->expected_revision ?? null)
+                    || $change->expected_revision < 0 || $change->expected_revision > 9007199254740991
+                    || !in_array($change->mode ?? null, $contact ? ['queue','steer','inherit'] : ['queue','steer'], true)) {
+                    throw Fault::invalid();
+                }
+            } elseif ($request->getRealMethod() !== 'GET') {
+                return new Response('', 405, $headers);
+            } elseif (RequestBody::read($request) !== '') {
+                throw Fault::invalid();
+            }
+            return new JsonResponse($this->registry->timing($context, $contact, $change), 200, $headers);
+        } catch (Fault $error) {
+            if ($error->retryAfter !== null) {
+                $headers['Retry-After'] = (string) $error->retryAfter;
+            }
+            return new JsonResponse($error->payload(), $error->status, $headers);
+        }
+    }
+
     public function handle(Request $request): Response
     {
         if ($request->getRealMethod() !== 'GET' && $request->headers->get('Origin') !== $this->origin) {
             return new Response('', 403);
+        }
+        if ($request->getPathInfo() === '/app/preferences') {
+            return $this->preferences($request);
         }
         if (str_starts_with($request->getPathInfo(), '/app/v1/')) {
             return (new Api($this->registry, $this->identity, 'web'))->handle($request);
@@ -141,6 +191,7 @@ final readonly class Web
                 'offer'=>$offers[0] ?? null], 200, $headers);
         }
         foreach (['offer.js' => 'text/javascript', 'install.js' => 'text/javascript', 'scope.js' => 'text/javascript', 'app.css' => 'text/css', 'app.js' => 'text/javascript',
+            'preferences.js' => 'text/javascript', 'preferences.css' => 'text/css',
             'conversation.css' => 'text/css', 'conversation.js' => 'text/javascript', 'messages.js' => 'text/javascript',
             'questions.js' => 'text/javascript', 'questions.css' => 'text/css', 'live.js' => 'text/javascript', 'recovery.js' => 'text/javascript', 'outbox.js' => 'text/javascript', 'attachments.js' => 'text/javascript',
             'layout.css' => 'text/css', 'manage.css' => 'text/css', 'manage.js' => 'text/javascript'] as $name => $type) {
@@ -170,6 +221,9 @@ final readonly class Web
         $operations = array_map(static fn (Operation $op) => $op->operation(),
             array_values(array_filter($visible, static fn (Operation $op) => $op->major() === 1)));
         $can = static fn (Operation $op): bool => in_array($op, $visible, true);
+        // Stable cache partition only. Every write also requires this exact live browser view.
+        $preferenceScope = $viewer->canChooseTiming()
+            ? hash('sha256', 'sohub.preferences.v1/'.$viewer->actor.'/'.$viewer->organization) : '';
         $account = $this->accountOrigin;
         $first = $this->identity instanceof \Sowapps\SoHub\Identity\Browser && $this->identity->canInitialize($context);
         $workspace = $this->identity instanceof \Sowapps\SoHub\Identity\Browser

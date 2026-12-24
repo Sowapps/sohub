@@ -41,11 +41,47 @@ $host = $run($phone, Operation::Enroll, $new, $f->id('first.host'));
 $f->check(!isset($run($phone, Operation::Enroll, $new, $f->id('first.host'))['credential']), 'No duplicate credential');
 $credential = (new BearerIdentity($store))->authenticate(Request::create('/', server: [
     'HTTP_AUTHORIZATION' => 'Bearer '.$host['credential']]), 'api');
-$binding = ['instance' => $f->id('run'), 'name' => 'Agent', 'valid_until' => $name['valid_until']];
+$binding = ['steering' => true, 'instance' => $f->id('run'), 'name' => 'Agent', 'valid_until' => $name['valid_until']];
 $registered = $run($credential, Operation::Register, $binding);
 $contacts = $run($phone, Operation::Contacts)['items'];
 $f->check(array_column($contacts, 'id') === [$registered['contact_point_id']], 'Host session appears on phone');
 $f->check(!$run($ctx, Operation::Contacts)['items'], 'No other browser grant');
+// Two independent device logins share a personal default, never a contact grant.
+$timing = static function ($cookie, string $view, ?string $target = null, ?array $change = null) use ($hub, $browser) {
+    $path = '/app/preferences'.($target ? '?contact_point_id='.$target : '');
+    return $hub->handle(Request::create($path, $change ? 'POST' : 'GET', cookies: [Browser::COOKIE => $cookie->getValue()],
+        server: ['HTTP_ORIGIN' => $browser->origin, 'HTTP_X_SOHUB_VIEW' => $view, 'CONTENT_TYPE' => 'application/json'],
+        content: $change ? json_encode($change, JSON_THROW_ON_ERROR) : null));
+};
+$target = $registered['contact_point_id'];
+$f->check($timing($installed, $ctx, null, ['mode'=>'steer','expected_revision'=>0])->isSuccessful()
+    && $timing($phoneCookie, $phone)->getContent() === '{"mode":"steer","revision":1}', 'Two devices, one account preference');
+$f->check($timing($phoneCookie, $phone, $target)->getContent() === '{"mode":"inherit","revision":0}'
+    && $timing($phoneCookie, $phone, $target, ['mode'=>'steer','expected_revision'=>0])->isSuccessful()
+    && $timing($installed, $ctx, $target)->getStatusCode() === 404, 'Only the granted contact has an override');
+// Temporarily grant messaging on the same actor's other device, without giving it ownership.
+$f->sql('INSERT INTO allowed_contact VALUES (?,?,?)', [$org,$ctx,$target]);
+$offersSteering = static function ($cookie, string $view) use ($hub, $target) {
+    $response = $hub->handle(Request::create('/app/v1/contacts.list.v1?sessions=continuous',
+        cookies:[Browser::COOKIE => $cookie->getValue()], server:['HTTP_X_SOHUB_VIEW' => $view]));
+    $contacts = json_decode($response->getContent(), true)['result']['items'];
+    return in_array('turn.steer.v1', array_column($contacts, 'capabilities', 'id')[$target], true);
+};
+$f->check($offersSteering($phoneCookie, $phone) && !$offersSteering($installed, $ctx), 'Only the bound source may guide');
+$f->check($timing($installed, $ctx, $target)->getStatusCode() === 403
+    && $timing($installed, $ctx, $target, ['mode'=>'queue','expected_revision'=>1])->getStatusCode() === 403,
+    'A contact grant from another device cannot expose or replace the owner override');
+$f->sql('DELETE FROM allowed_contact WHERE context_id=? AND contact_id=?', [$ctx,$target]);
+$f->check($timing($phoneCookie, $phone, $target, ['mode'=>'inherit','expected_revision'=>1])->isSuccessful()
+    && $timing($phoneCookie, $phone, $target, ['mode'=>'queue','expected_revision'=>0])->getStatusCode() === 409
+    && $timing($phoneCookie, $phone, $target)->getContent() === '{"mode":"inherit","revision":2}'
+    && $timing($phoneCookie, $phone, $target, ['mode'=>'queue','expected_revision'=>2])->isSuccessful()
+    && $timing($phoneCookie, $phone)->getContent() === '{"mode":"steer","revision":1}',
+    'Inheriting preserves concurrency history and never changes the account default');
+$f->check($timing($installed, $phone)->getStatusCode() === 403, 'View header does not replace device login');
+$export = (new \Sowapps\SoHub\Identity\PersonalData($store))->export($login);
+$f->check(count($export['timing']) === 2 && !str_contains(json_encode($export['timing']), $target),
+    'Personal export summarizes timing without contact identifiers');
 $renew = $browser->start();
 parse_str(parse_url($renew->getTargetUrl(), PHP_URL_QUERY), $again);
 $flowKey = $renew->headers->getCookies()[0];
@@ -58,6 +94,8 @@ $againId = $browser->authenticate(Request::create('/', cookies: [
 ]), 'web');
 $f->check(array_column($run($againId, Operation::Contacts)['items'], 'id') === [$registered['contact_point_id']]
     && !$run($ctx, Operation::Contacts)['items'], 'SSO renewal preserves live contacts only on the same device');
+$f->check($timing($renewed->headers->getCookies()[0], $againId, $target)->getContent() === '{"mode":"queue","revision":3}',
+    'A fresh login keeps the authorized conversation preference');
 $sent = $run($phone, Operation::Send, ['target' => (object) ['kind' => 'contact_point', 'id' => $contacts[0]['id']],
     'content' => (object) ['type' => 'text', 'version' => 1, 'text' => 'Hello from the phone']]);
 $pending = $run($credential, Operation::Poll)['items'];

@@ -15,6 +15,7 @@ $browser = function (string $path, string $actor = 'phone', array $headers = [],
 };
 $f->check($browser('', 'unknown')->getStatusCode() === 401, 'No anonymous shell');
 $home = $browser('');
+require __DIR__.'/preferences.php';
 $outboxKey = static fn ($value, $view) => $web->handle(Request::create('https://hub.test/app/outbox-key',
     cookies: [\Sowapps\SoHub\Identity\Browser::COOKIE => $value], server: [
         'HTTP_AUTHORIZATION' => 'Bearer test-web-phone', 'HTTP_X_SOHUB_VIEW' => $view,
@@ -49,6 +50,9 @@ $f->check($browser('v1/messages.send.v1', 'outsider', body: $webWrite)->getStatu
 
 $f->sql("DELETE FROM allowed_operation WHERE context_id = ? AND operation = 'messages.send'", [$f->id('phone')]);
 $readOnly = $browser('')->getContent();
+$f->check($browser('preferences')->getStatusCode() === 403
+    && $browser('preferences', body: ['mode' => 'steer', 'expected_revision' => 2])->getStatusCode() === 403,
+    'No preference access after revocation');
 $f->check($outboxKey($secret, $f->id('phone'))->getStatusCode() === 403, 'Outbox key requires live send access');
 $f->check(str_contains($readOnly, 'id="conversation"') && str_contains($readOnly, 'id="sync"')
     && !str_contains($readOnly, '<form>'), 'History remains available without a composer');

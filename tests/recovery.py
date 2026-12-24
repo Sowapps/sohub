@@ -82,6 +82,8 @@ jit = off
             INSERT INTO access_context(id,organization_id,actor_id,client_id,session_id,source_id,channel,expires_at)
                 VALUES ('{context}','{org}','{person}',gen_random_uuid(),gen_random_uuid(),'{contact}','web',now()+interval '1 hour');
             INSERT INTO web_push(fingerprint,context_id,sealed_endpoint) VALUES ('sample','{context}','private endpoint');
+            INSERT INTO message_timing VALUES ('{person}',null,null,'queue',1), ('{person}','{org}','{other}','steer',1),
+                ('{actor}',null,null,'queue',1);
             INSERT INTO conversation VALUES ('{conversation}','{org}');
             INSERT INTO message(id,organization_id,conversation_id,request_id,actor_id,client_id,source_id,
                 target_id,channel,operation,major,content,expires_at)
@@ -125,6 +127,8 @@ jit = off
             assert sql(f"SELECT count(*) FROM account WHERE actor_id='{actor}'") == '1'
             assert sql(f"SELECT content->>'text' FROM message WHERE id='{msg}'") == '…'
             assert sql(f"SELECT content->>'text' FROM message WHERE in_reply_to='{msg}'") == 'other text'
+            assert sql(f"SELECT count(*) FROM message_timing WHERE actor_id='{person}'") == '0'
+            assert sql(f"SELECT count(*) FROM message_timing WHERE actor_id='{actor}'") == '1'
             assert sql("SELECT count(*) FROM web_push") == '0'
             assert sql("SELECT count(*) FROM delivery_work") == '0'
             assert sql("SELECT state FROM delivery") == 'rejected'

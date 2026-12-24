@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Sowapps\SoHub\Application;
 
+use Sowapps\SoHub\Protocol\Operation;
+
 // Only constructed after authentication and a fresh access check.
 final readonly class Context
 {
@@ -20,4 +22,12 @@ final readonly class Context
         public array $operations,
         public bool $administrator = false,
     ) {}
+
+    public function canChooseTiming(): bool
+    {
+        return $this->source && !$this->represented && !$this->delegation
+            && in_array($this->channel, ['web', 'phone'], true)
+            && in_array(Operation::Contacts, $this->operations, true)
+            && in_array(Operation::Send, $this->operations, true);
+    }
 }

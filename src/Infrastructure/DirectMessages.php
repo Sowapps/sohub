@@ -95,10 +95,7 @@ final readonly class DirectMessages implements Mailbox
             throw new Fault('unsupported_capability', 409, 'The contact does not accept plain text.');
         }
         if (isset($input->content->timing) && (!in_array('turn.steer.v1', $point['capabilities'], true)
-            || !$this->db->run('SELECT 1 FROM host_binding b JOIN managed_credential k ON k.context_id = b.context_id
-                JOIN access_context owner ON owner.id = k.issuer_id
-                WHERE b.target_id = ? AND b.revoked_at IS NULL AND owner.source_id = ? AND owner.actor_id = ?',
-                [$target, $caller->source, $caller->actor])->fetchColumn())) {
+            || !CurrentAccess::canGuide($this->db, $caller, $target))) {
             throw new Fault('unsupported_capability', 409, 'Guidance is unavailable for this sender or session.');
         }
         if (isset($input->content->answers)) {
