@@ -75,7 +75,7 @@ $f->check(count($call(Operation::Poll, [], bearer:$again['host'])['items'])===1,
 
 $queuedInput = $pending['id'];
 $simulate($pending, $instance, $again['host']);
-$queuedPin = ['message'=>$queuedInput, 'attempt'=>$f->sql('SELECT id FROM delivery_attempt WHERE delivery_id=?',[$queuedId])->fetchColumn(),
+$queuedPin = ['message'=>$queuedInput, 'attempt'=>$f->sql('SELECT id FROM delivery_attempt WHERE delivery_id=?',[$pending['deliveries'][0]['id']])->fetchColumn(),
     'literal'=>hash('sha256',TmuxEditor::bashLine($queuedInput,'Pending'))]+$queued;
 $f->check(refreshDriver($store,$queuedPin,false) === ['ready'=>true], 'Only one proven native text queue item');
 $refused(['queued_thread'=>hash('sha256','foreign')]+$queuedPin);

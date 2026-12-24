@@ -231,7 +231,7 @@ def runtime(until):
     return compose, env, time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(until))
 
 
-def serve(name, *, renewal=(), expected=None, profile=None):
+def serve(name, *, renewal=(), expected=None, profile=None, package=None):
     cfg = load(name)
     if profile is not None and cfg != profile:
         raise ValueError("Renewal profile changed")
@@ -252,6 +252,8 @@ def serve(name, *, renewal=(), expected=None, profile=None):
                 SOHUB_SESSION_ACTIVITY='1', SOHUB_SESSION_SERVER=cfg['server'], SOHUB_SESSION_PROJECT=cfg['project'])
     if cfg['client'] == 'codex':
         host['SOHUB_SESSION_STEERING'] = '1'
+    if package is not None:
+        host['SOHUB_DRIVER_HANDOVER'] = '1'
     if cfg['bash_child']:
         host['SOHUB_CODEX_BASH_CHILD'] = '1'
     link = ['bash', '-ec', 'if [[ -f local/runtime/env.sh ]]; then source local/runtime/env.sh; fi; '
@@ -270,8 +272,9 @@ def serve(name, *, renewal=(), expected=None, profile=None):
 
     with open_log(name) as messages:
         try:
+            options = {} if package is None else {'package': package}
             return supervise(offer_cmd, env, link, host, messages,
-                             lambda: monitor(cfg, pinned, messages), recheck, cfg['until'])
+                             lambda: monitor(cfg, pinned, messages), recheck, cfg['until'], **options)
         except (ValueError, OSError, sp.SubprocessError):
             return 1
 
@@ -359,6 +362,63 @@ def watch(name):
     return renew(name,cfg,pinned,pair,eligible)
 
 
+def handover(name, apply=False):
+    # Replacing the observer never changes the terminal, the deadline or the selected user.
+    cfg = load(name)
+    pinned = identity(cfg)
+    main = runpy.run_path(str(Path(__file__).with_name('forge-link.py')))
+    proof = runpy.run_path(str(Path(__file__).with_name('queued.py')))['proof']
+    ledger = profile_dir(name)/'ledger'
+    if state(name) != 'registered':
+        raise ValueError('Expected an active profile')
+    exclusive(name,cfg)
+    pin, line = proof(cfg,ledger,main)
+    compose, env, deadline = runtime(cfg['until'])
+    pin.update(actor=cfg['actor'], org=cfg['org'], label=cfg['label'], deadline=deadline)
+    if load(name) != cfg or identity(cfg) != pinned or not active(name):
+        raise ValueError('Changed target')
+    result = sp.run([*compose,'php','scripts/refresh.php','apply' if apply else 'check'],
+                    env=env, input=json.dumps(pin).encode()+b'\n', stdout=sp.PIPE, stderr=sp.DEVNULL,
+                    timeout=15, check=True)
+    response = json.loads(result.stdout)
+    if not apply:
+        if response != {'ready': True}:
+            raise ValueError('Unexpected check result')
+        print('Pinned queue ready for maintenance.')
+        return 0
+    package = json.dumps(dict(pin,line=line,**response),ensure_ascii=False).encode()+b'\n'
+    for _ in range(120):
+        if not active(name):
+            break
+        time.sleep(.25)
+    if active(name) or identity(cfg) != pinned or load(name) != cfg:
+        raise ValueError('Previous driver did not retire safely')
+    exclusive(name,cfg)
+    sp.run([*mux(name),'rename-session','-t','='+session(name)+'-update',session(name)],check=True)
+    return serve(name,profile=cfg,expected=pinned,package=package)
+
+
+def upgrade(name, command):
+    sp.run([sys.executable,'-IB','scripts/dev/authority.py','continuity'],check=True)
+    if command == '_upgrade':
+        return handover(name,True)
+    handover(name)
+    if command == 'check-upgrade':
+        return 0
+    target = session(name)+'-update'
+    ledger = profile_dir(name)/'ledger'
+    original, = ledger.glob('*.sock')
+    before = os.stat(original).st_ctime_ns
+    sp.run([*mux(name),'new-session','-d','-s',target,'-c',str(ROOT),
+            sys.executable,'-IB',str(Path(__file__).resolve()),'_upgrade',name],check=True)
+    for _ in range(160):
+        time.sleep(.25)
+        if active(name) and original.is_socket() and original.stat().st_ctime_ns!=before and state(name)=='registered':
+            print('New driver observing the same publisher.')
+            return 0
+    raise ValueError('Inspect registration before retrying')
+
+
 def schedule(name):
     profile_dir(name)
     if not active(name):
@@ -436,9 +496,11 @@ def main():
     args = sys.argv[1:]
     if args == ['list']:
         return listing()
-    if len(args) != 2 or args[0] not in ('start', 'stop', 'status', 'watch', '_watch', '_serve'):
-        sys.exit('Usage: python3 -IB scripts/dev/links.py list|start NAME|status NAME|watch NAME|stop NAME')
+    if len(args) != 2 or args[0] not in ('start', 'stop', 'status', 'watch', '_watch', '_serve', 'check-upgrade', 'upgrade', '_upgrade'):
+        sys.exit('Usage: python3 -IB scripts/dev/links.py list|start NAME|status NAME|watch NAME|check-upgrade NAME|upgrade NAME|stop NAME')
     command, name = args
+    if command in ('check-upgrade','upgrade','_upgrade'):
+        return upgrade(name,command)
     if command == 'watch':
         return schedule(name)
     if command == '_watch':
