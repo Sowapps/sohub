@@ -61,6 +61,22 @@ $make = static function (string $text, ?int $guideAt = null, int $count = 0) use
 $pending = null;
 $waiting = [];
 while ($line = fgets(STDIN)) {
+    if (trim($line) === 'interrupted') {
+        $log = new Sowapps\SoHub\Link\NativeTranscript($editor,$argv[6]);
+        $id = 'e65be464-0072-4f4a-9f48-1189c99c8b32';
+        $literal = '[SoHub '.$id.'] '.str_repeat('x',72);
+        $memory = fopen('php://temp','w+b');
+        $buffer = new Sowapps\SoHub\Link\TurnBuffer($memory,[$session->instance]);
+        $buffer->save(['ack'=>null,'files'=>[],'intent'=>null,
+            'late'=>['staged'=>$literal,'staged_at'=>time(),'until'=>time()+30,'message'=>$id],
+            'pending'=>[['message'=>$id,'offset'=>filesize($argv[6]),'running'=>null,'after'=>null,
+                'files'=>0,'queued'=>false,'literal'=>$literal]]]);
+        $replacement = new TmuxPrompt($session,$log);
+        $replacement->attach($buffer);
+        $replacement->relay(static fn()=>throw new LogicException('Unexpected answer'));
+        echo ($replacement->ready() ? 'cleared' : 'retained')."\n";
+        continue;
+    }
     if (trim($line) === 'state') {
         echo Sowapps\SoHub\Link\Activity::sample(new Sowapps\SoHub\Link\NativeTranscript($editor,$argv[6]))."\n";
         continue;

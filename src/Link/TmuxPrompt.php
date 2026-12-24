@@ -293,7 +293,17 @@ final class TmuxPrompt implements GuardedPrompt
             'request_id'=>(string)Uuid::v4(), 'expected_revision'=>$request->revision,
             'input'=>['delivery_id'=>$request->delivery,'attempt_id'=>$request->attempt,'evidence'=>'transmitted']]];
         $this->save();
-        $result = $this->log->editor->submit($this->session, $request, $this->log, $running, $queue, $introduce);
+        $result = $this->log->editor->submit($this->session, $request, $this->log, $running, $queue, $introduce,
+            function (?string $value): void {
+                $this->late['staged'] = $value;
+                $this->late['staged_at'] = time();
+                $this->save();
+            });
+        if ($result === Submission::Unknown && isset($this->late['staged'])) {
+            // Enter/Tab was never attempted. Wait for a stable, exact editor.
+            $this->uncertain = false;
+            return $result;
+        }
         if ($result !== Submission::Transmitted) {
             $this->log->resume($cursor);
             $this->uncertain = false;
@@ -374,6 +384,21 @@ final class TmuxPrompt implements GuardedPrompt
             throw $error;
         }
         $this->uncertain = false;
+        if (isset($this->late['staged']) && !$turn->received() && $this->late['message'] === $turn->message
+            && count($this->pending) === 1 && $this->late['staged_at'] >= time()-90
+            && str_contains($this->late['staged'], '[SoHub '.$turn->message.']')
+            && str_starts_with($turn->literal, $this->late['staged'])
+            && $this->log->editor->retract($this->late['staged'], $this->log, function (): void {
+                unset($this->late['staged']);
+                $this->save();
+            })) {
+            $this->late = null;
+            $this->pending = [];
+            $this->clearImages();
+            $this->save();
+            fwrite(STDERR,"Interrupted paste withdrawn before submission. No replay.\n");
+            return false;
+        }
         // A crash can also precede the very first keystroke. Only retire
         // this observation after expiry and complete, positive idle evidence.
         if ($this->late && $this->late['message'] === $turn->message && !$turn->received()

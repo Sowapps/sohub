@@ -57,6 +57,19 @@ final class Activity
             return preg_match('/(?:^|\n).{0,6}Thinking(?:…|\s*\()/iu',$above) ? 'thinking' : 'working';
         }
         if ($running) return 'working';
+        // The last cursor row of a wrapped Codex draft can be blank.
+        // Walk only continuation rows within the editor, never historic prompts.
+        if ($idle && !$busy && $client === AgentClient::Codex && ($cursor === '' || str_starts_with($cursor,'  '))) {
+            $top = $y - 1;
+            while ($top > 0 && str_starts_with($plain[$top],'  ')) --$top;
+            if ($top > 0 && preg_match('/^› \S/u',$plain[$top]) && !str_contains($rows[$top],"\033[2mAsk Codex")) {
+                $rule = static fn($line)=>preg_match('/^─{20,}$/uD',$line);
+                if (($rule($plain[$top-1]) && $rule($plain[$y+1] ?? ''))
+                    || ($plain[$top-1] === '' && ($plain[$y+1] ?? null) === ''
+                        && preg_match('/\x1b\[48;2;\d{1,3};\d{1,3};\d{1,3}m/', $rows[$top-1], $paint)
+                        && str_contains($rows[$top],$paint[0]) && str_contains($rows[$y+2] ?? '',"\033[49m"))) return 'draft';
+            }
+        }
         if ($idle && !$busy && preg_match('/^(?:› |❯\x{00a0})\S/u',$cursor)) {
             // The cursor may be anywhere inside a draft, including at the first character.
             $ruled = preg_match('/^─{20,}$/uD',$plain[$y+1]??'') && preg_match('/^─{20,}$/uD',$plain[$y-1]??'');

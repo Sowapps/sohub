@@ -190,20 +190,43 @@ final readonly class TmuxEditor
     // Recheck the process and pane modes inside tmux as well. Only a
     // generated buffer name and an already validated numeric target enter
     // these fixed tmux commands. Never interpolate a prompt or a shell.
-    private function write(?string $buffer, bool $followUp = false): bool
+    private function write(?string $buffer, bool $followUp = false, ?array $clear = null): bool
     {
         [, , $leader] = explode('/', $this->process);
         $guard = '#{==:#{pane_pid}|#{pane_dead}|#{pane_in_mode}|#{synchronize-panes}|#{pane_current_command},'
             .$leader.'|0|0|0|'.$this->client->value.'}';
         $command = $buffer === null ? 'send-keys -t '.$this->pane.($followUp ? ' Tab' : ' Enter')
             : 'paste-buffer -d -p -r -b '.$buffer.' -t '.$this->pane;
+        if ($clear !== null) {
+            $guard = '#{&&:'.$guard.',#{==:#{cursor_x}|#{cursor_y}|#{pane_width},'.implode('|',$clear).'}}';
+            $command = 'send-keys -t '.$this->pane.' C-u';
+        }
         return TmuxCommand::run($this->socket, [
             'if-shell', '-F', '-t', $this->pane, $guard, $command, 'display-message -p blocked',
         ]) === '';
     }
 
+    // Only the owner of the recorded, unsubmitted paste may retract it.
+    // Retire that permission before the key. An interrupted cleanup cannot repeat it.
+    public function retract(string $literal, NativeTranscript $log, callable $consume): bool
+    {
+        if ($log->editor !== $this || $literal === '' || !str_contains($literal, '[SoHub ')) return false;
+        $first = $this->frame($columns);
+        if (!$first || !$this->client->matches(...[...$first,$literal,false,[],null,$columns])) return false;
+        usleep(100000);
+        $log->verify();
+        if (!$log->idle() || $first !== $this->frame($width) || $width !== $columns) return false;
+        $consume();
+        if (!$this->current() || !$this->write(null,false,[$first[1],$first[2],$columns])) return false;
+        for ($i=0; $i<12; ++$i) {
+            usleep(50000);
+            if ($this->matches()) return true;
+        }
+        return false;
+    }
+
     public function submit(TmuxSession $session, SubmissionRequest $request, NativeTranscript $transcript,
-        ?string $running = null, array $queue = [], bool $introduce = false): Submission
+        ?string $running = null, array $queue = [], bool $introduce = false, ?callable $stage = null): Submission
     {
         $guiding = $running !== null;
         $valid = function () use ($session, $request, $transcript, $running): bool {
@@ -223,18 +246,23 @@ final readonly class TmuxEditor
         $chunks = $this->client === AgentClient::Claude ? mb_str_split($literal, 160, 'UTF-8') : [$literal];
         $draft = null;
         foreach ($chunks as $chunk) {
-            $result = $this->paste($draft, $chunk, $valid, $guiding, $queue);
+            $result = $this->paste($draft, $chunk, $valid, $guiding, $queue, $stage);
             if ($result !== null) {
                 return $result;
             }
             $draft .= $chunk;
         }
-        return $this->matches($literal, $guiding, $queue) && $valid()
-            && $this->write(null, $guiding && !$request->guideAt)
+        if (!$this->matches($literal, $guiding, $queue) || !$valid()) return Submission::Unknown;
+        if ($stage) $stage(null);
+        if (!$this->matches($literal, $guiding, $queue) || !$valid()) {
+            if ($stage) $stage($literal);
+            return Submission::Unknown;
+        }
+        return $this->write(null, $guiding && !$request->guideAt)
             ? Submission::Transmitted : Submission::Unknown;
     }
 
-    private function paste(?string $before, string $chunk, callable $valid, bool $guiding, array $queue): ?Submission
+    private function paste(?string $before, string $chunk, callable $valid, bool $guiding, array $queue, ?callable $stage): ?Submission
     {
         $name = 'sohub-'.bin2hex(random_bytes(16));
         $unchanged = $before === null ? Submission::Deferred : Submission::Unknown;
@@ -246,6 +274,7 @@ final readonly class TmuxEditor
             if (!$this->matches($before, $guiding, $queue) || !$valid()) {
                 return $unchanged;
             }
+            if ($stage) $stage($before.$chunk);
             if (!$this->write($name)) {
                 return Submission::Unknown;
             }
