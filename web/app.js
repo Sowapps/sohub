@@ -43,7 +43,9 @@ function element(tag, text, className = '') {
     return node;
 }
 
-function endAccess() {
+function endAccess(preserve = false) {
+    if (blocked) return;
+    recovery.close(preserve);
     blocked = true;
     document.dispatchEvent(new Event('sohub-ended'));
     ++generation;
@@ -172,8 +174,9 @@ function controls() {
     if ($('#quoteDraft span').textContent !== quote) $('#quoteDraft span').textContent = quote;
     const attached = attachments.controls(chat, false);
     $('#draft').required = !attached;
-    $('.primary').disabled = !!chat.selecting || !navigator.onLine || (!chat.text.trim() && !attached);
-    $('#notice').textContent = chat.notice;
+    $('.primary').disabled = (recovery.eligible() && !chat.initialized) || !!chat.selecting || !navigator.onLine || (!chat.text.trim() && !attached);
+    $('#notice').textContent = chat.locked ? t.anotherTab : chat.recoveryFailed ? t.recoveryFailed
+        : chat.notice || (chat.memoryOnly ? t.memoryOnly : '');
 }
 
 function renderChat() {
@@ -245,6 +248,7 @@ function select(point) {
     if (!chats.has(point.id)) {
         chats.set(point.id, { point, history: [], text: '', notice: '', sending: false, queue: [] });
     }
+    recovery.leave(active);
     active = chats.get(point.id);
     active.point = point;
     renderChat();
@@ -252,6 +256,7 @@ function select(point) {
     $('#recipient').focus();
     document.dispatchEvent(new Event('sohub-contact'));
     if (!active.sending) syncHistory();
+    void recovery.start(active);
 }
 
 async function syncHistory(older = false, background = false) {
@@ -288,6 +293,7 @@ async function syncHistory(older = false, background = false) {
         if (head && !chat.sending && head.uncertain && result.items.some(item =>
             item.direction === 'outgoing' && item.contact_point_id === chat.point.id
             && item.original_request_id === head.intent.request_id)) {
+            recovery.forget(head);
             attachments.sent(head);
             chat.queue.shift();
             changed = true;
@@ -322,6 +328,8 @@ async function syncHistory(older = false, background = false) {
         if (changed) chat.history = history;
         chat.cursor = cursor;
         chat.syncNotice = '';
+        chat.authorized = true;
+        if (!chat.initialized && !chat.recovering && active === chat) void recovery.start(chat);
     } catch {
         chat.syncNotice = t.unavailable;
     } finally {
@@ -380,6 +388,7 @@ function row(item) {
             stamp.dateTime = item.preview.created_at;
             line.append(stamp);
         }
+        recovery.badge(item,body);
         if (item.unread > 0) {
             const badge = element('span', String(item.unread), 'unread');
             badge.setAttribute('aria-label',t.unread+' '+item.unread);
@@ -461,6 +470,7 @@ function directory(name) {
     const change = view !== name;
     if (change && !navigator.onLine) return;
     $('#messageOptions')?.close();
+    recovery.leave(active);
     active = null;
     view = name;
     if ($('#conversation')) $('#conversation').hidden = true;

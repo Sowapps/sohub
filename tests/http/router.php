@@ -39,6 +39,7 @@ if (getenv('TEST_PEM')) {
     exit;
 }
 if (str_starts_with($request->getPathInfo(), "/app/")) {
+    $request->cookies->set(\Sowapps\SoHub\Identity\Browser::COOKIE, hash('sha256', $secret));
     $web = new \Sowapps\SoHub\Http\Web($fixture->registry, $fixture, "http://127.0.0.1:".$_SERVER["SERVER_PORT"]);
     $web->handle($request)->send();
     exit;

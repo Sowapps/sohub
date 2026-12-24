@@ -102,6 +102,21 @@ final readonly class Web
         } catch (Fault $error) {
             return new Response('', $error->status, $headers);
         }
+        if ($request->getPathInfo() === '/app/outbox-key') {
+            $secret = $request->cookies->get(\Sowapps\SoHub\Identity\Browser::COOKIE, '');
+            if ($request->headers->get('X-SoHub-View') !== $context || !$viewer->source
+                || !preg_match('/^[a-f0-9]{64}$/D', $secret)) {
+                return new Response('', 403, $headers);
+            }
+            foreach ([Operation::Send, Operation::Message, Operation::History] as $required) {
+                if (!in_array($required, $visible, true)) {
+                    return new Response('', 403, $headers);
+                }
+            }
+            $info = implode('/', ['sohub.outbox.v1', $viewer->organization, $viewer->actor, $viewer->source, $context]);
+            return new Response(hash_hkdf('sha256', $secret, 32, $info), 200,
+                $headers + ['Content-Type' => 'application/octet-stream']);
+        }
         if ($request->getPathInfo() === '/app/live') {
             if ($request->headers->get('X-SoHub-View') !== $context) {
                 return new Response('', 403, $headers);
@@ -121,7 +136,7 @@ final readonly class Web
         }
         foreach (['offer.js' => 'text/javascript', 'install.js' => 'text/javascript', 'scope.js' => 'text/javascript', 'app.css' => 'text/css', 'app.js' => 'text/javascript',
             'conversation.css' => 'text/css', 'conversation.js' => 'text/javascript', 'messages.js' => 'text/javascript',
-            'questions.js' => 'text/javascript', 'questions.css' => 'text/css', 'live.js' => 'text/javascript', 'outbox.js' => 'text/javascript', 'attachments.js' => 'text/javascript',
+            'questions.js' => 'text/javascript', 'questions.css' => 'text/css', 'live.js' => 'text/javascript', 'recovery.js' => 'text/javascript', 'outbox.js' => 'text/javascript', 'attachments.js' => 'text/javascript',
             'layout.css' => 'text/css', 'manage.css' => 'text/css', 'manage.js' => 'text/javascript'] as $name => $type) {
             if ($request->getPathInfo() === '/app/'.$name) {
                 return new Response(file_get_contents(self::ROOT.$name), 200, $headers + ['Content-Type' => $type]);

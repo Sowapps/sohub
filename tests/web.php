@@ -15,6 +15,18 @@ $browser = function (string $path, string $actor = 'phone', array $headers = [],
 };
 $f->check($browser('', 'unknown')->getStatusCode() === 401, 'No anonymous shell');
 $home = $browser('');
+$outboxKey = static fn ($value, $view) => $web->handle(Request::create('https://hub.test/app/outbox-key',
+    cookies: [\Sowapps\SoHub\Identity\Browser::COOKIE => $value], server: [
+        'HTTP_AUTHORIZATION' => 'Bearer test-web-phone', 'HTTP_X_SOHUB_VIEW' => $view,
+    ]));
+$secret = bin2hex(random_bytes(32));
+$key = $outboxKey($secret, $f->id('phone'));
+$f->check($key->isSuccessful() && strlen($key->getContent()) === 32
+    && $key->headers->hasCacheControlDirective('no-store'), 'Outbox key available only for current browser view');
+$f->check($outboxKey($secret, $f->id('other'))->getStatusCode() === 403
+    && $browser('outbox-key')->getStatusCode() === 403, 'Outbox rejects stale view and missing login');
+$f->check($key->getContent() !== $outboxKey(bin2hex(random_bytes(32)), $f->id('phone'))->getContent(),
+    'Separate browser logins do not share an outbox key');
 $f->check($browser('', headers: ['HTTP_X_SOHUB_CHECK' => '1'])->getStatusCode() === 204, 'Explicit view probe');
 $f->check($browser('', headers: ['HTTP_X_SOHUB_VIEW' => $f->id('other')])->getStatusCode() === 403, 'Wrong view');
 $f->check($home->getStatusCode() === 200 && str_contains($home->getContent(), 'lang="en"'), 'English shell');
@@ -37,6 +49,7 @@ $f->check($browser('v1/messages.send.v1', 'outsider', body: $webWrite)->getStatu
 
 $f->sql("DELETE FROM allowed_operation WHERE context_id = ? AND operation = 'messages.send'", [$f->id('phone')]);
 $readOnly = $browser('')->getContent();
+$f->check($outboxKey($secret, $f->id('phone'))->getStatusCode() === 403, 'Outbox key requires live send access');
 $f->check(str_contains($readOnly, 'id="conversation"') && str_contains($readOnly, 'id="sync"')
     && !str_contains($readOnly, '<form>'), 'History remains available without a composer');
 $f->check($browser('v1/messages.send.v1', body: $webWrite)->getStatusCode() === 403, 'Revoked send cannot be replayed');

@@ -1,4 +1,12 @@
 {
+    "savedHere": "En attente sur cet appareil",
+    "savingHere": "Enregistrement sur cet appareil…",
+    "heldSend": "Envoi suspendu sur cet appareil",
+    "resumeSending": "Reprendre les envois",
+    "removeSaved": "Retirer",
+    "anotherTab": "Envoi ouvert dans un autre onglet. Ferme-le pour reprendre ici.",
+    "recoveryFailed": "Vérification des envois impossible. Nouvel essai à la prochaine actualisation.",
+    "memoryOnly": "Stockage local indisponible. Garde cette page ouverte jusqu’à confirmation.",
     "navigation": "Navigation",
     "messages": "Messages",
     "devices": "Appareils",

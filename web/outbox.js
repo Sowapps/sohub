@@ -25,6 +25,15 @@ const outbox = (() => {
         };
         const job = {intent, target:chat.point.id, files:chat.files || [], state:'localQueued'};
         chat.queue.push(job);
+        job.saving = true;
+        job.saved = chat.saveTail = (chat.saveTail || Promise.resolve()).then(async ()=>{
+            if (!chat.memoryOnly && !blocked) {
+                try { await recovery.save(job); }
+                catch { chat.memoryOnly = true; }
+            }
+            job.saving = false;
+            refresh(chat);
+        });
         chat.text = chat.notice = '';
         chat.files = [];
         chat.reply = null;
@@ -46,6 +55,7 @@ const outbox = (() => {
         if (!item) chat.history.push({id:result.id, direction:'outgoing', acceptedAt:result.created_at,
             text:input.content.text, images:input.content.images, replyTo:input.in_reply_to,
             timing:input.content.timing, state:result.deliveries[0].state});
+        recovery.forget(job);
         attachments.sent(job);
         chat.queue.shift();
     }
@@ -53,6 +63,11 @@ const outbox = (() => {
     async function drain(chat) {
         const job = chat.queue[0];
         if (!job || chat.sending || chat.formPending || !current(chat,job) || job.error || !navigator.onLine) return;
+        if (job.held && !job.uncertain) {
+            job.state = 'heldSend';
+            refresh(chat);
+            return;
+        }
         if (job.resumeAt > Date.now()) {
             job.state = 'localQueued';
             clearTimeout(job.wake);
@@ -63,6 +78,8 @@ const outbox = (() => {
         chat.sending = true;
         let submitted = false;
         try {
+            await job.saved;
+            if (!current(chat,job)) return;
             if (job.uncertain) {
                 // A missing acknowledgement can only trigger a read, never another POST.
                 job.state = 'checkingSend';
@@ -112,8 +129,18 @@ const outbox = (() => {
         } finally {
             chat.sending = false;
             refresh(chat);
+            if (active !== chat) recovery.leave(chat);
             if (!blocked && canWrite(chat.point) && chat.queue[0] && !chat.queue[0].error) void drain(chat);
         }
+    }
+
+    function discard(chat,job) {
+        if (!current(chat,job) || chat.sending) return;
+        recovery.forget(job);
+        for (const file of job.files) URL.revokeObjectURL(file.url);
+        chat.queue.shift();
+        refresh(chat);
+        void drain(chat);
     }
 
     function render(chat, history) {
@@ -123,7 +150,28 @@ const outbox = (() => {
             if (in_reply_to) bubble.append(element('blockquote',shortQuote(chat.history.find(row=>row.id===in_reply_to))));
             attachments.queued(bubble,job);
             bubble.append(element('p',content.text),element('small',chat.point.archived_at ? t.undelivered
-                : job.error || t[job.state]));
+                : Date.parse(job.intent.expires_at) <= Date.now() ? t.expired
+                : job.saving ? t.savingHere : job.held && (job.missing || !job.uncertain) ? t.heldSend : job.error || t[job.state]));
+            if (job.held && job === chat.queue[0] && canWrite(chat.point) && (!job.uncertain || job.missing)) {
+                const resume = element('button',t.resumeSending,'resumeSending');
+                resume.type = 'button';
+                resume.disabled = !navigator.onLine || Date.parse(job.intent.expires_at) <= Date.now();
+                resume.onclick = () => {
+                    if (!current(chat,job) || chat.sending || !navigator.onLine) return;
+                    for (const entry of chat.queue) {
+                        if (entry.held) entry.uncertain = entry.held = false;
+                    }
+                    job.missing = job.uncertain = false;
+                    job.error = '';
+                    void drain(chat);
+                };
+                const remove = element('button',t.removeSaved);
+                remove.type = 'button';
+                remove.onclick = () => discard(chat,job);
+                bubble.append(resume,remove);
+                history.append(bubble);
+                continue;
+            }
             if (job.error && canWrite(chat.point)) {
                 const expired = Date.parse(job.intent.expires_at) <= Date.now();
                 const retry = element('button',job.uncertain ? t.check : t.retrySend,'retrySend');
@@ -153,13 +201,7 @@ const outbox = (() => {
                 if (!job.uncertain || expired) {
                     const cancel = element('button',t.cancel);
                     cancel.type = 'button';
-                    cancel.onclick = () => {
-                        if (!current(chat,job) || chat.sending) return;
-                        for (const file of job.files) URL.revokeObjectURL(file.url);
-                        chat.queue.shift();
-                        refresh(chat);
-                        void drain(chat);
-                    };
+                    cancel.onclick = () => discard(chat,job);
                     bubble.append(cancel);
                 }
             }
@@ -170,13 +212,13 @@ const outbox = (() => {
     window.addEventListener('online', () => {
         for (const chat of chats.values()) {
             const head = chat.queue[0];
-            if (head?.uncertain) head.error = '';
+            if (head?.uncertain && !head.missing) head.error = '';
             if (head) { refresh(chat); void drain(chat); }
         }
     });
     window.addEventListener('offline',()=>{ if (active?.queue.length) refresh(active); });
     window.addEventListener('beforeunload',event=>{
-        if (!blocked && [...chats.values()].some(chat=>chat.queue.length)) {
+        if (!blocked && [...chats.values()].some(chat=>chat.queue.some(job=>!job.slot))) {
             event.preventDefault();
             event.returnValue = true;
         }

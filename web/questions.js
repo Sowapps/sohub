@@ -343,7 +343,7 @@ const questionBoard = (() => {
 
     async function submit(state) {
         if (state.sending || state.checking || mode(state) !== 'open' || !navigator.onLine) return;
-        if (state.chat.queue.length || state.chat.formPending) {
+        if ((recovery.eligible() && !state.chat.initialized) || state.chat.queue.length || state.chat.formPending) {
             state.notice = copy('waitForMessages');
             return apply(state);
         }

@@ -23,7 +23,7 @@
     }
     window.addEventListener('focus', check);
     window.addEventListener('online', check);
-    window.addEventListener('pagehide', () => { channel?.close(); stop(); });
+    window.addEventListener('pagehide', () => { channel?.close(); stop(true); });
     window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
 })();

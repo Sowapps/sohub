@@ -1,4 +1,12 @@
 {
+    "savedHere": "Pending on this device",
+    "savingHere": "Saving on this device…",
+    "heldSend": "Sending paused on this device",
+    "resumeSending": "Resume sending",
+    "removeSaved": "Remove",
+    "anotherTab": "Another tab is sending. Close it to resume here.",
+    "recoveryFailed": "Cannot check pending sends. The next refresh will try again.",
+    "memoryOnly": "Storage unavailable. Keep this page open until confirmation.",
     "navigation": "Navigation",
     "messages": "Messages",
     "devices": "Devices",
