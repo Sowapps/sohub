@@ -30,17 +30,15 @@ final class LocalEnrollment
             || $until <= time() + 60 || $until > time() + 86400 || trim($name) === '' || strlen($name) > 90) {
             throw Fault::invalid();
         }
-        $file = fopen($path, 'c+');
-        if (!$file || !flock($file, LOCK_EX | LOCK_NB)) {
-            throw Fault::denied();
-        }
+        $id = (string) Uuid::v4();
+        $path .= '.'.$id;
+        $socket = self::socket($path);
+        $file = fopen($path, 'x+');
+        if (!$file) throw Fault::denied();
         try {
-            @unlink($path.'.sock');
-            $server = stream_socket_server('unix://'.$path.'.sock');
-            if (!$server) {
-                throw Fault::denied();
-            }
-            $id = (string) Uuid::v4();
+            if (!flock($file, LOCK_EX | LOCK_NB)) throw Fault::denied();
+            $server = stream_socket_server('unix://'.$socket);
+            if (!$server) throw Fault::denied();
             ftruncate($file, 0);
             fwrite($file, json_encode(compact('id', 'name', 'until', 'prior'), JSON_THROW_ON_ERROR));
             fflush($file);
@@ -68,33 +66,53 @@ final class LocalEnrollment
             }
             throw Fault::denied();
         } finally {
-            @unlink($path.'.sock');
-            ftruncate($file, 0);
+            @unlink($path);
+            @unlink($socket);
+            @unlink($path.'.claim');
             fclose($file);
         }
     }
 
-    public static function offer(Context $viewer): ?array
+    private static function socket(string $path): string
     {
-        if (!$viewer->source || !$viewer->administrator || !in_array(Operation::Enroll, $viewer->operations, true)) {
-            return null;
-        }
-        $path = self::path($viewer->actor, $viewer->organization);
-        if (!$path || !($file = @fopen($path, 'r'))) {
-            return null;
-        }
+        // Keep the socket short even in a disposable test directory.
+        return dirname($path).'/'.substr(hash('sha256', basename($path)), 0, 32).'.sock';
+    }
+
+    private static function pending(Context $viewer, string $path): ?array
+    {
+        if (is_link($path) || !is_file($path) || !($file = @fopen($path, 'r'))) return null;
         try {
-            if (flock($file, LOCK_SH | LOCK_NB)) {
-                return null;
-            }
+            // An unlocked file is an abandoned offer, even before its deadline.
+            if (flock($file, LOCK_SH | LOCK_NB)) return null;
             $info = json_decode(stream_get_contents($file, 2048), true);
-            if (isset($info['prior']) && $info['prior']['source_id'] !== $viewer->source) {
+            if (!Uuid::isValid($info['id'] ?? '') || !str_ends_with($path, '.'.$info['id'])
+                || ($info['until'] ?? 0) <= time() + 60 || !isset($info['name'])
+                || (isset($info['prior']) && $info['prior']['source_id'] !== $viewer->source)) {
                 return null;
             }
-            return ($info['until'] ?? 0) > time() + 60 && Uuid::isValid($info['id'] ?? '') ? $info : null;
+            return $info;
         } finally {
             fclose($file);
         }
+    }
+
+    public static function offers(Context $viewer): array
+    {
+        if (!$viewer->source || !$viewer->administrator || !in_array(Operation::Enroll, $viewer->operations, true)) {
+            return [];
+        }
+        $prefix = self::path($viewer->actor, $viewer->organization);
+        if (!$prefix) return [];
+        $items = [];
+        foreach (new \FilesystemIterator(dirname($prefix)) as $file) {
+            if (!str_starts_with($file->getFilename(), basename($prefix).'.')
+                || !Uuid::isValid(substr($file->getFilename(), 33))) continue;
+            $path = $file->getPathname();
+            if (!is_file($path.'.claim') && ($info = self::pending($viewer, $path))) $items[] = $info;
+        }
+        usort($items, static fn ($a,$b) => [$a['until'],$a['id']] <=> [$b['until'],$b['id']]);
+        return $items;
     }
 
     public static function connection(Database $db, string $context, string $offer, ?string &$contact = null): ?string
@@ -116,19 +134,20 @@ final class LocalEnrollment
 
     public static function approve(Registry $registry, Context $viewer, string $id): void
     {
-        $info = self::offer($viewer);
-        if (!$info || $info['id'] !== $id) {
-            throw Fault::denied();
-        }
-        $path = self::path($viewer->actor, $viewer->organization);
-        $peer = @stream_socket_client('unix://'.$path.'.sock', $errno, $error, 1);
-        if (!$peer) {
-            throw Fault::denied();
-        }
+        if (!Uuid::isValid($id) || !$viewer->source || !$viewer->administrator
+            || !in_array(Operation::Enroll, $viewer->operations, true)) throw Fault::denied();
+        $prefix = self::path($viewer->actor, $viewer->organization) ?? throw Fault::denied();
+        $path = $prefix.'.'.$id;
+        $info = self::pending($viewer, $path);
+        if (!$info || $info['id'] !== $id) throw Fault::denied();
+        // Two tabs or devices can approve at once. Only one may issue a credential.
+        $claim = @fopen($path.'.claim', 'x');
+        if (!$claim) throw Fault::denied();
+        fclose($claim);
+        $issued = false;
         try {
-            if (self::offer($viewer) !== $info) {
-                throw Fault::denied();
-            }
+            $peer = @stream_socket_client('unix://'.self::socket($path), $errno, $error, 1);
+            if (!$peer || self::pending($viewer, $path) !== $info) throw Fault::denied();
             $device = isset($info['prior'])
                 ? ['device_id'=>$info['prior']['device_id'], 'resume_contact'=>$info['prior']['contact']]
                 : ['create_device'=>true];
@@ -138,12 +157,14 @@ final class LocalEnrollment
                 'input' => (object) ($device + ['name' => $info['name'],
                     'valid_until' => gmdate('Y-m-d\TH:i:s\Z', $info['until'])]),
             ])->result;
+            $issued = true;
             $line = $id.' '.($result['credential'] ?? throw Fault::denied())."\n";
             if (fwrite($peer, $line) !== strlen($line)) {
                 throw Fault::denied();
             }
         } finally {
-            fclose($peer);
+            if (isset($peer) && is_resource($peer)) fclose($peer);
+            if (!$issued) @unlink($path.'.claim');
         }
     }
 }

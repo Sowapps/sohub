@@ -2,212 +2,254 @@
 'use strict';
 
 (() => {
-    const copy = JSON.parse(document.body.dataset.copy);
     const slot = document.querySelector('#offerSlot');
     if (!slot) return;
     const management = !!document.querySelector('#access');
-    const headers = {'X-SoHub-View':document.body.dataset.scope};
-    let fetching = false, approving = false, revision = 0, timer;
-    let uncertain, renewal, discovery;
+    const copy = JSON.parse(document.body.dataset.copy);
+    const headers = {'X-SoHub-View':scope};
     const outcome = document.querySelector('#connectionOutcome');
-    function reportFailure(failed) {
-        if (!outcome) return;
-        outcome.textContent = failed ? copy.linkFailed : '';
-        outcome.hidden = !failed;
-    }
-    const pending = 'sohub-check-approval-'+scope;
-    function confirm(value) {
-        uncertain = value;
-        try {
-            if (value) sessionStorage.setItem(pending,JSON.stringify([value,Date.now()]));
-            else sessionStorage.removeItem(pending);
-        } catch {}
-    }
-    try {
-        const [id,started] = JSON.parse(sessionStorage.getItem(pending) || '[]');
-        if (id && Date.now()-started < 120000) uncertain = id;
-        else confirm(null);
-    } catch { confirm(null); }
+    const cards = new Map(), requests = new Map(), posting = new Set();
+    const key = 'sohub-receipts-'+scope;
     const reopen = 'sohub-reopen-'+scope;
-    try { renewal = sessionStorage.getItem(reopen); } catch {}
-    function intent(id) {
-        renewal = id;
+    let group = document.querySelector('#connection');
+    let revision = 0, discovery, timer, renewal, cursor = 0;
+    const now = () => Date.now();
+    const valid = id => typeof id === 'string' && /^[a-f0-9-]{36}$/i.test(id);
+
+    // Keep approval receipts per offer. Only the latest renewal gesture can navigate.
+    try {
+        for (const [id, info] of JSON.parse(sessionStorage.getItem(key) || '[]')) {
+            if (valid(id) && Number.isFinite(info.started) && now()-info.started < 600000) requests.set(id,info);
+        }
+        const [old, started] = JSON.parse(sessionStorage.getItem('sohub-check-approval-'+scope) || '[]');
+        if (valid(old) && now()-started < 120000) requests.set(old,{started,approved:false});
+        sessionStorage.removeItem('sohub-check-approval-'+scope);
+        renewal = sessionStorage.getItem(reopen);
+    } catch {}
+    if (!management && valid(connectingOffer) && connectionStarted && !requests.has(connectingOffer)
+        && now()-connectionStarted < 600000) {
+        requests.set(connectingOffer,{started:connectionStarted,approved:true});
+    }
+
+    function save() {
+        const last = [...requests].reverse().find(([,info])=>info.approved);
+        if (!management) {
+            connectingOffer = last?.[0] ?? null;
+            connectionStarted = last?.[1].started ?? 0;
+        }
         try {
-            if (id) sessionStorage.setItem(reopen,id);
+            if (requests.size) sessionStorage.setItem(key,JSON.stringify([...requests]));
+            else sessionStorage.removeItem(key);
+            if (renewal) sessionStorage.setItem(reopen,renewal);
             else sessionStorage.removeItem(reopen);
+            for (const [prefix,value] of [['sohub-offer-',last?.[0]],['sohub-connecting-',last?.[1].started]]) {
+                if (value) sessionStorage.setItem(prefix+scope,String(value));
+                else sessionStorage.removeItem(prefix+scope);
+            }
         } catch {}
     }
-    function finish(contact, check) {
-        const open = renewal === check && contact && Date.now()-connectionStarted < 120000;
-        reportFailure(false);
-        remember(null);
-        intent(null);
-        if (view !== 'contacts' || active || blocked) return;
-        // Never infer a new destination from a label or an unrelated offer.
+
+    function notice() {
+        if (!management && view === 'contacts' && !active && !blocked) $('#feedback').textContent = connectionNotice();
+    }
+    function finish(id, contact) {
+        const open = renewal === id && contact && now()-requests.get(id).started < 120000;
+        requests.delete(id);
+        if (renewal === id) renewal = null;
+        save();
+        if (management || view !== 'contacts' || active || blocked) return;
+        notice();
         if (open && !$('#search').value && !document.hidden) {
             history.pushState({scope,contact},'');
             void restoreThread(history.state);
         }
         void load();
     }
-    function remember(value) {
-        const started = value ? Date.now() : 0;
-        try {
-            const prefix = 'sohub-connecting-'+scope;
-            const key = 'sohub-offer-'+scope;
-            if (value) {
-                sessionStorage.setItem(prefix,String(started));
-                sessionStorage.setItem(key,value);
-            } else {
-                sessionStorage.removeItem(prefix);
-                sessionStorage.removeItem(key);
-            }
-        } catch {}
-        if (!management) {
-            connectingOffer = value;
-            connectionStarted = started;
-        }
-    }
     function schedule(delay) {
         clearTimeout(timer);
         timer = setTimeout(discover,delay);
     }
-    async function discover() {
-        if (fetching || approving || document.hidden || !navigator.onLine || !slot.isConnected) return;
-        if (slot.closest('[hidden]') && !uncertain && (management || !connectingOffer)) return;
-        const version = revision;
-        if (!management && connectingOffer && Date.now()-connectionStarted > 600000) remember(null);
-        const check = uncertain || (management ? null : connectingOffer);
-        fetching = true;
-        discovery = new AbortController();
-        try {
-            const response = await fetch('/app/connect',{cache:'no-store',redirect:'error',
-                headers:check ? {...headers,'X-SoHub-Offer':check} : headers,signal:AbortSignal.any([discovery.signal,AbortSignal.timeout(check ? 2800 : 5000)])});
-            if ([401,403].includes(response.status)) return management ? disconnect() : endAccess();
-            if (!response.ok) return;
-            const {offer,connection,contact} = await response.json();
-            if (!slot.isConnected || version !== revision || approving) return;
-            const existing = document.querySelector('#connection');
-            if (uncertain && check === uncertain) {
-                confirm(null);
-                if (connection) {
-                    existing?.remove();
-                    remember(check);
-                    if (management) return location.assign('/app/');
-                } else if (offer?.id === check && existing && Date.parse(offer.until) > Date.now()+60000) {
-                    existing.querySelector('button').disabled = false;
-                    existing.querySelector('button').removeAttribute('aria-busy');
-                    existing.querySelector('[role=status]').textContent = copy.linkFailed;
-                    return;
-                } else {
-                    reportFailure(true);
-                }
+    function remove(id) {
+        const card = cards.get(id);
+        if (!card) return;
+        card.remove();
+        cards.delete(id);
+        if (!cards.size) {
+            group.remove();
+            group = null;
+        }
+    }
+    function references() {
+        const names = new Map();
+        for (const card of cards.values()) {
+            const name = card.querySelector('strong').textContent;
+            names.set(name, (names.get(name) || 0)+1);
+        }
+        for (const [id,card] of cards) {
+            const repeated = names.get(card.querySelector('strong').textContent)>1;
+            card.querySelector('.reference').textContent = repeated ? ' · '+id.slice(0,8) : '';
+        }
+    }
+    function reconcile(offers) {
+        const current = new Set(offers.map(o=>o.id));
+        for (const [id] of cards) {
+            if (!posting.has(id) && (!current.has(id) || requests.get(id)?.approved)) remove(id);
+        }
+        for (const offer of offers) {
+            if (cards.has(offer.id) || requests.get(offer.id)?.approved || !valid(offer.id)
+                || !(Date.parse(offer.until)>now()+60000)) continue;
+            if (!group) {
+                group = document.createElement('div');
+                group.id = 'connection';
+                group.append(slot.content.querySelector('h2').cloneNode(true));
+                slot.after(group);
             }
-            if (!management && check && connection === 'linked' && check === connectingOffer) {
-                finish(contact,check);
-            } else if (!management && check && connectingOffer === check && !active && view === 'contacts') {
-                $('#feedback').textContent = connectionNotice();
-            }
-            if (existing?.isConnected && existing.querySelector('button').value === offer?.id) return;
-            existing?.remove();
-            if (!offer || (connection && offer.id === check) || Date.parse(offer.until) <= Date.now()+60000) return;
-            const card = slot.content.firstElementChild.cloneNode(true);
+            const card = slot.content.querySelector('section').cloneNode(true);
             card.querySelector('strong').textContent = offer.name;
             card.querySelector('p').textContent = offer.renewal ? copy.renewHelp : copy.linkHelp;
             card.querySelector('time').dateTime = offer.until;
-            card.querySelector('button').value = offer.id;
-            card.querySelector('button').dataset.renewal = String(offer.renewal);
-            card.querySelector('button').textContent = offer.renewal ? copy.renewSession : copy.linkSession;
-            slot.after(card);
+            const button = card.querySelector('button');
+            button.value = offer.id;
+            button.dataset.renewal = String(offer.renewal);
+            button.textContent = offer.renewal ? copy.renewSession : copy.linkSession;
+            group.append(card);
             bind(card);
-        } catch { /* A later visible check can repeat discovery only. */ }
+        }
+        references();
+    }
+    function failure(id) {
+        requests.delete(id);
+        if (renewal === id) renewal = null;
+        save();
+        const card = cards.get(id);
+        if (card && Date.parse(card.querySelector('time').dateTime)>now()+60000) {
+            const button = card.querySelector('button');
+            button.disabled = false;
+            button.removeAttribute('aria-busy');
+            card.querySelector('[role=status]').textContent = copy.linkFailed;
+        } else {
+            outcome.hidden = false;
+            outcome.textContent = copy.linkFailed;
+        }
+        notice();
+    }
+
+    async function discover() {
+        if (discovery || document.hidden || !navigator.onLine || !slot.isConnected) return;
+        if (slot.closest('[hidden]') && !requests.size) return;
+        for (const [id,info] of requests) {
+            if (now()-info.started >= 600000 && !posting.has(id)) failure(id);
+        }
+        const queue = [...requests.keys()].filter(id=>!posting.has(id));
+        const check = queue.length ? queue[cursor++ % queue.length] : null;
+        const version = revision;
+        discovery = new AbortController();
+        try {
+            const response = await fetch('/app/connect',{cache:'no-store',redirect:'error',
+                headers:check ? {...headers,'X-SoHub-Offer':check} : headers,
+                signal:AbortSignal.any([discovery.signal,AbortSignal.timeout(check ? 2800 : 5000)])});
+            if ([401,403].includes(response.status)) return management ? disconnect() : endAccess();
+            if (!response.ok) return;
+            const data = await response.json();
+            if (!slot.isConnected || version !== revision) return;
+            const offers = data.offers ?? (data.offer ? [data.offer] : []);
+            reconcile(offers);
+            if (!check || !requests.has(check)) return;
+            if (data.connection) {
+                requests.get(check).approved = true;
+                remove(check);
+                save();
+                if (management) {
+                    if (!posting.size) location.assign('/app/');
+                    return;
+                }
+                if (data.connection === 'linked') finish(check,data.contact);
+                else notice();
+            } else if (!requests.get(check).approved) failure(check);
+            else notice();
+        } catch { /* Repeat discovery only. No implicit approval on a lost response. */ }
         finally {
-            fetching = false;
             discovery = null;
-            if (uncertain) schedule(750);
-            else if (!management && connectingOffer) {
-                const elapsed = Date.now()-connectionStarted;
-                if (elapsed < 120000) schedule(elapsed < 3000 ? 400 : elapsed < 12000 ? 900 : 2000);
+            if (requests.size) {
+                const age = now()-[...requests.values()].at(-1).started;
+                if (age < 120000) schedule(age < 3000 ? 400 : age < 12000 ? 900 : 2000);
             }
         }
     }
 
     function bind(card) {
+        const control = card.querySelector('button'), id = control.value;
+        const feedback = card.querySelector('[role=status]');
         const time = card.querySelector('time');
         const until = new Date(time.dateTime);
-        time.textContent = until.toLocaleString(document.documentElement.lang, {dateStyle:'short', timeStyle:'short'});
+        time.textContent = until.toLocaleString(document.documentElement.lang,{dateStyle:'short',timeStyle:'short'});
         const expires = until.getTime()-60000;
+        cards.set(id,card);
         function expire() {
             if (!card.isConnected) return;
-            if (approving || uncertain === control.value) return setTimeout(expire,750);
-            card.remove();
+            if (requests.has(id)) return setTimeout(expire,750);
+            remove(id);
             void discover();
         }
-        setTimeout(expire, Math.max(0,expires-Date.now()));
-        const control = card.querySelector('button');
-        const feedback = card.querySelector('[role=status]');
-        if (uncertain === control.value) {
+        setTimeout(expire,Math.max(0,expires-now()));
+        if (requests.has(id)) {
             control.disabled = true;
             control.setAttribute('aria-busy','true');
             feedback.textContent = copy.checkingApproval;
         }
-        control.addEventListener('click', async () => {
-            if (approving || !card.isConnected || Date.now() >= expires || !navigator.onLine) return;
+        control.addEventListener('click',async ()=>{
+            if (requests.has(id) || !card.isConnected || now()>=expires || !navigator.onLine) return;
             ++revision;
             discovery?.abort();
-            intent(control.dataset.renewal === 'true' ? control.value : null);
-            reportFailure(false);
-            approving = true;
-            confirm(control.value);
+            renewal = control.dataset.renewal === 'true' ? id : null;
+            outcome.hidden = true;
+            outcome.textContent = '';
+            posting.add(id);
+            requests.set(id,{started:now(),approved:false});
+            save();
             const previous = control.textContent;
             control.disabled = true;
             control.textContent = copy.linkWaiting;
             control.setAttribute('aria-busy','true');
             feedback.textContent = copy.serverWaiting;
             try {
-                const result = await fetch('/app/connect', {method:'POST',cache:'no-store',redirect:'error',
-                    signal:AbortSignal.timeout(4000),headers,body:control.value});
+                const result = await fetch('/app/connect',{method:'POST',cache:'no-store',redirect:'error',
+                    signal:AbortSignal.timeout(4000),headers,body:id});
                 if (!slot.isConnected) return;
                 if (result.status === 204) {
-                    confirm(null);
-                    remember(control.value);
-                    card.remove();
-                    if (management) location.assign('/app/');
-                    else {
-                        if (view === 'contacts' && !active) $('#feedback').textContent = connectionNotice();
-                        schedule(100);
-                    }
-                    return;
-                }
-                // Retry a definite refusal only on another tap, after its delay.
-                if (result.status === 429) {
-                    confirm(null);
+                    requests.get(id).approved = true;
+                    save();
+                    remove(id);
+                    if (management && posting.size === 1) location.assign('/app/');
+                    else notice();
+                } else if (result.status === 429) {
+                    requests.delete(id);
+                    if (renewal === id) renewal = null;
+                    save();
                     const delay = Number(result.headers.get('Retry-After')) || 30;
                     setTimeout(()=>{control.disabled = false;},Math.min(60,Math.max(1,delay))*1000);
-                } else {
-                    schedule(500);
                 }
-            } catch {
-                // A lost response might already have enrolled the host. Read
-                // the original receipt instead of repeating an approval.
-                schedule(500);
-            } finally {
-                approving = false;
+            } catch { /* The server may have accepted the offer. Read its exact receipt. */ }
+            finally {
+                posting.delete(id);
+                ++revision;
                 control.textContent = previous;
                 control.removeAttribute('aria-busy');
-                feedback.textContent = uncertain ? copy.checkingApproval : copy.linkFailed;
+                feedback.textContent = requests.has(id) ? copy.checkingApproval : copy.linkFailed;
+                schedule(requests.get(id)?.approved ? 100 : 500);
             }
         });
     }
-
-    const initial = document.querySelector('#connection');
-    if (initial) bind(initial);
-    if (uncertain || (!management && connectingOffer)) schedule(0);
+    group?.querySelectorAll('section.card').forEach(bind);
+    references();
+    if (requests.size || (!management && connectingOffer)) save();
+    if (requests.size) schedule(0);
     if (!management) {
-        document.addEventListener('sohub-contact',()=>intent(null));
-        document.querySelector('#search')?.addEventListener('input',()=>intent(null));
+        const cancel = ()=>{ renewal = null; save(); };
+        document.addEventListener('sohub-contact',cancel);
+        document.querySelector('#search')?.addEventListener('input',cancel);
     }
-    window.setInterval(discover, 10000);
+    window.setInterval(discover,10000);
     document.addEventListener('visibilitychange',discover);
     window.addEventListener('online',discover);
     const directory = slot.closest('#directory');

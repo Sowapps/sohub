@@ -66,7 +66,7 @@ header { gap: 12px; border-bottom: 1px solid var(--line) }
     #conversation:not([hidden]) { grid-area: 2 / 2; min-width: 0; padding: 16px 26px 22px; overflow-y: auto }
     #conversation #back { align-self: flex-start }
 }
-#connection.card { margin-block: 14px; padding: 18px; border-radius: 14px; border: 1px solid #f3d9c4; background: #fff8f2; overflow-wrap: anywhere }
+#connection .card { margin-block: 14px; padding: 18px; border-radius: 14px; border: 1px solid #f3d9c4; background: #fff8f2; overflow-wrap: anywhere }
 #connection h2 { font-size: .8125rem; margin: 0 0 10px }
 #connection p:not(:empty) { font-size: .9375rem; line-height: 1.45; margin: 8px 0 }
 #connection p.meta { font-size: .8125rem; color: var(--muted) }

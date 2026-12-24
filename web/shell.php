@@ -6,25 +6,29 @@ use Sowapps\SoHub\Protocol\Operation;
 
 $escape = static fn (string $text) => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $label = static fn (string $key) => $escape($copy[$key]);
-$connection = static function () use ($offer, $escape, $label) {
+$connection = static function () use ($offers, $escape, $label) {
+    $card = static function (array $offer) use ($escape,$label) {
+        ?>
+        <section class="card">
+            <strong><?= $escape($offer['name']) ?></strong><span class="reference meta"></span>
+            <p><?= $label(isset($offer['prior']) ? 'renewHelp' : 'linkHelp') ?></p>
+            <p class="meta"><?= $label('linkUntil') ?> <time datetime="<?= gmdate('c', $offer['until']) ?>"></time></p>
+            <button type="button" data-renewal="<?= isset($offer['prior']) ? 'true' : 'false' ?>" value="<?= $escape($offer['id']) ?>"><?= $label(isset($offer['prior']) ? 'renewSession' : 'linkSession') ?></button>
+            <p role="status"></p>
+        </section>
+        <?php
+    };
     ?>
     <p id="connectionOutcome" class="meta" role="status" hidden></p>
     <template id="offerSlot">
-        <section id="connection" class="card">
-            <h2><?= $label('serverLink') ?></h2><strong></strong><p></p>
-            <p class="meta"><?= $label('linkUntil') ?> <time></time></p>
-            <button type="button"></button><p role="status"></p>
-        </section>
-    </template>
-    <?php if (!$offer) return; ?>
-    <section id="connection" class="card">
         <h2><?= $label('serverLink') ?></h2>
-        <strong><?= $escape($offer['name']) ?></strong>
-        <p><?= $label(isset($offer['prior']) ? 'renewHelp' : 'linkHelp') ?></p>
-        <p class="meta"><?= $label('linkUntil') ?> <time datetime="<?= gmdate('c', $offer['until']) ?>"></time></p>
-        <button type="button" data-renewal="<?= isset($offer['prior']) ? 'true' : 'false' ?>" value="<?= $escape($offer['id']) ?>"><?= $label(isset($offer['prior']) ? 'renewSession' : 'linkSession') ?></button>
-        <p role="status"></p>
-    </section>
+        <?php $card(['id'=>'','name'=>'','until'=>0]) ?>
+    </template>
+    <?php if (!$offers) return; ?>
+    <div id="connection">
+        <h2><?= $label('serverLink') ?></h2>
+        <?php foreach ($offers as $item) $card($item) ?>
+    </div>
 <?php };
 ?>
 <!doctype html>

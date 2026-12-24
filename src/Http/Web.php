@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class Web
 {
-    private const string VERSION = 'v1.0.0-r6';
+    private const string VERSION = 'v1.0.0-r7';
     private const string ROOT = __DIR__.'/../../web/';
 
     public function __construct(
@@ -129,15 +129,16 @@ final readonly class Web
             if ($request->headers->get('X-SoHub-View') !== $context) {
                 return new Response('', 403, $headers);
             }
-            $pending = LocalEnrollment::offer($viewer);
+            $offers = array_map(static fn ($offer) => [
+                'id'=>$offer['id'], 'name'=>$offer['name'], 'until'=>gmdate('c',$offer['until']),
+                'renewal'=>isset($offer['prior']),
+            ], LocalEnrollment::offers($viewer));
             $checking = $request->headers->get('X-SoHub-Offer');
             $state = is_string($checking) && $this->identity instanceof \Sowapps\SoHub\Identity\Browser
                 && in_array(Operation::Contacts, $visible, true) && in_array(Operation::Enroll, $visible, true)
                 ? $this->identity->connection($context, $checking, $contact) : null;
-            return new JsonResponse(['connection'=>$state, 'contact'=>$contact ?? null, 'offer'=>$pending ? [
-                'id'=>$pending['id'], 'name'=>$pending['name'], 'until'=>gmdate('c',$pending['until']),
-                'renewal'=>isset($pending['prior']),
-            ] : null], 200, $headers);
+            return new JsonResponse(['connection'=>$state, 'contact'=>$contact ?? null, 'offers'=>$offers,
+                'offer'=>$offers[0] ?? null], 200, $headers);
         }
         foreach (['offer.js' => 'text/javascript', 'install.js' => 'text/javascript', 'scope.js' => 'text/javascript', 'app.css' => 'text/css', 'app.js' => 'text/javascript',
             'conversation.css' => 'text/css', 'conversation.js' => 'text/javascript', 'messages.js' => 'text/javascript',
@@ -174,7 +175,7 @@ final readonly class Web
         $workspace = $this->identity instanceof \Sowapps\SoHub\Identity\Browser
             ? $this->identity->workspace($context) : [];
         $setup = $can(Operation::PairOffer);
-        $offer = LocalEnrollment::offer($viewer);
+        $offers = LocalEnrollment::offers($viewer);
         ob_start();
         require self::ROOT.'shell.php';
         return new Response(ob_get_clean(), 200, $headers);

@@ -11,6 +11,7 @@ Run from the repository root. These tools reuse the development environment. The
 | `python3 -IB scripts/dev/usage.py` | Read the bound supervisor's latest turn from local Codex counters. Use `--previous` for the preceding turn. Requires Python 3 and local Paris timezone data |
 | `bash scripts/dev/adp.sh --status` | Check the local supervisor binding. Omit the option for interactive resumption |
 | `bash scripts/dev/acceptance.sh` | Run PHP lint, database, HTTP, browser, notification worker, isolated tmux and planning checks. Requires SOHUB_TEST_DSN, Node, Chromium and Playwright. No live model or physical device. |
+| `bash scripts/dev/checks.sh offers` | Run simultaneous enrollment, isolation, replay and lost-child tests with real local offer processes. |
 | `bash scripts/dev/checks.sh sharing` | Check eligibility, ordering, renewal and migration of populated sharing policies in a private cluster. |
 | `python3 -IB scripts/dev/qualify.py runtime` | Validate a disposable runtime, first key creation, restart and read-only release mounts. Reuses the prepared base and leaves the active image alone. |
 | `python3 -IB scripts/dev/qualify.py keys` | Read-only check of key ownership and permissions inside the application container. |
