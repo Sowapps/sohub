@@ -128,3 +128,7 @@ Use a muted, centered divider with the local date at a session boundary. Keep me
 ### Contact controls and connection feedback
 
 Use stacked full-width labeled native selects, minimum touch height 44 px. Place delivery mode, visible categories and recent count in that order. Hide inactive controls. State that the limit applies to a recent import and that signed-in contacts can share sensitive text. Keep the sheet scrollable with the action reachable on short screens. A connection failure has its own persistent live status next to the offer, separate from the updating directory. Use plain text with an action the user can take. The directory remains usable.
+
+### Connection group
+
+Stack the existing warm-tinted connection cards above the ordinary contacts. One compact heading per group. Use the existing text hierarchy for project name, scope and local deadline. On narrow screens the single action fills the inner card width with at least 44 px of height. Wrap the name and show the short request reference on collisions. Each card owns its busy, retry and expiry messages. Announce unresolved failures outside cards removed by refresh. Preserve focus and reading position on unchanged cards. Never use color alone to distinguish states. See [parallel requests](flow.html#connections).

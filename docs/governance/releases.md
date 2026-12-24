@@ -122,3 +122,7 @@ The operator requested a configurable catch-up window for visible messages, sugg
 ## S · approved on 24 December 2026
 
 Target `v1.0.0-r6`. The two requests above are now assigned. Offer a configurable window of five eligible messages by default and an independent connection for another project on the same development service. Check consent, isolation, recovery, duplicate publication and earlier connectors. Keep connection failures visible through automatic refresh. Include the [working practice changes](changes.md), client checks, development scripts and qualification of the V1 baseline. Keep physical checks and live external provider results separate. Native packaging, voice and general files retain their original assignment criteria.
+
+## T · approved on 24 December 2026
+
+Target `v1.0.0-r7`. Support concurrent device approvals and renewals for different projects. Preserve registered agents during a code update. Recover pending offers after a service interruption only with fresh evidence of the original target. Check activity freshness, delivery and synchronization under load, the Android browser journey and existing per-device access. Rehearse a code-only rollback. Keep the 80 V1 outcomes and the outstanding physical and external checks separate.

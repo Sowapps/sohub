@@ -137,3 +137,7 @@ After an access refusal clear the private view immediately. Offer a single retur
 The [contact sheet](flow.html#contact) offers explicit publication, on-demand checks or continuous sharing. For a participating connector, show a contact-specific selection of one to ten eligible recent messages beside the detail level. Suggest five for new selections. Existing authorized one-message settings retain that limit until changed. An explicit-only contact has no history controls. Saving a smaller value never deletes existing history. Changes require a fresh authorized read and a matching revision.
 
 A [connection failure](flow.html#refused) must stay readable after a background refresh. Keep it independent of directory loading, empty results and known messages. Clear it on a new attempt or a relevant confirmed connection. Do not retry an approval by itself.
+
+### Concurrent connection requests
+
+[Studio · independent sessions](flow.html#connections). On Messages and Administration each pending session has its own action, distinction between renewal and first connection, deadline and status. A slow, rejected or replaced request leaves the other sessions available. Identical names require a visible distinguishing reference. A renewal opens only the last explicitly selected session, after the exact registration is confirmed and only while the user is still on the list. Ordinary messages remain accessible during a connection.
