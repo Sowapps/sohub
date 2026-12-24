@@ -189,7 +189,7 @@ final readonly class DirectMessages implements Mailbox
         $family = $continuous ? 'family AS ('.SessionWindow::continuous().'), ' : '';
         // A closed address cannot become writable again. Name the live peer
         // only for an unambiguous continuous thread in this authenticated view.
-        if ($continuous && isset($window['archived_at']) && $caller->channel === 'web'
+        if ($continuous && isset($window['archived_at'])
             && in_array(Operation::Contacts,$caller->operations,true)) {
             $head = $this->db->run('WITH family AS ('.SessionWindow::continuous().') '.<<<'SQL'
                 SELECT live.contact FROM family past JOIN family live ON live.contact=past.head
