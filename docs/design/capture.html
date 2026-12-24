@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Terminal snapshot</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#24201e;background:#f6f4f1;font:16px/1.45 system-ui,sans-serif}
+main,dialog{background:white;border:0;border-radius:20px;padding:18px;width:min(470px,100%);margin:10vh auto}dialog{margin:auto;max-width:100%}dialog::backdrop{background:#24201e66}
+h1,h2{font-size:20px}small,p{font-size:14px;color:#625f5c}
+button{color:#a0390c;background:white;font:600 14px system-ui;min-height:44px;border:1px solid #d5ccc4;border-radius:12px;padding:0 12px;width:100%}
+.row{display:flex;gap:6px;margin:10px 0}.row button{flex:1}
+pre{background:#202125;color:#fafafa;white-space:pre;overflow:auto;padding:12px;border-radius:10px;font-size:12px;height:220px}
+pre b{color:#85e6ae}.zoom{font-size:20px}button.primary{color:white;background:#b33d0b;border:none}
+</style>
+<main><small>Interactive preview · 1.1</small><h1>Atlas · Codex</h1>
+<p>Working · Studio</p><button id="view">View terminal image</button>
+<p>This preview uses fictional text. It never accesses a terminal.</p></main>
+<dialog><h2>Atlas · Terminal</h2><p id="status">Temporary image · 5 min</p>
+<pre><b>●</b> Running checks on Atlas
+
+  ✓ Messages
+  ✓ Paired devices
+  … Testing offline recovery
+
+  12 checks passed
+
+› </pre>
+<div class="row"><button id="zoom">Zoom</button><button id="refresh">Refresh</button><button id="save">Download</button></div>
+<p>Closing deletes the preview. Downloaded copies remain on your device.</p><button class="primary">Close</button></dialog>
+<script>
+const dialog=document.querySelector('dialog'),find=id=>document.querySelector(id);
+find('#view').onclick=()=>dialog.showModal();
+find('#zoom').onclick=()=>find('pre').classList.toggle('zoom');
+find('#refresh').onclick=()=>find('#status').textContent='Updated just now · 5 min';
+find('#save').onclick=()=>find('#status').textContent='Preview only · No file saved';
+find('.primary').onclick=()=>dialog.close();
+</script></html>
