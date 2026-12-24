@@ -4,13 +4,13 @@ set -euo pipefail
 umask 077
 cd -P -- "$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}")")/../.."
 if (( $# != 1 )); then
-    echo "Usage: $0 check|prepare|plan|build|start|deploy|rollback|revision|status|health|live|receipts|restart|install|stop" >&2
+    echo "Usage: $0 check|prepare|plan|build|start|deploy|rollback|check-rollback|revision|status|health|live|receipts|restart|install|stop" >&2
     exit 2
 fi
-case "$1" in check|prepare|plan|build|start|deploy|rollback|revision|status|health|live|receipts|restart|install|stop) ;; *) exit 2 ;; esac
+case "$1" in check|prepare|plan|build|start|deploy|rollback|check-rollback|revision|status|health|live|receipts|restart|install|stop) ;; *) exit 2 ;; esac
 
 case "$1" in
-    start|deploy|rollback|restart|stop|install) python3 -IB scripts/dev/authority.py --hook deploy ;;
+    start|deploy|rollback|check-rollback|restart|stop|install) python3 -IB scripts/dev/authority.py --hook deploy ;;
 esac
 unset DOCKER_CONTEXT DOCKER_TLS DOCKER_TLS_VERIFY DOCKER_CERT_PATH COMPOSE_PROFILES COMPOSE_ENV_FILES
 unset SOHUB_RELEASE SOHUB_RUNTIME SOHUB_REVISION
@@ -71,7 +71,7 @@ if [[ "$1" == start || "$1" == restart ]]; then
 fi
 compose+=(--env-file "$settings")
 case "$1" in
-    plan|build|start|deploy|rollback|revision|install)
+    plan|build|start|deploy|rollback|check-rollback|revision|install)
         exec python3 -IB scripts/dev/deploy.py "$1"
         ;;
     status) "${compose[@]}" ps --all ;;

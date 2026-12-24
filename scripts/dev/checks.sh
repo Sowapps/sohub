@@ -12,6 +12,7 @@ action=${1:-status}
 if [[ "$action" == status && $# -le 1 ]]; then
     TZ=Europe/Paris date '+%H:%M:%S'
     git status --short --branch
+    if [[ -f local/supervisor/active.json ]]; then python3 -IB scripts/dev/review.py work; fi
     python3 -IB - <<'PY'
 from pathlib import Path
 import json

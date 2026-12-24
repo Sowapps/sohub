@@ -23,7 +23,7 @@ def check(directory, action, revision):
         raise ValueError()
     if action in ('publish','deploy'):
         review = record.get('review', {})
-        if record.get('verified') != revision or review.get('revision') != revision:
+        if not isinstance(review,dict) or record.get('verified') != revision or review.get('revision') != revision:
             raise ValueError()
         for field in ('alternative','observation','independent','counterexample'):
             if not isinstance(review.get(field),str) or not review[field].strip():

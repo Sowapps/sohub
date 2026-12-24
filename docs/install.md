@@ -55,10 +55,20 @@ The project provides `docker/compose.forge.yaml` and `bash scripts/dev/forge.sh 
 | --- | --- |
 | `check` | Validate the definition with placeholders. No Docker engine access or credential generation. |
 | `prepare` | Build project-specific Web5 base and PHP 8.5 images from the Forge recipes and fetch PostgreSQL 18 and the pinned nginx and Mercure images. |
-| `start` | Build the image from the committed Git revision, start PostgreSQL, stop application writers, prepare keys, migrate explicitly, start the application, worker, gateway, private hub and relay. |
+| `plan` | Identify a code, schema, runtime, stack or initial delivery. Report runtime availability. |
+| `build` | Prepare a missing PHP runtime from committed build inputs. Leave running services alone. |
+| `start` | Initialize or apply infrastructure, runtime and schema changes. Prepare keys and migrate with writers stopped on this path. |
+| `deploy` | Replace only the web service, worker and relay with the selected committed code. Forbid builds, pulls, dependency restarts and schema changes. |
+| `revision` | Verify each running image, release label, read-only mount, stored content, queue and private live delivery. |
+| `check-rollback` | Run the previous compatible release's health check in a disposable container against the current database. |
+| `rollback` | Switch back to the recorded compatible code and run the same checks. |
 | `install` | One-time account setup on standard input as described above. Keep the resulting invitation private. |
 | `status`, `health` | Inspect the project services and run the database and queue check. |
-| `restart`, `stop` | Restart SoHub services with existing images, or stop all six services. Preserve data. |
+| `restart`, `stop` | Restart the three application processes with existing images, or stop all six services. Preserve data. |
+
+Use the launcher for all changes. The runtime key includes the PHP base image ID, runtime Dockerfile stages, Composer inputs and server configuration. The first transition can reuse the previous combined image after checking its base layers and recorded revision. All application directories are then hidden by read-only bind mounts. The serving revision is the container label `com.sowapps.sohub.revision`. The old image label identifies the original build.
+
+Releases in `local/forge/releases/` come from Git archives. Preserve the active and prior directories, the runtime tag and the private `releases.json` record. A code switch checks both snapshots in advance and attempts automatic recovery on failed verification. Inspect `status`, `revision` and `local/forge/deployments.jsonl` after an interruption. Sampled gateway failures estimate downtime at the local HTTP boundary. Use separate backups for database and infrastructure changes. Code rollback cannot reverse a migration.
 
 Only run the engine operations under authorized development access. The project needs independent control of its own services. An infrastructure-managed launcher can enforce that scope. Never delegate privileged execution of a writable project script or arbitrary Compose files. Keep the connector on the agent host. No Docker socket, tmux socket, working sessions or home directory are mounted in the application.
 

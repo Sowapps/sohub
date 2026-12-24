@@ -41,7 +41,7 @@ When repeated work or a mistake justifies a helper, prototype it with disposable
 
 Run `python3 -IB tests/planning.py` to check the calculator and session reader with disposable records.
 
-Use `bash scripts/dev/forge.sh build` to prepare the development image from the committed revision without stopping services. Use `start` when ready to apply migrations and replace the application containers. Check session registrations and receipts before and after the change.
+Use `bash scripts/dev/forge.sh plan` before a delivery. For a code change use `deploy`, then `revision` and `check-rollback`. Use `build` only to prepare a missing runtime and `start` for initialization or a change to the runtime, schema or stack. Check session registrations and receipts before and after each change. See the [installation guide](../../docs/install.md#forge-development-services) for recovery boundaries. The supervised `checks.sh status` also runs the work review.
 
 ### Session renewal acceptance
 

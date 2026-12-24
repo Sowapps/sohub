@@ -276,3 +276,7 @@ These exercises use synthetic accounts and a mobile Chromium profile. Physical k
 ## Q · Conversation continuity
 
 The [design](../design/flow.html#reconnect) precedes the [mobile exercise](../../tests/access/thread.cjs). Keep history and sending independent. The [server exercise](../../tests/access/window.php) checks incompatible and simultaneous registrations, a missing grant, withdrawn access, cursor isolation and receipt-based recovery. The [terminal exercise](../../tests/bridge.cjs) checks the selected recipient through reauthentication and a new instance. Confirm the exact revision with all six development exercises before publication. Compare the deployed application, worker and relay to the same revision and verify the live link independently. Physical phone behavior stays a separate observation.
+
+## R · Verified code delivery
+
+Challenge the cost of each switch before publishing. [Review checks](../../tests/review.py) cover repeated work and unexpected builds. [Release checks](../../tests/release.py) stage committed content, exclude unfinished changes, reject altered files and exercise recovery after a failed switch. Compare the three application processes and the infrastructure before and after delivery. Confirm the previous code can read the current schema. Keep timings, revision records and live link evidence private.

@@ -61,7 +61,7 @@ def compatible(first,second,paths):
 
 def tracked():
     if git('diff','--name-only','HEAD','--',*STACK,*BUILD,'scripts/dev/forge.sh',
-           'scripts/dev/release.py','scripts/dev/deploy.py','scripts/dev/authority.py'):
+           'scripts/dev/release.py','scripts/dev/deploy.py','scripts/dev/authority.py','scripts/dev/live-check.php'):
         raise ValueError('Deployment inputs have uncommitted changes.')
 
 

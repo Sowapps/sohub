@@ -82,6 +82,7 @@ def configure(item):
 
 
 def mounted(rows,item):
+    require(set(rows)==set(APP),'Missing application service.')
     for service in APP:
         row=rows[service]
         require(row['live'] and row['revision']==item['revision'] and row['image']==item['image'],
@@ -186,6 +187,8 @@ def deliver(old,item,mode,built,rollback=False):
     before=signature(inspect(*INFRA),INFRA)
     if mode=='code':
         require(len(before)==len(INFRA),'Infrastructure incomplete. Check status first.')
+        configure(old)
+        configure(item)
     result=dict(mode=mode,revision=item['revision'],built=built,rollback=rollback,ok=False)
     monitor=Monitor()
     started=time.monotonic()
@@ -199,6 +202,8 @@ def deliver(old,item,mode,built,rollback=False):
             if mode=='code':
                 print('Release check failed. Restoring previous compatible code.',flush=True)
                 switch(old,'code')
+                if not STATE.exists():
+                    save(old,None)
                 result['restored']=True
             raise
         save(item,old if mode=='code' else None)
@@ -255,16 +260,21 @@ def run(action):
     rows=inspect(*APP)
     if not old:
         old=previous(rows,revision,base)
-    if old and action in ('deploy','rollback'):
+    if old and action in ('deploy','rollback','check-rollback'):
         require(all(row['live'] for row in rows.values()),'A service is stopped. Use start.')
         if state:
             mounted(rows,old)
-    if action=='rollback':
+    if action in ('rollback','check-rollback'):
         item=state.get('previous')
         require(item and transition(old,item)=='code' and release['compatible'](item['stack'],revision,release['STACK']),
                 'No compatible previous release.')
     else:
         item=dict(revision=revision,stack=revision,runtime=key)
+    if action=='check-rollback':
+        configure(item)
+        compose('run','--rm','--no-deps','-T','--pull','never','relay','php','scripts/health.php')
+        print('Previous release health passed',item['revision'])
+        return
     mode=transition(old,item)
     print('Release path',mode,'runtime',key[:12],flush=True)
     if action=='plan':
@@ -274,7 +284,6 @@ def run(action):
     if old and not state:
         release['stage'](old['revision'])
         sp.run(['docker','image','tag',old['image'],tag(old['runtime'])],check=True)
-        save(old,None)
     if old and old['revision']==item['revision'] and state and action!='start':
         configure(old)
         verify(old)
@@ -289,8 +298,10 @@ def run(action):
             built=True
         require(image and (mode!='code' or old['image']==image),'Code-only delivery cannot replace the runtime.')
         item['image']=image
-    if action=='start' and mode=='code' and any(not row['live'] for row in inspect(*APP,*INFRA).values()):
-        mode='setup'
+    if action=='start' and mode=='code':
+        services=inspect(*APP,*INFRA)
+        if len(services)!=len(APP+INFRA) or any(not row['live'] for row in services.values()):
+            mode='setup'
     if action=='start' and mode=='code' and old==item:
         configure(old)
         compose('up','-d','--no-build','--wait','database',*APP,'gateway','hub')
@@ -304,10 +315,10 @@ if __name__=='__main__':
     os.chdir(ROOT)
     try:
         action,=sys.argv[1:]
-        require(action in ('plan','revision','build','start','install','deploy','rollback'),'Invalid action.')
+        require(action in ('plan','revision','check-rollback','build','start','install','deploy','rollback'),'Invalid action.')
         require(os.environ.get('DOCKER_HOST')=='unix:///run/user/%s/docker.sock'%os.getuid()
                 and 'rootless' in read('docker','info','--format','{{.SecurityOptions}}'),'Use the Forge launcher.')
-        if action in ('start','install','deploy','rollback'):
+        if action in ('start','install','deploy','rollback','check-rollback'):
             sp.run([sys.executable,'-IB','scripts/dev/authority.py','--hook','deploy'],check=True)
         with (PRIVATE/'delivery.lock').open('a') as lock:
             fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)

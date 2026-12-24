@@ -34,6 +34,7 @@ php tests/turn.php
 php tests/feed.php
 python3 -IB tests/authority.py
 python3 -IB tests/review.py
+python3 -IB tests/release.py
 python3 -IB tests/planning.py
 python3 -IB tests/forge.py
 python3 -IB tests/links.py
