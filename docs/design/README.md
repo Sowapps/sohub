@@ -162,3 +162,5 @@ Keep the scrolling editor text inside fixed top and bottom insets. Even at minim
 ## Z · Android continuity
 
 Use [Remote work](flow.html#remote) to load earlier messages in place. [Two windows](flow.html#writer) demonstrates independent editors with a shared order of delivery. The [composer](composer.html) retains the full-width editor and Send action. The operator specified ADP SoHub and ADP OS as display names. Preserve technical IDs and session boundaries. Keep the existing terminal identity visible in details. Resolve a replaced contact only through the server-authorized continuous history.
+
+The [two-window preview](flow.html#writer) also shows an earlier draft during recovery. It stays local and separate from any new send. Automatic recovery does not approve an earlier message, consume a draft or reopen a retired address.
