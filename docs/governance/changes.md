@@ -29,3 +29,7 @@ Acceptance observation. Reusing an existing image cannot verify first installati
 ## 24 December 2026 · T1 · Independent renewals
 
 Operator approval for concurrent sessions. One pending request per account prevented renewing a working project while another project waited. Each pending connection now has its own ID, expiring endpoint and approval. The [profile controller](../../scripts/dev/links.py) supports one scheduled renewal per eligible profile. A server restart can replace a pending request only after the [pipe check](../../scripts/dev/driver.py). The requirement to approve on the correct device remains. A service replacement must preserve registered drivers. Check [overlapping approvals](../../tests/offers.php), [reversed responses](../../tests/access/parallel.cjs), [profile identity](../../tests/links.py) and [interruption](../../tests/driver.py).
+
+## 24 December 2026 · T2–T4 · Evidence for concurrent agents
+
+Acceptance observation. A single terminal and a single response order missed administrative navigation and scheduling failures. Include a reversed response pair, an interrupted request, a busy terminal and suspension in the mobile run. Record delivery and reply intervals separately. Distinguish the running host adapters from deployed server code and preserve active traffic during a code-only change. The [checks runner](../../scripts/dev/checks.sh) includes the scoped offers and window exercises alongside the complete archive. Use the existing [client record](../clients.md) for executable and browser limits.

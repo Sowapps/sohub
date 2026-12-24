@@ -139,3 +139,9 @@ A code-only delivery rebuilt an image and stopped unrelated infrastructure. The 
 ## Fragmented approvals · 24 December 2026
 
 Multiple brief proposals made the operator coordinate work that could have continued unattended. Group ready tasks across subjects and check the whole plan before asking for approval. Identify the specific dependency behind any pause. Preserve the [decision and verification](changes.md).
+
+## 24 December 2026 · Independent connections
+
+On approval, record the exact request and the most recent navigation intent separately. A response to an earlier gesture may arrive last. Verify both same-name targets, a lost response and the selected chat. Also visit administration before registration finishes. A previously approved request in tab storage once redirected this page during notification setup. The [concurrent browser exercise](../../tests/access/parallel.cjs) and the [gateway exercise](../../tests/bridge.cjs) cover these different cases.
+
+A lost offer pipe before receiving a credential can require another approval. A lost registration result after receipt needs reconciliation. Check both outcomes before changing the [supervisor](../../scripts/dev/driver.py). Verify live agents independently of a container replacement and record which long-running processes still use older code.

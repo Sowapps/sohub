@@ -131,3 +131,11 @@ The optional SoHub-Idle-Seconds HTTP response header on a successful deliveries.
 An HTTP 429 with one valid Retry-After from 1 to 60 seconds is a pre-admission refusal. For an acknowledgement, wait and submit only identical evidence under the original 90-second deadline. Stop on ambiguous failure or an insufficient remaining window. Never repeat terminal input to manufacture evidence.
 
 The development approval page checks the original enrollment receipt against the current owner and a live binding. Keep a pending connection visible when another same-name session is active. A replacement offer requires a new gesture. After a deployment interrupts an unanswered proposal, the [pipe supervisor](links.md#renewing-an-additional-profile) can present a fresh one. An approval never transfers. See the [development scripts](../scripts/dev/README.md).
+
+## Activity and delivery during a burst
+
+The local driver polls for due messages before publishing advisory activity. Between polls it checks for replies at most half a second apart when no other operation blocks. A successful transmission or another page restores the short 50 ms interval. A due poll can still wait for an in-flight call, a refusal from the delivery service or a terminal check.
+
+The [activity reporter](../src/Link/ActivityReporter.php) samples at most once per wall-clock second. An unchanged state is reported every five seconds on a single idle host or seven at a slower poll cadence. A changed dialog gets a new incident identifier. Retry a failed activity update with a fresh sample after two seconds, or after the server's requested delay. Synchronization observes its own retry interval. Neither auxiliary retry sleeps the delivery loop. The admission limit still applies to every operation. No sample grants permission to type.
+
+A suspended browser invalidates its local activity objects. On return an authenticated read can display the same observation while it is still within the 15-second freshness window. A closed link stays offline. A stream of change signals starts one refresh after 150 ms and subsequent live refreshes at most once a second. The periodic read remains available after a disconnect. Check [bursts](../tests/turn.php), [sleep and resume](../tests/access/reconnect.cjs) and [live fallback](../tests/access/messages.cjs).
