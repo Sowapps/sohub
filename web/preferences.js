@@ -1,0 +1,281 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+
+// These are personal choices, never evidence of authority or of a client's ability to steer.
+// A confirmed value and an unsent edit have different lifetimes. Only an authenticated
+// view can retry its own edits. No message bodies or credentials enter this store.
+const timingPreferences = (() => {
+    const find = selector => document.querySelector(selector);
+    const managing = !!find('#access');
+    const partition = document.body.dataset.preferenceScope;
+    const prefix = 'sohub.timing.v1/'+partition+'/'+document.body.dataset.scope+'/';
+    const states = new Map();
+    const account = 'account';
+    const validMode = (key,mode) => mode==='queue' || mode==='steer' || (key!==account && mode==='inherit');
+    const validServer = (key,value) => validMode(key,value?.mode) && Number.isSafeInteger(value.revision) && value.revision>=0;
+    const enabled = chat => !!chat && canWrite(chat.point) && chat.point.capabilities.includes('turn.steer.v1');
+    const alive = () => partition && (managing ? !stopped : !blocked);
+    const local = record => record.edit?.mode ?? record.server?.mode ?? (record.key===account?'queue':'inherit');
+    const label = mode => mode==='inherit'? t.accountDefault : mode==='steer'? t.interruptOn : t.interruptOff;
+    const readKey = key => prefix+key;
+
+    function load(record) {
+        if (record.memory) return;
+        try {
+            const saved = JSON.parse(localStorage.getItem(readKey(record.key)));
+            if (!saved) return;
+            if (saved.server && !validServer(record.key,saved.server)) return;
+            const edit = saved.edit;
+            if (edit && (!validMode(record.key,edit.mode) || !Number.isSafeInteger(edit.base)
+                || typeof edit.id!=='string' || !Number.isFinite(edit.at))) return;
+            if ((saved.server?.revision ?? -1)<(record.server?.revision ?? -1)) return;
+            record.server = saved.server;
+            record.edit = edit;
+            record.conflict = !!saved.conflict;
+        } catch { record.memory = true; }
+    }
+    function state(key) {
+        if (!states.has(key)) {
+            const record = {key, next:0};
+            load(record);
+            states.set(key,record);
+        }
+        return states.get(key);
+    }
+    function persist(record) {
+        const {key,server,edit,conflict} = record;
+        try {
+            localStorage.setItem(readKey(key),JSON.stringify({server,edit,conflict}));
+            record.memory = false;
+        } catch { record.memory = true; }
+        update();
+    }
+    function clear(record) {
+        record.server = record.edit = null;
+        record.conflict = false;
+        record.denied = true;
+        try { localStorage.removeItem(readKey(record.key)); } catch {}
+        update();
+    }
+    async function requestMode(record,change) {
+        const query = record.key===account ? '' : '?contact_point_id='+encodeURIComponent(record.key);
+        const headers = {'X-SoHub-View':scope};
+        if (change) headers['Content-Type']='application/json';
+        const response = await fetch('/app/preferences'+query, {
+            method:change?'POST':'GET',headers,body:change && JSON.stringify(change),
+            cache:'no-store',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(6000),
+        });
+        if (!response.ok) throw Object.assign(new Error('preference'),{
+            status:response.status, delay:Number(response.headers.get('Retry-After'))
+        });
+        const result = await response.json();
+        if (!validServer(record.key,result)) throw new Error('preference');
+        return result;
+    }
+
+    async function reconcile(record) {
+        if (!alive() || !navigator.onLine || document.hidden) return;
+        let server = await requestMode(record);
+        if (!alive()) return;
+        load(record);
+        if (record.server && server.revision<record.server.revision) return;
+        record.server = server;
+        record.failed = record.denied = false;
+        record.next = Date.now()+30000;
+        const edit = record.edit;
+        if (!edit || edit.mode===server.mode) {
+            record.edit = null;
+            record.conflict = false;
+            return persist(record);
+        }
+        if (record.conflict || edit.base!==server.revision || Date.now()-edit.at>86400000) {
+            record.conflict = true;
+            return persist(record);
+        }
+        if (document.hidden || !navigator.onLine) return;
+        try {
+            server = await requestMode(record,{mode:edit.mode,expected_revision:server.revision});
+        } catch (error) {
+            if (error.status!==409) throw error;
+            // Another device committed between the read and the write. Never retry
+            // against its new revision without comparing both choices first.
+            server = await requestMode(record);
+        }
+        if (!alive()) return;
+        load(record);
+        if (record.server && server.revision<record.server.revision) return;
+        record.server = server;
+        if (record.edit?.mode===server.mode) {
+            record.edit = null;
+            record.conflict = false;
+        } else if (record.edit && record.edit.id!==edit.id && server.mode===edit.mode
+                && record.edit.base===edit.base && server.revision===edit.base+1) {
+            // A second local click superseded this in-flight write.
+            record.edit.base = server.revision;
+            record.again = true;
+        } else if (record.edit) record.conflict = true;
+        persist(record);
+    }
+    async function sync(record,force=false) {
+        if (!alive() || !navigator.onLine || document.hidden || Date.now()<record.retryAt) return;
+        if (!force && Date.now()<record.next) return;
+        if (record.running) { if (force) record.again=true; return; }
+        record.running = true;
+        try {
+            if (navigator.locks) await navigator.locks.request(readKey(record.key),()=>reconcile(record));
+            else await reconcile(record);
+        } catch (error) {
+            if (!alive()) return;
+            if ([400,401,403,404].includes(error.status)) {
+                clear(record);
+                record.next = Date.now()+30000;
+                if (error.status===401) managing ? disconnect() : endAccess();
+            } else {
+                record.failed = true;
+                record.next = Date.now()+5000;
+                if (error.status===429) record.retryAt=Date.now()+1000*Math.min(60,error.delay||30);
+                update();
+            }
+        } finally {
+            record.running = false;
+            if (record.again) { record.again=false; void sync(record,true); }
+        }
+    }
+
+    function choose(record,mode) {
+        if (!alive() || record.denied || !validMode(record.key,mode)) return;
+        record.edit = {mode,base:record.server?.revision ?? 0,id:crypto.randomUUID(),at:Date.now()};
+        record.conflict = record.failed = false;
+        persist(record);
+        void sync(record,true);
+    }
+    function feedback(panel,record) {
+        const box = panel.querySelector('.preferenceFeedback');
+        const text = record.denied ? t.preferenceUnavailable
+            : record.conflict ? t.preferenceConflict+' · '+label(record.server?.mode)
+            : record.failed ? t.preferenceRetry
+            : record.edit ? record.memory ? t.preferenceMemory : t.preferencePending
+            : !record.server ? t.preferenceUnknown : '';
+        if (box.dataset.text===text) return;
+        box.dataset.text=text;
+        box.hidden=!text;
+        const status=document.createElement('span');
+        status.setAttribute('role','status');
+        status.textContent=text;
+        box.replaceChildren(status);
+        const action = (name,run) => {
+            const button=document.createElement('button');
+            button.type='button';
+            button.textContent=name;
+            button.onclick=run;
+            box.append(button);
+        };
+        if (record.conflict) {
+            action(t.preferenceKeep,()=>choose(record,record.edit.mode));
+            action(t.discardSharing,()=>{
+                record.edit=null;
+                record.conflict=false;
+                persist(record);
+                void sync(record,true);
+            });
+        } else if (record.failed) {
+            box.replaceChildren();
+            action(t.preferenceRetry,()=>sync(record,true));
+        }
+    }
+
+    function effective(chat) {
+        if (!partition || !enabled(chat)) return false;
+        const contact = state(chat.point.id);
+        const mode = local(contact);
+        if (mode!=='inherit') return mode==='steer';
+        // Never interrupt by inference before learning an existing contact exception.
+        return !!(contact.server || contact.edit) && local(state(account))==='steer';
+    }
+    function update() {
+        if (!alive()) return;
+        const defaults = state(account);
+        if (managing) {
+            const button = find('#accountSwitch');
+            if (!button) return;
+            button.setAttribute('aria-checked',String(local(defaults)==='steer'));
+            button.disabled=!!defaults.denied;
+            feedback(find('#accountTiming'),defaults);
+            return;
+        }
+        if (!active || !find('#interrupt')) return;
+        const switcher=find('#interrupt'), panel=find('#timingPreferences');
+        const visible=enabled(active);
+        switcher.hidden=panel.hidden=!visible;
+        if (!visible) return;
+        const record=state(active.point.id);
+        const on=effective(active);
+        const parent=local(record)==='inherit';
+        const pending = record.edit || parent && defaults.edit;
+        const conflict = record.conflict || parent && defaults.conflict;
+        switcher.setAttribute('aria-checked',String(on));
+        switcher.toggleAttribute('data-pending',!!pending);
+        switcher.toggleAttribute('data-conflict',!!conflict);
+        switcher.disabled=!!record.denied;
+        switcher.title=t.interruptChat+' · '+label(on?'steer':'queue')+(parent?' · '+t.accountDefault:'')
+            +(conflict?' · '+t.preferenceConflict:pending?' · '+t.preferencePending:'');
+        const select=find('#conversationTiming');
+        select.options[0].textContent=t.accountDefault+' · '+label(local(defaults));
+        select.value=local(record);
+        select.disabled=!!record.denied;
+        feedback(panel,record);
+    }
+    function wake(force=false) {
+        if (!alive()) return;
+        const current = !managing && enabled(active) && active.point.id;
+        state(account);
+        if (current) state(current);
+        for (const record of states.values()) {
+            if (record.edit || record.key===account || record.key===current) void sync(record,force);
+        }
+        update();
+    }
+    if (partition && (find('#accountSwitch') || find('#interrupt'))) document.addEventListener('DOMContentLoaded',()=>{
+        // Resume writes even when the user has left the conversation.
+        try {
+            for (const name of Object.keys(localStorage)) {
+                if (!name.startsWith(prefix)) continue;
+                const id = name.slice(prefix.length);
+                if (/^[a-f0-9-]{36}$/.test(id)) state(id);
+            }
+        } catch {}
+        find('#accountSwitch')?.addEventListener('click',()=>{
+            const record=state(account);
+            choose(record,local(record)==='steer'?'queue':'steer');
+        });
+        find('#interrupt')?.addEventListener('click',()=>{
+            if (!enabled(active)) return;
+            const mode=effective(active)?'queue':'steer';
+            active.guide=null;
+            choose(state(active.point.id),mode);
+            controls();
+        });
+        find('#conversationTiming')?.addEventListener('change',event=>{
+            if (!enabled(active)) return;
+            active.guide=null;
+            choose(state(active.point.id),event.target.value);
+            controls();
+        });
+        find('#details')?.addEventListener('click',()=>wake(true));
+        document.addEventListener('sohub-contact',()=>wake(true));
+        document.addEventListener('visibilitychange',()=>{if (!document.hidden) wake(true);});
+        window.addEventListener('online',()=>wake(true));
+        window.addEventListener('focus',()=>wake());
+        window.addEventListener('storage',event=>{
+            if (!alive() || !event.key?.startsWith(prefix)) return;
+            const record=state(event.key.slice(prefix.length));
+            if (event.newValue===null) {record.server=record.edit=null;record.conflict=false;}
+            else load(record);
+            update();
+            if (record.edit && !record.conflict) void sync(record);
+        });
+        setInterval(()=>{if (!document.hidden && navigator.onLine) wake();},5000);
+        wake();
+    });
+    return {effective,update};
+})();

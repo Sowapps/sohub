@@ -38,7 +38,7 @@ function distinguish(entries) {
             || document.querySelector('dialog[open], [aria-busy=true]') || $('#search')?.value
             || document.activeElement?.matches('input,textarea,select,[contenteditable]')) return false;
         for (const chat of chats.values()) {
-            if (chat.sending || chat.queue.length || chat.files?.length || chat.selecting || chat.guide
+            if (chat.sending || chat.queue.length || chat.files?.length || chat.selecting || chat.guide != null
                 || chat.formPending || chat.formEdited || chat.reply || chat.recovering || chat.draftSaving
                 || (chat.text && chat.savedDraft !== chat.text)) return false;
         }

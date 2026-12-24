@@ -143,14 +143,21 @@ const attachments = (() => {
         },'M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4'));
         if (items.length) items.push(element('p',t.imageLimit));
         if (steerable(chat)) {
-            if (!chat.guide) items.push(element('strong',t.nextQueue));
+            const guide = chat.guide ?? timingPreferences.effective(chat);
+            items.push(element('strong',guide ? t.nextGuide : t.nextQueue));
             items.push(element('p',t.queueInfo));
-            items.push(button(chat.guide ? t.idleDelivery : t.guide,()=>{
+            items.push(button(guide ? t.idleDelivery : t.guide,()=>{
                 dialog.close();
-                if (!editable(chat)) return;
-                chat.guide = !chat.guide;
+                if (!editable(chat) || !steerable(chat)) return;
+                chat.guide = !guide === timingPreferences.effective(chat) ? null : !guide;
                 controls();
             },'M4 20L20 4M6 4h14v14'),element('p',t.guideHint));
+            if (chat.guide != null) items.push(button(t.preferenceCancel,()=>{
+                dialog.close();
+                if (!editable(chat)) return;
+                chat.guide = null;
+                controls();
+            }));
         }
         open(...items);
     }
@@ -168,9 +175,11 @@ const attachments = (() => {
         plus.hidden = !allowed(chat) && !steerable(chat);
         plus.disabled = busy || (!steerable(chat) && chat.files?.length >= 4);
         const timing = $('#timing');
-        timing.hidden = !chat.guide;
+        if (!steerable(chat)) chat.guide = null;
+        timingPreferences.update();
+        timing.hidden = chat.guide == null;
         timing.disabled = busy;
-        timing.textContent = t.guide+' ⌄';
+        timing.textContent = (chat.guide ? t.nextGuide : t.nextQueue)+' ⌄';
         timing.onclick = () => choose(chat, true);
         plus.onclick = () => choose(chat);
         const tools = $('#shortcuts');

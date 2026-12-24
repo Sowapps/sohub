@@ -1,0 +1,180 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+const assert = require('node:assert/strict');
+
+// Real account and session, deterministic second writer and network faults for contact choices.
+module.exports = async function preferences(context,base) {
+    const page = await context.newPage();
+    page.setDefaultTimeout(5000);
+    const errors = [];
+    page.on('pageerror', e=>errors.push(e.message));
+    const peers = ['Studio','Other','Legacy'].map((name,i)=>({name,id:crypto.randomUUID(),
+        capabilities:['text.receive.v1',...(i===2?[]:['turn.steer.v1','image.receive.v1'])]}));
+    const rows = new Map(peers.map(p=>[p.id,{mode:'inherit',revision:0}]));
+    const sent = [], writes=[];
+    let hold,release,lose=false,conflict=false;
+    const block=()=>{hold=new Promise(resolve=>{release=resolve})};
+    const resume=()=>{release?.();hold=null};
+    const accountState=checked=>page.waitForFunction(checked=>{
+        const node=document.getElementById('accountSwitch');
+        return node.getAttribute('aria-checked')===String(checked)
+            && document.querySelector('#accountTiming .preferenceFeedback').hidden;
+    },checked);
+    const shot=async name=>{
+        if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/'+name+'.png'});
+    };
+    const contact=page.locator('#interrupt');
+    const select=page.locator('#conversationTiming');
+    const open=async name=>{
+        await page.locator('#rows button').filter({hasText:name}).first().tap();
+        await page.waitForFunction(()=>active?.initialized);
+    };
+    const checked=async (value,pending=false)=>{
+        await page.waitForFunction(([expected,dirty])=>{
+            const node=document.querySelector('#interrupt');
+            return !node.hidden && !node.disabled && node.getAttribute('aria-checked')===String(expected)
+                && node.hasAttribute('data-pending')===dirty;
+        },[value,pending]);
+    };
+    const until=async predicate=>{
+        const start=Date.now();
+        while(!predicate() && Date.now()-start<5000) await page.waitForTimeout(30);
+        assert(predicate(),JSON.stringify({writes,sent}));
+    };
+    const send=async text=>{
+        await page.locator('#draft').fill(text);
+        await page.locator('.compose .primary:enabled').tap();
+    };
+    try {
+        await page.goto(base+'/app/access');
+        await accountState(false);
+        await page.locator('#accountSwitch').tap();
+        await accountState(true);
+        await page.reload();
+        await accountState(true);
+        await shot('accountTiming');
+        await page.route(base+'/app/preferences?*',async route=>{
+            const req=route.request(), id=new URL(req.url()).searchParams.get('contact_point_id');
+            const row=rows.get(id);
+            if(!row)return route.fulfill({status:404});
+            if(req.method()==='POST'){
+                const data=req.postDataJSON();
+                writes.push(data.mode);
+                if (hold) await hold;
+                if(conflict){row.mode='queue';row.revision++;conflict=false}
+                if(row.revision!==data.expected_revision)return route.fulfill({status:409});
+                row.mode=data.mode;row.revision++;
+                if(lose){lose=false;return route.abort()}
+            }
+            return route.fulfill({json:row});
+        });
+        await page.route(base+'/app/v1/**',async route=>{
+            const req=route.request(),url=req.url();
+            if (url.includes('messages.send')){
+                const {request_id,input}=req.postDataJSON();
+                sent.push([input.content.text,input.content.timing??'queue']);
+                return route.fulfill({json:{request_id,result:{id:crypto.randomUUID(),
+                    content:input.content,deliveries:[{state:'recorded'}]}}});
+            }
+            return route.fulfill({json:{result:{items:url.includes('contacts.list')?peers:[]}}});
+        });
+        await page.goto(base+'/app/');
+        await open('Studio');
+        await checked(true);
+        for (const width of [320,393,1024]) {
+            await page.setViewportSize({width,height:720});
+            await page.locator('#draft').focus();
+            await page.waitForTimeout(180);
+            assert(await contact.evaluate(node=>{
+                const r=node.getBoundingClientRect(), tools=node.parentNode;
+                return r.width>=44 && r.height>=44 && r.left>=0 && r.right<=innerWidth
+                    && tools.scrollWidth<=tools.clientWidth+1 && document.documentElement.scrollWidth<=innerWidth;
+            }),'Timing switch must stay visible at '+width);
+            await shot('timing'+width);
+        }
+        await page.setViewportSize({width:320,height:760});
+        await page.locator('#attach').tap();
+        await page.locator('#mediaDialog').getByText('Mettre en file sans interrompre',{exact:true}).tap();
+        assert(await page.locator('#timing').isVisible());
+        await send('One queue');
+        assert(await page.locator('#timing').isHidden());
+        await send('Inherit');
+        await until(()=>sent.length===2);
+        assert.deepEqual(sent,[['One queue','queue'],['Inherit','steer']]);
+
+        block();
+        await contact.tap();
+        await checked(false,true);
+        await until(()=>writes.length===1);
+        await send('Pending');
+        await until(()=>sent.length===3);
+        assert.deepEqual(sent.at(-1),['Pending','queue']);
+        await contact.tap();
+        await checked(true,true);
+        resume();
+        await checked(true);
+        assert.deepEqual(writes,['queue','steer']);
+        await contact.tap();
+        await checked(false);
+        await page.locator('#back').tap();
+        await open('Other');
+        await checked(true);
+        await page.locator('#back').tap();
+        await open('Studio');
+        await checked(false);
+        await page.locator('#details').tap();
+        assert.equal(await select.inputValue(),'queue');
+        await select.selectOption('inherit');
+        await checked(true);
+        await shot('timingDetails');
+        await page.locator('#closeDetails').tap();
+
+        // Persist an unsent exception, then reconnect with the same view and a changed server.
+        const online = value=>page.evaluate(value=>{
+            Object.defineProperty(navigator,'onLine',{value, configurable:true});
+            window.dispatchEvent(new Event(value ? 'online' : 'offline'));
+        },value);
+        await online(false);
+        await contact.tap();
+        await checked(false,true);
+        rows.set(peers[0].id,{mode:'steer',revision:9});
+        const before=writes.length;
+        await page.reload();
+        if(!await page.locator('#conversation').isVisible())await open('Studio');
+        await page.locator('#interrupt[data-conflict]').waitFor();
+        await page.locator('#details').tap();
+        const feedback=page.locator('#timingPreferences .preferenceFeedback');
+        assert.equal(writes.length,before);
+        await feedback.getByText('Garder la version du serveur').tap();
+        await checked(true);
+        assert.equal(writes.length,before);
+
+        conflict=true;
+        await select.selectOption('inherit');
+        await feedback.getByText('Utiliser mon choix').waitFor();
+        await shot('timingConflict');
+        await feedback.getByText('Utiliser mon choix').tap();
+        await checked(true);
+        assert.equal(rows.get(peers[0].id).mode,'inherit');
+        await page.locator('#closeDetails').tap();
+        lose=true;
+        const count=writes.length;
+        await contact.tap();
+        await page.waitForFunction(()=>document.querySelector('#timingPreferences .preferenceFeedback').textContent.includes('Réessayer'));
+        await online(true);
+        await checked(false);
+        assert.equal(writes.length,count+1);
+        await page.locator('#back').tap();
+        await open('Legacy');
+        assert(await contact.isHidden());
+        await send('Unsupported');
+        await until(()=>sent.length===4);
+        assert.deepEqual(sent.at(-1),['Unsupported','queue']);
+        await page.goto(base+'/app/access');
+        await accountState(true);
+        await page.locator('#accountSwitch').tap();
+        await accountState(false);
+        assert.deepEqual(errors,[]);
+        console.log('Account default, conversation override, single send, concurrent sync and unsupported client passed.');
+    } finally { resume();await page.close(); }
+};

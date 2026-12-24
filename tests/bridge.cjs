@@ -289,6 +289,8 @@ async function sharing(phone, lines) {
         }
         await phone.locator('#saveSharing').click();
         await phone.locator('#sessionDetails').waitFor({state:'hidden'});
+        // The sheet closes locally. Only the server policy authorizes the following host action.
+        await phone.waitForFunction(mode=>active?.policy?.mode===mode,value);
     };
     await checkViewport(phone, 360, 460);
     const space = await phone.evaluate(() => ({
@@ -384,6 +386,17 @@ async function sharing(phone, lines) {
     await articles.filter({hasText:'Independent notification'}).waitFor();
     assert.equal(await articles.count(), 11);
     if (e.SOHUB_SESSION_STEERING) {
+        const interrupt = phone.locator('#interrupt');
+        await interrupt.waitFor();
+        await interrupt.click();
+        await phone.waitForFunction(()=>document.querySelector('#interrupt[aria-checked=true]:not([data-pending]):enabled'));
+        await details.click();
+        const timing = phone.locator('#conversationTiming');
+        assert.equal(await timing.inputValue(),'steer');
+        await timing.selectOption('inherit');
+        await phone.waitForFunction(()=>document.querySelector('#interrupt[aria-checked=false]:not([data-pending]):enabled'));
+        await phone.locator('#closeDetails').click();
+        console.log('Real contact exception and inherited queue confirmed');
         await local('Active local task');
         await phone.waitForTimeout(1400);
         await draft.fill('Please review');
@@ -742,8 +755,8 @@ async function exchange(phone, token, renewed=false) {
         const tabs = phone.locator('nav.tabs');
         const names = async () => tabs.locator(':scope > *').evaluateAll(nodes => nodes.map(n => n.innerText.trim()));
         const navigation = await names();
-        assert.deepEqual(navigation, ['Messages', 'Devices', 'Administration']);
-        await tabs.getByText('Administration').click();
+        assert.deepEqual(navigation, ['Messages', 'Devices', 'Settings']);
+        await tabs.getByText('Settings').click();
         await phone.waitForURL(hub+'/app/access');
         assert.deepEqual(await names(), navigation);
         await tabs.getByText('Devices').click();

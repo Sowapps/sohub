@@ -2,11 +2,14 @@
 .tabs a { flex: 1; text-align: center; padding: 10px 0 12px; font-size: .75rem; font-weight: 600; color: var(--muted); text-decoration: none }
 .tabs a[aria-current] { color: var(--accent) }
 #access { overflow-wrap: anywhere; --muted: #605e5c }
+#access #adminTitle { border-top: 1px solid var(--line); padding-top: 20px; font-size: 1.375rem; color: var(--ink); text-transform: none; letter-spacing: normal }
+#adminSections h3 { margin: 0 0 8px; color: var(--muted); font-size: .8125rem; text-transform: uppercase; letter-spacing: .04em }
+#administration:not(:has(#connection, #connectionOutcome:not([hidden]), #adminSections > :not([hidden]))) { display:none }
 #access .meta { font-size: .8125rem; color: var(--muted); margin-block: 4px 8px }
 #access .row { flex-wrap: wrap }
 #access .label { flex: 1 1 160px; min-width: 0 }
 #access .actions { display: flex; flex-wrap: wrap; gap: 6px }
-#access button { border: 1px solid #968e85 }
+#access button:not([role=switch]) { border: 1px solid #968e85 }
 #access button.primary { color: white; background: var(--accent); border-color: var(--accent) }
 #access dialog { color: inherit; max-width: min(440px, 94vw); width: 100%; padding: 18px; border: 1px solid var(--accent); border-radius: 14px }
 #access dialog::backdrop { background: rgb(29 29 31 / 40%) }

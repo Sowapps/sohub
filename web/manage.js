@@ -5,6 +5,7 @@ const t = JSON.parse(document.body.dataset.copy);
 const rights = JSON.parse(document.body.dataset.operations);
 const scope = document.body.dataset.scope;
 const sections = document.querySelector('#sections');
+const adminSections = document.querySelector('#adminSections');
 const feedback = document.querySelector('#feedback');
 const dialog = document.querySelector('dialog');
 const form = dialog.querySelector('form');
@@ -110,6 +111,7 @@ function action(title, description, operation, input, revision, fields = []) {
         };
         busy = true;
         sections.inert = true;
+        if (adminSections) adminSections.inert = true;
         dialog.close();
         feedback.textContent = t.pending;
         try {
@@ -134,6 +136,7 @@ function action(title, description, operation, input, revision, fields = []) {
         } finally {
             busy = false;
             sections.inert = false;
+            if (adminSections) adminSections.inert = false;
             if (!stopped) load();
         }
     });
@@ -167,10 +170,19 @@ function device(item) {
     return row(item.name, t[item.owner_kind] + ' · #' + item.id.slice(-8), actions);
 }
 
-function list(title, operation, render) {
-    const container = node('section');
-    container.append(node('h2', title));
-    sections.append(container);
+function group(title, parent) {
+    const container = node('section', '', 'card');
+    container.append(node(parent === sections ? 'h2' : 'h3', title));
+    parent.append(container);
+    return container;
+}
+
+function list(title, operation, render, parent = sections) {
+    const container = group(title, parent);
+    // Both kinds of device share a single cursor. Never fetch the same page twice.
+    const shared = operation === 'devices.list' && adminSections && admin && (can('services.enroll') || can('devices.remove'))
+        ? group(t.sharedDevices, adminSections) : null;
+    if (shared) shared.hidden = true;
     const version = generation;
     async function page(cursor) {
         const more = button(t.more, () => { more.remove(); page(next); });
@@ -178,10 +190,14 @@ function list(title, operation, render) {
         try {
             const data = await request(operation, null, cursor);
             if (version !== generation || stopped) return;
-            container.append(...data.items.map(render));
-            if (!data.items.length && !cursor) container.append(node('p', t.blank, 'meta'));
+            for (const item of data.items) {
+                const destination = shared && item.owner_kind === 'organization' ? shared : container;
+                destination.append(render(item));
+                destination.hidden = false;
+            }
             next = data.next_cursor;
             if (next) container.append(more);
+            else if (!container.querySelector('.row')) container.append(node('p', t.blank, 'meta'));
         } catch {
             container.append(node('p', t.unavailable));
         }
@@ -208,9 +224,7 @@ function member(item) {
 }
 
 async function locks() {
-    const container = node('section');
-    container.append(node('h2', t.locks));
-    sections.append(container);
+    const container = group(t.locks, adminSections);
     try {
         const state = await request('installation.locks');
         for (const [key, title] of [['registration_closed', t.registrations], ['device_addition_closed', t.newDevices]]) {
@@ -350,18 +364,20 @@ function pairing() {
 function load() {
     ++generation;
     sections.replaceChildren();
+    adminSections?.replaceChildren();
     pairing();
-    if (admin && can('services.enroll')) {
-        sections.append(row(t.newHost, t.newHostHelp, [button(t.enrollNew, () => {
+    if (adminSections && admin && can('services.enroll')) {
+        adminSections.append(row(t.newHost, t.newHostHelp, [button(t.enrollNew, () => {
             const entry = credentials();
             action(t.enrollNew, t.newHostHelp, 'services.enroll',
                 () => ({create_device: true, ...entry.data()}), undefined, entry.fields);
         })]));
     }
     if (can('devices.list')) list(t.devices, 'devices.list', device);
-    if (can('members.list')) list(t.members, 'members.list', member);
-    if (can('installation.locks')) locks();
     if (can('tokens.list')) tokens();
+    if (!adminSections) return;
+    if (can('members.list')) list(t.members, 'members.list', member, adminSections);
+    if (can('installation.locks')) locks();
 }
 
 dialog.addEventListener('close', () => {
@@ -370,7 +386,7 @@ dialog.addEventListener('close', () => {
         form.onsubmit = null;
     }
 });
-// An idle administration page must also notice a withdrawn device.
+// An idle settings page must also notice a withdrawn device.
 window.setInterval(async () => {
     if (busy || stopped || document.hidden || !navigator.onLine) return;
     try {

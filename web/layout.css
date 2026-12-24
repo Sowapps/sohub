@@ -11,21 +11,22 @@ header { gap: 12px; border-bottom: 1px solid var(--line) }
 #access h1 { margin: 0 0 12px; font-size: 1.5rem }
 #access h2 { font-size: .8125rem; margin-top: 22px }
 #access .intro { color: var(--muted); margin: 0 0 20px }
-#access .card, #sections > section {
+#access .card {
     background: white; padding: 18px; border: 1px solid var(--line); border-radius: 14px; margin: 14px 0;
 }
 #access .card > h2:first-child, #access .card > div:first-child h2,
-#access #install > div[hidden] + h2, #sections > section > h2:first-child { margin-top: 0 }
+#access #install > div[hidden] + h2 { margin-top: 0 }
 #access .card label { gap: 6px; font-weight: 600; font-size: .9375rem }
 #access .card input { font-size: 1rem; font-weight: 400 }
-#access .card .meta { margin: -4px 0 6px }
+#access form.card .meta { margin: -4px 0 6px }
+#access .card > .meta { margin: 8px 0 0 }
 #access .current { background: #fff8f2; border-color: #f3d9c4 }
 .current a { display: inline-block; margin-left: 12px; font-weight: 600; text-decoration: none }
-#sections > .row { padding: 16px 2px }
+#sections > .row, #adminSections > .row { padding: 16px 2px }
 #access .row:last-child { border-bottom: none; padding-bottom: 4px }
 #access .actions { max-width: 100% }
 #access .actions button { padding: 8px 12px }
-#access button:not(.primary, #connection button):hover { background: #fff8f2; border-color: var(--accent) }
+#access button:not(.primary, [role=switch], #connection button):hover { background: #fff8f2; border-color: var(--accent) }
 #install button { margin-top: 10px }
 #install p { color: var(--muted); font-size: .9375rem }
 .setup main { padding-bottom: 32px }
@@ -50,7 +51,7 @@ header { gap: 12px; border-bottom: 1px solid var(--line) }
     .shell .tabs a:hover { background: #fff8f2 }
     .shell article { max-width: 78% }
     #access h1 { font-size: 1.75rem }
-    #access .card, #sections > section { padding: 22px }
+    #access .card { padding: 22px }
 }
 @media (min-width: 1100px) and (min-height: 601px) {
     .shell:has(#conversation:not([hidden])) { grid-template-columns: 202px minmax(0, 1fr) }
@@ -79,7 +80,8 @@ header { gap: 12px; border-bottom: 1px solid var(--line) }
     #connection button, #install button, #access .card > button:only-of-type,
     #access section > button:only-of-type, #access .actions button:only-child,
     #more, #saveSharing, #closeDetails, #history article.local button:only-of-type { width: 100% }
-    #access .row .actions:has(> button:only-child) { flex-basis: 100% }
+    #access .row .actions:has(> button) { flex-basis: 100% }
+    #access .row .actions button { flex: 1 1 auto }
 }
 @media (prefers-reduced-motion:no-preference) {
     #connection button { transition: opacity .14s ease }

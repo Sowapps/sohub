@@ -16,7 +16,8 @@ const outbox = (() => {
             return controls();
         }
         const content = {type:'text', version:1, text:chat.text.trim() ? chat.text : t.image};
-        if (chat.guide) content.timing = 'steer';
+        if (chat.point.capabilities.includes('turn.steer.v1')
+            && (chat.guide ?? timingPreferences.effective(chat))) content.timing = 'steer';
         const now = Date.now();
         const intent = {
             request_id: crypto.randomUUID(),
@@ -39,7 +40,7 @@ const outbox = (() => {
         chat.files = [];
         chat.reply = null;
         recovery.draft(chat);
-        chat.guide = false;
+        chat.guide = null;
         chat.last = intent;
         $('#draft').value = '';
         $('#draft').focus({preventScroll:true});

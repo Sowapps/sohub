@@ -1,0 +1,29 @@
+/* @author Florent HAZARD <f.hazard@sowapps.com> */
+.preferenceRow { display:flex; align-items:center; gap:12px; justify-content:space-between }
+#access .preferenceRow label { margin:0; cursor:pointer }
+#access #accountTiming .modeSwitch, #conversation .compose .modeSwitch {
+    position:relative; flex:none; display:flex; justify-content:center; align-items:center; gap:3px;
+    min-width:44px; width:auto; height:44px; padding:0; margin:0; color:var(--ink); background:transparent;
+}
+.modeSwitch i { background:#716d69; border:1px solid transparent; padding:2px; width:42px; border-radius:24px }
+.modeSwitch i::after { content:""; display:block; width:19px; height:19px; background:white; border-radius:50% }
+.modeSwitch[aria-checked=true] i { background:var(--accent) }
+.modeSwitch[aria-checked=true] i::after { margin-left:auto }
+#conversation .compose .modeSwitch svg { height:20px; width:16px }
+#conversation .compose .modeSwitch[aria-checked=true] svg { color:var(--accent); fill:currentColor }
+.modeSwitch[data-pending]::after { content:""; width:9px; height:9px; border-radius:50%; background:var(--accent); border:2px solid white; position:absolute; top:3px; right:0 }
+.modeSwitch[data-conflict]::after { content:"!"; color:white; background:#a63a0a; width:17px; height:17px; font-size:12px; line-height:17px }
+#timingPreferences { margin:14px 0 }
+#timingPreferences label { margin-bottom:5px }
+.preferenceFeedback { font-size:.875rem; margin-top:8px; overflow-wrap:anywhere; color:#58534f }
+.preferenceFeedback button { color:var(--accent); width:100%; margin-top:6px; border:1px solid var(--line) }
+#conversation #timing { width:auto; max-width:100%; min-height:44px; padding:6px 12px }
+@media (max-width:380px) {
+    #conversation .compose:has(.modeSwitch:not([hidden])) #shortcuts button { padding:5px 8px; gap:4px }
+    #conversation .compose:has(.modeSwitch:not([hidden])) #shortcuts svg { display:none }
+    #conversation .composeTools { gap:5px }
+}
+@media (forced-colors:active) {
+    .modeSwitch i { border-color:ButtonText }
+    .modeSwitch i::after { background:ButtonText }
+}

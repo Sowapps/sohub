@@ -19,6 +19,7 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         await require('./parallel.cjs')(context, base);
         await require('./thread.cjs')(context, base);
         await require('./session-sheet.cjs')(context, base);
+        await require('./preferences.cjs')(context, base);
         await require('./conversation.cjs')(context, base);
         await require('./messages.cjs')(context, base);
         await require('./outbox.cjs')(context, base);
@@ -36,19 +37,46 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
             return route.continue();
         });
         await page.goto(base + '/app/');
-        await page.getByText('Administration', {exact: true}).click();
+        const tabs = page.locator('nav.tabs > *');
+        const labels = () => tabs.evaluateAll(nodes => nodes.map(n => n.innerText.trim()));
+        assert.deepEqual(await labels(), ['Messages', 'Appareils', 'Paramètres']);
+        await page.getByRole('link', {name:'Paramètres', exact:true}).click();
+        await page.locator('#access').waitFor();
+        assert.deepEqual(await labels(), ['Messages', 'Appareils', 'Paramètres']);
+        assert.equal((await page.locator('nav.tabs [aria-current=page]').innerText()).trim(), 'Paramètres');
+        assert.equal(await page.locator('#access h1').innerText(), 'Paramètres');
+        const administration = page.getByRole('region', {name:'Administration'});
         const item = name => page.locator('.row').filter({hasText: name});
         const click = (region, name) => region.getByRole('button', {name, exact: true}).click();
         const confirm = () => click(page.locator('dialog'), 'Confirmer');
         const fit = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth
             && [...document.querySelectorAll('dialog[open], #access')].every(e => e.scrollWidth <= e.clientWidth)), true);
         await item("Shared").first().waitFor();
+        await page.locator('#install').getByRole('heading', {name:'Notifications'}).waitFor();
+        await administration.getByRole('button', {name:'Enrôler un hôte', exact:true}).waitFor();
+        await administration.getByText('Inscriptions', {exact:true}).waitFor();
+        await administration.getByRole('heading', {name:'Membres', exact:true}).waitFor();
+        await page.locator('#sections').getByRole('button', {name:'Créer un jeton'}).waitFor();
+        await page.locator('#sections').getByText('Mobile', {exact:true}).waitFor();
+        assert.equal(await page.locator('#sections').getByText('Shared', {exact:true}).count(), 0);
+        assert.equal(await administration.locator('#install').count(), 0);
+        assert.equal(await administration.getByRole('button', {name:'Créer un jeton'}).count(), 0);
+        console.log('Personal settings and authorized administration grouped separately');
         for (const width of [1280, 860, 768, 360, 320]) {
             await page.setViewportSize({width, height:760});
             await fit();
             const shell = await page.locator('.shell').boundingBox();
             assert.equal(shell.width, Math.min(width, width >= 860 ? 1184 : 660));
+            if (width < 860) assert(await administration.locator('.actions').evaluateAll(groups => groups.every(group => {
+                const buttons = [...group.children].map(node => node.getBoundingClientRect());
+                return buttons.every(rect => buttons.some(other => other !== rect && other.top === rect.top)
+                    || Math.abs(rect.width - group.getBoundingClientRect().width) < 1);
+            })), 'A solitary action fills its line even when sibling buttons wrap');
             if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/access'+width+'.png'});
+        }
+        if (process.env.SOHUB_TEST_SHOTS) {
+            await administration.evaluate(node => node.scrollIntoView());
+            await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/administration320.png'});
         }
         await click(item('Shared'), 'Retirer');
         await fit();
