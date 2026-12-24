@@ -322,15 +322,21 @@ async function sharing(phone, lines) {
     if (e.SOHUB_SESSION_IMAGES) {
         // Lose the response after the real gateway stored the image, before
         // the quoted send can reach the server. Recover in a fresh document.
-        let uploaded;
-        await phone.route(hub+'/app/images/**',async route=>{
-            const response = await route.fetch();
-            uploaded = response.status();
-            await route.abort();
-        },{times:1});
+        await phone.evaluate(()=>{
+            const send=window.fetch;
+            window.fetch=async (path,options)=>{
+                const response=await send(path,options);
+                if (options?.method==='POST' && String(path).startsWith('/app/images/')) {
+                    window.uploaded=response.status;
+                    window.fetch=send;
+                    throw new TypeError('Interrupted response');
+                }
+                return response;
+            };
+        });
         await phone.locator('button.primary').click();
         await phone.locator('article.local .retrySend').waitFor();
-        assert.equal(uploaded,200);
+        assert.equal(await phone.evaluate(()=>window.uploaded),200);
         const before = await phone.evaluate(()=>active.queue[0].intent);
         await phone.reload();
         await phone.locator('button.row:not([data-archived])').filter({hasText:'Temporary agent'}).click();
