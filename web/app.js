@@ -216,9 +216,12 @@ function controls() {
     const restoring = recovery.pending(chat);
     const attached = attachments.controls(chat, restoring);
     $('#draft').disabled = false;
-    $('#draft').placeholder = restoring ? t.restoringDraft : t.placeholder;
+    // While offline before first sync, allow only a local text draft.
+    // Saved content and all sends still require an authorized read.
+    const waiting = restoring && (navigator.onLine || chat.authorized || chat.release);
+    $('#draft').placeholder = waiting ? t.restoringDraft : t.placeholder;
     $('#draft').required = !attached;
-    $('#draft').readOnly = restoring;
+    $('#draft').readOnly = Boolean(waiting);
     $('.primary').disabled = (recovery.eligible() && !chat.initialized) || !!chat.selecting || !navigator.onLine || (!chat.text.trim() && !attached);
     $('#notice').textContent = chat.recoveryFailed ? t.recoveryFailed
         : chat.draftUnavailable ? t.draftUnavailable : chat.notice || (chat.draftFailed ? t.draftFailed : chat.memoryOnly ? t.memoryOnly : '');

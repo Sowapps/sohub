@@ -114,6 +114,12 @@ const recovery = (() => {
     }
     function draft(chat) {
         if (blocked || !canWrite(chat.point)) return;
+        if (!navigator.onLine && !chat.initialized && !chat.authorized && !chat.release) {
+            // No current history means an older encrypted draft may exist.
+            // Treat this composer as another window until access is restored.
+            if (!chat.offlineWriter) chat.offlineWriter = crypto.randomUUID();
+            chat.writer = chat.offlineWriter;
+        }
         const name = draftName(chat);
         const text = chat.text, reply = chat.reply || null, images = [...(chat.files || [])];
         const revision = chat.draftRevision = (chat.draftRevision || 0)+1;
@@ -391,6 +397,7 @@ const recovery = (() => {
             await collect(chat);
             if (blocked || !canWrite(chat.point) || !chat.authorized) return;
             chat.initialized = true;
+            chat.offlineWriter = null;
             if (chat.queue.length) void outbox.drain(chat);
         } catch {
             chat.recoveryFailed = true;

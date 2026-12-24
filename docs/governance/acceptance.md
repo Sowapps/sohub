@@ -195,5 +195,5 @@ The extra android, relay and provider labels require separate evidence on the ac
 | report.safety | Embed unsafe destinations, HTML, escaped delimiters and pipe characters | Only safe links are active and cell content survives the source round trip | access/messages.cjs | archive |
 | status.reason | Wait on a local draft, permission, paused session, question or incident | Details and the message show the same current reason and remove it when stale | access/messages.cjs | archive |
 | status.start | Lose the first MCP start response or change the process before retry | A single bounded retry keeps the full intent and stops on a binding change | agent.py | archive |
-| resume.thaw | Thaw a visible page with an unsent draft and then return an older read | Read current history immediately and keep the draft without reviving stale state | access/reconnect.cjs | archive android |
+| resume.thaw | Disconnect during first open and thaw a visible page with an unsent draft | Keep local typing isolated until the fresh read and reject pre-sleep state | bridge.cjs access/reconnect.cjs | archive outage android |
 | resume.notification | Interrupt a wake read, replace the subscription or deny access | Retry a transient wake once and suppress duplicate or unauthorized notices | access/worker.cjs access/push.php | archive outage provider |

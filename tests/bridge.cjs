@@ -530,6 +530,17 @@ async function exchange(phone, token, renewed=false) {
             await phone.waitForFunction(()=>!connectionStarted);
             assert.equal(await phone.evaluate(()=>sessionStorage.getItem('sohub-offer-'+scope)),null);
         }
+        // Reproduce loss of connectivity before the first history response.
+        let firstRead;
+        const historyRoute='**/messages.list.v1?*';
+        if (e.TEST_OUTAGE && !renewed) {
+            let started;
+            firstRead=new Promise(resolve=>{started=resolve});
+            await phone.route(historyRoute,async route=>{
+                started();
+                await route.abort();
+            });
+        }
         if (!renewed) await phone.locator('button.row:not([data-archived])').filter({hasText:'Temporary agent'}).click();
         if (renewed) {
             await phone.locator('#history .sessionBoundary').first().waitFor();
@@ -574,9 +585,15 @@ async function exchange(phone, token, renewed=false) {
         const send = phone.locator('button.primary');
         let writes = 0;
         phone.on('request', r => { if (r.url().endsWith('/messages.send.v1')) writes++; });
+        if (firstRead) await firstRead;
         await phone.context().setOffline(true);
         await phone.locator('#network').waitFor();
         await draft.fill(e.TEST_SAMPLE);
+        if (firstRead) {
+            assert(await phone.evaluate(()=>!active.authorized && !!active.offlineWriter && !active.release));
+            await phone.unroute(historyRoute);
+            console.log('Offline typing before first read isolated from saved drafts');
+        }
         assert(await send.isDisabled());
         await phone.context().setOffline(false);
         await phone.locator('#network').waitFor({state:'hidden'});

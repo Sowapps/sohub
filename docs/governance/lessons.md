@@ -177,3 +177,5 @@ A link count cannot prove report readability. Inspect screenshots at the narrowe
 Run reconciliation between a simulated loss and its acknowledgement. Observing an elapsed window must preserve the executor revision until evidence arrives. Separate transport failure, admission throttling and an otherwise unconfirmed local publication in diagnostics. Never infer that a missing confirmation permits a new request.
 
 For a new server-side command, inspect the release allowlist before running the final matrix. Exercise both the staged release containing the command and the previous revision without it. A passing source-tree test cannot prove a command exists on a mounted application path.
+
+Interrupt the first history read before testing offline composition. A late-read guard can prevent initialization until the network returns. Allow text in a separate local writer and keep submission disabled until the current recipient has been verified. Exercise the transition with a failed first read instead of relying on page loading speed.
