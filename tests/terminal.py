@@ -36,6 +36,25 @@ class Handler(BaseHTTPRequestHandler):
                 quoted = re.fullmatch(r'\[SoHub ([a-f0-9-]{36})\] (.*)', raw[3:-1])
                 body = json.loads(quoted[2])
                 match = (raw, quoted[1], ENCODED if body == LONG else body)
+            if raw == 'Hold a private local turn':
+                self.server.accepted.set()
+                self.server.release.wait(24)
+            if match and re.fullmatch('queue [0-9]', match[2]):
+                self.server.references.append(match[1])
+                matched = match[2]
+                break
+            if match and 'Three images' in match[2]:
+                body = match[2] if isinstance(match,tuple) else json.loads(match[2])
+                content, _, images = body.partition('\nAttached images:\n')
+                assert len(images.splitlines()) == 3
+                for path in images.splitlines():
+                    assert re.fullmatch('/tmp/sohub-[a-f0-9]{32}.png', path)
+                    assert Path(path).read_bytes() == Path('web/icon-192.png').read_bytes()
+                    self.server.queued_images.append(Path(path))
+                self.server.guided.set()
+                self.server.references.append(match[1])
+                matched = content
+                break
             if match and os.getenv('TEST_RENEWAL') and match[2] == 'After renewal':
                 matched = match[2]
                 self.server.references.append(match[1])
@@ -67,8 +86,10 @@ class Handler(BaseHTTPRequestHandler):
             self.server.receipts.append(matched)
             self.server.accepted.set()
             if matched != 'Please review':
-                self.server.release.wait(10)
-        text={SAMPLE:REPLY, ENCODED:SECOND, 'Please review':'Guided result', 'After renewal':'Renewal confirmed', 'Priority: "High"':'Priority confirmed'}.get(matched, 'Fixture metadata')
+                self.server.release.wait(20)
+        text={SAMPLE:REPLY, 'Three images':'Photos received', ENCODED:SECOND, 'Please review':'Guided result', 'After renewal':'Renewal confirmed', 'Priority: "High"':'Priority confirmed'}.get(matched, 'Fixture metadata')
+        if matched and matched.startswith('queue '):
+            text = 'Reply to '+matched
         if self.path.startswith('/v1/responses'):
             msg=dict(id='msg_1',type='message',role='assistant',status='completed',content=[dict(type='output_text',text=text,annotations=[])])
             if self.server.approval:
@@ -104,7 +125,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(('event: '+event['type']+'\ndata: '+json.dumps(event)+'\n\n').encode())
             except (BrokenPipeError, ConnectionResetError):
                 # The native client can cancel the first in-flight request on steering.
-                if (matched == SAMPLE or raw == 'Active local task') and self.server.guided.wait(2):
+                if (matched == SAMPLE or raw in ('Active local task', 'Hold a private local turn')) and self.server.guided.wait(2):
                     return
                 raise
 
@@ -120,6 +141,7 @@ def probe(client, browser=False):
         server.sample = str(work/'fixture.txt')
         server.receipts=[]
         server.references=[]
+        server.queued_images=[]
         server.guided=threading.Event()
         server.accepted=threading.Event()
         server.release=threading.Event()
@@ -200,8 +222,8 @@ trust_level = "trusted"
                 logs=list((cfg/('sessions' if client=='codex' else 'projects')).rglob('*.jsonl'))
                 assert len(logs)==1
                 result=sp.run(['php','tests/terminal.php',name,target,client,exe,SAMPLE,str(logs[0]),LONG],
-                              input='state\nready\n',text=True,capture_output=True,timeout=10,check=True)
-                assert result.stdout.splitlines()==['permission','no'], (client,result.stdout,screen()[-420:])
+                              input='state\nready\noffer\n',text=True,capture_output=True,timeout=10,check=True)
+                assert result.stdout.splitlines()==['permission','no','no'], (client,result.stdout,screen()[-420:])
                 assert not Path(server.sample).exists() and not mux('capture-pane','-p','-t',other)
                 print(client,'verified an actual permission dialog, no key sent')
                 return
@@ -282,6 +304,7 @@ trust_level = "trusted"
                     mux(*pause)
                     check('observe','active')
                     check('state','paused')
+                    check('offer','no')
                     check('ready','no')
                     check('send','deferred')
                     mux(*resume)
@@ -317,17 +340,21 @@ trust_level = "trusted"
                 time.sleep(.4)
                 check('ready','no')
                 check('state','working')
+                check('offer','yes' if client == 'codex' else 'no')
                 if client == 'codex':
                     check('recover','resumed')
                 check('answer','waiting')
-                check('send','deferred')
-                check('replay','deferred')
+                if client == 'claude':
+                    check('send','deferred')
+                    check('replay','deferred')
                 if client == 'codex':
                     time.sleep(1.05)
                     check('stale','deferred')
                     mux('send-keys','-t',target,'-l','--','DRAFT')
                     until(lambda:'DRAFT' in screen(),'busy draft')
+                    check('offer','no')
                     check('guide','deferred')
+                    check('send','deferred')
                     mux('send-keys','-t',target,*(['BSpace']*5))
                     until(lambda:'DRAFT' not in screen(),'clear draft')
                     time.sleep(.25)
@@ -359,6 +386,97 @@ trust_level = "trusted"
                 expected = [SAMPLE] + (['Please review'] if client == 'codex' else []) + [ENCODED,SAMPLE]
                 assert server.receipts == expected
                 assert len(set(server.references)) == len(expected)
+                if client == 'codex':
+                    server.release.clear()
+                    server.accepted.clear()
+                    check('send','transmitted')
+                    assert server.accepted.wait(5)
+                    time.sleep(.5)
+                    for command in ['photos', 'send', 'long']:
+                        if command == 'long':
+                            # This draft would hide the queue, so no paste is allowed.
+                            mux('resize-window','-t',target,'-x','80','-y','24')
+                            time.sleep(.45)
+                            check('long','deferred')
+                            assert ready() and 'Queued follow-up inputs' in screen()
+                            mux('resize-window','-t',target,'-x','120','-y','38')
+                            time.sleep(.45)
+                        check(command,'transmitted')
+                        check('replay','transmitted')
+                        check('answer','waiting')
+                    check('guide','deferred')
+                    assert server.receipts == expected + [SAMPLE]
+                    assert 'Queued follow-up inputs' in screen()
+                    server.release.set()
+                    expected += [SAMPLE, 'Three images', SAMPLE, ENCODED]
+                    until(lambda:server.receipts == expected,'native order')
+                    time.sleep(.65)
+                    assert len(server.queued_images)==3
+                    check('answer','sent')
+                    assert all(p.exists() for p in server.queued_images)
+                    check('drop','lost')
+                    assert all(p.exists() for p in server.queued_images)
+                    check('answer','sent')
+                    assert not any(p.exists() for p in server.queued_images)
+                    check('answer','sent')
+                    check('answer','sent')
+                    check('answer','waiting')
+                    check('ready','yes')
+                    assert len(set(server.references)) == len(expected)
+                    print(client,'queued three inputs during a held reply with distinct ordered turns and private images')
+                    # Queue during a local turn. No part of its answer can go to the phone.
+                    def hold_local():
+                        server.release.clear()
+                        server.accepted.clear()
+                        server.guided.clear()
+                        mux('send-keys', '-t', target, '-l', '--', 'Hold a private local turn')
+                        time.sleep(.35)
+                        mux('send-keys', '-t', target, 'Enter')
+                        assert server.accepted.wait(5)
+                        time.sleep(.45)
+                    hold_local()
+                    mux('send-keys','-t',target,'-l','--','Unrelated local follow-up')
+                    time.sleep(.4)
+                    mux('send-keys','-t',target,'Tab')
+                    until(lambda:'Queued follow-up inputs' in screen(),'unrelated local queue')
+                    check('offer','no')
+                    check('send','deferred')
+                    server.release.set()
+                    until(lambda:'› Unrelated local follow-up' in screen(), 'local completion')
+                    time.sleep(.5)
+                    check('answer','waiting')
+                    hold_local()
+                    mux('resize-window','-t',target,'-x','80','-y','24')
+                    time.sleep(1.05)
+                    check('guide-photos', 'transmitted')
+                    server.release.set()
+                    expected += ['Three images']
+                    until(lambda:server.receipts == expected,'guided photos')
+                    time.sleep(.65)
+                    assert len(server.queued_images) == 6 and all(p.exists() for p in server.queued_images[-3:])
+                    check('answer','sent')
+                    check('answer','waiting')
+                    assert not any(p.exists() for p in server.queued_images)
+                    mux('resize-window','-t',target,'-x','120','-y','38')
+                    time.sleep(.5)
+                    print(client,'verified active guidance with wrapped image paths')
+                    hold_local()
+                    burst = ['queue '+str(i) for i in range(10)]
+                    for command in burst:
+                        check(command,'transmitted')
+                        check('replay','transmitted')
+                    check('answer','waiting')
+                    assert server.receipts == expected
+                    server.release.set()
+                    expected += burst
+                    until(lambda:server.receipts == expected,'burst order')
+                    time.sleep(.7)
+                    for _ in burst:
+                        check('answer','sent')
+                    check('answer','waiting')
+                    check('ready','yes')
+                    assert len(set(server.references)) == len(expected)
+                    print(client,'queued ten messages before local completion, local answer excluded')
                 print('race',file=adapter.stdin,flush=True)
                 until(lambda:'Racing draft' in screen(),'concurrent paste')
                 mux('send-keys','-t',target,'-l','--','RACE')

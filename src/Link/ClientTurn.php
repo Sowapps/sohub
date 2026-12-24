@@ -16,6 +16,7 @@ final class ClientTurn
     private bool $received = false;
     private ?string $answer = null;
     private bool $superseded = false;
+    private bool $closed = false;
 
     public function superseded(): bool
     {
@@ -27,10 +28,21 @@ final class ClientTurn
         public readonly string $message,
         private readonly AgentClient $client,
         private readonly string $thread,
-        private readonly string $literal,
+        public readonly string $literal,
         ?string $running = null,
+        private ?string $after = null,
     ) {
         $this->turn = $running;
+    }
+
+    public function waitingAfter(string $turn): bool
+    {
+        return $this->after === $turn;
+    }
+
+    public function complete(): bool
+    {
+        return $this->closed || $this->answer !== null;
     }
 
     public function acceptsGuidance(string $turn): bool
@@ -50,7 +62,7 @@ final class ClientTurn
 
     public function append(array $entry): void
     {
-        if ($this->superseded || $this->answer !== null) {
+        if ($this->complete()) {
             return;
         }
         if ($this->client === AgentClient::Claude) {
@@ -64,6 +76,19 @@ final class ClientTurn
         $type = $event['type'];
         if (array_key_exists('thread_id', $event) && $event['thread_id'] !== $this->thread) {
             throw new UnexpectedValueException('Conflicting conversation.');
+        }
+        // A follow-up can have been queued during an unrelated local task.
+        // Consume its terminal boundary without ever relaying that task's answer.
+        if ($this->after !== null || $this->superseded) {
+            $root = $this->after ?? $this->turn;
+            if ($type === 'task_complete' && ($event['turn_id'] ?? null) === $root
+                && ($event['root_turn_id'] ?? null) === $root) {
+                $this->after = null;
+                $this->closed = $this->superseded;
+            } elseif (in_array($type, ['task_started', 'task_complete', 'turn_aborted', 'task_aborted'], true)) {
+                throw new UnexpectedValueException('Unexpected turn boundary.');
+            }
+            return;
         }
         if ($type === 'task_started') {
             $id = $event['turn_id'] ?? '';

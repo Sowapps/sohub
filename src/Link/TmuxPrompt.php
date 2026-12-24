@@ -9,18 +9,22 @@ use Symfony\Component\Uid\Uuid;
 
 final class TmuxPrompt implements GuardedPrompt
 {
-    private ?ClientTurn $turn = null;
+    /** @var list<array{turn: ClientTurn, files: int}> In exact native submission order. */
+    private array $pending = [];
     private ?array $intent = null;
     private bool $uncertain = false;
     private array $unsupported = [];
+    private ?array $crowded = null;
 
     private array $files = [];
 
     public function __construct(private readonly TmuxSession $session, private readonly NativeTranscript $log,
-        private readonly ?HttpsDeliveryTransport $images = null,
+        private readonly ?ImageTransport $images = null,
         private readonly bool $steering = false, ?ClientTurn $recovered = null)
     {
-        $this->turn = $recovered;
+        if ($recovered) {
+            $this->pending[] = ['turn' => $recovered, 'files' => 0];
+        }
     }
 
     private function clearImages(int $from = 0): void
@@ -67,13 +71,31 @@ final class TmuxPrompt implements GuardedPrompt
         }
     }
 
-    private function guiding(?int $accepted): ?string
+    // A guide changes the current answer. A normal message goes after that
+    // answer, even when submitted during a locally initiated Codex task.
+    private function running(?int $guideAt): ?string
     {
-        if (!$this->steering || !$accepted || $this->uncertain || $this->intent) {
+        if (!$this->steering || $this->intent || $this->uncertain) {
             return null;
         }
-        $running = $this->log->running($accepted);
-        return $running && (!$this->turn || $this->turn->acceptsGuidance($running)) ? $running : null;
+        $root = $this->log->running($guideAt ?? (time()+1));
+        $head = $this->pending[0]['turn'] ?? null;
+        if (!$root || ($head && !$head->acceptsGuidance($root) && !$head->waitingAfter($root))) {
+            return null;
+        }
+        // Never allow guidance to overtake a previously queued message.
+        return $guideAt && $this->queue() ? null : $root;
+    }
+
+    private function queue(): array
+    {
+        $items = [];
+        foreach ($this->pending as $entry) {
+            if (!$entry['turn']->received()) {
+                $items[] = $entry['turn']->literal;
+            }
+        }
+        return $items;
     }
 
     public function ready(?string $delivery = null, ?int $guideAt = null): bool
@@ -82,11 +104,15 @@ final class TmuxPrompt implements GuardedPrompt
             return false;
         }
         $this->log->verify();
-        if ($this->uncertain || $this->session->pane !== $this->log->editor->target || !$this->session->active()) {
+        if ($this->uncertain || $this->intent || $this->session->pane !== $this->log->editor->target || !$this->session->active()) {
             return false;
         }
-        return $this->guiding($guideAt) !== null ? $this->log->editor->matches(null, true)
-            : !$this->turn && $this->log->idle() && $this->log->editor->matches();
+        if (!$this->pending && $this->log->idle()) {
+            return $this->log->editor->matches();
+        }
+        $root = $this->running($guideAt);
+        return $delivery !== null && $root !== null && $this->crowded !== [$delivery, $root]
+            && $this->log->editor->matches(null, true, $this->queue());
     }
 
     public function submitIfIdle(SubmissionRequest $request): Submission
@@ -96,7 +122,7 @@ final class TmuxPrompt implements GuardedPrompt
         }
         $from = count($this->files);
         try {
-            return $result = $this->submitGuarded($request);
+            return $result = $this->submitGuarded($request, $from);
         } finally {
             if (($result ?? null) === Submission::Deferred) {
                 $this->clearImages($from);
@@ -104,7 +130,7 @@ final class TmuxPrompt implements GuardedPrompt
         }
     }
 
-    private function submitGuarded(SubmissionRequest $request): Submission
+    private function submitGuarded(SubmissionRequest $request, int $from): Submission
     {
         if ($request->images) {
             $request = $this->download($request);
@@ -124,29 +150,50 @@ final class TmuxPrompt implements GuardedPrompt
         if (!$this->ready($request->delivery, $request->guideAt)) {
             return Submission::Deferred;
         }
-        $running = $this->guiding($request->guideAt);
-        if ($this->turn && !$running) {
+        $running = $this->running($request->guideAt);
+        if ($this->pending && !$running) {
+            return Submission::Deferred;
+        }
+        $followUp = $running && !$request->guideAt;
+        $queue = $this->queue();
+        if ($running && !$this->log->editor->room($literal, $queue)) {
+            // Do not download the same images repeatedly while the queue is full.
+            $this->crowded = [$request->delivery, $running];
             return Submission::Deferred;
         }
         $this->uncertain = true;
         $cursor = $this->log->position();
-        $turn = $this->log->begin($request, $literal, $running);
-        $result = $this->log->editor->submit($this->session, $request, $this->log, $running);
+        $turn = $followUp ? $this->log->followUp($request, $literal, $this->pending ? null : $running)
+            : $this->log->begin($request, $literal, $running);
+        $result = $this->log->editor->submit($this->session, $request, $this->log, $running, $queue);
         if ($result === Submission::Deferred) {
-            // A prior remote turn may have finished during the final editor checks.
             $this->log->resume($cursor);
             $this->uncertain = false;
             return $result;
         }
         if ($result === Submission::Transmitted) {
-            // A busy client can append its receipt after rendering the next frame.
-            // Wait for the same turn only. Never retry a submission on a timeout.
+            $files = count($this->files) - $from;
+            if (!$followUp && $this->pending) {
+                // A guide replaces the active reply target. Keep its images.
+                $files += array_shift($this->pending)['files'];
+            }
+            $this->pending[] = ['turn' => $turn, 'files' => $files];
             $limit = hrtime(true) + 3_000_000_000;
             do {
-                $this->log->read($turn);
-                if ($turn->received() || ($running && $this->log->editor->queued($literal)
-                    && $running === $this->log->running($request->guideAt))) {
-                    $this->turn = $turn;
+                // The queue can drain before the first frame is captured.
+                // Read in order, preserving earlier answers until confirmed.
+                foreach ($this->pending as $entry) {
+                    if (!$entry['turn']->complete()) {
+                        $this->log->read($entry['turn']);
+                        if (!$entry['turn']->complete()) {
+                            break;
+                        }
+                    }
+                }
+                if ($turn->received() || ($running && ($followUp
+                    ? $this->log->editor->matches(null, true, [...$queue, $literal])
+                    : $this->log->editor->queued($literal))
+                    && $running === $this->log->running($request->guideAt ?? (time()+1)))) {
                     $this->uncertain = false;
                     return Submission::Transmitted;
                 }
@@ -163,31 +210,28 @@ final class TmuxPrompt implements GuardedPrompt
             throw new RuntimeException('Session requires local review.');
         }
         $this->log->verify();
-        if (!$this->turn) {
+        $turn = $this->pending[0]['turn'] ?? null;
+        if (!$turn) {
             return false;
         }
         $this->uncertain = true;
-        if (!$this->turn->superseded()) {
-            $this->log->read($this->turn);
-        }
-        if ($this->turn->superseded() && $this->log->idle()) {
-            $this->clearImages();
-            $this->turn = null;
-            $this->uncertain = false;
-            return false;
-        }
+        $this->log->read($turn);
         $this->uncertain = false;
-        $answer = $this->turn->answer();
-        if ($answer === null) {
+        if (!$turn->complete()) {
             return false;
         }
-        $this->intent ??= ['request_id' => (string) Uuid::v4(),
-            'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 300),
-            'input' => ['in_reply_to' => $this->turn->message,
-                'content' => ['type' => 'text', 'version' => 1, 'text' => $answer]]];
-        $send($this->intent);
-        $this->clearImages();
-        $this->intent = $this->turn = null;
-        return true;
+        if (!$turn->superseded()) {
+            $this->intent ??= ['request_id' => (string) Uuid::v4(),
+                'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 300),
+                'input' => ['in_reply_to' => $turn->message,
+                    'content' => ['type' => 'text', 'version' => 1, 'text' => $turn->answer()]]];
+            $send($this->intent);
+            $this->intent = null;
+        }
+        $count = array_shift($this->pending)['files'];
+        foreach (array_splice($this->files, 0, $count) as $file) {
+            @unlink($file);
+        }
+        return !$turn->superseded();
     }
 }

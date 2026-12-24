@@ -164,7 +164,7 @@ final class NativeTranscript
         $this->position = $position;
     }
 
-    public function begin(SubmissionRequest $request, string $literal, ?string $running = null): ClientTurn
+    private function seekEnd(): void
     {
         $this->verify();
         $size = fstat($this->stream)['size'];
@@ -172,7 +172,22 @@ final class NativeTranscript
             throw new RuntimeException('Incomplete transcript boundary.');
         }
         $this->position = $size;
+    }
+
+    public function begin(SubmissionRequest $request, string $literal, ?string $running = null): ClientTurn
+    {
+        $this->seekEnd();
         return new ClientTurn($request->message, $this->editor->client, $this->thread, $literal, $running);
+    }
+
+    // Pending follow-ups share a single, ordered read cursor. Only establish
+    // a new boundary when there is no preceding remote reply left to read.
+    public function followUp(SubmissionRequest $request, string $literal, ?string $localRoot): ClientTurn
+    {
+        if ($localRoot !== null) {
+            $this->seekEnd();
+        }
+        return new ClientTurn($request->message, AgentClient::Codex, $this->thread, $literal, after: $localRoot);
     }
 
     // Reconstruct only the confirmed active input, never write it to the pane again.
@@ -203,7 +218,7 @@ final class NativeTranscript
         if (fseek($this->stream, $this->position) !== 0) {
             throw new RuntimeException('Unreadable client log.');
         }
-        for ($count = 0; $count < 128 && !$turn->superseded() && $turn->answer() === null; ++$count) {
+        for ($count = 0; $count < 128 && !$turn->complete(); ++$count) {
             $line = fgets($this->stream, self::LINE_LIMIT + 1);
             if ($line === false || !str_ends_with($line, "\n")) {
                 if ($line !== false && strlen($line) >= self::LINE_LIMIT) {

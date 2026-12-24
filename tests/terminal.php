@@ -34,20 +34,32 @@ $host = new class implements DeliveryTransport {
 };
 $session = TmuxSession::register($host, $pane, 'Temporary agent', gmdate('Y-m-d\TH:i:s\Z', time() + 120),
     static function () {});
-$prompt = new TmuxPrompt($session, new Sowapps\SoHub\Link\NativeTranscript($editor, $argv[6]), steering: $name === 'codex');
+$images = new class implements Sowapps\SoHub\Link\ImageTransport {
+    public function image(string $id, string $attempt): array
+    {
+        return ['png', file_get_contents(dirname(__DIR__).'/web/icon-192.png')];
+    }
+};
+$prompt = new TmuxPrompt($session, new Sowapps\SoHub\Link\NativeTranscript($editor, $argv[6]), $images, steering: $name === 'codex');
 mkdir($directory.'/ledger', 0700);
 $driver = new LocalDelivery($directory.'/ledger', $session->contact, $session->instance, $prompt);
-$make = static function (string $text, ?int $guideAt = null) use ($session): SubmissionRequest {
+$make = static function (string $text, ?int $guideAt = null, int $count = 0) use ($session): SubmissionRequest {
     $id = (string) Uuid::v4();
+    $photos = [];
+    while ($count-- > 0) {
+        $photos[] = (string) Uuid::v7();
+    }
     return SubmissionRequest::fromDispatch(['request_id' => $id, 'result' => [
         'id' => (string) Uuid::v7(), 'revision' => 2, 'attempt_id' => (string) Uuid::v7(),
         'contact_point_id' => $session->contact, 'instance' => $session->instance,
         'message_id' => (string) Uuid::v7(), 'channel' => 'web', 'operation' => 'messages.send', 'version' => 1,
         'submit_before' => gmdate('Y-m-d\TH:i:s\Z', time() + 25),
-        'content' => ['type' => 'text', 'version' => 1, 'text' => $text] + ($guideAt ? ['timing' => 'steer'] : []),
+        'content' => ['type' => 'text', 'version' => 1, 'text' => $text] + ($guideAt ? ['timing' => 'steer'] : [])
+            + ($photos ? ['images' => $photos] : []),
     ]], $id, $guideAt);
 };
 $pending = null;
+$waiting = [];
 while ($line = fgets(STDIN)) {
     if (trim($line) === 'state') {
         echo Sowapps\SoHub\Link\Activity::sample(new Sowapps\SoHub\Link\NativeTranscript($editor,$argv[6]))."\n";
@@ -62,7 +74,7 @@ while ($line = fgets(STDIN)) {
         $literal = $editor->literal($last);
         $pin = ['offset'=>$offset, 'message'=>$last->message, 'line'=>$literal, 'literal'=>hash('sha256', $literal)];
         $turn = $log->recover($pin);
-        $prompt = new TmuxPrompt($session, $log, steering:true, recovered:$turn);
+        $prompt = new TmuxPrompt($session, $log, $images, steering:true, recovered:$turn);
         $driver = new LocalDelivery($directory.'/ledger', $session->contact, $session->instance, $prompt);
         echo "resumed\n";
         continue;
@@ -79,8 +91,18 @@ while ($line = fgets(STDIN)) {
             continue;
         }
     }
+    if (preg_match('/^queue [0-9]$/D', trim($line))) {
+        $last = $make(trim($line));
+        $result = $driver->submit($last);
+        if ($result->value === 'transmitted') {
+            $waiting[] = [$last->message, 'Reply to '.trim($line)];
+        }
+        echo $result->value, "\n";
+        continue;
+    }
     $result = match (trim($line)) {
-        'answer' => $prompt->relay(static function (array $intent) use (&$original, &$expected, &$pending) {
+        'answer' => $prompt->relay(static function (array $intent) use (&$waiting, &$pending) {
+            [$original, $expected] = array_shift($waiting);
             if ($intent['input']['in_reply_to'] !== $original || $intent['input']['content']['text'] !== $expected
                 || ($pending !== null && $pending !== $intent)) {
                 throw new LogicException('Wrong turn or reply');
@@ -89,6 +111,7 @@ while ($line = fgets(STDIN)) {
         }) ? 'sent' : 'waiting',
         'current' => $editor->current() ? 'yes' : 'no',
         'observe' => $session->observe() ? 'active' : 'retired',
+        'offer' => $driver->supports($session->contact, $session->instance, (string) Uuid::v7()) ? 'yes' : 'no',
         'ready' => $driver->supports($session->contact, $session->instance) ? 'yes' : 'no',
         'command' => $driver->submit($command = $make('/exit'))->value,
         'repeat-command' => $driver->supports($session->contact, $session->instance, $command->delivery) ? 'yes' : 'no',
@@ -97,14 +120,20 @@ while ($line = fgets(STDIN)) {
         'race' => $driver->submit($last = $make('Racing draft '.str_repeat('more words ', 56).'end'))->value,
         'stale' => $driver->submit($make('Earlier work', time()-60))->value,
         'guide' => $driver->submit($last = $make('Please review', time()))->value,
+        'guide-photos' => $driver->submit($last = $make('Three images', time(), 3))->value,
+        'photos' => $driver->submit($last = $make('Three images', null, 3))->value,
         'send' => $driver->submit($last = $make($sample))->value,
         'replay' => $driver->submit($last)->value,
     };
     if ($result === 'transmitted' && trim($line) !== 'replay') {
+        if (trim($line) === 'guide') {
+            array_pop($waiting);
+        }
         $expected = match (trim($line)) {
+            'photos', 'guide-photos' => 'Photos received',
             'long' => "Second answer\nWith another line.", 'guide' => 'Guided result', default => 'Echo local 42',
         };
-        $original = $last->message;
+        $waiting[] = [$last->message, $expected];
     }
     echo $result, "\n";
 }

@@ -42,7 +42,8 @@ enum AgentClient: string
     }
 
     // Read only the live editor between its rules. Ignore historic prompts.
-    public function matches(string $screen, int $x, int $y, ?string $expected, bool $guiding = false): bool
+    public function matches(string $screen, int $x, int $y, ?string $expected, bool $guiding = false,
+        array $queue = [], ?string $guidance = null): bool
     {
         $raw = explode("\n", $screen);
         $rows = preg_replace('/\x1b\[[0-9;:]*m/', '', $raw);
@@ -69,7 +70,15 @@ enum AgentClient: string
         } else {
             return false;
         }
-        $tail = implode("\n", array_slice($rows, max(0, $top - 5), min(5, $top)))
+        $boundary = $top;
+        if ($this === self::Codex) {
+            $boundary = $guidance === null ? CodexQueue::boundary($rows, $top - 1, $queue)
+                : CodexQueue::guideBoundary($rows, $top - 1, $guidance);
+        }
+        if ($boundary === null) {
+            return false;
+        }
+        $tail = implode("\n", array_slice($rows, max(0, $boundary - 5), min(5, $boundary)))
             ."\n".implode("\n", array_slice($rows, $y + 1));
         if ($guiding) {
             if ($this !== self::Codex || !str_contains($tail, 'esc to interrupt')

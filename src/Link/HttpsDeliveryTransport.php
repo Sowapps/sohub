@@ -11,7 +11,7 @@ use Sowapps\SoHub\Protocol\Operation;
 
 // The local installation supplies one trusted origin and a host credential.
 // Delivery metadata and message text can never select a URL or header.
-final readonly class HttpsDeliveryTransport implements DeliveryTransport
+final readonly class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport
 {
     private HttpsEndpoint $endpoint;
 

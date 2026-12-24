@@ -94,3 +94,39 @@ if ($claude->answer() !== 'done') {
     throw new LogicException('Unexpected client output');
 }
 echo "Claude final text and isolation passed.\n";
+
+$prior = (string) Uuid::v7();
+$waiting = new ClientTurn((string) Uuid::v7(), AgentClient::Codex, $thread, 'fixture', after: $prior);
+$priorEnd = $event('task_complete', ['turn_id' => $prior, 'root_turn_id' => $prior, 'last_agent_message' => 'private']);
+foreach ([[$end], [$start], [$priorEnd, $start, $draft]] as $events) {
+    $reader = clone $waiting;
+    try {
+        foreach ($events as $entry) {
+            $reader->append($entry);
+        }
+        throw new LogicException('Conflicting queued turn accepted');
+    } catch (UnexpectedValueException) {
+        if ($reader->answer() !== null) {
+            throw new LogicException('Private completion exposed to queued sender');
+        }
+    }
+}
+$waiting->append($priorEnd);
+if ($waiting->received() || $waiting->complete() || $waiting->answer() !== null) {
+    throw new LogicException('Prior root completed a queued input');
+}
+foreach ([$start, $input, $end] as $entry) {
+    $waiting->append($entry);
+}
+if ($waiting->answer() !== 'final' || !$mixed->complete()) {
+    throw new LogicException('Queued completion failed');
+}
+$queue = ['• Queued follow-up inputs', '  ↳ first /tmp/sohub-', '    abc.png', '  ↳ second',
+    '    shift+← edit last queued message'];
+$boundary = static fn ($expected) => Sowapps\SoHub\Link\CodexQueue::boundary($queue, count($queue), $expected);
+if ($boundary(['first /tmp/sohub-abc.png', 'second']) !== 0 || $boundary([]) !== null
+    || $boundary(['first /tmp/sohub-abc.png']) !== null || $boundary(['second', 'first /tmp/sohub-abc.png']) !== null
+    || $boundary(['first /tmp/sohub-abc.png', 'other']) !== null) {
+    throw new LogicException('Foreign or reordered follow-up accepted');
+}
+echo "Codex native queue and private turn boundary passed.\n";
