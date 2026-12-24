@@ -183,3 +183,9 @@ Interrupt the first history read before testing offline composition. A late-read
 ## 24 December · Delivery and client identity
 
 A correct running revision can still advertise the previous web version. Verify the approved version against the committed web constant as well as the header against the page. A changed header must not interrupt typing. Exercise entry, keyboard collapse, a quote jump and focus after background refresh together. Measure both bubble edges separately from the composer and compare the resting and focused sizes after an explicit blur.
+
+## 24 December · Two drafts on the same phone
+
+An empty earlier editor cannot show that a new offline writer hides saved input. Save a quotation with images, fail the first read, write another message, reload, open an independent window and duplicate the original tab. Send only the new text. Reopen the original conversation and check the exact previous text, image count and quotation. Retain the old editor reservation during the newer draft. Never trust a copied session hint as a lock.
+
+Measure input acceptance, native queue entry and turn start independently. A visible reply provides no timing for earlier stages. Expiry of the initiating viewer can prevent a new progress post while the running agent is still allowed to reply to a transmitted message. Verify both operations before diagnosing a disconnected agent.

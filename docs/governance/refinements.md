@@ -66,3 +66,17 @@ The [executable index](acceptance.md) carries the concrete procedure and test fo
 - `status.start` A single bounded retry keeps the full intent and stops on a binding change.
 - `resume.thaw` Read current history immediately and keep the draft without reviving stale state.
 - `resume.notification` Retry a transient wake once and suppress duplicate or unauthorized notices.
+
+## 24 December · Conversation entry, draft return and delivery checks
+
+- `chat.entry` The composer has focus and the peer name has no outline.
+- `chat.margins` Phone messages have 9 px side margins, the focused field has 12 px and desktop margins stay unchanged.
+- `chat.keyboard` Request the keyboard only for the original active tap and preserve the current control and text selection.
+- `chat.jump` The original becomes visible and remains in view after the resize.
+- `draft.previous` Opening the same chat again restores the old reply and images without resending either draft.
+- `draft.duplicate` Each editor keeps its own draft and cannot claim another active editor.
+- `queue.measure` The three transmissions reach the native queue in order before work ends and retain correlated answers.
+- `queue.thaw` Keep the next draft and deliver each item once in order after recovery.
+- `lease.repeat` The same driver and pairing advance twice without another offer or duplicate receipts.
+- `lease.viewer` A correlated reply can complete but a new direct message, lease advance and unauthorized wake cannot.
+- `client.release` Reject missing, stale or ambiguous versions and keep an active editor during a pending update.
