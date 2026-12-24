@@ -1,0 +1,48 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoHub · Incoming conversations</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#1d1d1f;background:#f4f1ed;font:15px/1.45 system-ui,sans-serif;--accent:#c2410c;--line:#e6e2dd}
+main{width:min(100%,660px);background:white;min-height:100dvh;margin:auto;display:flex;flex-direction:column;border-top:4px solid var(--accent)}
+header,nav,.row,aside,.row>button{display:flex;align-items:center;gap:10px}header{padding:10px 18px;font-size:19px;border-bottom:1px solid var(--line);min-height:58px}header strong{color:var(--accent)}
+nav{margin-top:auto;position:sticky;bottom:0;background:white;justify-content:space-around;border-top:1px solid var(--line)}button{font:inherit;color:inherit;background:white;cursor:pointer;border:none;min-height:44px;font-weight:600;border-radius:12px;padding:8px}nav button{font-size:13px}button[aria-current],.accent{color:var(--accent)}
+section{padding:0 18px 20px;flex:1}h1{font-size:22px;margin:20px 0 12px}h2{font-size:16px;margin:0}small,p{display:block;color:#625f5e;font-size:14px;margin:3px 0}article{padding:15px;border:1px solid var(--line);border-radius:14px;margin:14px 0}
+#demo{background:#fff1e8;color:var(--accent);width:100%;margin-top:16px}#messages button{width:100%;text-align:left}#messages .row{border-bottom:1px solid var(--line);padding:10px 0}.row b{margin-left:auto;background:var(--accent);color:white;border-radius:99px;padding:1px 7px}.row small{font-weight:400}
+aside{position:fixed;z-index:2;top:66px;right:max(12px,calc((100vw - 636px)/2));max-width:calc(100vw - 24px);gap:0;background:white;box-shadow:0 3px 14px #20160a29;border:1px solid var(--line);border-radius:16px;padding:0 2px}
+aside button{min-width:44px;background:transparent}aside button:first-child{min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}aside button:first-child:before{content:'';display:inline-block;background:var(--accent);width:8px;height:8px;border-radius:50%;margin:0 8px}aside button+button{font-size:21px;color:#625f5e}
+#chat{padding:0 9px}#chat article{width:94%;background:#f1eeea;border:0;padding:10px 12px;margin:8px 0}#chat article.sent{margin-left:auto;background:#ffe3cc}#chat small{font-size:12px}#chat p{text-align:center}#chat h1{margin-left:9px}
+[hidden]{display:none}
+</style>
+<main><header><strong>SoHub</strong></header>
+<section id="settings"><h1>Settings</h1>
+<article><h2>Messaging</h2><p>Delivery for new conversations</p></article>
+<article><h2>Notifications</h2><p>On this device</p></article>
+<article><h2>Account</h2><p>Profile and access</p></article>
+<button id="demo">Simulate an incoming message</button>
+</section>
+<section id="messages" hidden><h1>Messages</h1><div class="row"><button data-open="chat"><span>Atlas<small id="preview">The report is ready.</small></span><b id="badge">1</b></button></div></section>
+<section id="chat" hidden><h1>Atlas</h1><p id="sync">Checking for updates…</p>
+<article class="sent">Can you check the mobile layout?<small>10:14 · Delivered</small></article>
+<article>Both screen sizes passed.<small>10:15</small></article>
+<article id="answer">The report is ready.<small>10:16</small></article></section>
+<aside aria-live="polite"><button data-open="chat">Atlas · New message</button><button id="close" aria-label="Dismiss">×</button></aside>
+<nav><button data-open="messages">Messages</button><button data-open="settings" aria-current="page">Settings</button></nav>
+</main>
+<script>
+const notice=document.querySelector('aside'),badge=document.querySelector('#badge'),sync=document.querySelector('#sync');
+let timer;
+function show(screen) {
+ clearTimeout(timer);
+ notice.hidden=true;
+ for(const el of document.querySelectorAll('section'))el.hidden=el.id!==screen;
+ for(const tab of document.querySelectorAll('nav button'))tab.toggleAttribute('aria-current',tab.dataset.open===screen);
+ if(screen==='chat'){
+  sync.hidden=false;
+  timer=setTimeout(()=>{sync.hidden=badge.hidden=true},1500);
+ }
+}
+for(const button of document.querySelectorAll('[data-open]'))button.onclick=()=>show(button.dataset.open);
+document.querySelector('#close').onclick=()=>notice.hidden=true;
+document.querySelector('#demo').onclick=()=>notice.hidden=badge.hidden=false;
+</script></html>
