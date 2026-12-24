@@ -112,6 +112,7 @@ while ($line = fgets(STDIN)) {
         'current' => $editor->current() ? 'yes' : 'no',
         'observe' => $session->observe() ? 'active' : 'retired',
         'offer' => $driver->supports($session->contact, $session->instance, (string) Uuid::v7()) ? 'yes' : 'no',
+        'retry-ready' => $driver->supports($session->contact, $session->instance, $last->delivery) ? 'yes' : 'no',
         'ready' => $driver->supports($session->contact, $session->instance) ? 'yes' : 'no',
         'command' => $driver->submit($command = $make('/exit'))->value,
         'repeat-command' => $driver->supports($session->contact, $session->instance, $command->delivery) ? 'yes' : 'no',

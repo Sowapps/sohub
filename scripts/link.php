@@ -71,7 +71,7 @@ try {
     $link = new MachineLink($host, [$session->contact => $driver]);
     // Only discovery and an identical, unconfirmed reply can use this policy.
     $retry = static function (int $attempt) use (&$stop, $session, $log): bool {
-        $delays = [300000, 750000, 1500000, 3000000, 5000000, 5000000, 5000000];
+        $delays = [300000, 750000, 1500000, 3000000, ...array_fill(0, 17, 5000000)];
         if ($stop || !isset($delays[$attempt - 1])) {
             return false;
         }

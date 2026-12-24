@@ -43,6 +43,13 @@ foreach ([[$start, $input, $foreignEnd], [$start, $foreignInput], [$end], [$star
 $mixed = clone $turn;
 $local = $draft;
 $local['payload']['item']['content'][] = ['type'=>'image'];
+$private = clone $turn;
+foreach ([$start,$input,$local] as $entry) $private->append($entry);
+$next = new ClientTurn((string) Uuid::v7(), AgentClient::Codex, $thread, 'queued');
+if ($private->acceptsGuidance($id) || CodexQueue::remaining([$private,$next],$id) !== ['queued']
+    || CodexQueue::remaining([$private,$next],(string) Uuid::v7()) !== null) {
+    throw new LogicException('Private root cannot accept guidance or block its independent queue');
+}
 foreach ([$start,$input,$local,$end] as $entry) {
     $mixed->append($entry);
 }

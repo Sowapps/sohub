@@ -37,7 +37,9 @@ final class ClientTurn
 
     public function waitingAfter(string $turn): bool
     {
-        return $this->after === $turn;
+        // A local contribution closes the previous phone audience. An
+        // independent queued input can still follow that exact private turn.
+        return $this->after === $turn || ($this->superseded && !$this->closed && $this->turn === $turn);
     }
 
     public function complete(): bool

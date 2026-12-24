@@ -84,7 +84,7 @@ final class TmuxPrompt implements GuardedPrompt
             return null;
         }
         // Never allow guidance to overtake a previously queued message.
-        return $guideAt && $this->queue() ? null : $root;
+        return $guideAt && ($head?->superseded() || $this->queue()) ? null : $root;
     }
 
     private function queue(): array
@@ -111,8 +111,13 @@ final class TmuxPrompt implements GuardedPrompt
             return $this->log->editor->matches();
         }
         $root = $this->running($guideAt);
-        return $delivery !== null && $root !== null && $this->crowded !== [$delivery, $root]
-            && $this->log->editor->matches(null, true, $this->queue());
+        if ($delivery === null || $root === null) return false;
+        $queue = $this->queue();
+        if (!$this->log->editor->matches(null, true, $queue)) return false;
+        // A narrow or changing frame can recover before the turn ends.
+        // Recheck the size without fetching a second copy of any attachment.
+        return !$this->crowded || $this->crowded[0] !== $delivery || $this->crowded[1] !== $root
+            || $this->log->editor->room($this->crowded[2], $queue);
     }
 
     public function submitIfIdle(SubmissionRequest $request): Submission
@@ -156,9 +161,9 @@ final class TmuxPrompt implements GuardedPrompt
         }
         $followUp = $running && !$request->guideAt;
         $queue = $this->queue();
-        if ($running && !$this->log->editor->room($literal, $queue)) {
+        if ($running && !$this->log->editor->room(mb_strwidth($literal), $queue)) {
             // Do not download the same images repeatedly while the queue is full.
-            $this->crowded = [$request->delivery, $running];
+            $this->crowded = [$request->delivery, $running, mb_strwidth($literal)];
             return Submission::Deferred;
         }
         $this->uncertain = true;

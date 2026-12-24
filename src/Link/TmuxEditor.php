@@ -148,7 +148,7 @@ final readonly class TmuxEditor
 
     // A tall paste can push the active turn and queue header off-screen.
     // Leave room for wrapping and the native footer before touching the editor.
-    public function room(string $literal, array $queue): bool
+    public function room(int $width, array $queue): bool
     {
         $frame = $this->frame($columns);
         if (!$frame || $columns < 40) {
@@ -160,7 +160,7 @@ final readonly class TmuxEditor
         if ($end === null) {
             return false;
         }
-        $reserve = (int) ceil(mb_strwidth($literal) / ($columns - 12)) + 2;
+        $reserve = (int) ceil($width / ($columns - 12)) + 2;
         for ($i = $end - 1; $i >= max($reserve, $end - 5); --$i) {
             if (str_contains($rows[$i], 'esc to interrupt')) {
                 return true;
