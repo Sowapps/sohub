@@ -182,7 +182,7 @@ final class TmuxPrompt implements GuardedPrompt
             if ($turn->complete() || $turn->superseded()) continue;
             if ($turn->received()) {
                 $result['started_message'] ??= $turn->message;
-            } elseif ($entry['queued']) {
+            } elseif ($entry['queued'] && ($this->late['message'] ?? null) !== $turn->message) {
                 $result['queued_messages'][] = $turn->message;
             }
         }

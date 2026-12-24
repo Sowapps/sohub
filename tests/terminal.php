@@ -61,6 +61,18 @@ $make = static function (string $text, ?int $guideAt = null, int $count = 0) use
 $pending = null;
 $waiting = [];
 while ($line = fgets(STDIN)) {
+    if (trim($line) === 'recheck') {
+        $log = new Sowapps\SoHub\Link\NativeTranscript($editor,$argv[6]);
+        $literal = '[SoHub e65be464-0072-4f4a-9f48-1189c99c8b32] '.str_repeat('x',72);
+        $changed = false;
+        $cleared = $editor->retract($literal,$log,static function() use ($directory,$target,&$changed) {
+            Sowapps\SoHub\Link\TmuxCommand::run($directory.'/socket',['send-keys','-t',$target,'-l','--','!']);
+            usleep(300000);
+            $changed=true;
+        });
+        echo $changed && !$cleared ? "preserved\n" : "unsafe\n";
+        continue;
+    }
     if (trim($line) === 'interrupted') {
         $log = new Sowapps\SoHub\Link\NativeTranscript($editor,$argv[6]);
         $id = 'e65be464-0072-4f4a-9f48-1189c99c8b32';
@@ -70,9 +82,10 @@ while ($line = fgets(STDIN)) {
         $buffer->save(['ack'=>null,'files'=>[],'intent'=>null,
             'late'=>['proof'=>['input'=>['evidence'=>'transmitted'],'expected_revision'=>2],'staged'=>$literal,'staged_at'=>time(),'until'=>time()+30,'message'=>$id],
             'pending'=>[['message'=>$id,'offset'=>filesize($argv[6]),'running'=>null,'after'=>null,
-                'files'=>0,'queued'=>false,'literal'=>$literal]]]);
+                'files'=>0,'queued'=>true,'literal'=>$literal]]]);
         $replacement = new TmuxPrompt($session,$log);
         $replacement->attach($buffer);
+        if ($replacement->milestones()) throw new LogicException('Unconfirmed queue receipt');
         $replacement->relay(static fn()=>throw new LogicException('Unexpected answer'));
         if ($ack = $replacement->acknowledgement()) {
             if ($ack['input']['evidence'] !== 'failed' || $ack['expected_revision'] !== 2) throw new LogicException('Wrong evidence');
