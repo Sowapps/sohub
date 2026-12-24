@@ -92,6 +92,9 @@ $f->api('host', $ack, 409, ['request_id' => $f->id('stale-report'), 'expected_re
 $f->sql("UPDATE delivery_attempt SET submit_before = now() - interval '1 second' WHERE id = ?", [$handoff['attempt_id']]);
 $f->check($f->api('phone', $get, 200)['result']['deliveries'][0]['state'] === 'unknown', 'Unknown after timeout');
 $f->check($health->inspect()['deliveries']['uncertain'] === 1, 'Unresolved effects visible before repair');
+$worker->reconcile();
+$f->check($f->api('phone',$get,200)['result']['deliveries'][0]['revision']===$handoff['revision'],
+    'An observation timeout must preserve the attempt revision for a delayed acknowledgement');
 $f->check($f->api('host', $poll, 200)['result']['items'] === [], 'An uncertain submission stays blocked');
 $report['request_id'] = $f->id('uncertain');
 $report['expected_revision'] = 4;
