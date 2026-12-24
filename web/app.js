@@ -197,6 +197,14 @@ cancelQuote?.addEventListener('touchend', event => {
     cancelReply();
 }, {passive:false});
 
+// A tap can focus the read-only editor before its saved draft has loaded.
+// Request the keyboard once when that same, still focused editor unlocks.
+let keyboardFor;
+function cancelKeyboard() { keyboardFor = null; }
+document.addEventListener('pointerdown',cancelKeyboard,true);
+document.addEventListener('visibilitychange',cancelKeyboard);
+window.addEventListener('blur',cancelKeyboard);
+$('#draft')?.addEventListener('blur',cancelKeyboard);
 function controls() {
     if (!active || blocked) return;
     const chat = active;
@@ -222,6 +230,13 @@ function controls() {
     $('#draft').placeholder = waiting ? t.restoringDraft : t.placeholder;
     $('#draft').required = !attached;
     $('#draft').readOnly = Boolean(waiting);
+    if (!waiting && keyboardFor === chat) {
+        cancelKeyboard();
+        if (!document.hidden && document.activeElement === $('#draft') && canWrite(chat.point)
+            && navigator.userActivation?.isActive) {
+            try { navigator.virtualKeyboard?.show(); } catch { /* Native focus remains available. */ }
+        }
+    }
     $('.primary').disabled = (recovery.eligible() && !chat.initialized) || !!chat.selecting || !navigator.onLine || (!chat.text.trim() && !attached);
     $('#notice').textContent = chat.recoveryFailed ? t.recoveryFailed
         : chat.draftUnavailable ? t.draftUnavailable : chat.notice || (chat.draftFailed ? t.draftFailed : chat.memoryOnly ? t.memoryOnly : '');
@@ -351,7 +366,8 @@ function renderChat() {
 }
 
 // Keep the contact out of URLs. History alone never authorizes a conversation.
-function select(point, previous = null) {
+function select(point, previous = null, touch = false) {
+    cancelKeyboard();
     pendingDestination = null;
     if (history.state?.scope !== scope || history.state?.contact !== point.id) {
         const operation = active ? 'replaceState' : 'pushState';
@@ -371,6 +387,7 @@ function select(point, previous = null) {
     if (!previous) {
         const field = canWrite(point) && $('#draft');
         (field || $('#conversation h1')).focus({preventScroll:true});
+        if (touch && field?.readOnly && document.activeElement === field) keyboardFor = active;
     }
     document.dispatchEvent(new Event('sohub-contact'));
     if (!active.sending) syncHistory(false, !!active.updated);
@@ -580,7 +597,8 @@ function row(item) {
         }
     }
     line.point = item;
-    if (enabled) line.addEventListener('click', () => select(item));
+    if (enabled) line.addEventListener('click', event =>
+        select(item,null,event.isTrusted && event.pointerType==='touch'));
     return line;
 }
 

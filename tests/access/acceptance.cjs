@@ -32,6 +32,13 @@ module.exports = async function acceptance(context,base) {
     try {
         await page.goto(base+'/app/');
         const rows=page.locator('#rows button'), draft=page.locator('#draft');
+        await page.evaluate(()=>{
+            window.keyboardRequests=[];
+            Object.defineProperty(navigator,'virtualKeyboard',{configurable:true,value:{show(){
+                const node=document.activeElement;
+                window.keyboardRequests.push([node.id,node.readOnly]);
+            }}});
+        });
         await rows.first().focus();
         for (const n of [3,0,1]) {
             unread=n;
@@ -43,6 +50,7 @@ module.exports = async function acceptance(context,base) {
         await page.waitForFunction(()=>active?.initialized);
         assert(await draft.evaluate(node=>document.activeElement===node && !node.readOnly));
         assert.equal(await page.locator('#recipient').evaluate(node=>getComputedStyle(node).outlineStyle),'none');
+        assert.deepEqual(await page.evaluate(()=>window.keyboardRequests),[['draft',false]]);
         await page.keyboard.type('Original draft');
         assert.equal(await draft.inputValue(),'Original draft');
         const originalSize=page.viewportSize();
@@ -67,6 +75,7 @@ module.exports = async function acceptance(context,base) {
         await page.locator('#details').focus();
         await page.evaluate(()=>syncHistory(false,true));
         assert(await page.locator('#details').evaluate(n=>n===document.activeElement));
+        assert.equal(await page.evaluate(()=>window.keyboardRequests.length),1);
         console.log('Direct composer entry, bilateral gutters and refresh focus passed');
         assert.equal(await page.locator('#history article.outgoing small').innerText(),
             'Intervention locale · Réponse conservée sur l’ordinateur');
@@ -152,9 +161,11 @@ module.exports = async function acceptance(context,base) {
         await rows.first().tap();
         await page.waitForFunction(()=>window.restoreDraft && active.authorized);
         assert(!await draft.isEditable(),'A delayed local read must also hold the editor');
+        await page.locator('#details').focus();
         await page.evaluate(()=>window.restoreDraft());
         await page.waitForFunction(()=>active?.initialized);
         assert.equal(await draft.inputValue(),text);
+        assert(await page.locator('#details').evaluate(n=>n===document.activeElement));
         await page.reload();
         await page.waitForFunction(()=>active?.initialized);
         assert.equal(await draft.inputValue(),text);
