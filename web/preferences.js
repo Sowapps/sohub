@@ -156,7 +156,8 @@ const timingPreferences = (() => {
             : record.failed ? t.preferenceRetry
             : record.edit ? record.memory ? t.preferenceMemory : t.preferencePending
             : !record.server ? t.preferenceUnknown : '';
-        if (box.dataset.text===text) return;
+        if (box.dataset.text===text && box.dataset.contact===record.key) return;
+        box.dataset.contact=record.key;
         box.dataset.text=text;
         box.hidden=!text;
         const status=document.createElement('span');
@@ -171,8 +172,9 @@ const timingPreferences = (() => {
             box.append(button);
         };
         if (record.conflict) {
-            action(t.preferenceKeep,()=>choose(record,record.edit.mode));
+            action(t.preferenceKeep,()=>{if (record.conflict && record.edit) choose(record,record.edit.mode);});
             action(t.discardSharing,()=>{
+                if (!record.conflict || !record.edit) return;
                 record.edit=null;
                 record.conflict=false;
                 persist(record);
@@ -220,7 +222,8 @@ const timingPreferences = (() => {
         switcher.title=t.interruptChat+' · '+label(on?'steer':'queue')+(parent?' · '+t.accountDefault:'')
             +(conflict?' · '+t.preferenceConflict:pending?' · '+t.preferencePending:'');
         const select=find('#conversationTiming');
-        select.options[0].textContent=t.accountDefault+' · '+label(local(defaults));
+        select.options[0].textContent=t.accountDefault+' · '+(defaults.server || defaults.edit ? label(local(defaults)) : t.preferenceUnknown);
+        switcher.setAttribute('aria-busy',String(!record.server && !record.edit && !record.denied && !record.failed));
         select.value=local(record);
         select.disabled=!!record.denied;
         feedback(panel,record);
@@ -236,6 +239,15 @@ const timingPreferences = (() => {
         update();
     }
     if (partition && (find('#accountSwitch') || find('#interrupt'))) document.addEventListener('DOMContentLoaded',()=>{
+        let leaving=false;
+        document.addEventListener('sohub-suspending',()=>{ leaving=true; },true);
+        document.addEventListener('sohub-ended',()=>{
+            states.clear();
+            if (leaving) return;
+            try {
+                for (const name of Object.keys(localStorage)) if (name.startsWith(prefix)) localStorage.removeItem(name);
+            } catch {}
+        });
         // Resume writes even when the user has left the conversation.
         try {
             for (const name of Object.keys(localStorage)) {

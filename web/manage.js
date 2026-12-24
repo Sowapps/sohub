@@ -32,6 +32,7 @@ function button(label, click) {
 
 function disconnect() {
     stopped = true;
+    document.dispatchEvent(new Event('sohub-ended'));
     form.replaceChildren();
     const notice = node('div','','end accessEnded');
     const link = node('a',t.returnToHub,'primary');

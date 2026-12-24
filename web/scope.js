@@ -73,7 +73,7 @@ function distinguish(entries) {
     }
     window.addEventListener('focus', check);
     window.addEventListener('online', check);
-    window.addEventListener('pagehide', () => { channel?.close(); stop(true); });
+    window.addEventListener('pagehide', () => { document.dispatchEvent(new Event('sohub-suspending')); channel?.close(); stop(true); });
     window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
 })();

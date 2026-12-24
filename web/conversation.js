@@ -135,7 +135,7 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
         try { localStorage.removeItem(key(chat)); } catch {}
     }
     let leaving = false;
-    window.addEventListener('pagehide',()=>{ leaving = true; },true);
+    document.addEventListener('sohub-suspending',()=>{ leaving = true; },true);
     document.addEventListener('sohub-ended',()=>{
         memory.clear();
         if (leaving) return;
@@ -162,12 +162,12 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
         if (!eligible(chat) || !navigator.onLine || blocked) return;
         try {
             let policy = confirmed ?? await read(chat);
-            if (sequence !== epoch || active !== chat) return;
+            if (sequence !== epoch || active !== chat || policy.revision < chat.policy?.revision) return;
             const needsCheck = policy.mode === 'demand' || (policy.mode === 'continuous'
                 && (policy.incomplete || Date.now()-Date.parse(policy.checked_at) > 60000));
             if (demand && needsCheck && policy.checked_at && !pending(chat)) {
                 policy = await configure(policy, policy.mode, policy.detail);
-                if (sequence !== epoch || active !== chat) return;
+                if (sequence !== epoch || active !== chat || policy.revision < chat.policy?.revision) return;
             }
             chat.policy = policy;
             if (!dialog.open) display(policy);
@@ -176,7 +176,7 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
                     await new Promise(resolve => setTimeout(resolve, delay));
                     if (sequence !== epoch || active !== chat || blocked || !navigator.onLine) return;
                     policy = await read(chat);
-                    if (sequence !== epoch || active !== chat) return;
+                    if (sequence !== epoch || active !== chat || policy.revision < chat.policy?.revision) return;
                     chat.policy = policy;
                     if (!dialog.open) display(policy);
                     if (policy.mode === 'explicit' || policy.checked_at) return;
@@ -194,7 +194,7 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
         warning.hidden = true;
         ++epoch;
         if (!eligible(active)) {
-            if (active) { forget(active); active.policy = null; }
+            if (active) active.policy = null;
             return;
         }
         if (pending(active)) resume(active);
@@ -256,6 +256,7 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
     // Sharing and timing are independent. Never redraw unsaved choices when
     // an older response or another tab catches up with the current sheet.
     function present(chat, policy, item) {
+        if (policy && policy.revision < chat.policy?.revision) return;
         if (policy) chat.policy = policy;
         if (active!==chat || blocked) return;
         if (item) notice(item.conflict ? t.sharingConflict : memory.has(key(chat)) ? t.preferenceMemory : t.sharingPending);

@@ -164,6 +164,33 @@ module.exports = async function preferences(context,base) {
         await online(true);
         await checked(false);
         assert.equal(writes.length,count+1);
+        // A shared details panel must not reuse another contact's identical conflict handlers.
+        for (const p of peers.slice(0,2)) rows.set(p.id,{mode:'steer',revision:40});
+        await page.evaluate(ids=>{
+            const prefix='sohub.timing.v1/'+document.body.dataset.preferenceScope+'/'+scope+'/';
+            for(const id of ids) {
+                const key=prefix+id;
+                const newValue=JSON.stringify({server:{mode:'steer',revision:40},conflict:true,
+                    edit:{mode:'queue',base:39,id:crypto.randomUUID(),at:Date.now()}});
+                localStorage.setItem(key,newValue);
+                window.dispatchEvent(new StorageEvent('storage',{key,newValue}));
+            }
+        },peers.slice(0,2).map(p=>p.id));
+        await contact.and(page.locator('[data-conflict]')).waitFor();
+        await page.locator('#back').tap();
+        await open('Other');
+        await page.locator('#details').tap();
+        await feedback.getByText('Garder la version du serveur').tap();
+        await checked(true);
+        await page.locator('#closeDetails').tap();
+        await page.locator('#back').tap();
+        await open('Studio');
+        await checked(false,true);
+        await page.locator('#details').tap();
+        await feedback.getByText('Garder la version du serveur').tap();
+        await checked(true);
+        await page.locator('#closeDetails').tap();
+        await online(true);
         await page.locator('#back').tap();
         await open('Legacy');
         assert(await contact.isHidden());
@@ -174,6 +201,12 @@ module.exports = async function preferences(context,base) {
         await accountState(true);
         await page.locator('#accountSwitch').tap();
         await accountState(false);
+        assert(await page.evaluate(()=>{
+            const scoped=()=>Object.keys(localStorage).filter(key=>key.startsWith('sohub.timing.v1/'+document.body.dataset.preferenceScope+'/'+scope+'/'));
+            const initial=scoped().length;
+            disconnect();
+            return initial>0 && scoped().length===0;
+        }));
         assert.deepEqual(errors,[]);
         console.log('Account default, conversation override, single send, concurrent sync and unsupported client passed.');
     } finally { resume();await page.close(); }
