@@ -14,10 +14,13 @@ final readonly class Maintenance
     public function __invoke(Reconcile $message): void
     {
         $this->db->transaction(function () {
+            // An unconfirmed attempt is already unknown in delivery_status.
+            // Advancing its revision here would invalidate in-flight proof.
+            // pending_work excludes it even without materializing the timeout.
             $this->db->run(<<<'SQL'
                 WITH expired AS (
                     SELECT d.id, v.state FROM delivery d JOIN delivery_status v ON v.id = d.id
-                    WHERE d.state = 'recorded' AND v.state IN ('unknown','expired')
+                    WHERE d.state = 'recorded' AND v.state = 'expired'
                     ORDER BY d.id LIMIT 100 FOR UPDATE OF d SKIP LOCKED
                 )
                 UPDATE delivery d SET state = e.state, revision = revision + 1, changed_at = clock_timestamp()

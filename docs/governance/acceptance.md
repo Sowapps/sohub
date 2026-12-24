@@ -184,7 +184,7 @@ The extra android, relay and provider labels require separate evidence on the ac
 | thread.preview | Open images in a cold second window and refuse access to a private image | Authorized previews load and denied data stays hidden behind a text action | access/attachments.cjs | archive android |
 | editor.interruption | Restart after a paste but before Enter in each supported terminal | Only an exact unsubmitted paste is withdrawn and the next input can proceed | terminal.php terminal.py | terminal |
 | editor.concurrent | Type during the last withdrawal check or alter a wrapped draft | Every divergent draft remains untouched and no receipt is invented | terminal.php terminal.py | terminal |
-| editor.outcome | Queue an input behind a timed out attempt and submit a stale withdrawal | Only current terminal failure evidence frees the next message without redispatch | messages.php link.php | archive |
+| editor.outcome | Queue an input behind a timed out attempt and submit a stale withdrawal | Only current terminal failure evidence frees the next message without redispatch | messages.php link.php machine.php | archive |
 | editor.wrapping | Wrap the last input line in Codex and Claude with a continuation row | A recognized editor reports a draft while unfamiliar frames stay unconfirmed | terminal.py | terminal |
 | lease.renew | Continue a live pair and repeat after a lost response | The same credentials gain one bounded extension with one audit entry and intact order | access/refresh.php driver.py | archive |
 | lease.denial | Change the thread, instance, keys or recipient and withdraw the owner | Any mismatch, expiry or revocation blocks continuation | access/refresh.php driver.py | archive |

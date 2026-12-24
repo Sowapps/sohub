@@ -16,6 +16,7 @@ $transport = new class($f) implements DeliveryTransport {
     public ?Operation $drop = null;
     public int $outage = 0;
     public bool $mismatch = false;
+    public bool $delayed = false;
     public int $throttleAck = 0;
     public array $ack = [];
 
@@ -50,6 +51,14 @@ $transport = new class($f) implements DeliveryTransport {
         if ($operation === $this->drop) {
             $this->drop = null;
             throw new Sowapps\SoHub\Link\LinkUnavailable('Lost reply');
+        }
+        if ($operation === Operation::Dispatch && $this->delayed) {
+            $this->delayed = false;
+            $value = json_decode($result->getContent(),true,flags:JSON_THROW_ON_ERROR);
+            $this->f->sql("UPDATE delivery_attempt SET submit_before = now()-interval '1 second' WHERE id=?",
+                [$value['result']['attempt_id']]);
+            $value['result']['submit_before']=gmdate('Y-m-d\TH:i:s\Z',time()-1);
+            return json_encode($value,JSON_THROW_ON_ERROR);
         }
         if ($operation === Operation::Dispatch && $this->mismatch) {
             $this->mismatch = false;
@@ -117,6 +126,11 @@ try {
     $f->check($prompt->writes === [$outgoing['input']['content']['text']], 'Single local submission');
     $f->check($f->api('phone', $get, 200)['result']['deliveries'][0]['state'] === 'transmitted',
         'No implicit read or receipt');
+    $delayed=$f->api('phone','messages.send.v1',202,$f->write('delayed-input'))['result'];
+    $transport->delayed=true;
+    $link->poll();
+    $f->check(count($prompt->writes)===1 && $f->api('phone','messages.get.v1?message_id='.$delayed['id'],200)
+        ['result']['deliveries'][0]['state']==='failed','No late deferral, retry or terminal input');
     foreach ([Operation::Dispatch, Operation::Acknowledge, null] as $i => $drop) {
         $case = $f->api('phone', 'messages.send.v1', 202, $f->write('disruption-'.$i))['result'];
         $transport->drop = $drop;

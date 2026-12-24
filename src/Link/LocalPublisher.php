@@ -52,8 +52,13 @@ final class LocalPublisher
             }
             $id = $this->reply->publish($data->request_id, $data->expires_at, $data->text, $data->form ?? null);
             @fwrite($client, $id."\n");
+        } catch (LinkThrottled) {
+            fwrite(STDERR,"Explicit publication throttled.\n");
+        } catch (LinkUnavailable) {
+            fwrite(STDERR,"Explicit publication transport unavailable.\n");
         } catch (\Throwable) {
-            // The caller must handle an unconfirmed outcome. Keep delivery running.
+            // Keep the rejection class observable without logging user data.
+            fwrite(STDERR,"Explicit publication unconfirmed.\n");
         } finally {
             fclose($client);
         }

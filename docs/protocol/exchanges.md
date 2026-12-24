@@ -223,3 +223,5 @@ An authorized web or phone history result for an archived contact can include th
 ### Terminal withdrawal evidence
 
 A late `failed` report from the same authorized executor may settle an unresolved attempt after proven pre-submit withdrawal. It requires the exact attempt and current revision, including the revision assigned to an earlier `unknown` report. The recipient cannot read the body from this outcome. The attempt stays closed, the next ordered message becomes eligible and repeating the original receipt is idempotent. A stale report cannot roll back transmission. Deferral still requires proof of zero input before the deadline.
+
+An elapsed submission window already appears as unknown in the delivery status view. Maintenance must leave the unresolved attempt revision intact for a late acknowledgement. The work queue excludes it. If preparation consumed the entire window before any input, the host reports terminal failure instead of an invalid late deferral.

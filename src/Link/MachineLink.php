@@ -65,11 +65,15 @@ final readonly class MachineLink
                 throw new UnexpectedValueException('Unexpected dispatch response.');
             }
             $outcome = $binding->submit($submission);
+            // Slow preparation can exhaust the no-input deferral window.
+            // Close that attempt without requeue rather than sending invalid proof.
+            $proof = $outcome === Submission::Deferred && time() >= $submission->deadline
+                ? 'failed' : $outcome->value;
             $ack = [
                 'request_id' => (string) Uuid::v4(), 'expected_revision' => $submission->revision,
                 'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 3600),
                 'input' => ['delivery_id' => $submission->delivery,
-                    'attempt_id' => $submission->attempt, 'evidence' => $outcome->value],
+                    'attempt_id' => $submission->attempt, 'evidence' => $proof],
             ];
             $this->prompt?->evidence($ack);
             $this->acknowledge($ack);
