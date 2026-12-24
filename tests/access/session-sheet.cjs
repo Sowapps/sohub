@@ -78,9 +78,38 @@ module.exports = async function settings(context,base) {
         const field=page.locator('#draft');
         await field.tap();
         await page.waitForTimeout(170);
-        const box=await field.boundingBox(), tools=await page.locator('#shortcuts').boundingBox();
-        const send=await page.locator('.primary').boundingBox();
-        assert(box.width>280 && tools.y+tools.height<=box.y && box.y+box.height<=send.y);
+        for (const [width,height] of [[320,420],[360,460],[393,487],[430,720]]) {
+            await page.setViewportSize({width,height});
+            const [box,plus,gallery,camera,send]=await Promise.all(
+                ['#draft','#attach','#shortcuts button:first-child','#shortcuts button:last-child','.primary']
+                    .map(selector=>page.locator(selector).boundingBox()));
+            const right=rect=>rect.x+rect.width;
+            const bottom=rect=>rect.y+rect.height;
+            assert.equal(box.x,12);
+            assert.equal(box.width,width-24);
+            assert.equal(plus.x,box.x);
+            assert.equal(plus.width,44);
+            assert.equal(gallery.x-right(plus),8);
+            assert.equal(camera.x-right(gallery),8);
+            assert.equal(camera.width,gallery.width);
+            assert.equal(right(camera),right(box));
+            assert.equal(right(send),right(box));
+            assert.equal(box.y-bottom(gallery),10);
+            assert.equal(send.y-bottom(box),10);
+            assert(height-bottom(send)>=12);
+            assert(await field.evaluate(node=>document.activeElement===node &&
+                getComputedStyle(node).outlineOffset==='-2px' && document.documentElement.scrollWidth<=innerWidth));
+            await shot('focused'+width);
+        }
+        await page.setViewportSize({width:1100,height:800});
+        assert(await page.locator('#shortcuts').isHidden());
+        await page.setViewportSize({width:393,height:487});
+        await field.blur();
+        assert(await page.locator('#shortcuts').isHidden());
+        const compact=await field.boundingBox();
+        assert(compact.width<393-24-44);
+        await field.tap();
+        await page.waitForTimeout(170);
         await shot('focused');
         await page.emulateMedia({reducedMotion:'reduce'});
         assert.equal(await page.locator('.primary').evaluate(el=>getComputedStyle(el).animationName),'none');

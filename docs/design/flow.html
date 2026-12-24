@@ -10,7 +10,7 @@ a{display:inline-grid;align-items:center;text-decoration:none}a,button{font-size
 input,select,textarea{width:100%;border:1px solid #bdb8b2;cursor:text}h1{font-size:22px;margin:12px 0}h2{font-size:15px}
 .row{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid #eee;text-align:left;width:100%}.row span{flex:1;min-width:0}.row small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 i,.send,.badge{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;font-style:normal;color:#c2410c;background:#fff1e7;flex:none}
-.badge,.send,.primary{background:#c2410c;color:white}.badge{width:21px;height:21px;margin:5px 0 0 auto}.green{color:#187043}.chat{display:flex;flex-direction:column;height:calc(100dvh - 92px);min-height:300px}
+.send{padding:0}.badge,.send,.primary{background:#c2410c;color:white}.badge{width:21px;height:21px;margin:5px 0 0 auto}.green{color:#187043}.chat{display:flex;flex-direction:column;height:calc(100dvh - 92px);min-height:300px}
 .history{overflow:auto;flex:1;min-height:50px}article{width:fit-content;max-width:85%;border-radius:16px;padding:12px;margin:8px 0;background:#f1eeea;overflow-wrap:anywhere}
 article.out{background:#ffe3cc;margin-left:auto}article small{margin-top:5px}.tools,form{display:flex;align-items:center;gap:6px}.extra{display:none}
 textarea{min-width:0;height:46px;resize:none}#expand{padding:0;flex:none}.editing{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
@@ -29,13 +29,13 @@ dialog{width:min(100%,480px);max-width:100%;max-height:88dvh;border:0;border-rad
 <h2>History</h2><div class="row"><i>A</i><span>Atlas · Codex<small>Read only</small></span><time>23/12</time></div></section>
 <section class="chat" id="chat" hidden><div class="tools"><a class="accent" href="#list">←</a><a href="#contact">Atlas · Codex ⌄<small class="green">Available</small></a></div>
 <div class="history"><article>The new version is ready.<small>08:12 · <a href="#menu">•••</a></small></article><article class="out">Here is a screenshot.<small>Uploading image…</small></article><article class="out">Check the bottom toolbar.<small>Queued on this device</small></article></div>
-<form><div class="tools"><button type="button" id="expand"><i>＋</i></button><button type="button" class="extra">Gallery</button><button type="button" class="extra">Camera</button></div><textarea placeholder="Message"></textarea><button class="send">↑</button></form></section>
+<form><div class="tools"><button type="button" id="expand"><i>＋</i></button><button type="button" class="extra">Gallery</button><button type="button" class="extra">Camera</button></div><textarea placeholder="Message"></textarea><button class="send" aria-label="Send"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></form></section>
 <section class="chat" id="resume" hidden><div class="tools"><a class="accent" href="#list">←</a><a href="#contact">Atlas · Codex<small>Checking availability…</small></a></div>
 <div class="history"><article>The new version is ready.<small>08:12</small></article>
 <article class="out"><div class="photo" aria-label="Photo"></div>Here is a screenshot.<small>Saved on this device · 2 pending</small>
 <div class="actions"><button class="primary" data-resume>Resume sending</button><button data-remove>Remove</button></div></article>
 <article class="out">Check the bottom toolbar.<small>Waiting for the previous message</small></article></div>
-<div class="tools"><i>＋</i><textarea placeholder="Message"></textarea><i class="send">↑</i></div></section>
+<div class="tools"><i>＋</i><textarea placeholder="Message"></textarea><i class="send"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></i></div></section>
 <section id="reconnect" hidden><h1>Messages</h1><article><b>Atlas · Codex</b><p>Reconnect this session to this device?</p><button class="primary" data-connect>Reconnect</button><small role="status"></small></article>
 <div class="row"><i>J</i><span>Journal · Claude<small>Working · Studio</small></span></div></section>
 <section id="account" hidden><b><strong>Sowapps</strong> Account</b><h1>Welcome</h1><p>Sign in to open SoHub.</p><label>Email<input type="email" disabled></label><label>Password<input type="password" disabled></label><button class="primary" disabled>Sign in</button></section>

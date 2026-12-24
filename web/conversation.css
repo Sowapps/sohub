@@ -87,7 +87,7 @@
     .shell:has(#conversation:not([hidden])) > header { display: none }
     .shell:has(#conversation:not([hidden])) .heading { border-top: 4px solid var(--accent) }
     .shell.editing:has(#conversation:not([hidden])) .tabs { display: none }
-    .shell.editing:has(#conversation:not([hidden])) main { padding-bottom: max(6px,env(safe-area-inset-bottom)) }
+    .shell:has(#conversation #draft:focus) main { padding-bottom: max(12px,env(safe-area-inset-bottom)) }
     #conversation .compose { margin-inline: -6px }
 }
 #conversation #draft:focus { min-height: min(68px, 27dvh) }
@@ -164,12 +164,13 @@
     #sessionDetails { width:100%; max-width:none; margin:auto 0 0; border:0; border-radius:22px 22px 0 0; padding:0 20px max(12px,env(safe-area-inset-bottom)) }
     #sessionDetails .handle { display:grid; place-items:center; height:32px }
     #sessionDetails .handle::before { content:''; width:38px; height:4px; background:#d6d1cd; border-radius:8px }
-    #conversation .compose:has(#draft:focus) { display:grid; grid-template-columns:minmax(0,1fr); gap:5px; margin-top:4px }
+    #conversation .compose:has(#draft:focus) { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; margin-top:8px }
+    #conversation #draft:focus { border-color:var(--accent); outline:2px solid var(--accent); outline-offset:-2px }
     #conversation .compose:has(#draft:focus) .primary { justify-self:end }
-    .compose:has(#draft:focus) .composeTools { overflow-x:auto; scrollbar-width:none }
+    .compose:has(#draft:focus) .composeTools { gap:8px; overflow-x:auto; scrollbar-width:none }
     .composeTools:not(:has(button:not([hidden]))) { display:none }
-    .compose:has(#draft:focus) #shortcuts { display:flex; align-items:center; gap:5px }
-    #conversation #shortcuts button { display:flex; width:auto; padding:6px 10px; gap:6px; align-items:center; border-radius:22px; background:#fff1e8; color:#a5380c }
+    .compose:has(#draft:focus) #shortcuts { display:flex; flex:1; align-items:center; gap:8px }
+    #conversation #shortcuts button { display:flex; flex:1 0 0; justify-content:center; min-width:max-content; width:auto; padding:6px 10px; gap:6px; align-items:center; border-radius:22px; background:#fff1e8; color:#a5380c }
     #shortcuts svg { max-width:18px }
     .shell:has(#draft:focus) .tabs { display:none }
     @media (prefers-reduced-motion:no-preference) {
