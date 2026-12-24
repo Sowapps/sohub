@@ -109,6 +109,7 @@ def _drive(command, env, link, host, messages, monitor, recheck, until, package,
         clock, notify = os.pipe()
         live_frame = b''
         attempt_at = 0
+        warned = False
         try:
             if package is None:
                 offer = sp.Popen(command, env=env, stdin=sp.PIPE, stdout=sp.PIPE, stderr=messages)
@@ -147,10 +148,18 @@ def _drive(command, env, link, host, messages, monitor, recheck, until, package,
                             until = next_until
                             link[-1] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(until))
                             live_frame = json.dumps(dict(json.loads(live_frame),deadline=link[-1])).encode()+b'\n'
-                            os.write(notify, f'{until}\n'.encode())
+                            try:
+                                os.write(notify, f'{until}\n'.encode())
+                            except BrokenPipeError:
+                                # The child exited while the server committed.
+                                # Its replacement must inherit the NEW deadline.
+                                driver.wait(timeout=8)
+                                continue
+                            warned = False
                             messages.write(b'Continued the verified live pairing.\n')
                             messages.flush()
-                        else:
+                        elif not warned:
+                            warned = True
                             messages.write(b'Continuation unavailable. Original deadline retained.\n')
                             messages.flush()
                 time.sleep(1)

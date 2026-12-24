@@ -218,7 +218,8 @@ final readonly class TmuxEditor
             $log->verify();
             if (!$log->idle() || $first !== $this->frame($width) || $width !== $columns) return false;
             if (!$step) $consume();
-            if (!$this->current() || !$this->write(null,false,[$first[1],$first[2],$columns])) return false;
+            if ($first !== $this->frame($width) || $width !== $columns
+                || !$this->write(null,false,[$first[1],$first[2],$columns])) return false;
             for ($i=0; $i<12; ++$i) {
                 usleep(50000);
                 $next = $this->frame($width);

@@ -150,6 +150,18 @@ sys.exit(76)
     assert int(packet.read_text())==deadline+28800
     assert settings.read_text()==f'client\n{deadline+28800}\n'
     assert settings.stat().st_mode & 0o077==0
+    # Exit after registration while the lease request is still in flight.
+    settings.write_text(f'client\n{deadline}\n')
+    closing=program[:program.index('import select')]+"""
+os.close(int(os.environ['SOHUB_LEASE_FD']))
+time.sleep(.4)
+sys.exit(76)
+"""
+    command=[sys.executable,'-IB','-c',closing,str(root),json.dumps(frame),'until']
+    with patch('time.sleep',lambda seconds:real_sleep(.015)):
+        assert start([],os.environ,command,os.environ,output,lambda:None,lambda:None,
+                     deadline,b'fixture\n',renew=renew)==0
+    assert settings.read_text()==f'client\n{deadline+28800}\n'
     sp_result.returncode=1
     assert renew(deadline+28800,raw) is None
     assert settings.read_text()==f'client\n{deadline+28800}\n'
