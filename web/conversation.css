@@ -109,7 +109,8 @@
 @media (max-width: 600px) {
     #mediaDialog:not(:has(img)) { margin: auto auto 0; max-width: none; border-radius: 20px 20px 0 0; padding-bottom: max(14px, env(safe-area-inset-bottom)) }
 }
-#conversation #timing { padding: 6px 12px; color: var(--accent); background: #fff1e8; border-radius: 22px; margin: 4px 0 }
+#localAttention:not([hidden]) { margin:4px 0; padding:6px 10px; border-radius:10px; background:#fff1e8; color:#8d370b; font-size:.875rem }
+#conversation :is(#timing,#queueChoice) { padding: 6px 12px; color: var(--accent); background: #fff1e8; border-radius: 22px; margin: 4px 0 }
 
 #history article { position: relative; translate: var(--drag, 0) 0 }
 #history .incoming.replyReady { box-shadow: inset 4px 0 var(--accent) }

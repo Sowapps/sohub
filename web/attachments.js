@@ -127,9 +127,9 @@ const attachments = (() => {
         input.click();
     }
 
-    function choose(chat) {
+    function choose(chat, timingOnly = false) {
         const items = [];
-        if (allowed(chat) && !(chat.files?.length >= 4)) items.push(
+        if (!timingOnly && allowed(chat) && !(chat.files?.length >= 4)) items.push(
             button(t.gallery,()=>pick(chat,'#gallery'),'M3 4h18v16H3zM3 17l5-5 4 4 4-6 5 7M8 8h1'),
             button(t.camera,()=>pick(chat,'#camera'),'M3 6h5l2-3h4l2 3h5v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0'),
         );
@@ -139,6 +139,7 @@ const attachments = (() => {
         },'M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4'));
         if (items.length) items.push(element('p',t.imageLimit));
         if (steerable(chat)) {
+            items.push(element('p',t.queueInfo));
             items.push(button(chat.guide ? t.idleDelivery : t.guide,()=>{
                 dialog.close();
                 if (!editable(chat)) return;
@@ -165,7 +166,12 @@ const attachments = (() => {
         timing.hidden = !chat.guide;
         timing.disabled = busy;
         timing.textContent = t.guide+' ⌄';
-        timing.onclick = () => choose(chat);
+        timing.onclick = () => choose(chat, true);
+        const queue = $('#queueChoice');
+        queue.hidden = chat.guide || !steerable(chat) || !canWrite(chat.point)
+            || !['working','thinking'].includes($('#activity').dataset.state);
+        queue.disabled = busy;
+        queue.onclick = () => choose(chat, true);
         plus.onclick = () => choose(chat);
         const tools = $('#shortcuts');
         tools.hidden = !allowed(chat) || chat.files?.length >= 4;

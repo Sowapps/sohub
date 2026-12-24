@@ -40,7 +40,11 @@ function showActivity() {
     const note = $('#observation');
     heading.hidden = note.hidden = !data;
     const summary = $('#detailState');
+    const attention = $('#localAttention');
+    const queue = $('#queueChoice');
     if (!data) {
+        attention.hidden = true;
+        if (queue) queue.hidden = true;
         heading.textContent = note.textContent = summary.textContent = '';
         delete heading.dataset.state;
         delete summary.dataset.state;
@@ -53,6 +57,10 @@ function showActivity() {
     summary.textContent = [heading.textContent,locationLabel(data)].filter(Boolean).join(' · ');
     const link = state === 'offline' ? t.linkClosed : state === 'unknown' ? t.linkMissing : t.linkSeen;
     const guiding = ['working','thinking'].includes(state) && active.point.capabilities.includes('turn.steer.v1');
+    if (queue) queue.hidden = !guiding || active.guide || !canWrite(active.point);
+    const action = {permission:t.localPermission,draft:t.localDraft,question:t.localQuestion}[state] || '';
+    attention.hidden = !action;
+    if (attention.textContent !== action) attention.textContent = action;
     const readiness = state === 'idle' ? t.inputRecheck : guiding ? t.inputGuide
         : ['unknown','offline'].includes(state) ? t.inputUnknown : t.inputWait;
     for (const receipt of document.querySelectorAll('#history [data-queued]')) {

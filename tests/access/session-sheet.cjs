@@ -56,6 +56,27 @@ module.exports = async function settings(context,base) {
                 show({startedAt:2,timing:'steer'}),show({direction:'incoming'})];
         }),['Transmis · Début non confirmé','En file dans Codex','Traitement commencé','Guidage · Transmis',
             'Guidage · Traitement commencé','Transmis']);
+        // A busy status alone never enables steering. A stale sample hides the shortcut.
+        await page.evaluate(()=>{
+            active.point.activity.state='working';
+            active.point.activity.observed_at=new Date().toISOString();
+            showActivity();
+        });
+        const choice = page.locator('#queueChoice');
+        assert(await choice.isHidden());
+        await page.evaluate(()=>{active.point.capabilities.push('turn.steer.v1'); showActivity()});
+        await choice.tap();
+        await page.locator('#mediaDialog').getByText('Guider le travail en cours',{exact:true}).tap();
+        assert(await choice.isHidden());
+        assert(await page.locator('#timing').isVisible());
+        await page.locator('#timing').tap();
+        await page.getByText('Mettre en file sans interrompre',{exact:true}).tap();
+        assert(await choice.isVisible());
+        await page.evaluate(()=>{active.point.activity.state='permission';showActivity()});
+        assert(await choice.isHidden());
+        assert.match(await page.locator('#localAttention').innerText(),/ordinateur/);
+        await page.evaluate(()=>{active.point.activity.observed_at=new Date(0).toISOString();showActivity()});
+        assert(await page.locator('#localAttention').isHidden());
         await page.locator('.bubbleOptions').tap();
         assert.match(await page.locator('#messageOptions time').innerText(),/24.12.2026.*:12:07/);
         await page.getByText('Informations du message',{exact:true}).tap();

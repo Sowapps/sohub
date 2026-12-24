@@ -195,12 +195,14 @@ $connection = static function () use ($offers, $escape, $label) {
             <p id="archive" role="status" hidden></p>
             <small id="sourceStatus" role="status" hidden></small>
             <button id="older" type="button" hidden><?= $label('older') ?></button>
+            <p id="localAttention" role="status" hidden></p>
             <p id="syncStatus" role="status"></p>
             <dialog id="messageOptions" aria-label="<?= $label('message') ?>"></dialog>
             <dialog id="mediaDialog" class="mediaActions" aria-label="<?= $label('moreActions') ?>"></dialog>
             <div id="history" tabindex="0" role="log" aria-label="<?= $label('messages') ?>"></div>
             <?php if ($can(Operation::Send)): ?>
             <form>
+                <button id="queueChoice" type="button" aria-haspopup="dialog" hidden><?= $label('nextQueue') ?> ⌄</button>
                 <button id="timing" type="button" aria-haspopup="dialog" hidden></button>
                 <div id="quoteDraft" hidden>
                     <span dir="auto" role="status"></span>
