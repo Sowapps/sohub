@@ -340,6 +340,32 @@ function select(point) {
     void recovery.start(active);
 }
 
+// An exact current address is necessary even if two rows look identical.
+// Recheck the archive immediately before leaving it. Never migrate its queue.
+async function successor(id, expected, current) {
+    if (!expected || expected===id || !rights.includes('contacts.list')) return null;
+    let cursor;
+    do {
+        const query = new URLSearchParams({limit:'100',sessions:'continuous'});
+        if (cursor) query.set('cursor',cursor);
+        const page = await request('contacts.list.v1?'+query);
+        if (!current()) return null;
+        const point = page.items.find(row=>row.id===expected && row.session_until && canWrite(row));
+        if (point) {
+            const confirm = await replacement(id);
+            if (current() && confirm===expected) return point;
+            return null;
+        }
+        cursor = page.next_cursor;
+    } while (cursor && current());
+    return null;
+}
+async function replacement(id) {
+    const query = new URLSearchParams({contact_point_id:id,sessions:'continuous',limit:1});
+    const result = await request('messages.list.v1?'+query);
+    return result.archived_at && result.successor_id;
+}
+
 async function syncHistory(older = false, background = false) {
     const chat = active;
     if (!chat || !rights.includes('messages.list') || chat.syncing || !navigator.onLine) return;
@@ -366,6 +392,12 @@ async function syncHistory(older = false, background = false) {
                 document.dispatchEvent(new Event('sohub-contact'));
             }
             changed = newlyClosed;
+            const current = ()=>active===chat && !blocked && !document.hidden && !lateRead(epoch)
+                && !chat.queue.length && !chat.sending && !chat.text && !chat.files?.length && !chat.reply;
+            if (result.successor_id && current()) {
+                const live = await successor(chat.point.id,result.successor_id,current);
+                if (live && current()) return select(live);
+            }
         } else if (result.session_until) chat.point.session_until = result.session_until;
         if (chat.point.session_until) {
             chat.point.activity = result.activity;
@@ -647,6 +679,18 @@ async function restoreThread(state) {
             if (point) return select(point);
             cursor = page.next_cursor;
         } while (cursor);
+        const current = ()=>!active && !blocked && !document.hidden && pendingDestination===state.contact
+            && history.state?.contact===state.contact && view==='contacts' && !$('#search').value;
+        if (rights.includes('messages.list') && current()) {
+            const target = await replacement(state.contact);
+            if (!current()) return;
+            const live = await successor(state.contact,target,current);
+            if (!current()) return;
+            if (live) {
+                history.replaceState({scope,contact:live.id},'');
+                return select(live);
+            }
+        }
         pendingDestination = null;
         history.replaceState({scope,view},'');
     } catch { /* The next visible refresh retries only this exact pending destination. */ }

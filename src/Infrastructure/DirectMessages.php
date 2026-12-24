@@ -187,6 +187,17 @@ final readonly class DirectMessages implements Mailbox
         // Keep bodies and search matches out of a pending recipient's view.
         $continuous = $window && ($filter->sessions ?? null) === 'continuous';
         $family = $continuous ? 'family AS ('.SessionWindow::continuous().'), ' : '';
+        // A closed address cannot become writable again. Name the live peer
+        // only for an unambiguous continuous thread in this authenticated view.
+        if ($continuous && isset($window['archived_at']) && $caller->channel === 'web'
+            && in_array(Operation::Contacts,$caller->operations,true)) {
+            $head = $this->db->run('WITH family AS ('.SessionWindow::continuous().') '.<<<'SQL'
+                SELECT live.contact FROM family past JOIN family live ON live.contact=past.head
+                WHERE past.contact=:peer AND past.closed IS NOT NULL AND live.closed IS NULL
+                SQL, ['context'=>$caller->id,'actor'=>$caller->actor,'source'=>$caller->source,
+                    'organization'=>$caller->organization,'peer'=>$filter->contact_point_id])->fetchColumn();
+            if ($head) $window['successor_id'] = $head;
+        }
         $archive = $continuous
             ? 'EXISTS (SELECT 1 FROM family WHERE head=:peer AND contact=p.id AND closed IS NOT NULL)'
             : ':archived::boolean';

@@ -533,7 +533,7 @@ async function exchange(phone, token, renewed=false) {
             assert.equal(await phone.locator('#draft').inputValue(),'');
             await phone.locator('#draft').fill('After renewal');
             await phone.locator('button.primary').click();
-            await phone.getByText('Renewal confirmed',{exact:true}).waitFor();
+            await phone.locator('#history article.incoming').getByText('Renewal confirmed',{exact:true}).waitFor();
             assert.equal((await lines.next()).value,'Reply confirmed.');
             assert.equal(await phone.evaluate(()=>active.history.filter(item=>!item.earlier).length),2);
             assert(await phone.evaluate(()=>active.history.some(item=>item.earlier)));
@@ -554,7 +554,7 @@ async function exchange(phone, token, renewed=false) {
                 await card.locator('select').selectOption({label:'High'});
                 await phone.locator('#draft').fill('Unrelated draft');
                 await card.locator('.questionSend').click();
-                await phone.getByText('Priority confirmed',{exact:true}).waitFor();
+                await phone.locator('#history article.incoming').getByText('Priority confirmed',{exact:true}).waitFor();
                 assert.equal((await lines.next()).value,'Reply confirmed.');
                 assert.equal(await phone.locator('#draft').inputValue(),'Unrelated draft');
                 assert.equal(await card.getAttribute('data-state'),'answered');

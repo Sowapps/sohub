@@ -56,9 +56,12 @@ $continuous = ['sessions'=>'continuous'];
 $rows = fn () => array_column($call(Operation::Contacts, $continuous)['items'], null, 'id');
 $journey = fn (array $page=[]) => $call(Operation::History, $page+['contact_point_id'=>$newContact]+$continuous);
 $f->check(isset($rows()[$contact]) && !$journey()['items'], 'No thread evidence for the archive');
+$past = fn () => $call(Operation::History, ['contact_point_id'=>$contact]+$continuous);
 $f->sql('INSERT INTO session_thread VALUES (?,?)', [$contact,hash('sha256','other')]);
+$f->check(!isset($past()['successor_id']), 'An unrelated thread has no successor');
 $f->check(isset($rows()[$contact]) && !$journey()['items'], 'Identical labels cannot join unrelated threads');
 $f->sql('UPDATE session_thread SET thread_key=? WHERE contact_id=?', [$thread,$contact]);
+$f->check(($past()['successor_id'] ?? null)===$newContact,'The old address resolves to the same live thread');
 $f->check(!isset($rows()[$contact]) && $rows()[$newContact]['preview']===$before['preview'],
     'One row with last preview before first new message');
 $f->check(isset($list()[$contact]) && count($journey()['items'])===2, 'Explicit contact view stays separate');
@@ -77,6 +80,7 @@ $call(Operation::Receive,$opened,revision:$prior['revision']);
 $f->check($rows()[$newContact]['unread']===0, 'Opening a retained page clears only its original receipt');
 $twin = $call(Operation::Register, ['thread_key'=>$thread,'instance'=>$f->id('ambiguous')]+$registration,
     bearer:$otherHost['credential']);
+$f->check(!isset($past()['successor_id']), 'Ambiguous successor refused');
 $f->check(isset($rows()[$newContact],$rows()[$twin['contact_point_id']],$rows()[$contact])
     && !$journey()['items'], 'Simultaneous live registrations cannot absorb an archive');
 $call(Operation::End, ['instance'=>$f->id('ambiguous'),'contact_point_id'=>$twin['contact_point_id']],
