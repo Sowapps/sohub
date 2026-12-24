@@ -2,6 +2,7 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Read-only SoHub development checks. Do not collect terminal contents or credentials."""
 import http.client as http
+import json
 import os
 from pathlib import Path
 import re
@@ -51,6 +52,33 @@ def rollout_files(directory):
     return logs
 
 
+def belongs_to_root(root, logs):
+    """Only direct children of the pinned root may coexist with its descriptor."""
+    if root not in logs:
+        return False
+    thread = root.stem[-36:]
+    for path in logs - {root}:
+        try:
+            child = str(uuid.UUID(path.stem[-36:]))
+            if (child == thread or not path.name.endswith('-'+child+'.jsonl')
+                    or path.resolve() != path or not path.is_file() or path.stat().st_uid != root.stat().st_uid):
+                return False
+            with path.open('rb') as stream:
+                raw = stream.readline(1048576)
+            if not raw.endswith(b'\n'):
+                return False
+            row = json.loads(raw)
+            meta = row['payload']
+            spawn = meta['source']['subagent']['thread_spawn']
+            if (row['type'] != 'session_meta' or meta['id'] != child
+                    or type(spawn['depth']) is not int or spawn['depth'] != 1
+                    or spawn['parent_thread_id'] != thread):
+                return False
+        except (OSError, KeyError, TypeError, ValueError):
+            return False
+    return True
+
+
 def check_target(allow_paused=False, *, renewal=False):
     binary, socket, pane, log, *_ = binding(renewal=renewal)
     data = output('tmux', '-S', socket, 'display-message', '-p', '-t', pane,
@@ -71,7 +99,7 @@ def check_target(allow_paused=False, *, renewal=False):
             or status[7] != child.name or (child/'exe').resolve() != Path(binary)
             or (child/'cwd').resolve() != ROOT):
         raise ValueError('Unexpected foreground job')
-    if rollout_files(child/'fd') != {Path(log)}:
+    if not belongs_to_root(Path(log), rollout_files(child/'fd')):
         raise ValueError('Wrong conversation')
     endpoint, transcript = Path(socket).stat(), Path(log).stat()
     return (server, session, current, pid, fields[21], child.name, status[21],

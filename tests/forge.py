@@ -131,3 +131,22 @@ with tempfile.TemporaryDirectory() as work:
         assert settings.read_text() == original.replace(str(until),str(until+86400))
         watch.__globals__['serve'].assert_called_once_with(renewal=pair,expected=identity)
     print('Expiry, early stop, replaced process, changed settings, withdrawal and explicit renewal passed.')
+
+    import json
+    matches = controller['CHECKS']['belongs_to_root']
+    parent, child = str(uuid.uuid4()), str(uuid.uuid4())
+    root = private / ('rollout-test-'+parent+'.jsonl')
+    root.touch()
+    other = private / ('rollout-test-'+child+'.jsonl')
+    spawn = dict(parent_thread_id=parent, depth=1)
+    meta = dict(id=child, source=dict(subagent=dict(thread_spawn=spawn)))
+    def record():
+        other.write_text(json.dumps(dict(type='session_meta', payload=meta))+'\n')
+    record()
+    assert matches(root, {root, other}) and not matches(root, {other})
+    spawn['parent_thread_id'] = str(uuid.uuid4())
+    record()
+    assert not matches(root, {root, other})
+    other.write_text('{"type":"session_meta"}\n')
+    assert not matches(root, {root, other})
+    print('Only direct delegated transcripts can accompany the pinned root.')

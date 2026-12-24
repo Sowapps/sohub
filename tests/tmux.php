@@ -138,3 +138,27 @@ try {
     }
     rmdir($directory);
 }
+
+$parent = (string) Uuid::v7();
+$child = (string) Uuid::v7();
+$base = sys_get_temp_dir().'/rollout-test-';
+$root = $base.$parent.'.jsonl';
+$other = $base.$child.'.jsonl';
+$write = static function (string $id) use ($child, $other): void {
+    file_put_contents($other, json_encode(['type'=>'session_meta','payload'=>['id'=>$child,
+        'source'=>['subagent'=>['thread_spawn'=>['depth'=>1,'parent_thread_id'=>$id]]]]])."\n");
+};
+try {
+    touch($root);
+    $write($parent);
+    $match = Sowapps\SoHub\Link\CodexLogs::matches(...);
+    $check($match($root,$parent,[$root,$other]), 'Allow an identified child');
+    $check(!$match($root,$parent,[$other]), 'Require the original root');
+    $write((string) Uuid::v7());
+    $check(!$match($root,$parent,[$root,$other]), 'Reject another root');
+    file_put_contents($other, 'incomplete');
+    $check(!$match($root,$parent,[$root,$other]), 'Reject incomplete child metadata');
+} finally {
+    unlink($root);
+    unlink($other);
+}

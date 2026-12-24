@@ -122,7 +122,7 @@ final readonly class TmuxEditor
                 $logs[$path] = true;
             }
         }
-        return count($logs) === 1 && isset($logs[$file]);
+        return CodexLogs::matches($file, $thread, array_keys($logs));
     }
 
     public function matches(?string $draft = null, bool $guiding = false, array $queue = []): bool
