@@ -52,7 +52,11 @@ module.exports = async function images(context,base) {
         await page.locator('#back').click();
         await page.getByText('Photos',{exact:true}).click();
         const editor=page.locator('#draft');
+        assert(await editor.evaluate(node=>document.activeElement===node));
+        const opened=await editor.boundingBox();
+        await editor.blur();
         const resting=await editor.boundingBox();
+        assert(opened.height>=resting.height+22);
         await editor.tap();
         assert((await editor.boundingBox()).height >= resting.height+22,JSON.stringify([resting,await editor.boundingBox()]));
         await editor.blur();

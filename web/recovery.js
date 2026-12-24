@@ -66,7 +66,7 @@ const recovery = (() => {
     // finish their sends without blocking an upgrade to the outbox database.
     const draftPrefix = 'sohub.draft.v1/'+document.body.dataset.scope+'/';
     const keyFor = chat => 'sohub-outbox/'+scope+'/'+chat.point.id;
-    const draftName = chat => draftPrefix+chat.point.id+(chat.writer ? '/'+chat.writer : '');
+    const draftName = (chat,writer=chat.writer) => draftPrefix+chat.point.id+(writer ? '/'+writer : '');
     let drafts;
     const sealedFiles = new WeakMap();
     function draftStore(mode, action) {
@@ -117,7 +117,10 @@ const recovery = (() => {
         if (!navigator.onLine && !chat.initialized && !chat.authorized && !chat.release) {
             // No current history means an older encrypted draft may exist.
             // Treat this composer as another window until access is restored.
-            if (!chat.offlineWriter) chat.offlineWriter = crypto.randomUUID();
+            if (!chat.offlineWriter) {
+                chat.priorWriter = chat.writer;
+                chat.offlineWriter = crypto.randomUUID();
+            }
             chat.writer = chat.offlineWriter;
         }
         const name = draftName(chat);
@@ -260,13 +263,64 @@ const recovery = (() => {
             }).catch(reject);
         });
     }
+    // A window can have a newer local draft and an earlier encrypted one.
+    // Remember only opaque writer names. Never move a sealed record or merge
+    // it with a new composition. Hints do not bypass the per-writer lock.
+    const validWriter = value => value === '' || /^[a-f0-9-]{36}$/.test(value);
+    function hint(chat,name) {
+        try { return sessionStorage.getItem(name) ?? chat.hints?.get(name); }
+        catch { return chat.hints?.get(name); }
+    }
+    function remember(chat,name,value) {
+        const hints = chat.hints ??= new Map();
+        if (value == null) hints.delete(name);
+        else hints.set(name,value);
+        try {
+            if (value == null) sessionStorage.removeItem(name);
+            else sessionStorage.setItem(name,value);
+        } catch { /* Memory still covers closing and reopening this chat. */ }
+    }
+    async function hasDraft(chat,writer) {
+        const name = draftName(chat,writer);
+        if (drafts && await draftStore('readonly',store=>store.getKey(name))) return true;
+        try { return !!localStorage.getItem(name); } catch { return false; }
+    }
+    async function resumeWriter(chat,prior) {
+        const previous = writer => keyFor(chat)+'/previous/'+writer;
+        if (chat.offlineWriter === chat.writer && prior !== chat.writer) {
+            const unlock = await lease(chat,prior);
+            if (!unlock) return;
+            chat.leases.set(prior,unlock);
+            if (await hasDraft(chat,prior) || validWriter(hint(chat,previous(prior)))) {
+                remember(chat,previous(chat.writer),prior);
+            }
+        }
+        // Only a new authorized open with an empty slot can go back.
+        // Never replace an active edit, even while a send is still pending.
+        if (chat.text || chat.reply || chat.files?.length || chat.queue.length) return;
+        const seen = new Set([chat.writer]);
+        while (chat.authorized && !blocked) {
+            const name = previous(chat.writer);
+            const parent = hint(chat,name);
+            if (!validWriter(parent) || seen.has(parent) || await hasDraft(chat,chat.writer)) return;
+            if (await transaction('readonly',s=>s.index('contact').count([scope,chat.point.id]))) return;
+            const unlock = chat.leases.get(parent) || await lease(chat,parent);
+            if (!unlock) return;
+            chat.leases.set(parent,unlock);
+            if (blocked || !chat.authorized || !canWrite(chat.point)) return;
+            seen.add(parent);
+            chat.writer = parent;
+            chat.draftRevision = 0;
+            remember(chat,name,null);
+        }
+    }
     // Duplicate tabs can inherit sessionStorage. The live lease, rather than
     // that hint, determines which editor can open an encrypted draft.
     async function claim(chat) {
         const name = keyFor(chat);
-        let writer = chat.writer || '';
-        try { writer ||= sessionStorage.getItem(name) || ''; } catch {}
-        if (!/^[a-f0-9-]{36}$/.test(writer)) writer = '';
+        const prior = chat.priorWriter ?? hint(chat,name) ?? '';
+        let writer = chat.writer ?? prior;
+        if (!validWriter(writer)) writer = '';
         let release = await lease(chat,writer);
         if (!release && !blocked) {
             writer = crypto.randomUUID();
@@ -274,12 +328,14 @@ const recovery = (() => {
         }
         if (!release) throw new Error('writer');
         chat.writer = writer;
-        try { sessionStorage.setItem(name,writer); } catch {}
         chat.leases = new Map([[writer,release]]);
         chat.release = ()=>{
             for (const unlock of chat.leases.values()) unlock();
             chat.leases.clear();
         };
+        if (validWriter(prior)) await resumeWriter(chat,prior);
+        remember(chat,name,chat.writer);
+        chat.priorWriter = undefined;
     }
 
     async function collect(chat) {
