@@ -37,9 +37,9 @@ module.exports = async function conversation(context, base) {
             sessionStorage.setItem('sohub-connecting-'+document.body.dataset.scope, String(Date.now()-13200));
         });
         await page.reload();
-        await page.getByText(/La session tarde/).waitFor();
+        await page.getByText(/Accord reçu/).waitFor();
         await page.evaluate(() => load(false,true));
-        assert.match(await page.locator('#feedback').textContent(), /La session tarde/);
+        assert.match(await page.locator('#feedback').textContent(), /Accord reçu/);
         await page.locator('#search').fill('Missing');
         await page.getByText('Aucun résultat', {exact:true}).waitFor();
         connected = true;

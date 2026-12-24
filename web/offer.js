@@ -52,12 +52,15 @@
                     if (management) return location.assign('/app/');
                 } else if (offer?.id === check && existing) {
                     existing.querySelector('button').disabled = false;
+                    existing.querySelector('[role=status]').textContent = copy.linkFailed;
                     return;
                 }
             }
             if (!management && check && connection === 'linked' && check === connectingOffer) {
                 remember(null);
                 if (view === 'contacts' && !active) void load();
+            } else if (!management && check && connectingOffer === check && !active && view === 'contacts') {
+                $('#feedback').textContent = connectionNotice();
             }
             if (existing?.isConnected && existing.querySelector('button').value === offer?.id) return;
             existing?.remove();
@@ -125,7 +128,7 @@
                 approving = false;
                 control.textContent = previous;
                 control.removeAttribute('aria-busy');
-                feedback.textContent = copy.linkFailed;
+                feedback.textContent = uncertain ? copy.checkingApproval : copy.linkFailed;
             }
         });
     }

@@ -119,7 +119,8 @@ final readonly class AccountSite
                 unset($query['switch']);
                 $next = $app ? '/authorize?'.http_build_query($query) : '/home';
                 $response = new RedirectResponse($next, 303);
-                $response->headers->setCookie(Browser::cookie(self::COOKIE, $login));
+                $response->headers->setCookie(Browser::cookie(self::COOKIE, $login)
+                    ->withExpires(strtotime($this->accounts->person($login)['deadline'])));
                 return $response;
             }
             $step = $result;

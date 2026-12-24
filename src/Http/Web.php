@@ -15,6 +15,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class Web
 {
+    private const string VERSION = 'v1.0.0-r3';
     private const string ROOT = __DIR__.'/../../web/';
 
     public function __construct(
@@ -151,6 +152,7 @@ final readonly class Web
         if (!$managing && $request->getPathInfo() !== '/app/') {
             return new Response('', 404, $headers);
         }
+        $headers['X-SoHub-Version'] = self::VERSION;
         if ($request->headers->has('X-SoHub-View')) {
             if ($request->headers->get('X-SoHub-View') !== $context) {
                 return new Response('', 403, $headers);

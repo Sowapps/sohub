@@ -83,7 +83,7 @@ final readonly class Browser implements IdentityProvider
         if (!preg_match('/^[a-f0-9]{64}$/D', $device)) {
             $device = bin2hex(random_bytes(32));
         }
-        $this->db->transaction(function () use ($secret, $tokens, $device) {
+        $expires = $this->db->transaction(function () use ($secret, $tokens, $device) {
             $grant = $this->issuer->principal($tokens['access_token'], $this->client);
             if ($grant['kind'] !== 'hub') {
                 throw Fault::denied();
@@ -100,9 +100,10 @@ final readonly class Browser implements IdentityProvider
             if (!$this->resume($hash, $ctx, $org, $actor)) {
                 $this->grant($ctx, [Operation::PairOffer]);
             }
+            return strtotime($grant['deadline']);
         });
         $result = new RedirectResponse($this->origin.'/app/');
-        $result->headers->setCookie(self::cookie(self::COOKIE, $secret));
+        $result->headers->setCookie(self::cookie(self::COOKIE, $secret)->withExpires($expires));
         $result->headers->setCookie(self::cookie(self::FLOW, ''));
         $result->headers->setCookie(self::cookie(self::DEVICE, $device)->withExpires(time() + 31536000));
         return $result;

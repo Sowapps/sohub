@@ -3,15 +3,26 @@
 
 let liveConnected = false;
 let activityCutoff = 0;
+let clockOffset = 0;
+// Use the server clock for the sample window, even on a phone with a skewed clock.
+function observeClock(response, started) {
+    const date = Date.parse(response.headers.get('Date'));
+    const now = Date.now();
+    if (Number.isFinite(date) && now-started < 4000) {
+        const offset = date-now;
+        clockOffset = Math.abs(offset) > 2000 ? offset : 0;
+    }
+}
 function locationLabel(activity) {
     return [activity.server, activity.project, activity.client].filter(Boolean).join(' · ');
 }
 
 function updateLabel(node, point) {
     const data = point.activity;
-    const age = Date.now() - Date.parse(data.observed_at);
-    const closed = point.archived_at || Date.parse(point.session_until) <= Date.now();
-    const state = closed ? 'offline' : navigator.onLine && Date.parse(data.observed_at) >= activityCutoff && age >= -2000 && age < 15000
+    const observed = Date.parse(data.observed_at) - clockOffset;
+    const age = Date.now() - observed;
+    const closed = point.archived_at || Date.parse(point.session_until) <= Date.now()+clockOffset;
+    const state = closed ? 'offline' : navigator.onLine && observed >= activityCutoff && age >= -2000 && age < 15000
         ? data.state : 'unknown';
     const key = 'activity' + state.charAt(0).toUpperCase() + state.slice(1);
     const location = node.classList.contains('sessionState')
@@ -129,7 +140,10 @@ document.addEventListener('DOMContentLoaded', () => {
     function resume() {
         if (document.hidden || !navigator.onLine) activityCutoff = Date.now();
         age();
-        if (visible()) subscribe();
+        if (visible()) {
+            clearTimeout(retry);
+            subscribe();
+        }
         else stop();
     }
     setInterval(age, 1000);

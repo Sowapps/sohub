@@ -33,6 +33,12 @@ module.exports = async function reconnect(context,base) {
         await wake();
         const button=page.locator('#connection button');
         await button.waitFor();
+        await page.locator("#rows button").focus();
+        previous.activity={...previous.activity,state:"thinking",observed_at:new Date().toISOString()};
+        await page.evaluate(()=>load(false,true));
+        await page.locator("#rows .sessionState[data-state=thinking]").waitFor();
+        assert(await page.locator("#rows button").evaluate(node=>document.activeElement===node));
+        previous.activity.state="working";
         const old=offer.id;
         offer={...offer,id:crypto.randomUUID()};
         await wake();

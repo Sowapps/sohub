@@ -19,6 +19,8 @@ $finish = $browser->finish($callback($params['state']));
 $deny(fn () => $browser->finish($callback($params['state'])));
 $installed = $finish->headers->getCookies()[0];
 $f->check($installed->isHttpOnly() && $installed->isSecure(), 'Secure session');
+$f->check($installed->getExpiresTime() === strtotime($accounts->person($login)['deadline'])
+    && !$cookie->getExpiresTime(), 'Persist only the authorized lifetime, never the challenge');
 $request = Request::create('https://hub.example.org/app/', cookies: [Browser::COOKIE => $installed->getValue()]);
 $f->check(!$browser->authenticate($request, 'mcp'), 'No cookie on MCP');
 $ctx = $browser->authenticate($request, 'web');

@@ -4,16 +4,38 @@
 (() => {
     const stop = document.querySelector('#access') ? disconnect : endAccess;
     const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('sohub-view') : null;
+    const messaging = !document.querySelector('#access');
+    let checking = false;
+    function safeToReload() {
+        if (!messaging || blocked || document.hidden || connectingOffer || loadingDirectory
+            || document.querySelector('dialog[open], [aria-busy=true]') || $('#search')?.value
+            || document.activeElement?.matches('input,textarea,select,[contenteditable]')) return false;
+        for (const chat of chats.values()) {
+            if (chat.sending || chat.queue.length || chat.files?.length || chat.selecting || chat.guide
+                || chat.formPending || chat.formEdited || chat.reply || chat.recovering || chat.draftSaving
+                || (chat.text && chat.savedDraft !== chat.text)) return false;
+        }
+        return true;
+    }
+    document.addEventListener('input',event=>{
+        if (messaging && active && event.target.closest('.questionCard')) active.formEdited = true;
+    });
     async function check() {
-        if (!navigator.onLine || !document.body.firstElementChild) return;
+        if (checking || !navigator.onLine || !document.body.firstElementChild || (messaging && blocked)) return;
+        checking = true;
         try {
             const response = await fetch('/app/', {headers: {'X-SoHub-View': scope, 'X-SoHub-Check': '1'},
                 cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(4500)});
-            if ([401, 403, 404].includes(response.status)) stop();
+            if ([401, 403, 404].includes(response.status)) return stop();
+            const next = response.headers.get('X-SoHub-Version');
+            if (response.status === 204 && next && next !== document.body.dataset.version && safeToReload()) {
+                location.reload();
+            }
         } catch {
             // The offline view is still scoped to the current document.
-        }
+        } finally { checking = false; }
     }
+    if (messaging) setInterval(()=>{ if (!document.hidden) void check(); }, 60000);
     if (channel) {
         channel.onmessage = event => {
             if (event.data?.view && event.data.view !== scope) stop();

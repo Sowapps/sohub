@@ -73,6 +73,7 @@ async function request(path, write) {
     if (blocked || !navigator.onLine) throw new Error('offline');
     const headers = { 'X-SoHub-View': scope };
     if (write) headers['Content-Type'] = 'application/json';
+    const started = Date.now();
     const response = await fetch('/app/v1/' + path, {
         method: write ? 'POST' : 'GET', headers, body: write && JSON.stringify(write),
         cache: 'no-store', credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(5000),
@@ -81,9 +82,10 @@ async function request(path, write) {
         endAccess();
         throw new Error('denied');
     }
+    observeClock(response, started);
     throttle(response);
     if (response.status === 429 || response.status === 503) {
-        const wait = Number(response.headers.get('Retry-After')) || 30;
+        const wait = Number(response.headers.get('Retry-After')) || (response.status === 429 ? 30 : 3);
         retryAt = Math.max(retryAt, Date.now() + wait * 1000);
     }
     const payload = await response.json();
@@ -399,6 +401,7 @@ function row(item) {
             line.append(badge);
         }
     }
+    line.point = item;
     if (enabled) line.addEventListener('click', () => select(item));
     return line;
 }
@@ -425,6 +428,17 @@ async function load(append = false, background = false) {
                 next = page.next_cursor;
                 $('#more').hidden = !next;
                 $('#feedback').textContent = directoryNotice(visible);
+                return;
+            }
+            // Refresh samples without destroying keyboard focus on a row.
+            if (background && $('#rows').contains(document.activeElement)) {
+                for (const node of document.querySelectorAll('#rows .sessionState')) {
+                    const current = page.items.find(point=>point.id===node.point.id);
+                    if (current?.activity) {
+                        Object.assign(node.point,current);
+                        updateLabel(node,node.point);
+                    }
+                }
                 return;
             }
             directorySnapshot = snapshot;
@@ -553,11 +567,14 @@ function refreshVisible() {
         }
     }
     if ((!active || !$('#directory').hidden) && !loadingDirectory && !directoryExpanded
-        && document.activeElement !== $('#search') && !$('#rows').contains(document.activeElement)) {
+        && document.activeElement !== $('#search')) {
         load(false, true);
     }
 }
 window.setInterval(refreshVisible, 5000);
+window.addEventListener('focus', () => {
+    if (Date.now() - (active?.updated || directoryUpdate || 0) > 1000) refreshVisible();
+});
 document.addEventListener('visibilitychange', refreshVisible);
 window.addEventListener('online', () => {
     network();
