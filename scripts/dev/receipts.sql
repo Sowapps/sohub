@@ -17,4 +17,28 @@ SELECT 'Replies to web (24h)', d.state, count(*) FROM message m
     WHERE m.channel = 'web' AND m.created_at >= now() - interval '24 hours'
     AND EXISTS (SELECT 1 FROM host_binding b WHERE b.target_id = m.target_id AND b.instance_id = m.target_instance_id)
     GROUP BY d.state ORDER BY d.state;
+-- Independently observed intervals. No content, device labels or identifiers.
+WITH samples AS (
+    SELECT m.created_at AS accepted, attempts.first_try, attempts.sent, replies.answered
+    FROM message m JOIN delivery d ON d.message_id = m.id
+    CROSS JOIN LATERAL (
+        SELECT min(a.created_at) AS first_try, min(e.observed_at) FILTER (WHERE e.evidence='transmitted') AS sent
+        FROM delivery_attempt a LEFT JOIN delivery_evidence e ON e.attempt_id = a.id
+        WHERE a.delivery_id = d.id
+    ) attempts
+    CROSS JOIN LATERAL (
+        SELECT min(r.created_at) AS answered FROM message r
+        WHERE r.in_reply_to = m.id AND r.source_id = m.target_id AND r.target_id = m.source_id
+    ) replies
+    WHERE m.channel = 'web' AND m.created_at >= now() - interval '24 hours'
+    AND EXISTS (SELECT 1 FROM host_binding b WHERE b.target_id = m.target_id AND b.instance_id = m.target_instance_id)
+)
+SELECT 'Seconds (24h, sample count, median, max)', stage, count(duration),
+       round(percentile_disc(0.5) WITHIN GROUP (ORDER BY duration), 2), round(max(duration), 2)
+FROM samples CROSS JOIN LATERAL (VALUES
+    ('Acceptance to first attempt', extract(epoch FROM first_try-accepted)),
+    ('First attempt to transmission', extract(epoch FROM sent-first_try)),
+    ('Transmission to reply', extract(epoch FROM answered-sent))
+) phases(stage,duration)
+WHERE duration >= 0 GROUP BY stage ORDER BY stage;
 COMMIT;

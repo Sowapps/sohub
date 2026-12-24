@@ -15,7 +15,7 @@ Run from the repository root. These tools reuse the development environment. The
 | `bash scripts/dev/forge.sh ACTION` | [Prepare and manage the Forge development services](../../docs/install.md#forge-development-services) |
 | `bash scripts/dev/forge.sh live` | Synthetic organization and contact only. Verify a private signal through PostgreSQL, the relay, hub and gateway. Reject anonymous reads and gateway writes. |
 | `python3 -IB scripts/dev/links.py list` | [Independent authorized profiles](../../docs/links.md) for running agents |
-| `bash scripts/dev/forge.sh receipts` | Read-only instance counts of devices, bindings, subscriptions and web exchanges started in the past 24 hours. An absent delivery row means zero. Browser receipt cannot prove a particular phone showed a notification. |
+| `bash scripts/dev/forge.sh receipts` | Read-only instance counts of devices, bindings, subscriptions and web exchanges started in the past 24 hours. Stage timings show count, median and maximum seconds between known server events. Missing intervals are excluded. The first interval starts after the upload, and cannot measure client transfer time. An absent delivery row means zero. Browser receipt cannot prove a particular phone showed a notification. |
 | `python3 -IB scripts/dev/diagnose.py` | Read-only checks for the installation, browser gateway, account redirect, queue access boundary, pinned foreground conversation and dedicated link. Requires host process visibility. |
 | `python3 -IB scripts/dev/forge-link.py start\|status\|stop\|watch` | Manage only the [prepared development session](../../docs/link.md#prepared-development-session) |
 | `bash scripts/dev/check-docker.sh` | Read-only local container preflight |

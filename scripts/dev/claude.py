@@ -42,9 +42,14 @@ def limits():
             reply = json.loads(line).get('response',{})
             if not isinstance(reply,dict) or reply.get('request_id') != 'usage':
                 continue
-            data = reply['response']['rate_limits']
-            used = [data[k]['utilization'] for k in ('five_hour','seven_day')]
-            if data['extra_usage']['is_enabled'] is False and all(0 <= n < 99 for n in used):
+            result = reply.get('response')
+            data = result.get('rate_limits') if isinstance(result,dict) else None
+            if not isinstance(data,dict) or not all(isinstance(data.get(k),dict)
+                    for k in ('five_hour','seven_day','extra_usage')):
+                continue
+            used = [data[k].get('utilization') for k in ('five_hour','seven_day')]
+            if data['extra_usage'].get('is_enabled') is False and all(
+                    type(n) in (float,int) and 0 <= n < 99 for n in used):
                 print('Extra usage off. Used percentages', *used, flush=True)
                 return
     raise ValueError('Check billing and quota before assigning work')
