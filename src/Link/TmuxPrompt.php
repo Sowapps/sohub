@@ -392,6 +392,11 @@ final class TmuxPrompt implements GuardedPrompt
                 unset($this->late['staged']);
                 $this->save();
             })) {
+            // The exact paste was withdrawn before Enter/Tab. Resolve this
+            // attempt as terminal failure and release only subsequent messages.
+            $this->ack = $this->late['proof'];
+            $this->ack['input']['evidence'] = 'failed';
+            $this->ack['expires_at'] = gmdate('Y-m-d\TH:i:s\Z', time()+3600);
             $this->late = null;
             $this->pending = [];
             $this->clearImages();

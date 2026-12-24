@@ -68,12 +68,16 @@ while ($line = fgets(STDIN)) {
         $memory = fopen('php://temp','w+b');
         $buffer = new Sowapps\SoHub\Link\TurnBuffer($memory,[$session->instance]);
         $buffer->save(['ack'=>null,'files'=>[],'intent'=>null,
-            'late'=>['staged'=>$literal,'staged_at'=>time(),'until'=>time()+30,'message'=>$id],
+            'late'=>['proof'=>['input'=>['evidence'=>'transmitted'],'expected_revision'=>2],'staged'=>$literal,'staged_at'=>time(),'until'=>time()+30,'message'=>$id],
             'pending'=>[['message'=>$id,'offset'=>filesize($argv[6]),'running'=>null,'after'=>null,
                 'files'=>0,'queued'=>false,'literal'=>$literal]]]);
         $replacement = new TmuxPrompt($session,$log);
         $replacement->attach($buffer);
         $replacement->relay(static fn()=>throw new LogicException('Unexpected answer'));
+        if ($ack = $replacement->acknowledgement()) {
+            if ($ack['input']['evidence'] !== 'failed' || $ack['expected_revision'] !== 2) throw new LogicException('Wrong evidence');
+            $replacement->evidence(null,3);
+        } elseif ($replacement->ready()) throw new LogicException('Missing failure report');
         echo ($replacement->ready() ? 'cleared' : 'retained')."\n";
         continue;
     }

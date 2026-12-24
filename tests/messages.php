@@ -106,6 +106,24 @@ $f->api('phone', $byPeer.$f->id('other.point').$continuation, 400, code: 'invali
 $f->check($f->api('phone', $peer.$continuation, 200)['result']['items'][0]['id'] === $id, 'Same peer next page');
 $f->check($f->api('phone', $byPeer.$f->id('outsider.point'), 200)['result']['items'] === [], 'Unavailable peer');
 $f->sql('DELETE FROM allowed_contact WHERE context_id = ? AND contact_id = ?', [$f->id('phone'), $f->id('other.point')]);
+// Incomplete delivery stays ordered until the same executor proves withdrawal.
+$staged = $f->api('phone',$send,202,$f->write('staged'))['result']['deliveries'][0]['id'];
+$nextId = $f->api('phone',$send,202,$f->write('after-staged'))['result']['deliveries'][0]['id'];
+$claim = $f->api('host',$dispatch,202,[
+    'request_id'=>$f->id('staged-claim'),'expected_revision'=>1,'expires_at'=>gmdate('Y-m-d\TH:i:s\Z',time()+60),
+    'input'=>['delivery_id'=>$staged,'instance'=>$f->id('agent.run')]])['result'];
+$proof = ['request_id'=>$f->id('no-proof'),'expected_revision'=>2,'expires_at'=>gmdate('Y-m-d\TH:i:s\Z',time()+60),
+    'input'=>['delivery_id'=>$staged,'attempt_id'=>$claim['attempt_id'],'evidence'=>'unknown']];
+$f->api('host',$ack,200,$proof);
+$f->check(!$f->api('host',$poll,200)['result']['items'],'Do not bypass an unresolved attempt');
+$f->sql("UPDATE delivery_attempt SET submit_before = now() - interval '1 second' WHERE id = ?",[$claim['attempt_id']]);
+$proof['request_id']=$f->id('withdrawal');
+$proof['input']['evidence']='failed';
+$f->api('host',$ack,409,$proof,'stale_revision');
+$proof['expected_revision']=3;
+$f->check($f->api('host',$ack,200,$proof)['result']['state']==='failed','Withdrawal closes this attempt');
+$f->api('host',$ack,200,$proof);
+$f->check(array_column($f->api('host',$poll,200)['result']['items'],'id')===[$nextId],'Only the following input released');
 $pendingBeforeRemoval = $f->api('phone', $send, 202, $f->write('before-removal'))['result'];
 $staleAttempt = [
     'request_id' => $f->id('stale-attempt'), 'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 60),

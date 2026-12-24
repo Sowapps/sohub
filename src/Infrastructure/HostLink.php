@@ -227,9 +227,10 @@ final readonly class HostLink implements Link
         if (!$attempt) {
             throw Fault::hidden();
         }
-        $lateProof = $input->evidence === 'transmitted' && $attempt['outcome'] === 'unknown';
+        // Late terminal evidence from the original executor cannot authorize another dispatch.
+        $lateProof = in_array($input->evidence, ['transmitted','failed'], true) && $attempt['outcome'] === 'unknown';
         if ($row['revision'] !== $write->expected_revision || ($attempt['outcome'] !== null && !$lateProof)
-            || (!$attempt['current'] && !in_array($input->evidence, ['transmitted', 'unknown'], true))) {
+            || (!$attempt['current'] && !in_array($input->evidence, ['transmitted', 'failed', 'unknown'], true))) {
             throw self::stale();
         }
         $this->deadline($write);
