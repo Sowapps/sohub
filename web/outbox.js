@@ -26,15 +26,15 @@ const outbox = (() => {
         const job = {intent, target:chat.point.id, files:chat.files || [], state:'localQueued'};
         chat.queue.push(job);
         job.saving = true;
-        job.saved = chat.saveTail = (chat.saveTail || Promise.resolve()).then(async ()=>{
+        job.saved = (async ()=>{
             if (!chat.memoryOnly && !blocked) {
-                try { await recovery.save(job); }
+                try { await recovery.save(chat,job); }
                 catch { job.volatile = true; }
             }
             job.volatile ||= !job.slot;
             job.saving = false;
             refresh(chat);
-        });
+        })();
         chat.text = chat.notice = '';
         chat.files = [];
         chat.reply = null;
@@ -64,7 +64,7 @@ const outbox = (() => {
 
     async function drain(chat) {
         const job = chat.queue[0];
-        if (!job || chat.sending || chat.formPending || !current(chat,job) || job.error || !navigator.onLine) return;
+        if (!job || chat.sending || chat.collecting || chat.formPending || !current(chat,job) || job.error || !navigator.onLine) return;
         if (job.damaged) return;
         if (job.held && !job.uncertain) {
             job.state = 'heldSend';
@@ -72,9 +72,14 @@ const outbox = (() => {
             return;
         }
         if (job.resumeAt > Date.now()) {
-            job.state = 'localQueued';
+            if (job.state !== 'waitingWindow') job.state = 'localQueued';
             clearTimeout(job.wake);
-            job.wake = setTimeout(()=>{if (current(chat,job)) void drain(chat);},job.resumeAt-Date.now()+10);
+            job.wake = setTimeout(()=>{
+                if (current(chat,job)) {
+                    if (job.state==='waitingWindow') void recovery.revisit(chat);
+                    else void drain(chat);
+                }
+            },job.resumeAt-Date.now()+10);
             refresh(chat);
             return;
         }
@@ -82,6 +87,12 @@ const outbox = (() => {
         let submitted = false;
         try {
             await job.saved;
+            if (!current(chat,job)) return;
+            if (!await recovery.first(chat,job)) {
+                job.state = 'waitingWindow';
+                job.resumeAt = Date.now()+600;
+                return;
+            }
             if (!current(chat,job)) return;
             if (job.uncertain) {
                 // A missing acknowledgement can only trigger a read, never another POST.

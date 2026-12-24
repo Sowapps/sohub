@@ -431,6 +431,7 @@ async function syncHistory(older = false, background = false) {
             document.dispatchEvent(new Event('sohub-unopened'));
         }
         if (!chat.initialized && !chat.recovering && active === chat) void recovery.start(chat);
+        else if (chat.initialized && active===chat) void recovery.revisit(chat);
     } catch {
         chat.syncNotice = background && chat.updated ? t.staleInbox : t.unavailable;
     } finally {

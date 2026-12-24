@@ -2,7 +2,7 @@
 'use strict';
 
 // Drafts and submitted intents have separate stores. The session key
-// is never persisted. A tab owns a single recipient's writer until it leaves.
+// is never persisted. Only the owner of a draft can change that draft.
 const recovery = (() => {
     let opening, db, key, withdrawn = false;
     const counts = new Map(), encoder = new TextEncoder();
@@ -65,7 +65,8 @@ const recovery = (() => {
     // Keep unsent content separate from pending transmissions. Older tabs can
     // finish their sends without blocking an upgrade to the outbox database.
     const draftPrefix = 'sohub.draft.v1/'+document.body.dataset.scope+'/';
-    const draftName = chat => draftPrefix+chat.point.id;
+    const keyFor = chat => 'sohub-outbox/'+scope+'/'+chat.point.id;
+    const draftName = chat => draftPrefix+chat.point.id+(chat.writer ? '/'+chat.writer : '');
     let drafts;
     const sealedFiles = new WeakMap();
     function draftStore(mode, action) {
@@ -194,9 +195,15 @@ const recovery = (() => {
         chat.reply = reply || null;
         chat.text = chat.savedDraft = text;
     }
-    async function save(job) {
+    // Take the insertion ticket before any image work. The next window may
+    // compose immediately but must not overtake this send in the shared store.
+    function save(chat,job) {
+        if (!db || !chat.release || blocked) return;
+        return navigator.locks.request(keyFor(chat)+'/insert',()=>persist(chat,job));
+    }
+    async function persist(chat,job) {
         if (!db || !key || blocked) return;
-        const record = {view:scope,target:job.target,id:job.intent.request_id,until:Date.parse(job.intent.expires_at)};
+        const record = {writer:chat.writer,view:scope,target:job.target,id:job.intent.request_id,until:Date.parse(job.intent.expires_at)};
         async function seal(bytes,index) {
             const iv = crypto.getRandomValues(new Uint8Array(12));
             const data = await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:label(record,index)},key,bytes);
@@ -239,13 +246,98 @@ const recovery = (() => {
         }
         return {slot,intent,files,target:record.target,state:'localQueued',held:true};
     }
-    function claim(chat) {
+    function lease(chat,writer) {
         return new Promise((resolve,reject)=>{
-            navigator.locks.request('sohub-outbox/'+scope+'/'+chat.point.id,{ifAvailable:true}, lock=>{
-                if (!lock || blocked) return resolve(false);
-                return new Promise(release=>{ chat.release = release; resolve(true); });
+            navigator.locks.request(keyFor(chat)+(writer ? '/'+writer : ''),{ifAvailable:true}, lock=>{
+                if (!lock || blocked) return resolve(null);
+                return new Promise(release=>resolve(release));
             }).catch(reject);
         });
+    }
+    // Duplicate tabs can inherit sessionStorage. The live lease, rather than
+    // that hint, determines which editor can open an encrypted draft.
+    async function claim(chat) {
+        const name = keyFor(chat);
+        let writer = chat.writer || '';
+        try { writer ||= sessionStorage.getItem(name) || ''; } catch {}
+        if (!/^[a-f0-9-]{36}$/.test(writer)) writer = '';
+        let release = await lease(chat,writer);
+        if (!release && !blocked) {
+            writer = crypto.randomUUID();
+            release = await lease(chat,writer);
+        }
+        if (!release) throw new Error('writer');
+        chat.writer = writer;
+        try { sessionStorage.setItem(name,writer); } catch {}
+        chat.leases = new Map([[writer,release]]);
+        chat.release = ()=>{
+            for (const unlock of chat.leases.values()) unlock();
+            chat.leases.clear();
+        };
+    }
+
+    async function collect(chat) {
+        const owned = chat.leases;
+        if (!owned?.size || !db || blocked || !chat.authorized || !canWrite(chat.point)) return;
+        const jobs = [];
+        await transaction('readonly',store=>{
+            const cursor = store.index('contact').openCursor([scope,chat.point.id]);
+            cursor.onsuccess = () => {
+                const row = cursor.result;
+                if (!row) return;
+                if (row.value.until > Date.now()) jobs.push([row.value,row.primaryKey]);
+                row.continue();
+            };
+        });
+        const foreign = new Set(jobs.map(([r])=>r.writer || ''));
+        for (const writer of foreign) {
+            if (owned.has(writer) || (writer && !/^[a-f0-9-]{36}$/.test(writer))) continue;
+            const unlock = await lease(chat,writer);
+            if (!unlock) continue;
+            if (owned!==chat.leases || !owned.size || blocked) { unlock(); return; }
+            owned.set(writer,unlock);
+        }
+        const restored = [];
+        for (const [record,slot] of jobs) {
+            const writer = record.writer || '';
+            if (!owned.has(writer) || (chat.initialized && writer === chat.writer)
+                || chat.queue.some(job=>job.slot===slot)) continue;
+            // Another window might have completed its POST before closing.
+            if (writer !== chat.writer && !await transaction('readonly',store=>store.getKey(slot))) continue;
+            try { restored.push(await restore(record,slot)); }
+            catch {
+                restored.push({slot,files:[],damaged:true,held:true,
+                    intent:{expires_at:new Date(record.until).toISOString(), input:{content:{}}}});
+            }
+        }
+        if (blocked || !canWrite(chat.point) || owned!==chat.leases || !owned.size || !chat.authorized) return;
+        for (const job of restored) {
+            expire(job);
+            for (const file of job.files) file.url = URL.createObjectURL(file.file);
+            job.uncertain = !job.damaged;
+            if (job.files.length) job.intent.input.content.images = job.files.map(file=>file.id);
+            chat.queue.push(job);
+        }
+        if (restored.length) {
+            chat.queue.sort((a,b)=>(a.slot ?? Infinity)-(b.slot ?? Infinity));
+            if (active===chat) renderChat();
+        }
+    }
+
+    async function revisit(chat) {
+        if (!chat.initialized || chat.collecting || chat.sending || chat.memoryOnly || !chat.release) return;
+        chat.collecting = true;
+        try { await collect(chat); }
+        catch { chat.recoveryFailed = true; }
+        finally {
+            chat.collecting = false;
+            if (chat.queue.length) void outbox.drain(chat);
+        }
+    }
+    async function first(chat,job) {
+        if (!db || !chat.release) return true;
+        const head = await transaction('readonly',store=>store.index('contact').getKey([scope,chat.point.id]));
+        return head == null || head===job.slot;
     }
     function leave(chat) {
         if (!chat || chat.queue.length || chat.recovering || chat.draftSaving) return;
@@ -281,18 +373,8 @@ const recovery = (() => {
                 return;
             }
             if (!chat.authorized) return;
-            if (!await claim(chat)) { chat.locked = true; return; }
+            await claim(chat);
             chat.locked = false;
-            const jobs = [];
-            await transaction('readonly',store=>{
-                const cursor = store.index('contact').openCursor([scope,chat.point.id]);
-                cursor.onsuccess = () => {
-                    const row = cursor.result;
-                    if (!row) return;
-                    if (row.value.until > Date.now()) jobs.push([row.value,row.primaryKey]);
-                    row.continue();
-                };
-            });
             // A fresh history is required before displaying saved content.
             if (!chat.authorized) {
                 chat.recoveryFailed = !chat.syncing;
@@ -307,26 +389,10 @@ const recovery = (() => {
                 chat.draftUnavailable = true;
             }
             chat.recoveryFailed = false;
-            const restored = [];
-            for (const [record,slot] of jobs) {
-                try { restored.push(await restore(record,slot)); }
-                catch {
-                    // Preserve the position of a damaged record. Never silently
-                    // advance the following sends or trust its stored metadata.
-                    restored.push({slot,files:[],damaged:true,held:true,
-                        intent:{expires_at:new Date(record.until).toISOString(), input:{content:{}}}});
-                }
-            }
-            if (blocked || !canWrite(chat.point)) return;
-            for (const job of restored) {
-                expire(job);
-                for (const file of job.files) file.url = URL.createObjectURL(file.file);
-                job.uncertain = !job.damaged;
-                if (job.files.length) job.intent.input.content.images = job.files.map(file=>file.id);
-                chat.queue.push(job);
-            }
+            await collect(chat);
+            if (blocked || !canWrite(chat.point) || !chat.authorized) return;
             chat.initialized = true;
-            if (restored.length) void outbox.drain(chat);
+            if (chat.queue.length) void outbox.drain(chat);
         } catch {
             chat.recoveryFailed = true;
         } finally {
@@ -358,5 +424,5 @@ const recovery = (() => {
         }).catch(()=>{});
     }
     const pending = chat => eligible() && !chat.initialized;
-    return {start,leave,save,forget,close,badge,eligible,draft,pending};
+    return {start,leave,save,first,revisit,forget,close,badge,eligible,draft,pending};
 })();

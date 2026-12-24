@@ -309,6 +309,7 @@
     "inputGuide": "File disponible si la saisie est libre · Guidage sur demande",
     "inputUnknown": "Remise non confirmée",
     "queuedWait": "En attente · Saisie indisponible",
+    "waitingWindow": "En attente d’un envoi précédent dans une autre fenêtre",
     "localQueued": "En attente sur cet appareil",
     "uploading": "Transfert des images…",
     "checkingSend": "Vérification de l’envoi…",
