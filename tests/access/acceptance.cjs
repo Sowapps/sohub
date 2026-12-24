@@ -40,7 +40,34 @@ module.exports = async function acceptance(context,base) {
             assert(await rows.first().evaluate(e=>e===document.activeElement));
         }
         await rows.first().tap();
-        await draft.fill('Original draft');
+        await page.waitForFunction(()=>active?.initialized);
+        assert(await draft.evaluate(node=>document.activeElement===node && !node.readOnly));
+        assert.equal(await page.locator('#recipient').evaluate(node=>getComputedStyle(node).outlineStyle),'none');
+        await page.keyboard.type('Original draft');
+        assert.equal(await draft.inputValue(),'Original draft');
+        const originalSize=page.viewportSize();
+        for(const width of [320,393,840,1024]){
+            await page.setViewportSize({width,height:700});
+            await page.waitForTimeout(170);
+            const edges=await page.evaluate(()=>{
+                const rect=selector=>document.querySelector(selector).getBoundingClientRect();
+                const area=rect('main'), incoming=rect('#history .incoming'), outgoing=rect('#history .outgoing');
+                const input=rect('#draft');
+                return [incoming.left-area.left, area.right-outgoing.right, input.left-area.left, area.right-input.right,
+                    document.documentElement.scrollWidth<=innerWidth];
+            });
+            assert.deepEqual(edges.slice(0,2),width<860?[9,9]:[36,36]);
+            if(width<860) assert.deepEqual(edges.slice(2),[12,12,true]);
+            if(process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/entry'+width+'.png'});
+        }
+        await page.setViewportSize(originalSize);
+        await draft.evaluate(field=>field.setSelectionRange(2,5));
+        await page.evaluate(()=>syncHistory(false,true));
+        assert.deepEqual(await draft.evaluate(n=>[n===document.activeElement,n.selectionStart,n.selectionEnd]),[true,2,5]);
+        await page.locator('#details').focus();
+        await page.evaluate(()=>syncHistory(false,true));
+        assert(await page.locator('#details').evaluate(n=>n===document.activeElement));
+        console.log('Direct composer entry, bilateral gutters and refresh focus passed');
         assert.equal(await page.locator('#history article.outgoing small').innerText(),
             'Intervention locale · Réponse conservée sur l’ordinateur');
         const saved=()=>page.waitForFunction(()=>active.initialized && !active.draftSaving && !active.draftFailed && active.savedDraft===active.text);
@@ -69,6 +96,7 @@ module.exports = async function acceptance(context,base) {
         assert.equal(await page.evaluate(()=>active.draftRevision||0),0);
         release();
         await page.waitForFunction(()=>document.querySelector('#draft').value==='Original draft');
+        assert(await draft.evaluate(node=>document.activeElement===node && !node.readOnly));
         await draft.fill('Edit after recovery');
         await saved();
         await page.reload();

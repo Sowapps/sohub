@@ -366,7 +366,11 @@ function select(point, previous = null) {
     active.previousDraft = previous?.point?.archived_at ? previous : null;
     renderChat();
     network();
-    $('#recipient').focus();
+    // Only entry moves focus. A silent replacement must not open the keyboard.
+    if (!previous) {
+        const field = canWrite(point) && $('#draft');
+        (field || $('#conversation h1')).focus({preventScroll:true});
+    }
     document.dispatchEvent(new Event('sohub-contact'));
     if (!active.sending) syncHistory(false, !!active.updated);
     void recovery.start(active);

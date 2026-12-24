@@ -144,8 +144,8 @@ $connection = static function () use ($offers, $escape, $label) {
                         <path d="M20 12H4M11 5l-7 7 7 7"/>
                     </svg>
                 </button>
-                <h1><button id="details" aria-haspopup="dialog" title="<?= $label('contactDetails') ?>">
-                    <span class="peer"><span id="recipient" tabindex="-1"></span><small id="activity" hidden></small></span>
+                <h1 tabindex="-1"><button id="details" aria-haspopup="dialog" title="<?= $label('contactDetails') ?>">
+                    <span class="peer"><span id="recipient"></span><small id="activity" hidden></small></span>
                     <span id="sourceStatus" role="status" hidden></span><svg width="16" height="16" viewBox="0 0 20 20" fill="none"
                         stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
                 </button></h1>

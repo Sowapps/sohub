@@ -119,7 +119,8 @@
     .shell.editing:has(#conversation:not([hidden])) .tabs { display: none }
     .shell:has(#conversation #draft:focus) main { padding-bottom: max(12px,env(safe-area-inset-bottom)) }
     #conversation .compose { margin-inline: -6px }
-    #conversation #history { margin-top: 2px }
+    /* Extend the thread into half the 18px main inset. Keep composer insets separate. */
+    #conversation #history { margin-top: 2px; margin-inline: -9px }
 }
 #conversation #draft:focus { min-height: min(68px, 27dvh); outline:2px solid var(--accent); outline-offset:-2px }
 #archive { margin: 4px 0; padding: 8px 10px; background: #fff3ec; border-radius: 10px; font-size: .875rem }
