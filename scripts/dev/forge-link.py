@@ -64,9 +64,10 @@ def receipt(ledger, log, message):
     thread = Path(log).stem[-36:]
     line = offset = turn = None
     with open(log, 'rb') as stream:
-        stream.seek(max(0, os.fstat(stream.fileno()).st_size - 32*1024*1024))
-        if stream.tell():
-            stream.readline()
+        size = os.fstat(stream.fileno()).st_size
+        if size > 32*1024*1024:
+            locate = runpy.run_path(str(Path(__file__).with_name('queued.py')))['last_lifecycle']
+            stream.seek(locate(stream,size))
         while True:
             start = stream.tell()
             raw = stream.readline()
@@ -156,7 +157,13 @@ def handover(identity, ledger, log, message, compose, env, actor, org, label, de
     else:
         pin, line = receipt(ledger, log, message)
     pin.update(guide=str(ROOT/'docs/agent.md'),actor=actor, org=org, label=label, deadline=deadline)
-    if not active() or identity != CHECKS['check_target']() or (ledger/(pin['contact']+'.sock')).exists() != reload:
+    modern = (ledger/(pin['contact']+'.sock')).is_socket()
+    if modern and not reload:
+        if current_pair(ledger) != (pin['contact'],pin['instance']):
+            raise ValueError('Wrong active session')
+        thread = str(uuid.UUID(Path(log).stem[-36:]))
+        pin['active_thread'] = hashlib.sha256(('sohub.thread.v1/codex/'+thread).encode()).hexdigest()
+    if not active() or identity != CHECKS['check_target']() or (reload and not modern):
         raise ValueError('Unexpected driver')
     mode = 'apply' if apply else 'check'
     result = sp.run([*compose, 'php', 'scripts/refresh.php', mode], env=env, check=True, timeout=15,
@@ -367,8 +374,7 @@ def main():
         sys.exit('No renewal confirmed. Check local status.')
     if upgrade:
         message = 'completed' if sys.argv[2] == 'completed' else str(uuid.UUID(sys.argv[2]))
-        if message == 'completed':
-            sp.run([sys.executable, '-IB', 'scripts/dev/authority.py', 'continuity'], check=True)
+        sp.run([sys.executable, '-IB', 'scripts/dev/authority.py', 'continuity'], check=True)
         old = publisher_identity()
         if sys.argv[1] == '_upgrade':
             return serve(message)

@@ -37,3 +37,7 @@ Acceptance observation. A single terminal and a single response order missed adm
 ## 24 December 2026 · U · Delivery evidence
 
 Operator approval for delay diagnosis and driver continuity. Check the [aggregate stages](../../scripts/dev/README.md#diagnose-delayed-chat) before attributing a delay to the server or agent. Compare transmitted items with native acceptance and replies separately. Earlier maintenance required a completed turn on the dedicated profile. An additional profile may now resume one exact queued text under [stricter queue checks](../links.md#replacing-an-observer-during-a-local-task). This exception leaves other uncertain deliveries untouched. See [database refusal tests](../../tests/access/refresh.php) and [terminal tests](../../tests/terminal.py).
+
+## 24 December · Reusable mobile channel instructions
+
+The operator approved reusable agent onboarding and a routing check. Supply the [agent guide](../agent.md) through the connector or the launcher. Keep the receiving project's governance unchanged. Distinguish the connector check from an agent's actual routing response and from receipt on the device. Exercise a wrong contact and a changed process before delivery. Record evidence privately and repeat the check on a new association.

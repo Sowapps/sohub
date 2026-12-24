@@ -93,11 +93,11 @@ final class TmuxPrompt implements GuardedPrompt
     {
         if ($this->uncertain) return [];
         $result = [];
-        foreach (array_slice($this->pending, 0, 32) as $index => $entry) {
+        foreach (array_slice($this->pending, 0, 32) as $entry) {
             $turn = $entry['turn'];
             if ($turn->complete() || $turn->superseded()) continue;
             if ($turn->received()) {
-                if ($index === 0) $result['started_message'] = $turn->message;
+                $result['started_message'] ??= $turn->message;
             } elseif ($entry['queued']) {
                 $result['queued_messages'][] = $turn->message;
             }

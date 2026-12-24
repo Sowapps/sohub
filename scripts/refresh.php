@@ -16,8 +16,9 @@ function refreshDriver(Database $db, array $pin, bool $apply): array
     return $db->transaction(function () use ($db, $pin, $apply) {
         $completed = isset($pin['completed_thread']);
         $queued = isset($pin['queued_thread']);
-        if ($completed && $queued) throw Fault::denied();
-        $thread = $pin['queued_thread'] ?? $pin['completed_thread'] ?? null;
+        $active = isset($pin['active_thread']);
+        if ((int)$active + (int)$completed + (int)$queued > 1) throw Fault::denied();
+        $thread = $pin['queued_thread'] ?? $pin['completed_thread'] ?? $pin['active_thread'] ?? null;
         $row = $db->run(<<<'SQL'
             SELECT h.id AS host, s.id AS session, o.id AS owner, o.source_id AS recipient,
                 m.content->>'text' AS body, m.id, p.id AS contact, b.instance_id AS instance
@@ -56,7 +57,7 @@ function refreshDriver(Database $db, array $pin, bool $apply): array
             FOR UPDATE OF b,h,s,kh,ks,p,d,t
             SQL, [$pin['actor'], $pin['org'], $pin['label'], $pin['contact'], $pin['instance'],
                 $pin['deadline'], $thread, $thread,
-                $pin['message'], $pin['attempt'], (int)$queued, (int)$queued, $pin['completed_thread'] ?? null])->fetch(PDO::FETCH_ASSOC);
+                $pin['message'], $pin['attempt'], (int)$queued, (int)($queued || $active), $pin['completed_thread'] ?? null])->fetch(PDO::FETCH_ASSOC);
         if (!$row) throw Fault::denied();
         $expected = TmuxEditor::bashLine($row['id'], $row['body']);
         if (!hash_equals(hash('sha256', $expected), $pin['literal'])
@@ -87,6 +88,26 @@ function refreshDriver(Database $db, array $pin, bool $apply): array
             SQL, [$row['contact'], $row['instance'], $pin['attempt'], $pin['message']])->fetchColumn()) {
             throw Fault::denied();
         }
+        // The active receipt must be the sole current remote turn. Never replay
+        // an old unanswered turn. An intervening confirmed answer proves the
+        // serial relay had already advanced past it before this turn started.
+        if ($active && $db->run(<<<'SQL'
+            SELECT 1 FROM message m JOIN delivery d ON d.message_id=m.id
+            LEFT JOIN delivery_attempt a ON a.delivery_id=d.id
+            JOIN delivery_attempt current_attempt ON current_attempt.id=?
+            WHERE m.target_id=? AND m.target_instance_id=? AND (
+                d.state IN ('recorded','unknown') OR (a.id IS NOT NULL AND a.outcome IS NULL)
+                OR a.created_at>current_attempt.created_at
+                OR (d.state='transmitted' AND m.id<>? AND NOT EXISTS (
+                    SELECT FROM message prior JOIN delivery sent ON sent.message_id=prior.id
+                    JOIN delivery_attempt past ON past.delivery_id=sent.id AND past.outcome='transmitted'
+                    JOIN message reply ON reply.in_reply_to=prior.id AND reply.source_id=prior.target_id
+                        AND reply.target_id=prior.source_id AND reply.channel='session'
+                    WHERE prior.target_id=m.target_id AND prior.target_instance_id=m.target_instance_id
+                        AND past.created_at>a.created_at AND reply.created_at<current_attempt.created_at)))
+            SQL, [$pin['attempt'],$row['contact'],$row['instance'],$pin['message']])->fetchColumn()) {
+            throw Fault::denied();
+        }
         $access = new CurrentAccess($db);
         $owner = $access->current($row['owner']);
         $host = $access->current($row['host']);
@@ -108,7 +129,7 @@ function refreshDriver(Database $db, array $pin, bool $apply): array
             $db->run('UPDATE managed_credential SET fingerprint=? WHERE context_id=?',
                 [hash('sha256', $output[$name]), $row[$name]]);
         }
-        if ($completed || $queued) {
+        if ($completed || $queued || $active) {
             return $output;
         }
         $db->run(<<<'SQL'

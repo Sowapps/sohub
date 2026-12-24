@@ -81,7 +81,7 @@ def boundary(path):
         stream.seek(last_lifecycle(stream,size) if size > 33554432 else 0)
         while stream.tell() < size:
             raw = stream.readline(2097153)
-            if not raw.endswith(b'\n'):
+            if len(raw)>2097152 or not raw.endswith(b'\n'):
                 raise ValueError('Incomplete event')
             if b'"event_msg"' not in raw:
                 continue
@@ -104,7 +104,7 @@ def boundary(path):
                     root = None
                 else:
                     local = True
-        if not root or not local or stream.tell() != size:
+        if not root or not local or stream.tell() != size or os.fstat(stream.fileno()).st_size != size:
             raise ValueError('Local root unavailable')
     return hashlib.sha256(('sohub.thread.v1/codex/'+thread).encode()).hexdigest(), str(uuid.UUID(root)), size
 
@@ -116,7 +116,8 @@ def proof(cfg, ledger, main):
     message,line = snapshot(cfg)
     record = main['transmission'](ledger,message)
     thread,root,offset = boundary(cfg['log'])
-    if ((record['contact'],record['instance']) != (contact,instance) or snapshot(cfg) != (message,line)):
+    if ((record['contact'],record['instance']) != (contact,instance) or snapshot(cfg) != (message,line)
+            or os.stat(cfg['log']).st_size != offset):
         raise ValueError('Queue changed')
     return dict(record, queued_thread=thread, queued_after=root, offset=offset,
                 literal=hashlib.sha256(line.encode()).hexdigest()), line

@@ -67,3 +67,9 @@ In Chromium, continuously restarting a debounce timer postponed all reads while 
 A Codex follow-up may be visible in the native queue for the entire duration of a private task. Transmission to that queue proves neither a user event in the active turn nor a final response. The [terminal test](../tests/terminal.py) restores observation after the first queued input, drains ten in order, and excludes the private answer. An isolated question mark or exclamation mark can be represented as quoted text. A command with arguments remains ineligible.
 
 A visibility event can race a response started while hidden. Tag both directory and history requests when they start. A late response can populate content but cannot establish activity, even with a recent server timestamp. The [wake-up fixture](../tests/access/reconnect.cjs) covers both reads and keyboard focus.
+
+### Long-running Codex tasks and channel identification · 24 December
+
+Codex CLI 0.179.0 can leave consecutive follow-ups waiting through an entire local task. A fixture holds that task until the web client observes three queue receipts, then checks the linked replies in order. The terminal exercise submits ten. The first cold observation searches backwards in 4 MiB blocks, at most 256 MiB, then verifies events forward. A running observer keeps a cursor. Incomplete lines, missing roots, foreign turns and interrupted work cannot authorize input. A maintenance restart still requires an exact supported receipt. Never infer the contents of a truncated queue.
+
+On the development host the first eligible delivery identifies the mobile channel to Codex and Claude Code 2.1.347. See the [startup and routing guide](agent.md). A real client with a fixture model checks the envelope, ordinary final replies and MCP delivery. A separate routing exercise checks understanding. Neither proves another live agent read the instructions. Existing queued lines stay unchanged.

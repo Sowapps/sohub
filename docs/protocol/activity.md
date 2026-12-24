@@ -31,3 +31,9 @@ The same authorized device requests retained sessions in contacts or history. Ac
 | unknown, offline | Insufficient or expired evidence, or a confirmed end. Never infer readiness from silence. |
 
 Activity never authorizes delivery. The host checks the exact process, transcript, editor and requested timing again. Guidance requires a separate capability and explicit selection. Read [notification consent](alerts.md), [live updates](live.md) and [answer validation](forms.md) separately.
+
+## Optional per-message observations
+
+A host can attach up to 32 ordered `queued_messages` UUIDs and one `started_message` UUID to `sessions.activity.v1`. Omit absent evidence. The lists cannot overlap or contain duplicates. Only published delivery attempts for that host, instance and organization qualify. The Codex queue excludes guidance. An observation can never submit input, complete a delivery or change its deadline. Exact retries are idempotent. Activity never exposes these IDs to the directory.
+
+History may include the server's first `queued_at` and `started_at` observation times. Sampling may miss a short stage. Older clients omit these fields. A native user event is the start of client processing, without claiming a particular model invocation. A session's general activity is insufficient. The optional `answered` flag requires a correlated reply received by the original device. These fields do not extend the delivery state enumeration.

@@ -363,7 +363,7 @@ def watch(name):
     return renew(name,cfg,pinned,pair,eligible)
 
 
-def handover(name, apply=False):
+def handover(name, apply=False, completed=False):
     # Replacing the observer never changes the terminal, the deadline or the selected user.
     cfg = load(name)
     pinned = identity(cfg)
@@ -373,7 +373,12 @@ def handover(name, apply=False):
     if state(name) != 'registered':
         raise ValueError('Expected an active profile')
     exclusive(name,cfg)
-    pin, line = proof(cfg,ledger,main)
+    if completed:
+        if cfg['client'] != 'codex' or not cfg['bash_child']:
+            raise ValueError('Expected a pinned Codex shell profile')
+        pin, line = main['completed_receipt'](ledger,cfg['log']), None
+    else:
+        pin, line = proof(cfg,ledger,main)
     compose, env, deadline = runtime(cfg['until'])
     pin.update(guide=str(ROOT/'docs/agent.md'),actor=cfg['actor'], org=cfg['org'], label=cfg['label'], deadline=deadline)
     if load(name) != cfg or identity(cfg) != pinned or not active(name):
@@ -385,7 +390,7 @@ def handover(name, apply=False):
     if not apply:
         if response != {'ready': True}:
             raise ValueError('Unexpected check result')
-        print('Pinned queue ready for maintenance.')
+        print('Pinned session ready for maintenance.')
         return 0
     package = json.dumps(dict(pin,line=line,**response),ensure_ascii=False).encode()+b'\n'
     for _ in range(120):
@@ -401,17 +406,18 @@ def handover(name, apply=False):
 
 def upgrade(name, command):
     sp.run([sys.executable,'-IB','scripts/dev/authority.py','continuity'],check=True)
-    if command == '_upgrade':
-        return handover(name,True)
-    handover(name)
-    if command == 'check-upgrade':
+    completed = command.endswith('completed')
+    if command.startswith('_'):
+        return handover(name,True,completed)
+    handover(name,completed=completed)
+    if command.startswith('check-'):
         return 0
     target = session(name)+'-update'
     ledger = profile_dir(name)/'ledger'
     original, = ledger.glob('*.sock')
     before = os.stat(original).st_ctime_ns
     sp.run([*mux(name),'new-session','-d','-s',target,'-c',str(ROOT),
-            sys.executable,'-IB',str(Path(__file__).resolve()),'_upgrade',name],check=True)
+            sys.executable,'-IB',str(Path(__file__).resolve()),'_completed' if completed else '_upgrade',name],check=True)
     for _ in range(160):
         time.sleep(.25)
         if active(name) and original.is_socket() and original.stat().st_ctime_ns!=before and state(name)=='registered':
@@ -497,10 +503,10 @@ def main():
     args = sys.argv[1:]
     if args == ['list']:
         return listing()
-    if len(args) != 2 or args[0] not in ('start', 'stop', 'status', 'watch', '_watch', '_serve', 'check-upgrade', 'upgrade', '_upgrade'):
-        sys.exit('Usage: python3 -IB scripts/dev/links.py list|start NAME|status NAME|watch NAME|check-upgrade NAME|upgrade NAME|stop NAME')
+    if len(args) != 2 or args[0] not in ('start', 'stop', 'status', 'watch', '_watch', '_serve', 'check-upgrade', 'upgrade', '_upgrade', 'check-completed', 'upgrade-completed', '_completed'):
+        sys.exit('Usage: python3 -IB scripts/dev/links.py list|start NAME|status NAME|watch NAME|check-upgrade NAME|upgrade NAME|check-completed NAME|upgrade-completed NAME|stop NAME')
     command, name = args
-    if command in ('check-upgrade','upgrade','_upgrade'):
+    if command in ('check-upgrade','upgrade','_upgrade','check-completed','upgrade-completed','_completed'):
         return upgrade(name,command)
     if command == 'watch':
         return schedule(name)

@@ -149,3 +149,7 @@ A lost offer pipe before receiving a credential can require another approval. A 
 One negative receipt lookup can race a delayed approval. Allow reconciliation before offering a manual retry. Check the first negative read followed by a confirmed link, in both completion orders. Assert that both exact receipts were observed. On the administration page, an accepted action in the current visit should return to Messages once all simultaneous submissions settle. A stored approval from an earlier visit should never trigger that redirect.
 
 Record pending reads at suspension. At wake another listener may already have started the first valid refresh. Counting that refresh as pre-suspension traffic caused a recent authorized activity observation to stay unknown. Test both a delayed read across suspension and a fresh read of the same recent server observation.
+
+## 24 December · Distinguish a queued request from a received reply
+
+An agent can work on a private task while multiple phone messages are already inside the terminal. The phone should not infer processing from the session state. The original delivery can also advance before the reply has reached the browser. Check both directions separately. Use the [activity exercise](../../tests/access/activity.php), the [acknowledgement boundary](../../tests/access/replies.php) and the [held client turn](../../tests/bridge.cjs). Capture the actual local clock at the start of each execution, even when the previous message has been waiting in a queue.

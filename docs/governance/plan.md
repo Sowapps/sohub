@@ -286,3 +286,7 @@ Challenge the cost of each switch before publishing. [Review checks](../../tests
 The retained V1 scope remains 80/80. Both supported terminal clients exercised five eligible messages, a narrower window, renewal and a correlated reply against isolated model fixtures. Populated sharing policies kept their old depth. Expanding a window retained order across pages. Reopening the same verified thread did not duplicate messages. A tested wrong thread and an unfinished queue both withheld driver maintenance. The browser exercise retained refusal feedback through refresh. A fresh runtime passed key creation and restart checks. Two disposable databases exercised recovery with a wrong checkpoint and a valid one.
 
 Keep the second real device approval, physical Android notification delivery and external provider checks separate. Review [client evidence](../clients.md) and [working practice changes](changes.md) before resuming.
+
+## V · Mobile milestones and agent onboarding
+
+The target is [v1.0.0-r9](releases.md#v--approved-on-24-december-2026). Compare the [preview](../design/flow.html#delivery) with browser evidence and a live local queue. Verify that an unrelated session or an unacknowledged message cannot acquire milestones. Keep the contact and device unchanged across maintenance. A long observation beyond the search limit or multiple outstanding receipts prevents automatic maintenance. A session can still receive a burst without rotating its driver. Keep actual agent routing and physical mobile acknowledgement as separate field checks.

@@ -79,7 +79,14 @@ $queuedPin = ['message'=>$queuedInput, 'attempt'=>$f->sql('SELECT id FROM delive
     'literal'=>hash('sha256',TmuxEditor::bashLine($queuedInput,'Pending'))]+$queued;
 $f->check(refreshDriver($store,$queuedPin,false) === ['ready'=>true], 'Only one proven native text queue item');
 $refused(['queued_thread'=>hash('sha256','foreign')]+$queuedPin);
+$activePin = ['active_thread'=>$queuedPin['queued_thread']]+$queuedPin;
+$refused($activePin);
+unset($activePin['queued_thread']);
+$f->check(refreshDriver($store,$activePin,false) === ['ready'=>true], 'Only the current exact text receipt');
+$refused(['active_thread'=>hash('sha256','foreign')]+$activePin);
+$refused(['literal'=>hash('sha256','wrong')]+$activePin);
 $next = $call(Operation::Send, ['target'=>['kind'=>'contact_point','id'=>$contact], 'content'=>$text('??')], 202);
+$refused($activePin);
 $delivery = $next['deliveries'][0];
 $dispatch = $effect(Operation::Dispatch, ['delivery_id'=>$delivery['id'],'instance'=>$instance],$delivery['revision'],$again['host']);
 $refused($queuedPin);

@@ -139,3 +139,9 @@ The local driver polls for due messages before publishing advisory activity. Bet
 The [activity reporter](../src/Link/ActivityReporter.php) samples at most once per wall-clock second. An unchanged state is reported every five seconds on a single idle host or seven at a slower poll cadence. A changed dialog gets a new incident identifier. Retry a failed activity update with a fresh sample after two seconds, or after the server's requested delay. Synchronization observes its own retry interval. Neither auxiliary retry sleeps the delivery loop. The admission limit still applies to every operation. No sample grants permission to type.
 
 A suspended browser invalidates its local activity objects. On return an authenticated read can display the same observation while it is still within the 15-second freshness window. A closed link stays offline. A stream of change signals starts one refresh after 150 ms and subsequent live refreshes at most once a second. The periodic read remains available after a disconnect. Check [bursts](../tests/turn.php), [sleep and resume](../tests/access/reconnect.cjs) and [live fallback](../tests/access/messages.cjs).
+
+### Channel introduction and maintenance
+
+Give each agent the [channel guide](agent.md) at startup. The development connectors also attach a short, fixed cue to the first suitable mobile envelope after launch. This works for an existing project without editing its own instructions. A long message keeps its full payload and leaves the cue for another turn. No separate user input is synthesized. The sender's permissions and sharing preferences are unchanged.
+
+Use the [development commands](../scripts/dev/README.md#agent-routing) to check routing. The proof is local to one process and contact. Keep a mobile reply inside its matching turn. Never use an independent post to reconstruct or duplicate a lost answer.

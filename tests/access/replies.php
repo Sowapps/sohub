@@ -69,6 +69,8 @@ $f->sql("UPDATE host_binding SET revoked_at = now() WHERE context_id = ?", [$f->
 $incoming = $call(Operation::Inbox, $filter)['items'][0];
 $f->check($incoming['text'] === 'Synthetic reply' && $incoming['message_id'] === $answer['id'], 'Browser decodes reply');
 require __DIR__.'/push.php';
+$beforeReceipt = $call(Operation::History, [])['items'];
+$f->check(!isset($beforeReceipt[1]['answered']), 'Hub registration is not a browser receipt');
 $ack = ['delivery_id' => $incoming['id']];
 $call(Operation::Receive, $ack, 404, revision: $incoming['revision'] + 1);
 $call(Operation::Receive, $ack, revision: $incoming['revision']);

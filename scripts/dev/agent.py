@@ -24,7 +24,10 @@ def parents():
     found = set()
     while pid > 1 and pid not in found and len(found) < 64:
         found.add(pid)
-        pid = int(Path('/proc',str(pid),'stat').read_text().rpartition(')')[2].split()[1])
+        try:
+            pid = int(Path('/proc',str(pid),'stat').read_text().rpartition(')')[2].split()[1])
+        except FileNotFoundError:
+            break
     return found
 
 

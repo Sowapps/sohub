@@ -310,3 +310,23 @@ refused(lambda: read(visible[:2]+[visible[2]]+visible[2:]),'another queued item'
 refused(lambda: read(visible[:-2]+['› local text','']),'draft')
 refused(lambda: read(visible[:2]+['  ↳ '+line[:-1]+'…']+visible[3:]),'abbreviated item')
 print('Exact native queue, ambiguity, draft and truncation checks passed.')
+
+# A complete start and user receipt can be many windows behind the queue.
+with tempfile.TemporaryDirectory() as work:
+    thread, root = str(uuid.uuid4()), str(uuid.uuid4())
+    path = Path(work)/('rollout-'+thread+'.jsonl')
+    def event(kind, **fields):
+        return json.dumps(dict(type='event_msg',payload=dict(type=kind,turn_id=root,
+            thread_id=thread,root_turn_id=root,**fields)))+'\n'
+    with path.open('w') as stream:
+        stream.write(event('task_started',started_at=1,turn_attribution={'turn_trigger':'user'}))
+        stream.write(event('item_completed',item={'type':'UserMessage'}))
+        for _ in range(35):
+            stream.write('{"type":"response_item","text":"'+'a'*1048576+'"}\n')
+    assert queued['boundary'](path)[1:]==(root,path.stat().st_size)
+    with path.open('rb') as stream:
+        refused(lambda:queued['last_lifecycle'](stream,path.stat().st_size,reach=8000000),'missing start')
+    with path.open('a') as stream:
+        stream.write(event('turn_aborted'))
+    refused(lambda:queued['boundary'](path),'aborted local turn')
+print('Long queue boundary, missing start and abort passed.')
