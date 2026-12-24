@@ -120,3 +120,7 @@ Use 12 px side gutters on phones and at least 12 px below Send, respecting the s
 A quoted message is a full-width inset control with a leading accent and a 44 px target. Reveal its source in the log and briefly highlight it without moving the entire page. Keep keyboard focus visible and respect reduced motion. Show an unavailable source explicitly. Tables scroll inside the bubble. Match the composer icons, weight, tint and radii across the studio and client.
 
 Back closes the conversation before leaving Messages. Preserve unsent text locally for its authorized conversation. Update the shell quietly when safe. Keep the current document intact while a transfer, form, attachment selection or unsaved draft is at risk. On reconnection distinguish waiting for the host, checking a lost receipt and refusal. Never display an old observation as live.
+
+### Continuity
+
+Use a muted, centered divider with the local date at a session boundary. Keep message actions attached to the original bubble. In narrow layouts, a single labeled action on its own line fills the available width within the card padding, including while busy. Small icon controls and paired actions keep their own layout. Show a short busy transition with reduced motion support and announce changes in a live status region.

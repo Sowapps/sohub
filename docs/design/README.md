@@ -125,3 +125,7 @@ Use the [interactive composer](flow.html#chat) with the keyboard open. The edito
 ### Mobile continuity
 
 In the [conversation studio](flow.html#chat), follow the quoted text back to its source, type a draft and return to Messages. Back follows the same path on Android. A refreshed app returns to the same conversation only while the original browser access remains valid. The reconnect study shows the distinction between an approved request and a live host. The account screens keep their own visual system.
+
+### Reopening a conversation
+
+Show one row and a continuous history when the same phone reconnects to a verified thread on the same host. Keep independent and unverified conversations separate, even when their names match. Preserve the last visible preview while the new instance is empty. The history remains readable alongside a pending connection. Acknowledge the tap, distinguish approval from registration and update the conversation automatically when ready. Earlier sessions cannot receive new replies or form submissions.
