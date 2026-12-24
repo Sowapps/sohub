@@ -79,7 +79,7 @@ button,a{font-weight:700}article{font-size:15px;padding:10px 12px;border-radius:
 #reportText{white-space:pre-wrap;font:14px/1.5 monospace}
 #waiting select{margin-block:8px}#waiting .out{margin-left:auto}
 </style>
-<nav><a href="#report">Report</a><a href="#waiting">Waiting</a><a href="#writer">Two windows</a><a href="#mixed">Saved draft</a><a href="#remote">Remote work</a><a href="#remote" id="simulate">Change state</a><a href="#delivery">Delivery</a><a href="#list">Messages</a><a href="#resume">Resume</a><a href="#reconnect">Reconnect</a><a href="#connections">Sessions</a><a href="#refused">Refusal</a><a href="#chat">Compose</a><a href="#menu">Actions</a><a href="#contact">Contact</a><a href="#account">Sign in</a><a href="#expired">Access</a></nav>
+<nav><a href="#report">Report</a><a href="#waiting">Waiting</a><a href="#offline">Offline draft</a><a href="#writer">Two windows</a><a href="#mixed">Saved draft</a><a href="#remote">Remote work</a><a href="#remote" id="simulate">Change state</a><a href="#delivery">Delivery</a><a href="#list">Messages</a><a href="#resume">Resume</a><a href="#reconnect">Reconnect</a><a href="#connections">Sessions</a><a href="#refused">Refusal</a><a href="#chat">Compose</a><a href="#menu">Actions</a><a href="#contact">Contact</a><a href="#account">Sign in</a><a href="#expired">Access</a></nav>
 <main>
 <section id="report" hidden class="chat"><header><a href="#list">←</a><b>ADP SoHub<small>Available</small></b><button aria-label="Refresh">↻</button></header>
 <div class="history"><article><div id="reportBody"><h1>Mobile checks complete</h1>
@@ -116,6 +116,10 @@ status = "available"
 <div class="history"><article class="out">Run the checks too.<small id="sendReason">Waiting for the local editor to clear</small></article></div>
 <label>Simulate observation<select id="observation"><option>Local draft</option><option>Permission required</option><option>Working</option><option>Unknown</option><option>Available</option></select></label>
 <textarea placeholder="Write a message" aria-label="Message"></textarea></section>
+<section id="offline" hidden class="chat"><header><a href="#list">←</a> ADP OS</header>
+<div class="history"><p role="status">Offline · No current information</p></div>
+<div class="editing"><textarea aria-label="Message">Check the pending message</textarea>
+<button class="send" disabled>Send</button><small>Draft available only on this page.</small></div></section>
 <section id="writer" class="chat"><header><a href="#list">←</a> ADP OS</header>
 <div class="history"><article>Latest message<small>Received</small></article>
 <article class="out">Remember the Android case.<small>Earlier local draft · Not sent</small></article>
@@ -220,7 +224,7 @@ function show(){
  const id=location.hash.slice(1)||'list';
  const modal=document.getElementById(id);
  document.querySelectorAll('dialog[open]').forEach(d=>d.close());
- document.querySelectorAll('section').forEach(node=>node.hidden=node.id!==(['report','waiting','writer','mixed','remote','delivery','expired','connections','refused','account','list','resume','reconnect'].includes(id)?id:'chat'));
+ document.querySelectorAll('section').forEach(node=>node.hidden=node.id!==(['report','waiting','offline','writer','mixed','remote','delivery','expired','connections','refused','account','list','resume','reconnect'].includes(id)?id:'chat'));
  if(modal?.tagName==='DIALOG')modal.showModal();
 }
 addEventListener('hashchange',show);show();

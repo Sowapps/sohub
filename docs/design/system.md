@@ -181,3 +181,7 @@ Keep long reports within the bubble. Make the first heading larger than secondar
 Use one fresh status in the header. A waiting bubble uses one compact explanation when there is a known obstacle, never a second status strip. A stale observation cannot make an agent appear available. Do not equate work with a delivery failure. During wake, preserve drafts and reading position until the server confirms the same access. Withdrawal clears the previous view.
 
 For narrow phone reports, two left-aligned text columns share the full bubble width. Read the column titles together and stack each row with its first value in bold. Keep numeric, wider and irregular tables in their own horizontal scroller. Never split ordinary words into strips to fit a column.
+
+### Network loss during first open
+
+The [offline draft](flow.html#offline) keeps the existing offline notice, local-only warning and text input. A user can type while waiting for the first authorized read. Keep sending and attachment actions unavailable until the verified editor is ready. Never disclose or replace an earlier saved draft before verification.
