@@ -278,9 +278,11 @@ function renderChat() {
             bubble.questionSnapshot = JSON.stringify(item);
             bubble.append(question);
         }
-        if (item.earlier && item.earlier !== active.history[index-1]?.earlier) {
+        const before = active.history[index-1]?.earlier;
+        if ((before || item.earlier) && before !== item.earlier && item.acceptedAt) {
             const date = new Date(item.acceptedAt).toLocaleDateString(document.documentElement.lang);
-            bubble.prepend(element('span', t.earlier+' · '+date, 'sessionBoundary'));
+            const label = item.earlier ? t.earlier : t.reconnected;
+            bubble.prepend(element('span', label+' · '+date, 'sessionBoundary'));
         }
         history.insertBefore(bubble, anchor);
     }

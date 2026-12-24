@@ -106,3 +106,7 @@ The operator approved O to finish mobile interruption recovery, concurrent agent
 ## P · approved on 24 December 2026
 
 Target `v1.0.0-r3`. Preserve the original pairing boundary across recovery, retry safe deferrals during work and report what actually reached the client. Check browser session continuity, installation behind authentication, status freshness, navigation, local unsent text, updates, quotations and formatted messages. Update the studio before changing the interface. Preserve the existing implementation baseline and report device evidence separately.
+
+## Q · approved on 24 December 2026
+
+Target `v1.0.0-r4`. Reopen a single authorized conversation across changes of instance. Match verified previous sessions, preserve original messages and access boundaries, separate approvals from link confirmation and use full-width single mobile actions. Keep the existing V1 implementation denominator. Check revocation, ambiguous links, stale browser views, lost approval responses, version changes and both supported terminal clients. Retain physical Android checks separately.

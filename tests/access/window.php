@@ -62,6 +62,13 @@ $f->sql('UPDATE session_thread SET thread_key=? WHERE contact_id=?', [$thread,$c
 $f->check(!isset($rows()[$contact]) && $rows()[$newContact]['preview']===$before['preview'],
     'One row with last preview before first new message');
 $f->check(isset($list()[$contact]) && count($journey()['items'])===2, 'Explicit contact view stays separate');
+$twin = $call(Operation::Register, ['thread_key'=>$thread,'instance'=>$f->id('ambiguous')]+$registration,
+    bearer:$otherHost['credential']);
+$f->check(isset($rows()[$newContact],$rows()[$twin['contact_point_id']],$rows()[$contact])
+    && !$journey()['items'], 'Simultaneous live registrations cannot absorb an archive');
+$call(Operation::End, ['instance'=>$f->id('ambiguous'),'contact_point_id'=>$twin['contact_point_id']],
+    bearer:$otherHost['credential']);
+$f->sql('DELETE FROM session_thread WHERE contact_id=?',[$twin['contact_point_id']]);
 $first = $journey(['limit'=>1]);
 $f->check($first['items'][0]['contact_point_id']===$contact && $first['items'][0]['id']===$answer['id']
     && count($journey(['cursor'=>$first['next_cursor']])['items'])===1, 'Paged history preserves original addresses');

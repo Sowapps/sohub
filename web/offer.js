@@ -9,6 +9,19 @@
     const headers = {'X-SoHub-View':document.body.dataset.scope};
     let fetching = false, approving = false, revision = 0, timer;
     let uncertain, renewal, discovery;
+    const pending = 'sohub-check-approval-'+scope;
+    function confirm(value) {
+        uncertain = value;
+        try {
+            if (value) sessionStorage.setItem(pending,JSON.stringify([value,Date.now()]));
+            else sessionStorage.removeItem(pending);
+        } catch {}
+    }
+    try {
+        const [id,started] = JSON.parse(sessionStorage.getItem(pending) || '[]');
+        if (id && Date.now()-started < 120000) uncertain = id;
+        else confirm(null);
+    } catch { confirm(null); }
     const reopen = 'sohub-reopen-'+scope;
     try { renewal = sessionStorage.getItem(reopen); } catch {}
     function intent(id) {
@@ -69,15 +82,19 @@
             if (!slot.isConnected || version !== revision || approving) return;
             const existing = document.querySelector('#connection');
             if (uncertain && check === uncertain) {
-                uncertain = null;
+                confirm(null);
                 if (connection) {
                     existing?.remove();
                     remember(check);
                     if (management) return location.assign('/app/');
-                } else if (offer?.id === check && existing) {
+                } else if (offer?.id === check && existing && Date.parse(offer.until) > Date.now()+60000) {
                     existing.querySelector('button').disabled = false;
+                    existing.querySelector('button').removeAttribute('aria-busy');
                     existing.querySelector('[role=status]').textContent = copy.linkFailed;
                     return;
+                } else if (!offer) {
+                    const status = document.querySelector('#feedback');
+                    if (status) status.textContent = copy.linkFailed;
                 }
             }
             if (!management && check && connection === 'linked' && check === connectingOffer) {
@@ -114,15 +131,27 @@
         const until = new Date(time.dateTime);
         time.textContent = until.toLocaleString(document.documentElement.lang, {dateStyle:'short', timeStyle:'short'});
         const expires = until.getTime()-60000;
-        setTimeout(() => { card.remove(); void discover(); }, Math.max(0,expires-Date.now()));
+        function expire() {
+            if (!card.isConnected) return;
+            if (approving || uncertain === control.value) return setTimeout(expire,750);
+            card.remove();
+            void discover();
+        }
+        setTimeout(expire, Math.max(0,expires-Date.now()));
         const control = card.querySelector('button');
         const feedback = card.querySelector('[role=status]');
+        if (uncertain === control.value) {
+            control.disabled = true;
+            control.setAttribute('aria-busy','true');
+            feedback.textContent = copy.checkingApproval;
+        }
         control.addEventListener('click', async () => {
             if (approving || !card.isConnected || Date.now() >= expires || !navigator.onLine) return;
             ++revision;
             discovery?.abort();
             intent(control.dataset.renewal === 'true' ? control.value : null);
             approving = true;
+            confirm(control.value);
             const previous = control.textContent;
             control.disabled = true;
             control.textContent = copy.linkWaiting;
@@ -133,6 +162,7 @@
                     signal:AbortSignal.timeout(4000),headers,body:control.value});
                 if (!slot.isConnected) return;
                 if (result.status === 204) {
+                    confirm(null);
                     remember(control.value);
                     card.remove();
                     if (management) location.assign('/app/');
@@ -144,16 +174,15 @@
                 }
                 // Retry a definite refusal only on another tap, after its delay.
                 if (result.status === 429) {
+                    confirm(null);
                     const delay = Number(result.headers.get('Retry-After')) || 30;
                     setTimeout(()=>{control.disabled = false;},Math.min(60,Math.max(1,delay))*1000);
                 } else {
-                    uncertain = control.value;
                     schedule(500);
                 }
             } catch {
                 // A lost response might already have enrolled the host. Read
                 // the original receipt instead of repeating an approval.
-                if (slot.isConnected) uncertain = control.value;
                 schedule(500);
             } finally {
                 approving = false;
@@ -166,7 +195,7 @@
 
     const initial = document.querySelector('#connection');
     if (initial) bind(initial);
-    if (!management && connectingOffer) schedule(0);
+    if (uncertain || (!management && connectingOffer)) schedule(0);
     if (!management) {
         document.addEventListener('sohub-contact',()=>intent(null));
         document.querySelector('#search')?.addEventListener('input',()=>intent(null));

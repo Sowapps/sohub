@@ -41,4 +41,18 @@ FROM samples CROSS JOIN LATERAL (VALUES
     ('Transmission to reply', extract(epoch FROM answered-sent))
 ) phases(stage,duration)
 WHERE duration >= 0 GROUP BY stage ORDER BY stage;
+-- These server timestamps do not measure the tap, browser scheduling or gateway sign-in.
+SELECT 'Login sessions (24h)', count(*) FILTER (WHERE revoked_at IS NOT NULL) AS withdrawn,
+    count(*) FILTER (WHERE revoked_at IS NULL AND deadline<=now()) AS expired,
+    count(*) FILTER (WHERE revoked_at IS NULL AND deadline>now()) AS valid
+FROM login_session WHERE created_at>=now()-interval '24 hours';
+WITH timing AS (
+    SELECT h.context_id, extract(epoch FROM min(s.created_at)-h.created_at) AS seconds
+    FROM managed_credential h LEFT JOIN managed_credential s ON s.issuer_id=h.context_id AND s.kind='session'
+    WHERE h.kind='host' AND h.created_at>=now()-interval '24 hours'
+    GROUP BY h.context_id,h.created_at
+)
+SELECT 'Host approval to first registration (24h, count, pending, median seconds, max seconds)',
+    count(seconds),count(*)-count(seconds),round(percentile_disc(0.5) WITHIN GROUP (ORDER BY seconds),3),
+    round(max(seconds),3) FROM timing;
 COMMIT;

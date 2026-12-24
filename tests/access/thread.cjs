@@ -1,0 +1,112 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+const assert = require('node:assert/strict');
+
+module.exports = async function thread(context, base) {
+    const page = await context.newPage();
+    page.setDefaultTimeout(5500);
+    const errors = [];
+    page.on('pageerror',err=>errors.push(err.message));
+    const id = () => crypto.randomUUID();
+    const until = new Date(Date.now()+3600000).toISOString();
+    const previous = id(), current = id(), unrelated = id();
+    const point = key => ({id:key,name:'Studio',capabilities:['text.receive.v1'],session_until:until});
+    const message = (key,text) => ({id:id(),contact_point_id:key,content:{text},direction:'incoming',
+        created_at:new Date().toISOString(),deliveries:[{state:'received'}]});
+    const older = message(previous,'Past answer'), latest = message(current,'New answer');
+    const offer = {id:id(),name:'Studio',renewal:true,until};
+    let sent = 0, polls = 0, granted = true, probes = 0;
+    await page.route(base+'/app/',route=>{
+        if (!route.request().headers()['x-sohub-check']) return route.continue();
+        probes++;
+        return route.fulfill({status:204});
+    });
+    await page.route(base+'/app/connect',async route=>{
+        const request=route.request();
+        if (request.method()==='POST') {
+            assert.equal(request.postData(),offer.id);
+            sent++;
+            return route.abort();
+        }
+        if (request.headers()['x-sohub-offer']!==offer.id) return route.fulfill({json:{offer:sent?null:offer}});
+        polls++;
+        if (polls===1) return route.fulfill({status:503});
+        if (polls===2) return route.fulfill({json:{connection:'approved'}});
+        return route.fulfill({json:{connection:'linked',contact:current}});
+    });
+    await page.route(base+'/app/v1/**',r=>{
+        const url=new URL(r.request().url());
+        let result={items:[]};
+        if (url.pathname.endsWith('contacts.list.v1')) {
+            assert.equal(url.searchParams.get('sessions'),'continuous');
+            result.items=[point(unrelated),point(sent?current:previous)];
+        }
+        if (url.pathname.endsWith('messages.list.v1')) {
+            assert.equal(url.searchParams.get('contact_point_id'),current);
+            const cursor=url.searchParams.has('cursor');
+            result={session_until:until,history_scope:granted?'both':'current',
+                items:cursor?[older]:[latest],next_cursor:cursor?undefined:'page'};
+        }
+        return r.fulfill({json:{result}});
+    });
+    try {
+        await page.goto(base+'/app/');
+        await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+        const button=page.locator('#connection button');
+        await button.waitFor();
+        for (const width of [320,390,430]) {
+            await page.setViewportSize({width,height:740});
+            assert(await button.evaluate(b=>{
+                const card=b.parentNode, style=getComputedStyle(card);
+                return Math.abs(b.offsetWidth-card.clientWidth+parseFloat(style.paddingLeft)+parseFloat(style.paddingRight))<2
+                    && b.offsetHeight>=44 && document.documentElement.scrollWidth<=innerWidth;
+            }));
+            if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/renew'+width+'.png'});
+        }
+        await button.tap();
+        await page.locator('#connection [role=status]').getByText(/Vérification/).waitFor();
+        await page.reload();
+        await page.getByText('New answer',{exact:true}).waitFor();
+        assert.equal(await page.evaluate(()=>active.point.id),current);
+        assert.equal(sent,1);
+        assert(polls>=3);
+        await page.locator('#older').tap();
+        await page.getByText('Past answer',{exact:true}).waitFor();
+        const allowed = await page.evaluate(()=>active.history.map(item=>canReply(active,item)));
+        assert.deepEqual(allowed,[false,true]);
+        assert.equal(await page.locator('.sessionBoundary').count(),2);
+        if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/renewed.png'});
+        const before=probes;
+        await page.evaluate(()=>{
+            const old=new BroadcastChannel('sohub-view');
+            old.postMessage({view:'old-tab'});
+            old.close();
+        });
+        await page.waitForTimeout(250);
+        assert(probes>before);
+        assert(await page.locator('#draft').isVisible());
+        granted=false;
+        await page.evaluate(()=>syncHistory(false,true));
+        assert.equal(await page.locator('.sessionBoundary').count(),0);
+        assert.equal(await page.getByText('Past answer',{exact:true}).count(),0);
+        await page.locator('#back').click();
+        await page.locator('#directory').waitFor();
+        let available=true;
+        const closing={...offer,id:id(),until:new Date(Date.now()+61300).toISOString()};
+        await page.route(base+'/app/connect',async route=>{
+            if (route.request().method()==='POST') {
+                available=false;
+                await new Promise(resolve=>setTimeout(resolve,1900));
+                return route.fulfill({status:403});
+            }
+            return route.fulfill({json:{offer:available?closing:null}});
+        });
+        await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+        await button.tap();
+        await page.waitForTimeout(1400);
+        assert(await button.isVisible() && await button.isDisabled());
+        await page.locator('#feedback').getByText(/non confirmée/).waitFor();
+        assert.deepEqual(errors,[]);
+        console.log('Full-width renewal, lost response, automatic exact selection, archive withdrawal and stale tab passed.');
+    } finally { await page.close(); }
+};

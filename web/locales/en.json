@@ -195,6 +195,7 @@
     "archived": "Session ended · Read-only",
     "undelivered": "Message not delivered",
     "returnToHub": "Return to SoHub",
+    "reconnected": "Session reconnected",
     "earlier": "Earlier session",
     "approved": "Approved. Connecting to the session…",
     "renewSession": "Reconnect",

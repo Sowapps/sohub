@@ -127,3 +127,7 @@ A layout report led to an unplanned deployment that interrupted a live connector
 ## Repeated commands · 24 December 2026
 
 Repeated inline setup and manual log inspection obscured which checks completed. Use the [check runner](../../scripts/dev/README.md#repeatable-checks). Keep the final status writer in the exercise process group. A launcher termination alone provides no result. Check the revision and the final record before rerunning a job.
+
+### A connection can succeed while the phone still looks disconnected
+
+Measure host approval to first registration separately from user gesture to usable chat. The former omits the browser, gateway and any wait before approval. Capture both an authorized positive case and a stale or unrelated contact with the same label. Recover a lost approval by reading its exact receipt, including after reload. A browser tab announcing a different view only requests a new authenticated check. A denial must clear the private view. Never treat a slow response as proof that the session ended. See [renewal checks](../../tests/access/thread.cjs) and [maintenance commands](../../scripts/dev/README.md).

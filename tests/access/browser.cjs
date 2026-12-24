@@ -11,6 +11,7 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
             extraHTTPHeaders: {'X-Fixture-Key': process.env.SOHUB_FIXTURE_KEY, Authorization: 'Bearer test-web-phone'}
         });
         await require('./continuity.cjs')(context, base);
+        await require('./thread.cjs')(context, base);
         await require('./session-sheet.cjs')(context, base);
         await require('./conversation.cjs')(context, base);
         await require('./messages.cjs')(context, base);
