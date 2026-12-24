@@ -705,7 +705,9 @@ async function exchange(phone, token, renewed=false) {
         if (e.TEST_RENEWAL) await renew(phone);
         await phone.goto(hub+'/app/');
         await desk.goto(account+'/home');
+        const logout = desk.waitForResponse(r=>r.request().method()==='POST' && r.url()===account+'/home');
         await click(desk, 'Sign out everywhere');
+        assert.equal((await logout).status(),303,'Sign out must invalidate the login and redirect');
         await desk.waitForURL(account+'/home');
         await desk.locator('[name=email]').waitFor();
         await phone.getByText('Access unavailable').waitFor();

@@ -14,7 +14,7 @@ Append `--http` to run a separate TypeScript client with Node 24 against a short
 
 On a host with tmux, run `php tests/tmux.php` to check the read-only local adapter against a private test server. It never uses an existing session. A snapshot alone cannot authorize terminal input. See the [terminal feasibility results](governance/plan.md#terminal-feasibility-results).
 
-For the web adapter, mount the authenticated shell at `/app/`. The administration link opens `/app/access` for authorized users. The membership screen uses UUIDs. The account module shows names and manages invitations. The page uses the same operation registry and keeps drafts in memory for the open page. French and English translations are data in `web/locales/`.
+For the web adapter, mount the authenticated shell at `/app/`. The administration link opens `/app/access` for authorized users. The membership screen uses UUIDs. The account module shows names and manages invitations. The page uses the same operation registry and supports [same-login draft recovery](protocol/continuity.md#background-updates-and-unsent-drafts) on compatible browsers. French and English translations are data in `web/locales/`.
 
 Use the existing SoHub mockups as the reference for each screen. Compare the rendered result with the matching mockup before delivery. Ask the operator before changing the layout or interaction model. Keep the [visual system](design/system.md) and responsive mockups current before implementation. The proposed palette comes from the original mockup. Installation branding remains open.
 

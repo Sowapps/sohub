@@ -15,6 +15,7 @@ final class VisibleEvents
     private bool $local = false;
     private bool $remote = false;
     private bool $mixed = false;
+    private int $inputs = 0;
     public bool $relayed = false;
     public bool $gap = false;
 
@@ -63,6 +64,7 @@ final class VisibleEvents
         if ($type === 'task_started') {
             $this->turn = is_string($id) && Uuid::isValid($id) && ($p['root_turn_id'] ?? null) === $id ? $id : null;
             $this->local = $this->remote = $this->mixed = false;
+            $this->inputs = 0;
         }
         if (!$this->turn || ($id !== null && $id !== $this->turn)
             || ($p['root_turn_id'] ?? $this->turn) !== $this->turn) {
@@ -79,7 +81,14 @@ final class VisibleEvents
             $parts = $p['item']['content'] ?? [];
             if ($id === $this->turn && ($p['thread_id'] ?? '') === $this->thread && is_array($parts)
                 && count($parts) === 1 && ($parts[0]['type'] ?? '') === 'text' && is_string($parts[0]['text'] ?? null)) {
-                return $this->user($id, $parts[0]['text']);
+                // Preserve IDs for the first input in previously imported turns.
+                // Additional local edits have distinct stable transcript positions.
+                $entry = $this->user(++$this->inputs === 1 ? $id : $id.'/'.$offset, $parts[0]['text']);
+                if ($this->remote && $this->inputs > 1) {
+                    $this->mixed = true;
+                    $this->remote = false;
+                }
+                return $entry;
             }
             $this->local = $this->remote = false;
         }

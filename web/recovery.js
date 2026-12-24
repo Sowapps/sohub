@@ -129,7 +129,11 @@ const recovery = (() => {
                 for (const image of images) {
                     if (revision !== chat.draftRevision || blocked) return;
                     if (!sealedFiles.has(image)) {
-                        sealedFiles.set(image,image.file.arrayBuffer().then(bytes=>sealDraft(name,bytes,image.id)));
+                        const pending = image.file.arrayBuffer().then(bytes=>sealDraft(name,bytes,image.id));
+                        sealedFiles.set(image,pending);
+                        // Concurrent edits may share one read. A transient failure
+                        // must not poison the cache for every subsequent edit.
+                        pending.catch(()=>{ if (sealedFiles.get(image)===pending) sealedFiles.delete(image); });
                     }
                     parts.push(await sealedFiles.get(image));
                 }

@@ -60,6 +60,16 @@ array_splice($events,2,0,[$second,$second]);
 foreach ($events as $position=>$entry) {
     $check($private->append($entry,$position,'progress')===null, 'A mixed turn must not reappear via sharing');
 }
+$reverse = [$events[0],$second,$events[1],...array_slice($events,3)];
+foreach ($reverse as $position=>$entry) {
+    $shared = $private->append($entry,$position,'progress');
+    $check($position===1 ? $shared['category']==='local' : $shared===null, 'Local-first mixed progress or final escaped');
+}
+$locals = [];
+foreach ([$events[0],$second,$second] as $position=>$entry) {
+    if ($row = $private->append($entry,$position,'dialogue')) $locals[] = $row['id'];
+}
+$check(count(array_unique($locals)) === 2, 'Local edits in one turn require separate identities');
 $feed = new SessionFeed($host, $contact, $uuid(), AgentClient::Codex, $thread, $stream, static fn () => true);
 $tick = static function () use ($feed) {
     (new ReflectionProperty($feed, 'next'))->setValue($feed, 0);

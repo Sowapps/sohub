@@ -65,11 +65,16 @@ module.exports = async function acceptance(context,base) {
         await page.getByText('Répondre',{exact:true}).tap();
         await page.locator('#quoteDraft').waitFor();
         await page.evaluate(async()=>{
+            const original=File.prototype.arrayBuffer;
+            window.retryFileRead=()=>{File.prototype.arrayBuffer=original};
+            File.prototype.arrayBuffer=()=>Promise.reject(new Error('temporarily unavailable'));
             const data=new DataTransfer(),blob=await(await fetch('/app/icon-192.png')).blob();
             for(let i=0;i<4;i++) data.items.add(new File([blob],'test'+i+'.png',{type:'image/png'}));
             document.querySelector('#draft').dispatchEvent(new ClipboardEvent('paste',{clipboardData:data}));
         });
         await page.locator('#imageRail img').nth(3).waitFor();
+        await page.waitForFunction(()=>active.draftFailed && !active.selecting && !active.draftSaving);
+        await page.evaluate(()=>window.retryFileRead());
         const text='A longer message before sending. '.repeat(9);
         await draft.fill(text);
         await saved();
@@ -95,6 +100,20 @@ module.exports = async function acceptance(context,base) {
             assert.deepEqual(issues,[],width+'x'+height+' '+issues.join(', '));
             if(process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/mixed'+width+'-'+height+'.png'});
         }
+        await page.goBack();
+        await page.evaluate(()=>{
+            const read=Blob.prototype.arrayBuffer;
+            Blob.prototype.arrayBuffer=function(){
+                Blob.prototype.arrayBuffer=read;
+                return new Promise(resolve=>{window.restoreDraft=()=>resolve(read.call(this))});
+            };
+        });
+        await rows.first().tap();
+        await page.waitForFunction(()=>window.restoreDraft && active.authorized);
+        assert(!await draft.isEditable(),'A delayed local read must also hold the editor');
+        await page.evaluate(()=>window.restoreDraft());
+        await page.waitForFunction(()=>active?.initialized);
+        assert.equal(await draft.inputValue(),text);
         await page.reload();
         await page.waitForFunction(()=>active?.initialized);
         assert.equal(await draft.inputValue(),text);
