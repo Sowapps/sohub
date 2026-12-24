@@ -51,7 +51,9 @@ $f->check(!array_diff(['image.receive.v1','turn.steer.v1','send.device.v1'], $li
 $completed = ['completed_thread'=>hash('sha256','known.thread')]+$pin;
 $refused($completed);
 $f->sql('INSERT INTO session_thread (contact_id, thread_key) VALUES (?,?)', [$contact,$completed['completed_thread']]);
-$refused($completed); // Old capability layout.
+$f->check(refreshDriver($store,$completed,false) === ['ready'=>true], 'Legacy upgrade retained all six capabilities');
+$f->sql("UPDATE contact_point SET capabilities=capabilities - 'image.receive.v1' WHERE id=?", [$contact]);
+$refused($completed); // Missing capability.
 $f->sql(<<<'SQL'
     UPDATE contact_point SET capabilities='["text.receive.v1","text.reply.v1","turn.steer.v1","image.receive.v1","sync.session.v1","send.device.v1"]'::jsonb
     WHERE id=?

@@ -39,7 +39,8 @@ function refreshDriver(Database $db, array $pin, bool $apply): array
                 AND ((?::text IS NULL AND d.state='transmitted'
                         AND p.capabilities='["text.receive.v1","text.reply.v1","sync.session.v1"]'::jsonb)
                     OR (EXISTS (SELECT FROM session_thread st WHERE st.contact_id=p.id AND st.thread_key=?)
-                        AND p.capabilities='["text.receive.v1","text.reply.v1","turn.steer.v1","image.receive.v1","sync.session.v1","send.device.v1"]'::jsonb))
+                        AND jsonb_array_length(p.capabilities)=6
+                        AND p.capabilities @> '["text.receive.v1","text.reply.v1","turn.steer.v1","image.receive.v1","sync.session.v1","send.device.v1"]'::jsonb))
                 AND m.id=? AND m.content->>'type'='text' AND NOT jsonb_exists(m.content,'images')
                 AND t.id=? AND t.outcome='transmitted'
                 AND NOT EXISTS (SELECT 1 FROM host_binding x WHERE x.context_id=h.id AND x.target_id<>p.id)
