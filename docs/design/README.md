@@ -6,7 +6,7 @@
 
 [Sign in](account.html#sign-in) · [Assistant consent](account.html#allow) · [My account](account.html#home) · [Manage accounts](account.html#people)
 
-The web client groups device actions and membership controls under Administration. The membership list still shows identifiers. The separate account module shows names, invites people and manages app access. The original account preview toolbar is outside the product. The phone journey uses [association](index.html?p=28) and [installation](index.html?p=29).
+The [personal settings and interruption preview](preferences.html) places device and account preferences before a separate Administration area for authorized operations. The membership list still shows identifiers. The separate account module shows names, invites people and manages app access. The original account preview toolbar is outside the product. The phone journey uses [association](index.html?p=28) and [installation](index.html?p=29).
 
 ## Decision record
 
