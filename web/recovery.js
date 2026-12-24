@@ -147,12 +147,20 @@ const recovery = (() => {
             }
             chat.recoveryFailed = false;
             const restored = [];
-            for (const args of jobs) restored.push(await restore(...args));
+            for (const [record,slot] of jobs) {
+                try { restored.push(await restore(record,slot)); }
+                catch {
+                    // Preserve the position of a damaged record. Never silently
+                    // advance the following sends or trust its stored metadata.
+                    restored.push({slot,files:[],damaged:true,held:true,
+                        intent:{expires_at:new Date(record.until).toISOString(), input:{content:{}}}});
+                }
+            }
             if (blocked || !canWrite(chat.point)) return;
             for (const job of restored) {
                 expire(job);
                 for (const file of job.files) file.url = URL.createObjectURL(file.file);
-                job.uncertain = true;
+                job.uncertain = !job.damaged;
                 if (job.files.length) job.intent.input.content.images = job.files.map(file=>file.id);
                 chat.queue.push(job);
             }

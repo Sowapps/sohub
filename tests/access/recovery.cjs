@@ -73,10 +73,10 @@ module.exports = async function recoveryTest(context,base) {
         const second=await open();
         await second.waitForFunction(()=>active.locked);
         assert(await second.locator('.primary').isDisabled());
-        await second.close();
         await page.close();
         stall=false;
-        page=await open();
+        page=second;
+        await page.evaluate(()=>syncHistory(false,true));
         await page.locator('.resumeSending').waitFor();
         assert.equal(await page.locator('article.local').count(),3);
         assert.equal(await page.locator('article.local img').count(),1);
@@ -99,6 +99,47 @@ module.exports = async function recoveryTest(context,base) {
         assert.deepEqual(await storage(page),[]);
         assert.equal(writes.length,4);
         stall=true;
+        await submit(page,'Damaged',true);
+        await submit(page,'Still here');
+        await page.evaluate(()=>new Promise(resolve=>{
+            const req=indexedDB.open('sohub-outbox',1);
+            req.onsuccess=()=>{
+                const tx=req.result.transaction('pending','readwrite');
+                const cursor=tx.objectStore('pending').openCursor();
+                cursor.onsuccess=()=>{
+                    const row=cursor.result,record=row.value;
+                    new Uint8Array(record.body.data)[0]^=1;
+                    row.update(record);
+                };
+                tx.oncomplete=()=>{req.result.close();resolve()};
+            };
+        }));
+        await page.close();
+        page=await open();
+        await page.getByText(/Envoi local illisible/).waitFor();
+        await page.getByRole('button',{name:'Retirer',exact:true}).tap();
+        await page.locator('.resumeSending').waitFor();
+        await page.getByText('Still here').waitFor();
+        assert.equal(writes.length,4);
+        await page.getByRole('button',{name:'Retirer',exact:true}).tap();
+        await page.evaluate(()=>{
+            const add=IDBObjectStore.prototype.add;
+            IDBObjectStore.prototype.add=function(...args){
+                IDBObjectStore.prototype.add=add;
+                throw new DOMException('Full','QuotaExceededError');
+            };
+        });
+        await page.locator('#draft').fill('Volatile');
+        await page.evaluate(async ()=>{
+            const data=new DataTransfer();
+            data.items.add(new File([await (await fetch('/app/icon-192.png')).blob()],'img.png',{type:'image/png'}));
+            document.querySelector('#draft').dispatchEvent(new ClipboardEvent('paste',{clipboardData:data}));
+        });
+        await page.locator('#imageRail img').waitFor();
+        await page.locator('.primary').tap();
+        await page.locator('article.local').getByText(/Stockage local/).waitFor();
+        await page.close();
+        page=await open();
         await submit(page,'Secret',true);
         await page.close();
         denied=true;

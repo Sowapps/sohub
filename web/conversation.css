@@ -179,5 +179,5 @@
 }
 @keyframes unfold { from { opacity:.45; transform:translateY(3px) } }
 .detail .savedHere { color: #a23810; font-weight: 600 }
-article.local .resumeSending { background: #c2410c; color: white; margin-right: 6px }
+#history article.local .resumeSending { background: #c2410c; color: white; margin-right: 6px }
 article.local button { min-height: 44px; margin-top: 6px; max-width: 100%; white-space: normal }

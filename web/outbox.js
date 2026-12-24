@@ -29,8 +29,9 @@ const outbox = (() => {
         job.saved = chat.saveTail = (chat.saveTail || Promise.resolve()).then(async ()=>{
             if (!chat.memoryOnly && !blocked) {
                 try { await recovery.save(job); }
-                catch { chat.memoryOnly = true; }
+                catch { job.volatile = true; }
             }
+            job.volatile ||= !job.slot;
             job.saving = false;
             refresh(chat);
         });
@@ -63,6 +64,7 @@ const outbox = (() => {
     async function drain(chat) {
         const job = chat.queue[0];
         if (!job || chat.sending || chat.formPending || !current(chat,job) || job.error || !navigator.onLine) return;
+        if (job.damaged) return;
         if (job.held && !job.uncertain) {
             job.state = 'heldSend';
             refresh(chat);
@@ -146,12 +148,24 @@ const outbox = (() => {
     function render(chat, history) {
         for (const job of chat.queue) {
             const bubble = element('article','','outgoing local');
+            if (job.damaged) {
+                bubble.append(element('p',t.damagedSend));
+                if (job === chat.queue[0]) {
+                    const remove = element('button',t.removeSaved);
+                    remove.type = 'button';
+                    remove.onclick = () => discard(chat,job);
+                    bubble.append(remove);
+                }
+                history.append(bubble);
+                continue;
+            }
             const {content,in_reply_to} = job.intent.input;
             if (in_reply_to) bubble.append(element('blockquote',shortQuote(chat.history.find(row=>row.id===in_reply_to))));
             attachments.queued(bubble,job);
             bubble.append(element('p',content.text),element('small',chat.point.archived_at ? t.undelivered
                 : Date.parse(job.intent.expires_at) <= Date.now() ? t.expired
                 : job.saving ? t.savingHere : job.held && (job.missing || !job.uncertain) ? t.heldSend : job.error || t[job.state]));
+            if (job.volatile) bubble.append(element('small',t.memoryOnly));
             if (job.held && job === chat.queue[0] && canWrite(chat.point) && (!job.uncertain || job.missing)) {
                 const resume = element('button',t.resumeSending,'resumeSending');
                 resume.type = 'button';
@@ -159,6 +173,7 @@ const outbox = (() => {
                 resume.onclick = () => {
                     if (!current(chat,job) || chat.sending || !navigator.onLine) return;
                     for (const entry of chat.queue) {
+                        if (entry.damaged) break;
                         if (entry.held) entry.uncertain = entry.held = false;
                     }
                     job.missing = job.uncertain = false;
@@ -198,8 +213,8 @@ const outbox = (() => {
                     };
                     bubble.append(replay);
                 }
-                if (!job.uncertain || expired) {
-                    const cancel = element('button',t.cancel);
+                if (job.held || !job.uncertain || expired) {
+                    const cancel = element('button',job.held ? t.removeSaved : t.cancel);
                     cancel.type = 'button';
                     cancel.onclick = () => discard(chat,job);
                     bubble.append(cancel);

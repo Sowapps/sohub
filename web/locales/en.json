@@ -1,4 +1,5 @@
 {
+    "damagedSend": "Unreadable saved send. Remove it to check the remaining queue.",
     "savedHere": "Pending on this device",
     "savingHere": "Saving on this device…",
     "heldSend": "Sending paused on this device",
