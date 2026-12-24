@@ -86,6 +86,6 @@ The timing alert compares successful deployments of the same kind after at least
 
 ### Unattended work
 
-Run `bash scripts/dev/checks.sh status` in the same process namespace as the launcher. An active process must match both PID and Linux start time. A stale record means the runner disappeared or the PID changed. An incomplete one lacks usable identity information. Recheck from the host if the sandbox hides processes. A completed review still needs inspection of its result and diff. Never retry by status alone.
+Run `bash scripts/dev/checks.sh status` in the same process namespace as the launcher. An active process must match both PID and Linux start time. A stale record means the runner disappeared or the PID changed. An incomplete one lacks usable identity information. Unverified means the process namespace differs or is unknown. Recheck from the host if the sandbox hides processes. A completed review still needs inspection of its result and diff. Never retry by status alone.
 
 For each supervised closure, record successful final-revision exercise durations in seconds under `review.checks` by exercise name. The next planning review reports medians of up to five recent successes. For parallel runs budget elapsed time using the slowest concurrent path and include setup separately. The release comparison excludes unfinished tracked changes, which remain visible during work.

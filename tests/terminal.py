@@ -238,7 +238,7 @@ trust_level = "trusted"
                 return
             until(lambda:'Fixture metadata' in screen(),'prepare')
             time.sleep(.6)
-            if browser and os.getenv('SOHUB_TEST_SHARING') == '1':
+            if browser and os.getenv('SOHUB_SESSION_SHARING') == '1':
                 for index in (1,2):
                     mux('send-keys','-t',target,'-l','--',f'Previous input {index}')
                     time.sleep(.4)

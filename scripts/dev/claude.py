@@ -60,12 +60,19 @@ def write_atomic(path, text):
         os.close(dirfd)
 
 
+def process_namespace():
+    try:
+        return os.readlink('/proc/self/ns/pid')
+    except OSError:
+        return None
+
+
 def record_runner(job):
     """Persist the identity of the current process before any running status."""
     start = identity(os.getpid())
     if start is None:
         return False
-    write_atomic(job/'runner.json',json.dumps(dict(pid=os.getpid(),start=start))+'\n')
+    write_atomic(job/'runner.json',json.dumps(dict(pid=os.getpid(),start=start,namespace=process_namespace()))+'\n')
     return True
 
 
@@ -93,6 +100,8 @@ def assignment_state(job):
         return 'incomplete'
     if not Path('/proc/self/stat').exists():
         return 'incomplete'
+    if not runner.get('namespace') or runner['namespace'] != process_namespace():
+        return 'unverified'
     return 'running' if identity(pid) == start else 'stale'
 
 

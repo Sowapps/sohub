@@ -38,17 +38,19 @@ with tempfile.TemporaryDirectory() as work:
             (path / 'runner.json').write_text(runner if isinstance(runner, str) else json.dumps(runner))
         return path
 
+    namespace = claude.process_namespace()
     live = {os.getpid(): 1000, 2: 2000}
     original = claude.identity
     claude.identity = lambda pid: live.get(pid)
     try:
         running = dict(state='running', revision='x')
         state = claude.assignment_state
-        assert state(job('alive', running, dict(pid=os.getpid(), start=1000))) == 'running'
+        assert state(job('alive', running, dict(pid=os.getpid(), start=1000,namespace=namespace))) == 'running'
+        assert state(job('sandbox', running, dict(pid=os.getpid(), start=1000, namespace='different'))) == 'unverified'
         # PID reused by another process: same PID, different start time.
-        assert state(job('reused', running, dict(pid=os.getpid(), start=999))) == 'stale'
+        assert state(job('reused', running, dict(pid=os.getpid(), start=999,namespace=namespace))) == 'stale'
         # Process gone.
-        assert state(job('gone', running, dict(pid=77777, start=5))) == 'stale'
+        assert state(job('gone', running, dict(pid=77777, start=5,namespace=namespace))) == 'stale'
         # Legacy record without identity file.
         assert state(job('legacy', running)) == 'incomplete'
         # Corrupt or malformed identity.
@@ -96,7 +98,7 @@ with tempfile.TemporaryDirectory() as work:
     own.mkdir()
     assert claude.record_runner(own)
     record = json.loads((own / 'runner.json').read_text())
-    assert record == dict(pid=os.getpid(), start=claude.identity(os.getpid()))
+    assert record == dict(pid=os.getpid(), start=claude.identity(os.getpid()), namespace=namespace)
     assert stat.S_IMODE((own / 'runner.json').stat().st_mode) == 0o600
     claude.write_atomic(own / 'status.json', json.dumps(dict(state='running')))
     assert claude.assignment_state(own) == 'running'

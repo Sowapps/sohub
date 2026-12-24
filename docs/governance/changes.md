@@ -12,6 +12,6 @@ Check the plan and scope against the private record before resuming. Review each
 
 ## 24 December 2026 · S6 · Evidence and estimation
 
-Delivery observation. A detached review can leave a stale running marker and a terminal launcher can exit before isolated tests finish. [Development tools](../../scripts/dev/README.md) distinguish completion from process liveness. Use the runner's completion record, check identity before counting active work and keep missing counters unknown. The [review](../../scripts/dev/review.py) separates committed changes from unfinished local files. A local interface draft must not imply a published interface change.
+Delivery observation. A detached review can leave a stale running marker and a terminal launcher can exit before isolated tests finish. [Development tools](../../scripts/dev/README.md) distinguish completion from process liveness. Use the runner's completion record, distinguish a different PID namespace from an interrupted job, check identity before counting active work and keep missing counters unknown. The [review](../../scripts/dev/review.py) separates committed changes from unfinished local files. A local interface draft must not imply a published interface change.
 
 Use comparable completed exercises and comparable deployments when forecasting. Include work unique to this plan separately. Check the [review tests](../../tests/review.py) and [assignment tests](../../tests/assignments.py) for incomplete runs, differing revisions and lost workers.
