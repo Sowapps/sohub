@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Sending after an interruption</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f2ee;color:#201b18;font:15px/1.45 system-ui,sans-serif}
+main{width:min(100%,414px);margin:16px auto;background:white;border-top:4px solid #c2410c}
+header,footer{display:flex;align-items:center;gap:14px;padding:12px 14px;border-bottom:1px solid #eee6de}
+footer{border-top:1px solid #eee6de}footer span{flex:1;padding:9px;border:1px solid #92867d;border-radius:12px;color:#68615d}
+section{padding:9px}article{width:fit-content;max-width:94%;background:#ffe3cc;padding:10px 12px;border-radius:14px;margin:6px 0 6px auto}
+.local{background:#fff3e8;border:1px solid #efdbc8}small{display:block;color:#605950;margin-top:3px}
+svg{display:block;border-radius:8px;margin-bottom:5px;width:144px}
+button{color:#883314;border:1px solid #ccb7a9;background:white;border-radius:10px;padding:8px 11px;font:inherit;cursor:pointer;margin:4px 5px 0 0}
+button:disabled{opacity:.55;cursor:default}nav{width:min(100%,414px);padding:10px;margin:auto}nav strong{display:block}
+</style>
+<main><header>← <strong>ADP SoHub</strong></header>
+<section aria-live="polite">
+<article id="first" class="local"><svg viewBox="0 0 144 72" aria-label="Sample photo"><rect width="144" height="72" fill="#cde3f0"/><circle cx="110" cy="21" r="13" fill="#ffbf69"/><path d="M0 56L48 12L96 59L120 41L144 62V72H0Z" fill="#687f68"/></svg>See the screenshot?<small></small><button id="now">Retry now</button><button id="cancel">Cancel</button></article>
+<article class="local">The next message stays behind it.<small></small></article>
+<article class="local">And this one too.<small></small></article>
+</section><footer>＋ <span>Message</span> ↑</footer></main>
+<nav><strong>Try an interruption</strong><button data-test="retry">Temporary failure</button><button data-test="offline">Offline</button><button data-test="online">Back online</button><button data-test="unknown">Lost receipt</button><button data-test="refused">Rejected</button></nav>
+<script>
+const first=document.querySelector('#first'), now=document.querySelector('#now'), cancel=document.querySelector('#cancel');
+let timer;
+function show(state){
+ clearTimeout(timer);
+ const sent=state==='online'||state==='cancel';
+ first.hidden=state==='cancel';
+ for(const item of document.querySelectorAll('article')){
+  item.classList.toggle('local', !sent);
+  item.querySelector('small').textContent=sent?'Accepted':item!==first?'Queued':{
+    retry:'Connection interrupted. Retrying in 5 s.', offline:'Offline. Will retry when online.',
+    unknown:'Checking for a receipt…', refused:'Message rejected.'
+  }[state];
+ }
+ now.hidden=state!=='retry';
+ cancel.hidden=sent||state==='unknown';
+ if(state==='retry'||state==='unknown') timer=setTimeout(()=>show('online'),state==='retry'?5000:2500);
+}
+for(const control of document.querySelectorAll('[data-test]')) control.onclick=()=>show(control.dataset.test);
+now.onclick=()=>show('online'); cancel.onclick=()=>show('cancel'); show('offline');
+</script></html>
