@@ -248,6 +248,7 @@ async function revealMessage(chat, id) {
         row.focus({preventScroll:true});
         log.scrollTop += row.getBoundingClientRect().top-log.getBoundingClientRect().top
             - Math.max(0,(log.clientHeight-row.offsetHeight)/2);
+        log.dispatchEvent(new Event('sohub-reveal'));
         row.classList.add('highlight');
         setTimeout(()=>row.classList.remove('highlight'),1800);
     } finally { chat.seeking = false; }

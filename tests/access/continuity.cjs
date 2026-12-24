@@ -38,9 +38,11 @@ module.exports = async function continuity(context,base) {
         await page.getByText(first.name,{exact:true}).click();
         await page.waitForFunction(()=>active?.initialized && active.authorized);
         await page.locator('#history table').waitFor();
+        assert(await page.locator('#draft').evaluate(n=>n===document.activeElement));
         await page.locator('#history button.jump').tap();
         await page.locator('#history article.highlight').waitFor();
         assert.equal(pages,1);
+        await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
         assert(await page.locator('#history article.highlight').evaluate(node=>{
             const log=node.parentNode.getBoundingClientRect(), box=node.getBoundingClientRect();
             return box.top>=log.top-1 && box.bottom<=log.bottom+1;

@@ -52,6 +52,9 @@
         // Keep the previous reader anchor until the new geometry is positioned.
         if (width === log.clientWidth && height === log.clientHeight) remember();
     }, {passive: true});
+    // A deliberate jump outranks the pre-keyboard reading position even
+    // when the field loses focus before the resize callback.
+    log.addEventListener('sohub-reveal',remember);
     new MutationObserver(position).observe(log, {childList: true});
     new ResizeObserver(position).observe(log);
     new MutationObserver(() => {
