@@ -190,10 +190,19 @@ final class TmuxPrompt implements GuardedPrompt
                         }
                     }
                 }
-                if ($turn->received() || ($running && ($followUp
-                    ? $this->log->editor->matches(null, true, [...$queue, $literal])
-                    : $this->log->editor->queued($literal))
-                    && $running === $this->log->running($request->guideAt ?? (time()+1)))) {
+                $confirmed = $turn->received();
+                if (!$confirmed && $running) {
+                    $at = $request->guideAt ?? (time()+1);
+                    $root = $this->log->running($at);
+                    if ($followUp && $root) {
+                        $remaining = CodexQueue::remaining(array_column($this->pending, 'turn'), $root);
+                        $confirmed = $remaining && $this->log->editor->matches(null, true, $remaining);
+                    } elseif (!$followUp && $root === $running) {
+                        $confirmed = $this->log->editor->queued($literal);
+                    }
+                    $confirmed = $confirmed && $root === $this->log->running($at);
+                }
+                if ($confirmed) {
                     $this->uncertain = false;
                     return Submission::Transmitted;
                 }

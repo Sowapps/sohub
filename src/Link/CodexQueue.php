@@ -8,6 +8,27 @@ namespace Sowapps\SoHub\Link;
 // of a Tab. A final answer still needs an exact receipt in the native log.
 final class CodexQueue
 {
+    /**
+     * A Tab can coincide with a completion. Only remove earlier entries
+     * proven by the transcript, with the current root still accounted for.
+     * @param list<ClientTurn> $turns
+     * @return list<string>|null
+     */
+    public static function remaining(array $turns, string $root): ?array
+    {
+        $matched = false;
+        $expected = [];
+        foreach ($turns as $turn) {
+            if (!$matched) {
+                if ($turn->complete()) continue;
+                if (!$turn->acceptsGuidance($root) && !$turn->waitingAfter($root)) return null;
+                $matched = true;
+            }
+            if (!$turn->received()) $expected[] = $turn->literal;
+        }
+        return $matched && $expected ? $expected : null;
+    }
+
     /** Match the entire ordered list and return the first row of the list. */
     public static function boundary(array $rows, int $end, array $expected): ?int
     {

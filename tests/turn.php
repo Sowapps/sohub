@@ -2,7 +2,7 @@
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
 declare(strict_types=1);
 
-use Sowapps\SoHub\Link\{AgentClient, ClientTurn};
+use Sowapps\SoHub\Link\{AgentClient, ClientTurn, CodexQueue};
 use Symfony\Component\Uid\Uuid;
 
 require dirname(__DIR__).'/vendor/autoload.php';
@@ -130,3 +130,26 @@ if ($boundary(['first /tmp/sohub-abc.png', 'second']) !== 0 || $boundary([]) !==
     throw new LogicException('Foreign or reordered follow-up accepted');
 }
 echo "Codex native queue and private turn boundary passed.\n";
+
+// A is running, B is queued and C is submitted while A finishes.
+// Only a matching receipt of B on the new root may shorten the expected list.
+$a = new ClientTurn((string) Uuid::v7(), AgentClient::Codex, $thread, 'fixture');
+$a->append($start);
+$a->append($input);
+$b = new ClientTurn((string) Uuid::v7(), AgentClient::Codex, $thread, 'second');
+$c = new ClientTurn((string) Uuid::v7(), AgentClient::Codex, $thread, 'third');
+$batch = [$a,$b,$c];
+if (CodexQueue::remaining($batch, $id) !== ['second','third']) throw new LogicException('Missing queue head');
+$a->append($end);
+if (CodexQueue::remaining($batch, $id) !== null) throw new LogicException('Unproven transition');
+$new = (string) Uuid::v7();
+$next = ['turn_id'=>$new, 'root_turn_id'=>$new];
+$b->append($event('task_started',$next));
+if (CodexQueue::remaining($batch, $new) !== null) throw new LogicException('Missing receipt');
+$b->append($event('item_completed',$next+['thread_id'=>$thread, 'item'=>[
+    'type'=>'UserMessage', 'content'=>[['type'=>'text','text'=>'second']]]]));
+if (CodexQueue::remaining($batch, $new) !== ['third'] || CodexQueue::remaining($batch, $id) !== null
+    || CodexQueue::remaining($batch, $prior) !== null || $a->answer() !== 'final') {
+    throw new LogicException('Advanced queue did not require the exact root and prior completion');
+}
+echo "Codex queue transition during transmission passed.\n";
