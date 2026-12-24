@@ -95,3 +95,22 @@ $effect(Operation::Acknowledge, ['delivery_id'=>$delivery['id'],'attempt_id'=>$d
 $rotate = refreshDriver($store,$queuedPin,true);
 $call(Operation::Poll, [], 401, bearer:$again['host']);
 $f->check(array_column($call(Operation::Poll, [], bearer:$rotate['host'])['items'],'id')===[$next['deliveries'][0]['id']], 'Queued input is never dispatched again');
+
+require dirname(__DIR__,2).'/scripts/lease.php';
+$lease = $rotate+['deadline'=>$until,'contact'=>$contact,'instance'=>$instance,'resume_thread'=>$completed['completed_thread']];
+$denyLease = static function (array $candidate) use ($store) {
+    try { continueLease($store,$candidate); }
+    catch (Fault) { return; }
+    throw new LogicException('Renewed another pairing');
+};
+foreach (['instance'=>$f->id('another.instance'),'recipient'=>$contact,'resume_thread'=>hash('sha256','another'),
+    'host'=>$keys['host'],'session'=>$keys['session'],'deadline'=>gmdate('c',time()-1)] as $key=>$value) {
+    $denyLease([$key=>$value]+$lease);
+}
+$pendingDelivery=$next['deliveries'][0]['id'];
+$next=continueLease($store,$lease);
+$f->check($next===strtotime($until)+28800 && $next===continueLease($store,$lease),'One bounded extension on lost reply');
+$f->check(array_column($call(Operation::Poll, [], bearer:$rotate['host'])['items'],'id')===[$pendingDelivery], 'Queue retained');
+$f->sql("UPDATE access_context SET revoked_at=now() WHERE id=?",[$issued['id']]);
+$denyLease($lease);
+echo "Live lease extension, lost response, wrong client, retired keys and withdrawal passed.\n";
