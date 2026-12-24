@@ -31,7 +31,11 @@ function button(label, click) {
 function disconnect() {
     stopped = true;
     form.replaceChildren();
-    document.body.replaceChildren(node('p', t.denied));
+    const notice = node('div','','end accessEnded');
+    const link = node('a',t.returnToHub,'primary');
+    link.href = '/app/';
+    notice.append(node('p',t.denied),link);
+    document.body.replaceChildren(notice);
 }
 
 async function request(name, write, cursor) {

@@ -50,7 +50,7 @@ const questionBoard = (() => {
         const { chat, item } = state;
         if (item.answeredBy || state.answeredId) return 'answered';
         if (state.intent) return 'unconfirmed';
-        if (chat.point?.archived_at) return 'archived';
+        if (item.earlier || chat.point?.archived_at) return 'archived';
         const limit = until(item);
         if (limit !== null && Date.now() >= limit) return 'expired';
         if (blocked || !canWrite(chat.point) || !ANSWERABLE.includes(item.state)) return 'unavailable';

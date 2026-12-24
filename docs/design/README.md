@@ -129,3 +129,5 @@ In the [conversation studio](flow.html#chat), follow the quoted text back to its
 ### Reopening a conversation
 
 Show one row and a continuous history when the same phone reconnects to a verified thread on the same host. Keep independent and unverified conversations separate, even when their names match. Preserve the last visible preview while the new instance is empty. The history remains readable alongside a pending connection. Acknowledge the tap, distinguish approval from registration and update the conversation automatically when ready. Earlier sessions cannot receive new replies or form submissions.
+
+After an access refusal clear the private view immediately. Offer a single return to the authenticated application entry, which can reuse an existing login or ask for one. A transport outage alone must leave the current document intact. An approval may be checked again without resending it. Open only the exact renewed contact and only if the user has stayed in Messages.

@@ -17,7 +17,7 @@ module.exports = async function continuity(context,base) {
     await page.route(base+'/app/',route=>{
         if (!updating || !route.request().headers()['x-sohub-check']) return route.continue();
         updates++;
-        return route.fulfill({status:204,headers:{'X-SoHub-Version':'v1.0.0-r4'}});
+        return route.fulfill({status:204,headers:{'X-SoHub-Version':'v1.0.0-r5'}});
     });
     await page.route(base+'/app/v1/**',r=>{
         const url=new URL(r.request().url());

@@ -27,7 +27,7 @@ try {
 function connectionNotice() {
     if (!connectionStarted || view !== 'contacts' || $('#search').value) return '';
     const elapsed = Date.now() - connectionStarted;
-    if (elapsed < 12000) return t.linkWaiting;
+    if (elapsed < 12000) return connectingOffer ? t.approved : t.linkWaiting;
     if (elapsed < 120000) return t.linkDelayed;
     return t.linkCheck;
 }
@@ -59,7 +59,11 @@ function endAccess(preserve = false) {
     directorySnapshot = null;
     next = null;
     active = null;
-    document.body.replaceChildren(element('p', t.denied, 'end'));
+    const notice = element('div','','end accessEnded');
+    const link = element('a', t.returnToHub, 'primary');
+    link.href = '/app/';
+    notice.append(element('p', t.denied), link);
+    document.body.replaceChildren(notice);
 }
 
 function throttle(response) {
@@ -124,7 +128,7 @@ function shortQuote(item) {
 }
 
 function canReply(chat, item) {
-    return active === chat && !blocked && canWrite(chat.point)
+    return active === chat && !item.earlier && !blocked && canWrite(chat.point)
         && item.direction === 'incoming' && item.observed !== 'local' && typeof item.text === 'string'
         && ['received','read','transmitted'].includes(item.state)
         && chat.history.some(row => row.id === item.id && row.text === item.text && row.direction === item.direction
@@ -229,7 +233,7 @@ function renderChat() {
     if (anchor) {
         for (const node of [...history.children]) if (node !== anchor) node.remove();
     } else history.replaceChildren();
-    for (const item of active.history) {
+    for (const [index,item] of active.history.entries()) {
         if (anchor && anchor.questionId === item.id) {
             questionRefresh(active);
             anchor = null;
@@ -257,12 +261,12 @@ function renderChat() {
         }
         if (item.recovered && !item.observed) bubble.querySelector('small').textContent = t.recovered;
         if (item.text === undefined) {
-            const status = active.point.archived_at ? t.undelivered : item.direction === 'incoming' && ['recorded','expired'].includes(item.state)
+            const status = item.earlier || active.point.archived_at ? t.undelivered : item.direction === 'incoming' && ['recorded','expired'].includes(item.state)
                 ? (navigator.onLine ? (active.receiptFailed ? t.unavailable : t.recovering) : t.offlineMessage) : t[item.state] || t.unknown;
             bubble.querySelector(':scope > p').textContent = status;
             bubble.querySelector('small').hidden = true;
         }
-        if (item.state === 'recorded' && item.direction !== 'incoming' && !item.observed && !item.timing) {
+        if (!item.earlier && item.state === 'recorded' && item.direction !== 'incoming' && !item.observed && !item.timing) {
             bubble.querySelector('small').dataset.queued = 'true';
         }
         messageView(bubble, item, active);
@@ -273,6 +277,10 @@ function renderChat() {
             bubble.questionId = item.id;
             bubble.questionSnapshot = JSON.stringify(item);
             bubble.append(question);
+        }
+        if (item.earlier && item.earlier !== active.history[index-1]?.earlier) {
+            const date = new Date(item.acceptedAt).toLocaleDateString(document.documentElement.lang);
+            bubble.prepend(element('span', t.earlier+' · '+date, 'sessionBoundary'));
         }
         history.insertBefore(bubble, anchor);
     }
@@ -311,7 +319,7 @@ async function syncHistory(older = false, background = false) {
     controls();
     try {
         const query = new URLSearchParams({ contact_point_id: chat.point.id });
-        query.set('sessions','retained');
+        query.set('sessions','continuous');
         if (older && chat.cursor) query.set('cursor', chat.cursor);
         const result = await request('messages.list.v1?' + query);
         if (blocked || generation !== (chat.change || 0)) return;
@@ -342,8 +350,20 @@ async function syncHistory(older = false, background = false) {
             changed = true;
             queueMicrotask(() => outbox.drain(chat));
         }
-        const rows = result.items.filter(item => item.contact_point_id === chat.point.id
+        // Never keep expanded pages after an archive grant changes.
+        if (older && result.history_scope !== chat.historyScope) {
+            chat.history = [];
+            chat.cursor = null;
+            chat.expanded = false;
+            changed = true;
+            setTimeout(()=>{ if (active === chat) void syncHistory(); },0);
+            return;
+        }
+        if (chat.historyScope !== result.history_scope) chat.expanded = false;
+        chat.historyScope = result.history_scope;
+        const rows = result.items.filter(item => (item.contact_point_id === chat.point.id || result.history_scope)
             && !(head && chat.sending && item.original_request_id === head.intent.request_id)).reverse().map(item => ({
+            earlier:item.contact_point_id === chat.point.id ? null : item.contact_point_id,
             acceptedAt:item.created_at, transmittedAt:item.transmitted_at, receivedAt:item.received_at,
             recovered: item.recovered, timing: item.content?.timing, images: item.content?.images,
             form: item.content?.form, questionUntil: item.question_until, answeredBy: item.answered_by,
@@ -447,7 +467,7 @@ async function load(append = false, background = false) {
     if (blocked || !view || !navigator.onLine) return;
     const revision = ++generation;
     const params = new URLSearchParams({ query: $('#search').value, limit: '25' });
-    if (view === 'contacts' && rights.includes('messages.list')) params.set('sessions','retained');
+    if (view === 'contacts' && rights.includes('messages.list')) params.set('sessions','continuous');
     if (append && next) params.set('cursor', next);
     loadingDirectory = true;
     if (!background) {
@@ -562,7 +582,7 @@ async function restoreThread(state) {
     let cursor;
     try {
         do {
-            const query = new URLSearchParams({limit:'100',sessions:'retained'});
+            const query = new URLSearchParams({limit:'100',sessions:'continuous'});
             if (cursor) query.set('cursor',cursor);
             const page = await request('contacts.list.v1?'+query);
             if (blocked || active || history.state?.contact !== state.contact || view !== 'contacts') return;

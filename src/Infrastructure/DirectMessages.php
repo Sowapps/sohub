@@ -190,9 +190,12 @@ final readonly class DirectMessages implements Mailbox
         $archive = $continuous
             ? 'EXISTS (SELECT 1 FROM family WHERE head=:peer AND contact=p.id AND closed IS NOT NULL)'
             : ':archived::boolean';
+        $stamp = $continuous
+            ? '(SELECT string_agg(contact::text, \',\' ORDER BY contact) FROM family WHERE head=:peer)'
+            : 'NULL';
         $sql = <<<SQL
             WITH {$family}scope AS (SELECT CAST(:source AS uuid) AS source)
-            SELECT m.id, m.revision, m.conversation_id, m.in_reply_to, m.created_at,
+            SELECT $stamp AS segments, m.id, m.revision, m.conversation_id, m.in_reply_to, m.created_at,
                 to_char(m.created_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS accepted,
                 to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline,
                 d.id AS delivery_id, d.revision AS delivery_revision, d.state,
@@ -253,6 +256,9 @@ final readonly class DirectMessages implements Mailbox
         $sql .= ' ORDER BY m.created_at DESC, m.id DESC LIMIT :size';
         $rows = $this->db->run($sql, $params)->fetchAll(PDO::FETCH_ASSOC);
         $next = $cursor->finish($rows);
+        if ($continuous && isset($rows[0]['segments'])) {
+            $window['history_scope'] = hash('sha256',$rows[0]['segments']);
+        }
         $items = [];
         foreach ($rows as $row) {
             $item = $this->receipt($row) + [

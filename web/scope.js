@@ -38,8 +38,9 @@
     if (messaging) setInterval(()=>{ if (!document.hidden) void check(); }, 60000);
     if (channel) {
         channel.onmessage = event => {
-            if (event.data?.view && event.data.view !== scope) stop();
-            else check();
+            // An older tab may finish loading after the current login. Only
+            // the authenticated view check can determine which tab is stale.
+            void check();
         };
         channel.postMessage({view: scope});
     }
@@ -88,7 +89,7 @@ if (!document.querySelector('#access') && ['messages.inbox', 'messages.receive',
         // A fresh history already says whether the active contact has an
         // incoming body to collect. Explicit wake signals still run immediately.
         if (active && Date.now() - active.updated < (liveConnected ? 5400 : 1400) && !active.receiptFailed
-            && !active.history.some(item=>item.direction==='incoming' && item.text === undefined)) return;
+            && !active.history.some(item=>!item.earlier && item.direction==='incoming' && item.text === undefined)) return;
         receive();
     }, 2000);
 }

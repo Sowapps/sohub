@@ -21,7 +21,7 @@ $connection = static function () use ($offer, $escape, $label) {
         <strong><?= $escape($offer['name']) ?></strong>
         <p><?= $label(isset($offer['prior']) ? 'renewHelp' : 'linkHelp') ?></p>
         <p class="meta"><?= $label('linkUntil') ?> <time datetime="<?= gmdate('c', $offer['until']) ?>"></time></p>
-        <button type="button" value="<?= $escape($offer['id']) ?>"><?= $label(isset($offer['prior']) ? 'renewSession' : 'linkSession') ?></button>
+        <button type="button" data-renewal="<?= isset($offer['prior']) ? 'true' : 'false' ?>" value="<?= $escape($offer['id']) ?>"><?= $label(isset($offer['prior']) ? 'renewSession' : 'linkSession') ?></button>
         <p role="status"></p>
     </section>
 <?php };

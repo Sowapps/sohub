@@ -24,7 +24,7 @@ module.exports = async function conversation(context, base) {
             if (url.searchParams.has('cursor')) result.items = rows.slice(0,10).reverse();
             else result = {items:rows.slice(10,end).reverse(), next_cursor:'older'};
         }
-        if (archived && url.searchParams.get('sessions')==='retained') {
+        if (archived && url.searchParams.get('sessions')==='continuous') {
             if (url.pathname.endsWith('/contacts.list.v1')) result.items = [replacement,point];
             if (url.pathname.endsWith('/messages.list.v1')) result.archived_at = point.archived_at;
         }

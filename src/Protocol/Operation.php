@@ -216,7 +216,7 @@ enum Operation: string
             if ($this === self::History) {
                 $result = self::object([
                     'items' => ['type' => 'array', 'items' => $result, 'maxItems' => 100],
-                    'next_cursor' => $uuid, 'activity'=>$activity, 'session_until' => $time, 'archived_at' => $time,
+                    'next_cursor' => $uuid, 'history_scope'=>$string, 'activity'=>$activity, 'session_until' => $time, 'archived_at' => $time,
                 ], ['items']);
             }
         }

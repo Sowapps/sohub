@@ -8,7 +8,28 @@
     const management = !!document.querySelector('#access');
     const headers = {'X-SoHub-View':document.body.dataset.scope};
     let fetching = false, approving = false, revision = 0, timer;
-    let uncertain;
+    let uncertain, renewal, discovery;
+    const reopen = 'sohub-reopen-'+scope;
+    try { renewal = sessionStorage.getItem(reopen); } catch {}
+    function intent(id) {
+        renewal = id;
+        try {
+            if (id) sessionStorage.setItem(reopen,id);
+            else sessionStorage.removeItem(reopen);
+        } catch {}
+    }
+    function finish(contact, check) {
+        const open = renewal === check && contact && Date.now()-connectionStarted < 120000;
+        remember(null);
+        intent(null);
+        if (view !== 'contacts' || active || blocked) return;
+        // Never infer a new destination from a label or an unrelated offer.
+        if (open && !$('#search').value && !document.hidden) {
+            history.pushState({scope,contact},'');
+            void restoreThread(history.state);
+        }
+        void load();
+    }
     function remember(value) {
         const started = value ? Date.now() : 0;
         try {
@@ -32,16 +53,19 @@
         timer = setTimeout(discover,delay);
     }
     async function discover() {
-        if (fetching || approving || document.hidden || !navigator.onLine || !slot.isConnected || slot.closest('[hidden]')) return;
+        if (fetching || approving || document.hidden || !navigator.onLine || !slot.isConnected) return;
+        if (slot.closest('[hidden]') && !uncertain && (management || !connectingOffer)) return;
         const version = revision;
         if (!management && connectingOffer && Date.now()-connectionStarted > 600000) remember(null);
         const check = uncertain || (management ? null : connectingOffer);
         fetching = true;
+        discovery = new AbortController();
         try {
             const response = await fetch('/app/connect',{cache:'no-store',redirect:'error',
-                headers:check ? {...headers,'X-SoHub-Offer':check} : headers,signal:AbortSignal.timeout(5000)});
+                headers:check ? {...headers,'X-SoHub-Offer':check} : headers,signal:AbortSignal.any([discovery.signal,AbortSignal.timeout(check ? 2800 : 5000)])});
+            if ([401,403].includes(response.status)) return management ? disconnect() : endAccess();
             if (!response.ok) return;
-            const {offer,connection} = await response.json();
+            const {offer,connection,contact} = await response.json();
             if (!slot.isConnected || version !== revision || approving) return;
             const existing = document.querySelector('#connection');
             if (uncertain && check === uncertain) {
@@ -57,8 +81,7 @@
                 }
             }
             if (!management && check && connection === 'linked' && check === connectingOffer) {
-                remember(null);
-                if (view === 'contacts' && !active) void load();
+                finish(contact,check);
             } else if (!management && check && connectingOffer === check && !active && view === 'contacts') {
                 $('#feedback').textContent = connectionNotice();
             }
@@ -70,13 +93,19 @@
             card.querySelector('p').textContent = offer.renewal ? copy.renewHelp : copy.linkHelp;
             card.querySelector('time').dateTime = offer.until;
             card.querySelector('button').value = offer.id;
+            card.querySelector('button').dataset.renewal = String(offer.renewal);
             card.querySelector('button').textContent = offer.renewal ? copy.renewSession : copy.linkSession;
             slot.after(card);
             bind(card);
         } catch { /* A later visible check can repeat discovery only. */ }
         finally {
             fetching = false;
-            if (!management && connectingOffer && Date.now()-connectionStarted < 12000) schedule(1000);
+            discovery = null;
+            if (uncertain) schedule(750);
+            else if (!management && connectingOffer) {
+                const elapsed = Date.now()-connectionStarted;
+                if (elapsed < 120000) schedule(elapsed < 3000 ? 400 : elapsed < 12000 ? 900 : 2000);
+            }
         }
     }
 
@@ -91,6 +120,8 @@
         control.addEventListener('click', async () => {
             if (approving || !card.isConnected || Date.now() >= expires || !navigator.onLine) return;
             ++revision;
+            discovery?.abort();
+            intent(control.dataset.renewal === 'true' ? control.value : null);
             approving = true;
             const previous = control.textContent;
             control.disabled = true;
@@ -99,7 +130,7 @@
             feedback.textContent = copy.serverWaiting;
             try {
                 const result = await fetch('/app/connect', {method:'POST',cache:'no-store',redirect:'error',
-                    signal:AbortSignal.timeout(12000),headers,body:control.value});
+                    signal:AbortSignal.timeout(4000),headers,body:control.value});
                 if (!slot.isConnected) return;
                 if (result.status === 204) {
                     remember(control.value);
@@ -107,7 +138,7 @@
                     if (management) location.assign('/app/');
                     else {
                         if (view === 'contacts' && !active) $('#feedback').textContent = connectionNotice();
-                        schedule(250);
+                        schedule(100);
                     }
                     return;
                 }
@@ -135,7 +166,11 @@
 
     const initial = document.querySelector('#connection');
     if (initial) bind(initial);
-    if (!management && connectingOffer) schedule(250);
+    if (!management && connectingOffer) schedule(0);
+    if (!management) {
+        document.addEventListener('sohub-contact',()=>intent(null));
+        document.querySelector('#search')?.addEventListener('input',()=>intent(null));
+    }
     window.setInterval(discover, 10000);
     document.addEventListener('visibilitychange',discover);
     window.addEventListener('online',discover);

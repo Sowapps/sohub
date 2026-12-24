@@ -72,3 +72,15 @@ header { gap: 12px; border-bottom: 1px solid var(--line) }
 #connection p.meta { font-size: .8125rem; color: var(--muted) }
 #connection button { background: var(--accent); color: white; margin-top: 6px; border: none }
 #connection button:not(:disabled):hover { background: #95310b }
+
+.accessEnded { max-width: 430px; margin: 12vh auto 0 }
+.accessEnded a { display: block; min-height: 44px; margin-top: 20px; padding: 12px; text-decoration: none; font-weight: 600; border-radius: 10px }
+@media (max-width: 859px) {
+    #connection button, #install button, #access .card > button:only-of-type,
+    #access section > button:only-of-type, #access .actions button:only-child,
+    #more, #older, #saveSharing, #closeDetails, #history article.local button:only-of-type { width: 100% }
+    #access .row .actions:has(> button:only-child) { flex-basis: 100% }
+}
+@media (prefers-reduced-motion:no-preference) {
+    #connection button { transition: opacity .14s ease }
+}

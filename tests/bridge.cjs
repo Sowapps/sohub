@@ -496,14 +496,20 @@ async function exchange(phone, token, renewed=false) {
             await phone.waitForFunction(()=>!connectionStarted);
             assert.equal(await phone.evaluate(()=>sessionStorage.getItem('sohub-offer-'+scope)),null);
         }
-        await phone.locator('button.row:not([data-archived])').filter({hasText:'Temporary agent'}).click();
+        if (!renewed) await phone.locator('button.row:not([data-archived])').filter({hasText:'Temporary agent'}).click();
         if (renewed) {
-            assert.equal(await phone.locator('#history article').count(),0);
+            await phone.locator('#history .sessionBoundary').first().waitFor();
+            assert.equal(await phone.locator('#rows .row[data-archived]').count(),0);
+            const archived = await phone.evaluate(()=>active.history.filter(item=>item.earlier).length);
+            assert(archived>0);
+            assert(await phone.evaluate(()=>active.history.filter(item=>item.earlier).every(item=>!canReply(active,item))));
+            assert.equal(await phone.locator('#draft').inputValue(),'');
             await phone.locator('#draft').fill('After renewal');
             await phone.locator('button.primary').click();
             await phone.getByText('Renewal confirmed',{exact:true}).waitFor();
             assert.equal((await lines.next()).value,'Reply confirmed.');
-            assert.equal(await phone.locator('#history article').count(),2);
+            assert.equal(await phone.evaluate(()=>active.history.filter(item=>!item.earlier).length),2);
+            assert(await phone.evaluate(()=>active.history.some(item=>item.earlier)));
             if (e.SOHUB_SESSION_SHARING) {
                 await signInAgain(phone);
                 await phone.locator('button.row:not([data-archived])').filter({hasText:'Temporary agent'}).click();

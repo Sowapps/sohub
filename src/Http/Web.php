@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class Web
 {
-    private const string VERSION = 'v1.0.0-r3';
+    private const string VERSION = 'v1.0.0-r4';
     private const string ROOT = __DIR__.'/../../web/';
 
     public function __construct(
@@ -133,8 +133,8 @@ final readonly class Web
             $checking = $request->headers->get('X-SoHub-Offer');
             $state = is_string($checking) && $this->identity instanceof \Sowapps\SoHub\Identity\Browser
                 && in_array(Operation::Contacts, $visible, true) && in_array(Operation::Enroll, $visible, true)
-                ? $this->identity->connection($context, $checking) : null;
-            return new JsonResponse(['connection'=>$state, 'offer'=>$pending ? [
+                ? $this->identity->connection($context, $checking, $contact) : null;
+            return new JsonResponse(['connection'=>$state, 'contact'=>$contact ?? null, 'offer'=>$pending ? [
                 'id'=>$pending['id'], 'name'=>$pending['name'], 'until'=>gmdate('c',$pending['until']),
                 'renewal'=>isset($pending['prior']),
             ] : null], 200, $headers);

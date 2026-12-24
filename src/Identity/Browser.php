@@ -117,9 +117,9 @@ final readonly class Browser implements IdentityProvider
         }
     }
 
-    public function connection(string $context, string $offer): ?string
+    public function connection(string $context, string $offer, ?string &$contact = null): ?string
     {
-        return \Sowapps\SoHub\Infrastructure\LocalEnrollment::connection($this->db,$context,$offer);
+        return \Sowapps\SoHub\Infrastructure\LocalEnrollment::connection($this->db,$context,$offer,$contact);
     }
 
     public function workspace(string $context): array

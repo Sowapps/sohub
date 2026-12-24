@@ -97,17 +97,21 @@ final class LocalEnrollment
         }
     }
 
-    public static function connection(Database $db, string $context, string $offer): ?string
+    public static function connection(Database $db, string $context, string $offer, ?string &$contact = null): ?string
     {
+        $contact = null;
         if (!Uuid::isValid($offer)) return null;
-        return $db->run('WITH owned AS ('.SessionWindow::OWNED.') '.<<<'SQL'
-            SELECT CASE WHEN EXISTS (
-                SELECT 1 FROM host_binding b
-                JOIN owned o ON o.contact=b.target_id AND o.issuer=r.context_id AND o.closed IS NULL
-                WHERE b.context_id=(r.result->>'id')::uuid AND b.revoked_at IS NULL
-            ) THEN 'linked' ELSE 'approved' END
-            FROM management_receipt r WHERE r.context_id=? AND r.request_id=? AND r.operation=?
-            SQL, [$context,$offer,Operation::Enroll->value])->fetchColumn() ?: null;
+        $row = $db->run('WITH owned AS ('.SessionWindow::OWNED.') '.<<<'SQL'
+            SELECT count(o.contact) AS total, min(o.contact::text) AS contact
+            FROM management_receipt r
+            LEFT JOIN host_binding b ON b.context_id=(r.result->>'id')::uuid AND b.revoked_at IS NULL
+            LEFT JOIN owned o ON o.contact=b.target_id AND o.issuer=r.context_id AND o.closed IS NULL
+            WHERE r.context_id=? AND r.request_id=? AND r.operation=?
+            GROUP BY r.request_id
+            SQL, [$context,$offer,Operation::Enroll->value])->fetch(\PDO::FETCH_ASSOC);
+        if (!$row) return null;
+        if ((int)$row['total'] === 1) $contact = $row['contact'];
+        return $row['total'] ? 'linked' : 'approved';
     }
 
     public static function approve(Registry $registry, Context $viewer, string $id): void
