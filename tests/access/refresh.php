@@ -125,6 +125,20 @@ $f->check((int)$f->sql("SELECT count(*) FROM management_receipt WHERE operation=
     AND intent->>'contact'=?",[$contact])->fetchColumn()===2,'Exactly two extension receipts');
 $f->check(array_column($call(Operation::Poll, [], bearer:$rotate['host'])['items'],'id')===[$pendingDelivery], 'No replay across two renewals');
 echo "Two live extensions, stale intent and early extension refusal passed.\n";
+// An agent may finish an already transmitted request after the initiating
+// phone view times out. This does not authorize an independent publication.
+$issuer=$f->sql("SELECT issuer_id FROM managed_credential WHERE context_id=? AND kind='host'",[$otherHost['id']])->fetchColumn();
+$expiry=$f->sql('SELECT expires_at FROM access_context WHERE id=?',[$issuer])->fetchColumn();
+$f->sql("UPDATE access_context SET expires_at=now()-interval '1 minute' WHERE id=?",[$issuer]);
+$denyLease($second);
+$direct['request_id']=$f->id('no.viewer');
+$f->check($tool($rotate['session'],Operation::Send,$direct)['isError'],'No new publication after viewer expiry');
+$reply['input']['in_reply_to']=$queuedInput;
+$reply['request_id']=$f->id('late.response');
+$late=$tool($rotate['session'],Operation::Send,$reply);
+$f->check(($late['structuredContent']['result']['in_reply_to']??null)===$queuedInput,'Original reply remains correlated after viewer expiry');
+$f->sql('UPDATE access_context SET expires_at=? WHERE id=?',[$expiry,$issuer]);
+echo "Expired viewer blocks standalone posts and preserves the existing reply route.\n";
 $lease = $second;
 $next = $extended;
 $f->sql("UPDATE access_context SET expires_at=now()-interval '1 minute' WHERE id=?",[$issued['id']]);
