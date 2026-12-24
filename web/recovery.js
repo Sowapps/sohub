@@ -268,7 +268,7 @@ const recovery = (() => {
     // it with a new composition. Hints do not bypass the per-writer lock.
     const validWriter = value => value === '' || /^[a-f0-9-]{36}$/.test(value);
     function hint(chat,name) {
-        try { return sessionStorage.getItem(name) ?? chat.hints?.get(name); }
+        try { return chat.hints?.get(name) ?? sessionStorage.getItem(name); }
         catch { return chat.hints?.get(name); }
     }
     function remember(chat,name,value) {
@@ -290,9 +290,15 @@ const recovery = (() => {
         if (chat.offlineWriter === chat.writer && prior !== chat.writer) {
             const unlock = await lease(chat,prior);
             if (!unlock) return;
-            chat.leases.set(prior,unlock);
-            if (await hasDraft(chat,prior) || validWriter(hint(chat,previous(prior)))) {
-                remember(chat,previous(chat.writer),prior);
+            try {
+                if (blocked || !chat.authorized) return;
+                const saved = await hasDraft(chat,prior) || validWriter(hint(chat,previous(prior)));
+                if (saved && !blocked && chat.authorized && canWrite(chat.point)) {
+                    remember(chat,previous(chat.writer),prior);
+                    chat.leases.set(prior,unlock);
+                }
+            } finally {
+                if (!chat.leases.has(prior)) unlock();
             }
         }
         // Only a new authorized open with an empty slot can go back.
@@ -306,8 +312,8 @@ const recovery = (() => {
             if (await transaction('readonly',s=>s.index('contact').count([scope,chat.point.id]))) return;
             const unlock = chat.leases.get(parent) || await lease(chat,parent);
             if (!unlock) return;
+            if (blocked || !chat.authorized || !canWrite(chat.point)) { unlock(); return; }
             chat.leases.set(parent,unlock);
-            if (blocked || !chat.authorized || !canWrite(chat.point)) return;
             seen.add(parent);
             chat.writer = parent;
             chat.draftRevision = 0;
@@ -327,6 +333,7 @@ const recovery = (() => {
             release = await lease(chat,writer);
         }
         if (!release) throw new Error('writer');
+        if (blocked || !chat.authorized || !canWrite(chat.point)) { release(); return; }
         chat.writer = writer;
         chat.leases = new Map([[writer,release]]);
         chat.release = ()=>{
@@ -334,7 +341,7 @@ const recovery = (() => {
             chat.leases.clear();
         };
         if (validWriter(prior)) await resumeWriter(chat,prior);
-        remember(chat,name,chat.writer);
+        if (!blocked && chat.authorized) remember(chat,name,chat.writer);
         chat.priorWriter = undefined;
     }
 
@@ -437,7 +444,7 @@ const recovery = (() => {
             if (!chat.authorized) return;
             await claim(chat);
             // A fresh history is required before displaying saved content.
-            if (!chat.authorized) {
+            if (blocked || !chat.authorized || !chat.release || !canWrite(chat.point)) {
                 chat.recoveryFailed = !chat.syncing;
                 return;
             }

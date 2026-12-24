@@ -234,20 +234,25 @@ module.exports = async function acceptance(context,base) {
         // Inherit exactly the same session storage and attempt a second edit.
         const hints=await page.evaluate(()=>Object.fromEntries(Object.entries(sessionStorage)
             .filter(([k])=>k.startsWith('sohub-outbox/'))));
-        assert(!JSON.stringify(hints).includes('draft'));
+        assert(Object.keys(hints).some(k=>k.includes('/previous/')));
+        assert(Object.values(hints).every(v=>v==='' || /^[a-f0-9-]{36}$/.test(v)));
         const duplicate=await context.newPage();
         try {
             await duplicate.addInitScript(hints=>Object.assign(sessionStorage,hints),hints);
             await duplicate.route(base+'/app/v1/**',r=>r.fulfill({json:{result:{
                 items:r.request().url().includes('contacts.list')?[peers[0]]:[]}}}));
             await duplicate.goto(base+'/app/');
+            await context.setOffline(true);
             await duplicate.locator('#rows button').first().tap();
-            await duplicate.waitForFunction(()=>active?.initialized);
             assert.equal(await duplicate.locator('#draft').inputValue(),'');
             await duplicate.locator('#draft').fill('Separate window');
+            await context.setOffline(false);
+            await duplicate.waitForFunction(()=>active?.initialized);
+            assert(!await duplicate.evaluate(()=>Object.keys(sessionStorage).some(k=>
+                k.endsWith('/previous/'+active.writer))));
             await duplicate.waitForFunction(()=>active.savedDraft==='Separate window');
             assert.equal(await draft.inputValue(),'Isolated first draft');
-        } finally {await duplicate.close()}
+        } finally {await context.setOffline(false);await duplicate.close()}
         const written=[];
         await page.route('**/messages.send.v1',r=>{
             const {request_id,input}=r.request().postDataJSON();
