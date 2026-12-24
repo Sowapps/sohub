@@ -88,7 +88,7 @@ The extra android, relay and provider labels require separate evidence on the ac
 | delivery.steer | Choose guidance for a busy compatible client | The native turn stays the same and a private answer is never returned | bridge.cjs | codex |
 | history.late | Return after the notification window has closed | The retained answer remains available without replaying the request | access/late.php | archive |
 | session.upgrade | Replace the connector for the same verified process | Authorized history survives and a wrong thread prevents handover | access/refresh.php | archive |
-| reply.select | Swipe an incoming bubble, cancel, then select via its menu | The reference changes without losing text or attachments | access/attachments.cjs | archive |
+| reply.select | Swipe an incoming bubble, cancel, then select via its menu | The reference changes without losing text or attachments | access/messages.cjs access/attachments.cjs | archive |
 | reply.context | Send a quotation and reload the conversation | The quoted source is linked correctly and a foreign source is refused | access/quote.php | archive |
 
 ## Approved V2
@@ -99,12 +99,12 @@ The extra android, relay and provider labels require separate evidence on the ac
 | pair.restore | Authenticate again on the previously paired browser | The verified device reopens without creating a duplicate association | bridge.cjs | codex |
 | renew.consent | Approve renewal of a specific ended instance | One new instance opens without inheriting its predecessor's draft or approval | bridge.cjs | codex claude |
 | activity.estimate | Observe a working client with limited input options | The recent activity and available actions remain separate | access/activity.php | archive |
-| activity.approval | Present a terminal approval during active work | The app identifies a local decision and never displays the command or accepts it remotely | access/conversation.cjs | archive |
+| activity.approval | Present a terminal approval during active work | The app identifies a local decision and never displays the command or accepts it remotely | access/session-sheet.cjs access/conversation.cjs | archive |
 | activity.expiry | Pause the observer or replace its process | Stale evidence becomes unknown and input to the replacement stops | driver.py | archive |
 | link.parallel | Approve two simultaneous connections and cross their reply references | Both correct pairs work and the crossed reply is refused | access/sessions.php | archive |
 | link.origin | Open the active session sheet | Only the authorized declared host, project and client are shown | bridge.cjs | codex |
 | directory.find | Search an active session beside a similarly named archive | The selected ID matches and archives remain distinct | access/thread.cjs | archive |
-| signal.private | Subscribe to the authorized topic and publish a private change | The subscriber sees only a change signal and anonymous requests are denied | scripts/dev/live-check.php | archive relay |
+| signal.private | Subscribe to the authorized topic and publish a private change | The subscriber sees only a change signal and anonymous requests are denied | access/worker.cjs scripts/dev/live-check.php | archive relay |
 | signal.fallback | Interrupt the change stream after one refresh | The next eligible change appears through background refresh without duplication | access/conversation.cjs | archive |
 | form.ask | Submit a valid structured question then use an unknown field type | The declared fields appear and invalid types fail validation | access/forms.php | archive |
 | form.edit | Complete text, single-choice and multiple-choice fields | Valid answers enable submission and missing required answers block it | access/conversation.cjs | archive |
@@ -117,13 +117,13 @@ The extra android, relay and provider labels require separate evidence on the ac
 | outbox.order | Delay an image upload and continue typing | The next draft remains editable and later messages do not bypass the upload | access/outbox.cjs | archive |
 | outbox.lookup | Drop the HTTP reply after acceptance | The original request is checked and an absent receipt requires an explicit retry | access/recovery.cjs | archive |
 | image.reduce | Prepare a large compressible JPEG and a poor candidate | Dimensions are preserved and a replacement needs at least 20 percent savings | access/outbox.cjs | archive |
-| delivery.order | Defer a claimed message while another waits on the same instance | The later delivery cannot overtake the unresolved head | access/quote.php | archive |
+| delivery.order | Defer a claimed message while another waits on the same instance | The later delivery cannot overtake the unresolved head | access/quote.php link.php | archive |
 | codex.follow | Submit ordinary follow-ups to a busy verified Codex pane | Queued turns stay distinct from guidance applied to the active turn | terminal.py | terminal |
 | codex.images | Queue three images behind a private local prompt | Image bytes and answers match the intended messages and no private answer escapes | terminal.py | terminal |
 | pin.children | Open a verified direct child transcript beside the parent | The intended root stays pinned while unrelated children are refused | forge.py | archive |
-| compose.focus | Focus the mobile composer with image capability enabled | Actions expand above a full-width editor and Send occupies the row below | access/conversation.cjs | archive android |
-| message.time | Open a dated message menu and its details | Server date and time include seconds and only recorded milestones appear | access/thread.cjs | archive |
-| directory.preview | Refresh a directory with active and ended sessions | The row displays latest preview, time and pending count above a separate archive section | access/thread.cjs | archive |
+| compose.focus | Focus the mobile composer with image capability enabled | Actions expand above a full-width editor and Send occupies the row below | access/attachments.cjs access/session-sheet.cjs access/acceptance.cjs | archive android |
+| message.time | Open a dated message menu and its details | Server date and time include seconds and only recorded milestones appear | access/messages.cjs access/session-sheet.cjs | archive |
+| directory.preview | Refresh a directory with active and ended sessions | The row displays latest preview, time and pending count above a separate archive section | access/session-sheet.cjs access/acceptance.cjs | archive |
 | settings.recheck | Open cached settings while a second view changes the revision | Known values appear immediately and conflicting changes require refreshed authorization | access/session-sheet.cjs | archive |
 | account.compact | Open sign-in on a narrow phone | The compact brand, login and password controls fit without horizontal overflow | account/site.cjs | archive |
 | resume.payload | Reload after a quoted image submission loses its response | The original bytes, target, quotation, timing and request identity are preserved | access/recovery.cjs | archive |
@@ -142,21 +142,21 @@ The extra android, relay and provider labels require separate evidence on the ac
 | --- | --- | --- | --- | --- |
 | compose.single | Focus the phone editor and compare a row with one action to a shared row | A sole Send fills the usable row between margins while shared controls keep their own targets | access/acceptance.cjs | archive android |
 | compose.compact | Quote a message, paste four images and type six lines at reduced height | At 320 by 340, 360 by 380, 393 by 430 and 800 by 325 the editor and Send remain reachable without scrolling the page | access/acceptance.cjs | archive android |
-| draft.slow | Return to a saved draft and try typing before history finishes | Neither the previous draft nor a later authorized edit is silently overwritten | access/acceptance.cjs | archive |
+| draft.slow | Return to a saved draft and try typing before history finishes | Neither the previous draft nor a later authorized edit is silently overwritten | access/acceptance.cjs access/continuity.cjs | archive |
 | draft.media | Reload a draft with a quotation and four images on the same login | Text, reference and four previews are restored for the intended contact without submitting anything | access/acceptance.cjs | archive |
 | directory.focus | Keep keyboard focus on one row while a second receives a message | The second row updates its count and the first retains focus | access/acceptance.cjs | archive |
-| delivery.mixed | Add a local instruction during a Codex mobile turn and report the completed turn | The phone can identify a withheld answer without receiving the mixed response or private instructions | turn.php feed.php access/activity.php access/acceptance.cjs | archive |
-| history.depth | Connect to a session with more than five visible messages then reduce the window | The newest five eligible messages appear in order by default and the narrower setting is respected | bridge.cjs | codex claude |
-| navigation.back | Return from a chat on mobile and retry an interrupted notification destination | Back restores the directory and retry never substitutes a similarly named contact | access/remote.cjs | endurance android |
+| delivery.mixed | Add a local instruction during a Codex mobile turn and report the completed turn | The phone can identify a withheld answer without receiving the mixed response or private instructions | turn.php terminal.php feed.php access/activity.php access/acceptance.cjs | archive terminal |
+| history.depth | Connect to a session with more than five visible messages then reduce the window | The newest five eligible messages appear in order by default and the narrower setting is respected | feed.php bridge.cjs | archive codex claude |
+| navigation.back | Return from a chat on mobile and retry an interrupted notification destination | Back restores the directory and retry never substitutes a similarly named contact | access/continuity.cjs access/remote.cjs | archive endurance android |
 | navigation.tabs | Visit messages, devices and administration on the same mobile login | All authorized tabs keep their names and sequence across the three views | bridge.cjs | codex |
-| directory.reading | Leave a long conversation while scrolled away from the latest message | Returning restores the previous reading position instead of jumping to the bottom | access/thread.cjs | archive |
+| directory.reading | Leave a long conversation while scrolled away from the latest message | Returning restores the previous reading position instead of jumping to the bottom | access/thread.cjs access/remote.cjs | archive endurance |
 | directory.pending | Begin connecting with an empty directory and an unresolved offer | A progress state replaces the empty result until discovery resolves | access/reconnect.cjs | archive |
 | connection.retry | Lose the approval response while another offer arrives | The selected contact is recovered once and an unrelated session never opens | access/parallel.cjs | archive |
 | identity.password | Sign in with a temporary password then replace it | The change step precedes normal use and the previous password stops working | account/temporary.php | archive |
-| identity.account | Sign in with a single organization and open the account shortcut | The eligible organization is used directly and the account action is identifiable | account/site.cjs | archive |
+| identity.account | Sign in with a single organization and open the account shortcut | The eligible organization is used directly and the account action is identifiable | account/site.cjs bridge.cjs | archive claude |
 | identity.feedback | Submit the sign-in form while the response is delayed | The pending state is visible and duplicate submission is blocked | account/site.cjs | archive |
-| design.layout | Resize account, administration and chat between mobile and desktop | No horizontal page overflow and wide views use the intended desktop layout | access/browser.cjs | archive |
-| session.guide | Choose guidance for only the next message and return to normal input | The explicit choice resets without overriding older messages or a local decision | access/attachments.cjs | archive |
+| design.layout | Resize account, administration and chat between mobile and desktop | No horizontal page overflow and wide views use the intended desktop layout | access/browser.cjs access/acceptance.cjs account/site.cjs access/thread.cjs | archive |
+| session.guide | Choose guidance for only the next message and return to normal input | The explicit choice resets without overriding older messages or a local decision | access/attachments.cjs access/session-sheet.cjs terminal.py | archive terminal |
 | agent.route | Exercise the routing check from the pinned caller and a different process | The verified caller can publish a separate update and the automatic final reply is never duplicated | agent.py | archive |
 | session.handoff | Offer renewal before authorization ends then switch the verified instance | A fresh grant is required and access is never extended silently | links.py | archive |
 | agent.boundary | Select a pane with a draft, permission or neighboring session | The protected pane is unchanged and no automatic local approval occurs | terminal.py | terminal |

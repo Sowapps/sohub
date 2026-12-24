@@ -33,6 +33,8 @@ async function enroll(desk, phone) {
         await page.waitForURL(hub+'/app/');
         if (page === desk) {
             assert.equal(await page.locator('.workspace').innerText(), 'Studio');
+            assert.equal(await page.locator('a.profile[aria-label]').getAttribute('href'),account+'/home');
+            assert.equal(await page.locator('a.profile svg').count(),1);
             assert.equal(await page.locator('#install, [name=organization], nav.tabs').count(), 0);
             assert(await page.locator('[name=name]').inputValue());
             await page.locator('[name=name]').fill('Computer');
@@ -87,6 +89,10 @@ async function prepared(phone, password) {
         await click(phone, 'Sign in');
         await phone.waitForURL(hub+'/app/');
         assert.match(await phone.locator('[name=name]').inputValue(), /Android/);
+        assert.equal(await phone.locator('.workspace').innerText(),'Studio');
+        assert.equal(await phone.locator('[name=organization]').count(),0);
+        assert.equal(await phone.locator('a.profile[aria-label]').getAttribute('href'),account+'/home');
+        assert.equal(await phone.locator('a.profile svg').count(),1);
         assert.equal(await phone.locator('#install, #connection').count(), 0);
         await click(phone, 'Register this device');
         await phone.locator('#directory').waitFor();

@@ -65,6 +65,29 @@ while ($line = fgets(STDIN)) {
         echo Sowapps\SoHub\Link\Activity::sample(new Sowapps\SoHub\Link\NativeTranscript($editor,$argv[6]))."\n";
         continue;
     }
+    if (trim($line) === 'mixed' && $name === 'codex') {
+        // Replay a completed fixture through the live pin without writing to the client's log.
+        $thread = (string) Uuid::v7();
+        $root = (string) Uuid::v7();
+        $mixed = new Sowapps\SoHub\Link\ClientTurn((string) Uuid::v7(), $client, $thread, 'mobile');
+        foreach (['task_started'=>null,'first'=>'mobile','second'=>'local','task_complete'=>null] as $event=>$input) {
+            $mixed->append(['type'=>'event_msg','payload'=>[
+                'type'=>$input ? 'item_completed' : $event, 'thread_id'=>$thread,
+                'turn_id'=>$root,'root_turn_id'=>$root, 'last_agent_message'=>'private',
+                'item'=>['type'=>'UserMessage','content'=>[['type'=>'text','text'=>$input]]],
+            ]]);
+        }
+        $test = new TmuxPrompt($session,new Sowapps\SoHub\Link\NativeTranscript($editor,$argv[6]),recovered:$mixed);
+        $fail = static function () { throw new LogicException('Mixed content escaped'); };
+        $notice = ['withheld_message'=>$mixed->message];
+        if ($test->relay($fail) || $test->milestones() !== $notice) throw new LogicException('Missing local signal');
+        $test->reported(['withheld_message'=>(string) Uuid::v7()]);
+        if ($test->milestones() !== $notice) throw new LogicException('Wrong acknowledgement');
+        $test->reported($notice);
+        if ($test->milestones() || $test->relay($fail)) throw new LogicException('Duplicate signal');
+        echo "withheld\n";
+        continue;
+    }
     if (trim($line) === 'punctuation') {
         foreach (['?', '??', '! ', ' ?!', '!!!'] as $allowed) {
             if (!$editor->literal($make($allowed))) throw new LogicException('Chat punctuation refused');
