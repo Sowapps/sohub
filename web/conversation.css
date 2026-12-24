@@ -90,7 +90,8 @@
 #conversation #draft { width: 100%; min-width: 0; flex: 1 1 0; max-height: min(132px, 27dvh); padding: 0 12px; resize: none; border-color: white; border-block-width: 11px; outline: 1px solid #938d88; outline-offset: -1px; border-radius: 15px }
 @media (max-width:859px) {
     .shell:has(#conversation:not([hidden])) > header { display: none }
-    .shell:has(#conversation:not([hidden])) .heading { border-top: 4px solid var(--accent) }
+    .shell:has(#conversation:not([hidden])) main { padding-top:0 }
+    #conversation .heading { margin-inline:-18px; border-top:4px solid var(--accent) }
     .shell.editing:has(#conversation:not([hidden])) .tabs { display: none }
     .shell:has(#conversation #draft:focus) main { padding-bottom: max(12px,env(safe-area-inset-bottom)) }
     #conversation .compose { margin-inline: -6px }

@@ -145,6 +145,11 @@ module.exports = async function settings(context,base) {
                     .map(selector=>page.locator(selector).boundingBox()));
             const right=rect=>rect.x+rect.width;
             const bottom=rect=>rect.y+rect.height;
+            const bar = await page.locator('#conversation .heading').boundingBox();
+            assert.equal(bar.x,0);
+            assert.equal(bar.width,width);
+            assert.equal((await page.locator('#back').boundingBox()).x,0);
+            assert.equal(right(await page.locator('#sync').boundingBox()),width);
             assert.equal(box.x,12);
             assert.equal(box.width,width-24);
             assert.equal(plus.x,box.x);
