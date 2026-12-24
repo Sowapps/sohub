@@ -179,3 +179,7 @@ Run reconciliation between a simulated loss and its acknowledgement. Observing a
 For a new server-side command, inspect the release allowlist before running the final matrix. Exercise both the staged release containing the command and the previous revision without it. A passing source-tree test cannot prove a command exists on a mounted application path.
 
 Interrupt the first history read before testing offline composition. A late-read guard can prevent initialization until the network returns. Allow text in a separate local writer and keep submission disabled until the current recipient has been verified. Exercise the transition with a failed first read instead of relying on page loading speed.
+
+## 24 December · Delivery and client identity
+
+A correct running revision can still advertise the previous web version. Verify the approved version against the committed web constant as well as the header against the page. A changed header must not interrupt typing. Exercise entry, keyboard collapse, a quote jump and focus after background refresh together. Measure both bubble edges separately from the composer and compare the resting and focused sizes after an explicit blur.

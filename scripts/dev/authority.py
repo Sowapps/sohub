@@ -31,6 +31,14 @@ def check(directory, action, revision):
     return record
 
 
+def check_client_version(source, expected):
+    # The page and the wake probe share this constant. Agreement between
+    # those two alone cannot detect an old version left in the next build.
+    values = re.findall(r"^\s*private const string VERSION = '([^']+)';",source,re.M)
+    if values != [expected]:
+        raise ValueError('Web version differs from the approved delivery.')
+
+
 def main():
     directory = ROOT/'local/supervisor'
     args = sys.argv[1:]
@@ -43,7 +51,10 @@ def main():
     git = ['git','-C',str(ROOT)]
     try:
         revision = sp.check_output([*git,'rev-parse','HEAD'],text=True).strip()
-        record = check(directory,args[0],revision)
+        record = check(directory,'verify' if args[0]=='version' else args[0],revision)
+        if args[0] in ('publish','deploy','version'):
+            source = sp.check_output([*git,'show',revision+':src/Http/Web.php'],text=True)
+            check_client_version(source,record['version'])
         sp.run([*git,'merge-base','--is-ancestor',record['base'],revision],check=True)
     except (OSError,ValueError,TypeError,KeyError,sp.CalledProcessError):
         sys.exit('Stopped. Check the approved plan, action, independent review and verified revision.')

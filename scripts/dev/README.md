@@ -127,3 +127,7 @@ On a long approved mobile task, follow [the session guide](../../docs/agent.md).
 ### Live continuity checks
 
 Run `bash scripts/dev/checks.sh terminal` for both real CLI editors with isolated model fixtures, including wrapped drafts and interrupted pastes. Run `bash scripts/dev/checks.sh window` for pairing extension, changed ownership, child failure and controller handover. Use `browser` for report widths, source copy, thaw and history. Use `inbox` for late receipts and notification wake checks. A code deployment and an active host controller upgrade are separate observations. Verify [continuation](../../docs/link.md#automatic-continuation-of-a-live-pairing) in each profile without publishing private status or issuing offers.
+
+### Delivery version
+
+Run `python3 -IB scripts/dev/authority.py version` on the committed candidate before the full suite. The publish and deploy checks enforce the same match between the approved version and the client version in that exact Git tree. Run `tests/authority.py` for missing, stale and ambiguous versions. The account suite independently checks the authenticated response header against the HTML. A currently focused editor can defer a page update until the next safe check.

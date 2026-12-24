@@ -4,7 +4,17 @@ from pathlib import Path
 import runpy
 import tempfile
 
-check = runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/dev/authority.py'))['check']
+tools = runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/dev/authority.py'))
+check = tools['check']
+source = "    private const string VERSION = 'v1.0.0-r3';"
+tools['check_client_version'](source,'v1.0.0-r3')
+for broken in ('',source.replace('r3','r2'),source+'\n'+source):
+    try:
+        tools['check_client_version'](broken,'v1.0.0-r3')
+    except ValueError:
+        continue
+    raise AssertionError('Stale or ambiguous web version')
+print('Approved version and stale client refusal passed.')
 with tempfile.TemporaryDirectory() as tmp:
     directory = Path(tmp)
     path = directory/'active.json'
