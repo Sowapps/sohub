@@ -17,6 +17,7 @@ textarea{min-width:0;height:46px;resize:none}#expand{padding:0;flex:none}.editin
 .editing .extra{display:block;flex:1 0 0;min-width:max-content;border-radius:22px;color:#a43406;background:#fff1e7}.editing .tools{overflow:auto;gap:8px}.editing textarea{height:68px;border-color:#c2410c;outline:2px solid #c2410c;outline-offset:-2px;border-radius:15px;padding:10px 12px}.editing .send,#remote .pill{width:100%;border-radius:14px}
 .editing .send{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:650}
 .editing .send:after{content:"Send"}
+#remote .pill{width:100%;min-height:44px}
 #mixed .strip{display:flex;gap:8px;overflow:auto;padding:6px 0}
 #mixed .strip span{background:#ffead9;border-radius:10px;padding:12px;min-width:54px;text-align:center}
 #mixed .saved{padding:10px;background:#fff2e8;border-left:3px solid #c2410c;font-size:14px}
@@ -105,7 +106,7 @@ button,a{font-weight:700}article{font-size:15px;padding:10px 12px;border-radius:
 <p id="help"></p><button class="primary" data-close>Save</button><button data-close>Close</button></dialog>
 <section class="chat" id="mixed" hidden>
 <div class="tools"><a class="accent" href="#list">←</a><b>Atlas · Codex</b></div>
-<div class="history"><article>Any screenshots?<small>14:05</small></article></div>
+<div class="history"><button id="unreadable" style="width:100%">Simulate unreadable draft</button><article>Any screenshots?<small>14:05</small></article></div>
 <div class="saved">Replying to Atlas · Any screenshots?</div>
 <div class="strip" aria-label="Four draft attachments"><span>01</span><span>02</span><span>03</span><span>04</span></div>
 <div class="editing"><div class="tools"><button id="reviewDraft">Check the saved draft again</button></div>
@@ -119,6 +120,12 @@ function setting(){
  $('#choices').hidden=i===0;
  $('#help').textContent=['Only explicit messages are shared.','When opened or refreshed, retrieve recent messages. They may contain sensitive text.','Retrieve recent messages and follow new ones. They may contain sensitive text.'][i];
 }
+$('#unreadable').onclick=()=>{
+ $('#mixed .saved').textContent='Saved draft unavailable. A new draft will replace it.';
+ $('#mixed .strip').hidden=true;
+ $('#mixed .strip').style.display='none';
+ $('#mixed textarea').value='';
+};
 $('#reviewDraft').onclick=()=>{
  const field=$('#mixed textarea'), message=field.value;
  field.disabled=$('#mixed .send').disabled=true;
@@ -137,10 +144,10 @@ function show(){
 addEventListener('hashchange',show);show();
 let stage=0;
 document.getElementById('simulate').onclick=()=>{
- stage=(stage+1)%3;
- document.getElementById('remoteState').textContent=['Working · Studio','Local approval needed','Unknown'][stage];
+ stage=(stage+1)%5;
+ document.getElementById('remoteState').textContent=['Working · Studio','Local approval needed','Paused','Error','Unknown'][stage];
  document.getElementById('remoteNote').hidden=!stage;
- document.getElementById('remoteNote').textContent=['','Review the request on the computer.','Updates interrupted. Retrying…'][stage];
+ document.getElementById('remoteNote').textContent=['','Review the request on the computer.','Input is paused on the computer.','Check the error on the computer.','Updates interrupted. Retrying…'][stage];
  document.querySelector('#remote .pill').hidden=!!stage;
 };
 document.querySelector('#remote .pill').onclick=e=>{

@@ -153,3 +153,6 @@ A [connection failure](flow.html#refused) must stay readable after a background 
 ## X · Combined checks
 
 Compare the [restored draft](flow.html#mixed) and [local input](flow.html#remote) with the narrow, short and wide views. In the draft example, recheck the draft to see the waiting state. Compare the [acceptance criteria](../governance/acceptance.md) for width, availability and recovery independently. The [composer](composer.html) exercises the attachment picker separately.
+
+A paused terminal or explicit client error has an explanatory status while fresh. Neither grants input. Staleness removes the instruction.
+In the [draft preview](flow.html#mixed), an unreadable draft leaves a warning that a new draft will replace it. The editor remains usable once the send queue has been checked. Opening or leaving alone must preserve the record. The original images and quote stay together on successful recovery.
