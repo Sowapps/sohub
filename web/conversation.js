@@ -92,7 +92,7 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
     if (!dialog) return;
     const recent = $('#shareRecent');
     const mode = $('#shareMode'), detail = $('#shareDetail'), save = $('#saveSharing');
-    const status = $('#sharingStatus'), warning = $('#sourceStatus');
+    const status = $('#sharingStatus'), warning = $('#sourceStatus'), discard = $('#discardSharing');
     let editing, selected, epoch = 0, checking = false;
     const eligible = chat => chat && !chat.point.archived_at && chat.point.capabilities.includes('sync.session.v1')
         && rights.includes('sessions.preferences') && rights.includes('sessions.configure');
@@ -102,6 +102,52 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
         expires_at:new Date(Date.now()+60000).toISOString().replace(/\.\d+Z$/, 'Z'),
         input:{contact_point_id:policy.id, mode, detail, catch_up}
     });
+    // Keep only the selected options and the values they replace. A stored
+    // edit is never evidence of authority or a reusable server request.
+    const prefix = 'sohub.sharing.v1/'+document.body.dataset.preferenceScope+'/'+scope+'/';
+    const key = chat => prefix+chat.point.id;
+    const memory = new Map();
+    const options = ({mode,detail,catch_up}) => ({mode,detail,catch_up});
+    const valid = value => value && ['explicit','continuous','demand'].includes(value.mode)
+        && ['final','dialogue','progress'].includes(value.detail)
+        && (value.catch_up===undefined || Number.isInteger(value.catch_up) && value.catch_up>=1 && value.catch_up<=10);
+    function pending(chat) {
+        if (memory.has(key(chat))) return memory.get(key(chat));
+        try {
+            const item = JSON.parse(localStorage.getItem(key(chat)));
+            if (item && typeof item.stamp==='string' && valid(item.base) && valid(item.draft)
+                && Number.isSafeInteger(item.time)) return item;
+        } catch { /* An unavailable store must never authorize a change. */ }
+    }
+    function keep(chat,item) {
+        try {
+            localStorage.setItem(key(chat),JSON.stringify(item));
+            memory.delete(key(chat));
+        } catch {
+            // A disabled or full store must not prevent an authorized online
+            // edit. Do not retain an obsolete selection across a reload.
+            memory.set(key(chat),item);
+            try { localStorage.removeItem(key(chat)); } catch {}
+        }
+    }
+    function forget(chat) {
+        memory.delete(key(chat));
+        try { localStorage.removeItem(key(chat)); } catch {}
+    }
+    let leaving = false;
+    window.addEventListener('pagehide',()=>{ leaving = true; },true);
+    document.addEventListener('sohub-ended',()=>{
+        memory.clear();
+        if (leaving) return;
+        try {
+            for (const name of Object.keys(localStorage)) if (name.startsWith(prefix)) localStorage.removeItem(name);
+        } catch {}
+    });
+    function notice(text) {
+        warning.hidden = false;
+        warning.textContent = text;
+        if (dialog.open) status.textContent = text;
+    }
     function display(policy) {
         const last = policy.checked_at && new Date(policy.checked_at);
         const stale = policy.incomplete || (policy.mode === 'continuous' && last && Date.now()-last > 60000);
@@ -111,10 +157,7 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
         if (dialog.open) status.textContent = warning.textContent || (last
             ? t.shareChecked+' · '+last.toLocaleString(document.documentElement.lang) : '');
     }
-    function failed() {
-        warning.hidden = false;
-        warning.textContent = t.shareStale;
-    }
+    const failed = () => notice(t.shareStale);
     async function refresh(chat, sequence, demand, confirmed) {
         if (!eligible(chat) || !navigator.onLine || blocked) return;
         try {
@@ -122,7 +165,7 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
             if (sequence !== epoch || active !== chat) return;
             const needsCheck = policy.mode === 'demand' || (policy.mode === 'continuous'
                 && (policy.incomplete || Date.now()-Date.parse(policy.checked_at) > 60000));
-            if (demand && needsCheck && policy.checked_at) {
+            if (demand && needsCheck && policy.checked_at && !pending(chat)) {
                 policy = await configure(policy, policy.mode, policy.detail);
                 if (sequence !== epoch || active !== chat) return;
             }
@@ -149,14 +192,20 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
     }
     document.addEventListener('sohub-contact', () => {
         warning.hidden = true;
-        refresh(active, ++epoch, true);
+        ++epoch;
+        if (!eligible(active)) {
+            if (active) { forget(active); active.policy = null; }
+            return;
+        }
+        if (pending(active)) resume(active);
+        else refresh(active, epoch, true);
     });
     setInterval(async () => {
-        if (checking || document.hidden || !eligible(active) || dialog.open || Date.now() < retryAt) return;
+        if (checking || document.hidden || !eligible(active) || dialog.open || Date.now() < retryAt || pending(active)) return;
         checking = true;
         try { await refresh(active, epoch, false); } finally { checking = false; }
     }, 30000);
-    let sheet = 0;
+    let sheet = 0, presented;
     const same = (a,b) => a.mode === b.mode && a.detail === b.detail && a.catch_up === b.catch_up;
     const settings = () => ({mode:mode.value,detail:detail.value,
         catch_up:recent.disabled ? editing?.catch_up : Number(recent.value)});
@@ -169,7 +218,10 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
         $('#shareHelp').textContent = {explicit:t.modeExplicit,demand:t.modeDemand,continuous:t.modeContinuous}[mode.value];
     }
     function fill(policy) {
-        editing = policy;
+        presented = editing = policy;
+        save.disabled = false;
+        save.textContent = t.saveRights;
+        discard.hidden = true;
         mode.disabled = false;
         mode.value = policy.mode;
         detail.value = policy.detail;
@@ -177,22 +229,142 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
         help();
         $('#sharing').hidden = false;
     }
-    function conflict(policy) {
+    function conflict(policy, expired = false) {
         editing = policy;
         const description = [label(mode,policy.mode)];
         if (policy.mode !== 'explicit') description.push(label(detail,policy.detail));
         if (policy.mode !== 'explicit' && policy.catch_up) description.push(t.shareRecent+' · '+policy.catch_up);
-        status.textContent = t.settingsConflict+' '+t.settingsCurrent+' · '+description.join(' · ');
+        status.textContent = (expired ? t.sharingExpired : t.settingsConflict)+' '+t.settingsCurrent+' · '+description.join(' · ');
         save.textContent = t.review;
+        discard.hidden = false;
     }
     const current = (chat,n) => !blocked && selected===chat && active===chat && sheet===n && dialog.open;
     function denied(chat,err) {
         if (['not_found','denied','unsupported_capability'].includes(err.message)) {
+            forget(chat);
             chat.policy = null;
-            editing = null;
-            $('#sharing').hidden = true;
+            if (active===chat) notice(t.shareFailed);
+            if (selected === chat) {
+                editing = null;
+                $('#sharing').hidden = true;
+                status.textContent = t.shareFailed;
+            }
+            return true;
+        }
+        return false;
+    }
+    // Sharing and timing are independent. Never redraw unsaved choices when
+    // an older response or another tab catches up with the current sheet.
+    function present(chat, policy, item) {
+        if (policy) chat.policy = policy;
+        if (active!==chat || blocked) return;
+        if (item) notice(item.conflict ? t.sharingConflict : memory.has(key(chat)) ? t.preferenceMemory : t.sharingPending);
+        else display(policy);
+        if (!dialog.open || selected!==chat) return;
+        if (!editing || same(presented,settings()) || policy && same(policy,settings())) {
+            fill(item?.draft ?? policy);
+            editing = item?.base ?? policy;
+        }
+        if (!policy) return;
+        if (item?.conflict || !same(editing,policy) && !same(policy,settings())) {
+            conflict(policy,item?.conflict && same(item.base,policy));
+        }
+        else editing = policy;
+    }
+
+    // A lock serializes the server round trips across windows. A new local
+    // selection remains possible while an older read or write is in flight.
+    async function apply(chat) {
+        const item = pending(chat);
+        if (!item || blocked || !eligible(chat) || !navigator.onLine || Date.now()<retryAt) return;
+        const matches = () => !blocked && eligible(chat) && pending(chat)?.stamp===item.stamp;
+        try {
+            const fresh = await read(chat);
+            if (!matches() || fresh.id!==chat.point.id || !valid(fresh) || !navigator.onLine) return;
+            let policy = fresh;
+            if (!same(fresh,item.draft)) {
+                // A long-disconnected viewer should review a change before
+                // resuming it, especially when it would broaden sharing.
+                if (item.conflict || !same(fresh,item.base) || Math.abs(Date.now()-item.time)>15*60000) {
+                    if (!item.conflict) {
+                        item.conflict = true;
+                        keep(chat,item);
+                    }
+                    return present(chat,fresh,item);
+                }
+                const {mode,detail,catch_up} = item.draft;
+                policy = await configure(fresh,mode,detail,catch_up);
+                if (policy.id!==chat.point.id || !same(policy,item.draft) || blocked || !eligible(chat)) return;
+                if (!matches()) {
+                    // A second local save superseded an in-flight write.
+                    // Rebase just that edit on our own acknowledged change.
+                    const next = pending(chat);
+                    if (next && !next.conflict && same(next.base,item.base)) {
+                        next.base = options(policy);
+                        keep(chat,next);
+                    }
+                    return;
+                }
+            }
+            forget(chat);
+            present(chat,policy);
+            if (active===chat) refresh(chat,++epoch,false,policy);
+        } catch (error) {
+            if (denied(chat,error) || !matches()) return;
+            // The server may have committed even if the response was lost.
+            // Always start the next attempt with a read and compare values.
+            if (error.message==='stale_revision') setTimeout(()=>resume(chat),500);
         }
     }
+    const syncing = new Set();
+    function resume(chat) {
+        const item = pending(chat);
+        if (!item || blocked || !eligible(chat)) return;
+        if (active===chat) {
+            ++epoch;
+            present(chat,chat.policy,item);
+        }
+        const id = chat.point.id;
+        if (syncing.has(id) || !navigator.onLine || Date.now()<retryAt) return;
+        syncing.add(id);
+        const job = navigator.locks ? navigator.locks.request(key(chat),()=>apply(chat)) : apply(chat);
+        job.catch(()=>{}).finally(()=>{
+            syncing.delete(id);
+            const next = pending(chat);
+            if (next && next.stamp!==item.stamp) resume(chats.get(id) ?? chat);
+            else if (!next && active?.point.id===id && active!==chat) refresh(active,++epoch,false);
+        });
+    }
+    function retry() {
+        if (blocked || document.hidden || !navigator.onLine) return;
+        const known = new Map(chats);
+        // After reload the directory may be open instead of the edited chat.
+        // Only resume contacts returned by the authorized directory.
+        for (const {point} of document.querySelectorAll('#rows .row')) {
+            if (point && !known.has(point.id) && point.capabilities?.includes('sync.session.v1')) {
+                known.set(point.id,{point});
+            }
+        }
+        for (const chat of known.values()) {
+            const item = pending(chat);
+            if (item && !item.conflict) resume(chat);
+        }
+    }
+    window.addEventListener('online',retry);
+    document.addEventListener('visibilitychange',retry);
+    setInterval(retry,10000);
+    window.addEventListener('storage',event=>{
+        if (!event.key?.startsWith(prefix) || blocked) return;
+        const chat = chats.get(event.key.slice(prefix.length));
+        if (!eligible(chat)) return;
+        if (pending(chat)) resume(chat);
+        else if (active===chat && navigator.onLine) {
+            const sequence = ++epoch;
+            read(chat).then(policy=>{
+                if (sequence===epoch && active===chat && !blocked) present(chat,policy);
+            }).catch(error=>denied(chat,error));
+        }
+    });
     $('#details').addEventListener('click', async () => {
         const chat = active;
         if (!chat || blocked) return;
@@ -214,17 +386,16 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
         if (eligible(chat) && chat.policy) fill(chat.policy);
         dialog.showModal();
         if (!eligible(chat)) return;
-        if (!navigator.onLine) { status.textContent = t.settingsMissing; return; }
+        if (pending(chat)) return resume(chat);
+        if (!navigator.onLine) {
+            if (!editing) status.textContent = t.settingsMissing;
+            return;
+        }
         if (!editing) status.textContent = t.settingsLoading;
         try {
             const policy = await read(chat);
-            if (!current(chat,n)) return;
-            chat.policy = policy;
-            save.disabled = false;
-            if (!editing || same(editing,settings()) || same(policy,settings())) fill(policy);
-            else if (!same(editing,policy)) return conflict(policy);
-            else editing = policy;
-            display(policy);
+            if (!current(chat,n) || pending(chat) || policy.revision<chat.policy?.revision) return;
+            present(chat,policy);
         } catch (error) {
             if (!current(chat,n)) return;
             denied(chat,error);
@@ -247,32 +418,19 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
         if (start != null && event.clientY-start > 50) dialog.close();
         start = null;
     };
-    save.addEventListener('click', async () => {
+    discard.addEventListener('click',()=>{
+        if (!editing || !selected || selected!==active || blocked || discard.hidden) return;
+        forget(selected);
+        present(selected,selected.policy);
+        dialog.close();
+    });
+    save.addEventListener('click', () => {
         if (!editing || !selected || selected !== active || save.disabled) return;
-        const chat = selected, n = sheet, draft = settings();
-        save.disabled = mode.disabled = detail.disabled = recent.disabled = true;
-        try {
-            const fresh = await read(chat);
-            if (!current(chat,n)) return;
-            chat.policy = fresh;
-            if (!same(fresh,editing) && !same(fresh,draft)) return conflict(fresh);
-            const policy = same(fresh,draft) ? fresh : await configure(fresh,draft.mode,draft.detail,draft.catch_up);
-            if (!current(chat,n)) return;
-            chat.policy = policy;
-            display(policy);
-            dialog.close();
-            refresh(chat, ++epoch, false, policy);
-        } catch (error) {
-            if (!current(chat,n)) return;
-            denied(chat,error);
-            status.textContent = t.shareFailed;
-        } finally {
-            if (current(chat,n)) {
-                mode.disabled = false;
-                help();
-                save.disabled = !editing;
-            }
-        }
+        const chat = selected, draft = settings();
+        if (blocked || !eligible(chat) || !valid(draft)) return;
+        keep(chat,{stamp:crypto.randomUUID(),time:Date.now(),base:options(editing),draft});
+        dialog.close();
+        resume(chat);
     });
 })();
 

@@ -18,24 +18,29 @@ module.exports = async function settings(context,base) {
         contact_point_id:contact.id,transmitted_at:'2026-12-24T11:12:08Z',received_at:'2026-12-24T11:12:17Z',
         deliveries:[{state:'received'}]}];
     let release, hold, writes=0, policy={id:contact.id,mode:'explicit',detail:'dialogue',catch_up:5,revision:1};
-    await page.route(base+'/app/v1/**',async route=>{
+    let loseResponse=false, revoked=false, holdWrite;
+    const intercept = async route=>{
         const url=route.request().url();
         let result={items:[]};
         if (url.includes('contacts.list')) result={items:[old,contact]};
         if (url.includes('messages.list')) result={items:history,session_until:contact.session_until,activity:contact.activity};
         if (url.includes('sessions.preferences')) {
             if (hold) await hold;
+            if (revoked) return route.fulfill({status:404,json:{error:{code:'not_found'}}});
             result=policy;
         }
         if (url.includes('sessions.configure')) {
             ++writes;
             const data=route.request().postDataJSON();
             assert.equal(data.expected_revision,policy.revision);
+            if (holdWrite) await holdWrite;
             policy={...policy,mode:data.input.mode,detail:data.input.detail,catch_up:data.input.catch_up,revision:policy.revision+1};
+            if (loseResponse) return route.abort();
             return route.fulfill({json:{request_id:data.request_id,result:policy}});
         }
         return route.fulfill({json:{result}});
-    });
+    };
+    await page.route(base+'/app/v1/**',intercept);
     async function shot(name) {
         if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/'+name+'.png'});
     }
@@ -107,7 +112,7 @@ module.exports = async function settings(context,base) {
         hold=new Promise(resolve=>{release=resolve});
         await page.locator('#details').tap();
         assert(await page.locator('#sharing').isVisible());
-        assert(await page.locator('#saveSharing').isDisabled());
+        assert(await page.locator('#saveSharing').isEnabled());
         assert.equal(await page.locator('#sharingStatus').innerText(),'');
         const recent = page.locator('#shareRecent');
         assert(await recent.isHidden());
@@ -123,18 +128,145 @@ module.exports = async function settings(context,base) {
         assert.equal(writes,0);
         await shot('conflict');
         policy={...policy,revision:3};
+        hold=new Promise(resolve=>{release=resolve});
         await page.locator('#saveSharing').tap();
         await page.locator('#sessionDetails').waitFor({state:'hidden'});
+        assert.equal(writes,0,'The sheet closes without waiting for the server read');
+        await page.locator('#details').tap();
+        await page.getByText(/Synchronisation en attente/).last().waitFor();
+        assert.equal(await recent.inputValue(),'8');
+        assert.equal(await page.locator('#shareMode').inputValue(),'continuous');
+        release();
+        await page.waitForFunction(()=>active?.policy?.revision===4);
         assert.equal(writes,1);
         assert.equal(policy.mode,'continuous');
         assert.equal(policy.catch_up,8);
-        await page.locator('#details').tap();
         await page.locator('#saveSharing:enabled').waitFor();
         await page.locator('#technical summary').click();
         await page.evaluate(()=>renderChat());
         assert.equal(await page.locator('#binding .identifier').innerText(),contact.id);
         await shot('sheet');
         await page.locator('#closeDetails').tap();
+
+        const online = value=>page.evaluate(value=>{
+            Object.defineProperty(navigator,'onLine',{value, configurable:true});
+            window.dispatchEvent(new Event(value ? 'online' : 'offline'));
+        },value);
+        const save = async value=>{
+            await page.locator('#details').tap();
+            await page.locator('#shareMode').selectOption(value);
+            await page.locator('#saveSharing').tap();
+            await page.locator('#sessionDetails').waitFor({state:'hidden'});
+        };
+        await online(false);
+        await save('demand');
+        await page.locator('#details').tap();
+        assert.equal(await page.locator('#shareMode').inputValue(),'demand');
+        assert.match(await page.locator('#sharingStatus').innerText(),/Synchronisation en attente/);
+        assert.equal(writes,1);
+        policy={...policy,mode:'explicit',revision:5};
+        await online(true);
+        await page.locator('#discardSharing').waitFor();
+        assert.match(await page.locator('#sharingStatus').innerText(),/Le partage a changé/);
+        assert.equal(await page.locator('#shareMode').inputValue(),'demand');
+        await page.locator('#discardSharing').tap();
+        assert.equal(writes,1,'Retaining the server selection needs no write');
+        await page.locator('#details').tap();
+        assert.equal(await page.locator('#shareMode').inputValue(),'explicit');
+        await page.locator('#closeDetails').tap();
+
+        loseResponse=true;
+        const failure=page.waitForEvent('requestfailed',req=>req.url().includes('sessions.configure'));
+        await save('demand');
+        await failure;
+        loseResponse=false;
+        await online(true);
+        await page.waitForFunction(()=>active?.policy?.revision===6);
+        assert.equal(writes,2,'A lost acknowledgement must not repeat the write');
+        // A second local click while the first write is blocked must win.
+        holdWrite=new Promise(resolve=>{release=resolve});
+        const writing = page.waitForRequest(req=>req.url().includes('sessions.configure'));
+        await save('continuous');
+        await writing;
+        await save('explicit');
+        release();
+        await page.waitForFunction(()=>active?.policy?.revision===8);
+        assert.equal(policy.mode,'explicit');
+        assert.equal(writes,4);
+
+        await online(false);
+        await save('continuous');
+        await page.evaluate(()=>{
+            const name=Object.keys(localStorage).find(k=>k.startsWith('sohub.sharing.v1/') && k.endsWith('/'+active.point.id));
+            const draft=JSON.parse(localStorage.getItem(name));
+            draft.time-=16*60*1000;
+            localStorage.setItem(name,JSON.stringify(draft));
+        });
+        await online(true);
+        await page.locator('#details').tap();
+        await page.locator('#discardSharing').waitFor();
+        assert(await page.evaluate(()=>!!t.sharingExpired && $('#sharingStatus').innerText.includes(t.sharingExpired)));
+        assert.equal(writes,4,'An old edit needs a new review even with an unchanged policy');
+        await page.locator('#discardSharing').tap();
+
+        // Keep the draft across reload and let one of two windows synchronize it.
+        const peer=await context.newPage();
+        peer.setDefaultTimeout(4500);
+        await peer.route(base+'/app/v1/**',intercept);
+        try {
+            await peer.goto(base+'/app/');
+            await peer.getByText(contact.name,{exact:true}).tap();
+            await peer.waitForFunction(()=>active?.policy?.revision===8);
+            hold=new Promise(resolve=>{release=resolve});
+            await online(false);
+            await save('continuous');
+            await page.reload();
+            await page.locator('#details').tap();
+            assert.equal(await page.locator('#shareMode').inputValue(),'continuous');
+            assert.match(await page.locator('#sharingStatus').innerText(),/Synchronisation en attente/);
+            await page.locator('#closeDetails').tap();
+            release();
+            for (const window of [page,peer]) await window.waitForFunction(()=>active?.policy?.revision===9);
+            assert.equal(writes,5);
+            assert.equal(policy.mode,'continuous');
+        } finally {release();await peer.close();}
+        hold=new Promise(resolve=>{release=resolve});
+        await save('demand');
+        await page.locator('#back').tap();
+        await page.locator('#directory').waitFor();
+        release();
+        await page.waitForFunction(id=>chats.get(id)?.policy?.revision===10,contact.id);
+        assert.equal(policy.mode,'demand','Leaving the chat must not lose a saved edit');
+        await page.locator('#rows').getByText(contact.name,{exact:true}).tap();
+        await page.evaluate(()=>{
+            const write=Storage.prototype.setItem;
+            Storage.prototype.setItem=function(name,value) {
+                if (name.startsWith('sohub.sharing.v1/')) throw new DOMException('Full','QuotaExceededError');
+                return write.call(this,name,value);
+            };
+            window.restoreSharingStorage=()=>{Storage.prototype.setItem=write};
+        });
+        hold=new Promise(resolve=>{release=resolve});
+        await save('continuous');
+        await page.locator('#details').tap();
+        assert(await page.evaluate(()=>$('#sharingStatus').innerText===t.preferenceMemory));
+        await page.locator('#closeDetails').tap();
+        assert.equal(writes,6,'Memory-only changes still require a fresh authorized read');
+        release();
+        await page.waitForFunction(()=>active?.policy?.revision===11);
+        assert.equal(policy.mode,'continuous');
+        await page.evaluate(()=>window.restoreSharingStorage());
+        await online(false);
+        await save('explicit');
+        revoked=true;
+        await online(true);
+        await page.waitForFunction(()=>active.policy===null);
+        await page.locator('#details').tap();
+        assert(await page.locator('#sharing').isHidden());
+        assert.equal(writes,7,'Revoked sharing cannot resume an offline edit');
+        assert(await page.evaluate(()=>!Object.keys(localStorage).some(k=>k.startsWith('sohub.sharing.v1/') && k.endsWith('/'+active.point.id))));
+        await page.locator('#closeDetails').tap();
+        console.log('Sharing saved locally, offline conflict, lost acknowledgement and withdrawal passed.');
         const field=page.locator('#draft');
         await field.tap();
         await page.waitForTimeout(170);
