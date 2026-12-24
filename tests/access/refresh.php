@@ -61,11 +61,29 @@ $f->sql(<<<'SQL'
 $refused(['completed_thread'=>hash('sha256','wrong.thread')]+$completed);
 $refused(['deadline'=>gmdate('c',time()+60)]+$completed);
 $refused(['literal'=>hash('sha256','another message')]+$completed);
+$queued = ['queued_thread'=>$completed['completed_thread']]+$pin;
+// This earlier transmission already has a correlated answer.
+$refused($queued);
 $again = refreshDriver($store, $completed, true);
 $call(Operation::Poll, [], 401, bearer:$keys['host']);
 $f->check(!$call(Operation::Poll, [], bearer:$again['host'])['items'], 'No replay on completed turn');
 $tool($keys['session'], Operation::Send, $reply, 401);
 $f->check($again['recipient']===$keys['recipient'], 'Same phone after maintenance');
-$call(Operation::Send, ['target'=>['kind'=>'contact_point','id'=>$contact], 'content'=>$text('Pending')], 202);
+$pending = $call(Operation::Send, ['target'=>['kind'=>'contact_point','id'=>$contact], 'content'=>$text('Pending')], 202);
 $refused($completed);
 $f->check(count($call(Operation::Poll, [], bearer:$again['host'])['items'])===1, 'Pending delivery preserved');
+
+$queuedInput = $pending['id'];
+$simulate($pending, $instance, $again['host']);
+$queuedPin = ['message'=>$queuedInput, 'attempt'=>$f->sql('SELECT id FROM delivery_attempt WHERE delivery_id=?',[$queuedId])->fetchColumn(),
+    'literal'=>hash('sha256',TmuxEditor::bashLine($queuedInput,'Pending'))]+$queued;
+$f->check(refreshDriver($store,$queuedPin,false) === ['ready'=>true], 'Only one proven native text queue item');
+$refused(['queued_thread'=>hash('sha256','foreign')]+$queuedPin);
+$next = $call(Operation::Send, ['target'=>['kind'=>'contact_point','id'=>$contact], 'content'=>$text('??')], 202);
+$delivery = $next['deliveries'][0];
+$dispatch = $effect(Operation::Dispatch, ['delivery_id'=>$delivery['id'],'instance'=>$instance],$delivery['revision'],$again['host']);
+$refused($queuedPin);
+$effect(Operation::Acknowledge, ['delivery_id'=>$delivery['id'],'attempt_id'=>$dispatch['attempt_id'],'evidence'=>'deferred'],$dispatch['revision'],$again['host']);
+$rotate = refreshDriver($store,$queuedPin,true);
+$call(Operation::Poll, [], 401, bearer:$again['host']);
+$f->check(array_column($call(Operation::Poll, [], bearer:$rotate['host'])['items'],'id')===[$next['deliveries'][0]['id']], 'Queued input is never dispatched again');

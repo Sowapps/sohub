@@ -15,6 +15,9 @@ function refreshDriver(Database $db, array $pin, bool $apply): array
     }
     return $db->transaction(function () use ($db, $pin, $apply) {
         $completed = isset($pin['completed_thread']);
+        $queued = isset($pin['queued_thread']);
+        if ($completed && $queued) throw Fault::denied();
+        $thread = $pin['queued_thread'] ?? $pin['completed_thread'] ?? null;
         $row = $db->run(<<<'SQL'
             SELECT h.id AS host, s.id AS session, o.id AS owner, o.source_id AS recipient,
                 m.content->>'text' AS body, m.id, p.id AS contact, b.instance_id AS instance
@@ -45,12 +48,15 @@ function refreshDriver(Database $db, array $pin, bool $apply): array
                 AND t.id=? AND t.outcome='transmitted'
                 AND NOT EXISTS (SELECT 1 FROM host_binding x WHERE x.context_id=h.id AND x.target_id<>p.id)
                 AND NOT EXISTS (SELECT 1 FROM delivery_attempt x WHERE x.context_id=h.id
-                    AND (x.outcome IS NULL OR x.outcome='unknown' OR x.created_at>t.created_at))
+                    AND (x.outcome IS NULL OR x.outcome='unknown' OR (x.created_at>t.created_at
+                        AND (NOT ?::boolean OR x.outcome<>'deferred'))))
+                AND (NOT ?::boolean OR (d.state='transmitted' AND m.in_reply_to IS NULL
+                    AND NOT jsonb_exists(m.content,'timing')))
                 AND (?::text IS NOT NULL OR NOT EXISTS (SELECT 1 FROM message x WHERE x.in_reply_to=m.id))
             FOR UPDATE OF b,h,s,kh,ks,p,d,t
             SQL, [$pin['actor'], $pin['org'], $pin['label'], $pin['contact'], $pin['instance'],
-                $pin['deadline'], $pin['completed_thread'] ?? null, $pin['completed_thread'] ?? null,
-                $pin['message'], $pin['attempt'], $pin['completed_thread'] ?? null])->fetch(PDO::FETCH_ASSOC);
+                $pin['deadline'], $thread, $thread,
+                $pin['message'], $pin['attempt'], (int)$queued, (int)$queued, $pin['completed_thread'] ?? null])->fetch(PDO::FETCH_ASSOC);
         if (!$row || !hash_equals(hash('sha256', TmuxEditor::bashLine($row['id'], $row['body'])), $pin['literal'])) {
             throw Fault::denied();
         }
@@ -64,6 +70,18 @@ function refreshDriver(Database $db, array $pin, bool $apply): array
                 OR a.created_at>(SELECT created_at FROM delivery_attempt WHERE id=?)
                 OR (d.state='transmitted' AND m.id<>? AND NOT EXISTS (SELECT FROM message r WHERE r.in_reply_to=m.id)))
             SQL, [$row['contact'], $pin['attempt'], $pin['message']])->fetchColumn()) {
+            throw Fault::denied();
+        }
+        // A single, confirmed native queue item can be observed through a new
+        // driver. Later untouched or explicitly deferred messages remain in FIFO order.
+        if ($queued && $db->run(<<<'SQL'
+            SELECT 1 FROM message m JOIN delivery d ON d.message_id=m.id
+            LEFT JOIN delivery_attempt a ON a.delivery_id=d.id
+            WHERE m.target_id=? AND m.target_instance_id=? AND (
+                d.state='unknown' OR (a.id IS NOT NULL AND (a.outcome IS NULL OR a.outcome='unknown'))
+                OR (a.created_at>(SELECT created_at FROM delivery_attempt WHERE id=?) AND a.outcome<>'deferred')
+                OR (d.state='transmitted' AND m.id<>? AND NOT EXISTS (SELECT FROM message r WHERE r.in_reply_to=m.id)))
+            SQL, [$row['contact'], $row['instance'], $pin['attempt'], $pin['message']])->fetchColumn()) {
             throw Fault::denied();
         }
         $access = new CurrentAccess($db);
@@ -87,7 +105,7 @@ function refreshDriver(Database $db, array $pin, bool $apply): array
             $db->run('UPDATE managed_credential SET fingerprint=? WHERE context_id=?',
                 [hash('sha256', $output[$name]), $row[$name]]);
         }
-        if ($completed) {
+        if ($completed || $queued) {
             return $output;
         }
         $db->run(<<<'SQL'

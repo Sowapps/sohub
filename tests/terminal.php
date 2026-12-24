@@ -79,6 +79,22 @@ while ($line = fgets(STDIN)) {
         clearstatcache();
         $offset = filesize($argv[6]);
     }
+    if (trim($line) === 'recover-queue') {
+        $log = new Sowapps\SoHub\Link\NativeTranscript($editor,$argv[6]);
+        $literal = $editor->literal($last);
+        clearstatcache();
+        $pin = ['offset'=>filesize($argv[6]), 'message'=>$last->message, 'line'=>$literal,
+            'literal'=>hash('sha256',$literal), 'queued_after'=>$log->running(time()+1), 'queued_thread'=>$log->threadKey()];
+        if (!$pin['queued_after'] || !$editor->matches(null,true,[$literal])) throw new LogicException('Unverified queue');
+        try {
+            $log->recover(['queued_thread'=>'wrong']+$pin);
+            throw new LogicException('Wrong thread accepted');
+        } catch (RuntimeException) {}
+        $prompt = new TmuxPrompt($session,$log,$images,steering:true,recovered:$log->recover($pin));
+        $driver = new LocalDelivery($directory.'/ledger',$session->contact,$session->instance,$prompt);
+        echo "resumed\n";
+        continue;
+    }
     if (trim($line) === 'recover') {
         $log = new Sowapps\SoHub\Link\NativeTranscript($editor, $argv[6]);
         $literal = $editor->literal($last);

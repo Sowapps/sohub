@@ -206,6 +206,15 @@ final class NativeTranscript
             || !hash_equals($pin['literal'], hash('sha256', $pin['line']))) {
             throw new RuntimeException('Unexpected client input.');
         }
+        if (isset($pin['queued_thread'])) {
+            if (!hash_equals($this->threadKey(), $pin['queued_thread']) || !Uuid::isValid($pin['queued_after'])
+                || $offset < 1 || fseek($this->stream, $offset-1) !== 0 || fgetc($this->stream) !== "\n") {
+                throw new RuntimeException('Invalid native queue boundary.');
+            }
+            // Continue reading after the private root. No new paste or synthetic receipt.
+            $this->position = $offset;
+            return new ClientTurn($pin['message'], AgentClient::Codex, $this->thread, $pin['line'], after: $pin['queued_after']);
+        }
         $this->position = $offset;
         $turn = new ClientTurn($pin['message'], $this->editor->client, $this->thread, $pin['line']);
         do {

@@ -487,6 +487,8 @@ trust_level = "trusted"
                     for command in burst:
                         check(command,'transmitted')
                         check('replay','transmitted')
+                        if command == burst[0]:
+                            check('recover-queue','resumed')
                     check('answer','waiting')
                     assert server.receipts == expected
                     server.release.set()
