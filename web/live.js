@@ -191,7 +191,11 @@ document.addEventListener('DOMContentLoaded', () => {
     // A frozen or cached page may never see a hidden event before it wakes up.
     window.addEventListener('pagehide', () => { suspend(); stop(); });
     document.addEventListener('freeze', () => { suspend(); stop(); });
-    document.addEventListener('resume', resume);
+    document.addEventListener('resume', () => {
+        resume();
+        // Android can thaw a visible page without visibilitychange or focus.
+        if (visible()) refreshVisible();
+    });
     window.addEventListener('pageshow', event => {
         resume();
         if (event.persisted) refreshVisible();

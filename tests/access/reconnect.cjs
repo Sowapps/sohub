@@ -84,15 +84,30 @@ module.exports = async function reconnect(context,base) {
         });
         await page.locator('#activity[data-state=working]').waitFor();
         await page.waitForFunction(()=>!active.syncing);
+        // A visible freeze can resume without a focus, visibility or online event.
+        previous.activity.observed_at=new Date().toISOString();
+        await page.locator('#draft').fill('Before sleep');
+        await page.evaluate(()=>{
+            document.dispatchEvent(new Event('freeze'));
+            document.dispatchEvent(new Event('resume'));
+            if (!active.syncing || document.querySelector('#activity').dataset.state!=='unknown')
+                throw Error('Missing immediate resume read');
+        });
+        await page.locator('#activity[data-state=working]').waitFor();
+        await page.waitForFunction(()=>!active.syncing);
+        assert.equal(await page.locator('#draft').inputValue(),'Before sleep');
+        await page.locator('#draft').fill('');
         // A request sent before hiding the document must not restore its previous status.
         await page.evaluate(async ()=>{
+            const previousHistory=active.history, sample=active.point.activity;
             const pending=syncHistory(false,true);
             Object.defineProperty(document,'hidden',{configurable:true,value:true});
             document.dispatchEvent(new Event('visibilitychange'));
             delete document.hidden;
             document.dispatchEvent(new Event('visibilitychange'));
             await pending;
-            if (document.querySelector('#activity').dataset.state!=='unknown') throw Error('Late pre-sleep read');
+            if (active.history!==previousHistory || active.point.activity!==sample ||
+                document.querySelector('#activity').dataset.state!=='unknown') throw Error('Late pre-sleep read');
         });
         previous.activity.observed_at=new Date().toISOString();
         await page.evaluate(()=>syncHistory(false,true));

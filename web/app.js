@@ -409,7 +409,9 @@ async function syncHistory(older = false, background = false) {
         query.set('sessions','continuous');
         if (older && chat.cursor) query.set('cursor', chat.cursor);
         const result = await request('messages.list.v1?' + query);
-        if (blocked || generation !== (chat.change || 0)) return;
+        // A pre-sleep page can describe a closed predecessor or superseded
+        // outbox. The finally block schedules a current authorized read.
+        if (lateRead(epoch) || blocked || generation !== (chat.change || 0)) return;
         if (result.archived_at || (chat.point.session_until && !result.session_until)) {
             const newlyClosed = !chat.point.archived_at;
             chat.point = {...chat.point, capabilities:[], archived_at:result.archived_at || chat.point.session_until};
@@ -430,7 +432,6 @@ async function syncHistory(older = false, background = false) {
         } else if (result.session_until) chat.point.session_until = result.session_until;
         if (chat.point.session_until) {
             chat.point.activity = result.activity;
-            if (lateRead(epoch)) holdActivity(result.activity);
             if (active === chat) showActivity();
         }
         // A live update can beat the POST response or supply its lost receipt.
@@ -501,7 +502,7 @@ async function syncHistory(older = false, background = false) {
         if (!chat.initialized && !chat.recovering && active === chat) void recovery.start(chat);
         else if (chat.initialized && active===chat) void recovery.revisit(chat);
     } catch {
-        chat.syncNotice = background && chat.updated ? t.staleInbox : t.unavailable;
+        if (!lateRead(epoch)) chat.syncNotice = background && chat.updated ? t.staleInbox : t.unavailable;
     } finally {
         if (chat.syncNotice === t.loading) chat.syncNotice = '';
         chat.syncing = false;
