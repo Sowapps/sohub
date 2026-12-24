@@ -34,8 +34,10 @@ def findings(runs):
         seconds, status = attempts[-1]
         if len(attempts)>1:
             yield f'{name} repeated {len(attempts)} times. Explain the retry or fix the runner.'
-        if status != 0:
-            yield f'{name} latest run failed or incomplete.'
+        if status is None:
+            yield f'{name} in progress or incomplete.'
+        elif status != 0:
+            yield f'{name} failed after {seconds}s (exit {status}).'
         else:
             yield f'{name} passed in {seconds}s.'
 

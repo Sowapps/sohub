@@ -177,9 +177,12 @@ def switch(item,mode):
     verify(item)
 
 
-def save(current,previous):
+def save(current,previous,interrupted=False):
     pending=STATE.with_suffix('.next')
-    pending.write_text(json.dumps(dict(current=current,previous=previous))+'\n')
+    record=dict(current=current,previous=previous)
+    if interrupted:
+        record['recover']=True
+    pending.write_text(json.dumps(record)+'\n')
     os.replace(pending,STATE)
 
 
@@ -189,6 +192,8 @@ def deliver(old,item,mode,built,rollback=False):
         require(len(before)==len(INFRA),'Infrastructure incomplete. Check status first.')
         configure(old)
         configure(item)
+        prior=json.loads(STATE.read_text()).get('previous') if STATE.exists() else None
+        save(old,prior,interrupted=True)
     result=dict(mode=mode,revision=item['revision'],built=built,rollback=rollback,ok=False)
     monitor=Monitor()
     started=time.monotonic()
@@ -202,8 +207,7 @@ def deliver(old,item,mode,built,rollback=False):
             if mode=='code':
                 print('Release check failed. Restoring previous compatible code.',flush=True)
                 switch(old,'code')
-                if not STATE.exists():
-                    save(old,None)
+                save(old,prior)
                 result['restored']=True
             raise
         save(item,old if mode=='code' else None)
@@ -239,6 +243,14 @@ def run(action):
     release['tracked']()
     state=json.loads(STATE.read_text()) if STATE.exists() else {}
     old=state.get('current')
+    if state.get('recover'):
+        require(action=='rollback','Interrupted code switch. Check status and use rollback.')
+        require(release['compatible'](old['stack'],revision,release['STACK']),
+                'Restore the delivery configuration before resuming.')
+        switch(old,'code')
+        save(old,state.get('previous'))
+        print('Recovered previous verified code.')
+        return
     if action=='revision':
         require(old,'No mounted release recorded.')
         configure(old)

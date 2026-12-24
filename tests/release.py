@@ -105,4 +105,13 @@ with tempfile.TemporaryDirectory() as work:
         metrics=[json.loads(line) for line in (private/'deployments.jsonl').read_text().splitlines()]
         assert not metrics[0]['ok'] and metrics[0]['restored'] and metrics[2]['rollback']
         assert all(not m['built'] and not m['infrastructure_changed'] for m in metrics)
+        main['switch'].side_effect=[ValueError('bad release'),ValueError('restore interrupted')]
+        with refused(): main['deliver'](old,new,'code',False)
+        assert json.loads(main['STATE'].read_text())==dict(current=old,previous=new,recover=True)
+        main['switch'].side_effect=None
+        with patch.dict(main['release'],tracked=Mock(),head=Mock(return_value=second),compatible=Mock(return_value=True)):
+            with refused(): main['run']('deploy')
+            main['run']('rollback')
+        assert main['switch'].call_args.args==(old,'code')
+        assert json.loads(main['STATE'].read_text())==dict(current=old,previous=new)
     print('Targeted deployment, failed verification recovery, explicit rollback and timings passed.')
