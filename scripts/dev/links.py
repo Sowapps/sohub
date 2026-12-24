@@ -5,6 +5,7 @@
 Python never reads the screen or sends input. It only starts, watches and stops the existing PHP pipe.
 """
 import fcntl
+import io
 import json
 import os
 from pathlib import Path
@@ -230,8 +231,10 @@ def runtime(until):
     return compose, env, time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(until))
 
 
-def serve(name, *, renewal=(), expected=None):
+def serve(name, *, renewal=(), expected=None, profile=None):
     cfg = load(name)
+    if profile is not None and cfg != profile:
+        raise ValueError("Renewal profile changed")
     pinned = identity(cfg)
     if expected is not None and pinned != expected:
         raise ValueError('Original client changed')
@@ -317,9 +320,9 @@ def renew(name, cfg, pinned, pair, eligible):
     while time.time() < cfg['until']:
         if not active(name) and cfg['until']-time.time() > 5:
             raise ValueError('Early retirement')
-        if identity(cfg) != pinned:
-            raise ValueError('Client changed before expiry')
-        time.sleep(min(15, max(0, cfg['until']-time.time())))
+        monitor(cfg, pinned, io.BytesIO())
+        remaining = cfg['until'] - time.time()
+        time.sleep(min(15, max(0, remaining-5 if remaining > 5 else remaining)))
     for _ in range(30):
         if not active(name):
             break
@@ -335,11 +338,12 @@ def renew(name, cfg, pinned, pair, eligible):
             raise ValueError('Target changed')
         directory = profile_dir(name)
         pending = directory / str(uuid.uuid4())
+        profile = dict(cfg,until=int(time.time())+86400)
         with pending.open('x') as out:
-            json.dump(dict(cfg,until=int(time.time())+86400),out)
-        os.replace(pending,directory/'config.json')
+            json.dump(profile,out)
         sp.run([*mux(name),'rename-session','-t','='+session(name)+'-renew',session(name)],check=True)
-    return serve(name,renewal=pair,expected=pinned)
+        os.replace(pending,directory/'config.json')
+    return serve(name,renewal=pair,expected=pinned,profile=profile)
 
 
 def watch(name):

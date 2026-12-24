@@ -266,6 +266,14 @@ with tempfile.TemporaryDirectory(dir='/tmp') as raw:
     eligible = Mock()
     def renew():
         return links['renew']('alpha',config,PIN,pair,eligible)
+    with patch('time.time',return_value=config['until']-16), patch('time.sleep') as delay, patch.dict(glob,active=lambda _: False):
+        refused(renew,'early retirement')
+        assert not delay.called
+        check = Mock(side_effect=[OSError(), PIN, ('other',)])
+        with patch.dict(glob,active=lambda _: True,identity=check):
+            refused(renew,'changed client while waiting')
+            assert check.call_count == 3 and delay.call_args.args == (11,)
+    refused(lambda: links['serve']('alpha',profile=dict(config,label='other')),'replaced renewal profile')
     with patch('time.time',return_value=config['until']+1), patch('time.sleep'), \
             patch.dict(glob, identity=lambda _: PIN, active=lambda _: False, serve=Mock(return_value=0)), \
             patch('subprocess.run') as start:
@@ -283,7 +291,7 @@ with tempfile.TemporaryDirectory(dir='/tmp') as raw:
         finally:
             os.umask(old)
         eligible.assert_called_with([config[k] for k in ('actor','org','label','until')],pair,closed=True)
-        glob['serve'].assert_called_once_with('alpha',renewal=pair,expected=PIN)
+        glob['serve'].assert_called_once_with('alpha',renewal=pair,expected=PIN,profile=links['load']('alpha'))
         assert links['load']('alpha')==dict(config,until=config['until']+1+86400)
     print('Original device renewal, new approval, withdrawal and changed target passed.')
     for endpoint in held:
