@@ -186,6 +186,9 @@ module.exports = async function preferences(context,base) {
         await page.locator('#back').tap();
         await open('Studio');
         await checked(false,true);
+        await send('Keep the displayed queue choice');
+        await until(()=>sent.length===4);
+        assert.deepEqual(sent.at(-1),['Keep the displayed queue choice','queue']);
         await page.locator('#details').tap();
         await feedback.getByText('Garder la version du serveur').tap();
         await checked(true);
@@ -195,7 +198,7 @@ module.exports = async function preferences(context,base) {
         await open('Legacy');
         assert(await contact.isHidden());
         await send('Unsupported');
-        await until(()=>sent.length===4);
+        await until(()=>sent.length===5);
         assert.deepEqual(sent.at(-1),['Unsupported','queue']);
         await page.goto(base+'/app/access');
         await accountState(true);

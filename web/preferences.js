@@ -241,6 +241,7 @@ const timingPreferences = (() => {
     if (partition && (find('#accountSwitch') || find('#interrupt'))) document.addEventListener('DOMContentLoaded',()=>{
         let leaving=false;
         document.addEventListener('sohub-suspending',()=>{ leaving=true; },true);
+        window.addEventListener('pageshow',()=>{ leaving=false; });
         document.addEventListener('sohub-ended',()=>{
             states.clear();
             if (leaving) return;

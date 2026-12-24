@@ -32,7 +32,10 @@ module.exports = async function settings(context,base) {
         if (url.includes('sessions.configure')) {
             ++writes;
             const data=route.request().postDataJSON();
-            assert.equal(data.expected_revision,policy.revision);
+            if (data.expected_revision!==policy.revision) {
+                errors.push('Unexpected write on obsolete policy');
+                return route.fulfill({status:409,json:{error:{code:'stale_revision'}}});
+            }
             if (holdWrite) await holdWrite;
             policy={...policy,mode:data.input.mode,detail:data.input.detail,catch_up:data.input.catch_up,revision:policy.revision+1};
             if (loseResponse) return route.abort();
@@ -258,6 +261,18 @@ module.exports = async function settings(context,base) {
         await page.evaluate(()=>window.restoreSharingStorage());
         await online(false);
         await save('explicit');
+        // An older read matching our draft must not make it look acknowledged.
+        const currentPolicy=policy;
+        policy={...policy,revision:8,mode:'explicit'};
+        const obsolete=page.waitForResponse(r=>r.url().includes('sessions.preferences'));
+        await online(true);
+        await (await obsolete).finished();
+        await page.evaluate(()=>navigator.locks.request('sohub.sharing.v1/'+document.body.dataset.preferenceScope+'/'+scope+'/'+active.point.id,()=>true));
+        assert(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('sohub.sharing.v1/') && k.endsWith('/'+active.point.id))),
+            'An obsolete read cannot acknowledge a new local edit');
+        assert.equal(await page.evaluate(()=>active.policy.revision),11);
+        console.log('Older policy matching a new draft ignored.');
+        policy=currentPolicy;
         revoked=true;
         await online(true);
         await page.waitForFunction(()=>active.policy===null);

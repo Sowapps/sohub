@@ -136,6 +136,7 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
     }
     let leaving = false;
     document.addEventListener('sohub-suspending',()=>{ leaving = true; },true);
+    window.addEventListener('pageshow',()=>{ leaving=false; });
     document.addEventListener('sohub-ended',()=>{
         memory.clear();
         if (leaving) return;
@@ -282,6 +283,8 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
         try {
             const fresh = await read(chat);
             if (!matches() || fresh.id!==chat.point.id || !valid(fresh) || !navigator.onLine) return;
+            // Keep the draft pending for the next refresh, even if an old read matches it.
+            if (fresh.revision < chat.policy?.revision) return;
             let policy = fresh;
             if (!same(fresh,item.draft)) {
                 // A long-disconnected viewer should review a change before

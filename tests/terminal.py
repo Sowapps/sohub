@@ -193,6 +193,9 @@ trust_level = "trusted"
 """)
             args=[exe,'--no-daemon','--sandbox','read-only','--no-alt-screen']
         else:
+            # Anchor trust to this new, disposable directory even if a parent
+            # looks like a Git worktree. Never approve a shared worktree root.
+            sp.run(['git','-c','init.templateDir=','init','-q',str(work)],env=env,check=True,timeout=5)
             cfg=root/'.claude'
             cfg.mkdir()
             (cfg/'.claude.json').write_text(json.dumps({'hasCompletedOnboarding':True,'theme':'dark','lastOnboardingVersion':'2.1.347'}))

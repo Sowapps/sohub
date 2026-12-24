@@ -153,6 +153,13 @@ DocumentRoot "{doc}"
                 os.environ.clear()
                 os.environ.update(env)
                 runpy.run_path('tests/terminal.py')['probe'](client, browser=True)
+            except Exception:
+                # The disposable cluster disappears on exit. Only report known
+                # categories, never statements, parameters or request contents.
+                log = (root/'postgres.log').read_text(errors='replace')
+                for reason in ('lock timeout', 'statement timeout', 'deadlock detected', 'could not serialize access'):
+                    print('Fixture database', reason, log.count(reason), flush=True)
+                raise
             finally:
                 os.environ.clear()
                 os.environ.update(saved)
