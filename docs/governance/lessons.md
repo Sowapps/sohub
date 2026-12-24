@@ -157,3 +157,7 @@ An agent can work on a private task while multiple phone messages are already in
 ## A visible action can still violate its requirement
 
 The mobile test checked the right edge of Send. A round 44 px button passed while almost all of the row was empty. Compare both edges against the editor and test a long draft with a quotation and four images at the smallest supported height. Check hit testing as well as coordinates. Exercise delayed recovery twice, with and without immediate input, and verify another contact cannot see the previous draft. Test an unread update while a directory row retains keyboard focus.
+
+## A stopped connector and a live conversation · 24 December 2026
+
+A driver stopped after a terminal submission lacked confirmation. The agent kept working, but its contact became read-only. Another driver stopped after local submission and before the server could confirm the receipt. The previous enrollment retry handled neither case. Treat the driver, server binding, mobile access, native input and reply as separate observations. Resume only the same authorized target after a connector failure. A new approval is inappropriate for a transient driver crash. Test both a real child interruption and a replaced client. Report uncertain delivery separately and never replay by assumption.

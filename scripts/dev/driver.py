@@ -2,6 +2,7 @@
 """Supervise the enrollment pipe and the live driver. Never replay a message."""
 import json
 import os
+import re
 import stat
 import subprocess as sp
 import time
@@ -21,22 +22,27 @@ def checkpoint(raw, ledger, until):
         data = json.loads(raw)
         if set(data) != {'host','session','contact','instance','recipient','resume_thread','deadline','socket'}:
             return None
+        if not re.fullmatch('[a-f0-9]{64}',data['resume_thread']):
+            return None
+        if not all(re.fullmatch('sh_[0-9a-f]{64}',data[key]) for key in ('host','session')):
+            return None
         for key in ('contact','instance','recipient'):
             if str(uuid.UUID(data[key])) != data[key]:
                 return None
         if data['deadline'] != time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(until)):
             return None
         socket = data.pop('socket')
-        if socket:
-            path = Path(ledger)/(data['contact']+'.sock')
-            try:
-                info = path.lstat()
-            except FileNotFoundError:
-                pass
-            else:
-                if not stat.S_ISSOCK(info.st_mode) or info.st_uid != os.getuid() or [info.st_dev,info.st_ino] != socket:
-                    return None
-                path.unlink()
+        if not isinstance(socket,list) or len(socket)!=2 or not all(type(v) is int and v>=0 for v in socket):
+            return None
+        path = Path(ledger)/(data['contact']+'.sock')
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            pass
+        else:
+            if not stat.S_ISSOCK(info.st_mode) or info.st_uid != os.getuid() or [info.st_dev,info.st_ino] != socket:
+                return None
+            path.unlink()
         return json.dumps(data).encode()+b'\n'
     except (ValueError,TypeError,AttributeError,OSError):
         return None

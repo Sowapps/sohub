@@ -10,7 +10,7 @@ Run the link on the Linux host that owns the tmux server. Use a trusted private 
 php scripts/link.php codex "$binary" "$socket" "$pane" "$log" "$ledger" "$name" "$until" < "$host_secret_file"
 ```
 
-The foreground process registers a fresh contact, waits for messages and returns final replies through a separate session credential. Stop it with a normal termination signal on a CLI with signal support. Check retirement in the hub after a crash. Never repoint a running contact. A restart needs a fresh registration. Resolve unknown outcomes locally before composing another message.
+The foreground process registers a fresh contact, waits for messages and returns final replies through a separate session credential. Stop it with a normal termination signal on a CLI with signal support. Check retirement in the hub after a crash. Never repoint a running contact. A standalone start needs a fresh registration. Managed connectors recover the same live binding after a driver crash. Resolve unknown outcomes locally before composing another message.
 
 ## Boundaries
 
@@ -145,3 +145,9 @@ A suspended browser invalidates its local activity objects. On return an authent
 Give each agent the [channel guide](agent.md) at startup. The development connectors also attach a short, fixed cue to the first suitable mobile envelope after launch. This works for an existing project without editing its own instructions. A long message keeps its full payload and leaves the cue for another turn. No separate user input is synthesized. The sender's permissions and sharing preferences are unchanged.
 
 Use the [development commands](../scripts/dev/README.md#agent-routing) to check routing. The proof is local to one process and contact. Keep a mobile reply inside its matching turn. Never use an independent post to reconstruct or duplicate a lost answer.
+
+### Automatic recovery · v1.0.0-r13
+
+A registered Codex or Claude driver gives its local supervisor a single recovery record through an inherited private pipe. It contains the existing credentials, exact contact, instance, recipient, conversation key, publisher socket identity and unchanged deadline. It is never written to the log or a file. The supervisor waits for a failed process to exit and checks the original client again before passing this record to a replacement on standard input. The replacement verifies the conversation and queries the existing sharing policy on the server before reporting registration. No enrollment operation or new phone gesture is involved.
+
+If the child was killed, only its own matching stale socket may be removed. Retry delays start at one second and stop increasing at thirty seconds. Expiry, an explicit stop, a changed target, incomplete recovery data and rejected permissions prevent recovery. Loss of the supervisor itself also loses the in-memory record. A message accepted by a terminal just before a crash can lack a receipt or correlated reply. Do not send it again automatically. The server still enforces conversation order.

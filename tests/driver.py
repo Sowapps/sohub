@@ -49,3 +49,64 @@ sys.exit(75 if line=='' else 0 if line=='fixture\\n' else 1)
     assert exercise(stop,receiver=[sys.executable,'-IB','-c','pass'])==1
     assert exercise(stop,package=b'fixture\n')==0
     print('Interrupted offer retried once. Replacement, expiry, ambiguous exit and prior registration refused.')
+
+# A live controller may only resume its own complete, current child frame.
+import json
+import socket
+import uuid
+
+with tempfile.TemporaryDirectory() as work, tempfile.TemporaryFile() as output:
+    root = Path(work)
+    deadline = int(time.time()) + 600
+    frame = dict(contact=str(uuid.uuid4()), instance=str(uuid.uuid4()), recipient=str(uuid.uuid4()),
+                 host='sh_'+'0'*64, session='sh_'+'1'*64, resume_thread='a'*64,
+                 socket=None, deadline=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(deadline)))
+    raw = json.dumps(frame).encode()+b'\n'
+    check = driver['checkpoint']
+    assert not check(raw[:-1], root, deadline)
+    assert not check(raw+raw, root, deadline)
+    assert not check(raw, root, deadline-1)
+    assert not check(raw.replace(b'aaaa',b'xxxx'), root, deadline)
+    assert not check(raw.replace(b'sh_',b'bad'), root, deadline)
+    path = root/(frame['contact']+'.sock')
+    with socket.socket(socket.AF_UNIX) as replacement:
+        replacement.bind(str(path))
+        changed = json.dumps(dict(frame,socket=[1,1])).encode()+b'\n'
+        assert not check(changed, root, deadline) and path.is_socket()
+        assert not check(raw, root, deadline) and path.is_socket()
+        stamp = path.stat()
+        valid = json.dumps(dict(frame,socket=[stamp.st_dev,stamp.st_ino])).encode()+b'\n'
+        assert check(valid, root, deadline) and not path.exists()
+    # Simulate multiple successive crashes, followed by a clean stop. Only the
+    # replacement's private stdin receives the binding. No second offer.
+    program = """import json,os,sys
+from pathlib import Path
+path=Path(sys.argv[1])/'calls'
+data=sys.stdin.buffer.readline()
+if not path.exists(): assert data == b'fixture\\n'
+else:
+ assert os.environ['SOHUB_DRIVER_HANDOVER']=='1'
+ assert json.loads(data)['instance']==sys.argv[2]
+with path.open('a') as f: print('run',file=f)
+if len(path.read_text().splitlines())==3: sys.exit(0)
+os.write(int(os.environ['SOHUB_RECOVERY_FD']),"""+repr(valid)+""")
+sys.exit(76)
+"""
+    command=[sys.executable,'-IB','-c',program,str(root),frame['instance'],'until']
+    def simulate(recheck):
+        with patch('time.sleep',lambda seconds:real_sleep(.015)):
+            return start([],os.environ,command,os.environ,output,lambda:None,
+                         recheck,deadline,b'fixture\n')
+    assert simulate(lambda:None)==0
+    assert (root/'calls').read_text().splitlines()==['run']*3
+    output.seek(0)
+    assert b'sh_' not in output.read()
+    (root/'calls').unlink()
+    try:
+        simulate(Mock(side_effect=ValueError('client replaced')))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('Changed target resumed')
+    assert (root/'calls').read_text().splitlines()==['run']
+    print('Repeated recovery, private state, expiry, socket replacement and client replacement passed.')

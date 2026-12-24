@@ -117,3 +117,7 @@ Use `python3 -IB scripts/dev/agent.py status` in the paired foreground client be
 
 Run `python3 -IB scripts/dev/criteria.py` to validate the [test map](../../docs/governance/acceptance.md). The archive exercise includes malformed and missing cases. Use `bash scripts/dev/checks.sh restore` for the separate temporary PostgreSQL recovery drill.
 After archive, endurance, terminal, codex, claude, outage and restore, run `python3 -IB scripts/dev/criteria.py --evidence` from the clean checkout. The report under local/checks matches the full Git revision and latest completion of each required suite. An interrupted or failed rerun invalidates earlier success. Record actual observed outcomes and counterexamples independently. Field labels remain open until the host signal, physical device or external client has its own proof.
+
+### Driver recovery checks
+
+Run `python3 -IB tests/driver.py` for pre-registration failure, two consecutive restarts and refusal on expiry, changed clients, incomplete state or a different socket. Use `bash scripts/dev/checks.sh codex` and `bash scripts/dev/checks.sh claude` on a clean revision. Both exercise the real supervisor through `tests/reconnect.py`, terminate only a disposable driver, verify a single unrevoked binding, then continue exchanging messages. Check for the same-contact marker before relying on a successful run. Status alone does not establish a phone receipt.
