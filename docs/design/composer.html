@@ -120,6 +120,13 @@ article blockquote{margin:5px 0;padding:6px 9px;border-left:3px solid var(--acce
 article.plan{touch-action:pan-y pinch-zoom}
 article.replyReady{box-shadow:inset 4px 0 var(--accent)}
 textarea:focus{min-height:min(68px,27dvh)}
+@media(max-width:859px){
+ .input:has(textarea:focus){display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+ .input:has(textarea:focus) :is(#send,#add){width:100%;border-radius:14px}
+ .input:has(textarea:focus) #send:after{content:"Send"}
+ .input:has(textarea:focus) #add:after{content:"Attachments"}
+ body:has(textarea:focus) nav{display:none}
+}
 </style>
 </head>
 <body>

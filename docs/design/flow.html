@@ -14,7 +14,20 @@ i,.send,.badge{display:grid;place-items:center;width:44px;height:44px;border-rad
 .history{overflow:auto;flex:1;min-height:50px}article{width:fit-content;max-width:85%;border-radius:16px;padding:12px;margin:8px 0;background:#f1eeea;overflow-wrap:anywhere}
 article.out{background:#ffe3cc;margin-left:auto}article small{margin-top:5px}.tools,form{display:flex;align-items:center;gap:6px}.extra{display:none}
 textarea{min-width:0;height:46px;resize:none}#expand{padding:0;flex:none}.editing{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
-.editing .extra{display:block;flex:1 0 0;min-width:max-content;border-radius:22px;color:#a43406;background:#fff1e7}.editing .tools{overflow:auto;gap:8px}.editing textarea{height:68px;border-color:#c2410c;outline:2px solid #c2410c;outline-offset:-2px;border-radius:15px;padding:10px 12px}.editing .send{justify-self:end}
+.editing .extra{display:block;flex:1 0 0;min-width:max-content;border-radius:22px;color:#a43406;background:#fff1e7}.editing .tools{overflow:auto;gap:8px}.editing textarea{height:68px;border-color:#c2410c;outline:2px solid #c2410c;outline-offset:-2px;border-radius:15px;padding:10px 12px}.editing .send,#remote .pill{width:100%;border-radius:14px}
+.editing .send{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:650}
+.editing .send:after{content:"Send"}
+#mixed .strip{display:flex;gap:8px;overflow:auto;padding:6px 0}
+#mixed .strip span{background:#ffead9;border-radius:10px;padding:12px;min-width:54px;text-align:center}
+#mixed .saved{padding:10px;background:#fff2e8;border-left:3px solid #c2410c;font-size:14px}
+#mixed .history{min-height:0}#mixed .tools button{background:#fff1e7;color:#a43406;width:100%}
+@media(max-height:500px){
+ body:has(#mixed:not([hidden])) nav{display:none}
+ body:has(#mixed:not([hidden])) main{padding-block:3px}
+ #mixed{height:calc(100dvh - 12px);min-height:0}
+ #mixed .saved{padding:5px}
+ #mixed .editing textarea{height:48px}
+}
 @media(prefers-reduced-motion:no-preference){.editing .tools,.editing .send{animation:appear .14s ease-out}textarea{transition:height .14s}}@keyframes appear{from{transform:translateY(4px);opacity:.2}}
 dialog{width:min(100%,480px);max-width:100%;max-height:88dvh;border:0;border-radius:22px 22px 0 0;margin:auto auto 0;padding:20px}dialog::backdrop{background:#18141266}dialog button,.primary{width:100%}dialog button{text-align:left}dialog .primary{text-align:center}details,select,input{margin:8px 0}
 #account{padding:16px;border-top:5px solid #ff5f00;border-radius:14px}#account strong{color:#ff5f00}#account button{background:#ff5f00}footer{font-size:12px;text-align:center;color:#605e5c;padding:6px}
@@ -36,12 +49,13 @@ button,a{font-weight:700}article{font-size:15px;padding:10px 12px;border-radius:
 #remote header small{font-weight:500}#remote .pill{color:#a5380c;background:#fff1e8;border-radius:22px;padding-inline:14px}
 #remote .history{padding-top:12px}#remote .history p{font-size:13px;text-align:center;color:#655f5b}#remote .tools button{min-width:0}
 </style>
-<nav><a href="#remote">Remote work</a><a href="#remote" id="simulate">Change state</a><a href="#delivery">Delivery</a><a href="#list">Messages</a><a href="#resume">Resume</a><a href="#reconnect">Reconnect</a><a href="#connections">Sessions</a><a href="#refused">Refusal</a><a href="#chat">Compose</a><a href="#menu">Actions</a><a href="#contact">Contact</a><a href="#account">Sign in</a><a href="#expired">Access</a></nav>
+<nav><a href="#mixed">Saved draft</a><a href="#remote">Remote work</a><a href="#remote" id="simulate">Change state</a><a href="#delivery">Delivery</a><a href="#list">Messages</a><a href="#resume">Resume</a><a href="#reconnect">Reconnect</a><a href="#connections">Sessions</a><a href="#refused">Refusal</a><a href="#chat">Compose</a><a href="#menu">Actions</a><a href="#contact">Contact</a><a href="#account">Sign in</a><a href="#expired">Access</a></nav>
 <main>
 <section id="remote" class="chat">
 <header><a href="#list" aria-label="Messages · Other new messages">←</a><b>Atlas · Codex<small id="remoteState">Working · Studio</small></b></header>
 <div class="history"><article>I’m running the mobile checks.<small>14:02 · Progress</small></article>
 <article class="out">Include the offline case.<small>14:03 · Queued in Codex</small></article>
+<article class="out">Review the file.<small>14:04 · Reply kept on the computer after local input</small></article>
 <p role="status" id="remoteNote" hidden></p></div>
 <div><button class="pill" aria-pressed="false">Next message · Queue ⌄</button></div>
 <div class="editing"><div class="tools"><i>+</i><button class="extra">Photos</button><button class="extra">Camera</button></div>
@@ -89,21 +103,35 @@ button,a{font-weight:700}article{font-size:15px;padding:10px 12px;border-radius:
 <div id="choices"><label>Include<select><option>Final replies only</option><option selected>Conversation</option><option>Conversation and progress</option></select></label>
 <label>Recent messages to retrieve<select id="recent"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></label></div>
 <p id="help"></p><button class="primary" data-close>Save</button><button data-close>Close</button></dialog>
+<section class="chat" id="mixed" hidden>
+<div class="tools"><a class="accent" href="#list">←</a><b>Atlas · Codex</b></div>
+<div class="history"><article>Any screenshots?<small>14:05</small></article></div>
+<div class="saved">Replying to Atlas · Any screenshots?</div>
+<div class="strip" aria-label="Four draft attachments"><span>01</span><span>02</span><span>03</span><span>04</span></div>
+<div class="editing"><div class="tools"><button id="reviewDraft">Check the saved draft again</button></div>
+<textarea aria-label="Saved draft">Here are the four screenshots.</textarea><button class="send" aria-label="Send">↑</button></div>
+</section>
 </main><footer>Interactive preview · No data is sent</footer>
 <script>
-const $=s=>document.querySelector(s), form=$('form'), field=$('textarea');
+const $=s=>document.querySelector(s), form=$('form'), field=form.querySelector('textarea');
 function setting(){
  const i=$('#mode').selectedIndex;
  $('#choices').hidden=i===0;
  $('#help').textContent=['Only explicit messages are shared.','When opened or refreshed, retrieve recent messages. They may contain sensitive text.','Retrieve recent messages and follow new ones. They may contain sensitive text.'][i];
 }
+$('#reviewDraft').onclick=()=>{
+ const field=$('#mixed textarea'), message=field.value;
+ field.disabled=$('#mixed .send').disabled=true;
+ field.value='Restoring draft…';
+ setTimeout(()=>{field.value=message;field.disabled=$('#mixed .send').disabled=false},900)
+};
 $('#mode').onchange=setting;
 setting();
 function show(){
  const id=location.hash.slice(1)||'list';
  const modal=document.getElementById(id);
  document.querySelectorAll('dialog[open]').forEach(d=>d.close());
- document.querySelectorAll('section').forEach(node=>node.hidden=node.id!==(['remote','delivery','expired','connections','refused','account','list','resume','reconnect'].includes(id)?id:'chat'));
+ document.querySelectorAll('section').forEach(node=>node.hidden=node.id!==(['mixed','remote','delivery','expired','connections','refused','account','list','resume','reconnect'].includes(id)?id:'chat'));
  if(modal?.tagName==='DIALOG')modal.showModal();
 }
 addEventListener('hashchange',show);show();
@@ -125,7 +153,7 @@ $('.quote').onclick=()=>{const row=$('#original');row.focus({preventScroll:true}
 $('#expand').onclick=()=>field.focus();
 form.addEventListener('focusin',()=>form.classList.add('editing'));
 form.addEventListener('focusout',e=>{if(!form.contains(e.relatedTarget))form.classList.remove('editing')});
-form.onsubmit=e=>{e.preventDefault();if(field.value.trim()){const a=document.createElement('article');a.className='out';a.textContent=field.value;$('.history').append(a);field.value='';a.scrollIntoView()}field.focus()};
+form.onsubmit=e=>{e.preventDefault();if(field.value.trim()){const a=document.createElement('article');a.className='out';a.textContent=field.value;$('#chat .history').append(a);field.value='';a.scrollIntoView()}field.focus()};
 $('[data-connect]').onclick=e=>{e.target.disabled=true;e.target.textContent='Checking availability…';e.target.nextElementSibling.textContent='Approval received · Waiting for the session…';setTimeout(()=>{if(location.hash==='#reconnect')location.hash='#chat';e.target.disabled=false;e.target.textContent='Reconnect';e.target.nextElementSibling.textContent=''},1300)};
 for(const button of document.querySelectorAll('#connections article button'))button.onclick=()=>{
  button.disabled=true;button.textContent='Connecting…';button.nextElementSibling.textContent='Checking approval…';

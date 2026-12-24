@@ -120,7 +120,7 @@ On wake, distinguish offline, checking, a current observation, expired evidence 
 
 ### Mobile input alignment · 24 December
 
-Use the [interactive composer](flow.html#chat) with the keyboard open. The editor occupies the full content width. The action row spans the same width, with a circular plus control followed by two equally sized shortcuts. Align the single send button to the editor's trailing edge on its own row. Keep the image strip above the shortcuts. Preserve the compact resting state and desktop layout.
+Use the [interactive composer](flow.html#chat) with the keyboard open. The editor occupies the full content width. The action row spans the same width, with a circular plus control followed by two equally sized shortcuts. Align both edges of the single Send button with the editor on its own row. Keep the image strip above the shortcuts. Preserve the compact resting state and desktop layout.
 
 ### Mobile continuity
 
@@ -149,3 +149,7 @@ A [connection failure](flow.html#refused) must stay readable after a background 
 [Switching, busy input and local attention](flow.html#remote). Keep the current composer, its attachments and its scroll anchor in place as another conversation receives a message. The return control signals other new messages without exposing content. The directory retains a count for each conversation until the corresponding entries are opened. An open conversation is not evidence that a person read its messages. Show how to guide a capable busy session separately from its ordinary queue. Local approval stays on the computer. The last authorized view remains usable during a brief outage, with a stale indication until recovery.
 
 [Same-name approvals](flow.html#connections) retain distinct labels even for requests created within one millisecond. [Conversation list](flow.html#list) uses the same distinction for otherwise identical rows. Opening a notification must not replace a different selection made while it was loading. Preserve the active organization and require its current device rights again on return.
+
+## X · Combined checks
+
+Compare the [restored draft](flow.html#mixed) and [local input](flow.html#remote) with the narrow, short and wide views. In the draft example, recheck the draft to see the waiting state. Compare the [acceptance criteria](../governance/acceptance.md) for width, availability and recovery independently. The [composer](composer.html) exercises the attachment picker separately.

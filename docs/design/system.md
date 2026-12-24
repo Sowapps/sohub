@@ -103,7 +103,7 @@ Use the warm question surface, a 1 px accent border, 14 px radius and 12 px gaps
 
 Keep the account identity independent. Sowapps retains its #ff5f00 accent, white card, type and sign-in controls. Collapse the introductory panel on small screens, keeping the brand and app destination. SoHub uses its existing burnt orange #c2410c for actions, #fff1e7 for soft controls, #1d1d1f for text and a quiet neutral separator. Conversation rows have a 40px initial, labelled activity, one preview line, a local time and a compact unread badge. Keep history in a separate labelled section. Never use color alone for availability.
 
-At rest the mobile composer is one row. On focus move actions into a 44px toolbar above a full-width editor, with one round 44px send control below on the trailing edge. Group the image strip and quoted message above the tools. Limit motion to 140ms, honor reduced motion and keep composing after send. Only show supported actions. Keep a scrollable transcript with the latest message in view. Allow the toolbar to scroll horizontally before shrinking targets.
+At rest the mobile composer is one row. On focus move actions into a 44px toolbar above a full-width editor, with one full-width Send control below, at least 44px high. Group the image strip and quoted message above the tools. Limit motion to 140ms, honor reduced motion and keep composing after send. Only show supported actions. Keep a scrollable transcript with the latest message in view. Allow the toolbar to scroll horizontally before shrinking targets.
 
 Show a date through seconds above message actions. Open evidence separately. Contact settings open with known values and the last activity. Disclose identity and diagnostics on demand. A bottom sheet has a close button and supports a downward drag from the handle. Confirm sharing only after revalidation. A conflicting change requires review. Preserve input and keyboard while the background refreshes.
 
@@ -113,7 +113,7 @@ Use the existing compact message bubble. Mark locally saved messages with a warm
 
 ### Focused composer
 
-Use 12 px side gutters on phones and at least 12 px below Send, respecting the safe area. Leave 10 px of visible space between the three rows. Keep 8 px between actions and a 44 px target for the plus and send buttons. The gallery and camera actions share the remaining width and may scroll with the toolbar for enlarged labels. Use one 2 px inset focus outline on the editor. Its outside edge aligns with the toolbar. Preserve a clear focus indicator and reduced motion.
+Use 12 px side gutters on phones and at least 12 px below Send, respecting the safe area. Leave 10 px of visible space between the three rows. Keep 8 px between actions and a minimum 44 px target for each action. The gallery and camera actions share the remaining width and may scroll with the toolbar for enlarged labels. Use one 2 px inset focus outline on the editor. Its outside edge aligns with the toolbar. Preserve a clear focus indicator and reduced motion.
 
 ### Navigation, drafts and updates
 
@@ -144,3 +144,9 @@ Use an accent dot with a white keyline inside the 44 px back control and an acce
 ### Same-name connections and recovery
 
 Distinguish simultaneous identical labels using the shortest distinct trailing reference starting at six characters. Show it as secondary metadata only where ambiguity exists. A renewal reference belongs to its offer. Keep the approved contact ID for routing. The Messages tab may show the same accent dot from another area. Keep stale data labeled during a failed refresh and restore the reading anchor of each conversation on return.
+
+## Recovery and single actions · X
+
+The [mixed draft](flow.html#mixed) and [remote work](flow.html#remote) screens show the acceptance targets. Use the existing action colors. A single action on a separate row fills its content column. In the mobile editor, label the wide Send action and center its arrow and label. Keep the compact icon when sharing the row. When only one attachment action remains, expand it. Keep 12 px side margins and at least 44 px hit targets. With a short viewport, prioritize the editor and Send, limit the editor height and allow the remaining context to scroll separately. Preserve the order of the quote, images, tools, text and Send.
+
+While a saved draft is being checked, show a read-only restoring state and prevent changes to its text, images and reference. Restore after ownership and authorization are confirmed. If recovery is unavailable, explain what remains on the device. Never restore guidance as an implicit choice for a new message. Keep the selected directory row in focus while updating other unread counts. When verified local input changes the audience of a reply, explain in the outgoing bubble that the answer stays on the computer. Do not expose the input or imply that a private reply was published.
