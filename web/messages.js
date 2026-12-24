@@ -135,7 +135,8 @@ const messageView = (() => {
                     const tr = table.insertRow();
                     for (const value of values) {
                         const cell = element(type,'');
-                        cell.style.textAlign=align[tr.cells.length-1] || 'left';
+                        if (type==='th') cell.scope='col';
+                        cell.style.textAlign=align[tr.cells.length] || 'left';
                         inline(cell,value);
                         tr.append(cell);
                     }
@@ -143,6 +144,10 @@ const messageView = (() => {
                 row(cells(line),'th');
                 i++;
                 while (lines[i+1]?.includes('|')) row(cells(lines[++i]),'td');
+                if (align.length===2 && align.every(value=>value==='left')
+                    && Array.from(table.rows).every(row=>row.cells.length===2)) {
+                    table.classList.add('reportRows');
+                }
                 wrap.append(table);
                 body.append(wrap);
             } else if (title || /^> /.test(line)) {

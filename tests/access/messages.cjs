@@ -108,6 +108,10 @@ module.exports = async function messages(context, base) {
                 && node.getClientRects().length && getComputedStyle(node).textDecoration.includes('underline')));
             await page.waitForFunction(()=>document.querySelector('.messageBody strong a').getBoundingClientRect().top>0);
             await links.first().tap({trial:true});
+            const firstRow=content.locator('table').first().locator('td').first();
+            assert(await firstRow.evaluate(node=>node.clientWidth>180 && node.clientHeight<38
+                && node.nextElementSibling.getBoundingClientRect().top>=node.getBoundingClientRect().bottom));
+            assert.equal(await content.locator('table').last().locator('td').last().evaluate(node=>node.style.textAlign),'right');
             if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/report'+width+'.png'});
         }
         await page.setViewportSize(viewport);

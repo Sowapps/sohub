@@ -68,7 +68,6 @@
 .messageBody li + li, .messageBody li > :is(ul,ol) { margin-top: .25em }
 .messageBody :is(td,th) { vertical-align: top }
 .messageBody .tableWrap { max-width: 100% }
-.messageBody td:first-child { overflow-wrap: anywhere }
 .messageBody :is(ol,ul) :is(ol,ul) { padding-left: 1.1em }
 .messageBody ul, .messageBody ol { padding-left: 1.5em }
 .messageBody pre, .messageBody .tableWrap { overflow-x: auto; overscroll-behavior-x: contain; border-radius: 9px }
@@ -79,6 +78,14 @@
 .messageBody table { min-width: 100%; background: white; border-collapse: collapse; font-size: .875rem }
 .messageBody td, .messageBody th { text-align: left; padding: 6px 9px; border-bottom: 1px solid var(--line); overflow-wrap: normal }
 .messageBody th { color: #58534f; font-size: .8125rem }
+@media (max-width: 540px) {
+    .messageBody .reportRows, .reportRows :is(tbody,tr,td) { display: block }
+    .reportRows tr { border-bottom: 1px solid var(--line); padding: 6px 10px }
+    .messageBody .reportRows :is(td,th) { border: none; padding: 2px 0; overflow-wrap: anywhere }
+    .reportRows th { display: inline }
+    .reportRows th + th::before { content: ' / ' }
+    .reportRows td:first-child { font-weight: bold }
+}
 .messageBody a { color: #893609; text-decoration: underline; text-underline-offset: .15em; -webkit-touch-callout: default }
 @media (pointer:coarse) { .messageBody { user-select: none } .messageBody a { user-select: text } }
 #messageOptions { position: fixed; inset: auto 0 0; width: min(100%, 540px); max-width: none; max-height: 90dvh;
