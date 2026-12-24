@@ -4,7 +4,7 @@
 <title>SoHub · Conversation studio</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#1d1d1f;background:#f4f1ed;font:16px/1.35 system-ui}
-[hidden]{display:none!important}main,nav{max-width:510px;margin:auto;background:white}main{border-top:4px solid #c2410c;padding:14px;min-height:75dvh}
+[hidden]{display:none!important}main,nav{max-width:510px;margin:auto;background:white}main{border-top:4px solid #c2410c;padding:12px;min-height:75dvh}
 button,a,input,select,textarea{font:inherit;color:inherit;min-height:44px;background:white;border:0;border-radius:12px;padding:8px;cursor:pointer}
 a{display:inline-grid;align-items:center;text-decoration:none}a,button{font-size:14px;font-weight:650}nav{display:flex;gap:6px;overflow:auto;background:none;padding:6px}nav a{white-space:nowrap}strong,.accent{color:#c2410c}small,time{color:#656265;display:block;font-size:13px;font-weight:400}
 input,select,textarea{width:100%;border:1px solid #bdb8b2;cursor:text}h1{font-size:22px;margin:12px 0}h2{font-size:15px}
@@ -13,8 +13,8 @@ i,.send,.badge{display:grid;place-items:center;width:44px;height:44px;border-rad
 .badge,.send,.primary{background:#c2410c;color:white}.badge{width:21px;height:21px;margin:5px 0 0 auto}.green{color:#187043}.chat{display:flex;flex-direction:column;height:calc(100dvh - 92px);min-height:300px}
 .history{overflow:auto;flex:1;min-height:50px}article{width:fit-content;max-width:85%;border-radius:16px;padding:12px;margin:8px 0;background:#f1eeea;overflow-wrap:anywhere}
 article.out{background:#ffe3cc;margin-left:auto}article small{margin-top:5px}.tools,form{display:flex;align-items:center;gap:6px}.extra{display:none}
-textarea{min-width:0;height:46px;resize:none}.editing{display:grid;grid-template-columns:100%;gap:5px}
-.editing .extra{display:block;color:#a43406;background:#fff1e7}.editing .tools{overflow:auto}.editing textarea{height:74px;border:2px solid #c2410c}.editing .send{justify-self:end}
+textarea{min-width:0;height:46px;resize:none}#expand{padding:0;flex:none}.editing{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.editing .extra{display:block;flex:1 0 0;min-width:max-content;border-radius:22px;color:#a43406;background:#fff1e7}.editing .tools{overflow:auto;gap:8px}.editing textarea{height:68px;border-color:#c2410c;outline:2px solid #c2410c;outline-offset:-2px;border-radius:15px;padding:10px 12px}.editing .send{justify-self:end}
 @media(prefers-reduced-motion:no-preference){.editing .tools,.editing .send{animation:appear .14s ease-out}textarea{transition:height .14s}}@keyframes appear{from{transform:translateY(4px);opacity:.2}}
 dialog{width:min(100%,480px);max-width:100%;max-height:88dvh;border:0;border-radius:22px 22px 0 0;margin:auto auto 0;padding:20px}dialog::backdrop{background:#18141266}dialog button,.primary{width:100%}dialog button{text-align:left}dialog .primary{text-align:center}details,select,input{margin:8px 0}
 #account{padding:16px;border-top:5px solid #ff5f00;border-radius:14px}#account strong{color:#ff5f00}#account button{background:#ff5f00}footer{font-size:12px;text-align:center;color:#605e5c;padding:6px}

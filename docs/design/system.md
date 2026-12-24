@@ -110,3 +110,7 @@ Show a date through seconds above message actions. Open evidence separately. Con
 ## Mobile continuity · 24 December
 
 Use the existing compact message bubble. Mark locally saved messages with a warm line below the preview on the directory row. Show the pending content in order, thumbnails included, with one action group on the first unresolved message. A primary Resume sending action and a quiet Remove action have 44 px touch targets. Disable transmission during verification. Explain why a different tab, expired deadline, changed permission or missing storage prevents recovery. Keep the next draft independent and the transcript scrollable. A network pause uses the existing live status area. A pending proposal stays visible beside previously linked contacts. Only fresh evidence can mark an agent available.
+
+### Focused composer
+
+Use 12 px side gutters on phones and at least 12 px below Send, respecting the safe area. Leave 10 px of visible space between the three rows. Keep 8 px between actions and a 44 px target for the plus and send buttons. The gallery and camera actions share the remaining width and may scroll with the toolbar for enlarged labels. Use one 2 px inset focus outline on the editor. Its outside edge aligns with the toolbar. Preserve a clear focus indicator and reduced motion.

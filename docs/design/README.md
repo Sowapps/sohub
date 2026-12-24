@@ -117,3 +117,7 @@ An explicit send transfers an immutable snapshot to the conversation queue immed
 An interrupted conversation identifies saved text and photos on this device. Restore only within the original authenticated view and contact. Check the original request before allowing a new transmission. A proven receipt reconciles the bubble. Otherwise wait for the user to resume the ordered queue or discard a confirmed unsent item. Keep the original deadline. Never send an offline draft, post to an archived session, or transfer a queue to its replacement. Check competing tabs, a lost response, denied storage, expired rights and a server pause while images are in flight.
 
 On wake, distinguish offline, checking, a current observation, expired evidence and a local intervention. A new connection must match the specific approved proposal, even among other agents with identical names. Preserve independent approval on the original device.
+
+### Mobile input alignment · 24 December
+
+Use the [interactive composer](flow.html#chat) with the keyboard open. The editor occupies the full content width. The action row spans the same width, with a circular plus control followed by two equally sized shortcuts. Align the single send button to the editor's trailing edge on its own row. Keep the image strip above the shortcuts. Preserve the compact resting state and desktop layout.
