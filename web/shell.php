@@ -204,6 +204,7 @@ $connection = static function () use ($offers, $escape, $label) {
             <div id="history" tabindex="0" role="log" aria-label="<?= $label('messages') ?>"></div>
             <?php if ($can(Operation::Send)): ?>
             <form>
+                <div class="draftContext">
                 <button id="queueChoice" type="button" aria-haspopup="dialog" hidden><?= $label('nextQueue') ?> ⌄</button>
                 <button id="timing" type="button" aria-haspopup="dialog" hidden></button>
                 <div id="quoteDraft" hidden>
@@ -211,6 +212,7 @@ $connection = static function () use ($offers, $escape, $label) {
                     <button id="cancelReply" type="button" aria-label="<?= $label('cancelReply') ?>">×</button>
                 </div>
                 <div id="imageRail" class="imageRail" hidden></div>
+                </div>
                 <input hidden type="file" id="gallery" accept="image/png,image/jpeg,image/webp" multiple>
                 <input hidden type="file" id="camera" accept="image/png,image/jpeg,image/webp" capture="environment">
                 <div class="compose">
@@ -224,6 +226,7 @@ $connection = static function () use ($offers, $escape, $label) {
                               placeholder="<?= $label('placeholder') ?>" required></textarea>
                     <button class="primary" type="submit" disabled aria-label="<?= $label('send') ?>">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg>
+                        <span><?= $label('send') ?></span>
                     </button>
                 </div>
                 <p id="notice" role="status"></p>

@@ -134,6 +134,8 @@ module.exports = async function settings(context,base) {
             assert.equal(camera.x-right(gallery),8);
             assert.equal(camera.width,gallery.width);
             assert.equal(right(camera),right(box));
+            assert.equal(send.x,box.x);
+            assert.equal(send.width,box.width);
             assert.equal(right(send),right(box));
             assert.equal(box.y-bottom(gallery),10);
             assert.equal(send.y-bottom(box),10);
