@@ -203,7 +203,7 @@ enum Operation: string
                 $fields['queued_at'] = $fields['started_at'] = $time;
                 $fields['answered'] = ['const'=>true];
                 $fields['received_at'] = $time;
-                $fields['recovered'] = ['const'=>true];
+                $fields['recovered'] = $fields['unopened'] = ['const'=>true];
                 array_push($required, 'contact_point_id', 'direction', 'created_at');
             }
             if ($this === self::Message || $this === self::History) {

@@ -217,6 +217,7 @@ final readonly class DirectMessages implements Mailbox
                 (m.target_id=s.source AND m.channel='session' AND d.state='received'
                     AND EXISTS (SELECT 1 FROM delivery actual WHERE actual.id=d.id
                         AND actual.changed_at>=m.expires_at)) AS recovered,
+                (m.target_id=s.source AND proof.unopened) AS unopened,
                 CASE WHEN m.source_id = s.source THEN 'outgoing' ELSE 'incoming' END AS direction,
                 CASE WHEN m.source_id = s.source OR d.state IN ('transmitted','received','read')
                     THEN m.content END AS body
@@ -278,6 +279,7 @@ final readonly class DirectMessages implements Mailbox
             foreach (['transmitted_at','queued_at','started_at','received_at'] as $timestamp) {
                 if (isset($row[$timestamp])) $item[$timestamp] = $row[$timestamp];
             }
+            if ($row['unopened']) $item['unopened'] = true;
             if ($row['recovered']) {
                 $item['recovered'] = true;
             }

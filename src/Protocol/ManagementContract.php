@@ -28,7 +28,11 @@ final class ManagementContract
         if ($op === Operation::Observe) {
             return self::object(['contact_point_id' => self::ID, 'instance' => self::ID]);
         }
-        if ($op === Operation::Preferences || $op === Operation::Inbox) {
+        if ($op === Operation::Inbox) {
+            return self::object([], ['contact_point_id'=>self::ID, 'scope'=>['const'=>'all']])
+                + ['oneOf'=>[['required'=>['contact_point_id']], ['required'=>['scope']]]];
+        }
+        if ($op === Operation::Preferences) {
             return self::object(['contact_point_id' => self::ID]);
         }
         if ($op === Operation::PairReview) {
@@ -66,6 +70,9 @@ final class ManagementContract
             Operation::Enroll => ['name' => self::NAME, 'valid_until' => self::TIME],
         };
         $request = ['request_id' => self::ID, 'expires_at' => self::TIME, 'input' => self::object($fields)];
+        if ($op === Operation::Receive) {
+            $request['input'] = self::object($fields, ['presentation'=>['enum'=>['deferred','opened']]]);
+        }
         if ($op === Operation::Configure) {
             $request['input'] = self::object($fields, ['catch_up' => self::CATCH_UP]);
         }
@@ -100,7 +107,8 @@ final class ManagementContract
         if ($op === Operation::Inbox) {
             $item = self::object($fields + ['contact_point_id' => self::ID, 'message_id' => self::ID,
                 'revision' => self::REVISION, 'text' => ['type' => 'string']]);
-            return self::object(['result' => self::object(['items' => ['type' => 'array', 'items' => $item, 'maxItems' => 20]])]);
+            return self::object(['result' => self::object(['items' => ['type' => 'array', 'items' => $item, 'maxItems' => 20]],
+                ['unopened'=>self::BOOL])]);
         }
         if ($op === Operation::Tokens) {
             $token = self::object($fields + self::TOKEN, ['last_used_at' => self::TIME]);

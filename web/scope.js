@@ -53,43 +53,102 @@
 
 if (!document.querySelector('#access') && ['messages.inbox', 'messages.receive', 'messages.list']
     .every(name => rights.includes(name))) {
-    let receiving = false;
+    // One device inbox, even while the directory or a different chat is visible.
+    // Never put envelope content into the current conversation. Only a scoped
+    // history response can render it, including forms, quotes and attachments.
+    let receiving = false, again = false, timer;
+    const visible = () => !blocked && !document.hidden && navigator.onLine && Date.now() >= retryAt;
+    function indicator(value) {
+        const back = $('#back');
+        if (!back || blocked) return;
+        back.toggleAttribute('data-new',value);
+        const label = value ? t.backMessages+' · '+t.newMessage : t.backMessages;
+        back.setAttribute('aria-label', label);
+        back.title = label;
+    }
+    function wake() {
+        if (!visible()) return;
+        if (receiving) { again = true; return; }
+        if (!timer) timer = setTimeout(receive, 100);
+    }
+    async function acknowledge(item, presentation) {
+        const receipt = await request('messages.receive.v1', {
+            request_id: crypto.randomUUID(), expected_revision: item.revision,
+            expires_at: new Date(Date.now() + clockOffset + 60000).toISOString().replace(/\.\d+Z$/, 'Z'),
+            input: {delivery_id:item.id, presentation}
+        });
+        return receipt.id === item.id;
+    }
     async function receive() {
-        if (receiving || blocked || !active || active.point.archived_at || document.hidden || !navigator.onLine || Date.now() < retryAt) return;
-        const chat = active;
+        timer = null;
+        if (receiving || !visible()) return;
         receiving = true;
+        const epoch = startRead();
+        let refresh = false;
         try {
-            const result = await request('messages.inbox.v1?contact_point_id=' + chat.point.id);
+            const result = await request('messages.inbox.v1?scope=all');
+            if (lateRead(epoch) || !visible()) return;
+            indicator(Boolean(result.unopened));
             for (const item of result.items) {
-                if (active !== chat || blocked || document.hidden || item.contact_point_id !== chat.point.id
-                    || typeof item.text !== 'string') return;
-                await request('messages.receive.v1', {
-                    request_id: crypto.randomUUID(), expected_revision: item.revision,
-                    expires_at: new Date(Date.now() + 60000).toISOString().replace(/\.\d+Z$/, 'Z'),
-                    input: {delivery_id: item.id}
-                });
+                if (lateRead(epoch) || !visible()) return;
+                if (!item.contact_point_id || !item.id || !Number.isInteger(item.revision)
+                    || typeof item.text !== 'string') continue;
+                try {
+                    await acknowledge(item, 'deferred');
+                    refresh = true;
+                    // Read the authoritative marker after the burst. A silent
+                    // history import never warrants a new-message indicator.
+                    again = true;
+                } catch (error) {
+                    // Another tab can win a receipt. Re-read before any further attempt.
+                    if (error.message !== 'not_found') throw error;
+                    refresh = true;
+                }
             }
-            const previous = chat.receiptFailed;
-            chat.receiptFailed = false;
-            if (result.items.length && active === chat) await syncHistory(false, true);
-            if (previous && active === chat) renderChat();
-        } catch {
-            if (active === chat && !blocked && !chat.receiptFailed
-                && chat.history.some(row => row.direction === 'incoming' && row.text === undefined)) {
-                chat.receiptFailed = true;
+            if (lateRead(epoch) || !visible()) return;
+            const chat = active;
+            if (chat?.receiptFailed) {
+                chat.receiptFailed = false;
                 renderChat();
             }
-        } finally { receiving = false; }
+            if (refresh && chat && !chat.sending) {
+                if (chat.syncing) again = true;
+                else await syncHistory(false, true);
+            }
+            // Only clear entries in the rendered, authorized page. Do not clear
+            // older collapsed pages, suspended views or a newly selected peer.
+            if (chat && !chat.point.archived_at && !chat.syncing && chat.authorized) {
+                for (const item of chat.history) {
+                    if (chat !== active || !visible() || lateRead(epoch) || $('#conversation').hidden) break;
+                    if (item.earlier || !item.unopened || item.direction !== 'incoming'
+                        || typeof item.text !== 'string' || !chat.history.includes(item)) continue;
+                    if (await acknowledge(item.unopened, 'opened')) {
+                        delete item.unopened;
+                        again = refresh = true;
+                    }
+                }
+            }
+            if (refresh && !blocked && !$('#directory').hidden && view === 'contacts'
+                && !loadingDirectory && !directoryExpanded) void load(false,true);
+        } catch {
+            if (visible() && active && !active.receiptFailed
+                && active.history.some(row => row.direction === 'incoming' && row.text === undefined)) {
+                active.receiptFailed = true;
+                renderChat();
+            }
+        } finally {
+            receiving = false;
+            if (again) {
+                again = false;
+                if (visible()) timer = setTimeout(receive, 500);
+            }
+        }
     }
-    document.addEventListener('visibilitychange', receive);
-    window.addEventListener('online', receive);
-    document.addEventListener('sohub-contact', receive);
-    document.addEventListener('sohub-change', receive);
-    window.setInterval(() => {
-        // A fresh history already says whether the active contact has an
-        // incoming body to collect. Explicit wake signals still run immediately.
-        if (active && Date.now() - active.updated < (liveConnected ? 5400 : 1400) && !active.receiptFailed
-            && !active.history.some(item=>!item.earlier && item.direction==='incoming' && item.text === undefined)) return;
-        receive();
-    }, 2000);
+    for (const event of ['visibilitychange','resume','sohub-contact','sohub-change','sohub-unopened']) {
+        document.addEventListener(event, wake);
+    }
+    window.addEventListener('online', wake);
+    window.addEventListener('focus', wake);
+    window.setInterval(wake, 5000);
+    wake();
 }

@@ -389,6 +389,7 @@ async function syncHistory(older = false, background = false) {
         chat.historyScope = result.history_scope;
         const rows = result.items.filter(item => (item.contact_point_id === chat.point.id || result.history_scope)
             && !(head && chat.sending && item.original_request_id === head.intent.request_id)).reverse().map(item => ({
+            unopened:item.unopened ? item.deliveries[0] : undefined,
             earlier:item.contact_point_id === chat.point.id ? null : item.contact_point_id,
             queuedAt:item.queued_at, startedAt:item.started_at, answered:item.answered,
             acceptedAt:item.created_at, transmittedAt:item.transmitted_at, receivedAt:item.received_at,
@@ -419,6 +420,9 @@ async function syncHistory(older = false, background = false) {
         chat.cursor = cursor;
         chat.syncNotice = '';
         chat.authorized = true;
+        if (active === chat && !lateRead(epoch) && rows.some(item => item.unopened && !item.earlier)) {
+            document.dispatchEvent(new Event('sohub-unopened'));
+        }
         if (!chat.initialized && !chat.recovering && active === chat) void recovery.start(chat);
     } catch {
         chat.syncNotice = t.unavailable;

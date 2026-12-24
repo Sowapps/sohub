@@ -49,6 +49,33 @@ $command = $call(Operation::Send, ['target'=>['kind'=>'contact_point','id'=>$act
 $f->sql("UPDATE message SET expires_at=now()-interval '2 hours' WHERE id=?", [$command['id']]);
 $worker->reconcile();
 $f->check(!$call(Operation::Poll, [], bearer:$key)['items'], 'No execution after expiry');
+$delayed = $late('other-conversation');
+$all = ['scope'=>'all'];
+$call(Operation::Inbox, [], 400);
+$call(Operation::Inbox, $all + $filter, 400);
+$batch = $call(Operation::Inbox, $all);
+$f->check(!$batch['unopened'] && $batch['items'][0]['message_id']===$delayed['id'], 'Authorized inbox across peers');
+$event = $batch['items'][0];
+$defer = ['delivery_id'=>$event['id'], 'presentation'=>'deferred'];
+$open = ['delivery_id'=>$event['id'], 'presentation'=>'opened'];
+$call(Operation::Receive, $open, 404, revision:$event['revision']);
+$call(Operation::Receive, $defer, revision:$event['revision']);
+$batch = $call(Operation::Inbox, $all);
+$f->check(!$batch['items'] && $batch['unopened'] && $summary()['unread']===1, 'Receipt without opening');
+$entry = array_column($call(Operation::History, $filter)['items'], null, 'id')[$delayed['id']];
+$f->check($entry['unopened'] && $entry['content']['text']===$event['text'], 'Received text available on return');
+$revision = $entry['deliveries'][0]['revision'];
+$call(Operation::Receive, $open, 404, revision:$revision-1);
+$f->sql("DELETE FROM allowed_contact WHERE context_id=? AND contact_id=?",[$ctx,$active['contact_point_id']]);
+$call(Operation::Receive,$open,404,revision:$revision);
+$f->check(!$call(Operation::Inbox,$all)['unopened'], 'A withdrawn peer leaves no cross-chat indicator');
+$f->sql("INSERT INTO allowed_contact (organization_id, context_id, contact_id) SELECT organization_id,id,? FROM access_context WHERE id=?",
+    [$active['contact_point_id'],$ctx]);
+$call(Operation::Receive, $open, revision:$revision);
+$call(Operation::Receive, $open, 404, revision:$revision);
+$after = array_column($call(Operation::History, $filter)['items'], null, 'id')[$delayed['id']];
+$f->check(!isset($after['unopened']) && $after['received_at']===$entry['received_at']
+    && $summary()['unread']===0 && !$call(Operation::Inbox,$all)['unopened'], 'Opening preserves the receipt');
 $late('revoked');
 $f->sql('UPDATE access_context SET revoked_at=now() WHERE id=?', [$active['id']]);
 $f->check(!$call(Operation::Inbox, $filter)['items'], 'Revoked sender blocks late access');

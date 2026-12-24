@@ -10,6 +10,10 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
             locale: 'fr-FR', viewport: {width: 320, height: 760}, isMobile: true, hasTouch: true,
             extraHTTPHeaders: {'X-Fixture-Key': process.env.SOHUB_FIXTURE_KEY, Authorization: 'Bearer test-web-phone'}
         });
+        if (process.env.SOHUB_REMOTE_CYCLES) {
+            return await require('./remote.cjs')(context,base,Number(process.env.SOHUB_REMOTE_CYCLES));
+        }
+        await require('./remote.cjs')(context,base);
         await require('./continuity.cjs')(context, base);
         await require('./parallel.cjs')(context, base);
         await require('./thread.cjs')(context, base);

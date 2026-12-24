@@ -24,9 +24,9 @@ final class ConversationDirectory
                 JOIN delivery d ON d.message_id=m.id AND d.organization_id=v.org
                 WHERE :receiving::boolean AND m.target_instance_id=v.instance_id
                     AND NOT EXISTS (SELECT 1 FROM host_binding b WHERE b.target_id=v.id AND b.revoked_at IS NULL)
-                    AND d.state IN ('recorded','expired')
-                    AND ((d.state='recorded' AND m.expires_at>statement_timestamp())
-                        OR (m.channel='session' AND m.expires_at<=statement_timestamp()))
+                    AND (d.unopened OR (d.state IN ('recorded','expired')
+                        AND ((d.state='recorded' AND m.expires_at>statement_timestamp())
+                            OR (m.channel='session' AND m.expires_at<=statement_timestamp()))))
                     AND NOT EXISTS (SELECT 1 FROM delivery_attempt a WHERE a.delivery_id=d.id)
                 GROUP BY m.source_id
             )

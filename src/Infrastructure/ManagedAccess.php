@@ -29,7 +29,10 @@ final readonly class ManagedAccess implements Management
             return new Outcome($sharing->policy($caller, $input));
         }
         if ($operation === Operation::Inbox) {
-            return new Outcome((new WebInbox($this->db))->pending($caller, $input->contact_point_id));
+            $inbox = new WebInbox($this->db);
+            $result = $inbox->pending($caller, $input->contact_point_id ?? null);
+            if (isset($input->scope)) $result['unopened'] = $inbox->hasUnopened($caller);
+            return new Outcome($result);
         }
         if ($operation === Operation::PairReview) {
             return new Outcome((new WebEnrollment($this->db))->challenge()->preview($caller->id, $input->challenge_id));
@@ -71,7 +74,7 @@ final readonly class ManagedAccess implements Management
         $result = match ($operation) {
             Operation::Configure, Operation::Publish => $sharing->update($caller, $input),
             Operation::Receive => (new WebInbox($this->db))->receive($caller, $input->input->delivery_id,
-                $input->expected_revision),
+                $input->expected_revision, $input->input->presentation ?? null),
             Operation::PairStart, Operation::PairOffer, Operation::PairConfirm =>
                 (new WebEnrollment($this->db))->change($caller, $operation, $input->input),
             Operation::IssueToken => (new PersonalTokens($this->db))->issue($caller, $input->input),
