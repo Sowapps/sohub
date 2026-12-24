@@ -17,7 +17,7 @@ final class Activity
         if (!$capture) return 'unknown';
         [$frame,$x,$y] = $capture;
         $running = $editor->client === AgentClient::Codex && $log->running(time()+1) !== null;
-        $status = self::classify($editor->client,$frame,$x,$y,$running,$log->idle());
+        $status = self::classify($editor->client,$frame,$x,$y,$running,!$running && $log->idle());
         $log->verify();
         if (!$editor->current()) return 'unknown';
         if ($status === 'permission') {

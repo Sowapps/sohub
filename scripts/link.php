@@ -94,34 +94,16 @@ try {
         $log->verify();
         return true;
     };
-    $activity = getenv('SOHUB_SESSION_ACTIVITY') === '1';
-    $previous = $lastDialog = $incident = $sentIncident = null;
-    $again = $pollAt = 0;
+    $activity = getenv('SOHUB_SESSION_ACTIVITY') === '1' ? new \Sowapps\SoHub\Link\ActivityReporter(
+        static fn (&$dialog) => \Sowapps\SoHub\Link\Activity::sample($log, $dialog),
+        static fn ($state, $incident) => $session->report($client, $state, getenv('SOHUB_SESSION_SERVER') ?: null,
+            getenv('SOHUB_SESSION_PROJECT') ?: null, $incident)
+    ) : null;
+    $pollAt = $feedAt = 0;
     $cursor = null;
     echo "Session registered.\n";
     while (!$stop && $session->observe()) {
         $log->verify();
-        if ($activity) {
-            $state = \Sowapps\SoHub\Link\Activity::sample($log,$dialog);
-            if ($dialog !== $lastDialog) {
-                $incident = $dialog ? (string)\Symfony\Component\Uid\Uuid::v7() : null;
-                $lastDialog = $dialog;
-            }
-            if ($state !== $previous || $incident !== $sentIncident || time() >= $again) {
-                try {
-                    $session->report($client,$state,getenv('SOHUB_SESSION_SERVER') ?: null,getenv('SOHUB_SESSION_PROJECT') ?: null,$incident);
-                    $previous = $state;
-                    $sentIncident = $incident;
-                    $again = time()+($host->idleSeconds() === 1 ? 5 : 7);
-                } catch (LinkThrottled $refusal) {
-                    sleep($refusal->seconds);
-                    continue;
-                } catch (Throwable) {
-                    // A missed sample expires independently of the delivery channel.
-                    if ($previous === null) fwrite(STDERR,"Activity reporting unavailable.\n");
-                }
-            }
-        }
         $publisher?->tick();
         try {
             $advanced = false;
@@ -150,11 +132,13 @@ try {
                 }
             }
         }
-        if ($feed && !$stop && $session->active()) {
+        $activity?->tick(time(), $host->idleSeconds());
+        if ($feed && !$stop && time() >= $feedAt && $session->active()) {
             try {
                 $feed->tick($host->idleSeconds());
                 $unavailable = false;
-            } catch (Throwable) {
+            } catch (Throwable $failure) {
+                if ($failure instanceof LinkThrottled) $feedAt = time() + $failure->seconds;
                 // Publication failures must not stop ordinary correlated replies.
                 if (!$unavailable) {
                     fwrite(STDERR, "Session synchronization delayed.\n");
@@ -163,7 +147,7 @@ try {
             }
         }
         // Drain a burst promptly. A deferral or an empty poll restores the normal cadence.
-        usleep($advanced || $cursor ? 50000 : 500000);
+        usleep(max(50000, min(500000, intdiv($pollAt - hrtime(true), 1000))));
     }
 } catch (Throwable) {
     fwrite(STDERR, "Link stopped. Check local binding, access and uncertain deliveries before restarting.\n");

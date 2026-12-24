@@ -160,3 +160,42 @@ if (CodexQueue::remaining($batch, $new) !== ['third'] || CodexQueue::remaining($
     throw new LogicException('Advanced queue did not require the exact root and prior completion');
 }
 echo "Codex queue transition during transmission passed.\n";
+
+$samples = 0;
+$reports = [];
+$dialog = null;
+$failure = null;
+$activity = new Sowapps\SoHub\Link\ActivityReporter(
+    static function (&$value) use (&$samples, &$dialog): string {
+        ++$samples;
+        $value = $dialog;
+        return $dialog === null ? 'working' : 'permission';
+    },
+    static function ($state, $incident) use (&$reports, &$failure): void {
+        $reports[] = [$state, $incident];
+        if ($failure) throw $failure;
+    }
+);
+for ($n = 0; $n < 20; ++$n) $activity->tick(100, 2);
+if ($samples !== 1 || count($reports) !== 1) throw new LogicException('Burst oversampled');
+$activity->tick(106, 2);
+$activity->tick(107, 2);
+if (count($reports) !== 2) throw new LogicException('Two-host cadence');
+$dialog = 'first';
+$failure = new Sowapps\SoHub\Link\LinkThrottled(9);
+$activity->tick(108, 2);
+$activity->tick(116, 2);
+$failure = null;
+$activity->tick(117, 2);
+if (count($reports) !== 4 || !$reports[2][1] || $reports[2] !== $reports[3]) throw new LogicException('Lost incident');
+$dialog = 'second';
+$failure = new RuntimeException();
+$activity->tick(118, 1);
+$activity->tick(119, 1);
+$failure = $dialog = null;
+$activity->tick(120, 1);
+$activity->tick(124, 1);
+$activity->tick(125, 1);
+if (count($reports) !== 7 || $reports[4][1] === $reports[3][1] || $reports[5] !== ['working',null]
+    || $reports[6] !== $reports[5]) throw new LogicException('Stale or repeated incident');
+echo "Advisory sampling, throttling and incident recovery passed.\n";
