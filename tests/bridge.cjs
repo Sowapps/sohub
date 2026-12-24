@@ -556,7 +556,7 @@ async function exchange(phone, token, renewed=false) {
         await draft.fill(e.TEST_LONG);
         await checkViewport(phone, 360, 420);
         await send.click();
-        await phone.locator('article.outgoing').nth(1).waitFor();
+        await phone.locator('article.outgoing:not(.local)').nth(1).waitFor();
         await phone.context().setOffline(true);
         await phone.locator('#network').waitFor();
         assert.equal((await lines.next()).value, 'Reply confirmed.');
@@ -583,7 +583,7 @@ async function exchange(phone, token, renewed=false) {
             fs.writeFileSync(e.TEST_OUTAGE, '');
             try {
                 await send.click();
-                await phone.locator('article.outgoing').nth(2).waitFor();
+                await phone.locator('article.outgoing:not(.local)').nth(2).waitFor();
                 // Closing the final browser window also discards session cookies.
                 // Keep Chromium running with no SoHub tab, as on a locked phone.
                 await context.newPage();
