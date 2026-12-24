@@ -238,6 +238,13 @@ trust_level = "trusted"
                 return
             until(lambda:'Fixture metadata' in screen(),'prepare')
             time.sleep(.6)
+            if browser and os.getenv('SOHUB_TEST_SHARING') == '1':
+                for index in (1,2):
+                    mux('send-keys','-t',target,'-l','--',f'Previous input {index}')
+                    time.sleep(.4)
+                    mux('send-keys','-t',target,'Enter')
+                    until(lambda:screen().count('Fixture metadata')>=index+1,'prepare recent history')
+                    time.sleep(.6)
             logs=list((cfg/('sessions' if client=='codex' else 'projects')).rglob('*.jsonl'))
             assert len(logs)==1
             if client == 'codex' and (not browser or os.getenv('SOHUB_CODEX_BASH_CHILD') == '1'):

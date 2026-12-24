@@ -105,7 +105,12 @@ module.exports = async function thread(context, base) {
         await button.tap();
         await page.waitForTimeout(1400);
         assert(await button.isVisible() && await button.isDisabled());
-        await page.locator('#feedback').getByText(/non confirmée/).waitFor();
+        const refusal = page.locator('#connectionOutcome').getByText(/non confirmée/);
+        await refusal.waitFor();
+        await page.evaluate(()=>load(false,true));
+        assert(await refusal.isVisible());
+        await page.evaluate(()=>load());
+        assert(await refusal.isVisible());
         assert.deepEqual(errors,[]);
         console.log('Full-width renewal, lost response, automatic exact selection, archive withdrawal and stale tab passed.');
     } finally { await page.close(); }

@@ -8,6 +8,7 @@ $escape = static fn (string $text) => htmlspecialchars($text, ENT_QUOTES | ENT_S
 $label = static fn (string $key) => $escape($copy[$key]);
 $connection = static function () use ($offer, $escape, $label) {
     ?>
+    <p id="connectionOutcome" class="meta" role="status" hidden></p>
     <template id="offerSlot">
         <section id="connection" class="card">
             <h2><?= $label('serverLink') ?></h2><strong></strong><p></p>
@@ -172,6 +173,13 @@ $connection = static function () use ($offer, $escape, $label) {
                             <option value="final"><?= $label('shareFinal') ?></option>
                             <option value="dialogue"><?= $label('shareDialogue') ?></option>
                             <option value="progress"><?= $label('shareProgress') ?></option>
+                        </select>
+                    </label>
+                    <label hidden><?= $label('shareRecent') ?>
+                        <select id="shareRecent">
+                            <?php foreach (range(1,10) as $count): ?>
+                                <option value="<?= $count ?>"><?= $count ?></option>
+                            <?php endforeach ?>
                         </select>
                     </label>
                     <p id="shareHelp" class="meta"></p>

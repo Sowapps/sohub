@@ -9,6 +9,12 @@
     const headers = {'X-SoHub-View':document.body.dataset.scope};
     let fetching = false, approving = false, revision = 0, timer;
     let uncertain, renewal, discovery;
+    const outcome = document.querySelector('#connectionOutcome');
+    function reportFailure(failed) {
+        if (!outcome) return;
+        outcome.textContent = failed ? copy.linkFailed : '';
+        outcome.hidden = !failed;
+    }
     const pending = 'sohub-check-approval-'+scope;
     function confirm(value) {
         uncertain = value;
@@ -33,6 +39,7 @@
     }
     function finish(contact, check) {
         const open = renewal === check && contact && Date.now()-connectionStarted < 120000;
+        reportFailure(false);
         remember(null);
         intent(null);
         if (view !== 'contacts' || active || blocked) return;
@@ -92,9 +99,8 @@
                     existing.querySelector('button').removeAttribute('aria-busy');
                     existing.querySelector('[role=status]').textContent = copy.linkFailed;
                     return;
-                } else if (!offer) {
-                    const status = document.querySelector('#feedback');
-                    if (status) status.textContent = copy.linkFailed;
+                } else {
+                    reportFailure(true);
                 }
             }
             if (!management && check && connection === 'linked' && check === connectingOffer) {
@@ -150,6 +156,7 @@
             ++revision;
             discovery?.abort();
             intent(control.dataset.renewal === 'true' ? control.value : null);
+            reportFailure(false);
             approving = true;
             confirm(control.value);
             const previous = control.textContent;

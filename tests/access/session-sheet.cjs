@@ -16,7 +16,7 @@ module.exports = async function settings(context,base) {
     const history=[{id:contact.preview.id,content:{text:contact.preview.text},direction:'outgoing',created_at:date,
         contact_point_id:contact.id,transmitted_at:'2026-12-24T11:12:08Z',received_at:'2026-12-24T11:12:17Z',
         deliveries:[{state:'received'}]}];
-    let release, hold, writes=0, policy={id:contact.id,mode:'explicit',detail:'dialogue',revision:1};
+    let release, hold, writes=0, policy={id:contact.id,mode:'explicit',detail:'dialogue',catch_up:5,revision:1};
     await page.route(base+'/app/v1/**',async route=>{
         const url=route.request().url();
         let result={items:[]};
@@ -30,7 +30,7 @@ module.exports = async function settings(context,base) {
             ++writes;
             const data=route.request().postDataJSON();
             assert.equal(data.expected_revision,policy.revision);
-            policy={...policy,mode:data.input.mode,detail:data.input.detail,revision:policy.revision+1};
+            policy={...policy,mode:data.input.mode,detail:data.input.detail,catch_up:data.input.catch_up,revision:policy.revision+1};
             return route.fulfill({json:{request_id:data.request_id,result:policy}});
         }
         return route.fulfill({json:{result}});
@@ -59,7 +59,13 @@ module.exports = async function settings(context,base) {
         assert(await page.locator('#sharing').isVisible());
         assert(await page.locator('#saveSharing').isDisabled());
         assert.equal(await page.locator('#sharingStatus').innerText(),'');
+        const recent = page.locator('#shareRecent');
+        assert(await recent.isHidden());
         await page.locator('#shareMode').selectOption('continuous');
+        assert.equal(await recent.inputValue(),'5');
+        await recent.selectOption('8');
+        assert(await recent.evaluate(el=>el.offsetHeight>=44 && el.closest('dialog').scrollWidth<=el.closest('dialog').clientWidth));
+        await shot('recent');
         policy={...policy,mode:'demand',revision:2};
         release();
         await page.getByText(/Le partage a changé/).waitFor();
@@ -71,6 +77,7 @@ module.exports = async function settings(context,base) {
         await page.locator('#sessionDetails').waitFor({state:'hidden'});
         assert.equal(writes,1);
         assert.equal(policy.mode,'continuous');
+        assert.equal(policy.catch_up,8);
         await page.locator('#details').tap();
         await page.locator('#saveSharing:enabled').waitFor();
         await page.locator('#technical summary').click();

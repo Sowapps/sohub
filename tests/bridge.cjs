@@ -274,6 +274,13 @@ async function sharing(phone, lines) {
         const id = phone.locator('#binding .identifier');
         assert.equal(await id.innerText(), await id.getAttribute('title'));
         await phone.locator('#shareMode').selectOption(value);
+        if (value !== 'explicit') {
+            const recent=phone.locator('#shareRecent');
+            if (value==='demand') {
+                assert.equal(await recent.inputValue(),'5');
+                await recent.selectOption('1');
+            } else assert.equal(await recent.inputValue(),await articles.count() ? '1' : '5');
+        }
         await phone.locator('#saveSharing').click();
         await phone.locator('#sessionDetails').waitFor({state:'hidden'});
     };
@@ -287,25 +294,27 @@ async function sharing(phone, lines) {
     assert(await phone.locator('#binding').isHidden());
     assert(await phone.getByRole('button', {name:'Back to Messages'}).isVisible());
     await mode('continuous');
-    await articles.filter({hasText:'Fixture metadata'}).waitFor();
-    assert.equal(await articles.count(), 1);
-    console.log('Only last pre-existing message imported');
+    await articles.nth(4).waitFor();
+    assert.deepEqual(await articles.locator('p').allTextContents(),[
+        'Fixture metadata','Previous input 1','Fixture metadata','Previous input 2','Fixture metadata'
+    ]);
+    console.log('Five eligible pre-existing messages in source order, oldest input excluded');
     const draft = phone.locator('#draft');
     await draft.fill('Private draft');
     await local('Question from the terminal');
-    await articles.nth(2).filter({hasText:'Fixture metadata'}).waitFor();
-    assert.equal(await articles.nth(1).locator('p').textContent(), 'Question from the terminal');
-    assert(await articles.nth(1).evaluate(node => node.classList.contains('outgoing')));
+    await articles.nth(6).filter({hasText:'Fixture metadata'}).waitFor();
+    assert.equal(await articles.nth(5).locator('p').textContent(), 'Question from the terminal');
+    assert(await articles.nth(5).evaluate(node => node.classList.contains('outgoing')));
     assert.equal(await draft.inputValue(), 'Private draft');
     await mode('demand');
     await phone.locator('#sourceStatus').waitFor({state:'hidden'});
     await local('Later local question');
     await phone.waitForTimeout(4500);
-    assert.equal(await articles.count(), 3);
+    assert.equal(await articles.count(), 7);
     await phone.locator('#sync').click();
-    await articles.nth(3).filter({hasText:'Fixture metadata'}).waitFor();
-    assert.equal(await articles.nth(3).locator('p').textContent(), 'Fixture metadata');
-    assert.equal(await articles.count(), 4);
+    await articles.nth(7).filter({hasText:'Fixture metadata'}).waitFor();
+    assert.equal(await articles.nth(7).locator('p').textContent(), 'Fixture metadata');
+    assert.equal(await articles.count(), 8);
     await mode('continuous');
     await phone.locator('#sourceStatus').waitFor({state:'hidden'});
     await draft.fill(e.TEST_SAMPLE);
@@ -315,7 +324,7 @@ async function sharing(phone, lines) {
         await click(phone, 'Choose from gallery');
         await (await picker).setFiles('web/icon-192.png');
         await phone.locator('#imageRail img').waitFor();
-        await articles.nth(3).locator('.bubbleOptions').click();
+        await articles.nth(7).locator('.bubbleOptions').click();
         await click(phone, 'Reply');
         assert.match(await phone.locator('#quoteDraft').innerText(),/Fixture metadata/);
     }
@@ -354,7 +363,7 @@ async function sharing(phone, lines) {
     await articles.filter({hasText:'Echo local 42'}).waitFor();
     assert.equal((await lines.next()).value, 'Reply confirmed.');
     await phone.waitForTimeout(3500);
-    assert.equal(await articles.count(), 6);
+    assert.equal(await articles.count(), 10);
     assert(await phone.locator('.retrySend').isHidden());
     await checkViewport(phone, 360, 420);
     await mode('explicit');
@@ -364,7 +373,7 @@ async function sharing(phone, lines) {
     const send = () => execFileSync('php',publish,{input:'Independent notification',encoding:'utf8',timeout:15000});
     assert.equal(send(),send());
     await articles.filter({hasText:'Independent notification'}).waitFor();
-    assert.equal(await articles.count(),7);
+    assert.equal(await articles.count(), 11);
     if (e.SOHUB_SESSION_STEERING) {
         await local('Active local task');
         await phone.waitForTimeout(1400);
@@ -378,7 +387,7 @@ async function sharing(phone, lines) {
         assert.equal(await result.locator('blockquote bdi').textContent(), 'Please review');
         assert.equal((await lines.next()).value, 'Reply confirmed.');
         assert(await phone.locator('#timing').isHidden());
-        assert.equal(await articles.count(),9);
+        assert.equal(await articles.count(), 13);
         console.log('Guidance on active local work matched exactly one phone reply');
         if (e.SOHUB_SESSION_IMAGES) {
             // Hold a private turn until three transmissions are proven in the hub.
@@ -402,10 +411,10 @@ async function sharing(phone, lines) {
                 await phone.waitForFunction(()=>active.history.filter(item=>item.direction==='outgoing'
                     && item.state==='transmitted').length===3,undefined,{timeout:45000});
                 assert(fs.existsSync(barrier));
-                assert.equal(await articles.count(),12);
+                assert.equal(await articles.count(), 16);
             } finally { fs.rmSync(barrier,{force:true}); }
             for (const [i,text] of ['Photos received','Reply to queue 1','Reply to queue 2'].entries()) {
-                await articles.nth(12+i).filter({hasText:text}).waitFor();
+                await articles.nth(16+i).filter({hasText:text}).waitFor();
                 assert.equal((await lines.next()).value,'Reply confirmed.');
             }
             assert.equal(await draft.inputValue(),'Unrelated text');

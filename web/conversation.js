@@ -76,16 +76,17 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
 (() => {
     const dialog = $('#sessionDetails');
     if (!dialog) return;
+    const recent = $('#shareRecent');
     const mode = $('#shareMode'), detail = $('#shareDetail'), save = $('#saveSharing');
     const status = $('#sharingStatus'), warning = $('#sourceStatus');
     let editing, selected, epoch = 0, checking = false;
     const eligible = chat => chat && !chat.point.archived_at && chat.point.capabilities.includes('sync.session.v1')
         && rights.includes('sessions.preferences') && rights.includes('sessions.configure');
     const read = chat => request('sessions.preferences.v1?contact_point_id='+chat.point.id);
-    const configure = (policy, mode, detail) => request('sessions.configure.v1', {
+    const configure = (policy, mode, detail, catch_up = policy.catch_up) => request('sessions.configure.v1', {
         request_id:crypto.randomUUID(), expected_revision:policy.revision,
         expires_at:new Date(Date.now()+60000).toISOString().replace(/\.\d+Z$/, 'Z'),
-        input:{contact_point_id:policy.id, mode, detail}
+        input:{contact_point_id:policy.id, mode, detail, catch_up}
     });
     function display(policy) {
         const last = policy.checked_at && new Date(policy.checked_at);
@@ -140,12 +141,15 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
         try { await refresh(active, epoch, false); } finally { checking = false; }
     }, 30000);
     let sheet = 0;
-    const same = (a,b) => a.mode === b.mode && a.detail === b.detail;
-    const settings = () => ({mode:mode.value,detail:detail.value});
+    const same = (a,b) => a.mode === b.mode && a.detail === b.detail && a.catch_up === b.catch_up;
+    const settings = () => ({mode:mode.value,detail:detail.value,
+        catch_up:recent.disabled ? editing?.catch_up : Number(recent.value)});
     const label = (select,value) => [...select.options].find(option=>option.value===value)?.textContent;
     function help() {
         detail.disabled = mode.value === 'explicit';
         detail.closest('label').hidden = detail.disabled;
+        recent.disabled = detail.disabled || !Number.isInteger(editing?.catch_up);
+        recent.closest('label').hidden = recent.disabled;
         $('#shareHelp').textContent = {explicit:t.modeExplicit,demand:t.modeDemand,continuous:t.modeContinuous}[mode.value];
     }
     function fill(policy) {
@@ -153,6 +157,7 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
         mode.disabled = false;
         mode.value = policy.mode;
         detail.value = policy.detail;
+        recent.value = String(policy.catch_up ?? 1);
         help();
         $('#sharing').hidden = false;
     }
@@ -160,6 +165,7 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
         editing = policy;
         const description = [label(mode,policy.mode)];
         if (policy.mode !== 'explicit') description.push(label(detail,policy.detail));
+        if (policy.mode !== 'explicit' && policy.catch_up) description.push(t.shareRecent+' · '+policy.catch_up);
         status.textContent = t.settingsConflict+' '+t.settingsCurrent+' · '+description.join(' · ');
         save.textContent = t.review;
     }
@@ -228,13 +234,13 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
     save.addEventListener('click', async () => {
         if (!editing || !selected || selected !== active || save.disabled) return;
         const chat = selected, n = sheet, draft = settings();
-        save.disabled = mode.disabled = detail.disabled = true;
+        save.disabled = mode.disabled = detail.disabled = recent.disabled = true;
         try {
             const fresh = await read(chat);
             if (!current(chat,n)) return;
             chat.policy = fresh;
             if (!same(fresh,editing) && !same(fresh,draft)) return conflict(fresh);
-            const policy = same(fresh,draft) ? fresh : await configure(fresh,draft.mode,draft.detail);
+            const policy = same(fresh,draft) ? fresh : await configure(fresh,draft.mode,draft.detail,draft.catch_up);
             if (!current(chat,n)) return;
             chat.policy = policy;
             display(policy);
