@@ -150,6 +150,28 @@ sys.exit(76)
     assert int(packet.read_text())==deadline+28800
     assert settings.read_text()==f'client\n{deadline+28800}\n'
     assert settings.stat().st_mode & 0o077==0
+    # Two distinct deadlines through the same pipe. Accelerate the supervisor
+    # retry clock, leaving the child and its file descriptors untouched.
+    settings.write_text(f'client\n{deadline}\n')
+    repeat = program.replace('sys.exit(76)', '''assert select.select([fd],[],[],3)[0]
+(path/'second').write_bytes(os.read(fd,64))
+sys.exit(76)''')
+    repeated=[sys.executable,'-IB','-c',repeat,str(root),json.dumps(frame),'until']
+    before=[]
+    def again(previous,pin):
+        before.append(previous)
+        assert json.loads(pin)['deadline']==time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(previous))
+        sp_result.stdout=f'{previous+28800}\n'.encode()
+        return renew(previous,pin)
+    current=time.time()
+    with patch('time.time',lambda:current+61*len(before)), patch('time.sleep',lambda seconds:real_sleep(.015)):
+        assert start([],os.environ,repeated,os.environ,output,lambda:None,lambda:None,
+                     deadline,b'fixture\n',renew=again)==0
+    assert before==[deadline,deadline+28800]
+    assert int(packet.read_text())==deadline+28800 and int((root/'second').read_text())==deadline+57600
+    assert settings.read_text()==f'client\n{deadline+57600}\n'
+    sp_result.stdout=f'{deadline+28800}\n'.encode()
+    print('Two consecutive private renewals without a new offer passed.')
     # Exit after registration while the lease request is still in flight.
     settings.write_text(f'client\n{deadline}\n')
     closing=program[:program.index('import select')]+"""

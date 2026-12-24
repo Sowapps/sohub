@@ -114,6 +114,19 @@ $f->check((int)$f->sql("SELECT count(*) FROM management_receipt WHERE operation=
 
 $f->check($next===strtotime($until)+28800 && $next===continueLease($store,$lease),'One bounded extension on lost reply');
 $f->check(array_column($call(Operation::Poll, [], bearer:$rotate['host'])['items'],'id')===[$pendingDelivery], 'Queue retained');
+// The fixture starts one hour from expiry. Two eight-hour extensions are
+// possible. A third would exceed the window and stale requests must fail.
+$second = ['deadline'=>gmdate('c',$next)] + $lease;
+$extended = continueLease($store,$second);
+$f->check($extended===$next+28800 && continueLease($store,$second)===$extended,'Second extension and same retry');
+$denyLease($lease);
+$denyLease(['deadline'=>gmdate('c',$extended)]+$lease);
+$f->check((int)$f->sql("SELECT count(*) FROM management_receipt WHERE operation='session.continue'
+    AND intent->>'contact'=?",[$contact])->fetchColumn()===2,'Exactly two extension receipts');
+$f->check(array_column($call(Operation::Poll, [], bearer:$rotate['host'])['items'],'id')===[$pendingDelivery], 'No replay across two renewals');
+echo "Two live extensions, stale intent and early extension refusal passed.\n";
+$lease = $second;
+$next = $extended;
 $f->sql("UPDATE access_context SET expires_at=now()-interval '1 minute' WHERE id=?",[$issued['id']]);
 $denyLease($lease);
 $f->sql("UPDATE access_context SET expires_at=to_timestamp(?),revoked_at=now() WHERE id=?",[$next,$issued['id']]);
