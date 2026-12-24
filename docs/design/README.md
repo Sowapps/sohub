@@ -121,3 +121,7 @@ On wake, distinguish offline, checking, a current observation, expired evidence 
 ### Mobile input alignment · 24 December
 
 Use the [interactive composer](flow.html#chat) with the keyboard open. The editor occupies the full content width. The action row spans the same width, with a circular plus control followed by two equally sized shortcuts. Align the single send button to the editor's trailing edge on its own row. Keep the image strip above the shortcuts. Preserve the compact resting state and desktop layout.
+
+### Mobile continuity
+
+In the [conversation studio](flow.html#chat), follow the quoted text back to its source, type a draft and return to Messages. Back follows the same path on Android. A refreshed app returns to the same conversation only while the original browser access remains valid. The reconnect study shows the distinction between an approved request and a live host. The account screens keep their own visual system.

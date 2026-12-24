@@ -114,3 +114,9 @@ Use the existing compact message bubble. Mark locally saved messages with a warm
 ### Focused composer
 
 Use 12 px side gutters on phones and at least 12 px below Send, respecting the safe area. Leave 10 px of visible space between the three rows. Keep 8 px between actions and a 44 px target for the plus and send buttons. The gallery and camera actions share the remaining width and may scroll with the toolbar for enlarged labels. Use one 2 px inset focus outline on the editor. Its outside edge aligns with the toolbar. Preserve a clear focus indicator and reduced motion.
+
+### Navigation, drafts and updates
+
+A quoted message is a full-width inset control with a leading accent and a 44 px target. Reveal its source in the log and briefly highlight it without moving the entire page. Keep keyboard focus visible and respect reduced motion. Show an unavailable source explicitly. Tables scroll inside the bubble. Match the composer icons, weight, tint and radii across the studio and client.
+
+Back closes the conversation before leaving Messages. Preserve unsent text locally for its authorized conversation. Update the shell quietly when safe. Keep the current document intact while a transfer, form, attachment selection or unsaved draft is at risk. On reconnection distinguish waiting for the host, checking a lost receipt and refusal. Never display an old observation as live.
