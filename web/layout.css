@@ -84,3 +84,16 @@ header { gap: 12px; border-bottom: 1px solid var(--line) }
 @media (prefers-reduced-motion:no-preference) {
     #connection button { transition: opacity .14s ease }
 }
+#network:not([hidden]) + #inboxStatus { display:none }
+#inboxStatus:not([hidden]) {
+    grid-column:1 / -1; margin:4px 0; padding:6px 10px;
+    color:#8d370b; background:#fff1e8; border-radius:10px; font-size:.875rem;
+}
+.tabs [data-new] { position:relative }
+.tabs [data-new]::after {
+    content:""; position:absolute; width:10px; height:10px; border:2px solid white;
+    background:var(--accent); top:6px; left:calc(50% + 5px); border-radius:50%;
+}
+@media(min-width:860px) {
+    .tabs [data-new]::after { left:20px; top:8px }
+}

@@ -4,6 +4,7 @@
 (() => {
     const log = document.querySelector('#history');
     if (!log) return;
+    const positions = new WeakMap();
     let pinned = true;
     let anchor, contact, sent, width, height;
     function remember() {
@@ -12,19 +13,26 @@
         height = log.clientHeight;
         pinned = log.scrollHeight - log.clientHeight - log.scrollTop <= 4;
         anchor = null;
-        if (pinned) return;
+        if (pinned) {
+            positions.delete(active);
+            return;
+        }
         const top = log.getBoundingClientRect().top;
         for (let i = 0; i < log.children.length; ++i) {
             const rect = log.children[i].getBoundingClientRect();
             if (rect.bottom > top) {
                 anchor = {id: active.history[i]?.id, offset: rect.top - top};
+                if (anchor.id) positions.set(active,anchor);
                 break;
             }
         }
     }
     function position() {
         if (!active || !log.clientHeight) return;
-        if (contact !== active.point.id || sent !== active.last?.request_id) pinned = true;
+        if (contact !== active.point.id) {
+            anchor = positions.get(active);
+            pinned = !anchor;
+        } else if (sent !== active.last?.request_id) pinned = true;
         contact = active.point.id;
         sent = active.last?.request_id;
         if (pinned) {
@@ -33,6 +41,7 @@
             const i = active.history.findIndex(item => item.id === anchor.id);
             const row = log.children[i];
             if (row) log.scrollTop += row.getBoundingClientRect().top - log.getBoundingClientRect().top - anchor.offset;
+            else log.scrollTop = log.scrollHeight;
         }
         remember();
     }

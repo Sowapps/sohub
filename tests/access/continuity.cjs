@@ -50,6 +50,12 @@ module.exports = async function continuity(context,base) {
         await page.locator('#draft').fill(text);
         await page.waitForFunction(text=>active.savedDraft===text,text);
         assert(!await page.evaluate(()=>JSON.stringify(localStorage).includes('line one')));
+        const anchor = page.locator('#history article').nth(8);
+        await anchor.evaluate(row=>row.scrollIntoView({block:'start'}));
+        await page.waitForTimeout(100);
+        const offset = () => anchor.evaluate(row=>row.getBoundingClientRect().top-row.parentNode.getBoundingClientRect().top);
+        const original = await offset();
+        assert(Math.abs(original)<2);
         await page.goBack();
         await page.locator('#directory').waitFor();
         assert.equal(page.url(),base+'/app/');
@@ -59,6 +65,8 @@ module.exports = async function continuity(context,base) {
         await page.locator('#back').click();
         await page.getByText(first.name,{exact:true}).click();
         await page.waitForFunction(()=>active?.initialized);
+        await page.waitForTimeout(100);
+        assert(Math.abs(await offset()-original)<2,'Switching between conversations lost the reading anchor');
         await page.reload();
         await page.waitForFunction(()=>active?.initialized);
         assert.equal(await page.locator('#draft').inputValue(),text);

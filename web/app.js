@@ -194,7 +194,7 @@ function controls() {
     if ($('#sync')) $('#sync').disabled = chat.syncing || !navigator.onLine;
     $('#older').hidden = !chat.cursor;
     $('#older').disabled = chat.syncing || !navigator.onLine;
-    $('#syncStatus').textContent = chat.syncNotice || '';
+    $('#syncStatus').textContent = chat.syncNotice === t.staleInbox && !$('#inboxStatus').hidden ? '' : chat.syncNotice || '';
     $('#archive').hidden = !chat.point.archived_at;
     $('#archive').textContent = chat.point.archived_at ? t.archived : '';
     if (!$('form')) return;
@@ -315,6 +315,7 @@ function renderChat() {
 
 // Keep the contact out of URLs. History alone never authorizes a conversation.
 function select(point) {
+    pendingDestination = null;
     if (history.state?.scope !== scope || history.state?.contact !== point.id) {
         const operation = active ? 'replaceState' : 'pushState';
         history[operation]({scope,contact:point.id},'');
@@ -425,7 +426,7 @@ async function syncHistory(older = false, background = false) {
         }
         if (!chat.initialized && !chat.recovering && active === chat) void recovery.start(chat);
     } catch {
-        chat.syncNotice = t.unavailable;
+        chat.syncNotice = background && chat.updated ? t.staleInbox : t.unavailable;
     } finally {
         if (chat.syncNotice === t.loading) chat.syncNotice = '';
         chat.syncing = false;
@@ -588,6 +589,7 @@ async function load(append = false, background = false) {
 
 function directory(name) {
     if (!name || blocked) return;
+    pendingDestination = null;
     const change = view !== name;
     if (change && !navigator.onLine) return;
     $('#messageOptions')?.close();
@@ -623,10 +625,12 @@ function navigate(name) {
     }
     directory(name);
 }
-let restoring;
+let restoring, pendingDestination;
 async function restoreThread(state) {
-    if (!state?.contact || state.scope !== scope || blocked || !navigator.onLine || document.hidden
-        || active || view !== 'contacts' || restoring === state.contact || $('#search').value) return;
+    if (!state?.contact || state.scope !== scope || blocked || active || view !== 'contacts'
+        || restoring === state.contact || $('#search').value) return;
+    pendingDestination = state.contact;
+    if (!navigator.onLine || document.hidden || Date.now() < retryAt) return;
     restoring = state.contact;
     let cursor;
     try {
@@ -635,13 +639,14 @@ async function restoreThread(state) {
             if (cursor) query.set('cursor',cursor);
             const epoch = startRead();
             const page = await request('contacts.list.v1?'+query);
-            if (blocked || active || history.state?.contact !== state.contact || view !== 'contacts'
+            if (blocked || active || pendingDestination !== state.contact || history.state?.contact !== state.contact || view !== 'contacts'
                 || $('#search').value || document.hidden) return;
             const point = page.items.find(item=>item.id===state.contact);
             if (point && lateRead(epoch)) holdActivity(point.activity);
             if (point) return select(point);
             cursor = page.next_cursor;
         } while (cursor);
+        pendingDestination = null;
         history.replaceState({scope,view},'');
     } catch { /* The next visible refresh retries only this exact pending destination. */ }
     finally { if (restoring === state.contact) restoring = null; }
@@ -660,6 +665,7 @@ $('#refresh').addEventListener('click', () => load());
 $('#more').addEventListener('click', () => load(true));
 $('#search').addEventListener('input', () => {
     if (!active && history.state?.contact) history.replaceState({scope,view},'');
+    pendingDestination = null;
     clearTimeout(typing);
     directorySnapshot = null;
     loadingDirectory = false;
@@ -707,7 +713,7 @@ async function refreshCapabilities(chat) {
 
 function refreshVisible() {
     if (blocked || document.hidden || !navigator.onLine || Date.now() < retryAt) return;
-    if (!active && history.state?.contact) void restoreThread(history.state);
+    if (!active && pendingDestination && history.state?.contact === pendingDestination) void restoreThread(history.state);
     if (active) {
         if (!active.sending) {
             refreshCapabilities(active);

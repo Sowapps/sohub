@@ -78,6 +78,7 @@ $connection = static function () use ($offers, $escape, $label) {
     </header>
     <?php if ($managing): ?>
     <main id="access" data-admin="<?= (int) $viewer->administrator ?>">
+        <p id="inboxStatus" role="status" hidden><?= $label('staleInbox') ?></p>
         <h1><?= $label($first ? 'firstTitle' : ($setup ? 'pairPhone' : 'administration')) ?></h1>
         <p id="feedback" role="status"></p>
         <?php if ($first): ?>
@@ -113,6 +114,7 @@ $connection = static function () use ($offers, $escape, $label) {
     <?php else: ?>
     <main>
         <div id="network" role="status" hidden></div>
+        <p id="inboxStatus" role="status" hidden><?= $label('staleInbox') ?></p>
         <section id="directory">
             <div class="heading">
                 <h1 id="title" tabindex="-1"></h1>

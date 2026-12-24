@@ -10,7 +10,7 @@ module.exports = async function remote(context,base,cycles=1) {
     const [a,b] = [id(),id()];
     const peers = [a,b].map(key=>({id:key,name:'Studio',capabilities:['text.receive.v1']}));
     const wake = () => page.evaluate(()=>document.dispatchEvent(new Event('sohub-change')));
-    let off = false, reject = false, loss = true;
+    let off = false, reject = false, loss = true, retry = false;
     const pending = () => messages.filter(item=>item.state==='recorded');
     const unopened = () => messages.filter(item=>item.unopened);
     const add = text => messages.unshift({text, id:id(), message_id:id(), revision:1, contact_point_id:b, state:'recorded'});
@@ -20,6 +20,13 @@ module.exports = async function remote(context,base,cycles=1) {
         const op=url.pathname.split('/').pop();
         const body = req.postDataJSON();
         let result={items:[]};
+        if (!['contacts.list.v1','messages.inbox.v1','messages.list.v1','messages.receive.v1'].includes(op)) {
+            return route.continue();
+        }
+        if (op==='contacts.list.v1' && url.searchParams.get('limit')==='100' && retry) {
+            retry = false;
+            return route.fulfill({status:503,headers:{'Retry-After':'1'}});
+        }
         if (op==='contacts.list.v1') result.items=[peers[0],{...peers[1],unread:unopened().length+pending().length}];
         if (op==='messages.inbox.v1') {
             assert.equal(url.searchParams.get('scope'),'all');
@@ -67,6 +74,7 @@ module.exports = async function remote(context,base,cycles=1) {
         await hidden(false);
         await page.waitForTimeout(300);
         assert.equal(events.length,0);
+        await page.locator('#inboxStatus').waitFor();
         off=false;
         for (let i=0;i<cycles;i++) {
             add('Answer B '+i);
@@ -77,7 +85,7 @@ module.exports = async function remote(context,base,cycles=1) {
                 await wake();
             }
             await page.locator('#back[data-new]').waitFor();
-            await page.waitForFunction(()=>document.querySelector('#back').hasAttribute('data-new'));
+            await page.locator('#inboxStatus').waitFor({state:'hidden'});
             assert.equal(await draft.inputValue(),'Private draft A');
             assert.equal(await page.locator('#history article').count(),0);
             await page.locator('#back').click();
@@ -95,6 +103,30 @@ module.exports = async function remote(context,base,cycles=1) {
             if (i%10===9) console.log('Round trips',i+1, 'receipts',events.length);
         }
         assert.equal(events.length,new Set(events.map(event=>event.join('/'))).size);
+        // The administration view can accept a new envelope without showing its text.
+        const view = await page.evaluate(()=>scope);
+        await page.goto(base+'/app/access');
+        add('From another conversation');
+        await wake();
+        await page.locator('.tabs a[data-new]').waitFor();
+        assert.equal(await page.getByText('From another conversation').count(),0);
+        assert.equal(unopened().length,1);
+        // An interrupted notification lookup must retry the exact ID even if names collide.
+        retry=true;
+        await page.goto(base+'/app/#'+new URLSearchParams({view,contact:b}));
+        await page.waitForFunction(()=>retryAt>Date.now());
+        assert(await page.locator('#conversation').isHidden());
+        await page.waitForTimeout(1100);
+        const opened = page.waitForResponse(response=>response.url().endsWith('/messages.receive.v1')
+            && response.request().postDataJSON().input.presentation==='opened' && response.ok());
+        await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+        await page.getByText('From another conversation',{exact:true}).waitFor();
+        assert.equal(await page.evaluate(()=>active.point.id),b);
+        await opened;
+        await page.locator('#back:not([data-new])').waitFor();
+        assert.equal(unopened().length,0);
+        await page.goBack();
+        await page.locator('#directory').waitFor();
         reject=true;
         await wake();
         await page.locator('.accessEnded').waitFor();

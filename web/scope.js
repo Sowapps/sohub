@@ -78,16 +78,33 @@ function distinguish(entries) {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
 })();
 
-if (!document.querySelector('#access') && ['messages.inbox', 'messages.receive', 'messages.list']
+if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.receive', 'messages.list']
     .every(name => rights.includes(name))) {
     // One device inbox, even while the directory or a different chat is visible.
     // Never put envelope content into the current conversation. Only a scoped
     // history response can render it, including forms, quotes and attachments.
     let receiving = false, again = false, timer;
-    const visible = () => !blocked && !document.hidden && navigator.onLine && Date.now() >= retryAt;
+    const managing = Boolean(document.querySelector('#access'));
+    const visible = () => !document.hidden && navigator.onLine &&
+        (managing ? !stopped && Date.now() >= adminRetryAt : !blocked && Date.now() >= retryAt);
+    let adminEpoch = 0;
+    if (managing) {
+        const suspend = () => ++adminEpoch;
+        document.addEventListener('visibilitychange',suspend);
+        window.addEventListener('offline',suspend);
+        window.addEventListener('pagehide',suspend);
+    }
+    const stale = epoch => !visible() || (managing ? epoch !== adminEpoch : lateRead(epoch));
+    const status = document.querySelector('#inboxStatus');
     function indicator(value) {
-        const back = $('#back');
-        if (!back || blocked) return;
+        const tab = document.querySelector('.tabs [data-view="contacts"], .tabs a[href="/app/"]');
+        if (tab) {
+            tab.toggleAttribute('data-new',value);
+            if (value) tab.setAttribute('aria-label',t.messages+' · '+t.newMessage);
+            else tab.removeAttribute('aria-label');
+        }
+        const back = document.querySelector('#back');
+        if (!back) return;
         back.toggleAttribute('data-new',value);
         const label = value ? t.backMessages+' · '+t.newMessage : t.backMessages;
         back.setAttribute('aria-label', label);
@@ -99,9 +116,9 @@ if (!document.querySelector('#access') && ['messages.inbox', 'messages.receive',
         if (!timer) timer = setTimeout(receive, 100);
     }
     async function acknowledge(item, presentation) {
-        const receipt = await request('messages.receive.v1', {
+        const receipt = await request(managing ? 'messages.receive' : 'messages.receive.v1', {
             request_id: crypto.randomUUID(), expected_revision: item.revision,
-            expires_at: new Date(Date.now() + clockOffset + 60000).toISOString().replace(/\.\d+Z$/, 'Z'),
+            expires_at: new Date(Date.now() + (managing ? 0 : clockOffset) + 60000).toISOString().replace(/\.\d+Z$/, 'Z'),
             input: {delivery_id:item.id, presentation}
         });
         return receipt.id === item.id;
@@ -110,14 +127,15 @@ if (!document.querySelector('#access') && ['messages.inbox', 'messages.receive',
         timer = null;
         if (receiving || !visible()) return;
         receiving = true;
-        const epoch = startRead();
+        const epoch = managing ? adminEpoch : startRead();
         let refresh = false;
         try {
-            const result = await request('messages.inbox.v1?scope=all');
-            if (lateRead(epoch) || !visible()) return;
+            const result = managing ? await request('messages.inbox',null,{scope:'all'})
+                : await request('messages.inbox.v1?scope=all');
+            if (stale(epoch)) return;
             indicator(Boolean(result.unopened));
             for (const item of result.items) {
-                if (lateRead(epoch) || !visible()) return;
+                if (stale(epoch)) return;
                 if (!item.contact_point_id || !item.id || !Number.isInteger(item.revision)
                     || typeof item.text !== 'string') continue;
                 try {
@@ -132,7 +150,9 @@ if (!document.querySelector('#access') && ['messages.inbox', 'messages.receive',
                     refresh = true;
                 }
             }
-            if (lateRead(epoch) || !visible()) return;
+            if (stale(epoch)) return;
+            if (status) status.hidden = true;
+            if (managing) return;
             const chat = active;
             if (chat?.receiptFailed) {
                 chat.receiptFailed = false;
@@ -146,7 +166,7 @@ if (!document.querySelector('#access') && ['messages.inbox', 'messages.receive',
             // older collapsed pages, suspended views or a newly selected peer.
             if (chat && !chat.point.archived_at && !chat.syncing && chat.authorized) {
                 for (const item of chat.history) {
-                    if (chat !== active || !visible() || lateRead(epoch) || $('#conversation').hidden) break;
+                    if (chat !== active || stale(epoch) || $('#conversation').hidden || document.querySelector('dialog[open]')) break;
                     if (item.earlier || !item.unopened || item.direction !== 'incoming'
                         || typeof item.text !== 'string' || !chat.history.includes(item)) continue;
                     if (await acknowledge(item.unopened, 'opened')) {
@@ -158,7 +178,8 @@ if (!document.querySelector('#access') && ['messages.inbox', 'messages.receive',
             if (refresh && !blocked && !$('#directory').hidden && view === 'contacts'
                 && !loadingDirectory && !directoryExpanded) void load(false,true);
         } catch {
-            if (visible() && active && !active.receiptFailed
+            if (status && navigator.onLine && !document.hidden) status.hidden = false;
+            if (visible() && !managing && active && !active.receiptFailed
                 && active.history.some(row => row.direction === 'incoming' && row.text === undefined)) {
                 active.receiptFailed = true;
                 renderChat();

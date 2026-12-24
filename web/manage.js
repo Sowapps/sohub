@@ -11,6 +11,7 @@ const form = dialog.querySelector('form');
 const admin = document.querySelector('#access').dataset.admin === '1';
 const can = name => rights.includes(name);
 let stopped = false;
+let adminRetryAt = 0;
 let busy = false;
 let generation = 0;
 
@@ -48,6 +49,10 @@ async function request(name, write, cursor) {
         headers: {'X-SoHub-View': scope, 'Content-Type': 'application/json'},
         body: write ? JSON.stringify(write) : undefined
     });
+    if (response.status === 429 || response.status === 503) {
+        const wait = Number(response.headers.get('Retry-After')) || (response.status === 429 ? 30 : 3);
+        adminRetryAt = Math.max(adminRetryAt, Date.now()+wait*1000);
+    }
     if (response.status === 401 || response.status === 403) disconnect();
     if (response.status === 409 && (await response.json()).error?.code === 'last_administrator') {
         throw new Error('preserve');
