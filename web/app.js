@@ -332,13 +332,21 @@ function renderChat() {
         }
         history.insertBefore(bubble, anchor);
     }
+    const previous = active.point.archived_at ? active : active.previousDraft;
+    if (previous && (previous.text || previous.files?.length || previous.reply)) {
+        const card = element('article','','outgoing local retainedDraft');
+        if (previous.text) card.append(element('p',previous.text));
+        if (previous.files?.length) attachments.queued(card,previous);
+        card.append(element('small',t.previousDraft));
+        history.append(card);
+    }
     outbox.render(active,history);
     showActivity();
     controls();
 }
 
 // Keep the contact out of URLs. History alone never authorizes a conversation.
-function select(point) {
+function select(point, previous = null) {
     pendingDestination = null;
     if (history.state?.scope !== scope || history.state?.contact !== point.id) {
         const operation = active ? 'replaceState' : 'pushState';
@@ -350,6 +358,8 @@ function select(point) {
     recovery.leave(active);
     active = chats.get(point.id);
     active.point = point;
+    active.previousScope = null;
+    active.previousDraft = previous?.point?.archived_at ? previous : null;
     renderChat();
     network();
     $('#recipient').focus();
@@ -411,10 +421,10 @@ async function syncHistory(older = false, background = false) {
             }
             changed = newlyClosed;
             const current = ()=>active===chat && !blocked && !document.hidden && !lateRead(epoch)
-                && !chat.queue.length && !chat.sending && !chat.text && !chat.files?.length && !chat.reply;
+                && !chat.queue.length && !chat.sending && !chat.draftSaving && !chat.selecting;
             if (result.successor_id && current()) {
                 const live = await successor(chat.point.id,result.successor_id,current);
-                if (live && current()) return select(live);
+                if (live && current()) return select(live,chat);
             }
         } else if (result.session_until) chat.point.session_until = result.session_until;
         if (chat.point.session_until) {
@@ -442,7 +452,14 @@ async function syncHistory(older = false, background = false) {
             setTimeout(()=>{ if (active === chat) void syncHistory(); },0);
             return;
         }
-        if (chat.historyScope !== result.history_scope) chat.expanded = false;
+        if (chat.historyScope !== result.history_scope) {
+            chat.expanded = false;
+            if (chat.previousDraft && chat.previousScope && result.history_scope!==chat.previousScope) {
+                chat.previousDraft = null;
+                changed = true;
+            }
+        }
+        if (chat.previousDraft) chat.previousScope = result.history_scope;
         chat.historyScope = result.history_scope;
         const rows = result.items.filter(item => (item.contact_point_id === chat.point.id || result.history_scope)
             && !(head && chat.sending && item.original_request_id === head.intent.request_id)).reverse().map(item => ({

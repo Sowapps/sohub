@@ -50,6 +50,7 @@
     "conflict": "This reference was already used. Check the original message.",
     "noProof": "No record found. Delivery remains uncertain.",
     "older": "Show previous messages",
+    "previousDraft": "Earlier local draft · Not sent",
     "archiveUnavailable": "Some messages from this earlier session are unavailable.",
     "guideBehind": "Guidance waiting behind an earlier message",
     "incoming": "From contact",

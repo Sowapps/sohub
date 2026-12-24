@@ -110,6 +110,8 @@ module.exports = async function thread(context, base) {
         assert.equal(await page.getByText('Past answer',{exact:true}).count(),0);
         // A replaced contact can disappear from the directory while its old
         // read-only view is still open. A look-alike never receives the draft.
+        await page.locator('#draft').fill('Never send this draft');
+        await page.waitForFunction(()=>active.savedDraft==='Never send this draft');
         const replacement=id();
         let same=false;
         await page.route(base+'/app/v1/**',r=>{
@@ -132,6 +134,9 @@ module.exports = async function thread(context, base) {
         await page.waitForFunction(id=>active?.point.id===id && active.initialized,replacement);
         assert(await page.locator('#draft').isEditable());
         assert.equal(await page.evaluate(()=>history.state.contact),replacement);
+        assert.equal(await page.locator('#draft').inputValue(),'');
+        assert.equal(await page.locator('.retainedDraft p').textContent(),'Never send this draft');
+        assert.equal(await page.evaluate(()=>active.queue.length),0);
         assert.equal(sent,1);
         console.log('Open archive followed only its verified replacement without another connection prompt');
         await page.locator('#back').click();

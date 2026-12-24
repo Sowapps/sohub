@@ -341,12 +341,10 @@ const recovery = (() => {
     }
     function leave(chat) {
         if (!chat || chat.queue.length || chat.recovering || chat.draftSaving) return;
-        if (!canWrite(chat.point)) {
-            try { localStorage.removeItem(draftName(chat)); } catch {}
-            if (drafts) void draftStore('readwrite',store=>store.delete(draftName(chat))).catch(()=>{});
-        }
-        // Once ownership passes to another tab its newer saved draft wins.
-        if (chat.release && chat.savedDraft === chat.text && !chat.draftFailed) {
+        // A normally retired contact may still have a local draft. Do not
+        // discard it or transfer it into the replacement editor. Access loss
+        // follows the separate purge path in close().
+        if (canWrite(chat.point) && chat.release && chat.savedDraft === chat.text && !chat.draftFailed) {
             for (const item of chat.files || []) URL.revokeObjectURL(item.url);
             chat.files = [];
             chat.reply = null;

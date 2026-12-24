@@ -50,6 +50,7 @@
     "conflict": "Cette référence a déjà été utilisée. Vérifie le message initial.",
     "noProof": "Aucun enregistrement trouvé. La remise reste incertaine.",
     "older": "Afficher les messages précédents",
+    "previousDraft": "Brouillon local de la session précédente · Non envoyé",
     "archiveUnavailable": "Certains messages de cette ancienne session sont indisponibles.",
     "guideBehind": "Guidage en attente derrière un message précédent",
     "incoming": "Du contact",

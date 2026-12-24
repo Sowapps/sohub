@@ -296,8 +296,14 @@ const attachments = (() => {
         }
         drainPreviews();
     });
+    let retryPreview;
     function drainPreviews() {
-        if (blocked || document.hidden || !navigator.onLine || Date.now()<retryAt) return;
+        clearTimeout(retryPreview);
+        if (blocked || document.hidden || !navigator.onLine) return;
+        if (Date.now()<retryAt && visible.size) {
+            retryPreview = setTimeout(drainPreviews,retryAt-Date.now()+30);
+            return;
+        }
         for (const view of visible) {
             if (flights.size>=2) break;
             visible.delete(view);
@@ -308,6 +314,11 @@ const attachments = (() => {
                 if (view.isConnected && active===chat && !blocked) paint(view,file);
             }).catch(()=>{
                 if (active===chat && !blocked) {
+                    if (retryAt>Date.now() && view.isConnected && !view.retried) {
+                        view.retried=true;
+                        visible.add(view);
+                        return;
+                    }
                     if (failed.size>=32) failed.delete(failed.keys().next().value);
                     failed.set(id,Date.now()+30000);
                 }
@@ -315,6 +326,7 @@ const attachments = (() => {
         }
     }
     function resetPreviews() {
+        clearTimeout(retryPreview);
         if (observer) observer.disconnect();
         visible.clear();
     }

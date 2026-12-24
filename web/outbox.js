@@ -90,7 +90,8 @@ const outbox = (() => {
             if (!current(chat,job)) return;
             if (!await recovery.first(chat,job)) {
                 job.state = 'waitingWindow';
-                job.resumeAt = Date.now()+600;
+                job.crossWait = Math.min(5000, (job.crossWait || 250)*2);
+                job.resumeAt = Date.now()+job.crossWait;
                 return;
             }
             if (!current(chat,job)) return;
@@ -149,7 +150,7 @@ const outbox = (() => {
     }
 
     function discard(chat,job) {
-        if (!current(chat,job) || chat.sending) return;
+        if (!present(chat,job) || chat.sending || (!job.damaged && !canWrite(chat.point))) return;
         recovery.forget(job);
         for (const file of job.files) URL.revokeObjectURL(file.url);
         chat.queue.shift();
