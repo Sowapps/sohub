@@ -385,7 +385,10 @@ async function sharing(phone, lines) {
             for (let i=0; i<80 && !fs.existsSync(barrier); ++i) await phone.waitForTimeout(100);
             assert(fs.existsSync(barrier));
             try {
-                await phone.locator('#gallery').setInputFiles(Array(3).fill('web/icon-192.png'));
+                await phone.locator('#attach').click();
+                const gallery = phone.waitForEvent('filechooser');
+                await click(phone, 'Choose from gallery');
+                await (await gallery).setFiles(Array(3).fill('web/icon-192.png'));
                 await phone.locator('#imageRail img').nth(2).waitFor();
                 for (const text of ['Three images','queue 1','queue 2']) {
                     await draft.fill(text);
