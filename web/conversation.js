@@ -284,7 +284,7 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
         shell.classList.toggle('editing', editing && height - visible > 100);
         if (!CSS.supports('field-sizing','content')) {
             field.style.height = 'auto';
-            field.style.height = (field.scrollHeight + 2) + 'px';
+            field.style.height = (field.scrollHeight + field.offsetHeight - field.clientHeight) + 'px';
         }
     }
     field.closest('#conversation').addEventListener('pointerdown', event => {

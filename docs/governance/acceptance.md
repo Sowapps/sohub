@@ -140,7 +140,7 @@ The extra android, relay and provider labels require separate evidence on the ac
 
 | ID | Scenario | Acceptance criterion | Test | Evidence |
 | --- | --- | --- | --- | --- |
-| compose.single | Focus the phone editor and compare a row with one action to a shared row | A sole Send fills the usable row between margins while shared controls keep their own targets | access/acceptance.cjs | archive android |
+| compose.single | Focus the phone editor and compare a row with one action to a shared row | A sole Send fills the usable row between margins while shared controls keep their own targets | access/acceptance.cjs access/session-sheet.cjs | archive android |
 | compose.compact | Quote a message, paste four images and type six lines at reduced height | At 320 by 340, 360 by 380, 393 by 430 and 800 by 325 the editor and Send remain reachable without scrolling the page | access/acceptance.cjs | archive android |
 | draft.slow | Return to a saved draft and try typing before history finishes | Neither the previous draft nor a later authorized edit is silently overwritten | access/acceptance.cjs access/continuity.cjs | archive |
 | draft.media | Reload a draft with a quotation and four images on the same login | Text, reference and four previews are restored for the intended contact without submitting anything | access/acceptance.cjs | archive |

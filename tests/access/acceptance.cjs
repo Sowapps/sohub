@@ -52,6 +52,8 @@ module.exports = async function acceptance(context,base) {
         await page.waitForTimeout(300);
         assert(!await draft.isEditable(),'A pending restore must not replace the previous draft');
         await page.keyboard.type('early edit');
+        assert.equal(await draft.inputValue(),'');
+        assert.equal(await page.evaluate(()=>active.draftRevision||0),0);
         release();
         await page.waitForFunction(()=>document.querySelector('#draft').value==='Original draft');
         await draft.fill('Edit after recovery');
@@ -79,6 +81,9 @@ module.exports = async function acceptance(context,base) {
                 const rect=s=>document.querySelector(s).getBoundingClientRect();
                 const send=rect('.compose .primary'), input=rect('#draft'), form=rect('.compose');
                 const problems=[];
+                const field=document.querySelector('#draft'), style=getComputedStyle(field);
+                if (field.clientHeight<parseFloat(style.lineHeight) || parseFloat(style.borderBlockStartWidth)<10 ||
+                    parseFloat(style.borderBlockEndWidth)<10) problems.push('scrolling text inset');
                 if (document.documentElement.scrollWidth>innerWidth) problems.push('overflow');
                 if (Math.abs(send.width-form.width)>1 || Math.abs(send.left-form.left)>1
                     || Math.abs(send.width-input.width)>1) problems.push('single action width');
@@ -131,6 +136,15 @@ module.exports = async function acceptance(context,base) {
             assert.match(await page.locator('#notice').innerText(),/illisible/);
             assert(await draft.isEditable());
         }
+        await page.goBack();
+        await rows.first().tap();
+        await page.waitForFunction(()=>active?.initialized);
+        assert.equal(await draft.inputValue(),text);
+        assert.equal(await page.locator('#imageRail img').count(),3);
+        assert.equal(await page.evaluate(()=>active.reply),ref.id);
+        await page.goBack();
+        await rows.nth(1).tap();
+        await page.waitForFunction(()=>active?.initialized);
         await draft.fill('New after warning');
         await saved();
         await page.reload();
@@ -138,6 +152,6 @@ module.exports = async function acceptance(context,base) {
         assert.equal(await draft.inputValue(),'New after warning');
         assert.deepEqual(writes,[]);
         assert.deepEqual(errors,[]);
-        console.log('Focused directory, delayed read, mixed draft, full width and reduced viewport passed.');
+        console.log('Emulated browser verified focused directory, delayed read, mixed draft, full width and reduced viewport.');
     } finally { release?.(); await page.close(); }
 };
