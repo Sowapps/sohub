@@ -4,7 +4,7 @@
 // The browser stores sealed, already submitted intents only. The session key
 // is never persisted. A tab owns a single recipient's writer until it leaves.
 const recovery = (() => {
-    let opening, db, key;
+    let opening, db, key, withdrawn = false;
     const counts = new Map(), encoder = new TextEncoder();
     const eligible = () => ['messages.send','messages.get','messages.list'].every(op=>rights.includes(op));
     const label = (record,index) => encoder.encode(JSON.stringify([
@@ -36,7 +36,7 @@ const recovery = (() => {
         const response = await fetch('/app/outbox-key',{headers:{'X-SoHub-View':scope},
             cache:'no-store',redirect:'error',signal:AbortSignal.timeout(5000)});
         if ([401,403].includes(response.status)) return endAccess();
-        if (response.status !== 200 || blocked) throw new Error('unavailable');
+        if (response.status !== 200 || (blocked && !withdrawn)) throw new Error('unavailable');
         key = await crypto.subtle.importKey('raw',await response.arrayBuffer(),'AES-GCM',false,['encrypt','decrypt']);
         db = await new Promise((resolve,reject)=>{
             const request = indexedDB.open('sohub-outbox',1);
@@ -49,7 +49,10 @@ const recovery = (() => {
             request.onerror = () => reject(request.error);
         });
         if (!blocked) await sweep();
-        else await sweep(true);
+        else {
+            key = null;
+            if (withdrawn) await sweep(true);
+        }
     }
     function ready() {
         return opening ??= open().catch(error=>{
@@ -175,9 +178,10 @@ const recovery = (() => {
         }
     }
     function close(preserve) {
+        withdrawn = !preserve;
         for (const chat of chats.values()) chat.release?.();
         key = null;
-        if (!preserve && db) void sweep(true).catch(()=>{});
+        if (withdrawn && db) void sweep(true).catch(()=>{});
     }
     function badge(item,body) {
         if (!canWrite(item)) return;

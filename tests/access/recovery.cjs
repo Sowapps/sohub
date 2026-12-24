@@ -7,8 +7,12 @@ module.exports = async function recoveryTest(context,base) {
     const errors=[], writes=[], uploads=[], receipts=new Map();
     let stall=true, denied=false, release;
     const hold=new Promise(resolve=>{release=resolve});
-    const open=async ()=>{
+    const open=async (offset=0)=>{
         const page=await context.newPage();
+        if (offset) await page.addInitScript(offset=>{
+            const now=Date.now;
+            Date.now=()=>now()+offset;
+        },offset);
         page.setDefaultTimeout(6000);
         page.on('pageerror',err=>{errors.push(err.message);console.error(err.message)});
         await page.route(base+'/app/images/**',async route=>{
@@ -138,6 +142,14 @@ module.exports = async function recoveryTest(context,base) {
         await page.locator('#imageRail img').waitFor();
         await page.locator('.primary').tap();
         await page.locator('article.local').getByText(/Stockage local/).waitFor();
+        await page.close();
+        page=await open();
+        await submit(page,'Expired image',true);
+        await page.close();
+        page=await open(16*60000);
+        await page.waitForFunction(()=>active.initialized);
+        assert.equal(await page.locator('article.local').count(),0);
+        assert.deepEqual(await storage(page),[]);
         await page.close();
         page=await open();
         await submit(page,'Secret',true);
