@@ -43,7 +43,7 @@ module.exports = async function settings(context,base) {
         await page.locator('#archives').waitFor();
         assert.equal(await page.locator('.unread').innerText(),'2');
         assert.equal(await page.locator('.excerpt').innerText(),contact.preview.text);
-        assert.match(await page.locator('.sessionState').innerText(),/Studio/);
+        assert.match(await page.locator('#rows .sessionState').innerText(),/Studio/);
         await shot('inbox');
         await page.getByText(contact.name,{exact:true}).tap();
         await page.waitForFunction(()=>active?.policy?.revision===1);

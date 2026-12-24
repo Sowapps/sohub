@@ -164,7 +164,7 @@ function controls() {
     if ($('#quoteDraft span').textContent !== quote) $('#quoteDraft span').textContent = quote;
     const attached = attachments.controls(chat, false);
     $('#draft').required = !attached;
-    $('.primary').disabled = !navigator.onLine || (!chat.text.trim() && !attached);
+    $('.primary').disabled = !!chat.selecting || !navigator.onLine || (!chat.text.trim() && !attached);
     $('#notice').textContent = chat.notice;
 }
 

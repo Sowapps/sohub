@@ -48,11 +48,13 @@ module.exports = async function ordered(context,base) {
         const draft=page.locator('#draft');
         for (let i=0;i<10;++i) {
             if (i===0 || i===3) {
-                await page.evaluate(async ()=>{
+                await draft.fill('Item '+i);
+                assert(await page.evaluate(async ()=>{
                     const data=new DataTransfer();
                     data.items.add(new File([await (await fetch('/app/icon-192.png')).blob()],'img.png',{type:'image/png'}));
                     document.querySelector('#draft').dispatchEvent(new ClipboardEvent('paste',{clipboardData:data}));
-                });
+                    return document.querySelector('.primary').disabled;
+                }));
                 await page.locator('#imageRail img').waitFor();
             }
             await draft.fill('Item '+i);

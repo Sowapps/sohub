@@ -65,7 +65,22 @@ const attachments = (() => {
 
     // Bound the number of decoded photos alive during camera bursts.
     let preparation = Promise.resolve();
-    async function add(chat, files) {
+    // A selected file still being decoded belongs to this draft. Keep typing
+    // enabled, but never let a quick send transfer it to the next draft.
+    async function selecting(chat, read) {
+        if (!editable(chat)) return;
+        chat.selecting = (chat.selecting || 0) + 1;
+        controls();
+        try { await read(); }
+        finally {
+            --chat.selecting;
+            if (editable(chat)) controls();
+        }
+    }
+    function add(chat,files) {
+        return selecting(chat,()=>decode(chat,files));
+    }
+    async function decode(chat, files) {
         if (!editable(chat)) return;
         if (!allowed(chat)) return notice(chat,t.noImages);
         chat.files ??= [];
@@ -120,7 +135,7 @@ const attachments = (() => {
         );
         if (items.length && navigator.clipboard?.read) items.push(button(t.pasteImage,()=>{
             dialog.close();
-            paste(chat);
+            selecting(chat,()=>paste(chat));
         },'M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4'));
         if (items.length) items.push(element('p',t.imageLimit));
         if (steerable(chat)) {
