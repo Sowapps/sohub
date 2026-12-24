@@ -67,7 +67,7 @@ Refresh is the only persistent manual action. It requests a fresh source check w
 
 ## Primary navigation
 
-Use one primary navigation throughout Messages, Devices and Administration. Keep authorized destinations in that order with identical labels and icons across pages. Move only the current indicator. Hide navigation during first-device setup. The account site remains a separate environment.
+Use one primary navigation throughout Messages, Devices and Settings. Keep authorized destinations in that order with identical labels and icons across pages. Move only the current indicator. Hide navigation during first-device setup. The account site remains a separate environment.
 
 ## Composer and message menu study
 

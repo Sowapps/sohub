@@ -172,3 +172,7 @@ Approved 24 December after phone feedback about focus and message margins. Open 
 ### AB94 · v1.0.0-r17
 
 Approved 24 December after comparing 85% and 94% in the phone preview. Widen mobile conversation bubbles to 94% of the thread while retaining the aligned inset and desktop layout. Verify both sides of the breakpoint under `chat.margins`. This refines an existing V1 outcome.
+
+### AC · v1.0.0-r18
+
+On 24 December the operator approved a personal default, a conversation override, and an exception for the next message. Restore the switch on compatible chats. Separate Settings from Administration, keep edits responsive during synchronization, recheck access and expose conflicts. [Design](../design/preferences.html) and [behavior](../protocol/continuity.md#delivery-preferences) precede acceptance against the new [scenarios](acceptance.md). The 80 V1 outcomes and 40 initial V2 outcomes keep their denominators. These refinements require separate phone checks. Review longer phone sessions and notification recovery at the next mobile increment. Native wrapping, local dictation and general files keep their previous review criteria.

@@ -80,3 +80,18 @@ The [executable index](acceptance.md) carries the concrete procedure and test fo
 - `lease.repeat` The same driver and pairing advance twice without another offer or duplicate receipts.
 - `lease.viewer` A correlated reply can complete but a new direct message, lease advance and unauthorized wake cannot.
 - `client.release` Reject missing, stale or ambiguous versions and keep an active editor during a pending update.
+
+## 24 December · Personal settings and delivery choices
+
+- `settings.personal` Messages, Devices and Settings retain their order and the account and notification controls precede Administration.
+- `settings.authority` Personal actions remain available and administrative actions are absent.
+- `timing.account` The account follows the same person across devices and refuses the wrong view or actor.
+- `timing.contact` A second conversation stays unchanged and restoring inheritance resumes the account mode.
+- `timing.once` Only the first message omits guidance and the other keeps its original mode.
+- `timing.available` The switch stays hidden and ordinary messages remain sendable without steering.
+- `timing.mobile` The switch remains touchable without a new row and the focused field retains its width.
+- `timing.sync` The user can send during synchronization and a confirmed change is never applied twice.
+- `timing.conflict` One conditional update succeeds and the other requires review before replacing the current choice.
+- `sharing.background` The sheet closes without waiting and both views reconcile a single authorized change.
+- `sharing.recovery` Old or divergent choices require review and withdrawn rights prevent the write.
+- `timing.erasure` No private contact ID appears in the export and erased preferences stay removed without affecting another account.
