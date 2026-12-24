@@ -145,8 +145,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     function resume() {
         if (!visible() || suspended) {
-            // A read already in flight can replace the object after we resume.
-            if (visible() && (loadingDirectory || [...chats.values()].some(chat=>chat.syncing))) {
+            // Capture outstanding requests at suspension. Other listeners may already
+            // have started a valid refresh by the time the resume event reaches us.
+            if (!visible() && (loadingDirectory || [...chats.values()].some(chat=>chat.syncing))) {
                 inFlightCutoff = Date.now();
             }
             suspended = !visible();
@@ -168,7 +169,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setInterval(age, 1000);
     document.addEventListener('visibilitychange', resume, true);
     window.addEventListener('online', resume, true);
-    window.addEventListener('offline', resume);
+    window.addEventListener('offline', resume, true);
     window.addEventListener('pagehide', stop);
     window.addEventListener('pageshow', event => {
         resume();
