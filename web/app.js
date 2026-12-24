@@ -91,19 +91,24 @@ async function request(path, write) {
         method: write ? 'POST' : 'GET', headers, body: write && JSON.stringify(write),
         cache: 'no-store', credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(5000),
     });
+    const after = response.headers.get('Retry-After')?.trim() || '';
+    const deadline = /^\d+$/.test(after) ? Date.now() + Number(after) * 1000 : Date.parse(after);
+    const resumeAt = Number.isSafeInteger(deadline) && deadline > Date.now() ? deadline : 0;
+    const failure = code => Object.assign(new Error(code), {status: response.status, resumeAt});
     if ([401, 403].includes(response.status)) {
         endAccess();
-        throw new Error('denied');
+        throw failure('denied');
     }
     observeClock(response, started);
     throttle(response);
     if (response.status === 429 || response.status === 503) {
-        const wait = Number(response.headers.get('Retry-After')) || (response.status === 429 ? 30 : 3);
-        retryAt = Math.max(retryAt, Date.now() + wait * 1000);
+        retryAt = Math.max(retryAt, resumeAt || Date.now() + (response.status === 429 ? 30000 : 3000));
     }
-    const payload = await response.json();
-    if (!response.ok || !payload.result) throw new Error(payload.error?.code || 'unavailable');
-    if (write && payload.request_id !== write.request_id) throw new Error('unavailable');
+    let payload;
+    try { payload = await response.json(); }
+    catch { throw failure('unavailable'); }
+    if (!response.ok || !payload?.result) throw failure(payload?.error?.code || 'unavailable');
+    if (write && payload.request_id !== write.request_id) throw failure('unavailable');
     return payload.result;
 }
 
