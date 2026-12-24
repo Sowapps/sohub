@@ -622,8 +622,14 @@ async function exchange(phone, token, renewed=false) {
                 {encoding:'utf8'}).trim().split('\n');
             assert.deepEqual(counts.slice(0,5), ['Devices|2', 'Session bindings|1', 'Subscriptions|1',
                 'Web to session (24h)|received|3', 'Replies to web (24h)|received|3']);
-            assert.equal(counts.length,8);
-            for (const row of counts.slice(5)) {
+            assert.equal(counts.length,10);
+            const [login,revoked,expired,valid] = counts[8].split('|');
+            assert.equal(login,'Login sessions (24h)');
+            assert(Number(revoked)>=0 && Number(expired)>=0 && Number(valid)>=1);
+            const [registration,linked,pending,typical,longest] = counts[9].split('|');
+            assert.match(registration,/^Host approval to first registration/);
+            assert(linked==='1' && pending==='0' && typical && Number(typical)>=0 && Number(longest)===Number(typical));
+            for (const row of counts.slice(5,8)) {
                 const [label,stage,count,median,maximum] = row.split('|');
                 assert.match(label,/^Seconds/);
                 assert(stage && count==='3' && Number(median)>=0 && Number(maximum)>=Number(median));
