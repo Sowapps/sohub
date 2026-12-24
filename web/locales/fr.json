@@ -5,7 +5,7 @@
     "heldSend": "Envoi suspendu sur cet appareil",
     "resumeSending": "Reprendre les envois",
     "removeSaved": "Retirer",
-    "anotherTab": "Envoi ouvert dans un autre onglet. Ferme-le pour reprendre ici.",
+    "anotherTab": "Ferme cette discussion dans l’autre onglet ou l’autre application. La saisie reprendra ici automatiquement.",
     "recoveryFailed": "Vérification des envois impossible. Nouvel essai à la prochaine actualisation.",
     "memoryOnly": "Stockage local indisponible. Garde cette page ouverte jusqu’à confirmation.",
     "navigation": "Navigation",

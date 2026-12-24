@@ -269,19 +269,20 @@ const recovery = (() => {
     async function start(chat) {
         if (chat.initialized || chat.recovering || !canWrite(chat.point) || !eligible()) return;
         chat.recovering = true;
-        chat.locked = false;
         chat.recoveryFailed = false;
         controls();
         try {
             await ready();
             if (blocked) return;
             if (!db) {
+                chat.locked = false;
                 chat.memoryOnly = true;
                 chat.initialized = true;
                 return;
             }
             if (!chat.authorized) return;
             if (!await claim(chat)) { chat.locked = true; return; }
+            chat.locked = false;
             const jobs = [];
             await transaction('readonly',store=>{
                 const cursor = store.index('contact').openCursor([scope,chat.point.id]);

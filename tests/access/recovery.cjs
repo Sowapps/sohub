@@ -88,11 +88,18 @@ module.exports = async function recoveryTest(context,base) {
         const second=await open();
         await second.waitForFunction(()=>active.locked);
         assert(await second.locator('.primary').isDisabled());
+        assert(await second.locator('#draft').isDisabled());
+        const readOnly = await second.evaluate(()=>t.readOnly);
+        assert.equal(await second.locator('#draft').getAttribute('placeholder'),readOnly);
+        assert.match(await second.locator('#notice').innerText(),/autre onglet/);
+        await second.evaluate(()=>syncHistory(false,true));
+        assert.equal(await second.locator('#draft').getAttribute('placeholder'),readOnly);
         await page.close();
         stall=false;
         page=second;
         await page.evaluate(()=>syncHistory(false,true));
         await page.locator('.resumeSending').waitFor();
+        assert(await page.locator('#draft').isEditable());
         assert.equal(await page.locator('article.local').count(),3);
         assert.equal(await page.locator('article.local img').count(),1);
         assert.equal(uploads.length,1);

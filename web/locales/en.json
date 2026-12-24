@@ -5,7 +5,7 @@
     "heldSend": "Sending paused on this device",
     "resumeSending": "Resume sending",
     "removeSaved": "Remove",
-    "anotherTab": "Another tab is sending. Close it to resume here.",
+    "anotherTab": "Close this conversation in the other tab or app. Editing resumes automatically here.",
     "recoveryFailed": "Cannot check pending sends. The next refresh will try again.",
     "memoryOnly": "Storage unavailable. Keep this page open until confirmation.",
     "navigation": "Navigation",

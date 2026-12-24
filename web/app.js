@@ -209,7 +209,8 @@ function controls() {
     if ($('#quoteDraft span').textContent !== quote) $('#quoteDraft span').textContent = quote;
     const restoring = recovery.pending(chat);
     const attached = attachments.controls(chat, restoring);
-    $('#draft').placeholder = restoring ? t.restoringDraft : t.placeholder;
+    $('#draft').disabled = !!chat.locked;
+    $('#draft').placeholder = chat.locked ? t.readOnly : restoring ? t.restoringDraft : t.placeholder;
     $('#draft').required = !attached;
     $('#draft').readOnly = restoring || !!chat.locked;
     $('.primary').disabled = (recovery.eligible() && !chat.initialized) || !!chat.selecting || !navigator.onLine || (!chat.text.trim() && !attached);

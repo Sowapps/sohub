@@ -149,12 +149,12 @@ $connection = static function () use ($offers, $escape, $label) {
                     <span id="sourceStatus" role="status" hidden></span><svg width="16" height="16" viewBox="0 0 20 20" fill="none"
                         stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
                 </button></h1>
-                <?php if ($can(Operation::History)): ?>
                 <button id="older" type="button" hidden aria-label="<?= $label('older') ?>" title="<?= $label('older') ?>">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <path d="M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l4 2"/>
                     </svg>
                 </button>
+                <?php if ($can(Operation::History)): ?>
                 <button id="sync" title="<?= $label('refresh') ?>" aria-label="<?= $label('refresh') ?>">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <path d="M20 5v6h-6M20 11a8 8 0 1 0-2 7"/>
