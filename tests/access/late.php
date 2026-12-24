@@ -76,6 +76,14 @@ $call(Operation::Receive, $open, 404, revision:$revision);
 $after = array_column($call(Operation::History, $filter)['items'], null, 'id')[$delayed['id']];
 $f->check(!isset($after['unopened']) && $after['received_at']===$entry['received_at']
     && $summary()['unread']===0 && !$call(Operation::Inbox,$all)['unopened'], 'Opening preserves the receipt');
+// The first twenty fail the final sender audit, after the SQL prefilter.
+for ($i=0; $i<20; $i++) {
+    $invalid = $late('invalid-source-'.$i);
+    $f->sql('UPDATE message_audit SET session_id=? WHERE message_id=?',[$f->id('changed-session'),$invalid['id']]);
+}
+$tail = $late('eligible-tail');
+$f->check(array_column($call(Operation::Inbox,$all)['items'],'message_id')===[$tail['id']],
+    'A full rejected page cannot hide a valid later delivery');
 $late('revoked');
 $f->sql('UPDATE access_context SET revoked_at=now() WHERE id=?', [$active['id']]);
 $f->check(!$call(Operation::Inbox, $filter)['items'], 'Revoked sender blocks late access');

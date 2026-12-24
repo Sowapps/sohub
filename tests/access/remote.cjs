@@ -35,7 +35,7 @@ module.exports = async function remote(context,base,cycles=1) {
             result={items:pending().slice(0,20),unopened:!!unopened().length};
         }
         if (op==='messages.list.v1' && url.searchParams.get('contact_point_id')===b) {
-            result.items=messages.map(item=>({id:item.message_id,contact_point_id:b,direction:'incoming',
+            result.items=messages.slice(0,25).map(item=>({id:item.message_id,contact_point_id:b,direction:'incoming',
                 content:item.state==='received'?{text:item.text}:undefined,unopened:item.unopened,
                 deliveries:[{id:item.id,state:item.state,revision:item.revision}]}));
         }

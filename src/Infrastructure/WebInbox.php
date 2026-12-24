@@ -22,87 +22,108 @@ final readonly class WebInbox
             throw Fault::denied();
         }
         $access = new CurrentAccess($this->db);
-        $rows = $this->db->run(<<<'SQL'
-            SELECT m.*, a.context_id, a.delegation_id, a.session_id, d.id AS delivery_id, d.revision
-            FROM delivery d JOIN message m ON m.id = d.message_id
-            JOIN message_audit a ON a.message_id = m.id
-            JOIN contact_point p ON p.id = m.target_id AND p.instance_id = m.target_instance_id
-            LEFT JOIN delivery_work w ON w.delivery_id = d.id
-            JOIN allowed_contact g ON g.context_id = ? AND g.contact_id = m.source_id
-            -- Do not let an expired session occupy the first page of the shared inbox.
-            -- The full authorization is checked again under lock below.
-            JOIN access_context origin ON origin.id=a.context_id AND origin.revoked_at IS NULL
-                AND origin.expires_at>statement_timestamp() AND origin.source_id=m.source_id
-            JOIN allowed_contact destination ON destination.context_id=origin.id AND destination.contact_id=m.target_id
-            JOIN allowed_operation op ON op.context_id=origin.id AND op.operation=m.operation AND op.major=m.major
-            JOIN contact_point peer ON peer.id=m.source_id AND peer.ended_at IS NULL
-            JOIN membership author ON author.organization_id=peer.organization_id AND author.actor_id=peer.actor_id AND author.enabled
-            LEFT JOIN device host ON host.id=peer.device_id
-            WHERE m.organization_id = ? AND m.target_id = ? AND m.source_id = coalesce(?::uuid, m.source_id)
-                AND host.revoked_at IS NULL
-                AND NOT EXISTS (SELECT FROM unavailable_session WHERE contact_id=m.source_id)
-                AND NOT EXISTS (SELECT FROM person_access WHERE actor_id IN (origin.actor_id, origin.represented_id) AND NOT usable)
-                AND d.id = coalesce(?::uuid, d.id) AND (NOT m.silent OR ?::boolean)
-                AND (
-                    (w.delivery_id IS NOT NULL AND d.state = 'recorded' AND m.expires_at > statement_timestamp())
-                    OR (?::boolean AND d.state IN ('recorded', 'expired') AND m.expires_at <= statement_timestamp()
-                        AND m.channel = 'session' AND m.content->>'type' = 'text'
-                        AND EXISTS (SELECT 1 FROM managed_credential k
-                            WHERE k.context_id = a.context_id AND k.kind = 'session' AND k.audience = 'mcp'))
-                )
-                AND NOT EXISTS (SELECT 1 FROM host_binding b WHERE b.target_id = p.id AND b.revoked_at IS NULL)
-                AND NOT EXISTS (SELECT 1 FROM delivery_attempt t WHERE t.delivery_id = d.id)
-            ORDER BY d.id LIMIT 20 FOR UPDATE OF d
-            SQL, [$caller->id, $caller->organization, $caller->source, $peer, $delivery,
-                $alertsOnly ? 'false' : 'true', $alertsOnly ? 'false' : 'true'])->fetchAll(PDO::FETCH_ASSOC);
+        // The page boundary applies after the final sender and target checks.
+        // Skip a denied page using the last examined ID, without returning a cursor.
+        $after = null;
         $items = [];
-        foreach ($rows as $row) {
-            try {
-                $access->target($caller, $row['source_id']);
-                CurrentAccess::checkSender($access, $row);
-            } catch (Fault $error) {
-                if (!in_array($error->status, [403, 404, 409], true)) {
-                    throw $error;
+        do {
+            $rows = $this->db->run(<<<'SQL'
+                SELECT m.*, a.context_id, a.delegation_id, a.session_id, d.id AS delivery_id, d.revision
+                FROM delivery d JOIN message m ON m.id = d.message_id
+                JOIN message_audit a ON a.message_id = m.id
+                JOIN contact_point p ON p.id = m.target_id AND p.instance_id = m.target_instance_id
+                LEFT JOIN delivery_work w ON w.delivery_id = d.id
+                JOIN allowed_contact g ON g.context_id = ? AND g.contact_id = m.source_id
+                -- Do not let an expired session occupy the first page of the shared inbox.
+                -- The full authorization is checked again under lock below.
+                JOIN access_context origin ON origin.id=a.context_id AND origin.revoked_at IS NULL
+                    AND origin.expires_at>statement_timestamp() AND origin.source_id=m.source_id
+                JOIN allowed_contact destination ON destination.context_id=origin.id AND destination.contact_id=m.target_id
+                JOIN allowed_operation op ON op.context_id=origin.id AND op.operation=m.operation AND op.major=m.major
+                JOIN contact_point peer ON peer.id=m.source_id AND peer.ended_at IS NULL
+                JOIN membership author ON author.organization_id=peer.organization_id AND author.actor_id=peer.actor_id AND author.enabled
+                LEFT JOIN device host ON host.id=peer.device_id
+                WHERE m.organization_id = ? AND m.target_id = ? AND m.source_id = coalesce(?::uuid, m.source_id)
+                    AND host.revoked_at IS NULL
+                    AND NOT EXISTS (SELECT FROM unavailable_session WHERE contact_id=m.source_id)
+                    AND NOT EXISTS (SELECT FROM person_access WHERE actor_id IN (origin.actor_id, origin.represented_id) AND NOT usable)
+                    AND d.id = coalesce(?::uuid, d.id) AND (NOT m.silent OR ?::boolean)
+                    AND (
+                        (w.delivery_id IS NOT NULL AND d.state = 'recorded' AND m.expires_at > statement_timestamp())
+                        OR (?::boolean AND d.state IN ('recorded', 'expired') AND m.expires_at <= statement_timestamp()
+                            AND m.channel = 'session' AND m.content->>'type' = 'text'
+                            AND EXISTS (SELECT 1 FROM managed_credential k
+                                WHERE k.context_id = a.context_id AND k.kind = 'session' AND k.audience = 'mcp'))
+                    )
+                    AND NOT EXISTS (SELECT 1 FROM host_binding b WHERE b.target_id = p.id AND b.revoked_at IS NULL)
+                    AND NOT EXISTS (SELECT 1 FROM delivery_attempt t WHERE t.delivery_id = d.id)
+                    AND d.id > coalesce(?::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
+                ORDER BY d.id LIMIT 20 FOR UPDATE OF d
+                SQL, [$caller->id, $caller->organization, $caller->source, $peer, $delivery,
+                    $alertsOnly ? 'false' : 'true', $alertsOnly ? 'false' : 'true', $after])->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($rows as $row) {
+                $after = $row['delivery_id'];
+                try {
+                    $access->target($caller, $row['source_id']);
+                    CurrentAccess::checkSender($access, $row);
+                } catch (Fault $error) {
+                    if (!in_array($error->status, [403, 404, 409], true)) {
+                        throw $error;
+                    }
+                    continue;
                 }
-                continue;
+                $items[] = ['id' => $row['delivery_id'], 'revision' => $row['revision'],
+                    'contact_point_id' => $row['source_id'], 'message_id' => $row['id'],
+                    'text' => json_decode($row['content'], flags: JSON_THROW_ON_ERROR)->text];
+                if (count($items) === 20) break 2;
             }
-            $items[] = ['id' => $row['delivery_id'], 'revision' => $row['revision'],
-                'contact_point_id' => $row['source_id'], 'message_id' => $row['id'],
-                'text' => json_decode($row['content'], flags: JSON_THROW_ON_ERROR)->text];
-        }
+        } while (count($rows) === 20);
         return ['items' => $items];
+    }
+
+    // Share exactly the same predicate between the indicator and its removal.
+    // A previous address may be read only through the original device's retained grant.
+    private function unopened(Context $caller, ?string $delivery = null, ?int $revision = null): bool
+    {
+        if (!$caller->source || !in_array(Operation::History, $caller->operations, true)
+            || !in_array(Operation::Inbox, $caller->operations, true)) throw Fault::denied();
+        $params = ['context'=>$caller->id, 'organization'=>$caller->organization, 'source'=>$caller->source];
+        $retained = 'false';
+        $family = '';
+        if (!$caller->represented && !$caller->delegation && in_array($caller->channel, ['web','phone'], true)) {
+            $params['actor'] = $caller->actor;
+            $family = 'WITH family AS ('.SessionWindow::continuous().') ';
+            $retained = 'EXISTS (SELECT FROM family WHERE contact=p.id AND closed IS NOT NULL)';
+        }
+        $sql = $family.<<<SQL
+            SELECT 1 FROM delivery d JOIN message m ON m.id=d.message_id
+            JOIN contact_point v ON v.id=m.target_id AND v.instance_id=m.target_instance_id
+            JOIN allowed_contact g ON g.context_id=:context AND g.contact_id=m.source_id
+            JOIN contact_point p ON p.id=m.source_id
+            JOIN membership a ON a.organization_id=p.organization_id AND a.actor_id=p.actor_id AND a.enabled
+            LEFT JOIN device h ON h.id=p.device_id
+            WHERE d.organization_id=:organization AND m.target_id=:source AND d.unopened AND h.revoked_at IS NULL
+                AND ($retained OR (p.ended_at IS NULL AND NOT EXISTS (SELECT FROM unavailable_session WHERE contact_id=p.id)))
+                AND NOT EXISTS (SELECT FROM person_access WHERE actor_id=p.actor_id AND NOT usable)
+            SQL;
+        if ($delivery !== null) {
+            $sql .= ' AND d.id=:delivery AND d.revision=:revision FOR UPDATE OF d FOR SHARE OF g';
+            $params += ['delivery'=>$delivery,'revision'=>$revision];
+        } else {
+            $sql .= ' LIMIT 1';
+        }
+        return (bool) $this->db->run($sql, $params)->fetchColumn();
     }
 
     public function hasUnopened(Context $caller): bool
     {
-        return (bool) $this->db->run(<<<'SQL'
-            SELECT 1 FROM delivery d JOIN message m ON m.id=d.message_id
-            JOIN contact_point v ON v.id=m.target_id AND v.instance_id=m.target_instance_id
-            JOIN allowed_contact g ON g.context_id=? AND g.contact_id=m.source_id
-            JOIN contact_point p ON p.id=m.source_id AND p.ended_at IS NULL
-            JOIN membership a ON a.organization_id=p.organization_id AND a.actor_id=p.actor_id AND a.enabled
-            LEFT JOIN device h ON h.id=p.device_id
-            WHERE d.organization_id=? AND m.target_id=? AND d.unopened AND h.revoked_at IS NULL
-                AND NOT EXISTS (SELECT FROM unavailable_session WHERE contact_id=p.id)
-                AND NOT EXISTS (SELECT FROM person_access WHERE actor_id=p.actor_id AND NOT usable)
-            LIMIT 1
-            SQL, [$caller->id, $caller->organization, $caller->source])->fetchColumn();
+        return $this->unopened($caller);
     }
 
-    // Only the original recipient can clear the indicator for a rendered entry.
     // Preserve the receipt timestamp, even when opening it hours later.
     private function opened(Context $caller, string $delivery, int $revision): array
     {
-        if (!$caller->source || !in_array(Operation::History, $caller->operations, true)
-            || !in_array(Operation::Inbox, $caller->operations, true)) throw Fault::denied();
-        $row = $this->db->run(<<<'SQL'
-            SELECT m.source_id FROM delivery d JOIN message m ON m.id=d.message_id
-            JOIN contact_point v ON v.id=m.target_id AND v.instance_id=m.target_instance_id
-            WHERE d.id=? AND d.organization_id=? AND m.target_id=? AND d.revision=? AND d.unopened
-            FOR UPDATE OF d
-            SQL, [$delivery, $caller->organization, $caller->source, $revision])->fetch(PDO::FETCH_ASSOC);
-        if (!$row) throw Fault::hidden();
-        (new CurrentAccess($this->db))->target($caller, $row['source_id']);
+        if (!$this->unopened($caller, $delivery, $revision)) throw Fault::hidden();
         $this->db->run('UPDATE delivery SET unopened=false, revision=revision+1 WHERE id=?', [$delivery]);
         return ['id'=>$delivery];
     }

@@ -164,10 +164,10 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
             }
             // Only clear entries in the rendered, authorized page. Do not clear
             // older collapsed pages, suspended views or a newly selected peer.
-            if (chat && !chat.point.archived_at && !chat.syncing && chat.authorized) {
+            if (chat && !chat.syncing && chat.authorized) {
                 for (const item of chat.history) {
                     if (chat !== active || stale(epoch) || $('#conversation').hidden || document.querySelector('dialog[open]')) break;
-                    if (item.earlier || !item.unopened || item.direction !== 'incoming'
+                    if (!item.unopened || item.direction !== 'incoming'
                         || typeof item.text !== 'string' || !chat.history.includes(item)) continue;
                     if (await acknowledge(item.unopened, 'opened')) {
                         delete item.unopened;

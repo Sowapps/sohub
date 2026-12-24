@@ -421,7 +421,7 @@ async function syncHistory(older = false, background = false) {
         chat.cursor = cursor;
         chat.syncNotice = '';
         chat.authorized = true;
-        if (active === chat && !lateRead(epoch) && rows.some(item => item.unopened && !item.earlier)) {
+        if (active === chat && !lateRead(epoch) && rows.some(item => item.unopened)) {
             document.dispatchEvent(new Event('sohub-unopened'));
         }
         if (!chat.initialized && !chat.recovering && active === chat) void recovery.start(chat);

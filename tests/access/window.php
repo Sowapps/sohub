@@ -62,6 +62,19 @@ $f->sql('UPDATE session_thread SET thread_key=? WHERE contact_id=?', [$thread,$c
 $f->check(!isset($rows()[$contact]) && $rows()[$newContact]['preview']===$before['preview'],
     'One row with last preview before first new message');
 $f->check(isset($list()[$contact]) && count($journey()['items'])===2, 'Explicit contact view stays separate');
+// Simulate a receipt immediately before expiry, still unopened on this device.
+$f->sql("UPDATE delivery SET unopened=true WHERE message_id=?",[$answer['id']]);
+$prior = $journey()['items'][0]['deliveries'][0];
+$opened = ['delivery_id'=>$prior['id'],'presentation'=>'opened'];
+$f->check($rows()[$newContact]['unread']===1 && $call(Operation::Inbox,['scope'=>'all'])['unopened'],
+    'An unopened received item stays visible on its renewed thread');
+$f->sql('DELETE FROM allowed_contact WHERE context_id=? AND contact_id=?',[$ctx,$contact]);
+$f->check($rows()[$newContact]['unread']===0 && !$call(Operation::Inbox,['scope'=>'all'])['unopened'],
+    'Revocation hides even the archive indicator');
+$call(Operation::Receive,$opened,404,revision:$prior['revision']);
+$f->sql('INSERT INTO allowed_contact VALUES (?,?,?)',[$f->id('home'),$ctx,$contact]);
+$call(Operation::Receive,$opened,revision:$prior['revision']);
+$f->check($rows()[$newContact]['unread']===0, 'Opening a retained page clears only its original receipt');
 $twin = $call(Operation::Register, ['thread_key'=>$thread,'instance'=>$f->id('ambiguous')]+$registration,
     bearer:$otherHost['credential']);
 $f->check(isset($rows()[$newContact],$rows()[$twin['contact_point_id']],$rows()[$contact])
