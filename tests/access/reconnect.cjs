@@ -48,7 +48,7 @@ module.exports = async function reconnect(context,base) {
         await page.locator('#connection [role=status]').getByText(/non confirmée/).waitFor();
         assert(await button.isDisabled());
         await button.tap();
-        await page.waitForFunction(()=>!document.querySelector('#connection button')?.disabled);
+        await page.waitForFunction(()=>!document.querySelector('#connection button')?.disabled,null,{timeout:8500});
         assert.equal(approvals.length,2);
         await button.tap();
         await page.locator('#connection').waitFor({state:'detached'});
@@ -73,6 +73,15 @@ module.exports = async function reconnect(context,base) {
             return [paused,cached];
         });
         assert.deepEqual(resumed,['unknown','unknown']);
+        await page.locator('#activity[data-state=working]').waitFor();
+        await page.waitForFunction(()=>!active.syncing);
+        await page.evaluate(()=>{
+            Object.defineProperty(document,'hidden',{configurable:true,value:true});
+            document.dispatchEvent(new Event('visibilitychange'));
+            if (document.querySelector('#activity').dataset.state!=='unknown') throw Error('Suspended status');
+            delete document.hidden;
+            document.dispatchEvent(new Event('visibilitychange'));
+        });
         await page.locator('#activity[data-state=working]').waitFor();
         await page.waitForFunction(()=>!active.syncing);
         fresh=false;

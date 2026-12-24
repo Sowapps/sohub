@@ -12,14 +12,18 @@
     const key = 'sohub-receipts-'+scope;
     const reopen = 'sohub-reopen-'+scope;
     let group = document.querySelector('#connection');
+    let returnToMessages = false;
     let revision = 0, discovery, timer, renewal, cursor = 0;
     const now = () => Date.now();
     const valid = id => typeof id === 'string' && /^[a-f0-9-]{36}$/i.test(id);
 
     // Keep approval receipts per offer. Only the latest renewal gesture can navigate.
     try {
-        for (const [id, info] of JSON.parse(sessionStorage.getItem(key) || '[]')) {
-            if (valid(id) && Number.isFinite(info.started) && now()-info.started < 600000) requests.set(id,info);
+        const saved = JSON.parse(sessionStorage.getItem(key) || '[]');
+        for (const entry of Array.isArray(saved) ? saved : []) {
+            if (!Array.isArray(entry)) continue;
+            const [id, info] = entry;
+            if (valid(id) && Number.isFinite(info?.started) && now()-info.started < 600000) requests.set(id,info);
         }
         const [old, started] = JSON.parse(sessionStorage.getItem('sohub-check-approval-'+scope) || '[]');
         if (valid(old) && now()-started < 120000) requests.set(old,{started,approved:false});
@@ -138,7 +142,12 @@
         if (discovery || document.hidden || !navigator.onLine || !slot.isConnected) return;
         if (slot.closest('[hidden]') && !requests.size) return;
         for (const [id,info] of requests) {
-            if (now()-info.started >= 600000 && !posting.has(id)) failure(id);
+            if (now()-info.started < 600000 || posting.has(id)) continue;
+            if (management && info.approved) {
+                requests.delete(id);
+                if (renewal === id) renewal = null;
+                save();
+            } else failure(id);
         }
         const queue = [...requests.keys()].filter(id=>!posting.has(id)
             && (!management || !requests.get(id).approved));
@@ -161,13 +170,18 @@
                 remove(check);
                 save();
                 if (management) {
+                    returnToMessages = true;
                     if (!posting.size) location.assign('/app/');
                     return;
                 }
                 if (data.connection === 'linked') finish(check,data.contact);
                 else notice();
-            } else if (!requests.get(check).approved) failure(check);
-            else notice();
+            } else if (!requests.get(check).approved) {
+                // A disconnected POST may still be committing. A single negative read proves nothing.
+                const info = requests.get(check);
+                const grace = offers.some(offer => offer.id === check) ? 4500 : 12000;
+                if (info.refused || now()-info.started >= grace) failure(check);
+            } else notice();
         } catch { /* Repeat discovery only. No implicit approval on a lost response. */ }
         finally {
             discovery = null;
@@ -221,7 +235,7 @@
                     requests.get(id).approved = true;
                     save();
                     remove(id);
-                    if (management && posting.size === 1) location.assign('/app/');
+                    if (management) returnToMessages = true;
                     else notice();
                 } else if (result.status === 429) {
                     requests.delete(id);
@@ -229,10 +243,13 @@
                     save();
                     const delay = Number(result.headers.get('Retry-After')) || 30;
                     setTimeout(()=>{control.disabled = false;},Math.min(60,Math.max(1,delay))*1000);
+                } else if (result.status >= 400 && result.status < 500) {
+                    requests.get(id).refused = true;
                 }
             } catch { /* The server may have accepted the offer. Read its exact receipt. */ }
             finally {
                 posting.delete(id);
+                if (returnToMessages && !posting.size && slot.isConnected) location.assign('/app/');
                 ++revision;
                 control.textContent = previous;
                 control.removeAttribute('aria-busy');

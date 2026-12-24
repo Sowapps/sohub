@@ -4,6 +4,7 @@
 let liveConnected = false;
 // On resume only a fresh authorized read may restore a recent observation.
 const suspendedActivity = new WeakSet();
+let inFlightCutoff = 0;
 let clockOffset = 0;
 // Use the server clock for the sample window, even on a phone with a skewed clock.
 function observeClock(response, started) {
@@ -23,7 +24,7 @@ function updateLabel(node, point) {
     const observed = Date.parse(data.observed_at) - clockOffset;
     const age = Date.now() - observed;
     const closed = point.archived_at || Date.parse(point.session_until) <= Date.now()+clockOffset;
-    const state = closed ? 'offline' : navigator.onLine && !document.hidden && !suspendedActivity.has(data) && age >= -2000 && age < 15000
+    const state = closed ? 'offline' : navigator.onLine && !document.hidden && !suspendedActivity.has(data) && observed >= inFlightCutoff && age >= -2000 && age < 15000
         ? data.state : 'unknown';
     const key = 'activity' + state.charAt(0).toUpperCase() + state.slice(1);
     const location = node.classList.contains('sessionState')
@@ -144,6 +145,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     function resume() {
         if (!visible() || suspended) {
+            // A read already in flight can replace the object after we resume.
+            if (visible() && (loadingDirectory || [...chats.values()].some(chat=>chat.syncing))) {
+                inFlightCutoff = Date.now();
+            }
             suspended = !visible();
             directorySnapshot = null;
             for (const chat of chats.values()) {
@@ -161,8 +166,8 @@ document.addEventListener('DOMContentLoaded', () => {
         else stop();
     }
     setInterval(age, 1000);
-    document.addEventListener('visibilitychange', resume);
-    window.addEventListener('online', resume);
+    document.addEventListener('visibilitychange', resume, true);
+    window.addEventListener('online', resume, true);
     window.addEventListener('offline', resume);
     window.addEventListener('pagehide', stop);
     window.addEventListener('pageshow', event => {
