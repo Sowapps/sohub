@@ -319,7 +319,30 @@ async function sharing(phone, lines) {
         await click(phone, 'Reply');
         assert.match(await phone.locator('#quoteDraft').innerText(),/Fixture metadata/);
     }
-    await phone.locator('button.primary').click();
+    if (e.SOHUB_SESSION_IMAGES) {
+        // Lose the response after the real gateway stored the image, before
+        // the quoted send can reach the server. Recover in a fresh document.
+        let uploaded;
+        await phone.route(hub+'/app/images/**',async route=>{
+            const response = await route.fetch();
+            uploaded = response.status();
+            await route.abort();
+        },{times:1});
+        await phone.locator('button.primary').click();
+        await phone.locator('article.local .retrySend').waitFor();
+        assert.equal(uploaded,200);
+        const before = await phone.evaluate(()=>active.queue[0].intent);
+        await phone.reload();
+        await phone.locator('button.row:not([data-archived])').filter({hasText:'Temporary agent'}).click();
+        await phone.locator('.resumeSending').waitFor();
+        const after = await phone.evaluate(()=>active.queue[0].intent);
+        assert.equal(before.request_id,after.request_id);
+        assert.equal(before.expires_at,after.expires_at);
+        assert.equal(before.input.in_reply_to,after.input.in_reply_to);
+        assert.equal(after.input.content.images.length,1);
+        await phone.locator('.resumeSending').click();
+        console.log('Recovered quoted image after interrupted upload on a real Web login');
+    } else await phone.locator('button.primary').click();
     await articles.filter({hasText:'Echo local 42'}).waitFor();
     assert.equal((await lines.next()).value, 'Reply confirmed.');
     await phone.waitForTimeout(3500);

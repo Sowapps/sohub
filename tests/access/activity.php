@@ -75,3 +75,28 @@ $f->check($live(['HTTP_X_SOHUB_VIEW'=>$f->id('other')]+$headers)->getStatusCode(
 $grant = json_decode($live($headers)->getContent(),true);
 $f->check(isset($grant['token']) && $grant['expires']<=time()+60 &&
     str_ends_with($grant['topic'],':'.$f->id('phone.point')),'Private browser grant with a short deadline');
+
+// Compress a minute of two connectors and an open browser into one real budget window.
+// Charge the full fallback cost even if a fresh private stream could skip a read.
+$shared = $f->id('busy-window');
+$f->sql('INSERT INTO request_budget (id, capacity, window_seconds) VALUES (?,180,60)',[$shared]);
+$hosts = [$host['id']=>$key,$otherHost['id']=>$otherHost['credential']];
+$f->sql('UPDATE access_context SET budget_id=? WHERE id IN (?,?,?)',[$shared,$ctx,...array_keys($hosts)]);
+$at = array_fill_keys(array_keys($hosts),0);
+for ($second=0; $second<60; ++$second) {
+    foreach ($hosts as $id=>$bearer) {
+        if ($at[$id] <= $second) {
+            $response = $api->handle(Symfony\Component\HttpFoundation\Request::create(Operation::Poll->path(),
+                server:['HTTP_AUTHORIZATION'=>'Bearer '.$bearer]));
+            $f->check($response->getStatusCode()===200,'Shared poll remains admitted');
+            $at[$id] = $second+(int)$response->headers->get('SoHub-Idle-Seconds');
+        }
+        // Activity heartbeat, sharing check and empty continuous sync heartbeat.
+        foreach ([7,6,30] as $interval) if ($second%$interval===0) $f->registry->admit($id);
+    }
+    foreach ([2,5] as $interval) if ($second%$interval===0) $f->registry->admit($ctx);
+}
+$used=(int)$f->sql('SELECT used FROM request_budget WHERE id=?',[$shared])->fetchColumn();
+$f->check($used===144,'Two connectors plus fallback browser leave room for a burst');
+for ($i=0; $i<6; ++$i) $deliver($i%2 ? $otherContact : $contact,'Burst '.$i);
+echo "Two connectors and browser used $used of 180 admissions before six additional sends.\n";
