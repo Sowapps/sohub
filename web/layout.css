@@ -78,7 +78,7 @@ header { gap: 12px; border-bottom: 1px solid var(--line) }
 @media (max-width: 859px) {
     #connection button, #install button, #access .card > button:only-of-type,
     #access section > button:only-of-type, #access .actions button:only-child,
-    #more, #older, #saveSharing, #closeDetails, #history article.local button:only-of-type { width: 100% }
+    #more, #saveSharing, #closeDetails, #history article.local button:only-of-type { width: 100% }
     #access .row .actions:has(> button:only-child) { flex-basis: 100% }
 }
 @media (prefers-reduced-motion:no-preference) {
@@ -97,3 +97,6 @@ header { gap: 12px; border-bottom: 1px solid var(--line) }
 @media(min-width:860px) {
     .tabs [data-new]::after { left:20px; top:8px }
 }
+
+.shell :is(button:enabled,a[href]):active { filter:brightness(.86) }
+.shell :is(button:enabled:not(.primary),a[href]):active { background-color:#fae3d8 }

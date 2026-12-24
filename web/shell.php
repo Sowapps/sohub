@@ -145,10 +145,16 @@ $connection = static function () use ($offers, $escape, $label) {
                     </svg>
                 </button>
                 <h1><button id="details" aria-haspopup="dialog" title="<?= $label('contactDetails') ?>">
-                    <span class="peer"><span id="recipient" tabindex="-1"></span><small id="activity" hidden></small></span><svg width="16" height="16" viewBox="0 0 20 20" fill="none"
+                    <span class="peer"><span id="recipient" tabindex="-1"></span><small id="activity" hidden></small></span>
+                    <span id="sourceStatus" role="status" hidden></span><svg width="16" height="16" viewBox="0 0 20 20" fill="none"
                         stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
                 </button></h1>
                 <?php if ($can(Operation::History)): ?>
+                <button id="older" type="button" hidden aria-label="<?= $label('older') ?>" title="<?= $label('older') ?>">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l4 2"/>
+                    </svg>
+                </button>
                 <button id="sync" title="<?= $label('refresh') ?>" aria-label="<?= $label('refresh') ?>">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <path d="M20 5v6h-6M20 11a8 8 0 1 0-2 7"/>
@@ -195,8 +201,6 @@ $connection = static function () use ($offers, $escape, $label) {
                 <button id="closeDetails" type="button"><?= $label('close') ?></button>
             </dialog>
             <p id="archive" role="status" hidden></p>
-            <small id="sourceStatus" role="status" hidden></small>
-            <button id="older" type="button" hidden><?= $label('older') ?></button>
             <p id="localAttention" role="status" hidden></p>
             <p id="syncStatus" role="status"></p>
             <dialog id="messageOptions" aria-label="<?= $label('message') ?>"></dialog>
@@ -205,7 +209,6 @@ $connection = static function () use ($offers, $escape, $label) {
             <?php if ($can(Operation::Send)): ?>
             <form>
                 <div class="draftContext">
-                <button id="queueChoice" type="button" aria-haspopup="dialog" hidden><?= $label('nextQueue') ?> ⌄</button>
                 <button id="timing" type="button" aria-haspopup="dialog" hidden></button>
                 <div id="quoteDraft" hidden>
                     <span dir="auto" role="status"></span>

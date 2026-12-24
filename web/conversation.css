@@ -35,7 +35,10 @@
 #sessionDetails select { width: 100%; min-height: 44px; margin-top: 6px; padding: 6px; font: inherit; background: white; color: inherit; border: 1px solid var(--muted); border-radius: 10px }
 #sessionDetails button { width: 100%; font-weight: 600; margin-top: 6px }
 #sessionDetails #saveSharing { background: var(--accent); color: white; border-radius: 10px }
-#sessionDetails p, #sourceStatus { font-size: .875rem; line-height: 1.4; color: var(--muted) }
+#conversation .heading #older { width:44px; color:var(--muted) }
+#conversation .heading #sourceStatus { width:18px; flex:none; overflow:hidden; font-size:0 }
+#sourceStatus::before { content:"⚠"; font: 18px/1 system-ui; color:#955400 }
+#sessionDetails p { font-size: .875rem; line-height: 1.4; color: var(--muted) }
 #conversation #syncStatus:empty, #conversation #notice:empty { display: none }
 @media (max-height: 600px) {
     .shell:has(#conversation:not([hidden])) header { display: none }
@@ -79,7 +82,7 @@
 }
 
 #conversation .primary span { display:none }
-#conversation :is(#queueChoice,#timing) { width:100%; min-height:44px }
+#conversation #timing { width:100%; min-height:44px }
 #conversation .compose { align-items: flex-end; gap: 6px }
 #conversation .compose button { margin: 0; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; padding: 0; flex: none }
 #conversation .compose svg, #conversation .mediaActions svg, #messageOptions svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round }
@@ -91,6 +94,7 @@
     .shell.editing:has(#conversation:not([hidden])) .tabs { display: none }
     .shell:has(#conversation #draft:focus) main { padding-bottom: max(12px,env(safe-area-inset-bottom)) }
     #conversation .compose { margin-inline: -6px }
+    #conversation #history { margin-top: 2px }
 }
 #conversation #draft:focus { min-height: min(68px, 27dvh); outline:2px solid var(--accent); outline-offset:-2px }
 #archive { margin: 4px 0; padding: 8px 10px; background: #fff3ec; border-radius: 10px; font-size: .875rem }
@@ -112,7 +116,7 @@
     #mediaDialog:not(:has(img)) { margin: auto auto 0; max-width: none; border-radius: 20px 20px 0 0; padding-bottom: max(14px, env(safe-area-inset-bottom)) }
 }
 #localAttention:not([hidden]) { margin:4px 0; padding:6px 10px; border-radius:10px; background:#fff1e8; color:#8d370b; font-size:.875rem }
-#conversation :is(#timing,#queueChoice) { padding: 6px 12px; color: var(--accent); background: #fff1e8; border-radius: 22px; margin: 4px 0 }
+#conversation #timing { padding: 6px 12px; color: var(--accent); background: #fff1e8; border-radius: 22px; margin: 4px 0 }
 
 #history article { position: relative; translate: var(--drag, 0) 0 }
 #history .incoming.replyReady { box-shadow: inset 4px 0 var(--accent) }
@@ -167,7 +171,7 @@
     #sessionDetails { width:100%; max-width:none; margin:auto 0 0; border:0; border-radius:22px 22px 0 0; padding:0 20px max(12px,env(safe-area-inset-bottom)) }
     #sessionDetails .handle { display:grid; place-items:center; height:32px }
     #sessionDetails .handle::before { content:''; width:38px; height:4px; background:#d6d1cd; border-radius:8px }
-    #conversation .compose:has(#draft:focus) { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; margin-top:8px }
+    #conversation .compose:has(#draft:focus) { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; margin-top:4px }
     #conversation .compose:has(#draft:focus) .primary,
     #conversation .compose:has(#draft:focus) .composeTools:has(#shortcuts[hidden]) #attach {
         display:flex; align-items:center; justify-content:center; gap:8px;

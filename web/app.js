@@ -335,7 +335,7 @@ function select(point) {
     network();
     $('#recipient').focus();
     document.dispatchEvent(new Event('sohub-contact'));
-    if (!active.sending) syncHistory();
+    if (!active.sending) syncHistory(false, !!active.updated);
     void recovery.start(active);
 }
 
@@ -608,7 +608,8 @@ function directory(name) {
         $('#rows').replaceChildren();
     }
     network();
-    load();
+    // Returning to known rows is immediate, even when revalidation is slow.
+    load(false, !change && !!directoryUpdate && !directoryExpanded && !!$('#rows').childElementCount);
 }
 
 function navigate(name) {
@@ -718,7 +719,11 @@ function refreshVisible() {
             syncHistory(false, true);
         }
     }
-    if ((!active || !$('#directory').hidden) && !loadingDirectory && !directoryExpanded
+    // Keep an existing first page current during a chat. Bound background traffic
+    // independently of typing, message polling and the stream's event rate.
+    const refreshDirectory = !active || !$('#directory').hidden || (directorySnapshot
+        && Date.now() - (directoryUpdate || 0) >= 5000 && !$('#search').value);
+    if (refreshDirectory && !loadingDirectory && !directoryExpanded
         && document.activeElement !== $('#search')) {
         load(false, true);
     }

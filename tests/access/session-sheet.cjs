@@ -56,25 +56,42 @@ module.exports = async function settings(context,base) {
                 show({startedAt:2,timing:'steer'}),show({direction:'incoming'}),show({startedAt:1,withheldAt:2})];
         }),['Transmis · Début non confirmé','En file dans Codex','Traitement commencé','Guidage · Transmis',
             'Guidage · Traitement commencé','Transmis','Intervention locale · Réponse conservée sur l’ordinateur']);
-        // A busy status alone never enables steering. A stale sample hides the shortcut.
+        // A busy status alone never enables steering. Normal queueing consumes no row.
         await page.evaluate(()=>{
             active.point.activity.state='working';
             active.point.activity.observed_at=new Date().toISOString();
             showActivity();
         });
-        const choice = page.locator('#queueChoice');
-        assert(await choice.isHidden());
-        await page.evaluate(()=>{active.point.capabilities.push('turn.steer.v1'); showActivity()});
-        await choice.tap();
+        const plus = page.locator('#attach');
+        const size = await page.evaluate(()=>{
+            const before=document.querySelector('#history').clientHeight;
+            const source=document.querySelector('#sourceStatus');
+            source.textContent='Session peut-être désynchronisée';
+            source.hidden=false;
+            const older=document.querySelector('#older');
+            older.hidden=false;
+            const delta=before-document.querySelector('#history').clientHeight;
+            const shared=source.closest('#details') && older.closest('.heading');
+            older.hidden=source.hidden=true;
+            return [delta,Boolean(shared)];
+        });
+        assert.deepEqual(size,[0,true]);
+        const dialog = page.locator('#mediaDialog');
+        await plus.tap();
+        assert.equal(await dialog.getByText('Guider le travail en cours',{exact:true}).count(),0);
+        await page.keyboard.press('Escape');
+        await page.evaluate(()=>{active.point.capabilities.push('turn.steer.v1'); showActivity(); controls()});
+        await plus.tap();
+        await dialog.getByText('Prochain message · En file',{exact:true}).waitFor();
         await page.locator('#mediaDialog').getByText('Guider le travail en cours',{exact:true}).tap();
-        assert(await choice.isHidden());
         assert(await page.locator('#timing').isVisible());
         await page.locator('#timing').tap();
         await page.getByText('Mettre en file sans interrompre',{exact:true}).tap();
-        assert(await choice.isVisible());
+        assert(await page.locator('#timing').isHidden());
+        assert.equal(await page.locator('.draftContext').evaluate(node=>node.clientHeight),0);
         for (const state of ['permission','paused','error']) {
             await page.evaluate(state=>{active.point.activity.state=state;showActivity()},state);
-            assert(await choice.isHidden());
+            assert(await page.locator('#timing').isHidden());
             assert.match(await page.locator('#localAttention').innerText(),/ordinateur/);
         }
         await page.evaluate(()=>{active.point.activity.observed_at=new Date(0).toISOString();showActivity()});

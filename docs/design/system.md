@@ -159,3 +159,5 @@ Keep the scrolling editor text inside fixed top and bottom insets. Even at minim
 ## Mobile field corrections · Y
 
 The [remote conversation](flow.html#remote) keeps one status under the name. An amber warning icon beside it identifies a synchronization warning, explained in session details. Previous messages use a 44 px history control beside refresh. Preserve local permission alerts in the thread. Place normal queue information and guidance inside the existing + menu. Only explicit guidance needs a persistent reminder. The three focused rows retain their gutters and touch targets. Neither normal queueing nor a sync warning may add a row above the focused composer or below the heading. On Back keep available rows while refreshing. Initial loads and changes of destination still announce loading.
+
+Give enabled controls immediate pressed feedback using brightness without moving content. Keep the restoring editor read-only until its owner and draft are confirmed. Returning to an authorized open thread keeps its history visible during a background read.

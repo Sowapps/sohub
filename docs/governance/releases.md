@@ -146,3 +146,5 @@ Target v1.0.0-r11. Consolidate the [acceptance cases](acceptance.md) for all 80 
 ### Y · Mobile acceptance and corrections
 
 Target v1.0.0-r12. Physical acceptance revealed repeated controls above and below the thread and a loading state on return to a populated directory. Preserve full-width focused input and Send. Reclaim vertical space, keep delivery choices in the existing action menu, retain visible intervention alerts, and reconcile the same directory without a loading flash. Exercise the original Android cases again after correction. Keep hosted client consent separate from the local client exercise. V1 remains 80 outcomes.
+
+Retain the mobile observations for follow-up. Check guidance blocked behind an earlier queued turn, freshness across navigation to administration and immediate, contact-bound MCP progress announcements when a long task starts. Keep automatic final reply correlation. Assign broader navigation changes only after reviewing authorization boundaries.

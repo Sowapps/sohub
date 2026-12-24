@@ -76,6 +76,12 @@ On the development host the first eligible delivery identifies the mobile channe
 
 ### Mobile decisions during work · 24 December
 
-The tested Codex adapter separates ordinary follow-ups from explicit guidance. A fresh busy observation and a declared steering capability expose the next-message choice. The adapter checks the terminal at delivery. An earlier queued input keeps its position even when the next input requests guidance. Never promote an existing queued message on a change of state. A client with no steering capability has no shortcut. A draft, a local question and a permission request have different explanations. The phone cannot answer a terminal permission prompt.
+The tested Codex adapter separates ordinary follow-ups from explicit guidance. The action menu exposes the next-message choice when the session declares steering capability. Only explicit guidance displays a reminder above the composer. The adapter checks the terminal at delivery. An earlier queued input keeps its position even when the next input requests guidance. Never promote an existing queued message on a change of state. A client with no steering capability has no shortcut. A draft, a local question and a permission request have different explanations. The phone cannot answer a terminal permission prompt.
 
 The browser [fixture](../tests/access/session-sheet.cjs) covers a stale observation, a client with no capability, guidance, cancellation and a permission prompt. The [bridge](../tests/bridge.cjs) checks the selected mode and correlation using isolated clients.
+
+### Local provider exercise · 24 December
+
+An isolated client using OAuthLib 3.3.1 with PKCE S256 and a registered HTTPS callback exercised refusal and two explicit organization choices in Chromium. Two ephemeral Codex CLI 0.179.0 app-server clients used the resulting bearer tokens against the HTTPS MCP endpoint. Each discovered only device listing and saw only its own computer. Withdrawing one grant stopped that client with HTTP 401. The other remained usable. Use a separate test CA and server leaf with the loopback names. Keep the temporary trust configuration local to the test process. This exercise supplied tokens to Codex separately. Native OAuth sign-in, ChatGPT and claude.ai still require independent evidence.
+
+On the same client, a normal follow-up with an image entered the visible Codex queue during a running turn. A later guidance request could not pass it. Following messages including a quoted four-image submission remained at the hub in order. Separate upload completion, hub acceptance, native queue entry and turn start in reports. Changing order would invalidate the conversation contract.

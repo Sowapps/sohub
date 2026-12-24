@@ -14,11 +14,12 @@ module.exports = async function acceptance(context,base) {
         created_at:new Date().toISOString(),content:{text:'Answer this with a photo'},deliveries:[{state:'received'}]};
     const held={...ref,id:crypto.randomUUID(),direction:'outgoing',deliveries:[{state:'transmitted'}],
         content:{text:'Mobile request'},withheld_at:ref.created_at,started_at:ref.created_at};
-    let unread = 0, gate;
+    let unread = 0, gate, listGate, releaseList;
     await page.route(base+'/app/v1/**',async route=>{
         const req=route.request(), url=new URL(req.url()), op=url.pathname.split('/').pop();
         if (req.method()!=='GET') { writes.push(op); return route.abort(); }
         const result={items:[]};
+        if(op==='contacts.list.v1' && listGate) await listGate;
         if(op==='contacts.list.v1') result.items=[peers[0],{...peers[1],unread}];
         if(op==='messages.list.v1' && url.searchParams.get('contact_point_id')===peers[0].id) {
             if (gate) await gate;
@@ -44,12 +45,24 @@ module.exports = async function acceptance(context,base) {
             'Intervention locale · Réponse conservée sur l’ordinateur');
         const saved=()=>page.waitForFunction(()=>active.initialized && !active.draftSaving && !active.draftFailed && active.savedDraft===active.text);
         await saved();
+        unread=4;
+        await page.evaluate(()=>{directoryUpdate=Date.now()-6000;refreshVisible()});
+        await page.waitForFunction(()=>!loadingDirectory);
+        assert.equal(await rows.nth(1).locator('.unread').textContent(),'4');
+        listGate=new Promise(resolve=>{releaseList=resolve;});
         await page.goBack();
         await rows.first().waitFor();
+        await page.waitForFunction(()=>loadingDirectory);
+        assert.equal(await page.locator('#feedback').textContent(),'');
+        assert.equal(await rows.nth(1).locator('.unread').innerText(),'4');
+        releaseList();
+        await page.waitForFunction(()=>!loadingDirectory);
         gate=new Promise(resolve=>{release=resolve;});
         await rows.first().tap();
         await draft.waitFor();
         await page.waitForTimeout(300);
+        assert.equal(await page.locator('#syncStatus').textContent(),'');
+        assert.equal(await page.locator('#history article.outgoing').count(),1);
         assert(!await draft.isEditable(),'A pending restore must not replace the previous draft');
         await page.keyboard.type('early edit');
         assert.equal(await draft.inputValue(),'');

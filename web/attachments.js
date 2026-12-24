@@ -143,6 +143,7 @@ const attachments = (() => {
         },'M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4'));
         if (items.length) items.push(element('p',t.imageLimit));
         if (steerable(chat)) {
+            if (!chat.guide) items.push(element('strong',t.nextQueue));
             items.push(element('p',t.queueInfo));
             items.push(button(chat.guide ? t.idleDelivery : t.guide,()=>{
                 dialog.close();
@@ -171,11 +172,6 @@ const attachments = (() => {
         timing.disabled = busy;
         timing.textContent = t.guide+' ⌄';
         timing.onclick = () => choose(chat, true);
-        const queue = $('#queueChoice');
-        queue.hidden = chat.guide || !steerable(chat) || !canWrite(chat.point)
-            || !['working','thinking'].includes($('#activity').dataset.state);
-        queue.disabled = busy;
-        queue.onclick = () => choose(chat, true);
         plus.onclick = () => choose(chat);
         const tools = $('#shortcuts');
         tools.hidden = !allowed(chat) || chat.files?.length >= 4;
