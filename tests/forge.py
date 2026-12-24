@@ -173,4 +173,11 @@ with tempfile.TemporaryDirectory() as work, socket.socket(socket.AF_UNIX) as pub
         raise AssertionError('Unfinished delivery accepted')
     event('task_complete')
     assert controller['completed_receipt'](ledger,transcript)['message']==message
-    print('Completed and unfinished driver handover checks passed.')
+    event('task_started')
+    try:
+        controller['completed_receipt'](ledger,transcript)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('Newer local task accepted as an idle boundary')
+    print('Completed, unfinished and newer local driver handover checks passed.')

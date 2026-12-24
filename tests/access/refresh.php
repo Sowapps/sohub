@@ -79,6 +79,7 @@ $queuedPin = ['message'=>$queuedInput, 'attempt'=>$f->sql('SELECT id FROM delive
     'literal'=>hash('sha256',TmuxEditor::bashLine($queuedInput,'Pending'))]+$queued;
 $f->check(refreshDriver($store,$queuedPin,false) === ['ready'=>true], 'Only one proven native text queue item');
 $refused(['queued_thread'=>hash('sha256','foreign')]+$queuedPin);
+$refused(['completed_thread'=>$completed['completed_thread']]+array_diff_key($queuedPin,['queued_thread'=>true]));
 $activePin = ['active_thread'=>$queuedPin['queued_thread']]+$queuedPin;
 $refused($activePin);
 unset($activePin['queued_thread']);

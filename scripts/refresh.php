@@ -53,11 +53,12 @@ function refreshDriver(Database $db, array $pin, bool $apply): array
                         AND (NOT ?::boolean OR x.outcome<>'deferred'))))
                 AND (NOT ?::boolean OR (d.state='transmitted' AND m.in_reply_to IS NULL
                     AND NOT jsonb_exists(m.content,'timing')))
-                AND (?::text IS NOT NULL OR NOT EXISTS (SELECT 1 FROM message x WHERE x.in_reply_to=m.id))
+                AND (?::boolean = EXISTS (SELECT FROM message x WHERE x.in_reply_to=m.id
+                    AND x.source_id=p.id AND x.target_id=o.source_id AND x.channel='session'))
             FOR UPDATE OF b,h,s,kh,ks,p,d,t
             SQL, [$pin['actor'], $pin['org'], $pin['label'], $pin['contact'], $pin['instance'],
                 $pin['deadline'], $thread, $thread,
-                $pin['message'], $pin['attempt'], (int)$queued, (int)($queued || $active), $pin['completed_thread'] ?? null])->fetch(PDO::FETCH_ASSOC);
+                $pin['message'], $pin['attempt'], (int)$queued, (int)($queued || $active), (int)$completed])->fetch(PDO::FETCH_ASSOC);
         if (!$row) throw Fault::denied();
         $expected = TmuxEditor::bashLine($row['id'], $row['body']);
         if (!hash_equals(hash('sha256', $expected), $pin['literal'])

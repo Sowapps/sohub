@@ -8,7 +8,7 @@ Read this at startup or when the connector first identifies a mobile message. So
 
 ## First use on the development host
 
-From the checkout containing **this guide**, run `python3 -IB scripts/dev/agent.py check`. It identifies the foreground caller and the paired contact. Answer the routing check it prints using what you learned above. The check is local. It never sends a test message or modifies the project receiving messages. If unavailable or the active thread conflicts, stop explicit publication and report the limitation locally. Keep answering normally in the original conversation.
+From the checkout containing **this guide**, run `python3 -IB scripts/dev/agent.py check`. It identifies the foreground caller and the paired contact. Before posting, run the printed `confirm CONTACT FINAL UPDATE` command with your answers to the routing check. Repeat it after a guide, contact or process change. The check is local. It never sends a test message or modifies the project receiving messages. If unavailable or the active thread conflicts, stop explicit publication and report the limitation locally. Keep answering normally in the original conversation.
 
 ## Separate update
 

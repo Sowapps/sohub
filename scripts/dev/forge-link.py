@@ -140,8 +140,8 @@ def completed_receipt(ledger, log):
             if kind == 'task_complete' and candidate and candidate[0] == event.get('turn_id') == turn:
                 completed = candidate
                 turn = None
-    if not completed:
-        raise ValueError('No completed transmission')
+    if not completed or turn is not None:
+        raise ValueError('No completed transmission or a newer task has started')
     _, message, literal = completed
     record = transmission(ledger, message)
     if (record['contact'], record['instance']) != (contact, instance):
