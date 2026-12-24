@@ -112,3 +112,8 @@ Run `bash scripts/dev/forge.sh receipts` to separate time before the first attem
 Run `bash scripts/dev/checks.sh inbox` for late receipts, unopened markers, revoked access, alerts and notification activation. Use `remote` for one browser round trip and `endurance` for 180 switches with a synthetic inbox and matching names. The exercise keeps its draft, loses one acknowledgement and checks receipt identity and access withdrawal. Repeat on the accepted revision. A synthetic browser or push event cannot establish Android notification delivery.
 
 Use `python3 -IB scripts/dev/agent.py status` in the paired foreground client before an extended remote session. It reports whether the current foreground process and publisher match and whether the separate routing check is current. No message is sent. A sandbox hiding the parent process cannot confirm the channel. The ordinary final reply uses the connector automatically. An unconfirmed check never authorizes selecting another contact.
+
+### Acceptance index
+
+Run `python3 -IB scripts/dev/criteria.py` to validate the [test map](../../docs/governance/acceptance.md). The archive exercise includes malformed and missing cases. Use `bash scripts/dev/checks.sh restore` for the separate temporary PostgreSQL recovery drill.
+After archive, endurance, terminal, codex, claude, outage and restore, run `python3 -IB scripts/dev/criteria.py --evidence` from the clean checkout. The report under local/checks matches the full Git revision and latest completion of each required suite. An interrupted or failed rerun invalidates earlier success. Record actual observed outcomes and counterexamples independently. Field labels remain open until the host signal, physical device or external client has its own proof.

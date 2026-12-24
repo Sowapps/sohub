@@ -1,0 +1,34 @@
+# Acceptance refinements
+
+These refinements come from operator feedback and the acceptance review through 24 December 2026.
+They clarify existing journeys and development practice without adding V1 implementation credit. IDs remain stable across releases.
+The [executable index](acceptance.md) carries the concrete procedure and test for each ID. Archive private provenance separately.
+
+- `compose.single` A sole Send fills the usable row between margins while shared controls keep their own targets.
+- `compose.compact` At 320 by 340, 360 by 380, 393 by 430 and 800 by 325 the editor and Send remain reachable without scrolling the page.
+- `draft.slow` Neither the previous draft nor a later authorized edit is silently overwritten.
+- `draft.media` Text, reference and four previews are restored for the intended contact without submitting anything.
+- `directory.focus` The second row updates its count and the first retains focus.
+- `delivery.mixed` The phone can identify a withheld answer without receiving the mixed response or private instructions.
+- `history.depth` The newest five eligible messages appear in order by default and the narrower setting is respected.
+- `navigation.back` Back restores the directory and retry never substitutes a similarly named contact.
+- `navigation.tabs` All authorized tabs keep their names and sequence across the three views.
+- `directory.reading` Returning restores the previous reading position instead of jumping to the bottom.
+- `directory.pending` A progress state replaces the empty result until discovery resolves.
+- `connection.retry` The selected contact is recovered once and an unrelated session never opens.
+- `identity.password` The change step precedes normal use and the previous password stops working.
+- `identity.account` The eligible organization is used directly and the account action is identifiable.
+- `identity.feedback` The pending state is visible and duplicate submission is blocked.
+- `design.layout` No horizontal page overflow and wide views use the intended desktop layout.
+- `session.guide` The explicit choice resets without overriding older messages or a local decision.
+- `agent.route` The verified caller can publish a separate update and the automatic final reply is never duplicated.
+- `session.handoff` A fresh grant is required and access is never extended silently.
+- `agent.boundary` The protected pane is unchanged and no automatic local approval occurs.
+- `directory.parallel` The tab indicates new activity without displaying unrelated content and the indicator persists until opening.
+- `release.runtime` The release uses the current runtime without replacing unrelated services.
+- `release.revert` The previous compatible revision is restored and an incompatible rollback is refused.
+- `process.approval` The project guard rejects it without broadening the plan.
+- `process.trace` The acceptance check fails before release qualification.
+- `process.forecast` The comparison reports the changed scope and flags unjustified time reuse.
+- `protocol.version` The unsupported operation fails without changing the existing contract.
+- `protocol.identity` The conflict is refused and the accepted transmission remains unique.

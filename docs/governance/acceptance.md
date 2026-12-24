@@ -1,0 +1,170 @@
+# Acceptance cases
+
+Each ID refers to a requirement in [V1](v1.md), [approved V2](v2.md) or [refinements](refinements.md).
+Use the scenario as the procedure and the criterion as the pass condition. The test path is relative to tests unless it begins with scripts.
+A suite log proves execution of a group. It cannot certify a physical observation, the quality of an assertion or an unrelated manual step.
+Review the assertions and the evidence against each criterion. A missing proof, a failed counterexample or a narrower test keeps that case open.
+The extra android, relay and provider labels require separate evidence on the actual device or service. See the [runner](../../scripts/dev/README.md#acceptance-index).
+
+## V1
+
+| ID | Scenario | Acceptance criterion | Test | Evidence |
+| --- | --- | --- | --- | --- |
+| pair.challenge | Request a second association with a spent or expired code | Only the first eligible challenge succeeds | pairing.php | archive |
+| pair.signin | Open a protected desktop page then authenticate | Sign-in returns to the application under the authenticated account | account/site.cjs | archive |
+| pair.review | Submit the new phone for review on a signed-in computer | The owner sees the pending device and can refuse a different candidate | access/mobile.cjs | archive |
+| pair.activate | Activate one approved device twice | Exactly one device and authorized access survive the second attempt | access/mobile.php | archive |
+| mcp.transport | Initialize each supported MCP version and request tools | Each negotiated version returns a valid session and rejects unsupported versions | http/client.ts | archive |
+| mcp.discovery | List tools with a restricted grant | The list omits unavailable operations and unauthorized calls fail | mcp.php | archive |
+| mcp.consent | Authorize an assistant for one organization then request another | The first grant cannot access the second organization without separate approval | account/consent.php | archive provider |
+| mcp.revoke | Revoke a live delegation before another call | The existing MCP session cannot use the withdrawn rights | account/consent.php | archive |
+| api.json | Submit a valid operation and a malformed envelope | JSON results keep the correct request reference and invalid input fails | http/client.ts | archive |
+| api.registry | Call an operation through HTTP and MCP under equivalent rights | Both interfaces resolve the same version and enforce identical restrictions | http/client.ts | archive |
+| token.issue | Create a personal token then repeat the operation | A credential appears once and subsequent listings omit its value | access/tokens.php | archive |
+| token.authenticate | Use a valid token then change the token | Only the exact enabled token authenticates | access/tokens.php | archive |
+| identity.actor | Call a delegated operation as a represented person | The recorded actor and represented person remain distinct | audit.php | archive |
+| identity.sso | Sign into a registered application and replay its authorization code | The intended client completes one sign-in and replay fails | account/oidc.php | archive |
+| service.enroll | Enroll a host on a permitted device and repeat on an unrelated device | Only the permitted device obtains a host credential | access.php | archive |
+| service.authenticate | Poll using the host key then try the same key on web and MCP | Host polling succeeds and both other audiences deny access | access.php | archive |
+| locks.registration | Attempt account creation with registration closed | A direct registration cannot bypass the installation lock | administration.php | archive |
+| locks.device | Attempt device activation with device additions disabled | No additional device is enrolled until the lock permits it | administration.php | archive |
+| locks.invite | Compare a valid invitation with an absent or spent invitation | Only an eligible invitation completes enrollment when required | account/journey.php | archive |
+| locks.manage | Toggle both locks independently in Administration | Each persisted combination matches the selected settings | access/administration.php | archive |
+| organization.scope | Use a second organization to look up another organization's records | No foreign record or access grant is returned | directory.php | archive |
+| organization.continuity | Attempt concurrent removal of the final administrators | At least one usable administrator remains | concurrent.php | archive |
+| organization.membership | Suspend and restore a member | Suspended access stops and eligible membership can be restored | access/administration.php | archive |
+| organization.roles | Promote a member then demote the same person | Only authorized changes succeed and the list reflects the new role | access/browser.cjs | archive |
+| database.migrate | Apply the migration set twice | The second run applies zero migrations and retains prior data | migrations.php | archive |
+| database.restore | Restore an authentic isolated backup and try a damaged copy | The valid backup restores its records and the invalid copy is refused | backup.php | archive |
+| database.install | Initialize a new test database then rerun setup | All migration versions exist once and the installed schema serves HTTP | migrations.php | archive |
+| database.recover | Restore a checkpoint from before an access withdrawal | The recovered database keeps the withdrawal and rejects an incorrect checkpoint | recovery.py | restore |
+| device.visibility | List personal and shared devices from two identities | Each identity sees only its allowed personal and shared entries | directory.php | archive |
+| device.cascade | Withdraw a device with active contact points | Dependent active contacts lose their eligibility | revocation.php | archive |
+| device.remove | Cancel removal then confirm it from the authorized page | Cancellation sends no write and confirmation removes the selected device | access/browser.cjs | archive |
+| device.disconnect | Withdraw a phone with two views open and try to reopen it | Both views clear private data and the next authenticated read fails | access/devices.php | archive |
+| access.expiry | Read through an expired access context | The expired context is refused even when the device still exists | access/window.php | archive |
+| access.rate | Exhaust an admission budget then retry after its window | Excess requests receive a bounded refusal and valid requests resume | admission.php | archive |
+| token.scope | Add a resource after minting a restricted token | The old token gains no right to the new resource | access/tokens.php | archive |
+| token.withdraw | Revoke a personal token while its session is open | The next use fails and its active session terminates | access/tokens.php | archive |
+| audit.record | Carry out an organization operation using a credential | An attributable event exists without recording the raw credential | audit.php | archive |
+| audit.retention | Apply the retention cutoff twice | Expired events are removed and eligible recent events remain | audit.php | archive |
+| privacy.export | Download a personal export containing shared resources | The export contains the caller's authorized data and excludes other identities' private data | account/export.php | archive |
+| privacy.erase | Attempt erasure under a hold then after legitimate closure | The hold is respected and eligible erasure preserves unrelated text | recovery.py | restore |
+| web.language | Switch between English and French browser settings | Labels use the requested translation with no missing locale keys | web.php | archive |
+| web.offline | Disconnect after loading an authorized conversation | The offline state identifies the last view as potentially stale | access/conversation.cjs | archive |
+| web.draft | Type offline and restore network connectivity | The text remains editable and no send occurs without submission | bridge.cjs | outage |
+| web.switch | Switch authenticated viewers while a private page is open | The previous viewer's messages, forms and controls disappear | access/mobile.cjs | archive |
+| web.install | Install from the browser and reopen from the phone home screen | The installed app opens at the intended origin with a valid icon and scope | bridge.cjs | outage android |
+| web.push | Close all tabs, notify a consenting phone then revoke access | The correct conversation opens once and a revoked device cannot wake the conversation | bridge.cjs | outage android |
+| conversation.list | Open Messages with a slow list response | The pending state lasts until a result and shows only eligible contacts | access/thread.cjs | archive |
+| conversation.select | Select one of two identically named sessions | The exact selected identity opens and the other conversation stays isolated | access/remote.cjs | endurance |
+| conversation.compose | Type several lines and send once | One outgoing message keeps the original text and line breaks | bridge.cjs | outage |
+| conversation.refresh | Receive an answer while the conversation stays open | The answer appears without manual refresh or duplicate bubbles | access/conversation.cjs | archive |
+| message.store | Accept a message and read it again in another request | The same message and delivery reference persist after acceptance | messages.php | archive |
+| message.deduplicate | Replay an accepted request and then change the payload under its ID | The retry returns the original result and conflicting content is rejected | messages.php | archive |
+| message.history | Request successive pages of an authorized conversation | Pages remain in order without duplicate or unrelated messages | access/quote.php | archive |
+| message.reply | Complete a client turn then submit an answer for another contact | Only the matching request, source and destination can be linked | access/replies.php | archive |
+| host.queue | Accept an eligible message then repeat queue processing | There is only one delivery for the accepted message | queue.php | archive |
+| host.poll | Poll two hosts for the same pending request | Only the assigned host can claim that instance's work | link.php | archive |
+| host.observe | Switch away from the verified terminal pane | The wrong pane remains untouched | terminal.py | terminal |
+| host.register | Register a session then attempt replacement from the wrong host | Only the authenticated owner can bind the target instance | access/sessions.php | archive |
+| delivery.uncertain | Lose an acknowledgement after submission | The original reference is checked and the action is never blindly repeated | access/recovery.cjs | archive |
+| delivery.submit | Compare an empty idle client with a local draft or approval dialog | The idle client accepts the text and the occupied editor is preserved | terminal.py | terminal |
+| delivery.evidence | Compare a native matching input with an unrelated client event | Only the matching input advances receipt evidence | turn.php | archive |
+| delivery.return | Send a phone message to the selected live agent and await its reply | The phone shows one answer tied to the original message in that conversation | bridge.cjs | codex android |
+| sync.mode | Change one contact between explicit, on-demand and continuous sharing | Each setting controls only its own eligible events | access/sharing.php | archive |
+| sync.detail | Reduce the set of shared event categories | Unselected event types are absent and allowed messages remain | feed.php | archive |
+| sync.latest | Connect with eligible events already present | The most recent allowed content appears without a new action or alert | bridge.cjs | codex |
+| sync.follow | Start a visible exchange directly in the terminal | The phone presents both authors correctly and sends no echo | bridge.cjs | claude |
+| sync.reconcile | Reconnect after the last visible event was already imported | The same event does not create another message or transmission | feed.php | archive |
+| sync.freshness | Interrupt synchronization while the browser is online | The view identifies a delay and clears the warning on recovery | access/conversation.cjs | archive |
+| session.outbound | Publish from the linked session without a fresh mobile prompt | The original authorized device alone receives the new item | access/replies.php | archive |
+| chat.links | Open links in source and formatted views including unsupported schemes | Only allowed web links are actionable and their destination is preserved | access/messages.cjs | archive |
+| chat.markdown | View a plan with a table then switch that bubble to source | Formatted structure appears and the exact source remains accessible | access/messages.cjs | archive |
+| chat.actions | Open the menu by touch, keyboard and context click | Copy returns the selected representation and preserves neighboring bubbles | access/messages.cjs | archive |
+| attachment.select | Choose a file, use camera selection and paste a supported image | Each supported path adds a preview without sending the draft | access/attachments.cjs | archive android |
+| attachment.draft | Add four images, inspect one and remove the last | The preview rail scrolls horizontally and draft text survives removal | access/attachments.cjs | archive |
+| attachment.delivery | Send a quoted image through the mobile gateway | The intended client receives matching bytes and the temporary copy is removed | bridge.cjs | codex claude |
+| delivery.steer | Choose guidance for a busy compatible client | The native turn stays the same and a private answer is never returned | bridge.cjs | codex |
+| history.late | Return after the notification window has closed | The retained answer remains available without replaying the request | access/late.php | archive |
+| session.upgrade | Replace the connector for the same verified process | Authorized history survives and a wrong thread prevents handover | access/refresh.php | archive |
+| reply.select | Swipe an incoming bubble, cancel, then select via its menu | The reference changes without losing text or attachments | access/attachments.cjs | archive |
+| reply.context | Send a quotation and reload the conversation | The quoted source is linked correctly and a foreign source is refused | access/quote.php | archive |
+
+## Approved V2
+
+| ID | Scenario | Acceptance criterion | Test | Evidence |
+| --- | --- | --- | --- | --- |
+| archive.reopen | Reopen a normally ended session from history | Authorized text is readable and the expired editor cannot send | bridge.cjs | codex claude |
+| pair.restore | Authenticate again on the previously paired browser | The verified device reopens without creating a duplicate association | bridge.cjs | codex |
+| renew.consent | Approve renewal of a specific ended instance | One new instance opens without inheriting its predecessor's draft or approval | bridge.cjs | codex claude |
+| activity.estimate | Observe a working client with limited input options | The recent activity and available actions remain separate | access/activity.php | archive |
+| activity.approval | Present a terminal approval during active work | The app identifies a local decision and never displays the command or accepts it remotely | access/conversation.cjs | archive |
+| activity.expiry | Pause the observer or replace its process | Stale evidence becomes unknown and input to the replacement stops | driver.py | archive |
+| link.parallel | Approve two simultaneous connections and cross their reply references | Both correct pairs work and the crossed reply is refused | access/sessions.php | archive |
+| link.origin | Open the active session sheet | Only the authorized declared host, project and client are shown | bridge.cjs | codex |
+| directory.find | Search an active session beside a similarly named archive | The selected ID matches and archives remain distinct | access/thread.cjs | archive |
+| signal.private | Subscribe to the authorized topic and publish a private change | The subscriber sees only a change signal and anonymous requests are denied | scripts/dev/live-check.php | archive relay |
+| signal.fallback | Interrupt the change stream after one refresh | The next eligible change appears through background refresh without duplication | access/conversation.cjs | archive |
+| form.ask | Submit a valid structured question then use an unknown field type | The declared fields appear and invalid types fail validation | access/forms.php | archive |
+| form.edit | Complete text, single-choice and multiple-choice fields | Valid answers enable submission and missing required answers block it | access/conversation.cjs | archive |
+| form.answer | Select an answer on the phone and submit the card | The original session receives the choice and the separate text draft survives | bridge.cjs | codex claude |
+| form.refuse | Answer an expired, already answered or foreign question | Each invalid reference fails without creating an additional answer | access/forms.php | archive |
+| alert.approval | Request a notification for an observed approval | Only the consented device receives the intervention category and no command text | access/alerts.php | archive android |
+| wake.resume | Suspend a page with an outstanding read then resume it | Pre-suspend observations remain stale and fresh evidence updates the intended conversation | access/reconnect.cjs | archive |
+| form.retain | Refresh a chat during entry in a question while a draft is attached | Focus, typed answers, text and pending images remain in that chat | access/conversation.cjs | archive |
+| outbox.immediate | Submit ten messages before an earlier send completes | Each submission appears independently in the local queue without waiting for a receipt | access/outbox.cjs | archive |
+| outbox.order | Delay an image upload and continue typing | The next draft remains editable and later messages do not bypass the upload | access/outbox.cjs | archive |
+| outbox.lookup | Drop the HTTP reply after acceptance | The original request is checked and an absent receipt requires an explicit retry | access/recovery.cjs | archive |
+| image.reduce | Prepare a large compressible JPEG and a poor candidate | Dimensions are preserved and a replacement needs at least 20 percent savings | access/outbox.cjs | archive |
+| delivery.order | Defer a claimed message while another waits on the same instance | The later delivery cannot overtake the unresolved head | link.php | archive |
+| codex.follow | Submit ordinary follow-ups to a busy verified Codex pane | Queued turns stay distinct from guidance applied to the active turn | terminal.py | terminal |
+| codex.images | Queue three images behind a private local prompt | Image bytes and answers match the intended messages and no private answer escapes | terminal.py | terminal |
+| pin.children | Open a verified direct child transcript beside the parent | The intended root stays pinned while unrelated children are refused | forge.py | archive |
+| compose.focus | Focus the mobile composer with image capability enabled | Actions expand above a full-width editor and Send occupies the row below | access/conversation.cjs | archive android |
+| message.time | Open a dated message menu and its details | Server date and time include seconds and only recorded milestones appear | access/thread.cjs | archive |
+| directory.preview | Refresh a directory with active and ended sessions | The row displays latest preview, time and pending count above a separate archive section | access/thread.cjs | archive |
+| settings.recheck | Open cached settings while a second view changes the revision | Known values appear immediately and conflicting changes require refreshed authorization | access/session-sheet.cjs | archive |
+| account.compact | Open sign-in on a narrow phone | The compact brand, login and password controls fit without horizontal overflow | account/site.cjs | archive |
+| resume.payload | Reload after a quoted image submission loses its response | The original bytes, target, quotation, timing and request identity are preserved | access/recovery.cjs | archive |
+| resume.scope | Return to a pending send with a new viewer or contact | Only the authorized original login and target can recover the saved content | access/recovery.cjs | archive |
+| resume.confirm | Reopen an interrupted send and find its server receipt | A confirmed write is removed locally and a missing write requires action | access/recovery.cjs | archive |
+| resume.owner | Open two tabs on the same recipient and close the writer | One writer at a time can submit and the remaining tab can take ownership | access/recovery.cjs | archive |
+| resume.failure | Disable local storage or damage a saved send | The user sees the limitation and later jobs cannot bypass an unreadable head | access/recovery.cjs | archive |
+| poll.budget | Run two connectors and a browser through an admission window | Polling leaves budget for interactive sends without exceeding the limit | access/activity.php | archive |
+| evidence.retry | Throttle delivery evidence repeatedly within the deadline | Retries preserve the exact receipt and never resubmit message text | turn.php | archive |
+| offer.replace | Replace a server offer during connection to a same-name session | Only the fresh approved offer opens the requested destination | access/reconnect.cjs | archive |
+| activity.recheck | Resume a view whose last agent observation has expired | Stale activity details clear until the first current observation arrives | access/reconnect.cjs | archive |
+
+## Refinements
+
+| ID | Scenario | Acceptance criterion | Test | Evidence |
+| --- | --- | --- | --- | --- |
+| compose.single | Focus the phone editor and compare a row with one action to a shared row | A sole Send fills the usable row between margins while shared controls keep their own targets | access/acceptance.cjs | archive android |
+| compose.compact | Quote a message, paste four images and type six lines at reduced height | At 320 by 340, 360 by 380, 393 by 430 and 800 by 325 the editor and Send remain reachable without scrolling the page | access/acceptance.cjs | archive android |
+| draft.slow | Return to a saved draft and try typing before history finishes | Neither the previous draft nor a later authorized edit is silently overwritten | access/acceptance.cjs | archive |
+| draft.media | Reload a draft with a quotation and four images on the same login | Text, reference and four previews are restored for the intended contact without submitting anything | access/acceptance.cjs | archive |
+| directory.focus | Keep keyboard focus on one row while a second receives a message | The second row updates its count and the first retains focus | access/acceptance.cjs | archive |
+| delivery.mixed | Add a local instruction during a mobile turn | The phone can identify a withheld answer without receiving the mixed response or private instructions | turn.php | archive |
+| history.depth | Connect to a session with more than five visible messages then reduce the window | The newest five eligible messages appear in order by default and the narrower setting is respected | bridge.cjs | codex claude |
+| navigation.back | Return from a chat on mobile and retry an interrupted notification destination | Back restores the directory and retry never substitutes a similarly named contact | access/remote.cjs | endurance android |
+| navigation.tabs | Visit messages, devices and administration on the same mobile login | All authorized tabs keep their names and sequence across the three views | bridge.cjs | codex |
+| directory.reading | Leave a long conversation while scrolled away from the latest message | Returning restores the previous reading position instead of jumping to the bottom | access/thread.cjs | archive |
+| directory.pending | Begin connecting with an empty directory and an unresolved offer | A progress state replaces the empty result until discovery resolves | access/reconnect.cjs | archive |
+| connection.retry | Lose the approval response while another offer arrives | The selected contact is recovered once and an unrelated session never opens | access/parallel.cjs | archive |
+| identity.password | Sign in with a temporary password then replace it | The change step precedes normal use and the previous password stops working | account/temporary.php | archive |
+| identity.account | Sign in with a single organization and open the account shortcut | The eligible organization is used directly and the account action is identifiable | account/site.cjs | archive |
+| identity.feedback | Submit the sign-in form while the response is delayed | The pending state is visible and duplicate submission is blocked | account/site.cjs | archive |
+| design.layout | Resize account, administration and chat between mobile and desktop | No horizontal page overflow and wide views use the intended desktop layout | access/browser.cjs | archive |
+| session.guide | Choose guidance for only the next message and return to normal input | The explicit choice resets without overriding older messages or a local decision | access/attachments.cjs | archive |
+| agent.route | Exercise the routing check from the pinned caller and a different process | The verified caller can publish a separate update and the automatic final reply is never duplicated | agent.py | archive |
+| session.handoff | Offer renewal before authorization ends then switch the verified instance | A fresh grant is required and access is never extended silently | links.py | archive |
+| agent.boundary | Select a pane with a draft, permission or neighboring session | The protected pane is unchanged and no automatic local approval occurs | terminal.py | terminal |
+| directory.parallel | Receive a reply on another conversation while viewing Administration | The tab indicates new activity without displaying unrelated content and the indicator persists until opening | access/remote.cjs | endurance |
+| release.runtime | Deliver an application-only revision while infrastructure remains healthy | The release uses the current runtime without replacing unrelated services | release.py | archive |
+| release.revert | Fail an isolated code release after staging | The previous compatible revision is restored and an incompatible rollback is refused | release.py | archive |
+| process.approval | Try an action outside the current approval | The project guard rejects it without broadening the plan | authority.py | archive |
+| process.trace | Remove a criterion or duplicate a requirement ID | The acceptance check fails before release qualification | criteria.py | archive |
+| process.forecast | Compare two plans with different amounts of retained and new work | The comparison reports the changed scope and flags unjustified time reuse | planning.py | archive |
+| protocol.version | Submit an unknown major version next to a supported operation | The unsupported operation fails without changing the existing contract | versioning.php | archive |
+| protocol.identity | Reuse the same request reference for a different operation | The conflict is refused and the accepted transmission remains unique | messages.php | archive |

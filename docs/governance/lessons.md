@@ -153,3 +153,7 @@ Record pending reads at suspension. At wake another listener may already have st
 ## 24 December · Distinguish a queued request from a received reply
 
 An agent can work on a private task while multiple phone messages are already inside the terminal. The phone should not infer processing from the session state. The original delivery can also advance before the reply has reached the browser. Check both directions separately. Use the [activity exercise](../../tests/access/activity.php), the [acknowledgement boundary](../../tests/access/replies.php) and the [held client turn](../../tests/bridge.cjs). Capture the actual local clock at the start of each execution, even when the previous message has been waiting in a queue.
+
+## A visible action can still violate its requirement
+
+The mobile test checked the right edge of Send. A round 44 px button passed while almost all of the row was empty. Compare both edges against the editor and test a long draft with a quotation and four images at the smallest supported height. Check hit testing as well as coordinates. Exercise delayed recovery twice, with and without immediate input, and verify another contact cannot see the previous draft. Test an unread update while a directory row retains keyboard focus.

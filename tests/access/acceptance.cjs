@@ -1,0 +1,99 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+const assert = require('node:assert/strict');
+
+// Exercise the interactions together. A passing width check says nothing about reachability.
+module.exports = async function acceptance(context,base) {
+    const page = await context.newPage();
+    page.setDefaultTimeout(7500);
+    const errors = [], writes = [];
+    page.on('pageerror', e => errors.push(e.message));
+    const peers = ['Alpha','Bravo'].map(name=>({name,id:crypto.randomUUID(),
+        capabilities:['text.receive.v1','image.receive.v1','turn.steer.v1']}));
+    const ref = {id:crypto.randomUUID(),contact_point_id:peers[0].id,direction:'incoming',
+        created_at:new Date().toISOString(),content:{text:'Answer this with a photo'},deliveries:[{state:'received'}]};
+    let unread = 0, gate;
+    await page.route(base+'/app/v1/**',async route=>{
+        const req=route.request(), url=new URL(req.url()), op=url.pathname.split('/').pop();
+        if (req.method()!=='GET') { writes.push(op); return route.abort(); }
+        const result={items:[]};
+        if(op==='contacts.list.v1') result.items=[peers[0],{...peers[1],unread}];
+        if(op==='messages.list.v1' && url.searchParams.get('contact_point_id')===peers[0].id) {
+            if (gate) await gate;
+            result.items=[ref];
+        }
+        if(op==='messages.inbox.v1') result.unopened=unread>0;
+        return route.fulfill({json:{result}});
+    });
+    let release;
+    try {
+        await page.goto(base+'/app/');
+        const rows=page.locator('#rows button'), draft=page.locator('#draft');
+        await rows.first().focus();
+        for (const n of [3,0,1]) {
+            unread=n;
+            await page.evaluate(()=>load(false,true));
+            assert.equal(await rows.nth(1).locator('.unread').allTextContents().then(a=>a.join()),n?String(n):'','Unread on unfocused contact');
+            assert(await rows.first().evaluate(e=>e===document.activeElement));
+        }
+        await rows.first().tap();
+        await draft.fill('Original draft');
+        const saved=()=>page.waitForFunction(()=>active.initialized && !active.draftSaving && !active.draftFailed && active.savedDraft===active.text);
+        await saved();
+        await page.goBack();
+        await rows.first().waitFor();
+        gate=new Promise(resolve=>{release=resolve;});
+        await rows.first().tap();
+        await draft.waitFor();
+        await page.waitForTimeout(300);
+        assert(!await draft.isEditable(),'A pending restore must not replace the previous draft');
+        await page.keyboard.type('early edit');
+        release();
+        await page.waitForFunction(()=>document.querySelector('#draft').value==='Original draft');
+        await page.locator('article.incoming .bubbleOptions').tap();
+        await page.getByText('Répondre',{exact:true}).tap();
+        await page.locator('#quoteDraft').waitFor();
+        await page.evaluate(async()=>{
+            const data=new DataTransfer(),blob=await(await fetch('/app/icon-192.png')).blob();
+            for(let i=0;i<4;i++) data.items.add(new File([blob],'test'+i+'.png',{type:'image/png'}));
+            document.querySelector('#draft').dispatchEvent(new ClipboardEvent('paste',{clipboardData:data}));
+        });
+        await page.locator('#imageRail img').nth(3).waitFor();
+        const text='A longer message before sending. '.repeat(9);
+        await draft.fill(text);
+        await saved();
+        for(const [width,height] of [[393,810],[393,430],[360,380],[320,340],[800,325]]) {
+            await page.setViewportSize({width,height});
+            await draft.focus();
+            await page.waitForTimeout(190);
+            const issues=await page.evaluate(()=>{
+                const rect=s=>document.querySelector(s).getBoundingClientRect();
+                const send=rect('.compose .primary'), input=rect('#draft'), form=rect('.compose');
+                const problems=[];
+                if (document.documentElement.scrollWidth>innerWidth) problems.push('overflow');
+                if (Math.abs(send.width-form.width)>1 || Math.abs(send.left-form.left)>1
+                    || Math.abs(send.width-input.width)>1) problems.push('single action width');
+                if (input.top<0 || input.bottom>send.top || send.bottom>innerHeight || send.height<44 ||
+                    !document.elementFromPoint(send.x+send.width/2,send.y+send.height/2)?.closest('.primary')) problems.push('send unreachable');
+                if (rect('.composeTools').bottom>input.top) problems.push('tools overlap');
+                return problems;
+            });
+            assert.deepEqual(issues,[],width+'x'+height+' '+issues.join(', '));
+            if(process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/mixed'+width+'-'+height+'.png'});
+        }
+        await page.reload();
+        await page.waitForFunction(()=>active?.initialized);
+        assert.equal(await draft.inputValue(),text);
+        assert.equal(await page.locator('#imageRail img').count(),4,'Mixed draft lost its images');
+        assert.equal(await page.evaluate(()=>active.reply),ref.id);
+        await page.goBack();
+        await rows.nth(1).tap();
+        await page.waitForFunction(()=>active?.initialized);
+        assert.equal(await draft.inputValue(),'');
+        assert.equal(await page.locator('#imageRail img').count(),0);
+        assert(await page.locator('#quoteDraft').isHidden());
+        assert.deepEqual(writes,[]);
+        assert.deepEqual(errors,[]);
+        console.log('Focused directory, delayed read, mixed draft, full width and reduced viewport passed.');
+    } finally { release?.(); await page.close(); }
+};

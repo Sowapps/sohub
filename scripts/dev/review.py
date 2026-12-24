@@ -109,6 +109,10 @@ def main(phase):
     print(*findings(outcomes(local/'checks',head)),sep='\n')
     if phase=='work':
         return
+    if phase == "close" and set(record.get("scope", [])) == {"verify"}:
+        sp.run([sys.executable,"-IB","scripts/dev/authority.py","verify"],cwd=ROOT,check=True)
+        print("Test-only review. Inspect results and record the verdict separately.")
+        return
     if record.get('verified')!=head:
         sys.exit('This revision has no acceptance record.')
     sp.run([sys.executable,'-IB','scripts/dev/authority.py','publish'],cwd=ROOT,check=True)

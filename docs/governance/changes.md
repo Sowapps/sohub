@@ -45,3 +45,8 @@ The operator approved reusable agent onboarding and a routing check. Supply the 
 ## 24 December · Whole-journey acceptance
 
 The operator requested a single plan across the remote workflow after separate fixes missed the interaction between contacts. Replace single-chat sign-off with a cross-contact exercise alongside the original isolated checks. Include background receipt, suspended refresh, reopening, an unrelated draft and a negative authorization case. A passing browser fixture never establishes physical notification delivery. Keep unresolved device evidence in the release register.
+
+## 24 December 2026 · Acceptance per requirement
+
+The operator requires at least one concrete scenario and measurable acceptance criterion for each requirement. A passing test run alone missed a full-width action and lost drafts. Keep the [acceptance index](acceptance.md) in step with the registers. Require a test path and explicit evidence type. Reproduce failures before the fix, test the change and its counterexample, then exercise the entire candidate after the last edit. Record warnings, failures and physical checks independently. The operator approved these controls in plan X.
+A test-only review may close under verification authority. It does not grant release authority. Use a single approval for the planned corrections and integrated rerun. Keep private evidence off public branches.

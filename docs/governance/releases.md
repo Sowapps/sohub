@@ -138,3 +138,7 @@ Target v1.0.0-r9. Show evidence per message from the host queue through the clie
 ### W · Approved on 24 December 2026
 
 Candidate v1.0.0-r10 qualifies the existing V1 journey across concurrent contacts. Receive shared messages while another chat is open, preserve unopened indicators, isolate drafts, make queued and guided input distinguishable, and recover after suspension or reconnection. Keep access deadlines and per-contact sharing policies. A browser receipt, opening a thread, a physical notification and human reading require different evidence. Retain the physical Android check at the release boundary. The V1 denominator remains 80.
+
+### X · Approved on 24 December 2026
+
+Target v1.0.0-r11. Consolidate the [acceptance cases](acceptance.md) for all 80 V1 outcomes, 40 approved V2 outcomes and operator refinements. Protect drafts during slow reads, restore unsent images and quotations on an authorized reload, keep single mobile actions full width, preserve a focused directory and explain withheld replies after mixed input. Verify the complete conversation journey and keep physical Android, hosted signal and external provider evidence separate. Do not extend access or carry a draft to a new instance.

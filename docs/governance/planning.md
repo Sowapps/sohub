@@ -61,3 +61,7 @@ Run `python3 -IB scripts/dev/review.py STAGE` in the relevant checkout. Follow [
 | close | Compare actual elapsed time with the original forecast, service disruption and recent comparable runs. Capture the reason for variance. Keep confirmed lessons public and operational evidence private. Carry each unresolved item to a plan or release criterion. |
 
 Check from the user's side, including stale data and interruption. Passing tests do not establish that a workflow is efficient. Revisit earlier decisions when assumptions, client versions or measurements change. Repeated work, unnecessary service restarts and unexplained regressions deserve the same scrutiny as defects. Review warnings prompt investigation. They do not grant permission to expand scope.
+
+## Acceptance per requirement
+
+Reconcile operator feedback with [the index](acceptance.md) before scoping each plan. Give each requirement a permanent ID, at least one scenario, a measurable expected outcome, a test and an evidence source. Check the counterexample. Record the observed result per ID against the exact revision in private evidence. Keep unassigned requests in the release register. Check Android and external clients separately. Treat missing evidence as open. Require an independent comparison with the requirements and rerun the complete candidate after any correction. Publish a candidate only after resolving confirmed critical and major failures. Report any remaining field checks without claiming full acceptance.

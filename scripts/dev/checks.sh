@@ -44,8 +44,8 @@ if [[ "$action" == log && $# == 2 && $2 =~ ^[a-zA-Z0-9-]+$ ]]; then
     exit 0
 fi
 case "$action" in
-    remote|endurance|inbox|activity|archive|offers|sharing|window|browser|account|codex|claude|outage|terminal) ;;
-    *) echo 'Usage: checks.sh status|review NAME|log RUN|remote|endurance|inbox|activity|archive|offers|sharing|window|browser|account|codex|claude|outage|terminal' >&2; exit 2 ;;
+    restore|remote|endurance|inbox|activity|archive|offers|sharing|window|browser|account|codex|claude|outage|terminal) ;;
+    *) echo 'Usage: checks.sh status|review NAME|log RUN|restore|remote|endurance|inbox|activity|archive|offers|sharing|window|browser|account|codex|claude|outage|terminal' >&2; exit 2 ;;
 esac
 [[ $# == 1 ]] || exit 2
 python3 -IB scripts/dev/authority.py --hook verify
@@ -93,7 +93,7 @@ case "$action" in
 esac
 work=$(mktemp -d /tmp/sohub-check-XXXXXXXX)
 case "$action" in
-    archive|outage|terminal)
+    archive|outage|terminal|restore)
         mkdir "$work/source"
         git archive "$revision" | tar -xf - -C "$work/source"
         cd "$work/source"
@@ -101,6 +101,7 @@ case "$action" in
         ;;
 esac
 case "$action" in
+    restore) python3 -IBu tests/recovery.py; exit ;;
     outage) SOHUB_TEST_OFFER=1 python3 -IBu tests/bridge.py codex; exit ;;
     terminal) SOHUB_CODEX_BASH_CHILD=1 python3 -IBu tests/terminal.py codex; exit ;;
 esac

@@ -13,6 +13,7 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         if (process.env.SOHUB_REMOTE_CYCLES) {
             return await require('./remote.cjs')(context,base,Number(process.env.SOHUB_REMOTE_CYCLES));
         }
+        await require('./acceptance.cjs')(context,base);
         await require('./remote.cjs')(context,base);
         await require('./continuity.cjs')(context, base);
         await require('./parallel.cjs')(context, base);

@@ -33,6 +33,7 @@ node tests/access/worker.cjs
 php tests/tmux.php
 php tests/turn.php
 php tests/feed.php
+python3 -IB tests/criteria.py
 python3 -IB tests/authority.py
 python3 -IB tests/review.py
 python3 -IB tests/assignments.py

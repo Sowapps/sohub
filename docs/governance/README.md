@@ -2,6 +2,8 @@
 
 [Release plan and baseline](plan.md) · [Design and decisions](../design/README.md) · [Protocol](../protocol/README.md) · [Development setup](../development.md)
 
+[Acceptance scenarios and criteria](acceptance.md) · [Refinements](refinements.md)
+
 The operator owns outcomes, approval and changes of direction. The project lead owns analysis, design, sequencing, estimates, evidence and follow-through. A requirement, example or question starts analysis. Get explicit approval for the proposed intervention, including documentation. Record the approved scope privately. A design mandate ends at the reviewed proposal. Development and deployment require their own authority. GitHub publication follows the standing delegation below.
 
 ## Public repository
