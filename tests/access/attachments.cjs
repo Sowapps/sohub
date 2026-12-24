@@ -14,7 +14,7 @@ module.exports = async function images(context,base) {
     const history = [];
     const originals = new Map();
     const png = require('node:fs').readFileSync(__dirname+'/../../web/icon-192.png');
-    let interrupt = true;
+    let interrupt = true, refused, downloads = 0;
     await page.route(base+'/app/v1/**',r=>{
         const url = r.request().url();
         if (url.includes('messages.send')) {
@@ -28,6 +28,16 @@ module.exports = async function images(context,base) {
     });
     await page.route(base+'/app/images/**',r=>{
         const req = r.request();
+        if (req.method()==='GET') {
+            const url = new URL(req.url());
+            if (url.pathname.endsWith(refused)) return r.fulfill({status:403});
+            if (url.search) {
+                downloads++;
+                return r.fulfill({body:png, contentType:'application/octet-stream'});
+            }
+            return r.fulfill({json:{ticket:'1234567890.'+'a'.repeat(64),type:'image/png',
+                digest:require('node:crypto').createHash('sha256').update(png).digest('hex')}});
+        }
         if (interrupt) {
             interrupt = false;
             return r.abort();
@@ -110,6 +120,15 @@ module.exports = async function images(context,base) {
         assert.equal(history[0].content.images.length,3);
         for (const id of history[0].content.images) assert.deepEqual(originals.get(id),png);
         assert.equal(await rail.isVisible(),false);
+        refused = history[0].content.images[2];
+        await page.reload();
+        await page.waitForFunction(()=>active?.initialized);
+        await page.waitForFunction(()=>Array.from(document.querySelectorAll('#history .imageRail img'))
+            .filter(img=>img.naturalWidth===192).length===2);
+        assert.equal(await page.locator('#history .imageRail button').count(),3);
+        assert.equal(await page.locator('#history .imageRail img').count(),2);
+        assert.equal(downloads,2);
+        console.log('Cold image previews restored, private denial retained a text action');
         assert.deepEqual(errors,[]);
         console.log('Gallery, camera hint, paste, horizontal draft, preview, removal and upload retry passed.');
     } finally { await page.close(); }

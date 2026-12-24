@@ -253,6 +253,7 @@ function renderChat() {
     $('#binding').replaceChildren(displayId(active.point.id));
     if ($('#draft') && $('#draft').value !== active.text) $('#draft').value = active.text;
     const history = $('#history');
+    attachments.resetPreviews();
     const visible = new Map(active.history.map(item => [item.id, item]));
     // Removing a focused field dismisses the mobile keyboard even if focus is restored.
     const focused = document.activeElement?.closest('.questionCard')?.closest('article');

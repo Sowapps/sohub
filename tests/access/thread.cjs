@@ -89,6 +89,32 @@ module.exports = async function thread(context, base) {
         await page.evaluate(()=>syncHistory(false,true));
         assert.equal(await page.locator('.sessionBoundary').count(),0);
         assert.equal(await page.getByText('Past answer',{exact:true}).count(),0);
+        // A replaced contact can disappear from the directory while its old
+        // read-only view is still open. A look-alike never receives the draft.
+        const replacement=id();
+        let same=false;
+        await page.route(base+'/app/v1/**',r=>{
+            const url=new URL(r.request().url());
+            if (url.pathname.endsWith('contacts.list.v1')) return r.fulfill({json:{result:{
+                items:[point(unrelated),point(replacement)]}}});
+            if (url.pathname.endsWith('messages.list.v1')) {
+                const old=url.searchParams.get('contact_point_id')===current;
+                const result=old ? {archived_at:new Date().toISOString(),items:[],
+                    successor_id:same?replacement:undefined} : {session_until:until,items:[]};
+                return r.fulfill({json:{result}});
+            }
+            return r.fallback();
+        });
+        await page.evaluate(()=>syncHistory(false,true));
+        assert.equal(await page.evaluate(()=>active.point.id),current);
+        assert(await page.locator('#draft').isHidden());
+        same=true;
+        await page.evaluate(()=>syncHistory(false,true));
+        await page.waitForFunction(id=>active?.point.id===id && active.initialized,replacement);
+        assert(await page.locator('#draft').isEditable());
+        assert.equal(await page.evaluate(()=>history.state.contact),replacement);
+        assert.equal(sent,1);
+        console.log('Open archive followed only its verified replacement without another connection prompt');
         await page.locator('#back').click();
         await page.locator('#directory').waitFor();
         let available=true;

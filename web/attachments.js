@@ -254,20 +254,72 @@ const attachments = (() => {
         }
     }
 
+    // A second document has no blob URLs. Fetch just the visible, authorized
+    // media. Limit concurrent downloads and share a request with an explicit tap.
+    const flights = new Map(), failed = new Map(), visible = new Set();
+    function load(chat,id) {
+        if (cache.has(id)) return Promise.resolve(cache.get(id));
+        if (flights.has(id)) return flights.get(id);
+        const transfer = (async ()=>{
+            const meta = await (await exchange(id)).json();
+            if (blocked || active!==chat || !formats.includes(meta.type)
+                || !/^\d{10}\.[a-f0-9]{64}$/.test(meta.ticket)) throw new Error();
+            const data = await (await exchange(id,{},'?ticket='+meta.ticket)).blob();
+            if (data.size > 8388608 || await digest(data) !== meta.digest || chat!==active || blocked
+                || !chat.history.some(item=>item.images?.includes(id))) throw new Error();
+            retain(id,{url:URL.createObjectURL(data.slice(0,data.size,meta.type))});
+            return cache.get(id);
+        })().finally(()=>flights.delete(id));
+        flights.set(id,transfer);
+        return transfer;
+    }
+
     async function inspect(chat,id) {
         try {
-            if (!cache.has(id)) {
-                const meta = await (await exchange(id)).json();
-                if (!formats.includes(meta.type) || !/^\d{10}\.[a-f0-9]{64}$/.test(meta.ticket)) throw new Error();
-                const data = await (await exchange(id,{},'?ticket='+meta.ticket)).blob();
-                if (data.size > 8388608 || await digest(data) !== meta.digest || chat !== active || blocked) throw new Error();
-                retain(id,{url:URL.createObjectURL(data.slice(0,data.size,meta.type))});
-            }
-            if (chat === active) preview(cache.get(id));
+            const file = await load(chat,id);
+            if (chat===active && !blocked) preview(file);
         } catch {
-            if (chat === active) open(element('p',t.imageUnavailable));
+            if (chat===active && !blocked) open(element('p',t.imageUnavailable));
         }
     }
+
+    function paint(view,file) {
+        const img = new Image();
+        img.src = file.url;
+        img.alt = view.textContent;
+        view.replaceChildren(img);
+    }
+    const observer = typeof IntersectionObserver==='function' && new IntersectionObserver(entries=>{
+        for (const {target,isIntersecting} of entries) {
+            if (isIntersecting && target.isConnected) visible.add(target);
+            else visible.delete(target);
+        }
+        drainPreviews();
+    });
+    function drainPreviews() {
+        if (blocked || document.hidden || !navigator.onLine || Date.now()<retryAt) return;
+        for (const view of visible) {
+            if (flights.size>=2) break;
+            visible.delete(view);
+            const {chat,id} = view.media;
+            if (!view.isConnected || chat!==active || failed.get(id)>Date.now()) continue;
+            observer.unobserve(view);
+            load(chat,id).then(file=>{
+                if (view.isConnected && active===chat && !blocked) paint(view,file);
+            }).catch(()=>{
+                if (active===chat && !blocked) {
+                    if (failed.size>=32) failed.delete(failed.keys().next().value);
+                    failed.set(id,Date.now()+30000);
+                }
+            }).finally(drainPreviews);
+        }
+    }
+    function resetPreviews() {
+        if (observer) observer.disconnect();
+        visible.clear();
+    }
+    document.addEventListener('visibilitychange',drainPreviews);
+    window.addEventListener('online',drainPreviews);
 
     function show(bubble,item,chat) {
         if (!item.images?.length) return;
@@ -275,11 +327,11 @@ const attachments = (() => {
         item.images.forEach((id,index)=>{
             const title = t.image+' '+(index+1);
             const view = button(title,()=>inspect(chat,id));
-            if (cache.has(id)) {
-                const img = new Image();
-                img.src = cache.get(id).url;
-                img.alt = title;
-                view.replaceChildren(img);
+            if (cache.has(id)) paint(view,cache.get(id));
+            else if (observer && item.direction==='outgoing' && !item.earlier && !chat.point.archived_at
+                && /^[a-f0-9-]{36}$/.test(id)) {
+                view.media = {chat,id};
+                observer.observe(view);
             }
             row.append(view);
         });
@@ -311,8 +363,10 @@ const attachments = (() => {
             chat.queue.length = 0;
         }
         for (const item of cache.values()) URL.revokeObjectURL(item.url);
+        resetPreviews();
+        failed.clear();
         cache.clear();
         dialog?.close();
     }
-    return {controls:sync, upload, sent, show, queued, clear, schedule};
+    return {controls:sync, upload, sent, show, resetPreviews, queued, clear, schedule};
 })();
