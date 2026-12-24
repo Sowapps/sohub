@@ -271,3 +271,13 @@ if ($scan($head.str_repeat('x', 3000000)."\n", 40)[0] !== false) {
     throw new LogicException('Oversized line accepted');
 }
 echo "Bounded long-turn observation passed.\n";
+
+$editor = Sowapps\SoHub\Link\TmuxEditor::class;
+$literal = $editor::bashLine($id, "what's next?");
+$intro = $editor::introduce($literal,true,'/test/docs/agent.md');
+if (substr_count($intro,"'") !== 2 || !str_ends_with($intro,"/test/docs/agent.md]'")
+    || $literal !== $editor::introduce($literal,true,"/bad'/docs/agent.md")
+    || strlen($editor::introduce(str_repeat('a',1000),false,'/test/docs/agent.md')) !== 1000) {
+    throw new LogicException('Unsafe agent introduction');
+}
+echo "Onboarding envelope and long message fallback passed.\n";

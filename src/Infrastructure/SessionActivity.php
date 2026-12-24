@@ -78,7 +78,7 @@ final class SessionActivity
                     WHERE m.target_id=? AND m.target_instance_id=? AND m.organization_id=?
                         AND m.id IN (SELECT value::uuid FROM jsonb_array_elements_text(?::jsonb))
                         AND a.context_id=? AND a.instance_id=m.target_instance_id AND d.state='transmitted'
-                        AND m.channel='web' AND (m.id=?::uuid OR NOT jsonb_exists(m.content,'timing'))
+                        AND m.observed_as IS NULL AND (m.id=?::uuid OR NOT jsonb_exists(m.content,'timing'))
                     FOR UPDATE OF d
                 ), marked AS (
                     UPDATE delivery d SET

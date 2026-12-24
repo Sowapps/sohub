@@ -12,6 +12,7 @@ final class TmuxPrompt implements GuardedPrompt
     /** @var list<array{turn: ClientTurn, files: int, queued: bool}> In exact native submission order. */
     private array $pending = [];
     private ?array $intent = null;
+    private bool $introduced = false;
     private bool $uncertain = false;
     private array $unsupported = [];
     private ?array $crowded = null;
@@ -179,6 +180,9 @@ final class TmuxPrompt implements GuardedPrompt
         }
         $followUp = $running && !$request->guideAt;
         $queue = $this->queue();
+        $intro = !$this->introduced ? $this->log->editor->literal($request, true) : $literal;
+        $introduce = $intro !== $literal && (!$running || $this->log->editor->room(mb_strwidth($intro), $queue));
+        if ($introduce) $literal = $intro;
         if ($running && !$this->log->editor->room(mb_strwidth($literal), $queue)) {
             // Do not download the same images repeatedly while the queue is full.
             $this->crowded = [$request->delivery, $running, mb_strwidth($literal)];
@@ -188,7 +192,7 @@ final class TmuxPrompt implements GuardedPrompt
         $cursor = $this->log->position();
         $turn = $followUp ? $this->log->followUp($request, $literal, $this->pending ? null : $running)
             : $this->log->begin($request, $literal, $running);
-        $result = $this->log->editor->submit($this->session, $request, $this->log, $running, $queue);
+        $result = $this->log->editor->submit($this->session, $request, $this->log, $running, $queue, $introduce);
         if ($result === Submission::Deferred) {
             $this->log->resume($cursor);
             $this->uncertain = false;
@@ -233,6 +237,7 @@ final class TmuxPrompt implements GuardedPrompt
                     $confirmed = $confirmed && $root === $this->log->running($at);
                 }
                 if ($confirmed) {
+                    if ($introduce) $this->introduced = true;
                     $this->uncertain = false;
                     return Submission::Transmitted;
                 }

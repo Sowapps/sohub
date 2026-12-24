@@ -202,7 +202,7 @@ final readonly class DirectMessages implements Mailbox
                 p.id AS peer, m.channel, m.observed_as,
                 to_char(proof.queued_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS queued_at,
                 to_char(proof.started_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS started_at,
-                (m.source_id=s.source AND m.channel='web' AND d.state IN ('received','read')
+                (m.source_id=s.source AND m.observed_as IS NULL AND d.state IN ('received','read')
                     AND EXISTS (SELECT FROM message r WHERE r.in_reply_to=m.id
                         AND r.source_id=m.target_id AND r.target_id=s.source AND r.channel='session')) AS answered,
                 (SELECT to_char(e.observed_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"')

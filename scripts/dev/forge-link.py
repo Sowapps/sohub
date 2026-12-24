@@ -155,7 +155,7 @@ def handover(identity, ledger, log, message, compose, env, actor, org, label, de
         pin, line = completed_receipt(ledger, log), None
     else:
         pin, line = receipt(ledger, log, message)
-    pin.update(actor=actor, org=org, label=label, deadline=deadline)
+    pin.update(guide=str(ROOT/'docs/agent.md'),actor=actor, org=org, label=label, deadline=deadline)
     if not active() or identity != CHECKS['check_target']() or (ledger/(pin['contact']+'.sock')).exists() != reload:
         raise ValueError('Unexpected driver')
     mode = 'apply' if apply else 'check'
@@ -310,6 +310,7 @@ def serve(message=None, check=False, *, renewal=(), expected=None):
                 SOHUB_MCP_ORIGIN='https://sohub-mcp.forge.sowapps.com',
                 SOHUB_FORGE_LOOPBACK='1', SOHUB_CODEX_BASH_CHILD='1', SOHUB_SESSION_STEERING='1', SOHUB_SESSION_IMAGES='1',
                  SOHUB_SESSION_SHARING='1', SOHUB_SESSION_OUTBOUND='1',
+                SOHUB_AGENT_GUIDE=str(ROOT/'docs/agent.md'),
                 SOHUB_SESSION_ACTIVITY='1', SOHUB_SESSION_SERVER='Forge', SOHUB_SESSION_PROJECT='SoHub')
     if package:
         host['SOHUB_DRIVER_HANDOVER'] = '1'

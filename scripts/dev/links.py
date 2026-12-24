@@ -249,6 +249,7 @@ def serve(name, *, renewal=(), expected=None, profile=None, package=None):
     host = dict(env, SOHUB_ORIGIN='https://sohub.forge.sowapps.com',
                 SOHUB_MCP_ORIGIN='https://sohub-mcp.forge.sowapps.com', SOHUB_FORGE_LOOPBACK='1',
                 SOHUB_SESSION_IMAGES='1', SOHUB_SESSION_SHARING='1', SOHUB_SESSION_OUTBOUND='1',
+                SOHUB_AGENT_GUIDE=str(ROOT/'docs/agent.md'),
                 SOHUB_SESSION_ACTIVITY='1', SOHUB_SESSION_SERVER=cfg['server'], SOHUB_SESSION_PROJECT=cfg['project'])
     if cfg['client'] == 'codex':
         host['SOHUB_SESSION_STEERING'] = '1'
@@ -374,7 +375,7 @@ def handover(name, apply=False):
     exclusive(name,cfg)
     pin, line = proof(cfg,ledger,main)
     compose, env, deadline = runtime(cfg['until'])
-    pin.update(actor=cfg['actor'], org=cfg['org'], label=cfg['label'], deadline=deadline)
+    pin.update(guide=str(ROOT/'docs/agent.md'),actor=cfg['actor'], org=cfg['org'], label=cfg['label'], deadline=deadline)
     if load(name) != cfg or identity(cfg) != pinned or not active(name):
         raise ValueError('Changed target')
     result = sp.run([*compose,'php','scripts/refresh.php','apply' if apply else 'check'],

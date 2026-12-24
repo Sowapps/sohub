@@ -40,6 +40,7 @@ python3 -IB tests/release.py
 python3 -IB tests/planning.py
 python3 -IB tests/forge.py
 python3 -IB tests/links.py
+python3 -IB tests/agent.py
 python3 -IB tests/driver.py
 python3 -IB tests/profile.py
 php scripts/dev/plan.php

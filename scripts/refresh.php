@@ -57,7 +57,10 @@ function refreshDriver(Database $db, array $pin, bool $apply): array
             SQL, [$pin['actor'], $pin['org'], $pin['label'], $pin['contact'], $pin['instance'],
                 $pin['deadline'], $thread, $thread,
                 $pin['message'], $pin['attempt'], (int)$queued, (int)$queued, $pin['completed_thread'] ?? null])->fetch(PDO::FETCH_ASSOC);
-        if (!$row || !hash_equals(hash('sha256', TmuxEditor::bashLine($row['id'], $row['body'])), $pin['literal'])) {
+        if (!$row) throw Fault::denied();
+        $expected = TmuxEditor::bashLine($row['id'], $row['body']);
+        if (!hash_equals(hash('sha256', $expected), $pin['literal'])
+            && !hash_equals(hash('sha256', TmuxEditor::introduce($expected,true,$pin['guide']??'')), $pin['literal'])) {
             throw Fault::denied();
         }
         // Recheck after acquiring the binding and credential locks. Any new attempt

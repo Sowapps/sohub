@@ -74,16 +74,25 @@ final readonly class TmuxEditor
         return isset($fields[21]) && in_array($fields[2], ['S', 'R', 'D'], true) ? $fields : null;
     }
 
-    public function literal(SubmissionRequest $request): ?string
+    public function literal(SubmissionRequest $request, bool $introduce = false): ?string
     {
         $literal = $this->client->literal($request);
-        if (!$this->bashChild || $literal === null) {
-            return $literal;
+        if ($literal !== null && $this->bashChild) {
+            // Retain a single quoted no-op argument even if Bash regains the terminal.
+            $line = self::bashLine($request->message, $request->text);
+            $literal = AgentClient::context($line, $request, true);
         }
-        // Even if Bash regains the terminal during a paste, the complete line is
-        // a no-op with a single quoted argument. No user-controlled quote or key.
-        $line = self::bashLine($request->message, $request->text);
-        return AgentClient::context($line, $request, true);
+        return $literal !== null && $introduce
+            ? self::introduce($literal, $this->bashChild, (string)getenv('SOHUB_AGENT_GUIDE')) : $literal;
+    }
+
+    // Trusted host metadata stays outside the user's text. Never truncate a message for the hint.
+    public static function introduce(string $literal, bool $bash, string $guide): string
+    {
+        if (!preg_match('~^/(?:[A-Za-z0-9._-]+/)*docs/agent[.]md$~D', $guide)) return $literal;
+        $hint = ' [Mobile via SoHub. Final reply automatic. Read '.$guide.']';
+        if (strlen($literal.$hint) > 1024) return $literal;
+        return $bash ? substr($literal,0,-1).$hint."'" : $literal.$hint;
     }
 
     public static function bashLine(string $id, string $body): string
@@ -194,7 +203,7 @@ final readonly class TmuxEditor
     }
 
     public function submit(TmuxSession $session, SubmissionRequest $request, NativeTranscript $transcript,
-        ?string $running = null, array $queue = []): Submission
+        ?string $running = null, array $queue = [], bool $introduce = false): Submission
     {
         $guiding = $running !== null;
         $valid = function () use ($session, $request, $transcript, $running): bool {
@@ -205,7 +214,7 @@ final readonly class TmuxEditor
                 && $request->contact === $session->contact && $request->instance === $session->instance
                 && time() < $request->deadline;
         };
-        $literal = $this->literal($request);
+        $literal = $this->literal($request, $introduce);
         if ($literal === null || !$valid() || !$this->matches(null, $guiding, $queue)) {
             return Submission::Deferred;
         }

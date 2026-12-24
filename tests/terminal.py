@@ -28,6 +28,11 @@ class Handler(BaseHTTPRequestHandler):
             raw = item.get('text','')
             if raw == 'Active local task' and os.getenv('SOHUB_SESSION_STEERING'):
                 self.server.guided.wait(9)
+            if os.getenv('SOHUB_AGENT_GUIDE'):
+                hint = ' [Mobile via SoHub. Final reply automatic. Read '+os.environ['SOHUB_AGENT_GUIDE']+']'
+                if hint in raw:
+                    self.server.introduced = True
+                    raw = raw.replace(hint,'')
             quoted_reply = re.search(r' \[Reply to [a-f0-9-]{36} · quoted text "(?:Fixture metadata|Pick a priority)"\](\x27?)$', raw)
             if quoted_reply:
                 raw = raw[:quoted_reply.start()]+quoted_reply[1]
@@ -278,6 +283,8 @@ trust_level = "trusted"
                 settings = dict(os.environ, TEST_SOCKET=name+'/socket', TEST_PANE=target, TEST_SAMPLE=SAMPLE, TEST_LONG=LONG, TEST_SECOND=SECOND,
                                 TEST_EXE=exe, TEST_NAME=client, TEST_LOG=str(logs[0]), TEST_LEDGER=str(ledger))
                 sp.run(['node', 'tests/bridge.cjs'], env=settings, timeout=160, check=True)
+                if settings.get("SOHUB_AGENT_GUIDE"):
+                    assert getattr(server,"introduced",False), "Missing SoHub channel instructions"
                 expected = [SAMPLE] if settings.get('SOHUB_SESSION_SHARING') else [SAMPLE, ENCODED, SAMPLE]
                 if settings.get('SOHUB_SESSION_STEERING'):
                     expected.append('Please review')

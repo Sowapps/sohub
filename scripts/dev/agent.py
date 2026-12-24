@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+# @author Florent HAZARD <f.hazard@sowapps.com>
+"""Check the calling agent's paired channel or publish through its existing private MCP link."""
+import datetime
+import json
+import os
+from pathlib import Path
+import runpy
+import stat
+import subprocess as sp
+import sys
+import time
+import uuid
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+MAIN = runpy.run_path(str(HERE/'forge-link.py'))
+LINKS = runpy.run_path(str(HERE/'links.py'))
+GUIDE = ROOT/'docs/agent.md'
+
+
+def parents():
+    pid = os.getppid()
+    found = set()
+    while pid > 1 and pid not in found and len(found) < 64:
+        found.add(pid)
+        pid = int(Path('/proc',str(pid),'stat').read_text().rpartition(')')[2].split()[1])
+    return found
+
+
+def candidates():
+    try:
+        if MAIN['active']():
+            check = MAIN['CHECKS']
+            pin = check['check_target'](allow_paused=True)
+            yield pin, MAIN['PRIVATE']/'ledger', check['binding']()[3], 'codex'
+    except (OSError,ValueError,sp.SubprocessError):
+        pass
+    for directory in LINKS['BASE'].glob('*'):
+        try:
+            cfg = LINKS['load'](directory.name)
+            if LINKS['state'](directory.name) == 'registered':
+                yield LINKS['identity'](cfg), directory/'ledger', cfg['log'], cfg['client']
+        except (OSError,ValueError,sp.SubprocessError):
+            continue
+
+
+def resolve():
+    tree = parents()
+    pin, ledger, log, client = select(tree)
+    if client == 'codex':
+        thread = Path(log).stem[-36:]
+        if os.getenv('CODEX_THREAD_ID',thread) != thread:
+            raise ValueError('Different thread')
+    LINKS['owned'](ledger,stat.S_ISDIR)
+    socket, = ledger.glob('*.sock')
+    if socket.is_symlink() or not socket.is_socket() or socket.stat().st_uid != os.getuid():
+        raise ValueError('No publisher')
+    return ledger, LINKS['uuid_of'](socket.stem), client, pin
+
+
+def select(tree):
+    bound, = [item for item in candidates() if int(item[0][5]) in tree]
+    return bound
+
+
+def main(args):
+    if args == ['startup']:
+        print('When a [SoHub UUID] request arrives, read',GUIDE)
+        print('Respond normally. The connector returns the matching final answer automatically.')
+        return 0
+    ledger, contact, client, pin = resolve()
+    check = ledger.parent / ('agent-'+contact+'.json')
+    receipt = {'client':client,'contact':contact,'process':list(pin),'guide':GUIDE.stat().st_mtime_ns}
+    if args == ['check']:
+        print(client, 'paired contact', contact)
+        print('Confirm locally with confirm CONTACT FINAL UPDATE. Choose automatic or post for FINAL, and post or duplicate for a separate authorized UPDATE.')
+        return 0
+    if args == ['confirm',contact,'automatic','post']:
+        if resolve() != (ledger,contact,client,pin):
+            raise ValueError()
+        tmp = check.with_suffix('.'+str(uuid.uuid4()))
+        with tmp.open('x') as out:
+            json.dump(receipt,out)
+        os.replace(tmp,check)
+        print('Routing confirmed for this process and contact. No message sent.')
+        return 0
+    if len(args)!=4 or args[:2]!=['post',contact] or sys.stdin.isatty():
+        raise ValueError()
+    request = LINKS['uuid_of'](args[2])
+    expires = datetime.datetime.strptime(args[3],'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
+    if not time.time() < expires.timestamp() <= time.time()+300:
+        raise ValueError()
+    LINKS['owned'](check,stat.S_ISREG,0o600)
+    if json.loads(check.read_text()) != receipt:
+        raise ValueError()
+    body = sys.stdin.buffer.read(16385)
+    if not body.strip() or len(body)>16384 or resolve() != (ledger,contact,client,pin):
+        raise ValueError()
+    command = ['bash','-ec','if [[ -f local/runtime/env.sh ]]; then source local/runtime/env.sh; fi; '
+               'exec php scripts/publish.php "$@"','sohub-agent',str(ledger),contact,request,args[3]]
+    env = dict(PATH='/usr/local/bin:/usr/bin:/bin',HOME=str(Path.home()))
+    return sp.run(command, cwd=ROOT,env=env,input=body,timeout=18).returncode
+
+
+if __name__ == '__main__':
+    os.umask(0o077)
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except (OSError,ValueError,KeyError,sp.SubprocessError):
+        sys.exit('Channel unconfirmed. Verify the paired process and routing check. Never resubmit blindly.')
