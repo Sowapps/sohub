@@ -85,3 +85,9 @@ The operator reported a silent pause during a local command approval. Limit dete
 ## 23 December · approved night increment
 
 The operator approved M after a separate execution probe. Assign agent activity, intervention notices, multiple authorized links, server and folder identification, optional private live signals, structured questions and answers, and mobile recovery to this increment. A local permission remains local. Keep the existing web and MCP channels. See the [V2 register](v2.md). Private live updates and local authorization alerts are implemented in M. The device checks in the [acceptance record](plan.md#m--mobile-supervision) remain open. Speech, native packaging, draft export, shared daemon support and arbitrary attachments retain their review criteria. Check these at the next release review. An approved scope does not establish acceptance.
+
+## Ordered mobile chat · 24 December 2026
+
+The operator approved plan N after reporting delayed transfers, consecutive messages, image ordering and mobile display problems. Apply [these outcomes](v2.md#n--ordered-mobile-chat) to the approved V2 subset. Distinguish ordinary ordered Codex follow-ups from explicit guidance. Require evidence before adding another client. SoHub and Sowapps account visuals can evolve independently. Maintain the [client evidence](../clients.md) and review it on upgrades.
+
+A pending browser queue belongs to the authenticated page. Durable storage after closing the app and unattended offline replay require a separate decision on privacy, withdrawal and expiry. Revisit after physical Android interruption tests. Keep native packaging and local transcription in their existing review tracks.

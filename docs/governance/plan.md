@@ -242,3 +242,19 @@ The [approved V2 register](v2.md) counts implementation separately from physical
 Physical Android background delivery, wake latency behind the outer Forge login and the operator's next session approval remain field checks. A successful synthetic test never substitutes for those observations. No action on a remote browser approves a local command.
 
 A second login while the renewed session was still active preserved the authorized route on the original device. Both clients completed a new structured exchange. A separate mobile Chromium run closed all app tabs, injected a push, opened the correct conversation and refused another wake after logout. The test substitutes the push transport. The development stack passed all ten route and process checks and a private end-to-end relay probe.
+
+## N · ordered mobile chat
+
+Approved on 24 December 2026. Preserve the [visual target](../design/flow.html) and design system ahead of implementation. See [the approved register](v2.md#n--ordered-mobile-chat) for the scope change. The V1 denominator stays at 80. The whole V2 release is still open.
+
+| Lot | Evidence |
+| --- | --- |
+| N1 · mobile flow | Interactive preview checked at widths 320, 390 and 1100. Separate sign-in and chat identities. |
+| N2 · immediate sends | [Browser queue](../../tests/access/outbox.cjs) holds a slow first upload, checks ten taps with two images, a fresh draft, a response lost after commit and a failure before commit. The latter requires an explicit retry of the original request. The server tests claimed and deferred heads, mixed reply references and transmission before an answer. |
+| N3 · active session | [Terminal tests](../../tests/terminal.py) use genuine local clients with simulated model responses. Hold a local task through ten inputs, protect its private reply, exercise three images during an earlier remote task and test wrapped guidance. Require exact attribution and reject foreign queues, drafts and local approvals. |
+| N4 · phone interface | [Browser assertions](../../tests/access/session-sheet.cjs) check archive separation, a preview, message evidence to the second, immediate cached values, competing edits, revision refresh, toolbar geometry and reduced motion. The sign-in check covers branding, field placement, login progress and two origins. |
+| N5 · integration | Repeat offline recovery and clean archive checks. Verify aggregate timings, private signal delivery and the correct foreground process. Keep [version-specific observations](../clients.md) and actual device checks separate. |
+
+The browser queue is in memory. Keep the page open until SoHub confirms the pending sends. A browser shutdown, storage pressure or loss of access can discard unsent items. An older unresolved message can delay later transmissions to that same instance. A physical phone check remains open for Android keyboard behavior, actual JPEG readability and delivery while suspended. A new session proposal still requires consent on the original device.
+
+The combined fixture reached the issuing account's rate limit on an image read and the following deferral. It then exercised recovery with a held local model. All three messages reached transmitted before release, their replies arrived in order and the three private files were removed. The [browser bridge](../../tests/bridge.cjs) exercises this chain with a local barrier, live session registration and a real terminal. The test allows time for a shared budget reset. It provides no guaranteed latency on a physical device.

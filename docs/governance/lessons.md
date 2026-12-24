@@ -97,3 +97,15 @@ A compound retry held the supervisor at a local approval while the operator was 
 Check both supported Codex editor styles and the Claude cursor. Test a real permission screen and a lookalike. An unknown observation is preferable to a false ready indication. Keep input authorization independent. During live refresh keep a focused form attached to the document. Recreating it and restoring focus later can still dismiss a phone keyboard.
 
 During resume, the Codex placeholder can appear before the old transcript is attached. The terminal fixture waits for its own previous turn to be visible before testing readiness. A driver that cannot verify its transcript must still stop.
+
+## Separate delivery phases · 24 December 2026
+
+A picture accompanied a delayed message. Time spent waiting after server acceptance was initially easy to confuse with upload time. A text-only exchange also waited. Keep the tap, preparation, server creation, first attempt, terminal evidence, model answer and browser receipt distinct. Measure only phases observed by that component. A timestamp for a single recent state cannot explain a previous delay.
+
+The phone and terminal have independent queues. Test both while deliberately holding the first transfer or answer. Require the exact remaining order after a native turn changes. Simulate a missing response on each side of the commit and a competing settings revision. Keep a draft separate from a refresh result. A foreground process can have several direct child transcripts. Revalidate the original root while delegating and never fall back to another log.
+
+## Estimate the critical path · 24 December 2026
+
+For overlapping client, server and browser work, time concurrent branches together. Add integration, visual review and the final critical test path once. Count only expected repeated runs, including the cost of a failed fixture when previous records justify it. Compare each forecast to the closest delivered plan using the same launch mode and toolchain. A shared account window and an operator's time away are independent of engineering time.
+
+The mobile and terminal suites can both pass while their combination exhausts a shared request budget. Hold the model in an integrated test until the browser has observed each transmission. Keep the same request limit and verify both a rejected acknowledgement and a lost response. An interrupted group of tests requires checking each exit status and running any incomplete fixture independently.
