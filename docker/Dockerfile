@@ -14,6 +14,14 @@ FROM platform AS dependencies
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-plugins --no-scripts --no-interaction --no-progress --prefer-dist
 
+FROM dependencies AS forge
+COPY docker/forge.conf /etc/apache2/sites-available/000-default.conf
+COPY docker/forge-keys.sh /opt/sohub/forge-keys.sh
+RUN a2enmod rewrite setenvif env dir >/dev/null \
+    && install -d -m 0700 -o www-data -g www-data /var/lib/sohub /run/sohub /var/lib/sohub-images \
+    && chmod 0644 /opt/sohub/forge-keys.sh /etc/apache2/sites-available/000-default.conf \
+    && apache2ctl -t
+
 FROM platform AS application
 COPY --from=dependencies /opt/sohub/vendor/ vendor/
 COPY public/ public/
@@ -27,17 +35,6 @@ COPY scripts/worker.php scripts/worker.php
 COPY scripts/health.php scripts/health.php
 # Avoid copying the dependency tree into a new layer on every source change.
 RUN find /opt/sohub \( -type d ! -perm -005 -o -type f ! -perm -004 \) -exec chmod a+rX {} +
-
-FROM application AS forge
-COPY --chmod=0644 scripts/offer.php scripts/offer.php
-COPY --chmod=0644 scripts/refresh.php scripts/refresh.php
-COPY --chmod=0644 scripts/history.php scripts/history.php
-COPY docker/forge.conf /etc/apache2/sites-available/000-default.conf
-COPY docker/forge-keys.sh /opt/sohub/forge-keys.sh
-RUN a2enmod rewrite setenvif env dir >/dev/null \
-    && install -d -m 0700 -o www-data -g www-data /var/lib/sohub /run/sohub /var/lib/sohub-images \
-    && chmod 0644 /opt/sohub/forge-keys.sh /etc/apache2/sites-available/000-default.conf \
-    && apache2ctl -t
 
 FROM application AS test
 COPY tests/ tests/

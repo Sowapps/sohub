@@ -1,11 +1,43 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 name: sohub
+x-release-src: &release-src
+  type: bind
+  source: ${SOHUB_RELEASE:-../local/forge/current}/src
+  target: /opt/sohub/src
+  read_only: true
+  bind: {create_host_path: false}
+x-release-public: &release-public
+  type: bind
+  source: ${SOHUB_RELEASE:-../local/forge/current}/public
+  target: /opt/sohub/public
+  read_only: true
+  bind: {create_host_path: false}
+x-release-web: &release-web
+  type: bind
+  source: ${SOHUB_RELEASE:-../local/forge/current}/web
+  target: /opt/sohub/web
+  read_only: true
+  bind: {create_host_path: false}
+x-release-scripts: &release-scripts
+  type: bind
+  source: ${SOHUB_RELEASE:-../local/forge/current}/scripts
+  target: /opt/sohub/scripts
+  read_only: true
+  bind: {create_host_path: false}
+x-release-database: &release-database
+  type: bind
+  source: ${SOHUB_RELEASE:-../local/forge/current}/database
+  target: /opt/sohub/database
+  read_only: true
+  bind: {create_host_path: false}
 x-runtime: &runtime
   init: true
   mem_limit: 768m
   cpus: 1.5
   pids_limit: 128
-  image: sowapps/forge-sohub:dev
+  image: ${SOHUB_RUNTIME:-sowapps/forge-sohub:dev}
+  labels:
+    com.sowapps.sohub.revision: ${SOHUB_REVISION:-unselected}
   environment: &environment
     SOHUB_ORIGIN: https://sohub.forge.sowapps.com
     SOHUB_ACCOUNT_ORIGIN: https://sohub-account.forge.sowapps.com
@@ -25,6 +57,11 @@ x-runtime: &runtime
     database:
       condition: service_healthy
   volumes:
+    - *release-src
+    - *release-public
+    - *release-web
+    - *release-scripts
+    - *release-database
     - keys:/var/lib/sohub:ro
     - images:/var/lib/sohub-images
   restart: unless-stopped
@@ -55,6 +92,11 @@ services:
     profiles: [maintenance]
     restart: "no"
     volumes:
+      - *release-src
+      - *release-public
+      - *release-web
+      - *release-scripts
+      - *release-database
       - keys:/var/lib/sohub
     networks: [private]
     command: ["bash", "forge-keys.sh"]
@@ -77,7 +119,12 @@ services:
       MERCURE_SUBSCRIBER_JWT_KEY: ${MERCURE_SUBSCRIBER_JWT_KEY:-}
   relay:
     <<: *runtime
-    volumes: []
+    volumes:
+      - *release-src
+      - *release-public
+      - *release-web
+      - *release-scripts
+      - *release-database
     user: www-data
     command: ["php", "scripts/realtime.php"]
     networks: [private, live]
@@ -95,12 +142,6 @@ services:
       <<: *environment
       SOHUB_MERCURE_PUBLIC_URL: https://sohub.forge.sowapps.com/.well-known/mercure
       MERCURE_SUBSCRIBER_JWT_KEY: ${MERCURE_SUBSCRIBER_JWT_KEY:-}
-    build:
-      context: ..
-      dockerfile: docker/Dockerfile
-      target: forge
-      args:
-        PHP_IMAGE: sowapps/sohub-web5-php:8.5
     networks: [private, outbound]
     healthcheck:
       test: ["CMD", "php", "scripts/health.php"]
