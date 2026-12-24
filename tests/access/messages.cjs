@@ -192,6 +192,23 @@ module.exports = async function messages(context, base) {
         await page.locator('.retrySend').tap();
         await page.locator('article.outgoing:not(.local)').waitFor();
         assert.match(await page.locator('article.outgoing blockquote').innerText(),/Plan/);
+        await page.evaluate(()=>{
+            const before=active.point.activity;
+            const item={direction:'outgoing',state:'recorded'};
+            for (const [state,reason] of [['permission',t.waitPermission],['draft',t.waitDraft],['paused',t.waitPaused],
+                    ['error',t.waitError],['question',t.waitQuestion],['working',t.recorded],['idle',t.recorded]]) {
+                active.point.activity={...before, observed_at:new Date(Date.now()+clockOffset).toISOString(),state};
+                showActivity();
+                if (document.querySelector('[data-queued]')?.textContent!==reason || deliveryLabel(item,active)!==reason)
+                    throw Error('Inconsistent queue reason '+state);
+            }
+            active.point.activity={...before,state:'draft',observed_at:new Date(0).toISOString()};
+            showActivity();
+            if (document.querySelector('[data-queued]').textContent!==t.recorded || deliveryLabel(item,active)!==t.recorded)
+                throw Error('Stale queue reason');
+            active.point.activity=before;
+            showActivity();
+        });
         await page.locator('article.outgoing .bubbleOptions').tap();
         assert.equal(await button('Répondre').count(),0);
         await page.locator('#messageOptions button').first().tap();

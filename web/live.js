@@ -18,13 +18,25 @@ function locationLabel(activity) {
     return [activity.server, activity.project, activity.client].filter(Boolean).join(' · ');
 }
 
-function updateLabel(node, point) {
+function activityState(point) {
     const data = point.activity;
+    if (!data) return 'unknown';
     const observed = Date.parse(data.observed_at) - clockOffset;
     const age = Date.now() - observed;
     const closed = point.archived_at || Date.parse(point.session_until) <= Date.now()+clockOffset;
-    const state = closed ? 'offline' : navigator.onLine && !document.hidden && !suspendedActivity.has(data) && age >= -2000 && age < 15000
+    return closed ? 'offline' : navigator.onLine && !document.hidden && !suspendedActivity.has(data) && age >= -2000 && age < 15000
         ? data.state : 'unknown';
+}
+
+function queueLabel(point) {
+    const reason = {draft:t.waitDraft, permission:t.waitPermission, paused:t.waitPaused,
+        question:t.waitQuestion, error:t.waitError};
+    return reason[activityState(point)] || t.recorded;
+}
+
+function updateLabel(node, point) {
+    const data = point.activity;
+    const state = activityState(point);
     const key = 'activity' + state.charAt(0).toUpperCase() + state.slice(1);
     const location = node.classList.contains('sessionState')
         ? [data.server,data.project].filter(value=>value && !point.name.includes(value)) : [];
@@ -62,8 +74,7 @@ function showActivity() {
     const readiness = state === 'idle' ? t.inputRecheck : guiding ? t.inputGuide
         : ['unknown','offline'].includes(state) ? t.inputUnknown : t.inputWait;
     for (const receipt of document.querySelectorAll('#history [data-queued]')) {
-        const label = ['draft','permission','paused','question','error'].includes(state)
-            ? t.queueReason+' · '+heading.textContent : t.recorded;
+        const label = queueLabel(active.point);
         if (receipt.textContent !== label) receipt.textContent = label;
     }
     const detail = [locationLabel(data), heading.textContent, link, readiness,

@@ -9,7 +9,7 @@ import sys
 import tempfile
 import time
 import uuid
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 agent = runpy.run_path('scripts/dev/agent.py')
 call = agent['main']
@@ -62,7 +62,15 @@ with tempfile.TemporaryDirectory() as root:
             assert announce(b'Checking recovery\n5 min, finish 10:42')==0
             assert publish.call_args.args[0][-3:]==key[1:]
             assert publish.call_args.kwargs['input']==b'**Checking recovery**\n\n5 min, finish 10:42'
-        target = directory,contact,'codex',pin+(9,)
+        import subprocess
+        publish.side_effect=[subprocess.TimeoutExpired('post',18),subprocess.CompletedProcess([],0)]
+        assert announce(b'Checking recovery\n5 min, finish 10:42')==0
+        assert publish.call_args_list[-1]==publish.call_args_list[-2]
+        changed=directory,contact,'codex',pin+(9,)
+        with patch.dict(module,resolve=Mock(side_effect=[target,target,changed])):
+            publish.side_effect=[subprocess.CompletedProcess([],1)]
+            refused(lambda:announce(b'Checking recovery\n5 min, finish 10:42'))
+        target = changed
         refused(post)
-        assert publish.call_count==3
+        assert publish.call_count==6
 print('Agent routing, wrong caller, wrong answer, changed binding and explicit post passed.')

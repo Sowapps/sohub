@@ -70,6 +70,7 @@ def select(tree):
 def main(args):
     if args == ['startup']:
         print('When a [SoHub UUID] request arrives, read',GUIDE)
+        print('For approved long mobile tasks, check routing and announce the start once with agent.py start.')
         print('Respond normally. The connector returns the matching final answer automatically.')
         return 0
     ledger, contact, client, pin = resolve()
@@ -120,7 +121,18 @@ def main(args):
     command = ['bash','-ec','if [[ -f local/runtime/env.sh ]]; then source local/runtime/env.sh; fi; '
                'exec php scripts/publish.php "$@"','sohub-agent',str(ledger),contact,request,args[3]]
     env = dict(PATH='/usr/local/bin:/usr/bin:/bin',HOME=str(Path.home()))
-    return sp.run(command, cwd=ROOT,env=env,input=body,timeout=18).returncode
+    # One bounded retry only for the same authorized start. A lost
+    # acknowledgement reuses the server key, deadline and exact payload.
+    for attempt in range(2):
+        try:
+            status = sp.run(command, cwd=ROOT,env=env,input=body,timeout=18).returncode
+        except sp.TimeoutExpired:
+            status = 1
+        if status != 1 or not starting or attempt or expires.timestamp() <= time.time()+19:
+            return status
+        time.sleep(.4)
+        if resolve() != (ledger,contact,client,pin) or json.loads(check.read_text()) != receipt:
+            raise ValueError()
 
 
 if __name__ == '__main__':

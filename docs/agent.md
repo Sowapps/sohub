@@ -12,7 +12,7 @@ From the checkout containing **this guide**, run `python3 -IB scripts/dev/agent.
 
 ## Starting approved work
 
-For an approved long task from a phone, send one explicit start message through MCP immediately after the routing check. Use `python3 -IB scripts/dev/agent.py start CONTACT REQUEST EXPIRES_AT` with the same arguments as a separate update. On standard input give the short operator-facing objective on the first line and the duration, local estimated finish and active assignments below it. Use the operator’s language. Keep the same request ID, deadline and input on an uncertain retry. A status sample cannot identify the intended task. Do not send a second start if one has already been accepted. A question, a draft or an unapproved proposal alone does not start work.
+For an approved long task from a phone, send one explicit start message through MCP immediately after the routing check. Use `python3 -IB scripts/dev/agent.py start CONTACT REQUEST EXPIRES_AT` with the same arguments as a separate update. On standard input give the short operator-facing objective on the first line and the duration, local estimated finish and active assignments below it. Use the operator’s language. The launcher retries an unconfirmed start once while the same process, routing check and deadline remain valid. Keep the same request ID, deadline and input on any later uncertain retry. A status sample cannot identify the intended task. Do not send a second start if one has already been accepted. A question, a draft or an unapproved proposal alone does not start work.
 
 ## Separate update
 

@@ -142,6 +142,7 @@ function deliveryLabel(item, chat) {
     const guide = item.timing === 'steer';
     if (item.answered) return guide ? t.guideAnswered : t.replyReceived;
     if (item.withheldAt) return t.replyWithheld;
+    if (item.state === 'recorded' && !item.earlier && !item.timing) return queueLabel(chat.point);
     if (item.state === 'recorded' && guide) {
         const earlier = chat.history.slice(0,chat.history.indexOf(item));
         return earlier.some(row=>!row.earlier && row.direction==='outgoing' && !row.answered && !row.withheldAt
