@@ -67,6 +67,7 @@ From the checkout under test, use `bash scripts/dev/checks.sh ACTION`. The runne
 | --- | --- |
 | `status` | Working tree, assignment states and latest ten test summaries, including run IDs |
 | `review NAME` or `log RUN` | Completed review or last 40 lines of one run |
+| `window` | Same-device thread continuity, history bounds and withdrawal against the working tree |
 | `browser` or `account` | Current checkout including local edits, using its own installed dependencies |
 | `archive` | Full acceptance on committed HEAD |
 | `terminal` | Committed Codex foreground child, busy queue, drafts and safety guards |

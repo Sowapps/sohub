@@ -8,10 +8,12 @@ namespace Sowapps\SoHub\Infrastructure;
 // Both sides of the pair are contact IDs, never mutable names or accounts.
 final class ConversationDirectory
 {
-    public static function project(string $page): string
+    public static function project(string $page, bool $continuous): string
     {
+        $family = $continuous ? 'WITH family AS ('.SessionWindow::continuous().'), ' : 'WITH ';
+        $peer = $continuous ? 'IN (SELECT p.id UNION ALL SELECT contact FROM family WHERE head=p.id AND contact<>p.id)' : '=p.id';
         return <<<SQL
-            WITH page AS ($page), viewer AS (
+            {$family}page AS ($page), viewer AS (
                 SELECT id, organization_id AS org, instance_id
                 FROM contact_point WHERE id=:reader AND organization_id=:workspace
             ), waiting AS (
@@ -41,11 +43,11 @@ final class ConversationDirectory
             LEFT JOIN waiting w ON w.source_id=p.id
             LEFT JOIN LATERAL (
                 (SELECT m.id, m.created_at, m.source_id, m.content, m.observed_as FROM message m
-                    WHERE m.organization_id=v.org AND m.source_id=v.id AND m.target_id=p.id
+                    WHERE m.organization_id=v.org AND m.source_id=v.id AND m.target_id $peer
                     ORDER BY m.created_at DESC, m.id DESC LIMIT 1)
                 UNION ALL
                 (SELECT m.id, m.created_at, m.source_id, m.content, m.observed_as FROM message m
-                    WHERE m.organization_id=v.org AND m.source_id=p.id AND m.target_id=v.id
+                    WHERE m.organization_id=v.org AND m.source_id $peer AND m.target_id=v.id
                     ORDER BY m.created_at DESC, m.id DESC LIMIT 1)
                 ORDER BY created_at DESC, id DESC LIMIT 1
             ) last ON true

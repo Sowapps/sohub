@@ -28,6 +28,12 @@ final class NativeTranscript
         $this->verify();
     }
 
+    public function threadKey(): string
+    {
+        $this->verify();
+        return hash('sha256', 'sohub.thread.v1/'.$this->editor->client->value.'/'.strtolower($this->thread));
+    }
+
     public function feed(DeliveryTransport $host, TmuxSession $session): SessionFeed
     {
         $this->verify();

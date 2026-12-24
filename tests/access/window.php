@@ -44,12 +44,31 @@ $call(Operation::Send, ['in_reply_to'=>$answer['id'],'content'=>$text('No transf
 $call(Operation::Register, ['instance'=>$f->id('live.run')]+$registration,409,bearer:$key);
 $nextHost = $call(Operation::Enroll, $renew);
 $call(Operation::Enroll, ['device_id'=>$f->id('remote')]+$renew, 404);
-$fresh = $call(Operation::Register, ['instance'=>$f->id('renewed')]+$registration,bearer:$nextHost['credential']);
+$thread = hash('sha256','example');
+$call(Operation::Register, ['thread_key'=>'broken']+$registration,400,bearer:$nextHost['credential']);
+$fresh = $call(Operation::Register, ['thread_key'=>$thread, 'instance'=>$f->id('renewed')]+$registration,bearer:$nextHost['credential']);
 $f->check($fresh['contact_point_id'] !== $contact && !$call(Operation::History,
     ['contact_point_id'=>$fresh['contact_point_id']]+$keep)['items'], 'A new instance starts empty');
 $newContact = $fresh['contact_point_id'];
 $f->check(!isset($list()[$newContact]['preview']) && $list()[$newContact]['unread'] === 0,
     'No preview inherited from a contact with the same name');
+$continuous = ['sessions'=>'continuous'];
+$rows = fn () => array_column($call(Operation::Contacts, $continuous)['items'], null, 'id');
+$journey = fn (array $page=[]) => $call(Operation::History, $page+['contact_point_id'=>$newContact]+$continuous);
+$f->check(isset($rows()[$contact]) && !$journey()['items'], 'No thread evidence for the archive');
+$f->sql('INSERT INTO session_thread VALUES (?,?)', [$contact,hash('sha256','other')]);
+$f->check(isset($rows()[$contact]) && !$journey()['items'], 'Identical labels cannot join unrelated threads');
+$f->sql('UPDATE session_thread SET thread_key=? WHERE contact_id=?', [$thread,$contact]);
+$f->check(!isset($rows()[$contact]) && $rows()[$newContact]['preview']===$before['preview'],
+    'One row with last preview before first new message');
+$f->check(isset($list()[$contact]) && count($journey()['items'])===2, 'Explicit contact view stays separate');
+$first = $journey(['limit'=>1]);
+$f->check($first['items'][0]['contact_point_id']===$contact && $first['items'][0]['id']===$answer['id']
+    && count($journey(['cursor'=>$first['next_cursor']])['items'])===1, 'Paged history preserves original addresses');
+$call(Operation::History, ['contact_point_id'=>$newContact,'cursor'=>$first['next_cursor']]+$keep,400);
+$f->sql('DELETE FROM allowed_contact WHERE context_id=? AND contact_id=?',[$ctx,$contact]);
+$f->check(!$journey()['items'] && !isset($rows()[$newContact]['preview']), 'Archive grant removal applies immediately');
+$f->sql('INSERT INTO allowed_contact VALUES (?,?,?)',[$f->id('home'),$ctx,$contact]);
 $long = str_repeat('é', 120).'Hidden suffix';
 $outgoing = $call(Operation::Send, ['target'=>['kind'=>'contact_point','id'=>$newContact], 'content'=>$text($long)], 202);
 $preview = $list()[$newContact]['preview'];
@@ -65,3 +84,4 @@ $f->check(!$f->sql('SELECT 1 FROM allowed_contact WHERE context_id=? AND contact
 $f->sql('UPDATE access_context SET revoked_at=now() WHERE id=?', [$host['id']]);
 $call(Operation::Enroll, $renew, 404);
 $f->check(!isset($list()[$contact]) && !$read()['items'], 'Host withdrawal ends archive access');
+$f->check(array_column($journey()['items'],'id')===[$outgoing['id']], 'Withdrawal also removes earlier rows from the thread');

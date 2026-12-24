@@ -13,6 +13,10 @@ final class Contract
     public static function input(Operation $operation, stdClass $input): void
     {
         self::validate($operation->input(), $input);
+        if ($operation === Operation::Register && isset($input->input->thread_key)
+            && !preg_match('/^[0-9a-f]{64}$/D', $input->input->thread_key)) {
+            throw Fault::invalid();
+        }
         if ($operation === Operation::Send) {
             self::text($input->input->content->text);
             Form::check($input->input);

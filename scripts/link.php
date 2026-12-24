@@ -59,7 +59,7 @@ try {
         $accept($pin['session'], $session->recipient);
         unset($pin);
     } else {
-        $session = TmuxSession::register($host, $pane, $name, $until, $accept, $sharing, $outbound, $images, $steering)
+        $session = TmuxSession::register($host, $pane, $name, $until, $accept, $sharing, $outbound, $images, $steering, $log->threadKey())
             ?? throw new RuntimeException();
     }
     $feed = $sharing ? $log->feed($host, $session) : null;

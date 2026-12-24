@@ -185,8 +185,13 @@ final readonly class DirectMessages implements Mailbox
             $window = SessionWindow::describe($this->db, $caller, $filter->contact_point_id);
         }
         // Keep bodies and search matches out of a pending recipient's view.
-        $sql = <<<'SQL'
-            WITH scope AS (SELECT CAST(:source AS uuid) AS source)
+        $continuous = $window && ($filter->sessions ?? null) === 'continuous';
+        $family = $continuous ? 'family AS ('.SessionWindow::continuous().'), ' : '';
+        $archive = $continuous
+            ? 'EXISTS (SELECT 1 FROM family WHERE head=:peer AND contact=p.id AND closed IS NOT NULL)'
+            : ':archived::boolean';
+        $sql = <<<SQL
+            WITH {$family}scope AS (SELECT CAST(:source AS uuid) AS source)
             SELECT m.id, m.revision, m.conversation_id, m.in_reply_to, m.created_at,
                 to_char(m.created_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS accepted,
                 to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline,
@@ -215,16 +220,21 @@ final readonly class DirectMessages implements Mailbox
             LEFT JOIN device host ON host.id = p.device_id
             WHERE m.organization_id = :org AND (m.source_id = s.source OR m.target_id = s.source)
                 AND member.enabled AND host.revoked_at IS NULL
-                AND (:archived::boolean OR (p.ended_at IS NULL
+                AND ($archive OR (p.ended_at IS NULL
                     AND NOT EXISTS (SELECT 1 FROM unavailable_session WHERE contact_id = p.id)))
                 AND NOT EXISTS (SELECT 1 FROM person_access WHERE actor_id = p.actor_id AND NOT usable)
             SQL;
         $params = ['org' => $caller->organization, 'source' => $caller->source,
-            'archived' => isset($window['archived_at']) ? 'true' : 'false',
             'context' => $caller->id, 'size' => $cursor->limit + 1];
-        if (isset($filter->contact_point_id)) {
-            $params['peer'] = $filter->contact_point_id;
-            $sql .= ' AND p.id = :peer';
+        if ($continuous) {
+            $params += ['actor'=>$caller->actor, 'organization'=>$caller->organization, 'peer'=>$filter->contact_point_id];
+            $sql .= ' AND (p.id=:peer OR p.id IN (SELECT contact FROM family WHERE head=:peer AND closed IS NOT NULL))';
+        } else {
+            $params['archived'] = isset($window['archived_at']) ? 'true' : 'false';
+            if (isset($filter->contact_point_id)) {
+                $params['peer'] = $filter->contact_point_id;
+                $sql .= ' AND p.id = :peer';
+            }
         }
         if (isset($filter->conversation_id)) {
             $params['conversation'] = $filter->conversation_id;

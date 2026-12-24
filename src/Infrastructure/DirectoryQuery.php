@@ -54,6 +54,10 @@ final readonly class DirectoryQuery implements Directory
                 $params['source'] = $caller->source;
                 $windows = SessionWindow::OWNED.' AND owner.actor_id=:actor AND owner.source_id=:source';
             }
+            if (($filter->sessions ?? null) === 'continuous') {
+                $windows = SessionWindow::continuous();
+                $sql .= ' AND (w.head IS NULL OR w.head=r.id)';
+            }
             $sql = 'WITH windows AS ('.$windows.') '.$sql;
         }
         if ($operation === Operation::Devices) {
@@ -88,7 +92,7 @@ final readonly class DirectoryQuery implements Directory
             $params['workspace'] = $caller->organization;
             $params['receiving'] = in_array(Operation::Inbox, $caller->operations, true)
                 && in_array(Operation::Receive, $caller->operations, true) ? 'true' : 'false';
-            $sql = ConversationDirectory::project($sql);
+            $sql = ConversationDirectory::project($sql, $filter->sessions === 'continuous');
         }
         $items = $this->db->run($sql, $params)->fetchAll(PDO::FETCH_ASSOC);
         $result = $cursor->finish($items);

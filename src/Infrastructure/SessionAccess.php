@@ -45,6 +45,9 @@ final readonly class SessionAccess
             [$org, $host->id, $contact, $data->instance]);
         $this->db->run('INSERT INTO allowed_contact VALUES (?, ?, ?), (?, ?, ?)',
             [$org, $scope['id'], $contact, $org, $result['id'], $scope['source_id']]);
+        if (isset($data->thread_key)) {
+            $this->db->run('INSERT INTO session_thread (contact_id, thread_key) VALUES (?, ?)', [$contact, $data->thread_key]);
+        }
         if ($data->steering ?? false) {
             $this->db->run("UPDATE contact_point SET capabilities = capabilities || '[\"turn.steer.v1\"]'::jsonb
                 WHERE id = ?", [$contact]);
