@@ -154,7 +154,18 @@ try {
     $cursor = null;
     $connected = true;
     echo "Session registered.\n";
-    while (!$stop && $session->observe()) {
+    $clock = getenv('SOHUB_LEASE_FD');
+    $lease = null;
+    if ($checkpoint && $forge && is_string($clock) && ctype_digit($clock) && (int)$clock >= 3) {
+        $lease = fopen("php://fd/$clock",'rb');
+        if (!$lease || !stream_set_blocking($lease,false)) throw new RuntimeException();
+    }
+    while (!$stop) {
+        if ($lease && ($extension = fgets($lease,16)) !== false) {
+            if (!preg_match('/^\d{10}\n$/D',$extension)) throw new RuntimeException();
+            $session->extend((int)$extension);
+        }
+        if (!$session->observe()) break;
         $log->verify();
         $publisher?->tick();
         try {

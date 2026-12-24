@@ -111,3 +111,46 @@ sys.exit(76)
         raise AssertionError('Changed target resumed')
     assert (root/'calls').read_text().splitlines()==['run']
     print('Repeated recovery, private state, expiry, socket replacement and client replacement passed.')
+
+    # Real pipes and child. An updated deadline survives child replacement.
+    packet = root/'packet'
+    settings = root/'link.conf'
+    settings.write_text('client\n'+str(deadline)+'\n')
+    program = """import json,os,sys,socket,time
+from pathlib import Path
+path=Path(sys.argv[1])
+data=sys.stdin.buffer.readline()
+if data!=b'fixture\\n':
+ assert json.loads(data)['deadline']==sys.argv[3] and sys.argv[3]!='until'
+ sys.exit(0)
+frame=json.loads(sys.argv[2])
+sock=socket.socket(socket.AF_UNIX)
+file=path/(frame['contact']+'.sock')
+sock.bind(str(file))
+stat=file.stat()
+frame['socket']=[stat.st_dev,stat.st_ino]
+os.write(int(os.environ['SOHUB_RECOVERY_FD']),json.dumps(frame).encode()+b'\\n')
+import select
+fd=int(os.environ['SOHUB_LEASE_FD'])
+assert select.select([fd],[],[],3)[0]
+(path/'packet').write_bytes(os.read(fd,64))
+sys.exit(76)
+"""
+    command=[sys.executable,'-IB','-c',program,str(root),json.dumps(frame),'until']
+    def renew(previous,pin):
+        assert json.loads(pin)['instance']==frame['instance']
+        with patch('subprocess.run',return_value=sp_result) as run:
+            value=driver['renew_lease'](['compose'],{},settings,lambda:None,previous,pin)
+            assert pin==run.call_args.kwargs['input'] and not any('sh_' in a for a in run.call_args.args[0])
+            return value
+    sp_result=Mock(returncode=0,stdout=f'{deadline+28800}\n'.encode())
+    with patch('time.sleep',lambda seconds:real_sleep(.015)):
+        assert start([],os.environ,command,os.environ,output,lambda:None,lambda:None,
+                     deadline,b'fixture\n',renew=renew)==0
+    assert int(packet.read_text())==deadline+28800
+    assert settings.read_text()==f'client\n{deadline+28800}\n'
+    assert settings.stat().st_mode & 0o077==0
+    sp_result.returncode=1
+    assert renew(deadline+28800,raw) is None
+    assert settings.read_text()==f'client\n{deadline+28800}\n'
+    print('Private lease channel, durable renewal, refused extension and child replacement passed.')

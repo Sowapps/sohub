@@ -22,7 +22,7 @@ final class TmuxSession
         public readonly TmuxPane $pane,
         public readonly string $instance,
         public readonly string $contact,
-        private readonly int $until,
+        private int $until,
         public readonly ?string $recipient,
     ) {}
 
@@ -62,6 +62,16 @@ final class TmuxSession
             throw new UnexpectedValueException('Invalid handover.');
         }
         return new self($host, $pane, $pin['instance'], $pin['contact'], strtotime($until), $pin['recipient']);
+    }
+
+    // The local controller sends a new bound only after the server and
+    // both process identities agreed. Never resurrect an ended instance.
+    public function extend(int $until): void
+    {
+        if (!$this->active() || $until !== $this->until + 28800 || $until > time()+86400) {
+            throw new UnexpectedValueException('Invalid lease continuation.');
+        }
+        $this->until = $until;
     }
 
     public function active(): bool

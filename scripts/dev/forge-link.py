@@ -13,7 +13,8 @@ import subprocess as sp
 import sys
 import time
 
-supervise = runpy.run_path(str(Path(__file__).with_name('driver.py')))['supervise']
+driver = runpy.run_path(str(Path(__file__).with_name('driver.py')))
+supervise = driver['supervise']
 CHECKS = runpy.run_path(str(Path(__file__).with_name('diagnose.py')))
 ROOT, PRIVATE, SOCKET = (CHECKS[key] for key in ('ROOT', 'PRIVATE', 'SOCKET'))
 MUX = ['tmux', '-S', str(SOCKET), '-f', '/dev/null']
@@ -299,15 +300,14 @@ def prepared():
                   stderr=sp.DEVNULL, stdout=sp.PIPE).stdout.strip() == b'yes'
 
 
-def serve(message=None, check=False, *, renewal=(), expected=None):
+def serve(message=None, check=False, *, renewal=(), expected=None, package=None):
     identity = CHECKS['check_target']()
-    if renewal and identity != expected:
+    if (renewal or package) and identity != expected:
         raise ValueError('Pairing target changed')
     binary, socket, pane, log, actor, org, label, until = CHECKS['binding']()
     ledger = PRIVATE / 'ledger'
     ledger.mkdir(mode=0o700, exist_ok=True)
     compose, env, deadline = runtime(until)
-    package = None
     if message:
         package = handover(identity, ledger, log, message, compose, env, actor, org, label, deadline, not check)
         if check:
@@ -333,9 +333,16 @@ def serve(message=None, check=False, *, renewal=(), expected=None):
         if CHECKS['binding']() != (binary, socket, pane, log, actor, org, label, until) or identity != CHECKS['check_target']():
             raise ValueError('Pending target changed')
 
+    def extend(previous, packet):
+        nonlocal until
+        renewed = driver['renew_lease'](runtime(previous)[0],env,CHECKS['SETTINGS'],recheck,previous,packet)
+        if renewed:
+            until = renewed
+        return renewed
+
     with (PRIVATE/'link.log').open('wb') as messages:
         return supervise(compose, env, link, host, messages, lambda: monitor(identity, messages),
-                         recheck, until, package)
+                         recheck, until, package, renew=extend)
 
 
 def publisher_identity():

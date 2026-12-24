@@ -18,7 +18,8 @@ function continueLease(Database $db, array $pin): int
         // An identical retry after a lost response returns the same deadline.
         $next = $previous + 28800;
         $matches = $db->run('WITH owned AS ('.SessionWindow::OWNED.') '.<<<'SQL'
-            SELECT o.issuer,o.device_id,h.id AS host,s.id AS session,o.source_id
+            SELECT o.issuer,o.device_id,h.id AS host,s.id AS session,o.source_id,
+                extract(epoch FROM h.expires_at)::bigint AS current_until
             FROM owned o JOIN host_binding b ON b.target_id=o.contact AND b.instance_id=o.instance_id
             JOIN access_context h ON h.id=b.context_id AND h.channel='host'
             JOIN managed_credential kh ON kh.context_id=h.id AND kh.kind='host' AND kh.audience='api'
@@ -57,6 +58,12 @@ function continueLease(Database $db, array $pin): int
         if ($db->run('UPDATE access_context SET expires_at=to_timestamp(?) WHERE id IN (?,?)
             AND revoked_at IS NULL AND expires_at>clock_timestamp() AND to_timestamp(?)>clock_timestamp()',
             [$next,$row['host'],$row['session'],$previous])->rowCount()!==2) throw Fault::denied();
+        if ($row['current_until']===$previous) {
+            $db->run('INSERT INTO management_receipt (context_id,request_id,operation,intent,result)
+                VALUES (?,?,?,?,?)', [$row['host'],(string) Symfony\Component\Uid\Uuid::v7(),'session.continue',
+                json_encode(['contact'=>$pin['contact'],'instance'=>$pin['instance'],'until'=>$previous],JSON_THROW_ON_ERROR),
+                json_encode(['valid_until'=>$next],JSON_THROW_ON_ERROR)]);
+        }
         return $next;
     });
 }

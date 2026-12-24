@@ -18,7 +18,8 @@ import sys
 import time
 import uuid
 
-supervise = runpy.run_path(str(Path(__file__).with_name('driver.py')))['supervise']
+driver = runpy.run_path(str(Path(__file__).with_name('driver.py')))
+supervise = driver['supervise']
 
 ROOT = Path(__file__).resolve().parents[2]
 PRIVATE = ROOT / 'local/forge'
@@ -271,11 +272,17 @@ def serve(name, *, renewal=(), expected=None, profile=None, package=None):
             raise ValueError('Pending target changed')
         exclusive(name, cfg)
 
+    def extend(previous, packet):
+        renewed = driver['renew_lease'](compose,env,directory/'config.json',recheck,previous,packet)
+        if renewed:
+            cfg['until'] = renewed
+        return renewed
+
     with open_log(name) as messages:
         try:
             options = {} if package is None else {'package': package}
             return supervise(offer_cmd, env, link, host, messages,
-                             lambda: monitor(cfg, pinned, messages), recheck, cfg['until'], **options)
+                             lambda: monitor(cfg, pinned, messages), recheck, cfg['until'], renew=extend, **options)
         except (ValueError, OSError, sp.SubprocessError):
             return 1
 

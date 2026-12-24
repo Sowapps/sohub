@@ -14,7 +14,7 @@ BACKOFF = (1, 2, 4, 8, 15, 20, 30)
 RECONNECT = 76
 
 
-def checkpoint(raw, ledger, until):
+def checkpoint(raw, ledger, until, *, live=False):
     """Only accept one complete frame from the child, never a path from the wire."""
     if not raw.endswith(b'\n') or len(raw)>2048 or raw.count(b'\n')!=1:
         return None
@@ -38,38 +38,80 @@ def checkpoint(raw, ledger, until):
         try:
             info = path.lstat()
         except FileNotFoundError:
-            pass
+            if live: return None
         else:
             if not stat.S_ISSOCK(info.st_mode) or info.st_uid != os.getuid() or [info.st_dev,info.st_ino] != socket:
                 return None
-            path.unlink()
+            if not live: path.unlink()
         return json.dumps(data).encode()+b'\n'
     except (ValueError,TypeError,AttributeError,OSError):
         return None
 
 
-def supervise(command, env, link, host, messages, monitor, recheck, until, package=None):
+def renew_lease(compose, env, path, verify, previous, packet):
+    # A server decision is required for every extension. Keep credentials
+    # off argv, the settings file and logs, including on an uncertain retry.
+    verify()
+    before = path.read_bytes()
+    if path.name == 'link.conf':
+        fields = before.decode().splitlines()
+        if int(fields[-1]) != previous: raise ValueError('Different lease')
+    else:
+        settings = json.loads(before)
+        if settings['until'] != previous: raise ValueError('Different lease')
+    try:
+        result = sp.run([*compose,'php','scripts/lease.php'],env=env,input=packet,
+                        stdout=sp.PIPE,stderr=sp.DEVNULL,timeout=12)
+    except (OSError,sp.TimeoutExpired):
+        return None
+    renewed = previous + 28800
+    if result.returncode or result.stdout != f'{renewed}\n'.encode() or time.time() >= previous:
+        return None
+    verify()
+    tmp = path.with_name(str(uuid.uuid4()))
+    try:
+        with tmp.open('xb') as f:
+            os.fchmod(f.fileno(),0o600)
+            if path.name == 'link.conf':
+                f.write(('\n'.join(fields[:-1]+[str(renewed)])+'\n').encode())
+            else:
+                f.write((json.dumps(dict(settings,until=renewed),ensure_ascii=False,indent=2)+'\n').encode())
+            f.flush()
+            os.fsync(f.fileno())
+        if path.read_bytes() != before: raise ValueError('Lease settings changed')
+        os.replace(tmp,path)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return renewed
+
+
+def supervise(command, env, link, host, messages, monitor, recheck, until, package=None, *, renew=None):
     # A new anonymous buffer for this binding only. The offer never inherits it.
     with os.fdopen(os.memfd_create('sohub-turns'), 'w+b') as turns:
-        return _drive(command, env, link, host, messages, monitor, recheck, until, package, turns.fileno())
+        return _drive(command, env, link, host, messages, monitor, recheck, until, package, turns.fileno(),renew)
 
 
-def _drive(command, env, link, host, messages, monitor, recheck, until, package, turns):
+def _drive(command, env, link, host, messages, monitor, recheck, until, package, turns, renew):
     approved = False
     failures = 0
     last_frame = None
     while True:
         offer = driver = None
         read, write = os.pipe()
+        clock, notify = os.pipe()
+        live_frame = b''
+        attempt_at = 0
         try:
             if package is None:
                 offer = sp.Popen(command, env=env, stdin=sp.PIPE, stdout=sp.PIPE, stderr=messages)
             child = dict(host, SOHUB_RECOVERY_FD=str(write), SOHUB_TURNS_FD=str(turns))
+            if renew:
+                child['SOHUB_LEASE_FD'] = str(clock)
             if approved:
                 child['SOHUB_DRIVER_HANDOVER'] = '1'
             started = time.monotonic()
             driver = sp.Popen(link, env=child, stdin=offer.stdout if offer else sp.PIPE,
-                              pass_fds=(write, turns), stdout=messages, stderr=messages)
+                              pass_fds=(write, turns, clock) if renew else (write, turns), stdout=messages, stderr=messages)
             os.close(write)
             write = None
             if offer:
@@ -78,15 +120,38 @@ def _drive(command, env, link, host, messages, monitor, recheck, until, package,
                 driver.stdin.write(package)
                 driver.stdin.close()
                 package = None
+            os.set_blocking(read,False)
             while driver.poll() is None:
                 monitor()
+                now = time.time()
+                if renew and now >= attempt_at and 75 < until-now <= 57600:
+                    if not live_frame:
+                        try:
+                            live_frame = os.read(read,2049)
+                        except BlockingIOError:
+                            pass
+                    if live_frame:
+                        attempt_at = now + min(60,max(5,(until-now)/4))
+                        pin = checkpoint(live_frame,link[-3],until,live=True)
+                        next_until = renew(until,pin) if pin else None
+                        if next_until:
+                            if next_until != until+28800: raise ValueError('Inconsistent extension')
+                            until = next_until
+                            link[-1] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(until))
+                            live_frame = json.dumps(dict(json.loads(live_frame),deadline=link[-1])).encode()+b'\n'
+                            os.write(notify, f'{until}\n'.encode())
+                            messages.write(b'Continued the verified live pairing.\n')
+                            messages.flush()
+                        else:
+                            messages.write(b'Continuation unavailable. Original deadline retained.\n')
+                            messages.flush()
                 time.sleep(1)
             code = driver.returncode
             if code == 0:
                 return 0
             os.set_blocking(read,False)
             try:
-                raw = os.read(read,2049)
+                raw = live_frame or os.read(read,2049)
             except BlockingIOError:
                 return 1
             if code == EMPTY_PIPE and not approved and offer and not raw:
@@ -118,6 +183,8 @@ def _drive(command, env, link, host, messages, monitor, recheck, until, package,
                 messages.write(b'Local driver exited unsuccessfully.\n')
                 return 1 if code == EMPTY_PIPE else code
         finally:
+            os.close(clock)
+            os.close(notify)
             os.close(read)
             if write is not None:
                 os.close(write)
