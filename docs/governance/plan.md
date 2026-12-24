@@ -280,3 +280,9 @@ The [design](../design/flow.html#reconnect) precedes the [mobile exercise](../..
 ## R · Verified code delivery
 
 Challenge the cost of each switch before publishing. [Review checks](../../tests/review.py) cover repeated work and unexpected builds. [Release checks](../../tests/release.py) stage committed content, exclude unfinished changes, reject altered files and exercise recovery after a failed switch. Compare the three application processes and the infrastructure before and after delivery. Confirm the previous code can read the current schema. Keep timings, revision records and live link evidence private.
+
+## S · Development acceptance · 24 December 2026
+
+The retained V1 scope remains 80/80. Both supported terminal clients exercised five eligible messages, a narrower window, renewal and a correlated reply against isolated model fixtures. Populated sharing policies kept their old depth. Expanding a window retained order across pages. Reopening the same verified thread did not duplicate messages. A tested wrong thread and an unfinished queue both withheld driver maintenance. The browser exercise retained refusal feedback through refresh. A fresh runtime passed key creation and restart checks. Two disposable databases exercised recovery with a wrong checkpoint and a valid one.
+
+Keep the second real device approval, physical Android notification delivery and external provider checks separate. Review [client evidence](../clients.md) and [working practice changes](changes.md) before resuming.

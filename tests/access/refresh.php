@@ -46,3 +46,24 @@ $saved = $tool($keys['session'], Operation::Send, $reply)['structuredContent']['
 $f->check($saved['in_reply_to'] === $go['id'] && $keys['recipient'] === $f->id('phone.point'), 'Same paired conversation');
 $listed = array_column($call(Operation::Contacts, [])['items'], null, 'id');
 $f->check(!array_diff(['image.receive.v1','turn.steer.v1','send.device.v1'], $listed[$contact]['capabilities']), 'New capabilities');
+
+// A modern driver can be replaced only on the same thread, without widening scope.
+$completed = ['completed_thread'=>hash('sha256','known.thread')]+$pin;
+$refused($completed);
+$f->sql('INSERT INTO session_thread (contact_id, thread_key) VALUES (?,?)', [$contact,$completed['completed_thread']]);
+$refused($completed); // Old capability layout.
+$f->sql(<<<'SQL'
+    UPDATE contact_point SET capabilities='["text.receive.v1","text.reply.v1","turn.steer.v1","image.receive.v1","sync.session.v1","send.device.v1"]'::jsonb
+    WHERE id=?
+    SQL,[$contact]);
+$refused(['completed_thread'=>hash('sha256','wrong.thread')]+$completed);
+$refused(['deadline'=>gmdate('c',time()+60)]+$completed);
+$refused(['literal'=>hash('sha256','another message')]+$completed);
+$again = refreshDriver($store, $completed, true);
+$call(Operation::Poll, [], 401, bearer:$keys['host']);
+$f->check(!$call(Operation::Poll, [], bearer:$again['host'])['items'], 'No replay on completed turn');
+$tool($keys['session'], Operation::Send, $reply, 401);
+$f->check($again['recipient']===$keys['recipient'], 'Same phone after maintenance');
+$call(Operation::Send, ['target'=>['kind'=>'contact_point','id'=>$contact], 'content'=>$text('Pending')], 202);
+$refused($completed);
+$f->check(count($call(Operation::Poll, [], bearer:$again['host'])['items'])===1, 'Pending delivery preserved');

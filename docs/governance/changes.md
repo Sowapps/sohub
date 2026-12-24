@@ -15,3 +15,13 @@ Check the plan and scope against the private record before resuming. Review each
 Delivery observation. A detached review can leave a stale running marker and a terminal launcher can exit before isolated tests finish. [Development tools](../../scripts/dev/README.md) distinguish completion from process liveness. Use the runner's completion record, distinguish a different PID namespace from an interrupted job, check identity before counting active work and keep missing counters unknown. The [review](../../scripts/dev/review.py) separates committed changes from unfinished local files. A local interface draft must not imply a published interface change.
 
 Use comparable completed exercises and comparable deployments when forecasting. Include work unique to this plan separately. Check the [review tests](../../tests/review.py) and [assignment tests](../../tests/assignments.py) for incomplete runs, differing revisions and lost workers.
+
+## 24 December 2026 · S3–S4 · Independent host links
+
+Operator request and deployment observation. A single dedicated driver cannot represent multiple projects. [Prepare a verified profile](../../docs/links.md#prepare-a-second-project-supervisor) for each additional supervisor. Check the original binding separately and require device approval for a new one. Never restart another project to obtain a match. See the [duplicate profile tests](../../tests/links.py) and [ownership checks](../../tests/profile.py).
+
+Replacing server containers does not reload running host scripts. During a scoped update check the loaded driver independently. [Driver maintenance](../../docs/link.md) now supports a completed text turn on an existing, verified contact without changing access. This supersedes the assumption that every update needs a fresh pairing. New enrollment, missing evidence and uncertain deliveries still require separate handling. Run the [controller](../../tests/forge.py) and [database checks](../../tests/access/refresh.php) and verify activity again after the switch.
+
+## 24 December 2026 · S7 · Installation evidence
+
+Acceptance observation. Reusing an existing image cannot verify first installation. Run the [disposable runtime check](../../scripts/dev/qualify.py) separately from a normal deployment. Verify initial keys, partial state refusal, a read-only release and a populated schema upgrade. Keep normal code-only delivery and its rollback rules unchanged. Use the schema path when a migration is required. Keep private deployment records out of the public tree.

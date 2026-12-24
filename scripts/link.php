@@ -22,7 +22,13 @@ try {
     $pin = null;
     if ($forge && getenv('SOHUB_DRIVER_HANDOVER') === '1') {
         $pin = json_decode(fgets(STDIN, 8192), true, 8, JSON_THROW_ON_ERROR);
-        $recovered = $log->recover($pin);
+        if (isset($pin['completed_thread'])) {
+            if (!hash_equals($log->threadKey(), $pin['completed_thread'])) {
+                throw new RuntimeException();
+            }
+        } else {
+            $recovered = $log->recover($pin);
+        }
     }
     $host = new HttpsDeliveryTransport(getenv('SOHUB_ORIGIN'), $pin['host'] ?? trim((string) fgets(STDIN, 256)), $forge);
     fclose(STDIN);

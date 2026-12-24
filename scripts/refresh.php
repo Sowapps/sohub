@@ -14,6 +14,7 @@ function refreshDriver(Database $db, array $pin, bool $apply): array
         throw Fault::denied();
     }
     return $db->transaction(function () use ($db, $pin, $apply) {
+        $completed = isset($pin['completed_thread']);
         $row = $db->run(<<<'SQL'
             SELECT h.id AS host, s.id AS session, o.id AS owner, o.source_id AS recipient,
                 m.content->>'text' AS body, m.id, p.id AS contact, b.instance_id AS instance
@@ -29,23 +30,39 @@ function refreshDriver(Database $db, array $pin, bool $apply): array
             JOIN access_context s ON s.id=ks.context_id AND s.source_id=p.id AND s.channel='session'
             JOIN message m ON m.target_id=p.id AND m.target_instance_id=b.instance_id AND m.source_id=o.source_id
             JOIN message_audit a ON a.message_id=m.id AND a.context_id=o.id
-            JOIN delivery d ON d.message_id=m.id AND d.state='transmitted'
+            JOIN delivery d ON d.message_id=m.id AND d.state IN ('transmitted','received','read')
             JOIN delivery_attempt t ON t.delivery_id=d.id AND t.context_id=h.id AND t.instance_id=b.instance_id
             WHERE o.actor_id=? AND o.organization_id=? AND o.organization_id=b.organization_id
                 AND p.name=? AND p.id=? AND b.instance_id=? AND b.revoked_at IS NULL
                 AND h.expires_at=?::timestamptz AND s.expires_at=h.expires_at
                 AND s.expires_at > clock_timestamp()+interval '60 seconds'
-                AND p.capabilities='["text.receive.v1","text.reply.v1","sync.session.v1"]'::jsonb
+                AND ((?::text IS NULL AND d.state='transmitted'
+                        AND p.capabilities='["text.receive.v1","text.reply.v1","sync.session.v1"]'::jsonb)
+                    OR (EXISTS (SELECT FROM session_thread st WHERE st.contact_id=p.id AND st.thread_key=?)
+                        AND p.capabilities='["text.receive.v1","text.reply.v1","turn.steer.v1","image.receive.v1","sync.session.v1","send.device.v1"]'::jsonb))
                 AND m.id=? AND m.content->>'type'='text' AND NOT jsonb_exists(m.content,'images')
                 AND t.id=? AND t.outcome='transmitted'
                 AND NOT EXISTS (SELECT 1 FROM host_binding x WHERE x.context_id=h.id AND x.target_id<>p.id)
                 AND NOT EXISTS (SELECT 1 FROM delivery_attempt x WHERE x.context_id=h.id
                     AND (x.outcome IS NULL OR x.outcome='unknown' OR x.created_at>t.created_at))
-                AND NOT EXISTS (SELECT 1 FROM message x WHERE x.in_reply_to=m.id)
+                AND (?::text IS NOT NULL OR NOT EXISTS (SELECT 1 FROM message x WHERE x.in_reply_to=m.id))
             FOR UPDATE OF b,h,s,kh,ks,p,d,t
             SQL, [$pin['actor'], $pin['org'], $pin['label'], $pin['contact'], $pin['instance'],
-                $pin['deadline'], $pin['message'], $pin['attempt']])->fetch(PDO::FETCH_ASSOC);
+                $pin['deadline'], $pin['completed_thread'] ?? null, $pin['completed_thread'] ?? null,
+                $pin['message'], $pin['attempt'], $pin['completed_thread'] ?? null])->fetch(PDO::FETCH_ASSOC);
         if (!$row || !hash_equals(hash('sha256', TmuxEditor::bashLine($row['id'], $row['body'])), $pin['literal'])) {
+            throw Fault::denied();
+        }
+        // Recheck after acquiring the binding and credential locks. Any new attempt
+        // since the completed turn, uncertainty or unfinished queue prevents rotation.
+        if ($completed && $db->run(<<<'SQL'
+            SELECT 1 FROM message m JOIN delivery d ON d.message_id=m.id
+            LEFT JOIN delivery_attempt a ON a.delivery_id=d.id
+            WHERE m.target_id=? AND (
+                d.state IN ('recorded','unknown') OR (a.id IS NOT NULL AND a.outcome IS NULL)
+                OR a.created_at>(SELECT created_at FROM delivery_attempt WHERE id=?)
+                OR (d.state='transmitted' AND m.id<>? AND NOT EXISTS (SELECT FROM message r WHERE r.in_reply_to=m.id)))
+            SQL, [$row['contact'], $pin['attempt'], $pin['message']])->fetchColumn()) {
             throw Fault::denied();
         }
         $access = new CurrentAccess($db);
@@ -68,6 +85,9 @@ function refreshDriver(Database $db, array $pin, bool $apply): array
             $output[$name] = 'sh_'.bin2hex(random_bytes(32));
             $db->run('UPDATE managed_credential SET fingerprint=? WHERE context_id=?',
                 [hash('sha256', $output[$name]), $row[$name]]);
+        }
+        if ($completed) {
+            return $output;
         }
         $db->run(<<<'SQL'
             UPDATE contact_point SET capabilities=capabilities || '["turn.steer.v1","image.receive.v1","send.device.v1"]'::jsonb

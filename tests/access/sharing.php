@@ -141,3 +141,37 @@ if (in_array('--sharing', $argv, true)) {
         $db->rollBack();
     }
 }
+
+if (in_array('--sharing',$argv,true)) {
+    // Two hosts serving one phone. Reverse the replies and reject both crossovers.
+    $agents = [];
+    foreach (['left'=>$key, 'right'=>$otherHost['credential']] as $name=>$hostKey) {
+        $instance=$f->id('parallel.'.$name);
+        $point=$call(Operation::Register, ['instance'=>$instance,'thread_key'=>hash('sha256',$name),
+            'sharing'=>true]+$registration, bearer:$hostKey);
+        $sent=$call(Operation::Send, ['target'=>['kind'=>'contact_point','id'=>$point['contact_point_id']],
+            'content'=>$text('For '.$name)],202);
+        $agents[]=[$point,$sent,$instance,$hostKey,$name];
+    }
+    foreach ($agents as [$point,$sent,$instance,$hostKey]) {
+        $items=$call(Operation::Poll, [], bearer:$hostKey)['items'];
+        $f->check(array_column($items,'contact_point_id')===[$point['contact_point_id']], 'Isolated host polling');
+        $simulate($sent,$instance,$hostKey);
+    }
+    foreach ([1,0] as $i) {
+        [$point,$sent,$instance,$hostKey,$name]=$agents[$i];
+        $response=['request_id'=>$f->id('reply.'.$name),'expires_at'=>$f->ids['write_time'],
+            'input'=>['content'=>$text('From '.$name),'in_reply_to'=>$sent['id']]];
+        $f->check($tool($agents[1-$i][0]['credential'],Operation::Send,$response)['isError'], 'Crossed reply denied');
+        $response['request_id']=$f->id('valid.reply.'.$name);
+        $answer=$tool($point['credential'],Operation::Send,$response)['structuredContent']['result'];
+        $target=['contact_point_id'=>$point['contact_point_id']];
+        $items=$call(Operation::Inbox,$target)['items'];
+        $f->check(count($items)===1 && $items[0]['message_id']===$answer['id']
+            && $items[0]['text']==='From '.$name && $answer['in_reply_to']===$sent['id'], 'Correct independent reply');
+    }
+    foreach ($agents as [$point,,$instance,$hostKey]) {
+        $call(Operation::End,['contact_point_id'=>$point['contact_point_id'],'instance'=>$instance],bearer:$hostKey);
+    }
+    echo "Two simultaneous host bindings and crossed reply refusal passed.\n";
+}

@@ -150,3 +150,27 @@ with tempfile.TemporaryDirectory() as work:
     other.write_text('{"type":"session_meta"}\n')
     assert not matches(root, {root, other})
     print('Only direct delegated transcripts can accompany the pinned root.')
+
+import json
+import socket
+with tempfile.TemporaryDirectory() as work, socket.socket(socket.AF_UNIX) as publisher:
+    ledger = Path(work)
+    contact, instance, message, thread = (str(uuid.uuid4()) for _ in range(4))
+    publisher.bind(str(ledger/(contact+'.sock')))
+    (ledger/'record').write_text(json.dumps(dict(contact=contact,instance=instance,message=message,state='transmitted'))+'\n')
+    transcript = ledger/('rollout-'+thread+'.jsonl')
+    def event(kind, **fields):
+        with transcript.open('a') as out:
+            print(json.dumps(dict(type='event_msg', payload=dict(type=kind,turn_id='first',**fields))),file=out)
+    event('task_started')
+    event('item_completed',thread_id=thread,item=dict(type='UserMessage',
+          content=[dict(type='text',text=f": '[SoHub {message}] hello'")]))
+    try:
+        controller['completed_receipt'](ledger,transcript)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('Unfinished delivery accepted')
+    event('task_complete')
+    assert controller['completed_receipt'](ledger,transcript)['message']==message
+    print('Completed and unfinished driver handover checks passed.')

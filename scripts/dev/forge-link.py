@@ -99,10 +99,62 @@ def receipt(ledger, log, message):
     return dict(record, offset=offset, literal=hashlib.sha256(line.encode()).hexdigest()), line
 
 
+def completed_receipt(ledger, log):
+    """Only a completed, durably transmitted turn on this exact root may be left behind."""
+    contact, instance = current_pair(ledger)
+    thread = str(uuid.UUID(Path(log).stem[-36:]))
+    turn = candidate = completed = None
+    with open(log, 'rb') as stream:
+        stream.seek(max(0, os.fstat(stream.fileno()).st_size - 64*1024*1024))
+        if stream.tell():
+            stream.readline()
+        for raw in stream:
+            if not raw.endswith(b'\n'):
+                raise ValueError('Incomplete transcript')
+            if b'"event_msg"' not in raw or (b'[SoHub ' not in raw and b'task_complete' not in raw
+                                             and b'task_started' not in raw):
+                continue
+            row = json.loads(raw)
+            if row.get('type') != 'event_msg':
+                continue
+            event = row['payload']
+            kind = event['type']
+            if kind == 'task_started':
+                turn = event.get('turn_id')
+            if kind == 'item_completed' and event['item'].get('type') == 'UserMessage':
+                content = event['item']['content']
+                if len(content) != 1 or content[0].get('type') != 'text':
+                    continue
+                line = content[0]['text']
+                if not line.startswith(": '[SoHub "):
+                    continue
+                if (not turn or event.get('turn_id') != turn or event.get('thread_id') != thread
+                        or event.get('root_turn_id', turn) != turn):
+                    raise ValueError('Unverified thread')
+                message = str(uuid.UUID(line.split(' ', 2)[2].split(']', 1)[0]))
+                candidate = turn, message, hashlib.sha256(line.encode()).hexdigest()
+                completed = None
+            if kind == 'task_complete' and candidate and candidate[0] == event.get('turn_id') == turn:
+                completed = candidate
+                turn = None
+    if not completed:
+        raise ValueError('No completed transmission')
+    _, message, literal = completed
+    record = transmission(ledger, message)
+    if (record['contact'], record['instance']) != (contact, instance):
+        raise ValueError('Another publisher')
+    key = hashlib.sha256(('sohub.thread.v1/codex/'+thread).encode()).hexdigest()
+    return dict(record, literal=literal, completed_thread=key)
+
+
 def handover(identity, ledger, log, message, compose, env, actor, org, label, deadline, apply):
-    pin, line = receipt(ledger, log, message)
+    reload = message == 'completed'
+    if reload:
+        pin, line = completed_receipt(ledger, log), None
+    else:
+        pin, line = receipt(ledger, log, message)
     pin.update(actor=actor, org=org, label=label, deadline=deadline)
-    if not active() or identity != CHECKS['check_target']() or (ledger/(pin['contact']+'.sock')).exists():
+    if not active() or identity != CHECKS['check_target']() or (ledger/(pin['contact']+'.sock')).exists() != reload:
         raise ValueError('Unexpected driver')
     mode = 'apply' if apply else 'check'
     result = sp.run([*compose, 'php', 'scripts/refresh.php', mode], env=env, check=True, timeout=15,
@@ -297,6 +349,13 @@ def serve(message=None, check=False, *, renewal=(), expected=None):
                         process.kill()
 
 
+def publisher_identity():
+    for path in (PRIVATE/'ledger').glob('*.sock'):
+        if path.is_socket():
+            return path.stat().st_ino, path.stat().st_ctime_ns
+    return None
+
+
 def main():
     os.chdir(ROOT)
     os.umask(0o077)
@@ -325,7 +384,10 @@ def main():
                 return 0
         sys.exit('No renewal confirmed. Check local status.')
     if upgrade:
-        message = str(uuid.UUID(sys.argv[2]))
+        message = 'completed' if sys.argv[2] == 'completed' else str(uuid.UUID(sys.argv[2]))
+        if message == 'completed':
+            sp.run([sys.executable, '-IB', 'scripts/dev/authority.py', 'continuity'], check=True)
+        old = publisher_identity()
         if sys.argv[1] == '_upgrade':
             return serve(message)
         serve(message, check=True)
@@ -335,7 +397,7 @@ def main():
                 sys.executable, '-IB', str(Path(__file__).resolve()), '_upgrade', message], check=True)
         for _ in range(160):
             time.sleep(.25)
-            if active() and any((PRIVATE/'ledger').glob('*.sock')):
+            if active() and (new := publisher_identity()) and new != old and not active(SESSION+'-update'):
                 print('Session upgraded.')
                 return 0
         sys.exit('Handover not confirmed. Inspect local status before any retry.')
