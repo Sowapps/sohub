@@ -23,8 +23,9 @@ waiting=Path(os.environ['TEST_LEDGER']).parent/'pending-turn'
 recovering=None
 def launch(*args,**kwargs):
     global child
-    child=spawn(*args,**kwargs)
-    return child
+    process=spawn(*args,**kwargs)
+    if args and args[0][0]=="php": child=process
+    return process
 def finish(*_):
     raise SystemExit(0)
 
