@@ -4,15 +4,16 @@ set -euo pipefail
 umask 077
 cd -P -- "$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}")")/../.."
 if (( $# != 1 )); then
-    echo "Usage: $0 check|prepare|build|start|status|health|live|receipts|restart|install|stop" >&2
+    echo "Usage: $0 check|prepare|plan|build|start|deploy|rollback|revision|status|health|live|receipts|restart|install|stop" >&2
     exit 2
 fi
-case "$1" in check|prepare|build|start|status|health|live|receipts|restart|install|stop) ;; *) exit 2 ;; esac
+case "$1" in check|prepare|plan|build|start|deploy|rollback|revision|status|health|live|receipts|restart|install|stop) ;; *) exit 2 ;; esac
 
 case "$1" in
-    start|restart|stop|install) python3 -IB scripts/dev/authority.py --hook deploy ;;
+    start|deploy|rollback|restart|stop|install) python3 -IB scripts/dev/authority.py --hook deploy ;;
 esac
 unset DOCKER_CONTEXT DOCKER_TLS DOCKER_TLS_VERIFY DOCKER_CERT_PATH COMPOSE_PROFILES COMPOSE_ENV_FILES
+unset SOHUB_RELEASE SOHUB_RUNTIME SOHUB_REVISION
 unset MERCURE_PUBLISHER_JWT_KEY MERCURE_SUBSCRIBER_JWT_KEY
 unset SOHUB_ADMIN_PASSWORD SOHUB_DB_PASSWORD SOHUB_PUSH_KEY SOHUB_PUSH_CONTACT SOHUB_PUSH_PEM
 export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock" COMPOSE_DISABLE_ENV_FILE=1
@@ -70,18 +71,8 @@ if [[ "$1" == start || "$1" == restart ]]; then
 fi
 compose+=(--env-file "$settings")
 case "$1" in
-    build|start)
-        # A development checkout can contain unfinished interface work.
-        revision=$(git rev-parse --verify HEAD)
-        git archive "$revision" | docker build -f docker/Dockerfile --target forge \
-            --build-arg PHP_IMAGE=sowapps/sohub-web5-php:8.5 \
-            --label "org.opencontainers.image.revision=$revision" --tag sowapps/forge-sohub:dev -
-        if [[ "$1" == build ]]; then exit 0; fi
-        "${compose[@]}" up -d --wait database
-        "${compose[@]}" stop sohub worker gateway relay hub
-        "${compose[@]}" run --rm --no-deps -T setup
-        "${compose[@]}" run --rm --no-deps -T setup php scripts/migrate.php
-        "${compose[@]}" up -d --no-build --wait sohub worker gateway relay hub
+    plan|build|start|deploy|rollback|revision|install)
+        exec python3 -IB scripts/dev/deploy.py "$1"
         ;;
     status) "${compose[@]}" ps --all ;;
     health) "${compose[@]}" exec -T --user www-data sohub php scripts/health.php ;;
@@ -90,11 +81,6 @@ case "$1" in
         # Instance totals only. Never print identities, message bodies, endpoints or keys.
         "${compose[@]}" exec -T database psql -XqAt -U sohub -d sohub -v ON_ERROR_STOP=1 < scripts/dev/receipts.sql
         ;;
-    restart)
-        "${compose[@]}" stop sohub worker gateway relay hub
-        "${compose[@]}" up -d --wait --no-build database
-        "${compose[@]}" up -d --wait --no-build sohub worker gateway relay hub
-        ;;
-    install) "${compose[@]}" run --rm --no-deps -T setup php scripts/install.php ;;
+    restart) "${compose[@]}" restart sohub worker relay ;;
     stop) "${compose[@]}" stop sohub worker gateway relay hub database ;;
 esac
