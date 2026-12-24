@@ -211,6 +211,68 @@ module.exports = async function acceptance(context,base) {
         await page.waitForFunction(()=>active?.initialized);
         assert.equal(await draft.inputValue(),'New after warning');
         assert.deepEqual(writes,[]);
+        // Simulate an interrupted first read in the very same window as the mixed draft.
+        await page.goBack();
+        await rows.first().waitFor();
+        const offlineEntry=async text=>{
+            await context.setOffline(true);
+            await rows.first().tap();
+            await draft.fill(text);
+            assert(await page.evaluate(()=>!active.authorized && !!active.offlineWriter && !active.release));
+            assert(await page.locator('.compose .primary').isDisabled());
+            assert.equal(await page.locator('#imageRail img').count(),0);
+            await context.setOffline(false);
+            await page.waitForFunction(()=>active.initialized && !active.draftSaving);
+            assert.equal(await draft.inputValue(),text);
+            assert.equal(await page.locator('#imageRail img').count(),0);
+            assert(await page.locator('#quoteDraft').isHidden());
+        };
+        await offlineEntry('Isolated first draft');
+        await page.reload();
+        await page.waitForFunction(()=>active?.initialized);
+        assert.equal(await draft.inputValue(),'Isolated first draft');
+        // Inherit exactly the same session storage and attempt a second edit.
+        const hints=await page.evaluate(()=>Object.fromEntries(Object.entries(sessionStorage)
+            .filter(([k])=>k.startsWith('sohub-outbox/'))));
+        assert(!JSON.stringify(hints).includes('draft'));
+        const duplicate=await context.newPage();
+        try {
+            await duplicate.addInitScript(hints=>Object.assign(sessionStorage,hints),hints);
+            await duplicate.route(base+'/app/v1/**',r=>r.fulfill({json:{result:{
+                items:r.request().url().includes('contacts.list')?[peers[0]]:[]}}}));
+            await duplicate.goto(base+'/app/');
+            await duplicate.locator('#rows button').first().tap();
+            await duplicate.waitForFunction(()=>active?.initialized);
+            assert.equal(await duplicate.locator('#draft').inputValue(),'');
+            await duplicate.locator('#draft').fill('Separate window');
+            await duplicate.waitForFunction(()=>active.savedDraft==='Separate window');
+            assert.equal(await draft.inputValue(),'Isolated first draft');
+        } finally {await duplicate.close()}
+        const written=[];
+        await page.route('**/messages.send.v1',r=>{
+            const {request_id,input}=r.request().postDataJSON();
+            written.push(input.content.text);
+            return r.fulfill({json:{request_id,result:{...held,id:crypto.randomUUID(),content:input.content}}});
+        });
+        await page.locator('.compose .primary').tap();
+        await page.waitForFunction(()=>!active.queue.length && !active.draftSaving);
+        assert.equal(await draft.inputValue(),'');
+        await page.reload();
+        await page.waitForFunction(()=>active?.initialized);
+        assert.equal(await draft.inputValue(),text,'Separate offline text hid the earlier encrypted draft');
+        assert.equal(await page.locator('#imageRail img').count(),3);
+        assert.equal(await page.evaluate(()=>active.reply),ref.id);
+        await page.goBack();
+        await rows.first().waitFor();
+        await offlineEntry('Clear this');
+        await draft.fill('');
+        await saved();
+        await page.goBack();
+        await rows.first().tap();
+        await page.waitForFunction(()=>active?.initialized);
+        assert.equal(await draft.inputValue(),text);
+        assert.deepEqual(written,['Isolated first draft']);
+        console.log('Prior mixed draft recovered after offline send and clear, duplicate isolated');
         assert.deepEqual(errors,[]);
         console.log('Emulated browser verified focused directory, delayed read, mixed draft, full width and reduced viewport.');
     } finally { release?.(); await page.close(); }
