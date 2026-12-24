@@ -160,3 +160,7 @@ Retained mobile feedback, awaiting the next interface review. Give the conversat
 ### Z · v1.0.0-r14
 
 Approved 24 December. Preserve ordered submissions and the reply across driver interruption, announce long tasks via MCP, reconcile evidence and avoid false failure messages. Support simultaneous installed web app and browser windows, independent drafts and authorized previews. Align the heading, display names, history control and focused composer with the updated mockups. Verify each outcome on the candidate and keep physical Android observations distinct. No change to the 80 V1 outcomes.
+
+### AA · v1.0.0-r15
+
+Approved 24 December after Android feedback on nested links and a stalled session. Include interrupted paste handling, same-pairing continuation, formatted reports and source, truthful activity and explicit progress, wake and multi-window recovery. Verify CLI boundaries and the complete message journey. No change to the 80 V1 outcomes. Keep provider approval and physical device checks separate. Revisit the wrapper and local speech transcription after V1 acceptance.

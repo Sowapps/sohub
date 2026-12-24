@@ -173,3 +173,9 @@ The header has a 56 px minimum height, 6 px vertical padding and 44 px minimum t
 An additional window has an independent editor. A pending transfer in another window may delay dispatch but never typing. Use a short queue label on the waiting item. Show authorized image thumbnails as they approach the viewport. Keep a text action on failure. Preserve focus, composer width, swipe, copy and per-message time.
 
 During an authorized continuous switch leave the earlier local draft separate from the new composer. Use a quiet outgoing card with a local unsent label, preserve any previews and never turn a quotation into a new message. Keep the new editor empty. Unrelated or withdrawn contacts must not display this card. An inaccessible earlier message uses the muted history label.
+
+## Reports and waiting messages
+
+Keep long reports within the bubble. Make the first heading larger than secondary headings, keep visible underlines inside emphasized text and use the same link color in each variant. Keep numbered and nested list indentation compact. Mark quotations with a narrow accent rule. Preserve literal code and align table cells to the top. Horizontal motion belongs to wide tables and code samples only. Keep the unformatted source accessible through the existing message menu.
+
+Use one fresh status in the header. A waiting bubble uses one compact explanation when there is a known obstacle, never a second status strip. A stale observation cannot make an agent appear available. Do not equate work with a delivery failure. During wake, preserve drafts and reading position until the server confirms the same access. Withdrawal clears the previous view.

@@ -59,9 +59,55 @@ button,a{font-weight:700}article{font-size:15px;padding:10px 12px;border-radius:
 #previous{display:block;margin:0 auto 10px;color:#a43406;font-size:14px}
 #previous[hidden]{display:none}
 #writer textarea{min-height:84px}
+#report header,#waiting header{display:flex;align-items:center;gap:8px;min-height:56px;margin-inline:-12px}
+#report header b,#waiting header b{flex:1}
+#report article{max-width:94%;font-size:15px;line-height:1.45}
+#report article a{padding:0;display:inline;color:#893609;text-decoration:underline;background:none;font-size:inherit}
+#report article strong{color:inherit}#report h1{font-size:18px}#report h2{font-size:16px}
+#report blockquote{margin:8px 0;border-left:3px solid #c2410c;padding:4px 10px}
+#report ol,#report ul{padding-left:22px}
+#report table{background:#fff;width:100%}#report td,#report th{vertical-align:top}
+#report pre{background:#252423;color:white;overflow:auto;padding:10px;border-radius:9px}
+#reportText{white-space:pre-wrap;font:14px/1.5 monospace}
+#waiting select{margin-block:8px}#waiting .out{margin-left:auto}
 </style>
-<nav><a href="#writer">Two windows</a><a href="#mixed">Saved draft</a><a href="#remote">Remote work</a><a href="#remote" id="simulate">Change state</a><a href="#delivery">Delivery</a><a href="#list">Messages</a><a href="#resume">Resume</a><a href="#reconnect">Reconnect</a><a href="#connections">Sessions</a><a href="#refused">Refusal</a><a href="#chat">Compose</a><a href="#menu">Actions</a><a href="#contact">Contact</a><a href="#account">Sign in</a><a href="#expired">Access</a></nav>
+<nav><a href="#report">Report</a><a href="#waiting">Waiting</a><a href="#writer">Two windows</a><a href="#mixed">Saved draft</a><a href="#remote">Remote work</a><a href="#remote" id="simulate">Change state</a><a href="#delivery">Delivery</a><a href="#list">Messages</a><a href="#resume">Resume</a><a href="#reconnect">Reconnect</a><a href="#connections">Sessions</a><a href="#refused">Refusal</a><a href="#chat">Compose</a><a href="#menu">Actions</a><a href="#contact">Contact</a><a href="#account">Sign in</a><a href="#expired">Access</a></nav>
 <main>
+<section id="report" hidden class="chat"><header><a href="#list">←</a><b>ADP SoHub<small>Available</small></b><button aria-label="Refresh">↻</button></header>
+<div class="history"><article><div id="reportBody"><h1>Mobile checks complete</h1>
+<strong><a href="#remote">Open chat</a> · <a href="#waiting">View results</a></strong>
+<p>Changes are available on the development server.</p>
+<table><tr><th>Check</th><th>Result</th></tr><tr><td>Messages</td><td>Both windows kept their drafts.</td></tr><tr><td>Attachments</td><td>Thumbnails restored on return.</td></tr></table>
+<h2>Next steps</h2><ol><li>Check the phone<ul><li>Lock the screen</li><li>Return to the thread</li></ul></li><li>Verify the reply</li></ol>
+<blockquote>Keep the original message.</blockquote><pre>status = "available"</pre></div>
+<div hidden id="reportText"># Mobile checks complete
+
+**[Open chat](#remote) · [View results](#waiting)**
+
+Changes are available on the development server.
+
+| Check | Result |
+| --- | --- |
+| Messages | Both windows kept their drafts. |
+| Attachments | Thumbnails restored on return. |
+
+## Next steps
+
+1. Check the phone
+   - Lock the screen
+   - Return to the thread
+2. Verify the reply
+
+&gt; Keep the original message.
+
+```
+status = "available"
+```</div><small>Received</small></article></div>
+<button id="reportMode">Show source</button></section>
+<section id="waiting" hidden class="chat"><header><a href="#list">←</a><b>ADP OS<small id="seenState">Local draft</small></b><button aria-label="Refresh">↻</button></header>
+<div class="history"><article class="out">Run the checks too.<small id="sendReason">Waiting for the local editor to clear</small></article></div>
+<label>Simulate observation<select id="observation"><option>Local draft</option><option>Permission required</option><option>Working</option><option>Unknown</option><option>Available</option></select></label>
+<textarea placeholder="Write a message" aria-label="Message"></textarea></section>
 <section id="writer" class="chat"><header><a href="#list">←</a> ADP OS</header>
 <div class="history"><article>Latest message<small>Received</small></article>
 <article class="out">Remember the Android case.<small>Earlier local draft · Not sent</small></article>
@@ -151,11 +197,22 @@ $('#reviewDraft').onclick=()=>{
 };
 $('#mode').onchange=setting;
 setting();
+document.querySelector('#reportMode').onclick=event=>{
+ const body=document.querySelector('#reportBody'),text=document.querySelector('#reportText');
+ body.hidden=!body.hidden;text.hidden=!body.hidden;
+ event.target.textContent=body.hidden?'Show Markdown':'Show source';
+ document.querySelector('#report .history').scrollTop=0;
+};
+document.querySelector('#observation').onchange=event=>{
+ const el=event.target;
+ document.querySelector('#seenState').textContent=el.value;
+ document.querySelector('#sendReason').textContent=['Waiting for the local editor to clear','Waiting for a local permission decision','Waiting in SoHub','Waiting in SoHub','Waiting in SoHub'][el.selectedIndex];
+};
 function show(){
  const id=location.hash.slice(1)||'list';
  const modal=document.getElementById(id);
  document.querySelectorAll('dialog[open]').forEach(d=>d.close());
- document.querySelectorAll('section').forEach(node=>node.hidden=node.id!==(['writer','mixed','remote','delivery','expired','connections','refused','account','list','resume','reconnect'].includes(id)?id:'chat'));
+ document.querySelectorAll('section').forEach(node=>node.hidden=node.id!==(['report','waiting','writer','mixed','remote','delivery','expired','connections','refused','account','list','resume','reconnect'].includes(id)?id:'chat'));
  if(modal?.tagName==='DIALOG')modal.showModal();
 }
 addEventListener('hashchange',show);show();
