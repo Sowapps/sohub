@@ -8,6 +8,8 @@
 
 The [personal settings and interruption preview](preferences.html) places device and account preferences before a separate Administration area for authorized operations. The membership list still shows identifiers. The separate account module shows names, invites people and manages app access. The original account preview toolbar is outside the product. The phone journey uses [association](index.html?p=28) and [installation](index.html?p=29).
 
+[Proposed compact delivery control](delivery-button.html) · v1.1.0 comparison only. The existing switch remains in v1.0.0.
+
 ## Decision record
 
 The original brief, operator statements and their readings are retained together in the private source register. The entries below use product concepts as stable references. A proposal remains open until explicitly accepted.

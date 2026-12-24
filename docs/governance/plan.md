@@ -1,5 +1,7 @@
 # First release · planning baseline
 
+[Stable v1.0.0 scope and remaining checks](v1.0.0.md) · The estimates and checkpoints below describe earlier revisions.
+
 **22 December 2026 · design review against 3acf464.** On a phone the operator should be able to manage devices and access, select an existing Codex session on the development host, send one text message, see its actual status and receive the linked reply. This requires the complete foundation plus the first direct messaging path. Production installation belongs to infrastructure after its migration.
 
 ## Evidence at the starting revision

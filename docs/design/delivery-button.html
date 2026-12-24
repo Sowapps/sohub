@@ -1,0 +1,92 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Conversation control</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#24201e;background:#f6f4f1;font:16px/1.45 system-ui,sans-serif;--accent:#b33d0b}
+main{width:min(100%,560px);margin:auto;padding:16px clamp(8px,3vw,20px) 28px}
+header,.line,.tools,.capsule,.toggle{display:flex;align-items:center}
+header,.line{justify-content:space-between}
+header{margin:0 6px 16px}header b{font-size:20px}header span{color:var(--accent)}
+small,p{color:#665e59;font-size:14px}p{margin:4px 5px 16px}
+h1{font-size:clamp(23px,6vw,29px);line-height:1.13;margin:6px 5px 8px;letter-spacing:-.03em}
+article{background:white;border:1px solid #e6dfd7;border-radius:20px;overflow:hidden}
+.line{padding:10px 12px;border-bottom:1px solid #f1e9e2}
+.control{display:flex;gap:3px;border-radius:14px;padding:3px;background:#eae5df;margin:0 0 12px}
+button{color:inherit;font:inherit;font-weight:650;font-size:14px;border:none;cursor:pointer;background:transparent;min-height:44px}
+.control button{flex:1;border-radius:11px;padding:3px}
+[aria-pressed=true]{color:var(--accent);background:white;box-shadow:0 1px 3px #37110015}
+button:focus-visible{outline:2px solid #155da8;outline-offset:2px}
+.tools{gap:5px;margin:12px 9px 10px}
+.tools>span,.toggle{background:#fff1e8;color:var(--accent);border-radius:24px;padding:0 10px;font-size:14px;font-weight:650;line-height:44px;text-align:center}
+.tools .add{font-size:21px;width:44px}
+.toggle{padding:0;margin-left:auto;justify-content:center;min-width:44px;width:44px;border-radius:14px;color:#625f5c;background:#f3f1ef;box-shadow:inset 0 0 0 1px #e8e4df}
+svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round}
+[aria-checked=true]{color:var(--accent);background:#ffeadc;box-shadow:inset 0 0 0 1px #f4c8ac}
+[aria-checked=true] svg,.old svg{fill:currentColor}
+.old .toggle{background:none;box-shadow:none;width:70px;gap:3px}
+i{display:none}.old i{display:flex;padding:3px;background:currentColor;border-radius:20px;width:42px}
+i:after{content:'';width:19px;height:19px;border-radius:50%;background:white}
+[aria-checked=true] i:after{margin-left:auto}
+.field{margin:0 10px 10px;border:1px solid var(--accent);border-radius:13px;color:#736c68;padding:10px;height:64px}
+.send{background:#eeeae7;color:#736f6b;margin:0 10px 12px;font-weight:600;line-height:44px;text-align:center;border-radius:12px}
+aside{padding:12px 5px}
+aside p{margin:4px 0}
+#explanation{min-height:43px}
+@media(forced-colors:active){.toggle,[aria-pressed=true]{border:2px solid ButtonText}}
+</style>
+</head>
+<body>
+<main>
+<header><b><span>So</span>Hub</b><small>Design preview</small></header>
+<h1>One button for guidance</h1>
+<p>Tap the bolt to change delivery for this conversation. Compare both layouts with the same setting.</p>
+<div class="control" role="group" aria-label="Layout">
+<button id="current" aria-pressed="false">Current · 1.0</button>
+<button id="proposed" aria-pressed="true">Proposal · 1.1</button>
+</div>
+<article>
+<div class="line"><strong>Atlas</strong><small>Working</small></div>
+<div class="tools">
+<span class="add">+</span><span>Gallery</span><span>Photo</span>
+<button class="toggle" role="switch" aria-label="Guide ongoing work" aria-checked="true" aria-describedby="explanation">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4.5 13.5h6.9L10 22l9.5-11.5h-6.9Z"/></svg><i></i>
+</button>
+</div>
+<div class="field">Message</div>
+<div class="send">↑　Send</div>
+</article>
+<aside aria-live="polite">
+<strong id="state"></strong>
+<p id="explanation"></p>
+</aside>
+<p>Only the comparison and bolt are interactive. This preview sends nothing and never saves your choice.</p>
+</main>
+<script>
+const find = selector => document.querySelector(selector);
+const bolt = find('.toggle');
+const copy = {
+    on: ['Guidance on', 'The agent can take your message while working.'],
+    off: ['Guidance off', 'The message joins the queue for the next turn.']
+};
+function show(on) {
+    bolt.setAttribute('aria-checked', String(on));
+    const [label, explanation] = copy[on ? 'on' : 'off'];
+    find('#state').textContent = label;
+    find('#explanation').textContent = explanation;
+}
+bolt.onclick = () => show(bolt.getAttribute('aria-checked') !== 'true');
+for (const button of document.querySelectorAll('.control button')) {
+    button.onclick = () => {
+        find('article').classList.toggle('old', button.id === 'current');
+        for (const item of button.parentNode.children) item.setAttribute('aria-pressed', String(item === button));
+    };
+}
+show(true);
+</script>
+</body>
+</html>

@@ -176,3 +176,20 @@ Approved 24 December after comparing 85% and 94% in the phone preview. Widen mob
 ### AC · v1.0.0-r18
 
 On 24 December the operator approved a personal default, a conversation override, and an exception for the next message. Restore the switch on compatible chats. Separate Settings from Administration, keep edits responsive during synchronization, recheck access and expose conflicts. [Design](../design/preferences.html) and [behavior](../protocol/continuity.md#delivery-preferences) precede acceptance against the new [scenarios](acceptance.md). The 80 V1 outcomes and 40 initial V2 outcomes keep their denominators. These refinements require separate phone checks. Review longer phone sessions and notification recovery at the next mobile increment. Native wrapping, local dictation and general files keep their previous review criteria.
+
+### AD · v1.0.0 · 25 December 2026
+
+The operator accepted the V1 scope of v1.0.0-r18 and approved stable publication. The release preserves the candidate's behavior and migration 036. See the [release summary](v1.0.0.md) for user guidance, evidence and outstanding checks. Implementation remains 80/80. Acceptance of the feature set does not close individual field observations.
+
+### Proposed v1.1.0 · mobile continuity
+
+On 25 December the operator proposed the next set of improvements. Only design and planning are in scope for AD. Keep each need open until separately approved and verified.
+
+| Need | Proposed acceptance check |
+| --- | --- |
+| New messages throughout the open application | Receive while browsing a different chat, a filtered list, devices or settings. Refresh the authorized preview and recent local history in order, even during navigation. Offer a discreet in-app notice to open the right conversation. Keep unread until displayed. Avoid duplicate alerts and discard revoked content. |
+| Personal settings organization | Group messaging, notifications, devices and account access by purpose. Keep administration separate. Find the account default and return to the same draft without losing position. |
+| Single lightning control | Compare the existing switch with the [compact proposal](../design/delivery-button.html). Preserve all three levels of delivery choice. Check touch, keyboard and non-color state cues on narrow screens. |
+| Reliability and longer sessions | Investigate intermittent sign-out and unconfirmed publication under load. Preserve memory-only edits through a version change, verify withdrawal and recover pending synchronization. Test sleep, reopen, notifications and expired access on a physical device. |
+
+Keep browser installation, wrapper evaluation and local dictation separate. Review wrapper feasibility against the pending device checks. Transcription still needs an execution target and privacy decision. Neither is included in the proposed increment.
