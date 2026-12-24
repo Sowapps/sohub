@@ -107,10 +107,11 @@ final class TmuxPrompt implements GuardedPrompt
         if ($this->uncertain || $this->intent || $this->session->pane !== $this->log->editor->target || !$this->session->active()) {
             return false;
         }
-        if (!$this->pending && $this->log->idle()) {
+        // Do not scan the idle transcript window on every busy queue check.
+        $root = $this->running($guideAt);
+        if (!$root && !$this->pending && $this->log->idle()) {
             return $this->log->editor->matches();
         }
-        $root = $this->running($guideAt);
         if ($delivery === null || $root === null) return false;
         $queue = $this->queue();
         if (!$this->log->editor->matches(null, true, $queue)) return false;

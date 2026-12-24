@@ -41,6 +41,88 @@ FROM samples CROSS JOIN LATERAL (VALUES
     ('Transmission to reply', extract(epoch FROM answered-sent))
 ) phases(stage,duration)
 WHERE duration >= 0 GROUP BY stage ORDER BY stage;
+-- Pre-attempt waiting (24h, live host binding only, as HostLink). Aggregates only: no text, ids, actors, estimates.
+-- A: class, messages, deferrals, median and max age in seconds. Age is time since acceptance.
+-- "Transmitted, no correlated reply" is host evidence only: it is not a native receipt.
+WITH sample AS (
+    SELECT m.created_at, a.deferrals,
+        CASE
+            WHEN d.state = 'transmitted' THEN
+                CASE WHEN NOT EXISTS (SELECT 1 FROM message r WHERE r.in_reply_to = m.id
+                         AND r.source_id = m.target_id AND r.target_id = m.source_id)
+                     THEN 'Transmitted, no correlated reply' END
+            WHEN d.state = 'expired' OR (d.state = 'recorded' AND NOT a.handoff AND m.expires_at <= statement_timestamp())
+                THEN 'Exhausted'
+            WHEN d.state = 'recorded' AND NOT a.handoff AND a.deferrals > 0 THEN 'Deferred'
+            WHEN d.state = 'recorded' AND NOT a.handoff THEN 'Waiting'
+        END AS class
+    FROM message m JOIN delivery d ON d.organization_id = m.organization_id AND d.message_id = m.id
+    CROSS JOIN LATERAL (
+        SELECT count(*) FILTER (WHERE t.outcome = 'deferred') AS deferrals,
+               coalesce(bool_or(t.outcome IS DISTINCT FROM 'deferred'), false) AS handoff
+        FROM delivery_attempt t WHERE t.delivery_id = d.id
+    ) a
+    WHERE m.channel = 'web' AND m.created_at >= now() - interval '24 hours'
+    AND EXISTS (SELECT 1 FROM host_binding b WHERE b.organization_id = m.organization_id
+        AND b.target_id = m.target_id AND b.instance_id = m.target_instance_id AND b.revoked_at IS NULL)
+)
+SELECT 'Delivery stages (24h, messages, deferrals, median age s, max age s)', class, count(*), sum(deferrals),
+       round(percentile_disc(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM statement_timestamp()-created_at)), 0),
+       round(max(extract(epoch FROM statement_timestamp()-created_at)), 0)
+FROM sample WHERE class IS NOT NULL GROUP BY class ORDER BY class;
+-- B: waiting and deferred messages, head of the exact stream (same organization, source, target and target instance)
+-- or blocked by earlier entries. Earlier entries follow HostLink::FIRST: recorded or unknown, unexpired, with a valid
+-- owner context or an open attempt window; they may predate the 24h window. Counts are entries, not messages.
+WITH pending AS (
+    SELECT m.organization_id, m.source_id, m.target_id, m.target_instance_id, m.created_at, m.id,
+           CASE WHEN a.deferrals > 0 THEN 'Deferred' ELSE 'Waiting' END AS class, a.deferrals
+    FROM message m JOIN delivery d ON d.organization_id = m.organization_id AND d.message_id = m.id
+    CROSS JOIN LATERAL (
+        SELECT count(*) FILTER (WHERE t.outcome = 'deferred') AS deferrals,
+               coalesce(bool_or(t.outcome IS DISTINCT FROM 'deferred'), false) AS handoff
+        FROM delivery_attempt t WHERE t.delivery_id = d.id
+    ) a
+    WHERE m.channel = 'web' AND m.created_at >= now() - interval '24 hours'
+    AND d.state = 'recorded' AND NOT a.handoff AND m.expires_at > statement_timestamp()
+    AND EXISTS (SELECT 1 FROM host_binding b WHERE b.organization_id = m.organization_id
+        AND b.target_id = m.target_id AND b.instance_id = m.target_instance_id AND b.revoked_at IS NULL)
+), blocked AS (
+    SELECT p.class, p.deferrals, p.created_at,
+           count(e.kind) AS entries,
+           count(*) FILTER (WHERE e.kind = 'waiting') AS waiting,
+           count(*) FILTER (WHERE e.kind = 'deferred') AS deferred,
+           count(*) FILTER (WHERE e.kind = 'in flight') AS in_flight,
+           count(*) FILTER (WHERE e.kind = 'unknown') AS unknown,
+           coalesce(sum(e.deferrals), 0) AS entry_deferrals,
+           max(extract(epoch FROM statement_timestamp()-e.created_at)) AS oldest
+    FROM pending p
+    LEFT JOIN LATERAL (
+        SELECT earlier.created_at, t.deferrals,
+            CASE WHEN prior.state = 'unknown' OR t.open_until <= statement_timestamp() THEN 'unknown'
+                 WHEN t.open_until > statement_timestamp() THEN 'in flight'
+                 WHEN t.deferrals > 0 THEN 'deferred'
+                 ELSE 'waiting' END AS kind
+        FROM message earlier JOIN delivery prior ON prior.message_id = earlier.id
+        JOIN message_audit origin ON origin.message_id = earlier.id
+        JOIN access_context owner ON owner.id = origin.context_id
+        CROSS JOIN LATERAL (
+            SELECT count(*) FILTER (WHERE x.outcome = 'deferred') AS deferrals,
+                   max(x.submit_before) FILTER (WHERE x.outcome IS NULL) AS open_until
+            FROM delivery_attempt x WHERE x.delivery_id = prior.id
+        ) t
+        WHERE earlier.organization_id = p.organization_id AND earlier.source_id = p.source_id
+            AND earlier.target_id = p.target_id AND earlier.target_instance_id = p.target_instance_id
+            AND (earlier.created_at, earlier.id) < (p.created_at, p.id)
+            AND prior.state IN ('recorded','unknown') AND earlier.expires_at > statement_timestamp()
+            AND ((owner.revoked_at IS NULL AND owner.expires_at > statement_timestamp())
+                OR t.open_until > statement_timestamp())
+    ) e ON true
+    GROUP BY p.id, p.class, p.deferrals, p.created_at
+)
+SELECT 'Queue order (24h, messages, earlier waiting/deferred/in flight/unknown, earlier deferrals, max blocker age s)',
+       class, CASE WHEN entries = 0 THEN 'Head' ELSE 'Blocked' END AS position, count(*),
+       sum(waiting), sum(deferred), sum(in_flight), sum(unknown), sum(entry_deferrals), round(max(oldest), 0)
+FROM blocked GROUP BY class, position ORDER BY class, position;
 -- These server timestamps do not measure the tap, browser scheduling or gateway sign-in.
 SELECT 'Login sessions (24h)', count(*) FILTER (WHERE revoked_at IS NOT NULL) AS withdrawn,
     count(*) FILTER (WHERE revoked_at IS NULL AND deadline<=now()) AS expired,

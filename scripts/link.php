@@ -121,6 +121,7 @@ try {
             try {
                 if ($prompt->relay($reply)) {
                     echo "Reply confirmed.\n";
+                    $pollAt = 0;
                 }
                 break;
             } catch (LinkThrottled $refusal) {

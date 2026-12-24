@@ -97,6 +97,30 @@ module.exports = async function reconnect(context,base) {
         previous.activity.observed_at=new Date().toISOString();
         await page.evaluate(()=>syncHistory(false,true));
         await page.locator('#activity[data-state=working]').waitFor();
+        // Inspect the late read before the next refresh task restores a verified sample.
+        for (const directoryView of [false,true]) {
+            if (directoryView) {
+                await page.evaluate(()=>directory('contacts'));
+                await page.waitForFunction(()=>!loadingDirectory);
+                await page.locator('#rows button').focus();
+            }
+            previous.activity.observed_at = new Date(Date.now()+1000).toISOString();
+            const markers = await page.evaluate(async list=>{
+                const node = () => document.querySelector(list?'#rows .sessionState':'#activity');
+                Object.defineProperty(document,'hidden',{configurable:true,value:true});
+                document.dispatchEvent(new Event('visibilitychange'));
+                const pending=list?load(false,true):syncHistory(false,true);
+                delete document.hidden;
+                document.dispatchEvent(new Event('visibilitychange'));
+                await pending;
+                return [node().dataset.state, !list || document.activeElement===document.querySelector('#rows button')];
+            },directoryView);
+            assert.deepEqual(markers,['unknown',true]);
+            await page.locator(directoryView?'#rows .sessionState[data-state=working]':'#activity[data-state=working]').waitFor();
+            await page.waitForFunction(()=>!active?.syncing && !loadingDirectory);
+        }
+        await page.locator('#rows button').click();
+        await page.waitForFunction(()=>active && !active.syncing);
         fresh=false;
         await page.evaluate(()=>syncHistory(false,true));
         assert(await page.locator('#activity').isHidden());

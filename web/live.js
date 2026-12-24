@@ -2,9 +2,8 @@
 'use strict';
 
 let liveConnected = false;
-// On resume only a fresh authorized read may restore a recent observation.
-const suspendedActivity = new WeakSet();
-let inFlightCutoff = 0;
+// On resume only a fresh authorized read may restore a recent observation
+// (suspendedActivity and readEpoch live in app.js, next to the reads).
 let clockOffset = 0;
 // Use the server clock for the sample window, even on a phone with a skewed clock.
 function observeClock(response, started) {
@@ -24,7 +23,7 @@ function updateLabel(node, point) {
     const observed = Date.parse(data.observed_at) - clockOffset;
     const age = Date.now() - observed;
     const closed = point.archived_at || Date.parse(point.session_until) <= Date.now()+clockOffset;
-    const state = closed ? 'offline' : navigator.onLine && !document.hidden && !suspendedActivity.has(data) && observed >= inFlightCutoff && age >= -2000 && age < 15000
+    const state = closed ? 'offline' : navigator.onLine && !document.hidden && !suspendedActivity.has(data) && age >= -2000 && age < 15000
         ? data.state : 'unknown';
     const key = 'activity' + state.charAt(0).toUpperCase() + state.slice(1);
     const location = node.classList.contains('sessionState')
@@ -143,21 +142,23 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
     }
+    function suspend() {
+        // Only suspension opens a new epoch: on resume, another listener may already have
+        // started the first valid read, which must stay valid.
+        ++readEpoch;
+        suspended = true;
+        mark();
+    }
+    function mark() {
+        directorySnapshot = null;
+        for (const chat of chats.values()) holdActivity(chat.point?.activity);
+        for (const node of document.querySelectorAll('#rows .sessionState')) holdActivity(node.point?.activity);
+    }
     function resume() {
-        if (!visible() || suspended) {
-            // Capture outstanding requests at suspension. Other listeners may already
-            // have started a valid refresh by the time the resume event reaches us.
-            if (!visible() && (loadingDirectory || [...chats.values()].some(chat=>chat.syncing))) {
-                inFlightCutoff = Date.now();
-            }
-            suspended = !visible();
-            directorySnapshot = null;
-            for (const chat of chats.values()) {
-                if (chat.point?.activity) suspendedActivity.add(chat.point.activity);
-            }
-            for (const node of document.querySelectorAll('#rows .sessionState')) {
-                if (node.point?.activity) suspendedActivity.add(node.point.activity);
-            }
+        if (!visible()) suspend();
+        else if (suspended) {
+            suspended = false;
+            mark();
         }
         age();
         if (visible()) {
@@ -170,7 +171,10 @@ document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener('visibilitychange', resume, true);
     window.addEventListener('online', resume, true);
     window.addEventListener('offline', resume, true);
-    window.addEventListener('pagehide', stop);
+    // A frozen or cached page may never see a hidden event before it wakes up.
+    window.addEventListener('pagehide', () => { suspend(); stop(); });
+    document.addEventListener('freeze', () => { suspend(); stop(); });
+    document.addEventListener('resume', resume);
     window.addEventListener('pageshow', event => {
         resume();
         if (event.persisted) refreshVisible();

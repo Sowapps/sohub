@@ -297,3 +297,16 @@ with tempfile.TemporaryDirectory(dir='/tmp') as raw:
     for endpoint in held:
         endpoint.close()
     print('Scoped link profile checks passed.')
+
+# A queue handover never guesses the missing part of an abbreviated line.
+queued = runpy.run_path(str(source / 'scripts/dev/queued.py'))
+message = str(uuid.uuid4())
+line = f""": '[SoHub {message}] "Hello"'"""
+visible = ['Working (esc to interrupt)', '• Queued follow-up inputs', '  ↳ '+line,
+           '    shift+← edit last queued message', '', '› Ask Codex to do anything', '']
+read = lambda rows: queued['queue_line']('\n'.join(rows),len(rows)-2)
+assert read(visible) == (message,line)
+refused(lambda: read(visible[:2]+[visible[2]]+visible[2:]),'another queued item')
+refused(lambda: read(visible[:-2]+['› local text','']),'draft')
+refused(lambda: read(visible[:2]+['  ↳ '+line[:-1]+'…']+visible[3:]),'abbreviated item')
+print('Exact native queue, ambiguity, draft and truncation checks passed.')

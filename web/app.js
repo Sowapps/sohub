@@ -17,6 +17,15 @@ let retryAt = 0;
 let loadingDirectory = false;
 let directoryExpanded = false;
 let directorySnapshot;
+// Reads are stamped with the suspension epoch they start in. A response that finishes after
+// a suspension (or while hidden/offline) keeps its content but never counts as a live sample.
+let readEpoch = 0;
+const suspendedActivity = new WeakSet();
+const startRead = () => document.hidden || !navigator.onLine ? -1 : readEpoch;
+const lateRead = epoch => epoch !== readEpoch || document.hidden || !navigator.onLine;
+function holdActivity(data) {
+    if (data && typeof data === 'object') suspendedActivity.add(data);
+}
 let connectionStarted = 0;
 let connectingOffer;
 try {
@@ -315,6 +324,7 @@ async function syncHistory(older = false, background = false) {
     const chat = active;
     if (!chat || !rights.includes('messages.list') || chat.syncing || !navigator.onLine) return;
     chat.syncing = true;
+    const epoch = startRead();
     const generation = chat.change || 0;
     if (!background) chat.syncNotice = t.loading;
     let changed = false;
@@ -339,6 +349,7 @@ async function syncHistory(older = false, background = false) {
         } else if (result.session_until) chat.point.session_until = result.session_until;
         if (chat.point.session_until) {
             chat.point.activity = result.activity;
+            if (lateRead(epoch)) holdActivity(result.activity);
             if (active === chat) showActivity();
         }
         // A live update can beat the POST response or supply its lost receipt.
@@ -379,7 +390,7 @@ async function syncHistory(older = false, background = false) {
             history = [...rows.filter(item => !known.has(item.id)), ...chat.history];
             chat.expanded = true;
         } else {
-            chat.updated = Date.now();
+            if (!lateRead(epoch)) chat.updated = Date.now();
             // Keep earlier pages only when they overlap the new, authorized page.
             const start = chat.history.findIndex(item => item.id === rows[0]?.id);
             if (chat.expanded && cursor && start > 0) {
@@ -404,6 +415,8 @@ async function syncHistory(older = false, background = false) {
             if (changed) renderChat();
             else controls();
         }
+        // The resume refresh was skipped while this read was pending: run it once now.
+        if (epoch !== readEpoch) setTimeout(refreshVisible, 0);
     }
 }
 
@@ -472,6 +485,7 @@ async function load(append = false, background = false) {
     if (view === 'contacts' && rights.includes('messages.list')) params.set('sessions','continuous');
     if (append && next) params.set('cursor', next);
     loadingDirectory = true;
+    const epoch = startRead();
     if (!background) {
         $('#more').hidden = true;
         $('#feedback').textContent = connectionNotice() || t.loading;
@@ -479,11 +493,13 @@ async function load(append = false, background = false) {
     try {
         const page = await request(view + '.list.v1?' + params);
         if (revision !== generation) return;
+        const late = lateRead(epoch);
+        if (late) for (const item of page.items) holdActivity(item.activity);
         const visible = page.items.some(item => !item.archived_at) || (!connectionStarted && page.items.length);
         if (!append) {
-            directoryUpdate = Date.now();
+            if (!late) directoryUpdate = Date.now();
             const snapshot = JSON.stringify([view, page.items]);
-            if (background && snapshot === directorySnapshot) {
+            if (!late && background && snapshot === directorySnapshot) {
                 next = page.next_cursor;
                 $('#more').hidden = !next;
                 $('#feedback').textContent = directoryNotice(visible);
@@ -498,9 +514,12 @@ async function load(append = false, background = false) {
                         updateLabel(node,node.point);
                     }
                 }
+                // Rows were not rebuilt, so no snapshot describes them any more.
+                directorySnapshot = null;
                 return;
             }
-            directorySnapshot = snapshot;
+            // A pre-sleep response must not become the reference for later reads.
+            directorySnapshot = late ? null : snapshot;
             directoryExpanded = false;
             $('#rows').replaceChildren();
         } else {
@@ -538,7 +557,10 @@ async function load(append = false, background = false) {
         if (revision !== generation) return;
         $('#feedback').textContent = t.unavailable;
     } finally {
-        if (revision === generation) loadingDirectory = false;
+        if (revision === generation) {
+            loadingDirectory = false;
+            if (epoch !== readEpoch) setTimeout(refreshVisible, 0);
+        }
     }
 }
 
@@ -586,9 +608,11 @@ async function restoreThread(state) {
         do {
             const query = new URLSearchParams({limit:'100',sessions:'continuous'});
             if (cursor) query.set('cursor',cursor);
+            const epoch = startRead();
             const page = await request('contacts.list.v1?'+query);
             if (blocked || active || history.state?.contact !== state.contact || view !== 'contacts') return;
             const point = page.items.find(item=>item.id===state.contact);
+            if (point && lateRead(epoch)) holdActivity(point.activity);
             if (point) return select(point);
             cursor = page.next_cursor;
         } while (cursor);

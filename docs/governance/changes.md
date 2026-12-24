@@ -33,3 +33,7 @@ Operator approval for concurrent sessions. One pending request per account preve
 ## 24 December 2026 · T2–T4 · Evidence for concurrent agents
 
 Acceptance observation. A single terminal and a single response order missed administrative navigation and scheduling failures. Include a reversed response pair, an interrupted request, a busy terminal and suspension in the mobile run. Record delivery and reply intervals separately. Distinguish the running host adapters from deployed server code and preserve active traffic during a code-only change. The [checks runner](../../scripts/dev/checks.sh) includes the scoped offers and window exercises alongside the complete archive. Use the existing [client record](../clients.md) for executable and browser limits.
+
+## 24 December 2026 · U · Delivery evidence
+
+Operator approval for delay diagnosis and driver continuity. Check the [aggregate stages](../../scripts/dev/README.md#diagnose-delayed-chat) before attributing a delay to the server or agent. Compare transmitted items with native acceptance and replies separately. Earlier maintenance required a completed turn on the dedicated profile. An additional profile may now resume one exact queued text under [stricter queue checks](../links.md#replacing-an-observer-during-a-local-task). This exception leaves other uncertain deliveries untouched. See [database refusal tests](../../tests/access/refresh.php) and [terminal tests](../../tests/terminal.py).

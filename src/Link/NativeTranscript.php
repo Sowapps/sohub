@@ -100,22 +100,35 @@ final class NativeTranscript
             return null;
         }
         $this->verify();
+        // A live writer can append during inspection. Read only the new suffix once
+        // more and still require an exact boundary before trusting the turn.
+        for ($pass = 0; $pass < 2; ++$pass) {
+            if (!$this->scanRoot()) return null;
+            if (fstat($this->stream)['size'] === $this->probe) {
+                return $this->seen && $this->started < $accepted ? $this->root : null;
+            }
+        }
+        return null;
+    }
+
+    private function scanRoot(): bool
+    {
         // A long task can produce more than one line window. Track only the
         // latest root and user receipt, independently of the reply cursor.
         $size = fstat($this->stream)['size'];
         if ($size < $this->probe || fseek($this->stream, $this->probe) !== 0) {
-            return null;
+            return false;
         }
         if ($this->probe === 0 && $size > 33554432) {
             if (fseek($this->stream, $size - 33554432) !== 0 || !fgets($this->stream, self::LINE_LIMIT + 1)) {
-                return null;
+                return false;
             }
             $this->probe = ftell($this->stream);
         }
         while ($this->probe < $size) {
             $line = fgets($this->stream, self::LINE_LIMIT + 1);
             if (!$line || !str_ends_with($line, "\n")) {
-                return null;
+                return false;
             }
             $this->probe += strlen($line);
             if (!str_contains($line, '"event_msg"')) {
@@ -124,7 +137,7 @@ final class NativeTranscript
             $entry = json_decode($line, true, 64);
             if (!is_array($entry)) {
                 $this->root = null;
-                return null;
+                return false;
             }
             if (($entry['type'] ?? null) !== 'event_msg') {
                 continue;
@@ -148,8 +161,7 @@ final class NativeTranscript
                 $this->seen = true;
             }
         }
-        return $this->seen && $this->started < $accepted && fstat($this->stream)['size'] === $this->probe
-            ? $this->root : null;
+        return true;
     }
 
     private int $probe = 0;
