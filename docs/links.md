@@ -66,3 +66,18 @@ Approve the session on the intended device as in the Prepared development sessio
 `python3 -IB tests/links.py` checks profile validation, command lines, flags, isolation and client replacement with mocks. It uses no real tmux, Docker, network or client. Verify real services separately in an isolated environment.
 
 An empty installation lists zero profiles. The latest status marker takes precedence. A controller still running past expiry has a separate warning. Starting a profile checks the same pane, transcript path, file identity and conversation UUID against active links. A repeated title alone cannot identify a session.
+
+## Prepare a second project supervisor
+
+A sibling project that runs Codex from a private supervisor binding can use the existing development service. From the serving checkout, run on the host:
+
+```sh
+python3 -IB scripts/dev/profile.py check atlas atlas Atlas
+python3 -IB scripts/dev/profile.py prepare atlas atlas Atlas
+python3 -IB scripts/dev/links.py start atlas
+python3 -IB scripts/dev/links.py status atlas
+```
+
+The arguments are the profile name, sibling directory and display name. The read-only check matches the resumed conversation, exact project path, pane, executable and open root log on the same tmux server. It never writes to the terminal. The preparation step also checks the active scope on supervised installations and refuses an existing profile. It uses the installation owner's account and organization from the verified primary configuration. Attach only an explicitly authorized project. A matching process confers no message access.
+
+Approve the named offer in Messages on the intended device. Only one unapproved offer per account and organization may be open. After approval, multiple independent links can coexist. Each new profile starts with explicit publication. Set a sharing policy separately in its contact sheet. Close an inactive profile only after checking its state and preserving its ledger. Recheck client ownership after an upgrade. Never infer a new grant from an old name or an expired connection.
