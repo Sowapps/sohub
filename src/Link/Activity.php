@@ -57,6 +57,13 @@ final class Activity
             return preg_match('/(?:^|\n).{0,6}Thinking(?:…|\s*\()/iu',$above) ? 'thinking' : 'working';
         }
         if ($running) return 'working';
+        if ($idle && !$busy && $client === AgentClient::Claude && str_starts_with($cursor,'  ')
+            && preg_match('/^─{20,}$/uD',$plain[$y+1] ?? '')) {
+            $top = $y;
+            while ($top > 0 && str_starts_with($plain[$top],'  ')) --$top;
+            if ($top > 0 && preg_match('/^❯\x{00a0}\S/u',$plain[$top])
+                && preg_match('/^─{20,}$/uD',$plain[$top-1])) return 'draft';
+        }
         // The last cursor row of a wrapped Codex draft can be blank.
         // Walk only continuation rows within the editor, never historic prompts.
         if ($idle && !$busy && $client === AgentClient::Codex && ($cursor === '' || str_starts_with($cursor,'  '))) {
