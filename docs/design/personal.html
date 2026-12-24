@@ -1,0 +1,92 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoHub · Personal settings</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f1ed;color:#1d1d1f;font:16px/1.45 system-ui,sans-serif;--line:#e6e2dd;--accent:#c2410c}
+main,aside{width:min(100%,520px);margin:auto}main{background:white;border-top:4px solid #ff5f00;min-height:75dvh;display:flex;flex-direction:column}
+header,nav,.row,.tools,h2,.status,.title{display:flex;align-items:center;gap:10px}header,.row,.title{justify-content:space-between}
+header{padding:12px 18px;font-size:20px;border-bottom:1px solid var(--line)}header span{color:#ff5f00}header a{display:flex;align-items:center;gap:7px;min-height:44px}
+h1{font-size:24px;margin:18px 0 8px}h2{font-size:15px;margin:18px 0 7px;color:#56504b}section{padding:0 18px 16px}
+article{border:1px solid var(--line);border-radius:14px;padding:14px 16px}.row+.row{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+p,small,aside{font-size:14px;color:#605e5c}p{margin:4px 0 0}aside{padding:13px 15px 26px}aside small{display:block;margin:10px 0}
+svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button,a{font:600 14px system-ui;color:inherit;background:none;border:0;border-radius:12px;padding:7px;min-height:44px;cursor:pointer;text-decoration:none}
+button:focus-visible,a:focus-visible{outline:2px solid #155da8}button:hover,a:hover{background:#fff1e8}
+nav{position:sticky;bottom:0;background:white;justify-content:space-around;border-top:1px solid var(--line);margin-top:auto}nav button{display:grid;justify-items:center;gap:3px;font-size:12px}nav [aria-current=page]{color:var(--accent)}
+.switch{display:flex;align-items:center;min-width:44px;padding:0}.switch i{width:42px;padding:3px;border-radius:20px;background:#716d69}.switch i:after{content:'';display:block;background:white;width:19px;height:19px;border-radius:50%}.switch[aria-checked=true] i{background:var(--accent)}.switch[aria-checked=true] i:after{margin-left:auto}
+#administration{margin-top:22px;border-top:1px solid var(--line);padding-top:16px;color:inherit;font-size:21px}
+.tools{gap:5px;margin:18px 0 9px}.tools span{padding:0 10px;background:#fff1e8;color:var(--accent);border-radius:24px;font-weight:650;font-size:14px;line-height:44px}
+#bolt{margin-left:auto;display:grid;place-items:center;width:44px;height:44px;border-radius:14px;color:#625f5c;background:#f3f1ef;box-shadow:inset 0 0 0 1px #e8e4df}
+#bolt svg{width:24px;height:24px}#bolt[aria-checked=true]{color:var(--accent);background:#ffeadc;box-shadow:inset 0 0 0 1px #f4c8ac}#bolt[aria-checked=true] svg{fill:currentColor}
+#refresh{position:relative;width:44px;padding:10px}#refresh.warn:after{content:"!";position:absolute;top:3px;right:2px;width:16px;height:16px;background:#a63a0a;color:white;border:2px solid white;border-radius:50%;line-height:16px;font-weight:700}
+.status{color:#8d370b;font-size:13px}#chat{padding:10px 12px}.bubble{max-width:94%;padding:10px 12px;border-radius:14px;background:#f1eeea;margin:9px 0}.out{background:#ffe3cc;margin-left:auto}
+textarea{width:100%;height:68px;padding:12px;resize:none;font:inherit;border:2px solid var(--accent);border-radius:14px}#send{width:100%;background:#c2410c;color:white}
+aside button{border:1px solid #d5ccc4;background:white;margin:3px 1px}.warning{background:#fff1e8;padding:10px;border-radius:9px;color:#8d370b;margin-top:8px}
+[hidden]{display:none!important}
+</style>
+<main>
+<header><b><span>So</span>Hub</b><a href="#account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>My account</a></header>
+<section id="settings">
+<div class="title"><h1>Settings</h1><span class="status" hidden>Retrying…</span></div>
+<h2>Messaging</h2>
+<article><div class="row"><strong>Interrupt ongoing work</strong><button class="switch" id="default" role="switch" aria-label="Interrupt ongoing work" aria-checked="false"><i></i></button></div><p>Compatible agents can take your message while working. Each conversation can use its own setting.</p></article>
+<h2>This device</h2>
+<article><div class="row"><strong>Studio phone</strong></div><div class="row"><strong>Notifications</strong><small>Enabled</small></div></article>
+<h2>Devices</h2>
+<article><div class="row"><strong>Add another device</strong><small>Pairing code</small></div><div class="row">Studio laptop<small>Personal</small></div></article>
+<h2 id="account">Account access</h2>
+<article><strong>Personal tokens</strong><p>No tokens issued</p></article>
+<h2 id="administration"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5zM9 12l2 2 4-5"/></svg>Administration</h2>
+<article><div class="row"><strong>Organization devices</strong><small>Studio</small></div><div class="row">Members</div><div class="row">Installation locks</div></article>
+</section>
+<section id="devices" hidden><h1>Devices</h1><article>Studio phone</article></section>
+<section id="chat" hidden>
+<div class="row"><strong>Atlas</strong><small>Working</small><button id="refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v6h-6M20 11a8 8 0 1 0-2 7"/></svg></button></div>
+<div class="bubble out">Could you look at the layout on my phone?</div>
+<div class="bubble">I can test the small screen first and check the desktop layout afterwards.</div>
+<p class="warning" hidden>Choose which saved setting to keep.</p>
+<div class="tools"><span>+</span><span>Gallery</span><span>Photo</span><button id="bolt" role="switch" aria-label="Guide ongoing work" aria-checked="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4.5 13.5h6.9L10 22l9.5-11.5h-6.9Z"/></svg></button></div>
+<textarea aria-label="Message">Check landscape mode too.</textarea><button id="send" disabled>↑ Send</button>
+</section>
+<nav aria-label="Navigation">
+<button data-page="chat"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="1"/><path d="m3 6 9 7 9-7"/></svg>Messages</button>
+<button data-page="devices"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></svg>Devices</button>
+<button data-page="settings" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>Settings</button>
+</nav>
+</main>
+<aside>
+<strong>Preview controls</strong>
+<small>Try the account switch and the conversation bolt. The warning simulation skips elapsed time. Only the preview changes.</small>
+<button data-sim="2">2 seconds</button><button data-sim="10">10 seconds</button><button data-sim="action">Action needed</button><button data-sim="clear">Recover</button>
+<p aria-live="polite" id="result">The account default is off.</p></aside>
+<script>
+const find=s=>document.querySelector(s),bolt=find('#bolt'),base=find('#default'),result=find('#result');
+function show(name){
+ for(const panel of document.querySelectorAll('main section'))panel.hidden=panel.id!==name;
+ for(const button of document.querySelectorAll('nav button'))button.setAttribute('aria-current',button.dataset.page===name?'page':'false');
+ window.scrollTo(0,0);
+}
+for(const button of document.querySelectorAll('nav button'))button.onclick=()=>show(button.dataset.page);
+find('header a').onclick=()=>show('settings');
+let local=false;
+for(const control of [bolt,base])control.onclick=()=>{
+ const on=control.getAttribute('aria-checked')!=='true';
+ control.setAttribute('aria-checked',String(on));
+ if(control===bolt)local=true;
+ if(!local)bolt.setAttribute('aria-checked',String(on));
+ result.textContent=(control===bolt?'Conversation':'Account default')+(on?' · Guidance enabled':' · Queue enabled');
+};
+function simulate(state){
+ const stale=state==='10';
+ find('#refresh').classList.toggle('warn',stale);
+ find('#refresh').title=stale?'Updates interrupted. Retrying automatically.':'Refresh';
+ find('.status').hidden=!stale;
+ find('.warning').hidden=state!=='action';
+ result.textContent=state==='action'?'A decision is required.':stale?'Updates interrupted. Retrying automatically.':state==='2'?'Brief delay. No warning.':'Up to date.';
+}
+for(const button of document.querySelectorAll('[data-sim]'))button.onclick=()=>{show('chat');simulate(button.dataset.sim)};
+find('#refresh').onclick=()=>simulate('clear');
+if(location.hash==='#chat')show('chat');
+</script>
+</html>
