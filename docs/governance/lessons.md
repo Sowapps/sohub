@@ -119,3 +119,7 @@ Navigation can start before deferred application scripts finish. Install lifecyc
 ## Focused mobile layouts · 24 December 2026
 
 A five-pixel outline and offset filled a five-pixel gap even though the element boxes never overlapped. Compare painted boundaries as well as box sizes. Check both edges of each row, keyboard clearance and the collapsed state at the reported viewport. Use the same icon as the application in the preview. In an isolated checkout, resolve autoloaded sources inside that checkout before measuring the served styles.
+
+## A correction request during review · 24 December 2026
+
+A layout report led to an unplanned deployment that interrupted a live connector. Technical access and an earlier approval were mistaken for authority to start a new plan. Require the current plan check before editing and an accepted revision before deployment. Test the connector across service replacement, including an active turn.

@@ -102,3 +102,7 @@ N originally held pending sends only in the open page. O supersedes that limitat
 ## Mobile continuity · 24 December 2026
 
 The operator approved O to finish mobile interruption recovery, concurrent agent pacing and reconnection together. See the [outcomes](v2.md#o--mobile-continuity) and [storage lifecycle](../protocol/continuity.md#interrupted-sends). A pending submission is recoverable on the same authorized device and login until its original deadline. A new login or another session requires a fresh decision. Never transfer a pending message by display name. Automatic offline replay remains outside scope. Native packaging, general files, additional agent clients and local transcription retain their existing assignment criteria.
+
+## P · approved on 24 December 2026
+
+Target `v1.0.0-r3`. Preserve the original pairing boundary across recovery, retry safe deferrals during work and report what actually reached the client. Check browser session continuity, installation behind authentication, status freshness, navigation, local unsent text, updates, quotations and formatted messages. Update the studio before changing the interface. Preserve the existing implementation baseline and report device evidence separately.

@@ -38,3 +38,7 @@ Record the initial clock time, forecast, active assignments, session counters an
 Check each feature immediately with a successful journey and a meaningful counterexample. Record the evidence, fix failures and repeat the affected checks. Keep incomplete work open and continue independent work. Reserve the final review for interactions between features, regression risk and the actual change against the approved scope.
 
 Close with the outcome, original estimate, elapsed and active time, waits and causes of variance, actual percentage change, token usage including cache and output, observed shared quota movements and the recommended next step. Label unavailable values and keep private measurements out of Git. Update a reusable lesson or tool when the evidence warrants a change.
+
+## Approval boundary
+
+The operator approves one presented plan at a time. Before starting or resuming a lot, match the explicit GO, scope, checkout and release using the [supervisor scope check](../../scripts/dev/README.md#supervisor-scope). A correction reported during review belongs in the next proposal. Record the decision and the affected outcome. Include any publication and hosting operations in the approved plan. Close the private record immediately after delivery or suspension.

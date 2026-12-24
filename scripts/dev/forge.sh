@@ -9,6 +9,9 @@ if (( $# != 1 )); then
 fi
 case "$1" in check|prepare|build|start|status|health|live|receipts|restart|install|stop) ;; *) exit 2 ;; esac
 
+case "$1" in
+    start|restart|stop|install) python3 -IB scripts/dev/authority.py --hook deploy ;;
+esac
 unset DOCKER_CONTEXT DOCKER_TLS DOCKER_TLS_VERIFY DOCKER_CERT_PATH COMPOSE_PROFILES COMPOSE_ENV_FILES
 unset MERCURE_PUBLISHER_JWT_KEY MERCURE_SUBSCRIBER_JWT_KEY
 unset SOHUB_ADMIN_PASSWORD SOHUB_DB_PASSWORD SOHUB_PUSH_KEY SOHUB_PUSH_CONTACT SOHUB_PUSH_PEM
