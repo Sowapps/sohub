@@ -85,9 +85,17 @@ def renew_lease(compose, env, path, verify, previous, packet):
     return renewed
 
 
-def supervise(command, env, link, host, messages, monitor, recheck, until, package=None, *, renew=None):
-    # A new anonymous buffer for this binding only. The offer never inherits it.
-    with os.fdopen(os.memfd_create('sohub-turns'), 'w+b') as turns:
+def supervise(command, env, link, host, messages, monitor, recheck, until, package=None, *, renew=None, resume_turns=None):
+    # Only a verified handover of the same running session may retain its
+    # anonymous turn buffer. Never load a named file or attach it to an offer.
+    if resume_turns is not None:
+        info = os.fstat(resume_turns)
+        if (not package or not json.loads(package).get('resume_thread') or info.st_uid != os.getuid()
+                or info.st_nlink or os.readlink(f'/proc/self/fd/{resume_turns}') != '/memfd:sohub-turns (deleted)'):
+            raise ValueError('Not a live turn buffer')
+        recheck()
+    fd = os.memfd_create('sohub-turns') if resume_turns is None else os.dup(resume_turns)
+    with os.fdopen(fd, 'r+b') as turns:
         return _drive(command, env, link, host, messages, monitor, recheck, until, package, turns.fileno(),renew)
 
 

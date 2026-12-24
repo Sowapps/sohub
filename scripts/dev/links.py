@@ -232,7 +232,7 @@ def runtime(until):
     return compose, env, time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(until))
 
 
-def serve(name, *, renewal=(), expected=None, profile=None, package=None):
+def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume_turns=None):
     cfg = load(name)
     if profile is not None and cfg != profile:
         raise ValueError("Renewal profile changed")
@@ -282,7 +282,7 @@ def serve(name, *, renewal=(), expected=None, profile=None, package=None):
         try:
             options = {} if package is None else {'package': package}
             return supervise(offer_cmd, env, link, host, messages,
-                             lambda: monitor(cfg, pinned, messages), recheck, cfg['until'], renew=extend, **options)
+                             lambda: monitor(cfg, pinned, messages), recheck, cfg['until'], renew=extend, resume_turns=resume_turns, **options)
         except (ValueError, OSError, sp.SubprocessError):
             return 1
 

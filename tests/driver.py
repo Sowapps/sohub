@@ -154,3 +154,21 @@ sys.exit(76)
     assert renew(deadline+28800,raw) is None
     assert settings.read_text()==f'client\n{deadline+28800}\n'
     print('Private lease channel, durable renewal, refused extension and child replacement passed.')
+
+    # Preserve the same anonymous buffer only during verified live replacement.
+    live=json.dumps(dict(frame,socket=None)).encode()+b'\n'
+    fixture=[sys.executable,'-IB','-c',
+        "import os; assert os.pread(int(os.environ['SOHUB_TURNS_FD']),4,0)==b'turn'"]
+    with os.fdopen(os.memfd_create('sohub-turns'),'r+b') as turns:
+        os.write(turns.fileno(),b'turn')
+        verify=Mock()
+        assert start([],os.environ,fixture,os.environ,output,lambda:None,verify,deadline,
+                     live,resume_turns=turns.fileno())==0
+        verify.assert_called_once()
+        for packet,fd in [(None,turns.fileno()),(live,output.fileno())]:
+            try:
+                start([],os.environ,fixture,os.environ,output,lambda:None,verify,deadline,packet,resume_turns=fd)
+            except ValueError:
+                continue
+            raise AssertionError('Unbound turn state accepted')
+    print('Live controller handover, named file and fresh offer refusal passed.')

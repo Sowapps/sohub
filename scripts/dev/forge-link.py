@@ -300,7 +300,7 @@ def prepared():
                   stderr=sp.DEVNULL, stdout=sp.PIPE).stdout.strip() == b'yes'
 
 
-def serve(message=None, check=False, *, renewal=(), expected=None, package=None):
+def serve(message=None, check=False, *, renewal=(), expected=None, package=None, resume_turns=None):
     identity = CHECKS['check_target']()
     if (renewal or package) and identity != expected:
         raise ValueError('Pairing target changed')
@@ -342,7 +342,7 @@ def serve(message=None, check=False, *, renewal=(), expected=None, package=None)
 
     with (PRIVATE/'link.log').open('wb') as messages:
         return supervise(compose, env, link, host, messages, lambda: monitor(identity, messages),
-                         recheck, until, package, renew=extend)
+                         recheck, until, package, renew=extend, resume_turns=resume_turns)
 
 
 def publisher_identity():
