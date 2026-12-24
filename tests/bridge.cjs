@@ -295,7 +295,7 @@ async function sharing(phone, lines) {
         header:document.querySelector('#conversation .heading').clientHeight,
         history:document.querySelector('#history').clientHeight
     }));
-    assert(space.header <= 48 && space.history > 200, JSON.stringify(space));
+    assert(space.header >= 56 && space.header <= 64 && space.history > 200, JSON.stringify(space));
     console.log('Compact viewport', space);
     assert(await phone.locator('#binding').isHidden());
     assert(await phone.getByRole('button', {name:'Back to Messages'}).isVisible());

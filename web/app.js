@@ -142,7 +142,12 @@ function deliveryLabel(item, chat) {
     const guide = item.timing === 'steer';
     if (item.answered) return guide ? t.guideAnswered : t.replyReceived;
     if (item.withheldAt) return t.replyWithheld;
-    if (item.state === 'recorded' && guide) return t.guidePending;
+    if (item.state === 'recorded' && guide) {
+        const earlier = chat.history.slice(0,chat.history.indexOf(item));
+        return earlier.some(row=>!row.earlier && row.direction==='outgoing' && !row.answered && !row.withheldAt
+            && (['recorded','unknown'].includes(row.state) || (row.state==='transmitted' && row.queuedAt && !row.startedAt)))
+            ? t.guideBehind : t.guidePending;
+    }
     if (item.state !== 'transmitted') return fallback;
     if (item.startedAt) return guide ? t.guideStarted : t.clientStarted;
     if (guide) return t.guideSent;
@@ -209,12 +214,12 @@ function controls() {
     if ($('#quoteDraft span').textContent !== quote) $('#quoteDraft span').textContent = quote;
     const restoring = recovery.pending(chat);
     const attached = attachments.controls(chat, restoring);
-    $('#draft').disabled = !!chat.locked;
-    $('#draft').placeholder = chat.locked ? t.readOnly : restoring ? t.restoringDraft : t.placeholder;
+    $('#draft').disabled = false;
+    $('#draft').placeholder = restoring ? t.restoringDraft : t.placeholder;
     $('#draft').required = !attached;
-    $('#draft').readOnly = restoring || !!chat.locked;
+    $('#draft').readOnly = restoring;
     $('.primary').disabled = (recovery.eligible() && !chat.initialized) || !!chat.selecting || !navigator.onLine || (!chat.text.trim() && !attached);
-    $('#notice').textContent = chat.locked ? t.anotherTab : chat.recoveryFailed ? t.recoveryFailed
+    $('#notice').textContent = chat.recoveryFailed ? t.recoveryFailed
         : chat.draftUnavailable ? t.draftUnavailable : chat.notice || (chat.draftFailed ? t.draftFailed : chat.memoryOnly ? t.memoryOnly : '');
 }
 
@@ -230,7 +235,7 @@ async function revealMessage(chat, id) {
             if (active !== chat || blocked || chat.syncNotice) return;
         }
         const index = chat.history.findIndex(item=>item.id===id);
-        const log = $('#history'), row = log.children[index];
+        const log = $('#history'), row = log.querySelectorAll(':scope > article')[index];
         if (!row) {
             chat.syncNotice = t.sourceMissing;
             controls();
@@ -259,10 +264,22 @@ function renderChat() {
     const focused = document.activeElement?.closest('.questionCard')?.closest('article');
     let anchor = focused && focused.parentNode === history && focused.questionChat === active
         && JSON.stringify(visible.get(focused.questionId)) === focused.questionSnapshot ? focused : null;
-    if (anchor) {
-        for (const node of [...history.children]) if (node !== anchor) node.remove();
-    } else history.replaceChildren();
+    const older = $('#older');
+    for (const node of [...history.children]) {
+        if (node !== anchor && node !== older) node.remove();
+    }
+    let unavailable = false;
     for (const [index,item] of active.history.entries()) {
+        // An archived envelope may have no authorized body. Preserve its
+        // place in the index without fabricating a failed answer or quotation.
+        if (item.text === undefined && (item.earlier || active.point.archived_at)) {
+            const note = element('article',t.archiveUnavailable,'missingHistory');
+            note.hidden = unavailable;
+            unavailable = true;
+            history.insertBefore(note,anchor);
+            continue;
+        }
+        unavailable = false;
         if (anchor && anchor.questionId === item.id) {
             questionRefresh(active);
             anchor = null;
@@ -290,7 +307,7 @@ function renderChat() {
         }
         if (item.recovered && !item.observed) bubble.querySelector('small').textContent = t.recovered;
         if (item.text === undefined) {
-            const status = item.earlier || active.point.archived_at ? t.undelivered : item.direction === 'incoming' && ['recorded','expired'].includes(item.state)
+            const status = item.direction === 'incoming' && ['recorded','expired'].includes(item.state)
                 ? (navigator.onLine ? (active.receiptFailed ? t.unavailable : t.recovering) : t.offlineMessage) : t[item.state] || t.unknown;
             bubble.querySelector(':scope > p').textContent = status;
             bubble.querySelector('small').hidden = true;

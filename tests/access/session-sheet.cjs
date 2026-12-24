@@ -71,7 +71,7 @@ module.exports = async function settings(context,base) {
             const older=document.querySelector('#older');
             older.hidden=false;
             const delta=before-document.querySelector('#history').clientHeight;
-            const shared=source.closest('#details') && older.closest('.heading');
+            const shared=source.closest('#details') && !older.closest('.heading') && older.closest('#history');
             older.hidden=source.hidden=true;
             return [delta,Boolean(shared)];
         });
@@ -146,6 +146,7 @@ module.exports = async function settings(context,base) {
             const right=rect=>rect.x+rect.width;
             const bottom=rect=>rect.y+rect.height;
             const bar = await page.locator('#conversation .heading').boundingBox();
+            assert(bar.height>=56 && bar.height<=64,JSON.stringify(bar));
             assert.equal(bar.x,0);
             assert.equal(bar.width,width);
             assert.equal((await page.locator('#back').boundingBox()).x,0);

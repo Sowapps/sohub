@@ -18,8 +18,10 @@
             return;
         }
         const top = log.getBoundingClientRect().top;
-        for (let i = 0; i < log.children.length; ++i) {
-            const rect = log.children[i].getBoundingClientRect();
+        const rows = log.querySelectorAll(':scope > article');
+        for (let i = 0; i < rows.length; ++i) {
+            if (rows[i].hidden) continue;
+            const rect = rows[i].getBoundingClientRect();
             if (rect.bottom > top) {
                 anchor = {id: active.history[i]?.id, offset: rect.top - top};
                 if (anchor.id) positions.set(active,anchor);
@@ -39,7 +41,7 @@
             log.scrollTop = log.scrollHeight;
         } else if (anchor) {
             const i = active.history.findIndex(item => item.id === anchor.id);
-            const row = log.children[i];
+            const row = log.querySelectorAll(':scope > article')[i];
             if (row) log.scrollTop += row.getBoundingClientRect().top - log.getBoundingClientRect().top - anchor.offset;
             else log.scrollTop = log.scrollHeight;
         }

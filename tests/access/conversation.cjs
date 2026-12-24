@@ -66,8 +66,12 @@ module.exports = async function conversation(context, base) {
         await reading.evaluate(row => row.scrollIntoView({block:'start'}));
         await page.waitForFunction(() => document.querySelector('#history').scrollTop > 0);
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
+        assert(Math.abs(await offset()) <= 1);
+        await log.evaluate(el=>el.scrollTop=0);
+        await page.waitForFunction(()=>document.querySelector('#history').scrollTop===0);
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+        assert.equal(await log.locator(':scope > #older:first-child').count(),1);
         const top = await offset();
-        assert(Math.abs(top) <= 1);
         await page.locator('#older').click();
         await log.getByText(/^Test 0 /).waitFor();
         assert(Math.abs(await offset() - top) <= 1, 'Loading older items moved the reader');

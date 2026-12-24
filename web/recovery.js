@@ -367,14 +367,12 @@ const recovery = (() => {
             await ready();
             if (blocked) return;
             if (!db) {
-                chat.locked = false;
                 chat.memoryOnly = true;
                 chat.initialized = true;
                 return;
             }
             if (!chat.authorized) return;
             await claim(chat);
-            chat.locked = false;
             // A fresh history is required before displaying saved content.
             if (!chat.authorized) {
                 chat.recoveryFailed = !chat.syncing;
@@ -401,7 +399,7 @@ const recovery = (() => {
                 const authorized = chat.authorized;
                 leave(chat);
                 // A history response may have arrived while opening the database.
-                if (active === chat && authorized && !chat.initialized && !chat.locked && !chat.recoveryFailed && !blocked) {
+                if (active === chat && authorized && !chat.initialized && !chat.recoveryFailed && !blocked) {
                     chat.authorized = true;
                     queueMicrotask(()=>start(chat));
                 }

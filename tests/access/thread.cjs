@@ -75,6 +75,25 @@ module.exports = async function thread(context, base) {
         const allowed = await page.evaluate(()=>active.history.map(item=>canReply(active,item)));
         assert.deepEqual(allowed,[false,true]);
         assert.equal(await page.locator('.sessionBoundary').count(),2);
+        const display = await page.evaluate(()=>{
+            const previous = active.history;
+            const missing = Array.from({length:4},()=>({id:crypto.randomUUID(), direction:'incoming',
+                earlier:previous[0].earlier, replyTo:previous[0].id, state:'expired'}));
+            const queued = {id:crypto.randomUUID(),direction:'outgoing',text:'Previous',state:'transmitted',queuedAt:'then'};
+            const guide = {id:crypto.randomUUID(),direction:'outgoing',text:'Next',state:'recorded',timing:'steer'};
+            active.history = [...missing,...previous,queued,guide];
+            renderChat();
+            const notes = [...document.querySelectorAll('#history .missingHistory')].filter(n=>n.getClientRects().length);
+            const checks = [notes.length===1, !document.querySelector('#history').innerText.includes(t.undelivered),
+                deliveryLabel(guide,active)===t.guideBehind];
+            queued.startedAt='now';
+            checks.push(deliveryLabel(guide,active)===t.guidePending);
+            active.history = previous;
+            renderChat();
+            return checks;
+        });
+        assert.deepEqual(display,[true,true,true,true]);
+        console.log('Missing archived bodies grouped without false failure, queued guidance distinguished');
         if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/renewed.png'});
         const before=probes;
         await page.evaluate(()=>{

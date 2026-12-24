@@ -149,11 +149,6 @@ $connection = static function () use ($offers, $escape, $label) {
                     <span id="sourceStatus" role="status" hidden></span><svg width="16" height="16" viewBox="0 0 20 20" fill="none"
                         stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
                 </button></h1>
-                <button id="older" type="button" hidden aria-label="<?= $label('older') ?>" title="<?= $label('older') ?>">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <path d="M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l4 2"/>
-                    </svg>
-                </button>
                 <?php if ($can(Operation::History)): ?>
                 <button id="sync" title="<?= $label('refresh') ?>" aria-label="<?= $label('refresh') ?>">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -205,7 +200,9 @@ $connection = static function () use ($offers, $escape, $label) {
             <p id="syncStatus" role="status"></p>
             <dialog id="messageOptions" aria-label="<?= $label('message') ?>"></dialog>
             <dialog id="mediaDialog" class="mediaActions" aria-label="<?= $label('moreActions') ?>"></dialog>
-            <div id="history" tabindex="0" role="log" aria-label="<?= $label('messages') ?>"></div>
+            <div id="history" tabindex="0" role="log" aria-label="<?= $label('messages') ?>">
+                <button id="older" type="button" hidden><?= $label('older') ?></button>
+            </div>
             <?php if ($can(Operation::Send)): ?>
             <form>
                 <div class="draftContext">

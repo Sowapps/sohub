@@ -20,7 +20,7 @@
     overflow-anchor: none;
 }
 #conversation textarea { max-height: min(9rem, 22dvh) }
-#conversation .heading { gap: 4px; min-height: 44px }
+#conversation .heading { gap: 6px; min-height: 56px; padding-block: 6px }
 #conversation .heading h1 { margin: 0; min-width: 0; flex: 1; font-size: 1.125rem }
 #conversation .heading button { display: flex; align-items: center; justify-content: center; padding: 0; min-height: 44px; min-width: 44px; margin: 0 }
 #conversation .heading #details { justify-content: start; width: 100%; gap: 6px; font: inherit; color: var(--ink) }
@@ -35,7 +35,14 @@
 #sessionDetails select { width: 100%; min-height: 44px; margin-top: 6px; padding: 6px; font: inherit; background: white; color: inherit; border: 1px solid var(--muted); border-radius: 10px }
 #sessionDetails button { width: 100%; font-weight: 600; margin-top: 6px }
 #sessionDetails #saveSharing { background: var(--accent); color: white; border-radius: 10px }
-#conversation .heading #older { width:44px; color:var(--muted) }
+#conversation #older {
+    display:block; min-height:44px; max-width:100%; margin:0 auto 6px;
+    padding:8px 14px; color:var(--accent); background:transparent; font-size:.875rem;
+}
+#history article.missingHistory {
+    max-width:100%; width:auto; padding:6px; margin:4px auto;
+    font-size:.8125rem; text-align:center; color:var(--muted); background:none;
+}
 #conversation .heading #sourceStatus { width:18px; flex:none; overflow:hidden; font-size:0 }
 #sourceStatus::before { content:"⚠"; font: 18px/1 system-ui; color:#955400 }
 #sessionDetails p { font-size: .875rem; line-height: 1.4; color: var(--muted) }
@@ -131,7 +138,7 @@
 #conversation #cancelReply { margin: 0; min-width: 44px; padding: 0; font-size: 1.35rem; font-weight: normal }
 @media (prefers-reduced-motion: reduce) { #history article { translate: none } }
 
-#details .peer { display:grid; min-width:0; text-align:left; line-height:1.15 }
+#details .peer { display:grid; row-gap:2px; min-width:0; text-align:left; line-height:1.15 }
 #activity, .sessionState { color:var(--muted); font-size:.8125rem; font-weight:500; line-height:1.35 }
 #activity { white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
 #activity[data-state=idle], .sessionState[data-state=idle] { color:#17654d }
