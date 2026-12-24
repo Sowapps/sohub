@@ -156,3 +156,5 @@ Compare the [restored draft](flow.html#mixed) and [local input](flow.html#remote
 
 A paused terminal or explicit client error has an explanatory status while fresh. Neither grants input. Staleness removes the instruction.
 In the [draft preview](flow.html#mixed), an unreadable draft leaves a warning that a new draft will replace it. The editor remains usable once the send queue has been checked. Opening or leaving alone must preserve the record. The original images and quote stay together on successful recovery.
+
+Keep the scrolling editor text inside fixed top and bottom insets. Even at minimum height one full 22 px line must fit, including while editing a multi-line message. The focus outline stays within the usable width.

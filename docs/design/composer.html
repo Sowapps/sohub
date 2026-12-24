@@ -127,6 +127,10 @@ textarea:focus{min-height:min(68px,27dvh)}
  .input:has(textarea:focus) #add:after{content:"Attachments"}
  body:has(textarea:focus) nav{display:none}
 }
+
+/* Keep the scrolling text inside two fixed gutters. */
+.input textarea{border:1px solid white;border-block-width:11px;padding-block:0;line-height:22px;outline:1px solid #938d88;outline-offset:-1px}
+.input textarea:focus{outline:2px solid #c2410c;outline-offset:-2px}
 </style>
 </head>
 <body>

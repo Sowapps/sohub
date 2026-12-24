@@ -49,6 +49,10 @@ button,a{font-weight:700}article{font-size:15px;padding:10px 12px;border-radius:
 #remote header a:after{content:"";position:absolute;top:3px;right:4px;width:10px;height:10px;border:2px solid white;border-radius:50%;background:#c2410c}
 #remote header small{font-weight:500}#remote .pill{color:#a5380c;background:#fff1e8;border-radius:22px;padding-inline:14px}
 #remote .history{padding-top:12px}#remote .history p{font-size:13px;text-align:center;color:#655f5b}#remote .tools button{min-width:0}
+
+/* Keep the scrolling text inside two fixed gutters. */
+.editing textarea{border:1px solid white;border-block-width:11px;padding-block:0;line-height:22px;outline:1px solid #938d88;outline-offset:-1px}
+.editing textarea:focus{outline:2px solid #c2410c;outline-offset:-2px}
 </style>
 <nav><a href="#mixed">Saved draft</a><a href="#remote">Remote work</a><a href="#remote" id="simulate">Change state</a><a href="#delivery">Delivery</a><a href="#list">Messages</a><a href="#resume">Resume</a><a href="#reconnect">Reconnect</a><a href="#connections">Sessions</a><a href="#refused">Refusal</a><a href="#chat">Compose</a><a href="#menu">Actions</a><a href="#contact">Contact</a><a href="#account">Sign in</a><a href="#expired">Access</a></nav>
 <main>
@@ -110,7 +114,7 @@ button,a{font-weight:700}article{font-size:15px;padding:10px 12px;border-radius:
 <div class="saved">Replying to Atlas · Any screenshots?</div>
 <div class="strip" aria-label="Four draft attachments"><span>01</span><span>02</span><span>03</span><span>04</span></div>
 <div class="editing"><div class="tools"><button id="reviewDraft">Check the saved draft again</button></div>
-<textarea aria-label="Saved draft">Here are the four screenshots.</textarea><button class="send" aria-label="Send">↑</button></div>
+<textarea aria-label="Saved draft">Here are the four screenshots. Please check the layout at the narrowest size and verify that the final line remains readable.</textarea><button class="send" aria-label="Send">↑</button></div>
 </section>
 </main><footer>Interactive preview · No data is sent</footer>
 <script>
