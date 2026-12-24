@@ -77,3 +77,9 @@ From the checkout under test, use `bash scripts/dev/checks.sh ACTION`. The runne
 Use separate processes for independent exercises. Wait for the end record and verify the revision before attributing a result. An interrupted launch or an incomplete log is inconclusive.
 
 For legacy Codex history on the development host use `python3 -IB scripts/dev/history.py check COUNT` with the independently verified number of earlier messages. It matches unique original user events to transmitted ledger records, live process identity and server attempts. `apply COUNT` requires approved history work and a verified deployment. It inserts only missing thread associations in one transaction, checks the resulting viewer projection and refuses conflicts. The host, source phone, actor and organization must match. It never outputs transcripts or identifiers. Rerunning the same operation is safe.
+
+### Review evidence
+
+Run `python3 -IB scripts/dev/review.py plan` before proposing work, `work` in the working checkout after each lot, `release` before publication and `close` before archiving the approval. These commands read private records and report counts without prompts. Keep the private approval's `review` object with the original `started` Unix time, `minutes` range, `alternative`, `observation`, `independent` review outcome, tested `counterexample` and full reviewed `revision`. The publication and deployment checks require the four written findings for the verified commit. Update the review after changes. Keep outstanding items in `follow_up`. Mark a closed record `resolved` only after all such items have evidence or a recorded disposition.
+
+The timing alert compares successful deployments of the same kind after at least three examples, using the last five and flagging elapsed times above 150% of the median. Treat this as a signal to investigate. The service replacement and build checks apply to every code-only delivery, including the first one.

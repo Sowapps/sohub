@@ -110,3 +110,11 @@ Target `v1.0.0-r3`. Preserve the original pairing boundary across recovery, retr
 ## Q · approved on 24 December 2026
 
 Target `v1.0.0-r4`. Reopen a single authorized conversation across changes of instance. Match verified previous sessions, preserve original messages and access boundaries, separate approvals from link confirmation and use full-width single mobile actions. Keep the existing V1 implementation denominator. Check revocation, ambiguous links, stale browser views, lost approval responses, version changes and both supported terminal clients. Retain physical Android checks separately.
+
+## R · approved on 24 December 2026
+
+Target `v1.0.0-r5`. Systematic review, runtime separation, fast development delivery and compatible rollback. Preserve V1 coverage. Verify the running release and the independent host connection.
+
+### Next review
+
+The operator requested a configurable catch-up window for visible messages, suggesting five as the default. Review when planning the next chat increment. Preserve the contact's sharing policy, deduplicate earlier messages and avoid retrospective notifications. Separately assess a second project using the same development service. Require distinct verified conversations and independent delivery. Both await their own plan.

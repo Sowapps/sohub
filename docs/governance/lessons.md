@@ -131,3 +131,7 @@ Repeated inline setup and manual log inspection obscured which checks completed.
 ### A connection can succeed while the phone still looks disconnected
 
 Measure host approval to first registration separately from user gesture to usable chat. The former omits the browser, gateway and any wait before approval. Capture both an authorized positive case and a stale or unrelated contact with the same label. Recover a lost approval by reading its exact receipt, including after reload. A browser tab announcing a different view only requests a new authenticated check. A denial must clear the private view. Never treat a slow response as proof that the session ended. See [renewal checks](../../tests/access/thread.cjs) and [maintenance commands](../../scripts/dev/README.md).
+
+## A working deployment can still waste time
+
+A code-only delivery rebuilt an image and stopped unrelated infrastructure. The previous checks established revision integrity but never asked which inputs had actually changed. Compare the runtime inputs, schema and application separately. Trace the serving code, process identities, time without a usable gateway and retained session. The regression exercise must catch a needless build and replacement of unaffected services. Use the same approach when reviewing repeated setup or manual diagnostics.

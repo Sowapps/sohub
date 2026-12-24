@@ -18,3 +18,7 @@ Read and maintain the [release register](docs/governance/releases.md) across ses
 - Prefer scoped versioned project scripts for container work. Keep the application, model clients, development hosting and production permissions distinct.
 
 Use the [repeatable checks](scripts/dev/README.md#repeatable-checks) for setup, tests, log summaries and assignment reviews. When a repeated procedure is missing, add a scoped script and reference it in the development guide within the approved tooling scope.
+
+## Systematic challenge
+
+Use the [four review stages](docs/governance/planning.md#systematic-review) on every plan. Challenge the workflow as well as the implementation. Read the prior measurements and open improvements before proposing work. Record a simpler alternative, an observation, an independent counter-review and a tested failure case before publishing. Revisit unresolved findings at closure. A finding never authorizes extra scope.

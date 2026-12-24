@@ -22,6 +22,13 @@ with tempfile.TemporaryDirectory() as tmp:
     denied('deploy')
     denied('publish')
     path.write_text(json.dumps(dict(data,verified='b'*40)))
+    denied('deploy')
+    review = dict(revision='a'*40, alternative='simpler option', observation='measured result',
+                  independent='second review', counterexample='refusal exercised')
+    path.write_text(json.dumps(dict(data,verified='b'*40,review=review)))
+    denied('deploy')
+    review['revision']='b'*40
+    path.write_text(json.dumps(dict(data,verified='b'*40,review=review)))
     check(directory,'deploy','b'*40)
     path.write_text(json.dumps(dict(data,approval='proposed')))
     denied('edit')

@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+# @author Florent HAZARD <f.hazard@sowapps.com>
+"""Read local evidence without printing private prompts, plans or command lines."""
+import collections
+import json
+from pathlib import Path
+import re
+import statistics
+import subprocess as sp
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def outcomes(folder, revision):
+    runs = collections.defaultdict(list)
+    for path in sorted(folder.glob(revision[:10]+'-*.log'), key=lambda p:p.stat().st_mtime):
+        with path.open('rb') as stream:
+            first = stream.readline(160).decode(errors='replace').strip()
+            stream.seek(max(0,path.stat().st_size-256))
+            lines = stream.read().decode(errors='replace').splitlines()
+        match = re.fullmatch(r'Start '+revision+r' ([a-z]+)', first)
+        if not match:
+            continue
+        name = match[1]
+        end = re.fullmatch(r'End '+name+r' (\d+)s exit (\d+)', lines[-1] if lines else '')
+        runs[name].append((int(end[1]),int(end[2])) if end else (None,None))
+    return runs
+
+
+def findings(runs):
+    for name, attempts in sorted(runs.items()):
+        seconds, status = attempts[-1]
+        if len(attempts)>1:
+            yield f'{name} repeated {len(attempts)} times. Explain the retry or fix the runner.'
+        if status != 0:
+            yield f'{name} latest run failed or incomplete.'
+        else:
+            yield f'{name} passed in {seconds}s.'
+
+
+def compare(samples):
+    if not samples:
+        yield 'No deployment measurements yet.'
+        return
+    last = samples[-1]
+    if last['mode']=='code' and last['built']:
+        yield 'Unexpected runtime build during a code delivery.'
+    if last['mode']=='code' and last['infrastructure_changed']:
+        yield 'Unrelated service replacement during a code delivery.'
+    peers = [r['seconds'] for r in samples[:-1] if r['mode']==last['mode'] and r['ok']]
+    if len(peers)>=3:
+        typical = statistics.median(peers[-5:])
+        if last['seconds']>typical*1.5:
+            yield f"Slower than the recent median of {typical:.1f}s. Inspect the critical path."
+    if not last['ok']:
+        yield 'Last deployment failed. Confirm the serving revision before retrying.'
+    yield f"Latest {last['mode']} deployment {last['seconds']:.1f}s, {len(peers)} comparable successes."
+
+
+def main(phase):
+    local = ROOT/'local'
+    supervisor = local/'supervisor'
+    path = supervisor/'active.json'
+    head = sp.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
+    print(phase, head[:10])
+    journal = local/'forge/deployments.jsonl'
+    samples = [json.loads(line) for line in journal.read_text().splitlines()] if journal.exists() else []
+    print(*compare(samples),sep='\n')
+    for item in sorted(supervisor.glob('*.closed.json')):
+        prior = json.loads(item.read_text())
+        if prior.get('review',{}).get('follow_up') and not prior.get('resolved'):
+            print('Review outstanding follow-up in',item.name)
+    if phase=='plan':
+        print('Challenge the need, permissions, simpler alternative and measured baseline.')
+        return
+    record = json.loads(path.read_text())
+    changed = sp.check_output(['git','diff','--name-only',record['base']],cwd=ROOT,text=True).splitlines()
+    print(len(changed),'tracked changes')
+    if any(f.startswith('web/') for f in changed) and not any(f.startswith('docs/design/') for f in changed):
+        print('Check design evidence before any interface change.')
+    if any(f.startswith('database/') for f in changed):
+        print('Review migration compatibility and recovery before switching.')
+    if any(f.startswith(('docker/','scripts/dev/forge')) for f in changed):
+        print('Check runtime reuse, long-running processes, outage and rollback.')
+    print(*findings(outcomes(local/'checks',head)),sep='\n')
+    if phase=='work':
+        return
+    if record.get('verified')!=head:
+        sys.exit('This revision has no acceptance record.')
+    sp.run([sys.executable,'-IB','scripts/dev/authority.py','publish'],cwd=ROOT,check=True)
+    if phase=='close':
+        review=record['review']
+        low,high=review['minutes']
+        elapsed=(time.time()-review['started'])/60
+        print(f'Elapsed {elapsed:.1f} min vs {low}–{high}.',
+              'Recalibrate the next comparable plan.' if not low<=elapsed<=high else 'Within estimate.')
+        if review.get('follow_up'):
+            print('Carry unresolved improvements forward before archiving.')
+
+
+if __name__=='__main__':
+    if len(sys.argv)!=2 or sys.argv[1] not in ('plan','work','release','close'):
+        sys.exit('Usage: review.py plan|work|release|close')
+    main(sys.argv[1])

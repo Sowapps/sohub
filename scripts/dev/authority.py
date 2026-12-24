@@ -21,8 +21,13 @@ def check(directory, action, revision):
             or not re.fullmatch(r'v\d+\.\d+\.\d+(-r\d+)?', record['version'])
             or not re.fullmatch('[a-f0-9]{40}',record['base'])):
         raise ValueError()
-    if action in ('publish','deploy') and record.get('verified') != revision:
-        raise ValueError()
+    if action in ('publish','deploy'):
+        review = record.get('review', {})
+        if record.get('verified') != revision or review.get('revision') != revision:
+            raise ValueError()
+        for field in ('alternative','observation','independent','counterexample'):
+            if not isinstance(review.get(field),str) or not review[field].strip():
+                raise ValueError()
     return record
 
 
@@ -41,7 +46,7 @@ def main():
         record = check(directory,args[0],revision)
         sp.run([*git,'merge-base','--is-ancestor',record['base'],revision],check=True)
     except (OSError,ValueError,TypeError,KeyError,sp.CalledProcessError):
-        sys.exit('Stopped. Check the approved plan, action and verified revision.')
+        sys.exit('Stopped. Check the approved plan, action, independent review and verified revision.')
     print(record['plan'],record['version'],args[0],revision[:10])
 
 

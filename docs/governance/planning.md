@@ -42,3 +42,16 @@ Close with the outcome, original estimate, elapsed and active time, waits and ca
 ## Approval boundary
 
 The operator approves one presented plan at a time. Before starting or resuming a lot, match the explicit GO, scope, checkout and release using the [supervisor scope check](../../scripts/dev/README.md#supervisor-scope). A correction reported during review belongs in the next proposal. Record the decision and the affected outcome. Include any publication and hosting operations in the approved plan. Close the private record immediately after delivery or suspension.
+
+## Systematic review
+
+Run `python3 -IB scripts/dev/review.py STAGE` in the relevant checkout. Follow [the private record format](../../scripts/dev/README.md#review-evidence). Keep the operator report short.
+
+| Stage | Decision and evidence |
+| --- | --- |
+| plan | Review unresolved findings and comparable durations. What assumption makes this work necessary? Compare the simplest option with the current path using the same success and failure criteria. |
+| work | After each lot inspect retries, missing results, avoidable commands and waits. Measure the slowest step. Fix or automate recurrent friction within scope and run a counterexample. |
+| release | Have a second reader challenge the candidate independently. Give them the user outcome and risks, then verify their claims. Record what changed, what was rejected and why. A partial review leaves its uncovered checks open. |
+| close | Compare actual elapsed time with the original forecast, service disruption and recent comparable runs. Capture the reason for variance. Keep confirmed lessons public and operational evidence private. Carry each unresolved item to a plan or release criterion. |
+
+Check from the user's side, including stale data and interruption. Passing tests do not establish that a workflow is efficient. Revisit earlier decisions when assumptions, client versions or measurements change. Repeated work, unnecessary service restarts and unexplained regressions deserve the same scrutiny as defects. Review warnings prompt investigation. They do not grant permission to expand scope.
