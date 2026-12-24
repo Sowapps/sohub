@@ -71,6 +71,24 @@ $f->check(!$journey()['items'] && !isset($rows()[$newContact]['preview']), 'Arch
 $f->sql('INSERT INTO allowed_contact VALUES (?,?,?)',[$f->id('home'),$ctx,$contact]);
 $long = str_repeat('é', 120).'Hidden suffix';
 $outgoing = $call(Operation::Send, ['target'=>['kind'=>'contact_point','id'=>$newContact], 'content'=>$text($long)], 202);
+require dirname(__DIR__,2).'/scripts/history.php';
+$simulate($outgoing,$f->id('renewed'),$nextHost['credential']);
+$evidence = fn ($sent) => $f->sql("SELECT m.id AS message,m.target_id AS contact,m.target_instance_id AS instance,a.id AS attempt
+    FROM message m JOIN delivery d ON d.message_id=m.id JOIN delivery_attempt a ON a.delivery_id=d.id
+    WHERE m.id=? AND a.outcome='transmitted'",[$sent['id']])->fetch(PDO::FETCH_ASSOC);
+$pin = ['thread'=>$thread,'expected'=>2,'active'=>$evidence($outgoing),'prior'=>[$evidence($message)]]
+    + $f->sql('SELECT actor_id AS actor, organization_id AS organization FROM access_context WHERE id=?',[$ctx])->fetch(PDO::FETCH_ASSOC);
+$store = new Database($db);
+$f->sql('DELETE FROM session_thread WHERE contact_id=?',[$contact]);
+$f->check(legacyHistory($store,$pin,false)['messages']===2 && count($journey()['items'])===1, 'Check does not write');
+foreach ([['expected'=>1],['thread'=>hash('sha256','conflict')],['prior'=>[$pin['active']]]] as $wrong) {
+    try {
+        legacyHistory($store,$wrong+$pin,true);
+        $f->check(false,'Wrong receipts must fail');
+    } catch (\Sowapps\SoHub\Protocol\Fault) {}
+}
+$f->check(legacyHistory($store,$pin,true)['verified'] && legacyHistory($store,$pin,true)['verified']
+    && count($journey()['items'])===3,'Legacy association is idempotent and preserves messages');
 $preview = $list()[$newContact]['preview'];
 $f->check($preview['direction'] === 'outgoing' && $preview['id'] === $outgoing['id']
     && $preview['text'] === str_repeat('é', 120), 'Sender sees at most 120 Unicode characters');

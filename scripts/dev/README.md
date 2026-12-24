@@ -75,3 +75,5 @@ From the checkout under test, use `bash scripts/dev/checks.sh ACTION`. The runne
 | `outage` | Committed discovery outage, simulated push and revocation |
 
 Use separate processes for independent exercises. Wait for the end record and verify the revision before attributing a result. An interrupted launch or an incomplete log is inconclusive.
+
+For legacy Codex history on the development host use `python3 -IB scripts/dev/history.py check COUNT` with the independently verified number of earlier messages. It matches unique original user events to transmitted ledger records, live process identity and server attempts. `apply COUNT` requires approved history work and a verified deployment. It inserts only missing thread associations in one transaction, checks the resulting viewer projection and refuses conflicts. The host, source phone, actor and organization must match. It never outputs transcripts or identifiers. Rerunning the same operation is safe.

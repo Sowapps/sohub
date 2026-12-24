@@ -53,7 +53,7 @@ final class SessionWindow
             WHERE o.actor_id=:actor AND o.source_id=:source AND o.organization_id=:organization
                 AND NOT EXISTS (SELECT 1 FROM person_access WHERE actor_id=peer.actor_id AND NOT usable)
             WINDOW family AS (PARTITION BY o.device_id, coalesce(t.thread_key,o.contact::text)),
-                newest AS (family ORDER BY (o.closed IS NULL) DESC, o.contact DESC)
+                newest AS (family ORDER BY o.closed DESC NULLS FIRST, o.contact DESC)
             SQL;
     }
 
