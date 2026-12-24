@@ -129,6 +129,8 @@ try {
     require __DIR__.'/access/administration.php';
     if (in_array('--browser', $argv, true)) {
         $grant('phone', Operation::RemoveDevice);
+        $grant('phone', Operation::Preferences);
+        $grant('phone', Operation::Configure);
         $accessBrowser = true;
         require __DIR__.'/http/run.php';
     } else {

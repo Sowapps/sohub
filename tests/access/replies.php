@@ -77,3 +77,6 @@ $f->check(!$call(Operation::Inbox, $filter)['items'], 'Receipt clears work');
 $history = $call(Operation::History, [])['items'];
 $f->check(count($history) === 2 && $history[0]['content']['text'] === 'Synthetic reply'
     && $history[0]['in_reply_to'] === $history[1]['id'], 'Web history receives one correlated reply');
+$f->check(isset($history[0]['received_at'],$history[1]['transmitted_at'],$history[1]['received_at'])
+    && !isset($history[0]['transmitted_at'],$history[0]['original_request_id'])
+    && $history[1]['created_at']===$message['created_at'], 'Only attested delivery events and the original creation time');

@@ -44,6 +44,11 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         await ctx.addCookies([{name:'__Host-sohub-device', value:process.env.TEST_DEVICE, url:hub, secure:true}]);
         await page.goto(hub + '/app/');
         const login = page.locator('button[value=login]');
+        await login.waitFor();
+        assert(await page.locator('.brand').isVisible());
+        assert((await page.locator('[name=email]').boundingBox()).y < 330);
+        assert((await login.boundingBox()).y < 550);
+        if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/account.png'});
         await login.click();
         assert.equal(await login.getAttribute('aria-busy'),null);
         await page.evaluate(()=>document.addEventListener('submit',event=>{

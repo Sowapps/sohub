@@ -104,18 +104,19 @@ const attachments = (() => {
         notice(chat,t.clipboardUnavailable);
     }
 
+    function pick(chat,id) {
+        if (dialog.open) dialog.close();
+        const input = $(id);
+        input.value = '';
+        input.onchange = () => add(chat,[...input.files]);
+        input.click();
+    }
+
     function choose(chat) {
-        function pick(id) {
-            dialog.close();
-            const input = $(id);
-            input.value = '';
-            input.onchange = () => add(chat,[...input.files]);
-            input.click();
-        }
         const items = [];
         if (allowed(chat) && !(chat.files?.length >= 4)) items.push(
-            button(t.gallery,()=>pick('#gallery'),'M3 4h18v16H3zM3 17l5-5 4 4 4-6 5 7M8 8h1'),
-            button(t.camera,()=>pick('#camera'),'M3 6h5l2-3h4l2 3h5v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0'),
+            button(t.gallery,()=>pick(chat,'#gallery'),'M3 4h18v16H3zM3 17l5-5 4 4 4-6 5 7M8 8h1'),
+            button(t.camera,()=>pick(chat,'#camera'),'M3 6h5l2-3h4l2 3h5v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0'),
         );
         if (items.length && navigator.clipboard?.read) items.push(button(t.pasteImage,()=>{
             dialog.close();
@@ -151,6 +152,12 @@ const attachments = (() => {
         timing.textContent = t.guide+' ⌄';
         timing.onclick = () => choose(chat);
         plus.onclick = () => choose(chat);
+        const tools = $('#shortcuts');
+        tools.hidden = !allowed(chat) || chat.files?.length >= 4;
+        if (!tools.children.length) {
+            tools.append(button(t.galleryShort,()=>pick(active,'#gallery'),'M3 4h18v16H3zM3 17l5-5 4 4 4-6 5 7M8 8h1'),
+                button(t.cameraShort,()=>pick(active,'#camera'),'M3 6h5l2-3h4l2 3h5v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0'));
+        }
         const rail = $('#imageRail');
         const files = chat.files || [];
         const key = [chat.point.id,busy,...files.map(file=>file.id)].join('/');
@@ -272,10 +279,9 @@ const attachments = (() => {
         bubble.prepend(row);
     }
 
-    function sent(chat) {
-        for (const item of chat.files || []) retain(item.id,{url:item.url});
-        chat.guide = false;
-        chat.files = [];
+    function sent(job) {
+        for (const item of job.files) retain(item.id,{url:item.url});
+        job.files = [];
     }
     function clear() {
         for (const chat of chats.values()) {

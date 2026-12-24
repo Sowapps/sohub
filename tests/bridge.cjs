@@ -270,6 +270,7 @@ async function sharing(phone, lines) {
     const mode = async value => {
         await details.click();
         await phone.locator('#sharing').waitFor();
+        await phone.locator('#technical summary').click();
         const id = phone.locator('#binding .identifier');
         assert.equal(await id.innerText(), await id.getAttribute('title'));
         await phone.locator('#shareMode').selectOption(value);
@@ -323,7 +324,7 @@ async function sharing(phone, lines) {
     assert.equal((await lines.next()).value, 'Reply confirmed.');
     await phone.waitForTimeout(3500);
     assert.equal(await articles.count(), 6);
-    assert(await phone.locator('#check').isHidden());
+    assert(await phone.locator('.retrySend').isHidden());
     await checkViewport(phone, 360, 420);
     await mode('explicit');
     const target = await phone.locator('#binding .identifier').getAttribute('title');

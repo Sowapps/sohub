@@ -259,7 +259,7 @@ async function syncHistory(older = false, background = false) {
         query.set('sessions','retained');
         if (older && chat.cursor) query.set('cursor', chat.cursor);
         const result = await request('messages.list.v1?' + query);
-        if (generation !== (chat.change || 0)) return;
+        if (blocked || generation !== (chat.change || 0)) return;
         if (result.archived_at || (chat.point.session_until && !result.session_until)) {
             const newlyClosed = !chat.point.archived_at;
             chat.point = {...chat.point, capabilities:[], archived_at:result.archived_at || chat.point.session_until};
@@ -287,9 +287,10 @@ async function syncHistory(older = false, background = false) {
         }
         const rows = result.items.filter(item => item.contact_point_id === chat.point.id
             && !(head && chat.sending && item.original_request_id === head.intent.request_id)).reverse().map(item => ({
+            acceptedAt:item.created_at, transmittedAt:item.transmitted_at, receivedAt:item.received_at,
             recovered: item.recovered, timing: item.content?.timing, images: item.content?.images,
             form: item.content?.form, questionUntil: item.question_until, answeredBy: item.answered_by,
-            observed: item.observed_as, createdAt: item.created_at,
+            observed: item.observed_as,
             id: item.id, replyTo: item.in_reply_to, text: item.content?.text, state: item.deliveries[0].state, direction: item.direction,
         }));
         let history = rows;
@@ -340,31 +341,41 @@ function row(item) {
     const enabled = !device && (canWrite(item) || rights.includes('messages.list'));
     const line = element(enabled ? 'button' : 'div', '', 'row');
     if (!device) {
-        const dot = element('span', '', 'dot');
-        dot.setAttribute('aria-hidden', 'true');
-        dot.dataset.state = item.availability;
-        line.append(dot);
+        const avatar = element('span', Array.from(item.name.trim())[0]?.toLocaleUpperCase() || '·', 'avatar');
+        avatar.setAttribute('aria-hidden', 'true');
+        avatar.dataset.state = item.availability;
+        line.append(avatar);
     }
     const body = element('span', '', 'detail');
     body.append(element('strong', item.name));
     line.append(body);
     if (!device) {
-        if (item.activity) {
-            body.append(element('small', locationLabel(item.activity)));
+        if (item.archived_at) {
+            line.dataset.archived = 'true';
+            body.append(element('small',t.archivedAt+' '+new Date(item.archived_at).toLocaleString(document.documentElement.lang,
+                {dateStyle:'short',timeStyle:'short'})));
+        } else if (item.activity) {
             const status = element('small', '', 'sessionState');
             status.point = item;
             updateLabel(status, item);
             body.append(status);
+        } else if (!item.preview) {
+            body.append(element('small',canWrite(item) ? t.text : enabled ? t.readOnly : t.unsupported));
         }
-        const date = item.archived_at || item.session_until;
-        if (date) {
-            const label = item.archived_at ? t.archivedAt : t.sessionUntil;
-            body.append(element('small', label + ' ' + new Date(date).toLocaleString(document.documentElement.lang,
-                {dateStyle:'short',timeStyle:'short'})));
-            if (item.archived_at) line.dataset.archived = 'true';
-        } else {
-            body.append(element('small', canWrite(item) ? t.text : enabled ? t.readOnly : t.unsupported));
-            line.append(displayId(item.id));
+        if (item.preview) {
+            const preview = element('small',item.preview.text ? messageView.preview(item.preview.text).trim() : t.newMessage,'excerpt');
+            preview.dir = 'auto';
+            body.append(preview);
+            const date = new Date(item.preview.created_at);
+            const stamp = element('time',date.toLocaleString(document.documentElement.lang,
+                date.toDateString() === new Date().toDateString() ? {hour:'2-digit',minute:'2-digit'} : {day:'2-digit',month:'2-digit'}));
+            stamp.dateTime = item.preview.created_at;
+            line.append(stamp);
+        }
+        if (item.unread > 0) {
+            const badge = element('span', String(item.unread), 'unread');
+            badge.setAttribute('aria-label',t.unread+' '+item.unread);
+            line.append(badge);
         }
     }
     if (enabled) line.addEventListener('click', () => select(item));
@@ -414,7 +425,17 @@ async function load(append = false, background = false) {
                     else $('#rows').append(group);
                 }
             }
-            group.append(row(item));
+            if (view === 'contacts' && item.archived_at) {
+                group = $('#archives');
+                if (!group) {
+                    group = element('section','');
+                    group.id = 'archives';
+                    group.append(element('h2',t.historyTitle));
+                    $('#rows').append(group);
+                }
+            }
+            if (group.id === 'rows') group.insertBefore(row(item), $('#archives'));
+            else group.append(row(item));
         }
         next = page.next_cursor;
         $('#more').hidden = !next;

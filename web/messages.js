@@ -121,7 +121,11 @@ const messageView = (() => {
         if (active !== chat || dialog.open || !bubble.isConnected) return;
         const choices = raw.get(chat);
         const heading = element('div','','messageTitle');
-        heading.append(element('strong', t.message));
+        const date = stamp => new Date(stamp).toLocaleString(document.documentElement.lang,
+            {year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+        const time = element('time',item.acceptedAt ? date(item.acceptedAt) : t.message);
+        if (item.acceptedAt) time.dateTime = item.acceptedAt;
+        heading.append(time);
         const close = element('button','×');
         close.type = 'button';
         close.setAttribute('aria-label',t.close);
@@ -129,6 +133,7 @@ const messageView = (() => {
         heading.append(close);
         dialog.replaceChildren(heading);
         const icons = {
+            info:'M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18M12 11v6M12 7v1',
             reply:'M9 5l-6 6 6 6M3 11h11a6 6 0 0 1 6 6v2',
             source:'m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16',
             copy:'M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4',
@@ -186,6 +191,32 @@ const messageView = (() => {
         }
         action(t.copyText, () => copy(false),'copy');
         action(t.copySource, () => copy(true));
+        action(t.messageInfo,()=>{
+            const info = element('dl','');
+            const add = (name,value) => info.append(element('dt',name),element('dd',value));
+            const incoming = item.direction === 'incoming' && item.observed !== 'local';
+            add(t.fromLabel,incoming ? chat.point.name : t.outgoing);
+            add(t.toLabel,incoming ? t.outgoing : chat.point.name);
+            if (item.acceptedAt) add(t.registeredAt,date(item.acceptedAt));
+            if (item.transmittedAt) add(t.submittedAt,date(item.transmittedAt));
+            if (item.receivedAt) add(t.confirmedAt,date(item.receivedAt));
+            add(t.deliveryState,t[item.state] || t.unknown);
+            add(t.messageId,item.id);
+            dialog.replaceChildren(heading,info);
+            action(t.copyId,async()=>{
+                try { await navigator.clipboard.writeText(item.id); dialog.close(); }
+                catch {
+                    const field = element('textarea','');
+                    field.value = item.id;
+                    field.readOnly = true;
+                    field.setAttribute('aria-label',t.copyId);
+                    dialog.replaceChildren(heading,field);
+                    field.select();
+                }
+            },'copy');
+            if (dialog.style.top) dialog.style.top = Math.max(8,Math.min(parseFloat(dialog.style.top),innerHeight-dialog.offsetHeight-8))+'px';
+            close.focus({preventScroll:true});
+        },'info');
         dialog.style.left = dialog.style.top = '';
         dialog.showModal();
         dialog.onclick = event => {

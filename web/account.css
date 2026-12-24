@@ -66,3 +66,10 @@ summary { cursor: pointer; font-size: .9375rem; font-weight: 600 }
 details p { margin: 12px 0; line-height: 1.5 }
 
 button[aria-busy=true] { cursor: progress; opacity: .8 }
+
+@media (max-width:759px) {
+    #page-sign-in .side { padding:20px 24px }
+    #page-sign-in .side > :not(.brand) { display:none }
+    #page-sign-in .body { padding:22px 24px; gap:18px }
+    #page-sign-in h1 { font-size:1.45rem }
+}

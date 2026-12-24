@@ -149,10 +149,15 @@ $connection = static function () use ($offer, $escape, $label) {
                 <?php endif ?>
             </div>
             <dialog id="sessionDetails" aria-labelledby="detailTitle">
+                <div class="handle"></div>
                 <h2 id="detailTitle"></h2>
+                <small class="sessionState" id="detailState"></small>
+                <p id="detailExpiry" hidden></p>
+                <details id="technical"><summary><?= $label('technical') ?></summary>
                 <p id="observation" hidden></p>
                 <small><?= $label('contactIdentifier') ?></small>
                 <p class="identifier" id="binding"></p>
+                </details>
                 <div id="sharing" hidden>
                     <label><?= $label('shareMode') ?>
                         <select id="shareMode">
@@ -168,7 +173,7 @@ $connection = static function () use ($offer, $escape, $label) {
                             <option value="progress"><?= $label('shareProgress') ?></option>
                         </select>
                     </label>
-                    <p class="meta"><?= $label('shareHelp') ?></p>
+                    <p id="shareHelp" class="meta"></p>
                     <button id="saveSharing" type="button"><?= $label('saveRights') ?></button>
                 </div>
                 <p id="sharingStatus" role="status"></p>
@@ -192,9 +197,12 @@ $connection = static function () use ($offer, $escape, $label) {
                 <input hidden type="file" id="gallery" accept="image/png,image/jpeg,image/webp" multiple>
                 <input hidden type="file" id="camera" accept="image/png,image/jpeg,image/webp" capture="environment">
                 <div class="compose">
+                    <div class="composeTools">
                     <button id="attach" type="button" aria-haspopup="dialog" aria-label="<?= $label('moreActions') ?>" hidden>
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                     </button>
+                    <div id="shortcuts" hidden></div>
+                    </div>
                     <textarea id="draft" rows="1" maxlength="16384" aria-label="<?= $label('message') ?>"
                               placeholder="<?= $label('placeholder') ?>" required></textarea>
                     <button class="primary" type="submit" disabled aria-label="<?= $label('send') ?>">
@@ -202,7 +210,7 @@ $connection = static function () use ($offer, $escape, $label) {
                     </button>
                 </div>
                 <p id="notice" role="status"></p>
-                <button id="check" type="button" hidden><?= $label('check') ?></button>
+
             </form>
             <?php endif ?>
         </section>

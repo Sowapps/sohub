@@ -12,7 +12,9 @@ function updateLabel(node, point) {
     const state = closed ? 'offline' : navigator.onLine && age >= -2000 && age < 15000
         ? data.state : 'unknown';
     const key = 'activity' + state.charAt(0).toUpperCase() + state.slice(1);
-    const text = t[key] || t.activityUnknown;
+    const location = node.classList.contains('sessionState')
+        ? [data.server,data.project].filter(value=>value && !point.name.includes(value)) : [];
+    const text = [t[key] || t.activityUnknown,...location].join(' · ');
     if (node.textContent !== text) node.textContent = text;
     if (node.dataset.state !== state) node.dataset.state = state;
 }
@@ -26,12 +28,16 @@ function showActivity() {
     if (!data) return;
     updateLabel(heading, active.point);
     const state = heading.dataset.state;
+    const summary = $('#detailState');
+    summary.dataset.state = state;
+    summary.textContent = [heading.textContent,locationLabel(data)].filter(Boolean).join(' · ');
     const link = state === 'offline' ? t.linkClosed : state === 'unknown' ? t.linkMissing : t.linkSeen;
     const guiding = ['working','thinking'].includes(state) && active.point.capabilities.includes('turn.steer.v1');
     const readiness = state === 'idle' ? t.inputRecheck : guiding ? t.inputGuide
         : ['unknown','offline'].includes(state) ? t.inputUnknown : t.inputWait;
     for (const receipt of document.querySelectorAll('#history [data-queued]')) {
-        const label = ['draft','permission','paused','question'].includes(state) ? t.queuedWait : t.recorded;
+        const label = ['draft','permission','paused','question'].includes(state)
+            ? t.queueReason+' · '+heading.textContent : t.recorded;
         if (receipt.textContent !== label) receipt.textContent = label;
     }
     const detail = [locationLabel(data), heading.textContent, link, readiness,

@@ -4,8 +4,8 @@
 // One FIFO per conversation in the current authenticated document. No data crosses sign-out.
 // Every queued send owns its reference, recipient, reply, delivery mode and attachment objects.
 const outbox = (() => {
-    const current = (chat, job) => !blocked && chats.get(chat.point.id) === chat
-        && chat.queue[0] === job && canWrite(chat.point);
+    const present = (chat,job) => !blocked && chats.get(chat.point.id) === chat && chat.queue[0] === job;
+    const current = (chat,job) => present(chat,job) && canWrite(chat.point);
     const refresh = chat => { if (!blocked && active === chat) renderChat(); };
     function submit(event) {
         event.preventDefault();
@@ -23,7 +23,7 @@ const outbox = (() => {
             expires_at: new Date(now + 15 * 60 * 1000).toISOString().replace(/\.\d+Z$/, 'Z'),
             input: {...(chat.reply ? {in_reply_to:chat.reply} : {target:{kind:'contact_point',id:chat.point.id}}),content},
         };
-        const job = {intent, target:chat.point.id, files:chat.files || [], at:new Date(now).toISOString(), state:'localQueued'};
+        const job = {intent, target:chat.point.id, files:chat.files || [], state:'localQueued'};
         chat.queue.push(job);
         chat.text = chat.notice = '';
         chat.files = [];
@@ -40,10 +40,10 @@ const outbox = (() => {
         const {input} = job.intent;
         if (!result?.id || !result.deliveries?.[0] || result.in_reply_to !== input.in_reply_to
             || (result.content && result.content.text !== input.content.text)) throw new Error('request_conflict');
-        if (!current(chat,job)) return;
+        if (!present(chat,job)) return;
         chat.change = (chat.change || 0) + 1;
         const item = chat.history.find(i => i.id === result.id);
-        if (!item) chat.history.push({id:result.id, direction:'outgoing', createdAt:result.created_at,
+        if (!item) chat.history.push({id:result.id, direction:'outgoing', acceptedAt:result.created_at,
             text:input.content.text, images:input.content.images, replyTo:input.in_reply_to,
             timing:input.content.timing, state:result.deliveries[0].state});
         attachments.sent(job);
@@ -79,16 +79,22 @@ const outbox = (() => {
                 accept(chat,job,await request('messages.send.v1',job.intent));
             }
         } catch (error) {
-            if (!current(chat,job)) return;
+            if (!present(chat,job)) return;
             const code = error.message;
             const rejected = {rate_limited:t.throttled, invalid_input:t.invalid, not_found:t.missing,
                 unsupported_capability:t.missing, expired:t.expired};
-            if (job.uncertain) job.error = code === 'not_found' ? t.noProof : t.uncertain;
+            if (job.uncertain) {
+                job.missing = code === 'not_found';
+                job.error = job.missing ? t.noProof : t.uncertain;
+            }
+            else if (code === 'offline') job.error = t.offlineMessage;
             else if (!submitted) job.error = t.imageFailed;
             else if (Object.hasOwn(rejected,code)) job.error = rejected[code];
             else {
                 job.uncertain = true;
                 if (!rights.includes('messages.get') || code === 'request_conflict') job.error = t.uncertain;
+                setTimeout(()=>{if (present(chat,job) && job.uncertain) refresh(chat);},
+                    Math.max(0,Date.parse(job.intent.expires_at)-Date.now()+100));
             }
         } finally {
             chat.sending = false;
@@ -103,18 +109,35 @@ const outbox = (() => {
             const {content,in_reply_to} = job.intent.input;
             if (in_reply_to) bubble.append(element('blockquote',shortQuote(chat.history.find(row=>row.id===in_reply_to))));
             attachments.queued(bubble,job);
-            bubble.append(element('p',content.text),element('small',job.error || t[job.state]));
+            bubble.append(element('p',content.text),element('small',chat.point.archived_at ? t.undelivered
+                : job.error || t[job.state]));
             if (job.error && canWrite(chat.point)) {
+                const expired = Date.parse(job.intent.expires_at) <= Date.now();
                 const retry = element('button',job.uncertain ? t.check : t.retrySend,'retrySend');
                 retry.type = 'button';
-                retry.disabled = !navigator.onLine || (job.uncertain && !rights.includes('messages.get'));
+                retry.disabled = !navigator.onLine || (job.uncertain && !rights.includes('messages.get'))
+                    || (!job.uncertain && expired);
                 retry.onclick = () => {
                     if (!current(chat,job) || chat.sending) return;
                     job.error = '';
                     void drain(chat);
                 };
                 bubble.append(retry);
-                if (!job.uncertain) {
+                // After a negative lookup an explicit retry reuses the exact same
+                // request, including its original deadline. A racing commit deduplicates.
+                if (job.uncertain && job.missing && !expired) {
+                    const replay = element('button',t.retrySend);
+                    replay.type = 'button';
+                    replay.disabled = !navigator.onLine;
+                    replay.onclick = () => {
+                        if (!current(chat,job) || chat.sending || !job.missing || !navigator.onLine) return;
+                        job.missing = job.uncertain = false;
+                        job.error = '';
+                        void drain(chat);
+                    };
+                    bubble.append(replay);
+                }
+                if (!job.uncertain || expired) {
                     const cancel = element('button',t.cancel);
                     cancel.type = 'button';
                     cancel.onclick = () => {
@@ -138,6 +161,7 @@ const outbox = (() => {
             if (head) { refresh(chat); void drain(chat); }
         }
     });
+    window.addEventListener('offline',()=>{ if (active?.queue.length) refresh(active); });
     window.addEventListener('beforeunload',event=>{
         if (!blocked && [...chats.values()].some(chat=>chat.queue.length)) {
             event.preventDefault();

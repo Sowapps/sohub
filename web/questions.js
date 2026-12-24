@@ -240,6 +240,10 @@ const questionBoard = (() => {
     // Idempotent: only changes what differs, so polling never disturbs typing, focus or the live region.
     function apply(state) {
         const { node, chat } = state;
+        if (state.item.answeredBy && chat.formPending === state) {
+            chat.formPending = null;
+            queueMicrotask(()=>outbox.drain(chat));
+        }
         const hadFocus = node.contains(document.activeElement);
         const m = mode(state);
         const locked = m !== 'open' || state.sending;
@@ -292,10 +296,10 @@ const questionBoard = (() => {
         }
         chat.change = (chat.change || 0) + 1;
         if (!chat.history.some(row => row.id === result.id)) {
-            chat.history.push({ id: result.id, text: content.text, replyTo: item.id, state: result.deliveries[0].state });
+            chat.history.push({ id: result.id, acceptedAt:result.created_at, text: content.text, replyTo: item.id, state: result.deliveries[0].state });
         }
         const held = state.node.contains(document.activeElement);
-        state.chat.formPending = null;
+        if (chat.formPending === state) chat.formPending = null;
         queueMicrotask(()=>outbox.drain(chat));
         state.answeredId = result.id;
         state.intent = null;

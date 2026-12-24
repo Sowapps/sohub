@@ -35,10 +35,15 @@ final readonly class HostLink implements Link
     private const string FIRST = <<<'SQL'
         NOT EXISTS (
             SELECT 1 FROM message earlier JOIN delivery prior ON prior.message_id = earlier.id
+            JOIN message_audit origin ON origin.message_id = earlier.id
+            JOIN access_context owner ON owner.id = origin.context_id
             WHERE earlier.organization_id = m.organization_id AND earlier.source_id = m.source_id
                 AND earlier.target_id = m.target_id AND earlier.target_instance_id = m.target_instance_id
                 AND (earlier.created_at, earlier.id) < (m.created_at, m.id)
                 AND prior.state IN ('recorded','unknown') AND earlier.expires_at > statement_timestamp()
+                AND ((owner.revoked_at IS NULL AND owner.expires_at > statement_timestamp())
+                    OR EXISTS (SELECT 1 FROM delivery_attempt a WHERE a.delivery_id=prior.id
+                        AND a.outcome IS NULL AND a.submit_before > statement_timestamp()))
         )
         SQL;
 

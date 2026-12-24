@@ -58,7 +58,7 @@ module.exports = async function images(context,base) {
         await page.getByText('Guider le travail en cours',{exact:true}).tap();
         assert(await page.locator('#timing').isVisible());
         await page.locator('#timing').tap();
-        await page.getByText('Attendre la disponibilité',{exact:true}).tap();
+        await page.getByText('Mettre en file sans interrompre',{exact:true}).tap();
         assert(await page.locator('#timing').isHidden());
         await page.locator('#attach').tap();
         await page.getByText('Guider le travail en cours',{exact:true}).tap();

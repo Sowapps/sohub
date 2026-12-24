@@ -79,7 +79,7 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
     const mode = $('#shareMode'), detail = $('#shareDetail'), save = $('#saveSharing');
     const status = $('#sharingStatus'), warning = $('#sourceStatus');
     let editing, selected, epoch = 0, checking = false;
-    const eligible = chat => chat && chat.point.capabilities.includes('sync.session.v1')
+    const eligible = chat => chat && !chat.point.archived_at && chat.point.capabilities.includes('sync.session.v1')
         && rights.includes('sessions.preferences') && rights.includes('sessions.configure');
     const read = chat => request('sessions.preferences.v1?contact_point_id='+chat.point.id);
     const configure = (policy, mode, detail) => request('sessions.configure.v1', {
@@ -109,20 +109,25 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
                 policy = await configure(policy, policy.mode, policy.detail);
                 if (sequence !== epoch || active !== chat) return;
             }
-            display(policy);
+            chat.policy = policy;
+            if (!dialog.open) display(policy);
             if (!policy.checked_at && policy.mode !== 'explicit') {
                 for (let i=0; i<5; ++i) {
                     await new Promise(resolve => setTimeout(resolve, 1300));
                     if (sequence !== epoch || active !== chat || blocked || !navigator.onLine) return;
                     policy = await read(chat);
                     if (sequence !== epoch || active !== chat) return;
-                    display(policy);
+                    chat.policy = policy;
+                    if (!dialog.open) display(policy);
                     if (policy.mode === 'explicit' || policy.checked_at) return;
                 }
                 failed();
             }
-        } catch {
-            if (sequence === epoch && active === chat) failed();
+        } catch (error) {
+            if (sequence === epoch && active === chat) {
+                denied(chat,error);
+                failed();
+            }
         }
     }
     document.addEventListener('sohub-contact', () => {
@@ -134,43 +139,119 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
         checking = true;
         try { await refresh(active, epoch, false); } finally { checking = false; }
     }, 30000);
+    let sheet = 0;
+    const same = (a,b) => a.mode === b.mode && a.detail === b.detail;
+    const settings = () => ({mode:mode.value,detail:detail.value});
+    const label = (select,value) => [...select.options].find(option=>option.value===value)?.textContent;
+    function help() {
+        detail.disabled = mode.value === 'explicit';
+        detail.closest('label').hidden = detail.disabled;
+        $('#shareHelp').textContent = {explicit:t.modeExplicit,demand:t.modeDemand,continuous:t.modeContinuous}[mode.value];
+    }
+    function fill(policy) {
+        editing = policy;
+        mode.disabled = false;
+        mode.value = policy.mode;
+        detail.value = policy.detail;
+        help();
+        $('#sharing').hidden = false;
+    }
+    function conflict(policy) {
+        editing = policy;
+        const description = [label(mode,policy.mode)];
+        if (policy.mode !== 'explicit') description.push(label(detail,policy.detail));
+        status.textContent = t.settingsConflict+' '+t.settingsCurrent+' · '+description.join(' · ');
+        save.textContent = t.review;
+    }
+    const current = (chat,n) => !blocked && selected===chat && active===chat && sheet===n && dialog.open;
+    function denied(chat,err) {
+        if (['not_found','denied','unsupported_capability'].includes(err.message)) {
+            chat.policy = null;
+            editing = null;
+            $('#sharing').hidden = true;
+        }
+    }
     $('#details').addEventListener('click', async () => {
         const chat = active;
         if (!chat || blocked) return;
+        ++epoch; // An older background read must not repopulate the sheet cache.
+        const n = ++sheet;
         selected = chat;
         editing = null;
+        $('#technical').open = false;
         $('#detailTitle').textContent = chat.point.name;
+        $('#detailState').hidden = !chat.point.activity;
+        const date = chat.point.archived_at || chat.point.session_until;
+        $('#detailExpiry').hidden = !date;
+        if (date) $('#detailExpiry').textContent = (chat.point.archived_at ? t.archivedAt : t.sessionUntil)
+            +' '+new Date(date).toLocaleString(document.documentElement.lang);
         $('#binding .identifier').textContent = chat.point.id;
         $('#sharing').hidden = true;
+        save.textContent = t.saveRights;
+        save.disabled = true;
         status.textContent = '';
+        if (eligible(chat) && chat.policy) fill(chat.policy);
         dialog.showModal();
         if (!eligible(chat)) return;
-        status.textContent = t.loading;
+        if (!navigator.onLine) { status.textContent = t.settingsMissing; return; }
+        if (!editing) status.textContent = t.settingsLoading;
         try {
             const policy = await read(chat);
-            if (selected !== chat || !dialog.open || active !== chat) return;
-            editing = policy;
-            mode.value = policy.mode;
-            detail.value = policy.detail;
-            detail.disabled = mode.value === 'explicit';
+            if (!current(chat,n)) return;
+            chat.policy = policy;
             save.disabled = false;
-            $('#sharing').hidden = false;
+            if (!editing || same(editing,settings()) || same(policy,settings())) fill(policy);
+            else if (!same(editing,policy)) return conflict(policy);
+            else editing = policy;
             display(policy);
-        } catch { status.textContent = t.shareFailed; }
+        } catch (error) {
+            if (!current(chat,n)) return;
+            denied(chat,error);
+            status.textContent = t.shareFailed;
+        }
     });
-    mode.addEventListener('change', () => { detail.disabled = mode.value === 'explicit'; });
+    mode.addEventListener('change',help);
     $('#closeDetails').addEventListener('click', () => dialog.close());
-    dialog.addEventListener('close', () => { selected = editing = null; });
+    dialog.addEventListener('close', () => {
+        if (!dialog.open) { ++sheet; selected = editing = null; }
+    });
+    let start;
+    const handle = dialog.querySelector('.handle');
+    handle.onpointerdown = event => {
+        start = event.clientY;
+        handle.setPointerCapture(event.pointerId);
+    };
+    handle.onpointercancel = () => {start = null};
+    handle.onpointerup = event => {
+        if (start != null && event.clientY-start > 50) dialog.close();
+        start = null;
+    };
     save.addEventListener('click', async () => {
         if (!editing || !selected || selected !== active || save.disabled) return;
-        const chat = selected;
-        save.disabled = true;
+        const chat = selected, n = sheet, draft = settings();
+        save.disabled = mode.disabled = detail.disabled = true;
         try {
-            const policy = await configure(editing, mode.value, detail.value);
-            if (active === chat) display(policy);
-            if (selected === chat && dialog.open) dialog.close();
-            if (active === chat) refresh(chat, ++epoch, false);
-        } catch { status.textContent = t.shareFailed; }
+            const fresh = await read(chat);
+            if (!current(chat,n)) return;
+            chat.policy = fresh;
+            if (!same(fresh,editing) && !same(fresh,draft)) return conflict(fresh);
+            const policy = same(fresh,draft) ? fresh : await configure(fresh,draft.mode,draft.detail);
+            if (!current(chat,n)) return;
+            chat.policy = policy;
+            display(policy);
+            dialog.close();
+            refresh(chat, ++epoch, false);
+        } catch (error) {
+            if (!current(chat,n)) return;
+            denied(chat,error);
+            status.textContent = t.shareFailed;
+        } finally {
+            if (current(chat,n)) {
+                mode.disabled = false;
+                help();
+                save.disabled = !editing;
+            }
+        }
     });
 })();
 
