@@ -8,7 +8,7 @@ The operator owns outcomes, approval and changes of direction. The project lead 
 
 ## Public repository
 
-**Operator decision, 23 December 2026.** The project lead manages GitHub publication for Sowapps/sohub. Pull and push on main and project branches are authorized without advance notice. Announce intended publications in plans, including tags, releases and assets. Check the exact revision and verify the resulting remote reference. Publishing a commit does not establish release readiness or authorize a production deployment.
+**Operator decision, 23 December 2026.** The project lead manages GitHub publication for Sowapps/sohub. Pull and push on main and project branches are authorized without advance notice. Announce intended publications in plans, including tags, releases and assets. In supervised checkouts, name each tag with its full commit in the approved plan. Check the exact revision and verify the resulting remote reference. Publishing a commit does not establish release readiness or authorize a production deployment.
 
 Keep the [front page](../../README.md) organized by reader goal. Product and operating guides live directly under docs, interface references in design, contracts in protocol, contributor practices and delivery history in governance, and tool instructions beside the scripts. Keep raw correspondence, account setup, session records and measurements out of all public branches and release assets.
 
@@ -21,7 +21,7 @@ Preserve reusable findings beside the decision or test they inform. Link the sou
 - [Changes to working practices](changes.md) records each process change, decision, superseded rule and verification.
 - [Planning and reporting](planning.md) covers the operator view, scope changes and acceptance during each lot.
 - [Lessons](lessons.md) explain which mistakes changed the process.
-- [V1 register](v1.md) gives the common basis for every progress percentage.
+- [v1.1 register](v1.1.md) gives the common basis for current progress percentages. The [V1 register](v1.md) is complete and closed.
 - [Development tools](../../scripts/dev/README.md) lists the available scripts and their limits.
 
 ## From request to release

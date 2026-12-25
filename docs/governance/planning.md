@@ -22,7 +22,7 @@ Lead with the result the user will be able to observe. Show the few points that 
 | Another lot | State its own result, independence or prerequisite | Range |
 | Integration | Check the complete journey and report remaining gaps | Range |
 
-Mention decisions that affect scope, time or authority. End the plan with **total estimated time · V1 current → target**. Announce a finish time only once execution begins.
+Mention decisions that affect scope, time or authority. End the plan with **total estimated time · current release progress → target**, using the [v1.1 register](v1.1.md). Announce a finish time only once execution begins.
 
 ## One approval for multiple lots
 
@@ -34,7 +34,7 @@ Review earlier measurements before estimating. Separate reusable work, newly add
 
 - Estimate each lot independently from comparable work, including any design still needed, implementation, acceptance, corrections and integration. State when evidence is weak. Distinguish active time, external waits and the operator's preferred check-in interval.
 - Sum sequential ranges. Count genuinely parallel work once for elapsed time. Describe constraints on simultaneous work. A two-hour autonomy window can be a checkpoint within a longer plan.
-- Derive progress from distinct pending [V1 outcomes](v1.md). Count each once, regardless of how many interfaces, tests or tasks it touches. Development plans should deliver a meaningful journey and target at least 5% of the full V1 scope. Go further when the work supports it. Research, documentation, tooling and verification alone earn no product credit.
+- Derive progress from distinct pending outcomes in the [current release register](v1.1.md). Count each once, regardless of how many interfaces, tests or tasks it touches. Development plans should deliver a meaningful journey and target at least 5% of the current release scope. Go further when the work supports it. Research, documentation, tooling and verification alone earn no product credit.
 - When revising a plan, compare retained, added and removed outcomes and the time attributed to each. Explain changes in estimates with evidence. Preserve previous forecasts. Use the [calculator](../../scripts/dev/README.md) when helpful. Arithmetic cannot validate feasibility.
 
 ## During execution and at closure

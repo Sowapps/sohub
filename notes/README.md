@@ -7,6 +7,7 @@ Start with the [shared rules](../AGENTS.md) and the [handover index](handover/RE
 | Current state, unresolved evidence and next action | [AF checkpoint](handover/AF.md) |
 | Decisions and conflict handling | [Operating decisions](decisions/supervision.md) |
 | Work waiting for a proposal | [Pending work](backlog/after-AE.md) and [release register](../docs/governance/releases.md) |
+| Return to the state before the handover | [Return point](handover/before-AF.md) |
 | Fresh checkout and lost private state | [Recovery](operations/recovery.md) |
 | Transfer and client controls | [Launcher guide](../scripts/dev/README.md#supervisor-handover) |
 

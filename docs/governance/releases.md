@@ -205,3 +205,7 @@ Qualify on the development host before considering a stable release. Keep real-d
 ### AF · 25 December 2026 · Supervision only
 
 The operator approved handover alone. The application candidate remains v1.1.0-r1. The [post-AE register](../../notes/backlog/after-AE.md) preserves quota visibility, alerts, the toast countdown, synchronization indicator, mobile inset, selector stability and reliability follow-up for the incoming lead's proposal. No development approval, tag or release is implied.
+
+### AG · 25 December 2026 · Return point
+
+The operator approved the tags `v1.1.0-r1` and `handover-AF`, the [return guide](../../notes/handover/before-AF.md) and the [v1.1 register](v1.1.md). The application is unchanged. Neither tag is a stable release. Retained for the next proposal, with no approval yet: the 13 pending items of the register, session names ending in Codex or Claude everywhere they are shown, a single terminal status bar, and the same conversation available from the terminal and the phone.

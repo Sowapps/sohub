@@ -66,3 +66,12 @@ The operator requested a durable handover across native clients. Private daily n
 AF follow-up. The operator selected current Opus at high effort for the interactive project lead. Keep the lead configuration independent of the review helper, preserve it across resume and check the actual response. The [client observations](../clients.md#25-december-2026--interactive-lead-profile) and [profile checks](../../tests/claude-profile.py) cover an upgraded executable, divergent model and wrong effort. This changes neither the application nor the host adapter.
 
 The operator flagged a handover prompt exposing a private tracking step and asking for conditional approval. The supervisor now keeps those steps internal and presents the next plan for a decision only when ready. Review the operator-facing handover message separately from the technical recovery checklist.
+
+### AG · 25 December 2026 · Return point and v1.1 progress
+
+The operator requested a documented return point before the handover, plans whose important information stands out, and progress reported on v1.1 because V1 is already published.
+
+- **Tags.** The push check accepted only a tag on the current commit and any name under the `tag` scope. It refused annotated tags and earlier releases. It now accepts a new tag only when the approved plan names it with its full commit, already on main. This supersedes the unnamed `tag` permission. Moving, deleting or publishing an unlisted tag remains refused. Verify with [the handover exercise](../../tests/handover.py) and [the authority checks](../../tests/authority.py).
+- **Progress.** The [v1.1 register](v1.1.md) replaces the V1 percentage in plans and reports. The V1 count is unchanged.
+- **Presentation and names.** [Shared rules](../../AGENTS.md) now cover both. Check each plan before showing it.
+- **Waiver.** The operator chose self-review for AG, without a rehearsal of the [return procedure](../../notes/handover/before-AF.md) or an independent review. This applies to AG only.
