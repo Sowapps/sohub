@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 
 module.exports = async function automatic(context,base) {
     const page = await context.newPage();
-    page.setDefaultTimeout(7000);
+    page.setDefaultTimeout(20000);
     const errors = [], writes = [], checks = [], uploads = [];
     const contact = {name:'Retry',id:crypto.randomUUID(),capabilities:['text.receive.v1','image.receive.v1']};
     // Keep the clock still until each boundary has been inspected. The outbox

@@ -275,7 +275,7 @@ One plan of twelve lots, approved from the phone. The operator's requests of the
 - **Messages.** Copy with a confirmation, selection of a passage, one touch to send a failed message again.
 - **One session.** The operator said that the link is technical and that only the session exists for a person. The word has left the app. A session resumes by itself after a failure, and a closed one can be opened again from the phone while it runs.
 - **Screen picture.** Kept in the conversation on this device only, with icons instead of words.
-- **Checks.** The complete acceptance runs in shares. Exercises that ran twice run once. Real clients rest only when documents or unrelated tests changed. They always ran against a simulated model, without any quota.
+- **Checks.** The complete acceptance runs in shares. Exercises that ran twice run once. Real clients run only when they are the subject. They always ran against a simulated model, without any quota.
 - **Corrections.** Plan card layout, fixed top margin of the session sheet, missing characters in pictures, socket of a dead relay, last known case of a message sent twice.
 
 Assigned to v1.2 in the same plan: local dictation, the Android application and the OS handover study.

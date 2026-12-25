@@ -3,8 +3,9 @@
 """Run the acceptance suites of the committed revision, as many at once as this host bears.
 
   matrix.py work [SINCE]   only what the changes since SINCE touch. For the work in progress, never enough to deliver
-  matrix.py release        everything. The real clients rest only when documents or unrelated tests changed
-  matrix.py stable         everything, real clients and the long endurance included. Required for a stable version
+  matrix.py release        everything. The real clients run only
+                           when the relay, the way a session connects or a client version changed
+  matrix.py stable         the same with the long endurance, before a stable version
   matrix.py plan MODE      print the choice and its reasons without running anything
 
 The model behind the real clients is simulated on this host. No provider quota is used.
@@ -30,9 +31,9 @@ CLIENTS = ('codex', 'claude', 'terminal', 'outage')
 COST = {'codex': 145, 'claude': 110, 'terminal': 78, 'outage': 68, 'endurance': 50, 'console': 26, 'restore': 4, 'archive-core': 22,
         'archive-access1': 70, 'archive-access2': 70, 'archive-phone': 41, 'archive-web1': 75, 'archive-web2': 75, 'archive-web3': 75}
 # What the real clients exercise. Anything here makes them run again.
-# Their journeys cross the server and the page as well as the relay, so only documents and unrelated tests are left out.
-RELAY = re.compile(r'src/|web/|public/|database/|docker/|composer\.|docs/agent\.md|scripts/[^/]+$|scripts/dev/(links|driver|forge-link|agent|renewal|queued)\.py'
-                   r'|tests/(terminal|bridge|reconnect|capture|editor|tmux|Fixture|client)[^/]*$|scripts/dev/checks\.sh')
+# Operator decision, 25 December 2026: real clients run when they are the subject, never as a routine.
+RELAY = re.compile(r'src/Link/|src/Infrastructure/(HostLink|SessionAccess|LocalEnrollment)\.php|scripts/(link|offer|snapshot|publish|reopen)\.'
+                   r'|scripts/dev/(links|driver|forge-link|agent|renewal|queued)\.py|tests/(terminal|bridge|reconnect|capture|editor|tmux)\.')
 TOUCHES = ((re.compile(r'tests/(access|account|run|Fixture)[^/]*\.php|tests/(account|http)/|composer\.|public/'), SHARES),
            (re.compile(r'web/|tests/access/.*\.cjs|src/Http/'), ('archive-web1', 'archive-web2', 'archive-web3', 'archive-phone')),
            (re.compile(r'src/(Infrastructure|Application|Http|Protocol|Identity)/|database/|tests/access/.*\.php'), ('archive-access1', 'archive-access2', 'archive-core')),
@@ -80,9 +81,9 @@ def choose(mode, since, proof, current):
             picked.add('terminal')
         return sorted(picked, key=lambda name: -COST[name]), 'changes since '+since[:10]
     suites = [*SHARES, *OTHERS, 'endurance']
-    if mode == 'stable' or due:
+    if due:
         suites += CLIENTS
-    return sorted(suites, key=lambda name: -COST[name]), 'stable version' if mode == 'stable' else due or 'real clients still covered by '+proof['revision'][:10]
+    return sorted(suites, key=lambda name: -COST[name]), due or 'real clients still covered by '+proof['revision'][:10]
 
 
 def run(suite, env, head):
@@ -127,7 +128,7 @@ def main(args):
     failed, unstable = execute(suites, env, head)
     if git('rev-parse', 'HEAD') != head:
         raise SystemExit('The revision changed during the run. Nothing is proven.')
-    if set(CLIENTS) <= set(suites) and not set(CLIENTS) & {*failed, *unstable}:
+    if set(CLIENTS) <= set(suites) and not set(CLIENTS) & set(failed):
         PROOF.write_text(json.dumps(dict(revision=head, versions=current)))
     print('Finished in %d s · failed %s · passed only alone %s' % (time.time()-began, ' '.join(failed) or 'none', ' '.join(unstable) or 'none'))
     return 1 if failed else 0

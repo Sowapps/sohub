@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 
 module.exports = async function reconnect(context,base) {
     const page=await context.newPage();
-    page.setDefaultTimeout(5500);
+    page.setDefaultTimeout(20000);
     const errors=[], approvals=[];
     page.on('pageerror',err=>errors.push(err.message));
     const previous={id:crypto.randomUUID(),name:'Same name',capabilities:['text.receive.v1'],

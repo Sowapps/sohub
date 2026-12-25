@@ -102,7 +102,7 @@ The operator requested a documented return point before the handover, plans whos
 
 ### AK · 25 December 2026 · Faster proof, one card per plan
 
-- **Acceptance.** The complete pass took nine minutes, with several exercises run twice. It now runs in shares through `matrix.py`. The operator asked why real agents run in tests. They are the real programs with a simulated model, because their screen and their journal are what SoHub reads. They rest only when documents or unrelated tests changed, and always run for a stable version.
+- **Acceptance.** The complete pass took nine minutes, with several exercises run twice. It now runs in shares through `matrix.py`. The operator asked why real agents run in tests. They are the real programs with a simulated model, because their screen and their journal are what SoHub reads. The operator decided that they run when they are the subject, and never as a routine.
 - **Messages during a plan.** The operator keeps writing while a plan runs. Record each message in `etat.md`, answer in one sentence and treat it at the end. A fault that blocks the person still comes first.
 - **Plan.** From one hour up, write durations in hours. A plan sent to the phone is valid only with its card and its GO button.
 - **Important text.** Text written between two tools can stay private in the client. Put what matters in the final reply.

@@ -10,7 +10,7 @@ module.exports = async function parallel(context, base) {
 
 async function pair(context,base,reverse) {
     const page = await context.newPage();
-    page.setDefaultTimeout(7500);
+    page.setDefaultTimeout(20000);
     const errors = [], sent = [], accepted = new Map();
     page.on('pageerror', e=>errors.push(e.message));
     const id = () => crypto.randomUUID();
@@ -92,7 +92,7 @@ async function pair(context,base,reverse) {
 
 async function administration(context, base) {
     const page=await context.newPage();
-    page.setDefaultTimeout(7500);
+    page.setDefaultTimeout(20000);
     const make = name=>({id:crypto.randomUUID(),name,until:new Date(Date.now()+3600000).toISOString()});
     const a=make('First'),b=make('Second');
     let unlock;

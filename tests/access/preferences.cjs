@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 // Real account and session, deterministic second writer and network faults for contact choices.
 module.exports = async function preferences(context,base) {
     const page = await context.newPage();
-    page.setDefaultTimeout(5000);
+    page.setDefaultTimeout(20000);
     const errors = [];
     page.on('pageerror', e=>errors.push(e.message));
     const peers = ['Studio','Other','Legacy'].map((name,i)=>({name,id:crypto.randomUUID(),

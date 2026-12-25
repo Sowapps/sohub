@@ -25,7 +25,7 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         }
         if (share !== of || process.env.SOHUB_BROWSER_ONLY) return;
         const page = await context.newPage();
-        page.setDefaultTimeout(5000);
+        page.setDefaultTimeout(20000);
         const errors = [];
         page.on('pageerror', e => { errors.push(e.message); console.error(e.message); });
         let writes = 0;

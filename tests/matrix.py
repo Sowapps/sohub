@@ -23,11 +23,11 @@ def choice(mode, files=(), proof=proof, current=same, ancestor=0):
 
 everything = SHARES | {'restore', 'console', 'endurance'}
 assert choice('release') == everything, 'Covered clients'
-assert choice('release', ['docs/link.md', 'tests/matrix.py', 'scripts/dev/matrix.py']) == everything
-for reason in (dict(files=['src/Link/TmuxPrompt.php']), dict(files=['src/Infrastructure/SessionWindow.php']), dict(files=['web/app.js']), dict(files=['scripts/dev/driver.py']), dict(files=['database/044_x.sql']), dict(proof=None),
+assert choice('release', ['web/app.js', 'src/Http/Web.php', 'docs/link.md']) == everything
+for reason in (dict(files=['src/Link/TmuxPrompt.php']), dict(files=['src/Infrastructure/HostLink.php']), dict(files=['scripts/dev/driver.py']), dict(proof=None),
                dict(current=dict(claude='3', codex='2')), dict(current=dict(claude=None, codex='2')), dict(ancestor=1)):
     assert choice('release', **reason) == everything | CLIENTS, reason
-assert choice('stable') == everything | CLIENTS
+assert choice('stable') == everything and choice('stable', ['src/Link/ClientTurn.php']) == everything | CLIENTS
 assert choice('work', ['web/app.js']) == {'archive-web1', 'archive-web2', 'archive-web3', 'archive-phone'}
 assert 'terminal' in choice('work', ['src/Link/ClientTurn.php']) and not choice('work', ['README.md'])
 

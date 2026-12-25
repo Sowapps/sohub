@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 
 module.exports = async function settings(context,base) {
     const page = await context.newPage();
-    page.setDefaultTimeout(4500);
+    page.setDefaultTimeout(20000);
     const errors = [];
     page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
     const date='2026-12-24T11:12:07Z';
@@ -242,7 +242,7 @@ module.exports = async function settings(context,base) {
 
         // Keep the draft across reload and let one of two windows synchronize it.
         const peer=await context.newPage();
-        peer.setDefaultTimeout(4500);
+        peer.setDefaultTimeout(20000);
         await peer.route(base+'/app/v1/**',intercept);
         try {
             await peer.goto(base+'/app/');

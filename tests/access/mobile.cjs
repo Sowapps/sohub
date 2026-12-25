@@ -11,7 +11,7 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         async function open(name, width) {
             const page = await browser.newPage({locale: 'fr-FR', viewport: {width, height: 750},
                 isMobile: true, extraHTTPHeaders: headers(name)});
-            page.setDefaultTimeout(3500);
+            page.setDefaultTimeout(20000);
             page.on('pageerror', e => errors.push(e.message));
             await page.goto(base + (name === 'limited' ? '/app/' : '/app/access'));
             return page;

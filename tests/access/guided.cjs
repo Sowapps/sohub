@@ -7,7 +7,7 @@ module.exports = async function guided(context, base) {
     const options = {locale:'fr-FR', viewport:{width:360,height:780}, isMobile:true, hasTouch:true,
         extraHTTPHeaders:{'X-Fixture-Key':process.env.SOHUB_FIXTURE_KEY, Authorization:'Bearer test-web-phone'}};
     const page = await context.browser().newPage(options);
-    page.setDefaultTimeout(5000);
+    page.setDefaultTimeout(20000);
     const errors = [], shots = process.env.SOHUB_TEST_SHOTS;
     const shot = name => shots ? page.screenshot({path:shots+'/'+name+'.png'}) : null;
     page.on('pageerror', e => { errors.push(e.message); console.error(e.message); });

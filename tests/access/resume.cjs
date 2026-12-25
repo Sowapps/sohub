@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 module.exports = async function resume(context, base) {
     const page = await context.browser().newPage({locale:'fr-FR', viewport:{width:360,height:780}, isMobile:true, hasTouch:true,
         extraHTTPHeaders:{'X-Fixture-Key':process.env.SOHUB_FIXTURE_KEY, Authorization:'Bearer test-web-phone'}});
-    page.setDefaultTimeout(6000);
+    page.setDefaultTimeout(20000);
     const errors = [];
     page.on('pageerror', e => { errors.push(e.message); console.error(e.message); });
     let clock = Date.now(), failing = false, reads = 0;

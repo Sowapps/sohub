@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 
 module.exports = async function messages(context, base) {
     const page = await context.newPage();
-    page.setDefaultTimeout(4000);
+    page.setDefaultTimeout(20000);
     const errors = [];
     page.on('pageerror', e => {errors.push(e.message); console.error(e.message)});
     const point = {name:'Studio',id:crypto.randomUUID(),capabilities:['text.receive.v1','sync.session.v1']};

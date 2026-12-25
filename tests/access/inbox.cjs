@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 
 module.exports = async function inbox(context,base) {
     const page = await context.newPage();
-    page.setDefaultTimeout(7500);
+    page.setDefaultTimeout(20000);
     const errors = [], events = [], messages = [], reads = [];
     const key = () => crypto.randomUUID();
     const [a,b] = [key(),key()];

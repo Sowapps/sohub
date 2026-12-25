@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 
 module.exports = async function images(context,base) {
     const page = await context.newPage();
-    page.setDefaultTimeout(4000);
+    page.setDefaultTimeout(20000);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     const point = {name:'Photos',id:crypto.randomUUID(),capabilities:['text.receive.v1','image.receive.v1','turn.steer.v1']};

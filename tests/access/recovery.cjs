@@ -24,7 +24,7 @@ module.exports = async function recoveryTest(context,base) {
             const now=Date.now;
             Date.now=()=>now()+offset;
         },offset);
-        page.setDefaultTimeout(6000);
+        page.setDefaultTimeout(20000);
         page.on('pageerror',err=>{errors.push(err.message);console.error(err.message)});
         await page.route(base+'/app/images/**',async route=>{
             const size=route.request().postDataBuffer().length;

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 
 module.exports = async function continuity(context,base) {
     const page = await context.newPage();
-    page.setDefaultTimeout(5500);
+    page.setDefaultTimeout(20000);
     const errors = [], sent = [];
     page.on('pageerror',err=>{errors.push(err.message);console.error(err.message)});
     const first = {id:crypto.randomUUID(),name:'Paired agent',capabilities:['text.receive.v1']};

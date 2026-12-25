@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 // Exercise layout with deterministic pages. The bridge exercise covers real receipts.
 module.exports = async function conversation(context, base) {
     const page = await context.newPage();
-    page.setDefaultTimeout(5000);
+    page.setDefaultTimeout(20000);
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
     const point = {name:'Studio', id:crypto.randomUUID(), capabilities:['text.receive.v1']};

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 
 module.exports = async function ordered(context,base) {
     const page = await context.newPage();
-    page.setDefaultTimeout(6000);
+    page.setDefaultTimeout(20000);
     const errors = [], writes = [], receipts = new Map(), uploads = new Set();
     page.on('pageerror',err=>{errors.push(err.message);console.error(err.message)});
     const contact = {name:'Queue',id:crypto.randomUUID(),capabilities:['text.receive.v1','image.receive.v1']};

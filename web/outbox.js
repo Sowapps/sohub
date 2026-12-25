@@ -28,11 +28,12 @@ const outbox = (() => {
     }
 
     // Only a message that certainly never reached the session. An uncertain one could arrive twice.
-    // The history is read again every few seconds, so the mark belongs to the message and not to its row.
+    // One copy only: preparing, waiting here, or already in the history. Pictures alone share one text, so it proves nothing.
     const again = new Set();
+    const copied = (chat,item) => again.has(item.id) || (!item.images?.length && (chat.queue.some(job => job.intent?.input.content.text === item.text)
+        || chat.history.slice(chat.history.findIndex(row => row.id === item.id)+1).some(row => row.direction === 'outgoing' && !row.observed && row.text === item.text)));
     const repeatable = (chat,item) => active === chat && !blocked && canWrite(chat.point) && rights.includes('messages.send') && item.direction === 'outgoing'
-        && !item.observed && !item.answered && !again.has(item.id) && !chat.queue.some(job => job.repeats === item.id)
-        && !chat.history.slice(chat.history.indexOf(item)+1).some(row => row.direction === 'outgoing' && !row.observed && row.text === item.text) && typeof item.text === 'string' && ['failed','expired'].includes(item.state);
+        && !item.observed && !item.answered && typeof item.text === 'string' && ['failed','expired'].includes(item.state) && !copied(chat,item);
     async function repeat(chat,item) {
         if (!repeatable(chat,item)) return;
         again.add(item.id);
@@ -43,7 +44,8 @@ const outbox = (() => {
         if (active !== chat || blocked || !canWrite(chat.point)) { again.delete(item.id); return; }
         const known = chat.history.some(row => row.id === item.replyTo && !row.earlier);
         enqueue(chat, item.text, known ? item.replyTo : null, item.timing === 'steer', files);
-        chat.queue.at(-1).repeats = item.id;
+        // The copy itself now prevents a second one, unless it holds pictures.
+        if (!item.images?.length) again.delete(item.id);
         refresh(chat);
         $('#history').scrollTop = $('#history').scrollHeight;
         void drain(chat);

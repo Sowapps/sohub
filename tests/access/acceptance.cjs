@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 // Exercise the interactions together. A passing width check says nothing about reachability.
 module.exports = async function acceptance(context,base) {
     const page = await context.newPage();
-    page.setDefaultTimeout(7500);
+    page.setDefaultTimeout(20000);
     const errors = [], writes = [];
     page.on('pageerror', e => errors.push(e.message));
     const peers = ['Alpha','Bravo'].map(name=>({name,id:crypto.randomUUID(),

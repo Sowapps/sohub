@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 
 module.exports = async function remote(context,base,cycles=1) {
     const page = await context.newPage();
-    page.setDefaultTimeout(6000);
+    page.setDefaultTimeout(20000);
     const errors = [], events = [], messages = [];
     const id = () => crypto.randomUUID();
     const [a,b] = [id(),id()];

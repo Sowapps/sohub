@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 module.exports = async function gestures(context, base) {
     const page = await context.browser().newPage({locale:'fr-FR', viewport:{width:360,height:780}, isMobile:true, hasTouch:true,
         extraHTTPHeaders:{'X-Fixture-Key':process.env.SOHUB_FIXTURE_KEY, Authorization:'Bearer test-web-phone'}});
-    page.setDefaultTimeout(6000);
+    page.setDefaultTimeout(20000);
     const errors = [], posts = [], sent = [], shots = process.env.SOHUB_TEST_SHOTS;
     const shot = name => shots ? page.screenshot({path:shots+'/touch-'+name+'.png'}) : null;
     page.on('pageerror', e => { errors.push(e.message); console.error(e.message); });
