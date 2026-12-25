@@ -28,3 +28,7 @@ Read [working practice changes](docs/governance/changes.md) on resumption. Group
 ## Systematic challenge
 
 Use the [four review stages](docs/governance/planning.md#systematic-review) on every plan. Challenge the workflow as well as the implementation. Read the prior measurements and open improvements before proposing work. Record a simpler alternative, an observation, an independent counter-review and a tested failure case before publishing. Revisit unresolved findings at closure. A finding never authorizes extra scope.
+
+## Operator communication
+
+During a handover the supervisor owns the internal transfer, tracking files, checks and sequencing. In French, explain what the operator can use, what remains blocked and any decision only the operator can make. Give a concrete action only when needed. Keep internal identifiers, role bookkeeping and implementation details in the recovery guide unless explicitly requested or needed to resolve a blocker. Do not request advance approval for a later plan or ask the operator to certify an internal state. Once ready, present the proposed outcome, scope, evidence, duration and progress for one decision.
