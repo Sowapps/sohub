@@ -44,3 +44,10 @@ html, body { overscroll-behavior-y: contain }
 /* The service is away for a moment. Above everything, never over a button. */
 #serviceState { position: fixed; inset: calc(6px + env(safe-area-inset-top)) auto auto 50%; translate: -50% 0; width: max-content; max-width: 92vw; padding: 8px 16px; border-radius: 20px;
     background: #fff6e2; color: #7a4c00; border: 1px solid #e8c98a; font-size: .875rem; font-weight: 600; z-index: 40; pointer-events: none }
+
+/* Dictation: a solid ring grows with the voice, then turns while the text is written. */
+#conversation #dictate { position: relative; color: var(--accent); background: #fff1e8 }
+#dictate[data-state=listening] { color: white; background: #ad2727 }
+#dictate[data-state=listening]::after { content: ''; position: absolute; inset: -4px; border: 3px solid #ad2727; border-radius: 50%; opacity: calc(.25 + var(--level, 0)*.75) }
+#dictate[data-state=writing]::after { content: ''; position: absolute; inset: -3px; border: 2.5px solid; border-color: var(--accent) transparent transparent; border-radius: 50%; animation: syncTurn 1s linear infinite }
+@media (prefers-reduced-motion:reduce) { #dictate[data-state=writing]::after { animation: none; border-color: var(--accent) } }

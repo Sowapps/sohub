@@ -1,0 +1,33 @@
+# @author Florent HAZARD <f.hazard@sowapps.com>
+# Local dictation, apart from the application: it can stop or restart without touching a message.
+services:
+  speech:
+    image: ${SOHUB_SPEECH_IMAGE:-sowapps/sohub-speech:dev}
+    build: ./speech
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1536m
+    cpus: 2.0
+    pids_limit: 64
+    volumes:
+      - type: bind
+        source: ${SOHUB_SPEECH_MODEL:?Folder of the model}
+        target: /model
+        read_only: true
+        bind: {create_host_path: false}
+    # No way out: the recording and its text only travel between the application and this service.
+    networks:
+      private:
+        aliases: [speech]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/ready', timeout=3)"]
+      start_period: 40s
+      interval: 60s
+      timeout: 5s
+    restart: unless-stopped
+networks:
+  private:
+    name: sohub_private
+    external: true

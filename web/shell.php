@@ -81,6 +81,7 @@ $connection = static function () use ($offers, $escape, $label) {
     <script defer src="/app/inbox.js"></script>
     <link rel="stylesheet" href="/app/capture.css">
     <script defer src="/app/capture.js"></script>
+    <script defer src="/app/dictation.js"></script>
     <script defer src="/app/scope.js"></script>
     <script defer src="/app/install.js"></script>
     <?php if ($can(Operation::Enroll) && $viewer->source): ?><script defer src="/app/offer.js"></script><?php endif ?>
@@ -314,6 +315,9 @@ $connection = static function () use ($offers, $escape, $label) {
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                     </button>
                     <div id="shortcuts" hidden></div>
+                    <button id="dictate" type="button" aria-pressed="false" hidden>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21m-3.5 0h7"/></svg>
+                    </button>
                     <button id="interrupt" class="modeSwitch" role="switch" type="button" aria-checked="false"
                             aria-label="<?= $label('interruptChat') ?>" hidden>
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4.5 13.5h6.9L10 22l9.5-11.5h-6.9Z"/></svg>
