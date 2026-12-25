@@ -245,3 +245,7 @@ Four replies to phone messages and five later reports of the same day never reac
 ## A gesture that already existed was invisible
 
 Copying a message worked, but nothing said so, and the operator reported that it was impossible. A margin existed at the top of a sheet and left with its content, although the register said it was delivered. Check a finished item as the person sees it, after one scroll and one touch, not only that the function runs.
+
+## A tested part that never left the workshop
+
+The reopening of a closed session passed every exercise, and its script was not in the list of delivered files. The operator had already been told that it worked. After a delivery, run each new command once against the service itself. A host command that calls the service is now compared with the content of the release.

@@ -701,6 +701,7 @@ def guard(action):
         print('Guard running.')
     elif action == '_run':
         compose, env, _ = runtime(0)
+        failing = None
         while True:
             for name in profiles():
                 try:
@@ -710,6 +711,9 @@ def guard(action):
                     print(time.strftime('%H:%M:%S'), name, type(error).__name__, flush=True)
             try:
                 asked = sp.run([*compose, 'php', 'scripts/reopen.php'], env=env, stdin=sp.DEVNULL, capture_output=True, text=True, timeout=15)
+                if asked.returncode != failing:
+                    failing = asked.returncode
+                    print(time.strftime('%H:%M:%S'), 'requests unreadable' if failing else 'requests read', flush=True)
                 threads = {row for row in asked.stdout.splitlines() if re.fullmatch('[0-9a-f]{64}', row)}
                 if threads:
                     print(time.strftime('%H:%M:%S'), 'asked again', *(reopen(threads) or ['none running']), flush=True)

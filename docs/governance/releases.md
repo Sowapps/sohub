@@ -290,6 +290,10 @@ Second delivery of the plan, from the remarks of the evening. No migration.
 - **Lists.** The former list stayed on screen during a change. See the [interface guide](../design/guide.md), new and kept up to date.
 - **Tests.** Relevant ones only. See [changes](changes.md).
 
+### AK · v1.1.0-r10 · 25 December 2026
+
+- **Open again.** The script that reads the requests was missing from r8 and r9, so the computer never answered. It is part of the release now, and the guard says when it cannot read the requests.
+
 ### Requested for a later plan · 25 December 2026
 
 - **Plan card.** Update a plan in its own card instead of sending another one at each change.
