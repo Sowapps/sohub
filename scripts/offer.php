@@ -20,6 +20,8 @@ try {
             if ($argc !== 7 || !preg_match('/^[0-9a-f]{64}$/D', $argv[6])) {
                 throw new InvalidArgumentException('Invalid thread.');
             }
+            // A relay killed a moment ago still looks alive. Wait for its silence, never cut a reporting one.
+            for ($i = 0; $i < 15 && SessionWindow::abandoned($db, $argv[1], $argv[2], $argv[3], $argv[6]); $i++) sleep(5);
             // Same conversation after a close: propose to continue it, on the same host device.
             $pair = SessionWindow::previous($db, $argv[1], $argv[2], $argv[3], $argv[6]);
         }

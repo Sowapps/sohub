@@ -108,6 +108,24 @@ final class SessionWindow
     }
 
     /**
+     * End the connections of this conversation whose relay stopped without closing them. Otherwise the new
+     * offer would stand beside a session that nobody serves. A relay that still reports is never touched.
+     *
+     * @return bool whether a reporting connection of the same conversation remains
+     */
+    public static function abandoned(Database $db, string $actor, string $org, string $name, string $thread): bool
+    {
+        $live = 'WITH owned AS ('.self::OWNED.') SELECT o.contact FROM owned o
+            JOIN session_thread t ON t.contact_id=o.contact
+            JOIN session_activity a ON a.contact_id=o.contact AND a.instance_id=o.instance_id
+            WHERE o.closed IS NULL AND o.actor_id=? AND o.organization_id=? AND o.name=? AND t.thread_key=?';
+        $scope = [$actor, $org, $name, $thread];
+        $db->run("UPDATE contact_point SET ended_at = clock_timestamp() WHERE ended_at IS NULL AND id IN ($live
+            AND a.observed_at < clock_timestamp() - interval '60 seconds')", $scope);
+        return (bool) $db->run($live.' LIMIT 1', $scope)->fetchColumn();
+    }
+
+    /**
      * The closed connection that a new offer of the same conversation continues. A live one, another
      * name or an unknown thread gives nothing, and the offer then stands on its own.
      *

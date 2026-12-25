@@ -59,3 +59,21 @@ $f->check(SessionWindow::previous($choices, $own['actor_id'], $own['organization
     'Another name or conversation continues nothing');
 $prior = SessionWindow::renewal($choices, $own['actor_id'], $own['organization_id'], 'Filing desk', ...$pair);
 $f->check($prior['contact'] === $filing && $prior['device_id'] !== null, 'The new connection keeps the same host device, hence the same thread');
+
+// A relay that died without closing leaves its session open. The next offer of the conversation ends it.
+$lost = $call(Operation::Register, ['sharing' => true, 'thread_key' => $threadOf, 'instance' => $f->id('lost.run')] + $registration,
+    bearer: $otherHost['credential'])['contact_point_id'];
+$choices->run('UPDATE contact_point SET name = ? WHERE id = ?', ['Filing desk', $lost]);
+$bound = static fn () => (bool) $choices->run('SELECT 1 FROM host_binding WHERE target_id = ? AND revoked_at IS NULL', [$lost])->fetchColumn();
+$seen = static fn (int $seconds) => $choices->run("INSERT INTO session_activity (contact_id, instance_id, request_id, state, client, observed_at)
+    VALUES (?, ?, ?, 'idle', 'claude', clock_timestamp() - make_interval(secs => ?)) ON CONFLICT (contact_id) DO UPDATE SET observed_at = excluded.observed_at",
+    [$lost, $f->id('lost.run'), $f->id('lost.seen'), $seconds]);
+$end = static fn (string $name, string $thread) => SessionWindow::abandoned($choices, $own['actor_id'], $own['organization_id'], $name, $thread);
+$seen(5);
+$f->check($end('Filing desk', $threadOf) && $bound(), 'A reporting session is never ended by an offer');
+$seen(90);
+$f->check(!$end('Another name', $threadOf) && !$end('Filing desk', hash('sha256', 'other')) && $bound(),
+    'Another name or conversation ends nothing');
+$f->check(!$end('Filing desk', $threadOf) && !$bound(), 'A silent session of the same conversation is ended');
+$f->check(SessionWindow::previous($choices, $own['actor_id'], $own['organization_id'], 'Filing desk', $threadOf) === [$lost, $f->id('lost.run')],
+    'The next offer continues it instead of standing beside it');
