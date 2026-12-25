@@ -183,6 +183,8 @@ def probe(client, browser=False, full=False):
                  OTEL_SDK_DISABLED='true',HTTPS_PROXY='http://127.0.0.1:1',HTTP_PROXY='http://127.0.0.1:1',
                  NO_PROXY='localhost,127.0.0.1',CLAUDE_CONFIG_DIR=name+'/.claude',CODEX_HOME=name+'/.codex',
                  ANTHROPIC_API_KEY='local-only', ANTHROPIC_BASE_URL=url)
+        # At rest the real client proposes a next message in dim text. It is not a draft and must never block the phone.
+        if full: env['CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION']='1'
         assert client in ('claude','codex')
         exe=shutil.which(client)
         if client=='codex':

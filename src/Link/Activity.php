@@ -32,6 +32,7 @@ final class Activity
 
     public static function classify(AgentClient $client,string $frame,int $x,int $y,bool $running,bool $idle): string
     {
+        $frame = $client->unsuggested($frame,$x,$y);
         $rows = explode("\n",rtrim($frame,"\n"));
         $plain = preg_replace('/\x1b\[[0-9;:]*m/', '', $rows);
         $tail = trim(implode("\n",array_slice($plain,-32)));

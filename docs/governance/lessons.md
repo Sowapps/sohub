@@ -205,3 +205,7 @@ A shortened command output once hid a failed exit status. Read the recorded end 
 A single sign-out failed twice with a 503 and stayed open as intermittent. One read holding the session row for longer than the one-second lock wait reproduces it every time. When a failure appears under load, hold the suspected lock deliberately in a second process before calling it random.
 
 An inherited note called four modified files the operator's. Check the date and the first mention before repeating who owns something.
+
+## A suggestion is not a draft
+
+At rest Claude Code can show a proposed next message in dim text inside its empty editor. The relay read it as the operator's draft and held every phone message until someone typed in the terminal. The isolated client had suggestions disabled, so no exercise showed it, and an earlier suspicion had been dropped without a recording. Record the real screen at rest, with its colors, before discarding a hypothesis. The full-screen [terminal exercise](../../tests/terminal.py) now runs with suggestions, and the [editor cases](../../tests/editor.php) keep real drafts protected.

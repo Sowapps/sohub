@@ -55,6 +55,21 @@ use Sowapps\SoHub\Link\{Activity, AgentClient};
     }
     $must($state($titled, $lead.$cursor, 2, null, '', $titled), false, 'titled lower rule');
     $frame = static fn (string $row, string $below) => implode("\n", ['', '', $titled, $row, $plain, $below, '']);
+    // Recorded at rest on 2.1.358: Claude proposes a next message in dim text. Nobody typed it.
+    $hint = "\033[39m❯\u{00a0}\033[2mCorrige le blocage des messages du téléphone\033[0m";
+    $focused = "\033[39m❯\u{00a0}\033[7mC\033[0m\033[2morrige le blocage\033[0m";
+    $joined = "\033[39m❯\u{00a0}\033[7mF\033[0;2mixture metadata\033[0m";
+    $long = "\033[39m❯\u{00a0}\033[2mCorrige le blocage des messages\n  du téléphone\033[0m";
+    foreach (['at rest' => $hint, 'focused' => $focused, 'joined' => $joined, 'wrapped' => $long] as $name => $row) {
+        $must($state($rule = $titled, $row, 2), true, $name.' suggestion leaves the editor empty');
+        $must(Activity::classify(AgentClient::Claude, implode("\n", ['', '', $rule, $row, $plain, $footer, '']), 2, 3, false, true) === 'idle',
+            true, $name.' suggestion is not a draft');
+    }
+    $must($state($titled, $hint, 46), false, 'accepted suggestion becomes a draft');
+    $must($state($titled, $lead."Mine \033[2mhint\033[0m", 2), false, 'typed text before dim text');
+    $must($state($titled, $lead."\033[2mhint\033[0m mine", 2), false, 'typed text after dim text');
+    $must($state($titled, $hint, 2, null, $footer.' · esc to interrupt'), false, 'suggestion on a busy screen');
+    $must($state($titled, $lead."\033[2mPress up to edit queued messages\033[0m", 2), false, 'queued message hint');
     foreach ([[$lead, 2, $footer, 'idle'], [$lead.'Draft', 7, $footer, 'draft'],
         [$lead, 2, $footer.' · esc to interrupt', 'working']] as [$row, $x, $below, $expected]) {
         $must(Activity::classify(AgentClient::Claude, $frame($row, $below), $x, 3, false, true) === $expected, true, 'state '.$expected);

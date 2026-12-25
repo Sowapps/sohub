@@ -52,10 +52,29 @@ enum AgentClient: string
             && preg_match('/^─+ \S(?:.*\S)? ─+$/uD', $row) && mb_strwidth($row) === mb_strwidth($below));
     }
 
+    /**
+     * Claude suggests a next message in dim text inside its empty editor. Typed text is never dim, and the cursor
+     * stays before the suggestion, which vanishes at the first key. Return the frame as the empty editor it is.
+     */
+    public function unsuggested(string $screen, int $x, int $y): string
+    {
+        if ($this !== self::Claude || $x !== 2) return $screen;
+        $rows = explode("\n", $screen);
+        $live = implode("\n", array_slice($rows, $y));
+        $dim = '\x1b\[(?:0;)?2m[^\x1b\n]*';
+        // A terminal with focus paints the cursor over the first letter. A long suggestion wraps under itself.
+        if (!preg_match('/^((?:\x1b\[[0-9;]*m)*❯\x{00a0})(?:\x1b\[(?:2;)?7m[^\x1b\n](?:\x1b\[0m)?)?'.$dim
+            .'(?:(?:\x1b\[0m)?\n  (?:'.$dim.'|[^\x1b\n]+))*\x1b\[0m(?=\n)/u', $live, $found)
+            || str_contains($found[0], 'queued messages')) return $screen;
+        $rest = substr($live, strlen($found[0]));
+        return implode("\n", [...array_slice($rows, 0, $y), $found[1].$rest]);
+    }
+
     // Read only the live editor between its rules. Ignore historic prompts.
     public function matches(string $screen, int $x, int $y, ?string $expected, bool $guiding = false,
         array $queue = [], ?string $guidance = null, ?int $columns = null): bool
     {
+        if ($expected === null && !$guiding) $screen = $this->unsuggested($screen, $x, $y);
         $raw = explode("\n", $screen);
         $rows = preg_replace('/\x1b\[[0-9;:]*m/', '', $raw);
         $rule = static fn ($row) => preg_match('/^─{20,}$/uD', $row);
