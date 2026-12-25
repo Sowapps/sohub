@@ -107,9 +107,8 @@ final readonly class Registry
     {
         $caller = null;
         try {
-            // A slow disk can hold the audit journal for a moment. Nothing of a refused attempt remains, so try again
-            // instead of showing an interruption. The browser gives up after five seconds.
-            return $this->transaction->patient(fn () => $this->transaction->transaction(function () use ($contextId, $operation, $input, $web, &$caller) {
+            // Keep the caller by reference: a refusal below is recorded under its name. An arrow function would lose it.
+            $work = function () use ($contextId, $operation, $input, $web, &$caller) {
                 $caller = $this->access->current($contextId);
                 if (!in_array($operation, $caller->operations, true)) {
                     throw Fault::denied();
@@ -135,7 +134,10 @@ final readonly class Registry
                     $this->access->current($contextId);
                 }
                 return $result;
-            }), 3, 2.5);
+            };
+            // A slow disk can hold the audit journal for a moment. Nothing of a refused attempt remains, so try again
+            // instead of showing an interruption. The browser gives up after five seconds.
+            return $this->transaction->patient(fn () => $this->transaction->transaction($work), 3, 2.5);
         } catch (Fault $fault) {
             // Business refusals are recorded after rolling back any partial work.
             if ($caller && $fault->status < 500) {
