@@ -4,6 +4,8 @@ SoHub lets you send a message from a phone to a running agent on a connected com
 
 **[v1.0.0](docs/governance/v1.0.0.md)** · The first stable release supports direct conversations with verified Codex and Claude Code sessions. The browser works on desktop and phone and can be installed as a PWA. [Read about delivery choices and synchronization](docs/protocol/continuity.md#delivery-preferences) and check the [tested client versions](docs/clients.md) before connecting a session.
 
+**Development candidate v1.1.0-r1** · [Mobile continuity](docs/governance/releases.md#ae--v110-r1--25-december-2026) covers recent previews, ordered retries, personal settings and [optional temporary terminal images](docs/link.md#temporary-terminal-images--v110-r1).
+
 ## Using SoHub
 
 | Goal | Guide |

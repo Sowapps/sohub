@@ -34,7 +34,7 @@ Start with the same HTTPS web client on phone and desktop. Test browser and inst
 | --- | --- | --- |
 | Write to an existing session | Browser foreground, select an authorized point, send once, lock the phone and reopen | Reconcile by request ID and reread the same conversation. A closed tab cannot be a permanent return address. |
 | Background notification | Installed app on the target iPhone and Android device, then permission denied and subscription lost | Measure receipt and recovery with the app closed. A wake-up proves neither reading nor delivery. Test the specified email fallback separately. |
-| Network loss | Disconnect before submitting, after submitting and during organization change | Keep a local draft before sending, reconcile uncertain sends and clear the previous account view. No automatic replay. |
+| Network loss | Disconnect before submitting, after submitting and during organization change | Keep a local draft before sending, reconcile uncertain sends and clear the previous account view. Only previously submitted work resumes automatically in the same authorized thread. |
 | Share a website or asset | Authorized resource in SoHub, with optional [outgoing system sharing](https://developer.mozilla.org/en-US/docs/Web/API/Web_Share_API) where available | Sharing inside the product does not require the OS menu. [Receiving OS shares](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/share_target) is a separate capability of installed clients. Neither direction is assumed across browsers. |
 | A later device-specific operation | First identify the required OS capability and supported devices | Compare a native bridge against the web journey to select the integration and its permissions. No native dependency selected. |
 
@@ -116,7 +116,7 @@ An explicit send transfers an immutable snapshot to the conversation queue immed
 
 [Interrupted transfer](flow.html#resume) · [Messages](flow.html#list) · [Reconnection](flow.html#reconnect)
 
-An interrupted conversation identifies saved text and photos on this device. Restore only within the original authenticated view and contact. Check the original request before allowing a new transmission. A proven receipt reconciles the bubble. Otherwise wait for the user to resume the ordered queue or discard a confirmed unsent item. Keep the original deadline. Never send an offline draft, post to an archived session, or transfer a queue to its replacement. Check competing tabs, a lost response, denied storage, expired rights and a server pause while images are in flight.
+An interrupted conversation identifies saved text and photos on this device. Restore only within the original authenticated view and contact. Check the original request before allowing a new transmission. A proven receipt reconciles the bubble. Resume the original queue automatically on an explicit absence. Preserve an uncertain write for another receipt check and allow discarding a confirmed unsent item. Keep the original deadline. Never send an offline draft, post to an archived session, or transfer a queue to its replacement. Check competing tabs, a lost response, denied storage, expired rights and a server pause while images are in flight.
 
 On wake, distinguish offline, checking, a current observation, expired evidence and a local intervention. A new connection must match the specific approved proposal, even among other agents with identical names. Preserve independent approval on the original device.
 
@@ -174,3 +174,8 @@ Use the [report and source](flow.html#report) and [observed waiting states](flow
 ### Opening a conversation · 24 December
 
 From [Messages](flow.html#list) choose the working agent. In the [open chat](flow.html#remote) type without tapping again. Compare both edges against the [attachment preview](composer.html). Use [offline entry](flow.html#offline) to simulate sending the new text after recovery and reopening the same conversation with its earlier draft. Nothing is transmitted by the workshop.
+
+
+## v1.1.0-r1 · mobile continuity
+
+Review the [personal settings and single bolt](personal.md), [foreground inbox](inbox.md), [send recovery](retry.md) and [temporary terminal image](capture.md) before changing these flows. Each links to its interactive study. These supersede older examples of paired switches and explicit send recovery.

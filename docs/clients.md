@@ -101,3 +101,9 @@ A visible Codex native queue item can wait for the running turn to end. A succes
 ### Claude Code 2.1.347 · isolated directory trust
 
 In the December 24 terminal exercise, the client sometimes named the shared temporary parent as a worktree root and requested trust for every listed worktree. The ordinary folder prompt cannot stand in for that decision. The [terminal fixture](../tests/terminal.py) creates a fresh Git repository without templates inside its disposable workspace, separate from the isolated home. It handles only the expected single-folder prompt for that exact directory. Leave an unexpected trust request unanswered. Test this boundary again after upgrading the CLI.
+
+### 25 December 2026 · terminal and notification checks
+
+The managed Codex and Claude Code clients expose a verified tmux pane without granting a phone terminal access. A local Python renderer (Pillow 12.1.1 on the development host) can transfer the pane grid as an image. Treat captures as sensitive, even while the agent is idle. The process must still match after rendering. The client can work during capture. The launcher can recover an unconfirmed MCP update once with the same request, deadline and payload if the local pairing still matches. Never infer that a prompt was accepted from an image or a lost response.
+
+The browser can lose a notification status response during a network change. Re-read status once on a transient failure and again on foreground or connectivity recovery. Only a user gesture can request notification permission or subscribe. Local service-worker tests simulate the external delivery provider. They cannot establish physical Android delivery.

@@ -1,6 +1,6 @@
 # Acceptance refinements
 
-These refinements come from operator feedback and the acceptance review through 24 December 2026.
+These refinements come from operator feedback and the acceptance review through 25 December 2026.
 They clarify existing journeys and development practice without adding V1 implementation credit. IDs remain stable across releases.
 The [executable index](acceptance.md) carries the concrete procedure and test for each ID. Archive private provenance separately.
 
@@ -95,3 +95,23 @@ The [executable index](acceptance.md) carries the concrete procedure and test fo
 - `sharing.background` The sheet closes without waiting and both views reconcile a single authorized change.
 - `sharing.recovery` Old or divergent choices require review and withdrawn rights prevent the write.
 - `timing.erasure` No private contact ID appears in the export and erased preferences stay removed without affecting another account.
+
+## Mobile continuity · v1.1.0-r1
+
+- `settings.groups` Messaging, notifications, devices and account access are grouped by purpose, icons identify personal settings and administrative actions stay separate.
+- `timing.bolt` One 44 px bolt distinguishes both states by shape and color while account inheritance and the next-send menu still work.
+- `sync.warning` Only a sustained failure shows a single subtle hint, while offline and first-load errors remain explicit.
+- `inbox.navigation` The matching preview and a brief link update without changing the draft, current filter or active conversation.
+- `inbox.recent` Show recent scoped excerpts while checking and replace them with authorized history, discarding withdrawn content and late responses.
+- `inbox.unread` Only displayed authorized items count as opened, and duplicate or retrospective messages trigger no extra notice.
+- `retry.backoff` Automatic retries slow down, recheck uncertain sends and resume on connectivity without changing the original reference or order.
+- `retry.throttle` The server deadline survives reload and permanent errors never trigger another automatic send.
+- `retry.photo` The photo keeps its bytes, message ID, reply and deadline, no following text overtakes it and no duplicate is created.
+- `retry.expiry` The job stops and the queue cannot silently move to a successor or change delivery mode.
+- `settings.version` An automatic update waits until the in-memory edit has synchronized.
+- `logout.concurrent` Exactly one global revocation succeeds and the stale writer stops without a second event or changing another account.
+- `publish.recovery` Only one identical retry is allowed for the unchanged sender, key and deadline, with no replay on explicit stop.
+- `push.recheck` The settings recover without enabling notifications on their own and a stale alert is suppressed.
+- `capture.host` The host returns one PNG through the server and the user can enlarge and download it without sending a chat message.
+- `capture.access` Only the requesting authorized view can read once, a withdrawn grant stops delivery and an invalid host or payload fails.
+- `capture.expiry` Expired tickets cannot be read, the worker purges abandoned bytes and the viewer clears the image on timeout or close.

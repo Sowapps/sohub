@@ -193,3 +193,11 @@ On 25 December the operator proposed the next set of improvements. Only design a
 | Reliability and longer sessions | Investigate intermittent sign-out and unconfirmed publication under load. Preserve memory-only edits through a version change, verify withdrawal and recover pending synchronization. Test sleep, reopen, notifications and expired access on a physical device. |
 
 Keep browser installation, wrapper evaluation and local dictation separate. Review wrapper feasibility against the pending device checks. Transcription still needs an execution target and privacy decision. Neither is included in the proposed increment.
+
+### AE · v1.1.0-r1 · 25 December 2026
+
+The operator selected the single lightning button in the comparison and approved one development plan covering the preceding proposal, less intrusive synchronization feedback, a personal settings icon, automatic recovery of failed submissions and an on-demand image of the agent terminal through the server. These are additions after v1.0.0. The stable tag and the original 80 V1 criteria remain unchanged. The [17 additional acceptance cases](refinements.md#mobile-continuity--v110-r1) include a scenario, expected outcome and executable check in the [index](acceptance.md).
+
+Implementation choices for this candidate include five recent excerpts per conversation, a ten-second delay for a brief background synchronization warning, ordered retries with bounded jitter and a one-time relay ticket with a five-minute local viewer. A downloaded copy is independent. A pending queue resumes automatically in the same open document or on reopening its authorized conversation after a restart. No silent submission of a draft, a new credential or a replacement session.
+
+Qualify on the development host before considering a stable release. Keep real-device checks open for Android navigation, sleep, sharing, the photo queue, terminal downloads and external notification delivery. Track the intermittent single sign-out separately from the reproduced simultaneous sign-out race. The candidate includes no wrapper, speech model, new public release or tag.
