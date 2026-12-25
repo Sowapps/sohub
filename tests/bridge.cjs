@@ -208,8 +208,17 @@ async function enablePush(phone) {
             return {endpoint};
         };
     }, endpoint);
+    let reads=0;
+    const inspect = route=>{
+        if (route.request().postDataJSON().action==='status' && ++reads===1) return route.abort();
+        return route.continue();
+    };
+    await phone.route(hub+'/app/push',inspect);
     await phone.goto(hub+'/app/access');
     await click(phone, 'Enable notifications');
+    assert.equal(reads,2);
+    await phone.unroute(hub+'/app/push',inspect);
+    console.log('Notification settings recovered after interrupted status without automatic subscription');
     await phone.getByRole('button', {name:'Disable notifications'}).waitFor();
     await phone.goto(hub+'/app/');
 }
