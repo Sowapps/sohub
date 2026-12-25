@@ -377,7 +377,10 @@ function renderChat() {
             bubble.questionChat = active;
             bubble.questionId = item.id;
             bubble.questionSnapshot = JSON.stringify(item);
-            bubble.append(question);
+            // The card comes first. Author, time and options stay on the last line, as on every message.
+            const line = bubble.querySelector(':scope > .byline');
+            if (line) line.before(question);
+            else bubble.append(question);
         }
         const before = active.history[index-1]?.earlier;
         if ((before || item.earlier) && before !== item.earlier && item.acceptedAt) {

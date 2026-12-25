@@ -200,6 +200,8 @@ const messageView = (() => {
             copy:'M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4',
             force:'M5 5l7 7-7 7M12 5l7 7-7 7',
             withdraw:'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+            select:'M9 4H7m10 0h-2m-3 0v16M9 20H7m10 0h-2',
+            again:'M20 5v6h-6M20 11a8 8 0 1 0-2 7',
         };
         const action = (label, run, icon = 'source') => {
             const button = element('button',label);
@@ -259,6 +261,7 @@ const messageView = (() => {
             try {
                 await navigator.clipboard.writeText(value);
                 if (dialog.open) dialog.close();
+                touch.say(t.copied);
             } catch {
                 if (!dialog.open || active !== chat) return;
                 const area = element('textarea','');
@@ -270,12 +273,25 @@ const messageView = (() => {
                 area.select();
             }
         }
+        if (outbox.repeatable(chat,item)) action(t.resendMessage,async()=>{
+            dialog.close();
+            await outbox.repeat(chat,item);
+        },'again');
         if (sessions.waiting(item) && rights.includes('messages.send')) action(t.withdrawMessage,async()=>{
             const result = await sessions.withdraw(chat,item);
             if (result === true) { if (dialog.open) dialog.close(); }
             else if (dialog.open) dialog.replaceChildren(heading,element('p',result));
         },'withdraw');
         action(t.copyText, () => copy(false),'copy');
+        action(t.selectText, () => {
+            const text = element('div','','messageBody selectable');
+            render(text,item.text,false);
+            text.tabIndex = 0;
+            dialog.replaceChildren(heading,element('p',t.selectHint),text);
+            action(t.copyText, () => copy(false),'copy');
+            if (dialog.style.top) dialog.style.top = '8px';
+            text.focus({preventScroll:true});
+        },'select');
         action(t.copySource, () => copy(true));
         action(t.messageInfo,()=>{
             const info = element('dl','');
@@ -295,7 +311,7 @@ const messageView = (() => {
             add(t.messageId,item.id);
             dialog.replaceChildren(heading,info);
             action(t.copyId,async()=>{
-                try { await navigator.clipboard.writeText(item.id); dialog.close(); }
+                try { await navigator.clipboard.writeText(item.id); dialog.close(); touch.say(t.copied); }
                 catch {
                     const field = element('textarea','');
                     field.value = item.id;

@@ -88,6 +88,12 @@ while ($line = fgets(STDIN)) {
         $replacement->attach($buffer);
         if ($replacement->milestones()) throw new LogicException('Unconfirmed queue receipt');
         $replacement->relay(static fn()=>throw new LogicException('Unexpected answer'));
+        // The relay waits a few seconds for an Enter pressed at the very moment of the withdrawal.
+        for ($i = 0; $i < 30 && !$replacement->acknowledgement() && !$replacement->ready(); $i++) {
+            usleep(200000);
+            $replacement->relay(static fn()=>throw new LogicException('Unexpected answer'));
+            if (!isset($buffer->read()['late']['retired_at']) && !$replacement->acknowledgement()) break;
+        }
         if ($ack = $replacement->acknowledgement()) {
             if ($ack['input']['evidence'] !== 'deferred' || $ack['expected_revision'] !== 2) throw new LogicException('Wrong evidence');
             $replacement->evidence(null,3);

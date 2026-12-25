@@ -449,6 +449,19 @@ final class TmuxPrompt implements GuardedPrompt
         return Submission::Unknown;
     }
 
+    private function retired(string $evidence): void
+    {
+        $this->ack = $this->late['proof'];
+        $this->ack['input']['evidence'] = $evidence;
+        $this->ack['expires_at'] = gmdate('Y-m-d\TH:i:s\Z', time()+3600);
+        $this->late = null;
+        $this->pending = [];
+        $this->clearImages();
+        $this->save();
+        fwrite(STDERR, $evidence === 'deferred' ? "Interrupted paste withdrawn before submission. Returned to the queue.\n"
+            : "Interrupted paste withdrawn, then another input was submitted. No replay.\n");
+    }
+
     /** Call only after a successful host acknowledgement. Reuse an unconfirmed intent. */
     public function relay(callable $send): bool
     {
@@ -471,6 +484,12 @@ final class TmuxPrompt implements GuardedPrompt
         try {
             $this->log->read($turn);
         } catch (\UnexpectedValueException $error) {
+            if (isset($this->late['retired_at']) && $this->late['message'] === $turn->message) {
+                // Another text was submitted just after the withdrawal. It could hold a part of ours: never send again.
+                $this->uncertain = false;
+                $this->retired('failed');
+                return false;
+            }
             // A mismatched or interrupted native turn may never be published.
             $this->pending = [];
             $this->late = $this->intent = null;
@@ -504,16 +523,19 @@ final class TmuxPrompt implements GuardedPrompt
                 unset($this->late['staged']);
                 $this->save();
             })) {
-            // The exact paste was withdrawn before Enter/Tab, and nothing else can submit it any more. The hub may
-            // hand the message over again. A paste merely left without Enter stays a failure: a person could send it.
-            $this->ack = $this->late['proof'];
-            $this->ack['input']['evidence'] = 'deferred';
-            $this->ack['expires_at'] = gmdate('Y-m-d\TH:i:s\Z', time()+3600);
-            $this->late = null;
-            $this->pending = [];
-            $this->clearImages();
+            // The editor is empty, but a person may have pressed Enter at that very moment. The client then writes the
+            // input at once. Wait for it before saying that nothing left.
+            $this->late['retired_at'] = time();
             $this->save();
-            fwrite(STDERR,"Interrupted paste withdrawn before submission. Returned to the queue.\n");
+            return false;
+        }
+        if (isset($this->late['retired_at']) && $this->late['message'] === $turn->message && !$turn->received()) {
+            if ($turn->complete()) {
+                $this->retired('failed');
+            } elseif (time() - $this->late['retired_at'] >= 4 && !$this->log->enqueued($turn->literal, $this->pending[0]['offset'] ?? 0)) {
+                // The hub may hand the message over again. A paste merely left without Enter stays a failure.
+                $this->retired('deferred');
+            }
             return false;
         }
         // A crash can also precede the very first keystroke. Only retire

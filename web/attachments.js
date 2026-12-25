@@ -203,13 +203,16 @@ const attachments = (() => {
                 img.src = file.url;
                 img.alt = t.image+' '+(index+1);
                 view.append(img);
-                const remove = button('×',()=>{
-                    if (!editable(chat)) return;
-                    chat.files.splice(index,1);
+                const drop = ()=>{
+                    const place = chat.files.indexOf(file);
+                    if (!editable(chat) || place < 0) return;
+                    chat.files.splice(place,1);
                     recovery.draft(chat);
                     URL.revokeObjectURL(file.url);
                     notice(chat,'');
-                });
+                };
+                view.picture = {source:async()=>file,drop};
+                const remove = button('×',drop);
                 remove.disabled = busy;
                 remove.setAttribute('aria-label',t.removeImage+' '+(index+1));
                 tile.append(view,remove);
@@ -354,6 +357,7 @@ const attachments = (() => {
         item.images.forEach((id,index)=>{
             const title = t.image+' '+(index+1);
             const view = button(title,()=>inspect(chat,id));
+            view.picture = {source:() => load(chat,id)};
             if (cache.has(id)) paint(view,cache.get(id));
             else if (observer && item.direction==='outgoing' && !item.earlier && !chat.point.archived_at
                 && /^[a-f0-9-]{36}$/.test(id)) {
@@ -379,6 +383,45 @@ const attachments = (() => {
         bubble.prepend(row);
     }
 
+    // Fresh copies for a message sent again. The first ones belong to the first message.
+    async function again(chat,item) {
+        const files = [];
+        for (const id of item.images || []) {
+            const file = await (await fetch((await load(chat,id)).url)).blob();
+            const copy = {id:crypto.randomUUID(),file,url:URL.createObjectURL(file)};
+            copy.ready = Promise.resolve(file);
+            files.push(copy);
+        }
+        return files;
+    }
+
+    // Long press on a picture, sent or about to be.
+    function options(node) {
+        const {source,drop} = node.picture || {};
+        if (!source || blocked) return false;
+        const named = async () => {
+            const blob = await (await fetch((await source()).url)).blob();
+            return new File([blob],'image.'+(blob.type.split('/')[1] || 'png').replace('jpeg','jpg'),{type:blob.type});
+        };
+        const attempt = run => async () => {
+            try { await run(await named()); }
+            catch (error) { if (error.name !== 'AbortError') touch.say(t.imageUnavailable); }
+        };
+        return touch.menu(t.image,[
+            {icon:'save',label:t.saveImage,run:attempt(save)},
+            ...(navigator.canShare?.({files:[new File([''],'image.png',{type:'image/png'})]})
+                ? [{icon:'share',label:t.shareImage,run:attempt(file => navigator.share({files:[file]}))}] : []),
+            ...(drop ? [{icon:'remove',danger:true,label:t.removeImage,run:drop}] : []),
+        ]);
+    }
+    function save(file) {
+        const link = document.createElement('a'), url = URL.createObjectURL(file);
+        link.href = url;
+        link.download = file.name;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url),30000);
+    }
+
     function sent(job) {
         for (const item of job.files) retain(item.id,{url:item.url});
         job.files = [];
@@ -395,5 +438,5 @@ const attachments = (() => {
         cache.clear();
         dialog?.close();
     }
-    return {controls:sync, upload, sent, show, resetPreviews, queued, clear, schedule};
+    return {controls:sync, upload, sent, again, options, save, show, resetPreviews, queued, clear, schedule};
 })();

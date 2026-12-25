@@ -467,6 +467,31 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
         if (document.activeElement === field && event.target.closest('button')) event.preventDefault();
     });
     for (const event of ['focus','blur','input']) field.addEventListener(event, resize);
+
+    // Reading comes first while a person scrolls the thread. The editor folds to one line and gives the keyboard
+    // back. A touch opens it again at the same place. A scroll made by the app itself never does this.
+    const form = field.form, log = $('#history');
+    let from = null, moved = -Infinity, place = null;
+    const open = () => { from = null; form.classList.remove('reading'); resize(); };
+    log.addEventListener('touchstart', () => { from = log.scrollTop; }, {passive:true});
+    log.addEventListener('touchmove', () => { moved = performance.now(); }, {passive:true});
+    log.addEventListener('wheel', () => { if (from === null || performance.now()-moved > 1500) from = log.scrollTop; moved = performance.now(); }, {passive:true});
+    log.addEventListener('scroll', () => {
+        if (from === null || performance.now()-moved > 1500 || Math.abs(log.scrollTop-from) < 24
+            || form.classList.contains('reading') || (document.activeElement !== field && field.offsetHeight <= 46)) return;
+        place = [field.selectionStart,field.selectionEnd];
+        form.classList.add('reading');
+        field.blur();
+        field.scrollTop = 0;
+        resize();
+    }, {passive:true});
+    field.addEventListener('focus', open);
+    field.addEventListener('click', () => {
+        if (place) field.setSelectionRange(...place);
+        place = null;
+    });
+    field.addEventListener('input', () => { place = null; });
+    document.addEventListener('sohub-contact', () => { place = null; open(); });
     window.addEventListener('resize',resize);
     window.visualViewport?.addEventListener('resize',resize);
     new MutationObserver(resize).observe($('#history'),{childList:true});

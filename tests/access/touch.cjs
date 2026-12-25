@@ -1,0 +1,193 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+const assert = require('node:assert/strict');
+
+// v1.1.0-r8 on a phone: long press, swipe, pull, folded editor, copy, selection, resend and the plan card.
+module.exports = async function gestures(context, base) {
+    const page = await context.browser().newPage({locale:'fr-FR', viewport:{width:360,height:780}, isMobile:true, hasTouch:true,
+        extraHTTPHeaders:{'X-Fixture-Key':process.env.SOHUB_FIXTURE_KEY, Authorization:'Bearer test-web-phone'}});
+    page.setDefaultTimeout(6000);
+    const errors = [], posts = [], sent = [], shots = process.env.SOHUB_TEST_SHOTS;
+    const shot = name => shots ? page.screenshot({path:shots+'/touch-'+name+'.png'}) : null;
+    page.on('pageerror', e => { errors.push(e.message); console.error(e.message); });
+    await page.addInitScript(() => Object.defineProperty(navigator,'clipboard',{value:{writeText:async text => { window.copied = text; }}}));
+    const later = new Date(Date.now()+3600000).toISOString();
+    const session = (name,more={}) => ({name,id:crypto.randomUUID(),capabilities:['text.receive.v1','sync.session.v1','turn.steer.v1'],session_until:later,
+        activity:{client:'claude',project:'Journal',server:'Orion',state:'idle',observed_at:new Date().toISOString()},...more});
+    const first = session('Orion Claude'), second = session('Altair Codex'), points = [first,second];
+    const message = (text,state,more={}) => ({id:crypto.randomUUID(),contact_point_id:first.id,direction:'outgoing',
+        created_at:new Date(Date.now()-60000).toISOString(),content:{text},deliveries:[{state}],...more});
+    const plan = {key:'AK',version:6,title:'Des gestes partout',objective:'Piloter au doigt.',duration:'5 h 15 à 8 h 10, hors attentes',
+        progress:'v1.1 : 81 % → 100 %, neuf besoins ajoutés',lots:[{name:'Lot 1 · Corrections',duration:'20–30 min',result:'Marge fixe.'}]};
+    const incoming = (text,more={}) => message(text,'received',{direction:'incoming',...more});
+    const card = incoming('Plan AK',{content:{text:'Plan AK',form:[{id:'decision',label:'Plan AK · version 6',kind:'single',required:true,options:['GO','À revoir'],plan}]},
+        question_until:later});
+    const lost = message('Message perdu','failed',{content:{text:'Message perdu',timing:'steer'}}), unsure = message('Remise douteuse','unknown');
+    const items = [card,lost,unsure,...Array.from({length:14},(_,i) => incoming('Paragraphe '+i+' '+'Un texte à lire tranquillement. '.repeat(6)))];
+    let lists = 0;
+    await page.route(base+'/app/session', route => {
+        const [id,action] = route.request().postData().split(' ');
+        posts.push(action);
+        const point = points.find(item => item.id === id);
+        if (action === 'file') point.filed = true;
+        if (action === 'unfile') delete point.filed;
+        if (action === 'close') Object.assign(point,{archived_at:new Date().toISOString(),capabilities:[],session_until:undefined});
+        return route.fulfill({status:204});
+    });
+    await page.route(base+'/app/v1/**', route => {
+        const url = new URL(route.request().url()), body = route.request().postDataJSON(), filed = url.searchParams.get('filed');
+        for (const point of points) if (point.activity) point.activity.observed_at = new Date().toISOString();
+        if (url.pathname.includes('messages.send')) {
+            sent.push(body.input);
+            const result = {id:crypto.randomUUID(),contact_point_id:first.id,direction:'outgoing',created_at:new Date().toISOString(),
+                content:body.input.content,deliveries:[{state:'recorded'}]};
+            items.unshift(result);
+            return route.fulfill({json:{request_id:body.request_id,result}});
+        }
+        if (url.pathname.includes('contacts.list') && filed === 'false') lists++;
+        const result = url.pathname.includes('contacts.list') ? {items:points.filter(item => filed === null || String(!!item.filed) === filed)}
+            : url.pathname.includes('devices.list') ? {items:[{id:crypto.randomUUID(),name:'Orion',owner_kind:'organization',revision:1}]}
+            : url.pathname.includes('messages.list') ? {items,activity:first.activity,session_until:later} : {items:[]};
+        return route.fulfill({json:{request_id:body?.request_id,result}});
+    });
+    const cdp = await context.browser().newBrowserCDPSession().then(() => page.context().newCDPSession(page));
+    const finger = (type,x,y) => cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type === 'touchEnd' ? [] : [{x,y}]});
+    const press = async node => {
+        const box = await node.boundingBox();
+        await finger('touchStart',box.x+box.width/2,box.y+Math.min(box.height/2,30));
+        await page.waitForTimeout(620);
+        await finger('touchEnd');
+    };
+    const drag = async (x,y,dx,dy,steps = 12) => {
+        await finger('touchStart',x,y);
+        for (let i = 1; i <= steps; i++) { await finger('touchMove',x+dx*i/steps,y+dy*i/steps); await page.waitForTimeout(16); }
+    };
+    const row = name => page.locator('#rows .row').filter({hasText:name});
+    const sheet = page.locator('#itemMenu');
+    const toast = text => page.locator('.toast').filter({hasText:text}).waitFor();
+    try {
+        await page.goto(base+'/app/');
+        await row('Orion Claude').waitFor();
+        // Long press opens the menu and never the conversation.
+        await press(row('Altair Codex'));
+        await sheet.waitFor();
+        assert.deepEqual(await sheet.locator('button').allInnerTexts(),['Archiver','Fermer']);
+        assert.equal(await page.locator('#conversation').isVisible(),false);
+        for (const box of await sheet.locator('button').evaluateAll(nodes => nodes.map(n => n.offsetHeight))) assert(box >= 44);
+        await shot('menu');
+        await sheet.getByText('Fermer').tap();
+        await sheet.getByText('Fermer cette session ?').waitFor();
+        assert.deepEqual(posts,[],'Closing asks first');
+        await sheet.getByText('Annuler').tap();
+        assert.deepEqual(posts,[]);
+        // A short swipe and a vertical move do nothing. A long one archives. The conversation stays closed.
+        let box = await row('Altair Codex').boundingBox();
+        await drag(box.x+250,box.y+20,-60,0);
+        await finger('touchEnd');
+        await drag(box.x+250,box.y+20,-30,-60);
+        await finger('touchEnd');
+        await page.waitForTimeout(250);
+        assert.deepEqual(posts,[]);
+        assert.equal(await page.locator('.swipeUnder').count(),0);
+        box = await row('Altair Codex').boundingBox();
+        await drag(box.x+280,box.y+20,-170,4);
+        await page.locator('.swipeUnder.left.ready').waitFor();
+        assert.equal(await page.locator('.swipeUnder').innerText(),'Archiver');
+        await shot('swipe');
+        await finger('touchEnd');
+        await toast('Session archivée');
+        assert.deepEqual(posts,['file']);
+        await row('Altair Codex').waitFor({state:'detached'});
+        assert.equal(await page.locator('#conversation').isVisible(),false);
+        // To the right: close, after a confirmation.
+        box = await row('Orion Claude').boundingBox();
+        await drag(box.x+30,box.y+20,180,0);
+        await page.locator('.swipeUnder.right.danger.ready').waitFor();
+        await finger('touchEnd');
+        await sheet.getByText('Fermer cette session ?').waitFor();
+        assert.deepEqual(posts,['file']);
+        await page.keyboard.press('Escape');
+        // Pull the list: a short pull gives nothing, a long one reads it again.
+        const before = lists;
+        await drag(180,box.y+90,0,60);
+        await finger('touchEnd');
+        await page.waitForTimeout(200);
+        assert.equal(lists,before);
+        await drag(180,box.y+90,0,190);
+        assert.equal(await page.locator('.pull').evaluate(node => node.offsetHeight >= 60),true);
+        await shot('pull');
+        await finger('touchEnd');
+        await page.waitForFunction(() => document.querySelector('.pull.turning'));
+        await page.waitForFunction(() => !document.querySelector('.pull.turning') && !document.querySelector('.pull').offsetHeight);
+        assert(lists > before);
+        // A device has its own menu.
+        await page.getByRole('button',{name:'Appareils'}).tap();
+        await press(row('Orion'));
+        await sheet.getByText('Copier l’identifiant').tap();
+        await toast('Copié');
+        assert.match(await page.evaluate(() => window.copied),/^[\da-f-]{36}$/);
+        await page.getByRole('button',{name:'Messages',exact:true}).tap();
+        // The plan card: readable facts, then author, time and options on the last line.
+        await row('Orion Claude').tap();
+        const bubble = text => page.locator('#history article').filter({hasText:text});
+        await page.locator('.planCard').waitFor();
+        const layout = await page.evaluate(() => {
+            const node = document.querySelector('.planCard').closest('article');
+            const at = selector => node.querySelector(selector).getBoundingClientRect();
+            const facts = [...node.querySelectorAll('.planFacts div')].map(item => item.getBoundingClientRect());
+            return {below:at('.byline').top >= at('.planCard').bottom, options:at(".bubbleOptions").top+8 >= at(".planCard").bottom,
+                width:Math.min(...facts.map(item => item.width)), whole:at('.planCard').width};
+        });
+        assert(layout.below && layout.options,'Author and options below the card');
+        assert(layout.width > layout.whole*.4,'No squeezed fact');
+        await page.locator('.planCard').scrollIntoViewIfNeeded();
+        await shot('card');
+        // Copy confirms, and a passage can be selected.
+        await bubble('Message perdu').locator('.bubbleOptions').tap();
+        const options = page.locator('#messageOptions');
+        await options.getByText('Copier le texte',{exact:true}).tap();
+        await toast('Copié');
+        assert.equal(await page.evaluate(() => window.copied),'Message perdu');
+        await bubble('Paragraphe 0').locator('.bubbleOptions').tap();
+        await options.getByText('Sélectionner du texte').tap();
+        assert.equal(await options.locator('.selectable p').evaluate(node => getComputedStyle(node).userSelect),'text');
+        await options.locator('.selectable p').dblclick({position:{x:20,y:12}});
+        assert(await page.evaluate(() => getSelection().toString().length > 1),'A word can be selected');
+        await shot('select');
+        await page.keyboard.press('Escape');
+        // Only a message that certainly never left can be sent again.
+        await bubble('Remise douteuse').locator('.bubbleOptions').tap();
+        assert.equal(await options.getByText('Renvoyer').count(),0);
+        await page.keyboard.press('Escape');
+        await bubble('Message perdu').locator('.bubbleOptions').tap();
+        await options.getByText('Renvoyer').tap();
+        await page.waitForFunction(() => document.querySelectorAll('#history article.outgoing').length === 3);
+        for (let i = 0; i < 40 && !sent.length; i++) await page.waitForTimeout(100);
+        assert.deepEqual(sent.map(item => item.content),[{type:'text',version:1,text:'Message perdu',timing:'steer'}]);
+        await bubble('Message perdu').first().locator('.bubbleOptions').tap();
+        assert.equal(await options.getByText('Renvoyer').count(),0,'Sent again once');
+        await page.keyboard.press('Escape');
+        // Reading folds the editor. A touch opens it again with the same text and place.
+        const field = page.locator('#draft');
+        await field.tap();
+        await field.fill('Une première ligne\nUne deuxième\nUne troisième\nUne quatrième');
+        await field.evaluate(node => node.setSelectionRange(7,7));
+        const tall = (await field.boundingBox()).height;
+        await page.evaluate(() => { document.querySelector('#history').scrollTop = 300; });
+        await page.waitForTimeout(120);
+        assert.equal(await page.evaluate(() => document.activeElement.id),'draft','A scroll made by the app keeps the editor open');
+        const log = await page.locator('#history').boundingBox();
+        await drag(180,log.y+60,0,150);
+        await finger('touchEnd');
+        await page.locator('form.reading').waitFor();
+        assert.equal(Math.round((await field.boundingBox()).height),44);
+        assert.notEqual(await page.evaluate(() => document.activeElement.id),'draft');
+        await shot('reading');
+        await page.waitForTimeout(900); // The browser ignores a touch that only stops the running scroll.
+        await field.tap();
+        assert((await field.boundingBox()).height >= tall-1);
+        assert.deepEqual(await field.evaluate(node => [node.selectionStart,node.value.length]),[7,'Une première ligne\nUne deuxième\nUne troisième\nUne quatrième'.length]);
+        assert.deepEqual(errors,[]);
+        console.log('Long press, swipe, pull, folded editor, copy, selection, resend and plan card passed');
+    } finally { await page.close(); }
+};

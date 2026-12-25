@@ -44,13 +44,37 @@ const sessions = (() => {
         find('#search').addEventListener('input', () => { bar.classList.toggle('searching', !!find('#search').value.trim()); });
     }
 
+    const mine = point => point?.capabilities && (point.archived_at || point.capabilities.includes('sync.session.v1'));
+    // The same actions everywhere: long press, swipe and details.
+    async function act(point, action, done) {
+        if (blocked) return;
+        try {
+            await post('/app/session', point.id + ' ' + action);
+            for (const chat of [chats.get(point.id)]) if (chat) chat.point = {...chat.point,
+                ...(action === 'close' ? {capabilities: [], archived_at: new Date().toISOString()} : {filed: action === 'file' ? true : undefined})};
+            touch.say(done);
+        } catch (error) {
+            touch.say(error.status === 404 ? t.missing : t.unavailable);
+        }
+        void load(false, true);
+        void count(true);
+    }
+    function entries(point) {
+        if (!mine(point) || !rights.includes('messages.list')) return [];
+        const list = [point.filed ? {side: 'left', icon: 'open', label: t.unfileSession, run: () => act(point, 'unfile', t.sessionUnfiled)}
+            : {side: 'left', icon: 'file', label: t.fileSession, run: () => act(point, 'file', t.sessionFiled)}];
+        if (!point.archived_at) list.push({side: 'right', icon: 'close', danger: true, label: t.closeSession, run: () => touch.menu(t.closeQuestion, [
+            {icon: 'close', danger: true, label: t.closeSession, run: () => act(point, 'close', t.sessionClosed)},
+            {icon: 'dismiss', label: t.cancel}], t.closeHelp)});
+        return list;
+    }
+
     const sheet = find('#sessionDetails'), actions = find('#sessionActions');
     if (actions) {
         const file = find('#fileSession'), shut = find('#closeSession'), ask = find('#closeConfirm'), status = find('#sessionStatus');
-        const mine = chat => chat && chat.point.capabilities && (chat.point.archived_at || chat.point.capabilities.includes('sync.session.v1'));
         const draw = () => {
             const chat = active;
-            actions.hidden = !mine(chat);
+            actions.hidden = !mine(chat?.point);
             if (actions.hidden) return;
             file.textContent = chat.point.filed ? t.unfileSession : t.fileSession;
             shut.hidden = !!chat.point.archived_at;
@@ -58,7 +82,7 @@ const sessions = (() => {
             status.textContent = '';
         };
         find('#details').addEventListener('click', draw);
-        const act = async (button, action, done) => {
+        const press = async (button, action, done) => {
             const chat = active;
             if (!chat || blocked || button.disabled) return;
             if (!navigator.onLine) { status.textContent = t.offlineMessage; return; }
@@ -71,14 +95,14 @@ const sessions = (() => {
                 status.textContent = error.status === 404 ? t.missing : t.unavailable;
             } finally { button.disabled = false; }
         };
-        file.addEventListener('click', () => act(file, active?.point.filed ? 'unfile' : 'file', chat => {
+        file.addEventListener('click', () => press(file, active?.point.filed ? 'unfile' : 'file', chat => {
             chat.point = {...chat.point, filed: chat.point.filed ? undefined : true};
             draw();
             status.textContent = chat.point.filed ? t.sessionFiled : t.sessionUnfiled;
         }));
         shut.addEventListener('click', () => { ask.hidden = false; find('#cancelClose').focus(); });
         find('#cancelClose').addEventListener('click', () => { ask.hidden = true; shut.focus(); });
-        find('#confirmClose').addEventListener('click', event => act(event.currentTarget, 'close', chat => {
+        find('#confirmClose').addEventListener('click', event => press(event.currentTarget, 'close', chat => {
             chat.point = {...chat.point, capabilities: [], archived_at: new Date().toISOString()};
             sheet.close();
             renderChat();
@@ -122,5 +146,5 @@ const sessions = (() => {
         chat.seen = last.id;
         return true;
     }
-    return {filter, withdraw, force, seen, waiting};
+    return {filter, withdraw, force, seen, waiting, entries};
 })();

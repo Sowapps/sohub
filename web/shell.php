@@ -61,7 +61,8 @@ $connection = static function () use ($offers, $escape, $label) {
     <script defer src="/app/recovery.js"></script>
     <script defer src="/app/outbox.js"></script>
     <script defer src="/app/attachments.js"></script>
-    <script defer src="/app/sessions.js"></script><?php endif ?>
+    <script defer src="/app/sessions.js"></script>
+    <script defer src="/app/touch.js"></script><?php endif ?>
     <script defer src="/app/<?= $managing ? 'manage' : 'app' ?>.js"></script>
     <?php if (!$managing): ?>
     <link rel="stylesheet" href="/app/conversation.css">
@@ -74,6 +75,7 @@ $connection = static function () use ($offers, $escape, $label) {
     <link rel="stylesheet" href="/app/inbox.css">
     <link rel="stylesheet" href="/app/quota.css">
     <link rel="stylesheet" href="/app/sessions.css">
+    <link rel="stylesheet" href="/app/touch.css">
     <script defer src="/app/quota.js"></script>
     <script defer src="/app/inbox.js"></script>
     <link rel="stylesheet" href="/app/capture.css">

@@ -15,16 +15,45 @@ const outbox = (() => {
             chat.notice = t.invalid;
             return controls();
         }
-        const content = {type:'text', version:1, text:chat.text.trim() ? chat.text : t.image};
-        if (chat.point.capabilities.includes('turn.steer.v1')
-            && (chat.guide ?? timingPreferences.effective(chat))) content.timing = 'steer';
+        enqueue(chat, chat.text.trim() ? chat.text : t.image, chat.reply, chat.guide ?? timingPreferences.effective(chat), chat.files || []);
+        chat.text = chat.notice = '';
+        chat.files = [];
+        chat.reply = null;
+        recovery.draft(chat);
+        chat.guide = null;
+        $('#draft').value = '';
+        $('#draft').focus({preventScroll:true});
+        refresh(chat);
+        void drain(chat);
+    }
+
+    // Only a message that certainly never reached the session. An uncertain one could arrive twice.
+    const repeatable = (chat,item) => active === chat && !blocked && canWrite(chat.point) && rights.includes('messages.send') && item.direction === 'outgoing'
+        && !item.observed && !item.repeated && !item.answered && typeof item.text === 'string' && ['failed','expired'].includes(item.state);
+    async function repeat(chat,item) {
+        if (!repeatable(chat,item)) return;
+        item.repeated = true;
+        let files;
+        try { files = await attachments.again(chat,item); }
+        catch { item.repeated = false; return touch.say(t.imageUnavailable); }
+        if (active !== chat || blocked || !canWrite(chat.point)) { item.repeated = false; return; }
+        const known = chat.history.some(row => row.id === item.replyTo && !row.earlier);
+        enqueue(chat, item.text, known ? item.replyTo : null, item.timing === 'steer', files);
+        refresh(chat);
+        $('#history').scrollTop = $('#history').scrollHeight;
+        void drain(chat);
+    }
+
+    function enqueue(chat, text, reply, guide, files) {
+        const content = {type:'text', version:1, text};
+        if (chat.point.capabilities.includes('turn.steer.v1') && guide) content.timing = 'steer';
         const now = Date.now();
         const intent = {
             request_id: crypto.randomUUID(),
             expires_at: new Date(now + 15 * 60 * 1000).toISOString().replace(/\.\d+Z$/, 'Z'),
-            input: {...(chat.reply ? {in_reply_to:chat.reply} : {target:{kind:'contact_point',id:chat.point.id}}),content},
+            input: {...(reply ? {in_reply_to:reply} : {target:{kind:'contact_point',id:chat.point.id}}),content},
         };
-        const job = {intent, target:chat.point.id, files:chat.files || [], state:'localQueued'};
+        const job = {intent, target:chat.point.id, files, state:'localQueued'};
         chat.queue.push(job);
         job.saving = true;
         job.saved = (async ()=>{
@@ -36,16 +65,7 @@ const outbox = (() => {
             job.saving = false;
             refresh(chat);
         })();
-        chat.text = chat.notice = '';
-        chat.files = [];
-        chat.reply = null;
-        recovery.draft(chat);
-        chat.guide = null;
         chat.last = intent;
-        $('#draft').value = '';
-        $('#draft').focus({preventScroll:true});
-        refresh(chat);
-        void drain(chat);
     }
 
     async function accept(chat, job, result) {
@@ -270,5 +290,5 @@ const outbox = (() => {
             }
         });
     }
-    return {bind,submit,render,drain};
+    return {bind,submit,render,drain,repeatable,repeat};
 })();
