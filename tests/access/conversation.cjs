@@ -1,6 +1,7 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 const assert = require('node:assert/strict');
+const copy = require('../../web/locales/fr.json');
 
 // Exercise layout with deterministic pages. The bridge exercise covers real receipts.
 module.exports = async function conversation(context, base) {
@@ -32,7 +33,7 @@ module.exports = async function conversation(context, base) {
     });
     try {
         await page.goto(base+'/app/');
-        await page.getByText('Aucun résultat', {exact:true}).waitFor();
+        await page.getByText(copy.blank, {exact:true}).waitFor();
         await page.evaluate(() => {
             sessionStorage.setItem('sohub-connecting-'+document.body.dataset.scope, String(Date.now()-13200));
         });
@@ -41,7 +42,7 @@ module.exports = async function conversation(context, base) {
         await page.evaluate(() => load(false,true));
         assert.match(await page.locator('#feedback').textContent(), /Accord reçu/);
         await page.locator('#search').fill('Missing');
-        await page.getByText('Aucun résultat', {exact:true}).waitFor();
+        await page.getByText(copy.blank, {exact:true}).waitFor();
         connected = true;
         await page.locator('#search').fill('');
         await page.locator('#rows button').filter({hasText:point.name}).click();
@@ -100,7 +101,7 @@ module.exports = async function conversation(context, base) {
         point.archived_at = new Date().toISOString();
         point.capabilities = [];
         await page.evaluate(()=>syncHistory(false,true));
-        await page.getByText('Session fermée · Lecture seule').waitFor();
+        await page.getByText(copy.archived).waitFor();
         assert(await page.locator('#draft').isHidden());
         assert(await log.getByText(/^Test 30 /).isVisible());
         await page.locator('#back').click();

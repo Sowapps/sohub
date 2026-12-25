@@ -1,5 +1,7 @@
 # Acceptance cases
 
+**No longer maintained since 25 December 2026.** The operator asked for relevant tests only. This list of cases stays as history. A new need is described in its register, and tested only when it protects a real use, a fault already seen, an access, a message or data.
+
 Each ID refers to a requirement in [V1](v1.md), [approved V2](v2.md) or [refinements](refinements.md).
 Use the scenario as the procedure and the criterion as the pass condition. The test path is relative to tests unless it begins with scripts.
 A suite log proves execution of a group. It cannot certify a physical observation, the quality of an assertion or an unrelated manual step.

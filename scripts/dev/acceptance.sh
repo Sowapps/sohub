@@ -27,20 +27,15 @@ if in_part core; then
     step php tests/tmux.php
     step php tests/turn.php
     step php tests/feed.php
-    step python3 -IB tests/criteria.py
     step python3 -IB tests/authority.py
     step python3 -IB tests/review.py
     step python3 -IB tests/matrix.py
-    step python3 -IB tests/assignments.py
     step python3 -IB tests/release.py
-    step python3 -IB tests/planning.py
     step python3 -IB tests/forge.py
     step python3 -IB tests/links.py
     step python3 -IB tests/agent.py
     step python3 -IB tests/snapshot.py
     step python3 -IB tests/driver.py
-    step python3 -IB tests/profile.py
-    step php scripts/dev/plan.php
 fi
 if in_part access1; then
     step php tests/access.php

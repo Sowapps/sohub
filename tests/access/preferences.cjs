@@ -1,6 +1,7 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 const assert = require('node:assert/strict');
+const copy = require('../../web/locales/fr.json');
 
 // Real account and session, deterministic second writer and network faults for contact choices.
 module.exports = async function preferences(context,base) {
@@ -96,7 +97,7 @@ module.exports = async function preferences(context,base) {
         }
         await page.setViewportSize({width:320,height:760});
         await page.locator('#attach').tap();
-        await page.locator('#mediaDialog').getByText('Mettre en file sans interrompre',{exact:true}).tap();
+        await page.locator('#mediaDialog').getByText(copy.idleDelivery,{exact:true}).tap();
         assert(await page.locator('#timing').isVisible());
         await send('One queue');
         assert(await page.locator('#timing').isHidden());
@@ -120,7 +121,7 @@ module.exports = async function preferences(context,base) {
         await checked(false);
         assert.equal(await contact.locator('svg').evaluate(node=>getComputedStyle(node).fill),'none');
         assert(await contact.evaluate(node=>document.activeElement===node));
-        assert.equal(await contact.getAttribute('aria-label'),'Interrompre dans cette conversation');
+        assert.equal(await contact.getAttribute('aria-label'),copy.interruptChat);
         await shot('timingQueue');
         await page.locator('#back').tap();
         await open('Other');
@@ -151,22 +152,22 @@ module.exports = async function preferences(context,base) {
         await page.locator('#details').tap();
         const feedback=page.locator('#timingPreferences .preferenceFeedback');
         assert.equal(writes.length,before);
-        await feedback.getByText('Garder la version du serveur').tap();
+        await feedback.getByText(copy.discardSharing).tap();
         await checked(true);
         assert.equal(writes.length,before);
 
         conflict=true;
         await select.selectOption('inherit');
-        await feedback.getByText('Utiliser mon choix').waitFor();
+        await feedback.getByText(copy.preferenceKeep).waitFor();
         await shot('timingConflict');
-        await feedback.getByText('Utiliser mon choix').tap();
+        await feedback.getByText(copy.preferenceKeep).tap();
         await checked(true);
         assert.equal(rows.get(peers[0].id).mode,'inherit');
         await page.locator('#closeDetails').tap();
         lose=true;
         const count=writes.length;
         await contact.tap();
-        await page.waitForFunction(()=>document.querySelector('#timingPreferences .preferenceFeedback').textContent.includes('Réessayer'));
+        await page.waitForFunction(()=>document.querySelector('#timingPreferences .preferenceFeedback').textContent.includes(t.retrySend));
         await online(true);
         await checked(false);
         assert.equal(writes.length,count+1);
@@ -186,7 +187,7 @@ module.exports = async function preferences(context,base) {
         await page.locator('#back').tap();
         await open('Other');
         await page.locator('#details').tap();
-        await feedback.getByText('Garder la version du serveur').tap();
+        await feedback.getByText(copy.discardSharing).tap();
         await checked(true);
         await page.locator('#closeDetails').tap();
         await page.locator('#back').tap();
@@ -196,7 +197,7 @@ module.exports = async function preferences(context,base) {
         await until(()=>sent.length===4);
         assert.deepEqual(sent.at(-1),['Keep the displayed queue choice','queue']);
         await page.locator('#details').tap();
-        await feedback.getByText('Garder la version du serveur').tap();
+        await feedback.getByText(copy.discardSharing).tap();
         await checked(true);
         await page.locator('#closeDetails').tap();
         await online(true);

@@ -2,6 +2,7 @@
 'use strict';
 const {chromium, devices} = require(process.env.PW);
 const assert = require('node:assert/strict');
+const copy = require('../web/locales/en.json');
 const {spawn, execFileSync} = require('node:child_process');
 const {createInterface} = require('node:readline');
 const e = process.env;
@@ -14,14 +15,14 @@ async function enroll(desk, phone) {
     testPassword = password;
     await desk.goto(e.LINK);
     await desk.locator('[name=password]').fill(password);
-    await click(desk, 'Confirm');
+    await click(desk, copy.confirm);
     await desk.waitForURL(account+'/sign-in');
     if (e.SOHUB_ENROLLMENT_DIR) {
         const token = await prepared(phone, password);
         await desk.goto(account+'/sign-in');
         await desk.locator('[name=email]').fill('alex@example.org');
         await desk.locator('[name=password]').fill(password);
-        await click(desk, 'Sign in');
+        await click(desk, copy.signIn);
         await desk.waitForURL(account+'/home');
         return token;
     }
@@ -29,7 +30,7 @@ async function enroll(desk, phone) {
         await page.goto(hub+'/app/');
         await page.locator('[name=email]').fill('alex@example.org');
         await page.locator('[name=password]').fill(password);
-        await click(page, 'Sign in');
+        await click(page, copy.signIn);
         await page.waitForURL(hub+'/app/');
         if (page === desk) {
             assert.equal(await page.locator('.workspace').innerText(), 'Studio');
@@ -38,32 +39,32 @@ async function enroll(desk, phone) {
             assert.equal(await page.locator('#install, [name=organization], nav.tabs').count(), 0);
             assert(await page.locator('[name=name]').inputValue());
             await page.locator('[name=name]').fill('Computer');
-            await click(page, 'Register this device');
+            await click(page, copy.firstComputer);
             await page.locator('#directory').waitFor();
             await page.goto(hub+'/app/access');
         }
     }
-    await click(desk, 'Get a code');
-    await click(desk, 'Confirm');
+    await click(desk, copy.pairStart);
+    await click(desk, copy.confirm);
     const code = await desk.locator('dialog textarea').inputValue();
-    await click(desk, 'Close');
-    await click(phone, 'Connect this device');
+    await click(desk, copy.close);
+    await click(phone, copy.pairPhone);
     await phone.locator('dialog input').first().fill(code);
     await phone.locator('dialog input').last().fill('Telephone');
-    await click(phone, 'Confirm');
+    await click(phone, copy.confirm);
     await phone.getByText(/Confirm on your registered device/).waitFor();
-    await click(desk, 'Review request');
+    await click(desk, copy.pairReview);
     await desk.locator('dialog').getByText(/Telephone/).waitFor();
-    await click(desk, 'Confirm');
+    await click(desk, copy.confirm);
     await desk.locator('.row').getByText('Telephone', {exact:true}).waitFor();
     await phone.goto(hub+'/app/access');
-    await click(phone, 'Enroll a new host');
+    await click(phone, copy.enrollNew);
     await phone.locator('dialog input').first().fill('Build host');
     await phone.locator('[type=datetime-local]').fill(new Date(Date.now()+3600000).toISOString().slice(0,16));
-    await click(phone, 'Confirm');
+    await click(phone, copy.confirm);
     const token = await phone.locator('dialog textarea').inputValue();
     assert(/^sh_[a-f0-9]{64}$/.test(token));
-    await click(phone, 'Close');
+    await click(phone, copy.close);
     await phone.goto(hub+'/app/');
     await phone.locator('#directory').waitFor();
     console.log('Isolated account, two sign-ins, pairing, approval and host enrollment passed');
@@ -86,7 +87,7 @@ async function prepared(phone, password) {
         await phone.goto(hub+'/app/');
         await phone.locator('[name=email]').fill('alex@example.org');
         await phone.locator('[name=password]').fill(password);
-        await click(phone, 'Sign in');
+        await click(phone, copy.signIn);
         await phone.waitForURL(hub+'/app/');
         assert.match(await phone.locator('[name=name]').inputValue(), /Android/);
         assert.equal(await phone.locator('.workspace').innerText(),'Studio');
@@ -94,7 +95,7 @@ async function prepared(phone, password) {
         assert.equal(await phone.locator('a.profile[aria-label]').getAttribute('href'),account+'/home');
         assert.equal(await phone.locator('a.profile svg').count(),1);
         assert.equal(await phone.locator('#install, #connection').count(), 0);
-        await click(phone, 'Register this device');
+        await click(phone, copy.firstComputer);
         await phone.locator('#directory').waitFor();
         assert.equal(await phone.locator('#connection').count(), 0);
         command = offer(actor);
@@ -114,10 +115,10 @@ async function prepared(phone, password) {
         await phone.route(hub+'/app/connect',async route=>{await gate;await route.continue()},{times:1});
         // The announced default is continuous. This journey later enables sharing itself.
         const sharing = card.locator('.offerSharing select');
-        assert.equal(await sharing.locator('option:checked').innerText(),'Continuous · Conversation and progress');
+        assert.equal(await sharing.locator('option:checked').innerText(),copy.shareDefault);
         await sharing.selectOption('explicit');
-        await click(phone, 'Allow this session');
-        await card.getByText('Waiting for the server…').waitFor();
+        await click(phone, copy.linkSession);
+        await card.getByText(copy.serverWaiting).waitFor();
         assert(await card.locator('button').isDisabled());
         release();
         await card.waitFor({state:'detached'});
@@ -219,7 +220,7 @@ async function enablePush(phone) {
     };
     await phone.route(hub+'/app/push',inspect);
     await phone.goto(hub+'/app/access');
-    const enable = phone.getByRole('button',{name:'Enable notifications'});
+    const enable = phone.getByRole('button',{name:copy.pushEnable});
     await enable.waitFor();
     assert.equal(reads,2);
     await phone.unroute(hub+'/app/push',inspect);
@@ -235,7 +236,7 @@ async function enablePush(phone) {
     });
     await enable.click();
     console.log('Notification settings recovered after interrupted status without automatic subscription');
-    await phone.getByRole('button', {name:'Disable notifications'}).waitFor();
+    await phone.getByRole('button', {name:copy.pushDisable}).waitFor();
     await phone.goto(hub+'/app/');
 }
 
@@ -274,7 +275,7 @@ async function wake(context, view, contact) {
         await simulate(new NotificationEvent('notificationclick', {notification}));
         return {target, title:notification.title, body:notification.body, data:notification.data};
     }, endpoint);
-    assert.deepEqual(alert, {title:'SoHub', body:'New message', data:{view, contact},
+    assert.deepEqual(alert, {title:'SoHub', body:copy.pushTitle, data:{view, contact},
         target:'/app/#'+new URLSearchParams({view,contact})});
     const page = await context.newPage();
     const receipt = page.waitForResponse(response => response.url().endsWith('/messages.receive.v1')
@@ -325,12 +326,12 @@ async function sharing(phone, lines) {
     assert(space.header >= 56 && space.header <= 64 && space.history > 200, JSON.stringify(space));
     console.log('Compact viewport', space);
     assert(await phone.locator('#binding').isHidden());
-    assert(await phone.getByRole('button', {name:'Back to Messages'}).isVisible());
+    assert(await phone.getByRole('button', {name:copy.backMessages}).isVisible());
     await mode('continuous');
     // Inbox placeholders can appear before the authorized text is available.
     await articles.nth(4).filter({hasText:'Fixture metadata'}).waitFor();
     await phone.waitForFunction(() => !Array.from(document.querySelectorAll('#history article p'))
-        .some(node=>node.textContent==='Retrieving message…'));
+        .some(node=>node.textContent===copy.recovering));
     assert.deepEqual(await articles.locator('p').allTextContents(),[
         'Fixture metadata','Previous input 1','Fixture metadata','Previous input 2','Fixture metadata'
     ]);
@@ -357,11 +358,11 @@ async function sharing(phone, lines) {
     if (e.SOHUB_SESSION_IMAGES) {
         await phone.locator('#attach').click();
         const picker = phone.waitForEvent('filechooser');
-        await click(phone, 'Choose from gallery');
+        await click(phone, copy.gallery);
         await (await picker).setFiles('web/icon-192.png');
         await phone.locator('#imageRail img').waitFor();
         await articles.nth(7).locator('.bubbleOptions').click();
-        await click(phone, 'Reply');
+        await click(phone, copy.reply);
         assert.match(await phone.locator('#quoteDraft').innerText(),/Fixture metadata/);
     }
     if (e.SOHUB_SESSION_IMAGES) {
@@ -427,7 +428,7 @@ async function sharing(phone, lines) {
         await phone.waitForTimeout(1400);
         await draft.fill('Please review');
         await phone.locator('#attach').click();
-        await click(phone, 'Guide current work');
+        await click(phone, copy.guide);
         await phone.locator('#timing').waitFor();
         await phone.locator('button.primary').click();
         const result = articles.filter({hasText:'Guided result'});
@@ -446,7 +447,7 @@ async function sharing(phone, lines) {
             try {
                 await phone.locator('#attach').click();
                 const gallery = phone.waitForEvent('filechooser');
-                await click(phone, 'Choose from gallery');
+                await click(phone, copy.gallery);
                 await (await gallery).setFiles(Array(3).fill('web/icon-192.png'));
                 await phone.locator('#imageRail img').nth(2).waitFor();
                 const batch=['Three images','queue 1','queue 2'];
@@ -511,7 +512,7 @@ async function signInAgain(phone) {
     await phone.goto(hub+'/app/');
     await phone.locator('[name=email]').fill('alex@example.org');
     await phone.locator('[name=password]').fill(testPassword);
-    await click(phone,'Sign in');
+    await click(phone,copy.signIn);
     await phone.waitForURL(hub+'/app/');
 }
 
@@ -527,7 +528,7 @@ async function renew(phone) {
     await phone.locator('#archive').waitFor();
     await phone.locator('#history').getByText('Echo local 42',{exact:true}).first().waitFor();
     assert(await phone.locator('#draft').isHidden());
-    await click(phone,'Back to Messages');
+    await click(phone,copy.backMessages);
     const offer = spawn('php',['scripts/offer.php',actor,org,'Temporary agent',
         new Date(Date.now()+3600000).toISOString().slice(0,19)+'Z',prior,instance],{stdio:['pipe','pipe','pipe']});
     try {
@@ -535,7 +536,7 @@ async function renew(phone) {
         const output = createInterface({input:offer.stdout})[Symbol.asyncIterator]();
         assert.equal((await input.next()).value,'Waiting for device approval.');
         await phone.evaluate(()=>window.dispatchEvent(new Event('online')));
-        await click(phone,'Reconnect');
+        await click(phone,copy.renewSession);
         const token = (await output.next()).value;
         assert(/^sh_[a-f0-9]{64}$/.test(token));
         assert.equal(sql('SELECT count(*) FROM device'),before);
@@ -781,13 +782,13 @@ async function exchange(phone, token, renewed=false) {
         const tabs = phone.locator('nav.tabs');
         const names = async () => tabs.locator(':scope > *').evaluateAll(nodes => nodes.map(n => n.innerText.trim()));
         const navigation = await names();
-        assert.deepEqual(navigation, ['Messages', 'Devices', 'Settings']);
-        await tabs.getByText('Settings').click();
+        assert.deepEqual(navigation, [copy.messages, copy.devices, copy.settings]);
+        await tabs.getByText(copy.settings).click();
         await phone.waitForURL(hub+'/app/access');
         assert.deepEqual(await names(), navigation);
-        await tabs.getByText('Devices').click();
-        await phone.locator('#title').getByText('Devices', {exact:true}).or(phone.locator('#title:text-is("Devices")')).waitFor();
-        await tabs.getByText('Messages').click();
+        await tabs.getByText(copy.devices).click();
+        await phone.locator('#title').getByText(copy.devices, {exact:true}).or(phone.locator('#title:text-is("Devices")')).waitFor();
+        await tabs.getByText(copy.messages).click();
         await phone.locator('#title:text-is("Messages")').waitFor();
         console.log('Same navigation on all three pages passed');
         if (e.TEST_OUTAGE) await enablePush(phone);
@@ -796,7 +797,7 @@ async function exchange(phone, token, renewed=false) {
         await phone.goto(hub+'/app/');
         await desk.goto(account+'/home');
         const logout = desk.waitForResponse(r=>r.request().method()==='POST' && r.url()===account+'/home');
-        await click(desk, 'Sign out everywhere');
+        await click(desk, copy.logoutAll);
         assert.equal((await logout).status(),303,'Sign out must invalidate the login and redirect');
         await desk.waitForURL(account+'/home');
         await desk.locator('[name=email]').waitFor();

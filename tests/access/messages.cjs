@@ -1,6 +1,7 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 const assert = require('node:assert/strict');
+const copy = require('../../web/locales/fr.json');
 
 module.exports = async function messages(context, base) {
     const page = await context.newPage();
@@ -133,20 +134,20 @@ module.exports = async function messages(context, base) {
         await page.waitForTimeout(600);
         await input.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
         if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/menu.png'});
-        await button('Afficher le texte brut').tap();
+        await button(copy.showSource).tap();
         assert.equal(await content.textContent(),markdown);
         assert.equal(await content.locator('a').first().getAttribute('href'),link);
         assert.equal(await other.locator('.source').count(),0);
         await page.setViewportSize({width:1100,height:740});
         await content.click({button:'right',position:{x:10,y:8}});
-        await button('Copier la source Markdown').click();
+        await button(copy.copySource).click();
         assert.equal(await page.evaluate(()=>window.copied),markdown);
         await plan.press('Shift+F10');
-        await button('Afficher le Markdown').click();
+        await button(copy.showMarkdown).click();
         await plan.locator('table').first().waitFor();
         assert.equal(await plan.locator('table').count(),3);
         await plan.press('Enter');
-        await button('Copier le texte').click();
+        await button(copy.copyText).click();
         assert.match(await page.evaluate(()=>window.copied),/Chat\t10 min/);
         const late=page.locator('article').last();
         assert.doesNotMatch(await late.innerText(), /attente|expir/i);
@@ -158,7 +159,7 @@ module.exports = async function messages(context, base) {
         await page.evaluate(()=>window.dispatchEvent(new Event('online')));
         await late.getByText('After unlock').waitFor();
         assert.equal(await page.getByText('After unlock').count(),1);
-        assert.equal(await late.locator('small').innerText(),'Récupéré à la reconnexion');
+        assert.equal(await late.locator('small').innerText(),copy.recovered);
         await page.locator('#attach').waitFor();
         assert.equal(await page.locator('#draft').inputValue(), 'Still writing');
         await page.setViewportSize({width:320,height:720});
@@ -192,7 +193,7 @@ module.exports = async function messages(context, base) {
         assert.equal(await page.locator('#draft').inputValue(), 'Still writing');
         await page.evaluate(()=>syncHistory(false,true));
         await plan.locator('.bubbleOptions').tap();
-        await button('Répondre').tap();
+        await button(copy.reply).tap();
         await quote.waitFor();
         assert.match(await quote.innerText(),/Studio — Plan/);
         if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/reply.png'});
@@ -227,13 +228,13 @@ module.exports = async function messages(context, base) {
             showActivity();
         });
         await page.locator('article.outgoing .bubbleOptions').tap();
-        assert.equal(await button('Répondre').count(),0);
+        assert.equal(await button(copy.reply).count(),0);
         await page.locator('#messageOptions button').first().tap();
         await page.waitForFunction(()=>window.signalChange && window.poll);
         await page.locator('#draft').fill('Still here');
         await page.locator('#attach').tap();
         const file = page.waitForEvent('filechooser');
-        await page.getByRole('button',{name:'Choisir dans la galerie'}).tap();
+        await page.getByRole('button',{name:copy.gallery}).tap();
         await (await file).setFiles(__dirname+'/../../web/icon-192.png');
         await page.locator('#imageRail img').waitFor();
         const form = [{id:'name',label:'Name',kind:'text',required:true},
@@ -256,7 +257,7 @@ module.exports = async function messages(context, base) {
         });
         const card=page.locator('.questionCard');
         await card.waitFor();
-        assert.equal(await page.locator('#activity').textContent(),'Autorisation locale requise');
+        assert.equal(await page.locator('#activity').textContent(),copy.pushPermission);
         await page.setViewportSize({width:320,height:550});
         await card.locator('.questionSend').click();
         assert(await card.locator('[aria-invalid=true]').count() > 0);
@@ -269,7 +270,7 @@ module.exports = async function messages(context, base) {
         await page.evaluate(()=>window.signalChange());
         await page.getByText('Live update',{exact:true}).waitFor();
         assert.equal(await field.inputValue(),'Alex');
-        assert.equal(await page.locator('#activity').textContent(),'État inconnu');
+        assert.equal(await page.locator('#activity').textContent(),copy.activityUnknown);
         assert(await field.evaluate(node=>document.activeElement===node));
         assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
         await page.setViewportSize({width:1024,height:740});

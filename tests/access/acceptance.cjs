@@ -1,6 +1,7 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 const assert = require('node:assert/strict');
+const copy = require('../../web/locales/fr.json');
 
 // Exercise the interactions together. A passing width check says nothing about reachability.
 module.exports = async function acceptance(context,base) {
@@ -85,7 +86,7 @@ module.exports = async function acceptance(context,base) {
         assert.equal(await page.evaluate(()=>window.keyboardRequests.length),1);
         console.log('Direct composer entry, bilateral gutters and refresh focus passed');
         assert.equal(await page.locator('#history article.outgoing small').innerText(),
-            'Intervention locale · Réponse conservée sur l’ordinateur');
+            copy.replyWithheld);
         const saved=()=>page.waitForFunction(()=>active.initialized && !active.draftSaving && !active.draftFailed && active.savedDraft===active.text);
         await saved();
         unread=4;
@@ -119,7 +120,7 @@ module.exports = async function acceptance(context,base) {
         await page.waitForFunction(()=>active?.initialized);
         assert.equal(await draft.inputValue(),'Edit after recovery');
         await page.locator('article.incoming .bubbleOptions').tap();
-        await page.getByText('Répondre',{exact:true}).tap();
+        await page.getByText(copy.reply,{exact:true}).tap();
         await page.locator('#quoteDraft').waitFor();
         await page.evaluate(async()=>{
             const original=File.prototype.arrayBuffer;

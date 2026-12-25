@@ -106,3 +106,11 @@ The operator requested a documented return point before the handover, plans whos
 - **Messages during a plan.** The operator keeps writing while a plan runs. Record each message in `etat.md`, answer in one sentence and treat it at the end. A fault that blocks the person still comes first.
 - **Plan.** From one hour up, write durations in hours. A plan sent to the phone is valid only with its card and its GO button.
 - **Important text.** Text written between two tools can stay private in the client. Put what matters in the final reply.
+
+### AK · 25 December 2026 · Relevant tests only
+
+- **Rule.** Operator decision. A test that is not relevant must not exist. No test on fixed content, no exhaustive cover, not even for unit tests. Before writing one, name the real use, the fault already seen, the access, the message or the data that it protects.
+- **Words.** Browser tests find a text by its key in the locale, so that a rewording never breaks them. The renaming of one button had failed three suites.
+- **Removed.** The index of cases and its checks, and the tests of the planning tools. The launcher and the backup drill run when they changed, and before a stable version.
+- **Real clients.** They run when they are the subject. See `matrix.py`.
+- **Interface.** Every screen follows the [interface guide](../design/guide.md), kept up to date with each new use.

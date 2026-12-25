@@ -1,6 +1,7 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 const assert = require('node:assert/strict');
+const copy = require('../../web/locales/fr.json');
 
 // A held series on a phone: visible reason, author and time, and one gesture that hands over everything before.
 module.exports = async function force(context, base) {
@@ -51,7 +52,7 @@ module.exports = async function force(context, base) {
         assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
         await shot('held');
         let options = await menu('Réponse');
-        assert.equal(await options.getByText('Forcer l’envoi').count(),0);
+        assert.equal(await options.getByText(copy.forceMessage).count(),0);
         await page.keyboard.press('Escape');
         options = await menu('Premier');
         assert.match(await options.innerText(),/Brouillon sur l’ordinateur/);
@@ -59,7 +60,7 @@ module.exports = async function force(context, base) {
         await page.keyboard.press('Escape');
         options = await menu('Deuxième');
         assert.match(await options.locator('.force').innerText(),/Forcer l’envoi[^]*Le message avant part aussi/);
-        assert.deepEqual(await options.locator('.holdReason').allInnerTexts(),['En attente · Derrière un message précédent','En attente · Brouillon sur l’ordinateur']);
+        assert.deepEqual(await options.locator('.holdReason').allInnerTexts(),[copy.guideBehind,copy.waitDraft]);
         assert.match(await options.locator(':scope > button').first().innerText(),/Forcer l’envoi/);
         assert((await options.locator('.force').boundingBox()).height >= 44);
         await shot('force');
@@ -72,7 +73,7 @@ module.exports = async function force(context, base) {
         await page.waitForFunction(()=>[...document.querySelectorAll('#history article small')].filter(n=>n.textContent==='Envoi forcé · En attente · Brouillon sur l’ordinateur').length===2);
         // A state that no longer holds anything leaves the plain label.
         point.activity.state = 'working';
-        await page.waitForFunction(()=>[...document.querySelectorAll('#history article small')].filter(n=>n.textContent==='Envoi forcé').length===2,null,{timeout:9000});
+        await page.waitForFunction(()=>[...document.querySelectorAll('#history article small')].filter(n=>n.textContent===t.forced).length===2,null,{timeout:9000});
         assert.match(await bubble('Troisième').locator('small').innerText(),/Derrière un message précédent/);
         options = await menu('Deuxième');
         assert.equal(await options.locator('.force').count(),0);

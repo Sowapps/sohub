@@ -21,12 +21,13 @@ def choice(mode, files=(), proof=proof, current=same, ancestor=0):
         return set(matrix['choose'](mode, 'b'*40, proof, current)[0])
 
 
-everything = SHARES | {'restore', 'console', 'endurance'}
-assert choice('release') == everything, 'Covered clients'
-assert choice('release', ['web/app.js', 'src/Http/Web.php', 'docs/link.md']) == everything
+application = SHARES | {'endurance'}
+everything = application | {'restore', 'console'}
+assert choice('release') == application and choice('release', ['scripts/dev/console.py']) == application | {'console'}
+assert choice('release', ['web/app.js', 'src/Http/Web.php', 'docs/link.md']) == application
 for reason in (dict(files=['src/Link/TmuxPrompt.php']), dict(files=['src/Infrastructure/HostLink.php']), dict(files=['scripts/dev/driver.py']), dict(proof=None),
                dict(current=dict(claude='3', codex='2')), dict(current=dict(claude=None, codex='2')), dict(ancestor=1)):
-    assert choice('release', **reason) == everything | CLIENTS, reason
+    assert choice('release', **reason) == application | CLIENTS, reason
 assert choice('stable') == everything and choice('stable', ['src/Link/ClientTurn.php']) == everything | CLIENTS
 assert choice('work', ['web/app.js']) == {'archive-web1', 'archive-web2', 'archive-web3', 'archive-phone'}
 assert 'terminal' in choice('work', ['src/Link/ClientTurn.php']) and not choice('work', ['README.md'])

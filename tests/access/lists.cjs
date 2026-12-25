@@ -1,6 +1,7 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 const assert = require('node:assert/strict');
+const copy = require('../../web/locales/fr.json');
 
 // v1.1.0-r3 on a phone: two lists, filing, closing, withdrawal and a quota notice limited to its conversation.
 module.exports = async function lists(context, base) {
@@ -57,11 +58,10 @@ module.exports = async function lists(context, base) {
         await page.locator('#rows .row').first().waitFor();
         await page.locator('#sessionFilter').waitFor();
         assert.deepEqual(await names(),['Orion Claude','Vega Claude']);
-        assert.equal(await page.locator('#archives h2').textContent(),'Sessions fermées');
         assert.equal(await page.locator('.filedCount').innerText(),'2');
         assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
         await shot('lists-active');
-        await tab('Archivées').tap();
+        await tab(copy.filedSessions).tap();
         await page.waitForFunction(()=>document.querySelector('#rows .row strong')?.textContent==='Altair Codex');
         assert.deepEqual(await names(),['Altair Codex','Deneb Claude']);
         await shot('lists-filed');
@@ -70,13 +70,13 @@ module.exports = async function lists(context, base) {
         await page.waitForFunction(()=>document.querySelectorAll('#rows .row').length===3);
         assert.equal(await page.locator('.filedMark').count(),1);
         await page.locator('#search').fill('');
-        await tab('Actives').tap();
+        await tab(copy.activeSessions).tap();
         await page.waitForFunction(()=>document.querySelector('#rows .row strong')?.textContent==='Orion Claude');
         // On a slow network the former list leaves at once. A known one comes back at once, an unknown one is empty.
         let free;
         const slow = () => { gate = new Promise(resolve => { free = () => { gate = null; resolve(); }; }); };
         slow();
-        await tab('Archivées').tap();
+        await tab(copy.filedSessions).tap();
         assert.deepEqual(await names(),['Altair Codex','Deneb Claude'],'Known list at once');
         await page.evaluate(()=>{ knownLists.clear(); });
         await page.locator('#sessionFilter button').first().tap();
@@ -114,26 +114,24 @@ module.exports = async function lists(context, base) {
             return page.locator('dialog[open]');
         };
         let options = await menu('Déjà remis');
-        assert.equal(await options.getByText('Retirer ce message').count(),0);
+        assert.equal(await options.getByText(copy.withdrawMessage).count(),0);
         await page.keyboard.press('Escape');
         options = await menu('Envoyé trop vite');
         await shot('withdraw');
-        await options.getByText('Retirer ce message').tap();
+        await options.getByText(copy.withdrawMessage).tap();
         await options.getByText('Trop tard').waitFor();
         await page.keyboard.press('Escape');
         conflict = false;
         options = await menu('Envoyé trop vite');
-        await options.getByText('Retirer ce message').tap();
-        await page.locator('#history article').filter({hasText:'Retiré avant sa remise'}).waitFor();
+        await options.getByText(copy.withdrawMessage).tap();
+        await page.locator('#history article').filter({hasText:copy.withdrawn}).waitFor();
         assert.equal(posts.filter(item=>item==='withdraw '+waiting.id).length,2);
 
         // Filing keeps the conversation usable.
         await page.locator('#details').tap();
         const sheet = page.locator('#sessionDetails'), file = page.locator('#fileSession');
-        assert.equal(await file.innerText(),'Archiver');
         await file.tap();
         await sheet.getByText('Elle continue de communiquer').waitFor();
-        assert.equal(await file.innerText(),'Désarchiver');
         assert(await page.locator('#draft').isEnabled());
         await file.tap();
         await sheet.getByText('de retour dans les actives').waitFor();
@@ -146,7 +144,7 @@ module.exports = async function lists(context, base) {
         assert(!posts.includes('close'));
         await page.locator('#closeSession').tap();
         await page.locator('#confirmClose').tap();
-        await page.locator('#archive').getByText('Session fermée').waitFor();
+        await page.locator('#archive').getByText(copy.sessionClosed).waitFor();
         assert.deepEqual(posts.filter(item=>!item.startsWith('withdraw')),['file','unfile','close']);
         const send = page.locator('#conversation form button[type=submit]');
         assert.equal(await send.count(),1);

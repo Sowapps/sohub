@@ -3,7 +3,7 @@
 """Run the acceptance suites of the committed revision, as many at once as this host bears.
 
   matrix.py work [SINCE]   only what the changes since SINCE touch. For the work in progress, never enough to deliver
-  matrix.py release        everything. The real clients run only
+  matrix.py release        the whole application. The launcher and the backup drill when they changed. The real clients run only
                            when the relay, the way a session connects or a client version changed
   matrix.py stable         the same with the long endurance, before a stable version
   matrix.py plan MODE      print the choice and its reasons without running anything
@@ -80,7 +80,10 @@ def choose(mode, since, proof, current):
         if any(re.match(r'src/Link/|scripts/link\.php|tests/(terminal|editor|tmux)', name) for name in files):
             picked.add('terminal')
         return sorted(picked, key=lambda name: -COST[name]), 'changes since '+since[:10]
-    suites = [*SHARES, *OTHERS, 'endurance']
+    # The launcher and the backup drill concern few changes. A stable version checks them once more.
+    files = changed('origin/main')
+    needed = {suite for pattern, group in TOUCHES if any(pattern.match(name) for name in files) for suite in group}
+    suites = [*SHARES, 'endurance', *(name for name in OTHERS if mode == 'stable' or name in needed)]
     if due:
         suites += CLIENTS
     return sorted(suites, key=lambda name: -COST[name]), due or 'real clients still covered by '+proof['revision'][:10]

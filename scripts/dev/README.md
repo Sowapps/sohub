@@ -46,7 +46,7 @@ Session counters are private observations. The live reading excludes the unfinis
 
 When repeated work or a mistake justifies a helper, prototype it with disposable inputs. Check the useful case and likely failures, remove sensitive material and version the validated helper, examples and checks together. Improve the existing helper when the same need recurs. Keep approval for the work separate from an infrastructure permission. A helper is optional when direct evidence is sufficient.
 
-Run `python3 -IB tests/planning.py` to check the calculator and session reader with disposable records.
+
 
 Use `bash scripts/dev/forge.sh plan` before a delivery. For a code change use `deploy`, then `revision` and `check-rollback`. Use `build` only to prepare a missing runtime and `start` for initialization or a change to the runtime, schema or stack. Check session registrations and receipts before and after each change. See the [installation guide](../../docs/install.md#forge-development-services) for recovery boundaries. The supervised `checks.sh status` also runs the work review.
 
@@ -171,11 +171,6 @@ Run `bash scripts/dev/forge.sh receipts` to separate time before the first attem
 Run `bash scripts/dev/checks.sh inbox` for late receipts, unopened markers, revoked access, alerts and notification activation. Use `remote` for one browser round trip and `endurance` for 20 switches, 180 for a stable version, with a synthetic inbox and matching names. The exercise keeps its draft, loses one acknowledgement and checks receipt identity and access withdrawal. Repeat on the accepted revision. A synthetic browser or push event cannot establish Android notification delivery.
 
 Use `python3 -IB scripts/dev/agent.py status` in the paired foreground client before an extended remote session. It reports whether the current foreground process and publisher match and whether the separate routing check is current. No message is sent. A sandbox hiding the parent process cannot confirm the channel. The ordinary final reply uses the connector automatically. An unconfirmed check never authorizes selecting another contact.
-
-### Acceptance index
-
-Run `python3 -IB scripts/dev/criteria.py` to validate the [test map](../../docs/governance/acceptance.md). The archive exercise includes malformed and missing cases. Use `bash scripts/dev/checks.sh restore` for the separate temporary PostgreSQL recovery drill.
-After archive, endurance, terminal, codex, claude, outage and restore, run `python3 -IB scripts/dev/criteria.py --evidence` from the clean checkout. The report under local/checks matches the full Git revision and latest completion of each required suite. An interrupted or failed rerun invalidates earlier success. Record actual observed outcomes and counterexamples independently. Field labels remain open until the host signal, physical device or external client has its own proof.
 
 ### Driver recovery checks
 

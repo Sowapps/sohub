@@ -1,6 +1,7 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 const assert = require('node:assert/strict');
+const copy = require('../../web/locales/fr.json');
 
 // Isolate the warning clock from live polling. remote.cjs exercises the real
 // failing inbox and recovery path against the same shell.
@@ -63,7 +64,7 @@ module.exports = async function warnings(context, base) {
         await page.goto(base+'/app/access');
         await inbox(true);
         await tick(10000);
-        assert.equal(await status.innerText(),'Nouvel essai…');
+        assert.equal(await status.innerText(),copy.refreshRetry);
         assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
         await inbox(false);
         assert.equal(await status.textContent(),'');

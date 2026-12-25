@@ -1,6 +1,7 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 const assert = require('node:assert/strict');
+const copy = require('../../web/locales/fr.json');
 
 module.exports = async function settings(context,base) {
     const page = await context.newPage();
@@ -57,14 +58,14 @@ module.exports = async function settings(context,base) {
         await shot('inbox');
         await page.getByText(contact.name,{exact:true}).tap();
         await page.waitForFunction(()=>active?.policy?.revision===1);
-        assert.equal(await page.locator('#history article small').innerText(),'Réponse reçue');
+        assert.equal(await page.locator('#history article small').innerText(),copy.replyReceived);
         assert.deepEqual(await page.evaluate(()=>{
             const message = {state:'transmitted',direction:'outgoing'};
             const show = patch=>deliveryLabel({...message,...patch},active);
             return [show({}),show({queuedAt:1}),show({queuedAt:1,startedAt:2}),show({timing:'steer'}),
                 show({startedAt:2,timing:'steer'}),show({direction:'incoming'}),show({startedAt:1,withheldAt:2})];
-        }),['Transmis · Début non confirmé','En file dans Codex','Traitement commencé','Guidage · Transmis',
-            'Guidage · Traitement commencé','Transmis','Intervention locale · Réponse conservée sur l’ordinateur']);
+        }),[copy.submittedOnly,copy.clientQueue,copy.clientStarted,copy.guideSent,
+            copy.guideStarted,copy.transmitted,copy.replyWithheld]);
         // A busy status alone never enables steering. Normal queueing consumes no row.
         await page.evaluate(()=>{
             active.point.activity.state='working';
@@ -75,7 +76,7 @@ module.exports = async function settings(context,base) {
         const size = await page.evaluate(()=>{
             const before=document.querySelector('#history').clientHeight;
             const source=document.querySelector('#sourceStatus');
-            source.textContent='Session peut-être désynchronisée';
+            source.textContent=copy.shareStale;
             source.hidden=false;
             const older=document.querySelector('#older');
             older.hidden=false;
@@ -87,15 +88,15 @@ module.exports = async function settings(context,base) {
         assert.deepEqual(size,[0,true]);
         const dialog = page.locator('#mediaDialog');
         await plus.tap();
-        assert.equal(await dialog.getByText('Guider le travail en cours',{exact:true}).count(),0);
+        assert.equal(await dialog.getByText(copy.guide,{exact:true}).count(),0);
         await page.keyboard.press('Escape');
         await page.evaluate(()=>{active.point.capabilities.push('turn.steer.v1'); showActivity(); controls()});
         await plus.tap();
-        await dialog.getByText('Prochain message · En file',{exact:true}).waitFor();
-        await page.locator('#mediaDialog').getByText('Guider le travail en cours',{exact:true}).tap();
+        await dialog.getByText(copy.nextQueue,{exact:true}).waitFor();
+        await page.locator('#mediaDialog').getByText(copy.guide,{exact:true}).tap();
         assert(await page.locator('#timing').isVisible());
         await page.locator('#timing').tap();
-        await page.getByText('Mettre en file sans interrompre',{exact:true}).tap();
+        await page.getByText(copy.idleDelivery,{exact:true}).tap();
         assert(await page.locator('#timing').isHidden());
         assert.equal(await page.locator('.draftContext').evaluate(node=>node.clientHeight),0);
         for (const state of ['permission','paused','error']) {
@@ -107,9 +108,9 @@ module.exports = async function settings(context,base) {
         assert(await page.locator('#localAttention').isHidden());
         await page.locator('.bubbleOptions').tap();
         assert.match(await page.locator('#messageOptions time').innerText(),/24.12.2026.*:12:07/);
-        await page.getByText('Informations du message',{exact:true}).tap();
+        await page.getByText(copy.messageInfo,{exact:true}).tap();
         const evidence=await page.locator('#messageOptions dl').innerText();
-        assert(evidence.includes('En file dans Codex') && /:12:09/.test(evidence) && /:12:12/.test(evidence));
+        assert(evidence.includes(copy.clientQueue) && /:12:09/.test(evidence) && /:12:12/.test(evidence));
         assert(evidence.includes(contact.preview.id) && /:12:08/.test(evidence) && /:12:17/.test(evidence));
         await shot('evidence');
         await page.locator('.messageTitle button').tap();

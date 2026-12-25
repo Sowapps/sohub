@@ -1,6 +1,7 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 const assert = require('node:assert/strict');
+const copy = require('../../web/locales/fr.json');
 
 // v1.1.0-r8 on a phone: long press, swipe, pull, folded editor, copy, selection, resend and the plan card.
 module.exports = async function gestures(context, base) {
@@ -81,14 +82,14 @@ module.exports = async function gestures(context, base) {
         // Long press opens the menu and never the conversation.
         await press(row('Altair Codex'));
         await sheet.waitFor();
-        assert.deepEqual(await sheet.locator('button').allInnerTexts(),['Archiver','Fermer']);
+        assert.deepEqual(await sheet.locator('button').allInnerTexts(),[copy.fileSession,copy.close]);
         assert.equal(await page.locator('#conversation').isVisible(),false);
         for (const box of await sheet.locator('button').evaluateAll(nodes => nodes.map(n => n.offsetHeight))) assert(box >= 44);
         await shot('menu');
-        await sheet.getByText('Fermer').tap();
-        await sheet.getByText('Fermer cette session ?').waitFor();
+        await sheet.getByText(copy.close).tap();
+        await sheet.getByText(copy.closeQuestion).waitFor();
         assert.deepEqual(posts,[],'Closing asks first');
-        await sheet.getByText('Annuler').tap();
+        await sheet.getByText(copy.cancel).tap();
         assert.deepEqual(posts,[]);
         // A short swipe and a vertical move do nothing. A long one archives. The conversation stays closed.
         let box = await row('Altair Codex').boundingBox();
@@ -102,7 +103,7 @@ module.exports = async function gestures(context, base) {
         box = await row('Altair Codex').boundingBox();
         await drag(box.x+280,box.y+20,-170,4);
         await page.locator('.swipeUnder.left.ready').waitFor();
-        assert.equal(await page.locator('.swipeUnder').innerText(),'Archiver');
+        assert.equal(await page.locator('.swipeUnder').innerText(),copy.fileSession);
         await shot('swipe');
         await finger('touchEnd');
         await toast('Session archivée');
@@ -114,16 +115,16 @@ module.exports = async function gestures(context, base) {
         await drag(box.x+30,box.y+20,180,0);
         await page.locator('.swipeUnder.right.danger.ready').waitFor();
         await finger('touchEnd');
-        await sheet.getByText('Fermer cette session ?').waitFor();
+        await sheet.getByText(copy.closeQuestion).waitFor();
         assert.deepEqual(posts,['file']);
         await page.keyboard.press('Escape');
         // A closed session is asked again, then approved for this very session only.
         await press(row('Vega Claude'));
-        assert.deepEqual(await sheet.locator('button').allInnerTexts(),['Archiver','Rouvrir']);
-        await sheet.getByText('Rouvrir').tap();
+        assert.deepEqual(await sheet.locator('button').allInnerTexts(),[copy.fileSession,copy.reopenSession]);
+        await sheet.getByText(copy.reopenSession).tap();
         await toast('Réouverture demandée');
         for (let i = 0; i < 60 && !approvals.length; i++) await page.waitForTimeout(100);
-        await toast('Session rouverte');
+        await toast(copy.sessionReopened);
         assert.equal(posts.at(-1),'reopen');
         assert.deepEqual(approvals,[wanted+' default']);
         // Pull the list: a short pull gives nothing, a long one reads it again.
@@ -145,12 +146,12 @@ module.exports = async function gestures(context, base) {
         await page.waitForFunction(() => !document.querySelector('.pull.turning') && !document.querySelector('.pull').offsetHeight);
         assert(lists > before);
         // A device has its own menu.
-        await page.getByRole('button',{name:'Appareils'}).tap();
+        await page.getByRole('button',{name:copy.devices}).tap();
         await press(row('Orion'));
-        await sheet.getByText('Copier l’identifiant').tap();
-        await toast('Copié');
+        await sheet.getByText(copy.copyId).tap();
+        await toast(copy.copied);
         assert.match(await page.evaluate(() => window.copied),/^[\da-f-]{36}$/);
-        await page.getByRole('button',{name:'Messages',exact:true}).tap();
+        await page.getByRole('button',{name:copy.messages,exact:true}).tap();
         // The plan card: readable facts, then author, time and options on the last line.
         await row('Orion Claude').tap();
         const bubble = text => page.locator('#history article').filter({hasText:text});
@@ -169,11 +170,11 @@ module.exports = async function gestures(context, base) {
         // Copy confirms, and a passage can be selected.
         await bubble('Message perdu').locator('.bubbleOptions').tap();
         const options = page.locator('#messageOptions');
-        await options.getByText('Copier le texte',{exact:true}).tap();
-        await toast('Copié');
+        await options.getByText(copy.copyText,{exact:true}).tap();
+        await toast(copy.copied);
         assert.equal(await page.evaluate(() => window.copied),'Message perdu');
         await bubble('Paragraphe 0').locator('.bubbleOptions').tap();
-        await options.getByText('Sélectionner du texte').tap();
+        await options.getByText(copy.selectText).tap();
         assert.equal(await options.locator('.selectable p').evaluate(node => getComputedStyle(node).userSelect),'text');
         await options.locator('.selectable p').dblclick({position:{x:20,y:12}});
         assert(await page.evaluate(() => getSelection().toString().length > 1),'A word can be selected');
@@ -181,10 +182,10 @@ module.exports = async function gestures(context, base) {
         await page.keyboard.press('Escape');
         // Only a message that certainly never left can be sent again.
         await bubble('Remise douteuse').locator('.bubbleOptions').tap();
-        assert.equal(await options.getByText('Renvoyer').count(),0);
+        assert.equal(await options.getByText(copy.resendMessage).count(),0);
         await page.keyboard.press('Escape');
         await bubble('Message perdu').locator('.bubbleOptions').tap();
-        await options.getByText('Renvoyer').tap();
+        await options.getByText(copy.resendMessage).tap();
         await page.waitForFunction(() => document.querySelectorAll('#history article.outgoing').length === 3);
         for (let i = 0; i < 40 && !sent.length; i++) await page.waitForTimeout(100);
         assert.deepEqual(sent.map(item => item.content),[{type:'text',version:1,text:'Message perdu',timing:'steer'}]);
@@ -230,12 +231,12 @@ module.exports = async function gestures(context, base) {
         await shot('picture');
         await figure.locator('button').first().tap();
         await page.locator('#terminalImage').waitFor();
-        assert.deepEqual(await page.locator('#terminalActions button:visible').evaluateAll(nodes => nodes.map(n => n.title)),['Agrandir','Enregistrer','Supprimer','Fermer']);
+        assert.deepEqual(await page.locator('#terminalActions button:visible').evaluateAll(nodes => nodes.map(n => n.title)),[copy.terminalZoom,copy.saveImage,copy.removeItem,copy.close]);
         await shot('viewer');
         await page.locator('#terminalClose').tap();
         await press(figure);
         await sheet.waitFor();
-        assert((await sheet.locator('button').allInnerTexts()).includes('Supprimer'));
+        assert((await sheet.locator('button').allInnerTexts()).includes(copy.removeItem));
         await page.keyboard.press('Escape');
         await page.route(base+'/app/', async route => {
             const answer = await route.fetch();

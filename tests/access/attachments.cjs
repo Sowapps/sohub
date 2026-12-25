@@ -1,6 +1,7 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 const assert = require('node:assert/strict');
+const copy = require('../../web/locales/fr.json');
 
 module.exports = async function images(context,base) {
     const page = await context.newPage();
@@ -69,17 +70,17 @@ module.exports = async function images(context,base) {
             await (await file).setFiles(Array.from({length:count},()=>({name:'one.png',mimeType:'image/png',buffer:png})));
         };
         await page.locator('#attach').tap();
-        await page.getByText('Guider le travail en cours',{exact:true}).tap();
+        await page.getByText(copy.guide,{exact:true}).tap();
         assert(await page.locator('#timing').isVisible());
         await page.locator('#timing').tap();
-        await page.getByText('Mettre en file sans interrompre',{exact:true}).tap();
+        await page.getByText(copy.idleDelivery,{exact:true}).tap();
         assert(await page.locator('#timing').isHidden());
         await page.locator('#attach').tap();
-        await page.getByText('Guider le travail en cours',{exact:true}).tap();
-        await choose('Choisir dans la galerie',2);
+        await page.getByText(copy.guide,{exact:true}).tap();
+        await choose(copy.gallery,2);
         await page.locator('#imageRail img').nth(1).waitFor();
         assert.equal(await page.locator('#camera').getAttribute('capture'),'environment');
-        await choose('Prendre une photo',1);
+        await choose(copy.camera,1);
         await page.locator('#imageRail img').nth(2).waitFor();
         await page.evaluate(async ()=>{
             const data = new DataTransfer();
@@ -93,7 +94,7 @@ module.exports = async function images(context,base) {
         assert.equal(await page.locator('#draft').inputValue(),'Review this');
         const reply = async () => {
             await page.locator('article.incoming .bubbleOptions').tap();
-            await page.getByText('Répondre',{exact:true}).tap();
+            await page.getByText(copy.reply,{exact:true}).tap();
             await page.locator('#quoteDraft').waitFor();
         };
         await reply();

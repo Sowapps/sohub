@@ -102,7 +102,7 @@ case "$action" in
 esac
 case "$action" in
     restore) python3 -IBu tests/recovery.py; exit ;;
-    console) python3 -IB tests/claude-profile.py && python3 -IBu tests/console.py; exit ;;
+    console) python3 -IBu tests/console.py; exit ;;
     outage) SOHUB_TEST_OFFER=1 python3 -IBu tests/bridge.py codex; exit ;;
     terminal)
         php tests/editor.php

@@ -1,6 +1,7 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 const assert = require('node:assert/strict');
+const copy = require('../../web/locales/fr.json');
 
 module.exports = async function automatic(context,base) {
     const page = await context.newPage();
@@ -58,7 +59,7 @@ module.exports = async function automatic(context,base) {
         Object.defineProperty(navigator,'onLine',{configurable:true,value:online});
         window.dispatchEvent(new Event(online?'online':'offline'));
     },online);
-    const cancel = async (label='Annuler')=>{
+    const cancel = async (label=copy.cancel)=>{
         await page.locator('article.local').getByRole('button',{name:label,exact:true}).tap();
         await page.waitForFunction(()=>active.queue.length===0);
         const pending = await page.evaluate(()=>new Promise((resolve,reject)=>{
@@ -94,14 +95,14 @@ module.exports = async function automatic(context,base) {
             assert(wait>=seconds*900 && wait<=seconds*1100, 'Backoff outside its jitter window');
             assert.equal(writes.length,1);
             assert.equal(await page.locator('article.local').count(),2);
-            assert.equal(await page.locator('article.local').getByText('Annuler',{exact:true}).count(),0);
+            assert.equal(await page.locator('article.local').getByText(copy.cancel,{exact:true}).count(),0);
             await due();
         }
         assert.deepEqual(checks,Array(7).fill(first.request_id));
         assert.equal(writes.length,1);
         lookupDown = unavailable = false;
         await connection(false);
-        await page.getByText('Envoi à la reconnexion',{exact:true}).waitFor();
+        await page.getByText(copy.retryOnline,{exact:true}).waitFor();
         await connection(true);
         await page.waitForFunction(()=>active.queue.length===0);
         assert.equal(writes[1],writes[0]);
@@ -131,7 +132,7 @@ module.exports = async function automatic(context,base) {
                 return remove.apply(this,args);
             };
         });
-        await page.locator('article.local').getByRole('button',{name:'Annuler',exact:true}).tap();
+        await page.locator('article.local').getByRole('button',{name:copy.cancel,exact:true}).tap();
         await page.waitForFunction(()=>!active.sending && active.queue[0]?.stop==='heldSend');
         assert.equal(writes.length,4);
         await cancel();
@@ -158,7 +159,7 @@ module.exports = async function automatic(context,base) {
         console.log('Definite refusal and 90-second Retry-After survived reload and reconnect');
 
         await attach();
-        await send('Photo');
+        await send(copy.cameraShort);
         await delayed();
         assert.equal(writes.length,6);
         await send('Behind the photo');
@@ -184,14 +185,14 @@ module.exports = async function automatic(context,base) {
         assert.equal(writes.length,9);
         assert.equal(checks.length,9);
         assert.equal(await page.locator('article.local .retrySend').count(),0);
-        await cancel('Retirer');
+        await cancel(copy.removeSaved);
         await send('Conflict');
         await page.waitForFunction(()=>!active.sending && active.queue[0]?.stop==='uncertain');
         await connection(false);
         await connection(true);
         assert.equal(await page.locator('article.local .retrySend').count(),0);
         assert.equal(writes.length,10);
-        await cancel('Retirer');
+        await cancel(copy.removeSaved);
 
         imageDown = true;
         await attach();

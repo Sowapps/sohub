@@ -1,6 +1,7 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 const assert = require('node:assert/strict');
+const copy = require('../../web/locales/fr.json');
 
 module.exports = async function recoveryTest(context,base) {
     // A user can leave between deferred scripts. No outbox handler should
@@ -146,7 +147,7 @@ module.exports = async function recoveryTest(context,base) {
         page=await open();
         await page.locator('article.local .retrySend:disabled').waitFor();
         assert.equal(await page.locator('article.local').count(),1);
-        await page.locator('article.local').getByRole('button',{name:'Annuler',exact:true}).tap();
+        await page.locator('article.local').getByRole('button',{name:copy.cancel,exact:true}).tap();
         assert.deepEqual(await storage(page),[]);
         assert.equal(writes.length,7);
         stall=true;
@@ -168,11 +169,11 @@ module.exports = async function recoveryTest(context,base) {
         await page.close();
         page=await open();
         await page.getByText(/Envoi local illisible/).waitFor();
-        await page.getByRole('button',{name:'Retirer',exact:true}).tap();
+        await page.getByRole('button',{name:copy.removeSaved,exact:true}).tap();
         await page.locator('article.local .retrySend:disabled').waitFor();
         await page.getByText('Still here').waitFor();
         assert.equal(writes.length,7);
-        await page.locator('article.local').getByRole('button',{name:'Annuler',exact:true}).tap();
+        await page.locator('article.local').getByRole('button',{name:copy.cancel,exact:true}).tap();
         await page.evaluate(()=>{
             const add=IDBObjectStore.prototype.add;
             IDBObjectStore.prototype.add=function(...args){
