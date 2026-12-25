@@ -66,7 +66,32 @@ const sessions = (() => {
         if (!point.archived_at) list.push({side: 'right', icon: 'close', danger: true, label: t.closeSession, run: () => touch.menu(t.closeQuestion, [
             {icon: 'close', danger: true, label: t.closeSession, run: () => act(point, 'close', t.sessionClosed)},
             {icon: 'dismiss', label: t.cancel}], t.closeHelp)});
+        else if (rights.includes('services.enroll')) list.push({side: 'right', icon: 'open', label: t.reopenSession, run: () => reopen(point)});
         return list;
+    }
+
+    // Asking for it is the approval: the person who owned this session opens the same one again, and nothing else.
+    let reopening = null;
+    async function reopen(point) {
+        if (blocked || reopening) return;
+        const mark = reopening = {};
+        touch.say(t.reopening);
+        try {
+            await post('/app/session', point.id + ' reopen');
+            for (let i = 0; i < 24 && reopening === mark && !blocked; i++) {
+                await new Promise(resolve => setTimeout(resolve, 1500));
+                const reply = await fetch('/app/connect', {cache: 'no-store', redirect: 'error', headers: {'X-SoHub-View': scope}, signal: AbortSignal.timeout(5000)}).catch(() => null);
+                const offer = reply?.ok && (await reply.json()).offers?.find(item => item.renewal && item.contact === point.id);
+                if (!offer) continue;
+                await fetch('/app/connect', {method: 'POST', cache: 'no-store', redirect: 'error', headers: {'X-SoHub-View': scope, 'Content-Type': 'text/plain'},
+                    body: offer.id + ' default', signal: AbortSignal.timeout(6000)}).then(answer => { if (answer.status !== 204) throw new Error('refused'); });
+                touch.say(t.sessionReopened);
+                for (const pause of [1500, 3000, 6000]) setTimeout(() => void load(false, true), pause);
+                return;
+            }
+            touch.say(t.reopenFailed);
+        } catch { touch.say(t.unavailable); }
+        finally { if (reopening === mark) reopening = null; }
     }
 
     const sheet = find('#sessionDetails'), actions = find('#sessionActions');

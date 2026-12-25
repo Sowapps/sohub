@@ -246,6 +246,25 @@ def runtime(until):
     return compose, env, time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(until))
 
 
+def thread_key(cfg):
+    """The same digest as the relay. It names a conversation without telling its identifier."""
+    return hashlib.sha256(('sohub.thread.v1/%s/%s' % (cfg['client'],Path(cfg['log']).stem[-36:].lower())).encode()).hexdigest()
+
+
+def orphan(name):
+    """A relay whose supervisor was killed serves without surveillance. Its place is taken by the next one."""
+    try:
+        pid = relay(name)
+    except ValueError:
+        return
+    os.kill(pid, signal.SIGKILL)
+    for _ in range(40):
+        if not Path('/proc', str(pid)).exists() or Path('/proc', str(pid), 'stat').read_text().rpartition(')')[2].split()[0] == 'Z':
+            return
+        time.sleep(.1)
+    raise ValueError('Previous relay still running')
+
+
 def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume_turns=None):
     cfg = load(name)
     if profile is not None and cfg != profile:
@@ -259,13 +278,21 @@ def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume
         raise ValueError('Profile path too long for publishing')
     ledger.mkdir(mode=0o700, exist_ok=True)
     owned(ledger, stat.S_ISDIR)
+    folder = None
     if package is None:
+        orphan(name)
         sweep(ledger)
+        if not renewal:
+            try:
+                folder = driver['vault'](name)
+                package = driver['recall'](folder, ledger, cfg['until'])
+            except (OSError, ValueError):
+                folder = package = None
+    kept = folder is not None and package is not None
     compose, env, deadline = runtime(cfg['until'])
     # A new offer names its conversation, so that the phone continues the same thread after a close.
-    thread = hashlib.sha256(('sohub.thread.v1/%s/%s' % (cfg['client'],Path(cfg['log']).stem[-36:].lower())).encode()).hexdigest()
     offer_cmd = [*compose, 'php', 'scripts/offer.php', cfg['actor'], cfg['org'], cfg['label'], deadline,
-                 *(renewal or ('--thread', thread))]
+                 *(renewal or ('--thread', thread_key(cfg)))]
     host = dict(env, SOHUB_ORIGIN='https://sohub.forge.sowapps.com',
                 SOHUB_MCP_ORIGIN='https://sohub-mcp.forge.sowapps.com', SOHUB_FORGE_LOOPBACK='1',
                 SOHUB_SESSION_IMAGES='1', SOHUB_SESSION_SHARING='1', SOHUB_SESSION_OUTBOUND='1', SOHUB_SESSION_CAPTURE='1',
@@ -299,8 +326,20 @@ def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume
     with open_log(name) as messages:
         try:
             options = {} if package is None else {'package': package}
-            return supervise(offer_cmd, env, link, host, messages,
+            if folder is not None:
+                options['folder'] = folder
+            started = time.monotonic()
+            code = supervise(offer_cmd, env, link, host, messages,
                              lambda: monitor(cfg, pinned, messages), recheck, cfg['until'], renew=extend, resume_turns=resume_turns, **options)
+            if kept and code and time.monotonic()-started < 45:
+                # The hub refused the former access, for example closed on the phone. Only a new approval remains.
+                messages.write(b'Former access unavailable. A new approval is required.\n')
+                messages.flush()
+                recheck()
+                del host['SOHUB_DRIVER_HANDOVER']
+                code = supervise(offer_cmd, env, link, host, messages,
+                                 lambda: monitor(cfg, pinned, messages), recheck, cfg['until'], renew=extend, folder=folder)
+            return code
         except (ValueError, OSError, sp.SubprocessError) as error:
             # Never stop in silence: the reason stays in the private log.
             messages.write(('Supervisor stopped. %s.\n' % (error if type(error) is ValueError else type(error).__name__)).encode())
@@ -581,6 +620,97 @@ def stop(name):
     return 0
 
 
+def profiles():
+    return [name for name in sorted(os.listdir(BASE)) if NAME.fullmatch(name) and (BASE/name).is_dir()]
+
+
+def launch(name):
+    return sp.run([sys.executable, '-IB', str(Path(__file__).resolve()), 'start', name], stdin=sp.DEVNULL,
+                  stdout=sp.DEVNULL, stderr=sp.DEVNULL, timeout=60).returncode == 0
+
+
+def recover(name):
+    """Resume a pairing whose supervisor was killed. One attempt: an access that cannot be resumed is forgotten."""
+    folder = Path('/run/user')/str(os.getuid())/'sohub-links'/name
+    if active(name) or not (folder/'frame').is_file():
+        return False
+    try:
+        done = launch(name)
+    except sp.SubprocessError:
+        done = active(name)
+    if not done and not active(name):
+        driver['forget'](folder)
+    return done
+
+
+def reopen(threads):
+    """Conversations that their owner asked for on the phone. Only a client that still runs here is offered again."""
+    opened = []
+    for name in profiles():
+        try:
+            if active(name):
+                continue
+            cfg = load(name, expiry=False)
+            if thread_key(cfg) not in threads:
+                continue
+            pinned = identity(cfg)
+            exclusive(name, cfg)
+            path = profile_dir(name)/'config.json'
+            pending = path.with_name(str(uuid.uuid4()))
+            with open(os.open(pending, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w') as out:
+                json.dump(dict(cfg, until=int(time.time())+86000), out, ensure_ascii=False, indent=2)
+            if identity(cfg) != pinned or load(name, expiry=False) != cfg:
+                pending.unlink()
+                continue
+            os.replace(pending, path)
+            launch(name)
+            opened.append(name)
+        except (ValueError, OSError, sp.SubprocessError):
+            continue
+    return opened
+
+
+GUARD = ['tmux', '-S', str(BASE/'guard.sock'), '-f', '/dev/null']
+
+
+def guarding():
+    return sp.run([*GUARD, 'has-session', '-t', '=sohub-guard'], stdout=sp.DEVNULL, stderr=sp.DEVNULL).returncode == 0
+
+
+def guard(action):
+    """Bring back sessions after a failure, and open again those asked for on the phone. Never approves anything."""
+    if action == 'status':
+        print('Guard running.' if guarding() else 'Guard stopped.')
+    elif action == 'stop':
+        if guarding():
+            sp.run([*GUARD, 'kill-session', '-t', '=sohub-guard'], check=True)
+    elif action == 'start':
+        if not guarding():
+            sp.run([*GUARD, 'new-session', '-d', '-s', 'sohub-guard', '-c', str(ROOT), sys.executable, '-IB',
+                    str(Path(__file__).resolve()), 'guard', '_run'], check=True)
+        print('Guard running.')
+    elif action == '_run':
+        compose, env, _ = runtime(0)
+        while True:
+            for name in profiles():
+                try:
+                    if recover(name):
+                        print(time.strftime('%H:%M:%S'), name, 'resumed', flush=True)
+                except (ValueError, OSError, sp.SubprocessError) as error:
+                    print(time.strftime('%H:%M:%S'), name, type(error).__name__, flush=True)
+            try:
+                asked = sp.run([*compose, 'php', 'scripts/reopen.php'], env=env, stdin=sp.DEVNULL, capture_output=True, text=True, timeout=15)
+                threads = {row for row in asked.stdout.splitlines() if re.fullmatch('[0-9a-f]{64}', row)}
+                if threads:
+                    print(time.strftime('%H:%M:%S'), 'asked again', *(reopen(threads) or ['none running']), flush=True)
+            except (OSError, sp.SubprocessError):
+                pass
+            time.sleep(8)
+    else:
+        raise ValueError('Unknown guard action')
+    return 0
+
+
 def listing():
     # A missing directory is a first setup with zero profiles. Wrong type, owner or permissions still fail.
     try:
@@ -606,8 +736,10 @@ def main():
     args = sys.argv[1:]
     if args == ['list']:
         return listing()
+    if len(args) == 2 and args[0] == 'guard' and args[1] in ('start', 'stop', 'status', '_run'):
+        return guard(args[1])
     if len(args) != 2 or args[0] not in ('start', 'stop', 'status', 'watch', '_watch', '_serve', 'check-upgrade', 'upgrade', '_upgrade', 'check-completed', 'upgrade-completed', '_completed', 'reload'):
-        sys.exit('Usage: python3 -IB scripts/dev/links.py list|start NAME|status NAME|watch NAME|check-upgrade NAME|upgrade NAME|check-completed NAME|upgrade-completed NAME|reload NAME|stop NAME')
+        sys.exit('Usage: python3 -IB scripts/dev/links.py list|start NAME|status NAME|watch NAME|check-upgrade NAME|upgrade NAME|check-completed NAME|upgrade-completed NAME|reload NAME|stop NAME|guard start|stop|status')
     command, name = args
     if command == 'reload':
         return reload(name)
@@ -618,7 +750,10 @@ def main():
     if command == '_watch':
         return watch(name)
     if command == 'start':
-        return start(name)
+        code = start(name)
+        if not guarding():
+            guard('start')
+        return code
     if command == 'stop':
         return stop(name)
     if command == 'status':

@@ -115,7 +115,7 @@ final readonly class Web
                 return new Response('', $id ? 403 : 401);
             }
             try {
-                if (!preg_match('/^([0-9a-f-]{36}) (file|unfile|close)$/D', $request->getContent(), $match) || !Uuid::isValid($match[1])) {
+                if (!preg_match('/^([0-9a-f-]{36}) (file|unfile|close|reopen)$/D', $request->getContent(), $match) || !Uuid::isValid($match[1])) {
                     throw Fault::invalid();
                 }
                 $this->registry->admit($id);
@@ -245,7 +245,7 @@ final readonly class Web
             }
             $offers = array_map(static fn ($offer) => [
                 'id'=>$offer['id'], 'name'=>$offer['name'], 'until'=>gmdate('c',$offer['until']),
-                'renewal'=>isset($offer['prior']),
+                'renewal'=>isset($offer['prior']), 'contact'=>$offer['prior']['contact'] ?? null,
             ], LocalEnrollment::offers($viewer));
             $checking = $request->headers->get('X-SoHub-Offer');
             $state = is_string($checking) && $this->identity instanceof \Sowapps\SoHub\Identity\Browser

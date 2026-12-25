@@ -98,6 +98,40 @@ final class LocalEnrollment
         }
     }
 
+    /** The owner of a closed session wants it back. The host decides if its client still runs. Nothing is granted here. */
+    public static function ask(Context $viewer, string $thread): void
+    {
+        $prefix = self::path($viewer->actor, $viewer->organization);
+        if (!$prefix || !$viewer->source || !$viewer->administrator || !in_array(Operation::Enroll, $viewer->operations, true)
+            || !preg_match('/^[0-9a-f]{64}$/D', $thread)) {
+            throw Fault::denied();
+        }
+        $path = $prefix.'.reopen.'.$thread;
+        if (is_link($path) || !touch($path) || !chmod($path, 0600)) {
+            throw Fault::unavailable();
+        }
+    }
+
+    /** @return list<string> conversations asked in the last ninety seconds, each given once */
+    public static function asked(): array
+    {
+        $dir = getenv('SOHUB_ENROLLMENT_DIR');
+        if (!$dir || realpath($dir) !== $dir || (fileperms($dir) & 0777) !== 0700) {
+            return [];
+        }
+        $threads = [];
+        foreach (new \FilesystemIterator($dir) as $file) {
+            if (!preg_match('/^[0-9a-f]{32}\.reopen\.([0-9a-f]{64})$/D', $file->getFilename(), $match) || $file->isLink()) {
+                continue;
+            }
+            $fresh = $file->getMTime() >= time() - 90;
+            if (@unlink($file->getPathname()) && $fresh) {
+                $threads[] = $match[1];
+            }
+        }
+        return array_values(array_unique($threads));
+    }
+
     public static function offers(Context $viewer): array
     {
         if (!$viewer->source || !$viewer->administrator || !in_array(Operation::Enroll, $viewer->operations, true)) {

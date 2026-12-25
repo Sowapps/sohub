@@ -85,7 +85,67 @@ def renew_lease(compose, env, path, verify, previous, packet):
     return renewed
 
 
-def supervise(command, env, link, host, messages, monitor, recheck, until, package=None, *, renew=None, resume_turns=None):
+def vault(name):
+    """A private folder of the user's memory-only file system. It disappears with the host."""
+    base = Path('/run/user')/str(os.getuid())
+    info = base.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077 or not _memory(base):
+        raise ValueError('No private memory folder')
+    for path in (base/'sohub-links', base/'sohub-links'/name):
+        path.mkdir(mode=0o700, exist_ok=True)
+        info = path.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise ValueError('Private folder required')
+    return path
+
+
+def _memory(path):
+    kinds = {row.split()[1]: row.split()[2] for row in Path('/proc/self/mounts').read_text().splitlines()}
+    return kinds.get(str(path)) == 'tmpfs'
+
+
+def keep(folder, frame):
+    pending = folder/'frame.new'
+    pending.unlink(missing_ok=True)
+    with open(os.open(pending, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), 'wb') as out:
+        out.write(frame)
+    os.replace(pending, folder/'frame')
+
+
+def forget(folder):
+    for name in ('frame', 'frame.new', 'turns'):
+        (folder/name).unlink(missing_ok=True)
+
+
+def recall(folder, ledger, until):
+    """The pairing left by a supervisor that died, checked like any other frame. None when it cannot be resumed."""
+    try:
+        path = folder/'frame'
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            return None
+        return checkpoint(path.read_bytes(), ledger, until)
+    except OSError:
+        return None
+
+
+def supervise(command, env, link, host, messages, monitor, recheck, until, package=None, *, renew=None, resume_turns=None, folder=None):
+    if folder is not None and resume_turns is None:
+        # Same content as the anonymous buffer, still in memory only, so that a dead supervisor loses no reply.
+        path = folder/'turns'
+        if package is None:
+            path.unlink(missing_ok=True)
+        fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077 or info.st_nlink != 1:
+            os.close(fd)
+            raise ValueError('Private turn buffer required')
+        try:
+            with os.fdopen(fd, 'r+b') as turns:
+                return _drive(command, env, link, host, messages, monitor, recheck, until, package, turns.fileno(), renew, folder)
+        finally:
+            # A supervisor that ends by itself has closed its session. Only a killed one leaves something to resume.
+            forget(folder)
     # Only a verified handover of the same running session may retain its
     # anonymous turn buffer. Never load a named file or attach it to an offer.
     if resume_turns is not None:
@@ -96,10 +156,10 @@ def supervise(command, env, link, host, messages, monitor, recheck, until, packa
         recheck()
     fd = os.memfd_create('sohub-turns') if resume_turns is None else os.dup(resume_turns)
     with os.fdopen(fd, 'r+b') as turns:
-        return _drive(command, env, link, host, messages, monitor, recheck, until, package, turns.fileno(),renew)
+        return _drive(command, env, link, host, messages, monitor, recheck, until, package, turns.fileno(), renew, None)
 
 
-def _drive(command, env, link, host, messages, monitor, recheck, until, package, turns, renew):
+def _drive(command, env, link, host, messages, monitor, recheck, until, package, turns, renew, folder):
     approved = False
     failures = 0
     last_frame = None
@@ -133,6 +193,13 @@ def _drive(command, env, link, host, messages, monitor, recheck, until, package,
             while driver.poll() is None:
                 monitor()
                 now = time.time()
+                if folder is not None and not live_frame:
+                    try:
+                        live_frame = os.read(read,2049)
+                    except BlockingIOError:
+                        pass
+                    if live_frame and checkpoint(live_frame,link[-3],until,live=True):
+                        keep(folder,live_frame)
                 if renew and now >= attempt_at and 75 < until-now <= 57600:
                     if not live_frame:
                         try:
@@ -148,6 +215,8 @@ def _drive(command, env, link, host, messages, monitor, recheck, until, package,
                             until = next_until
                             link[-1] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(until))
                             live_frame = json.dumps(dict(json.loads(live_frame),deadline=link[-1])).encode()+b'\n'
+                            if folder is not None:
+                                keep(folder,live_frame)
                             try:
                                 os.write(notify, f'{until}\n'.encode())
                             except BrokenPipeError:

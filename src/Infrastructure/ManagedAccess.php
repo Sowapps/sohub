@@ -133,6 +133,7 @@ final readonly class ManagedAccess implements Management
             // The retirement trigger ends the host binding and its access at the same instant.
             'close' => $row['closed'] !== null ?: $this->db->run('UPDATE contact_point SET ended_at = clock_timestamp()
                 WHERE id = ? AND ended_at IS NULL', [$contact]),
+            'reopen' => $row['closed'] === null ?: LocalEnrollment::ask($caller, $row['thread']),
             default => throw Fault::invalid(),
         };
     }
