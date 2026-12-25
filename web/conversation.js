@@ -469,7 +469,11 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
     for (const event of ['focus','blur','input']) field.addEventListener(event, resize);
     let place = null;
     // One line is left: show the first one, and come back to the same place on the next touch.
-    field.addEventListener('blur', () => { place ||= [field.selectionStart,field.selectionEnd]; field.scrollTop = 0; });
+    field.addEventListener('blur', () => {
+        if (!matchMedia('(max-width:859px)').matches) return;
+        place ||= [field.selectionStart,field.selectionEnd];
+        field.scrollTop = 0;
+    });
 
     // Reading comes first while a person scrolls the thread. The editor folds to one line and gives the keyboard
     // back. A touch opens it again at the same place. A scroll made by the app itself never does this.

@@ -308,7 +308,11 @@ The operator found the app not fluid enough. No migration.
 - **Opening.** The device keeps the files of a version, and the last list shows before any answer. Both used to be read again each time.
 - **Moves.** A swiped session leaves completely and its place closes. Screens slide in from their side.
 - **Editor.** One line without the focus, with or without a text.
-- **Updates.** A new version loads by itself even when the empty editor has the focus.
+- **Updates.** A new version loads by itself even when the empty editor has the focus. Never during a dictation.
+- **Dictation.** The button turns red only once the microphone hears, and listens a moment after the last touch, so the first and last words are no longer lost. The filters made for calls are off. The ring follows the voice without jumps.
+- **Bolt.** On a phone it shows only while writing.
+- **Picture seen large.** It no longer touches the button below.
+- **Known limit.** Signing out from the account site while the app is closed leaves the last list on the device until the app opens.
 
 ### Requested for a later plan · 25 December 2026
 

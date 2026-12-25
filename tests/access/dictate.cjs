@@ -52,6 +52,8 @@ module.exports = async function dictate(context, base) {
         await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'listening');
         await page.waitForTimeout(sound ? 6500 : 1500);
         if (shots) await page.screenshot({path:shots+'/dictate.png'});
+        // A delivery during a dictation never reloads the page.
+        assert.equal(await page.evaluate(() => document.dispatchEvent(new Event('sohub-before-update',{cancelable:true}))),false);
         await mic.tap();
         await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
         const text = await field.inputValue();

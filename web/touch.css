@@ -45,10 +45,11 @@ html, body { overscroll-behavior-y: contain }
 #serviceState { position: fixed; inset: calc(6px + env(safe-area-inset-top)) auto auto 50%; translate: -50% 0; width: max-content; max-width: 92vw; padding: 8px 16px; border-radius: 20px;
     background: #fff6e2; color: #7a4c00; border: 1px solid #e8c98a; font-size: .875rem; font-weight: 600; z-index: 40; pointer-events: none }
 
-/* Dictation: a solid ring grows with the voice, then turns while the text is written. It stays inside the button. */
+/* Dictation: pale while the microphone opens, then a solid ring grows with the voice, then turns while the text is written. It stays inside the button. */
 #conversation #dictate { position: relative; color: var(--accent); background: #fff1e8; opacity: 1 }
 #conversation #dictate[data-state=listening] { color: white; background: #ad2727 }
-#dictate[data-state=listening]::after { content: ''; position: absolute; inset: 3px; border: 2.5px solid white; border-radius: 50%; opacity: calc(.15 + var(--level, 0)*.85) }
+#conversation #dictate[data-state=opening] { opacity: .5 }
+#dictate[data-state=listening]::after { content: ''; position: absolute; inset: 3px; border: 2.5px solid white; border-radius: 50%; opacity: calc(.3 + var(--level, 0)*.7); transform: scale(calc(.82 + var(--level, 0)*.18)) }
 #dictate[data-state=writing]::after { content: ''; position: absolute; inset: 3px; border: 2.5px solid; border-color: var(--accent) transparent transparent; border-radius: 50%; animation: syncTurn 1s linear infinite }
 @media (prefers-reduced-motion:reduce) { #dictate[data-state=writing]::after { animation: none; border-color: var(--accent) } }
 
@@ -65,3 +66,9 @@ html, body { overscroll-behavior-y: contain }
 
 /* Without the focus, the editor keeps one line, with or without a text. */
 @media (max-width:859px) { #conversation #draft:not(:focus) { field-sizing: fixed; height: 44px !important; min-height: 44px; max-height: 44px; overflow: hidden } }
+
+/* On a phone the bolt only serves while writing. */
+@media (max-width:859px) { #conversation .compose:not(:has(#draft:focus)) #interrupt { display: none } }
+
+/* A picture seen large stays clear of the button below it. */
+#mediaDialog:has(img) button:last-child { margin-top: 14px }

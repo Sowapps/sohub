@@ -61,6 +61,8 @@ const sessions = (() => {
             }
         } catch (error) {
             touch.say(error.status === 404 ? t.missing : t.actionFailed);
+            // A swiped row is already gone. Draw the list again, even if nothing changed on the server.
+            directorySnapshot = null;
         }
         void reload();
         void count(true);

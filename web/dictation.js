@@ -17,10 +17,11 @@
         if (answer && !session) button.hidden = answer.status !== 204;
     }
     function draw() {
-        const state = !session ? 'idle' : session.stopped ? 'writing' : 'listening';
+        // Red only once the microphone really hears. Words said before would be lost.
+        const state = !session ? 'idle' : session.stopped || session.ending ? 'writing' : session.heard ? 'listening' : 'opening';
         button.dataset.state = state;
-        button.setAttribute('aria-pressed',String(state === 'listening'));
-        const label = {idle:t.dictate, listening:t.dictateStop, writing:t.dictateWriting}[state];
+        button.setAttribute('aria-pressed',String(['opening','listening'].includes(state)));
+        const label = {idle:t.dictate, opening:t.dictateStop, listening:t.dictateStop, writing:t.dictateWriting}[state];
         button.title = label;
         button.setAttribute('aria-label',label);
         button.disabled = state === 'writing';
@@ -32,6 +33,17 @@
         let at = 0;
         for (const chunk of chunks) for (const value of chunk) out[at++] = Math.max(-1,Math.min(1,value))*32767;
         return out;
+    }
+    // The ring follows the voice without jumps: quick to rise, slow to fall.
+    function follow(job) {
+        let level = 0;
+        const step = () => {
+            if (session !== job || job.stopped || job.ending) return;
+            level += ((job.level || 0)-level)*(job.level > level ? .35 : .1);
+            button.style.setProperty('--level',level.toFixed(3));
+            requestAnimationFrame(step);
+        };
+        step();
     }
     // Long speech leaves in parts, cut in the quietest instant so that no word is split.
     function cut(all) {
@@ -86,18 +98,19 @@
         const job = session = {chat, chunks:[], length:0, stopped:false, work:Promise.resolve(), lost:false};
         draw();
         try {
-            job.stream = await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+            job.stream = await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:false,noiseSuppression:false,autoGainControl:true}});
             if (session !== job || job.stopped) return finish(job);
             job.context = new AudioContext({sampleRate:RATE});
             await job.context.audioWorklet.addModule('/app/recorder.js');
             const source = job.context.createMediaStreamSource(job.stream), node = new AudioWorkletNode(job.context,'sohub-recorder');
             node.port.onmessage = ({data}) => {
                 if (job.stopped) return;
+                if (!job.heard) { job.heard = true; draw(); follow(job); }
                 job.chunks.push(data);
                 job.length += data.length;
                 let peak = 0;
                 for (const value of data) peak = Math.max(peak,Math.abs(value));
-                button.style.setProperty('--level',Math.min(1,peak*3).toFixed(2));
+                job.level = Math.min(1,peak*3);
                 if (job.length < PART) return;
                 const all = pcm(job.chunks,job.length), place = Math.min(cut(all),LONGEST);
                 hand(job,all.slice(0,place));
@@ -131,10 +144,20 @@
         button.style.removeProperty('--level');
         draw();
     }
-    button.addEventListener('click',() => { if (session) { if (!session.stopped) void finish(session); } else void start(); });
+    button.addEventListener('click',() => {
+        const job = session;
+        if (!job) return void start();
+        if (job.stopped || job.ending) return;
+        // People touch the button on their last syllable. Listen a little longer so that it is not cut.
+        job.ending = true;
+        draw();
+        setTimeout(() => { if (!job.stopped) void finish(job); },job.heard ? 350 : 0);
+    });
     // Leaving the page or the conversation ends the recording and keeps what was said.
     const leave = () => { if (session && !session.stopped) void finish(session); };
     document.addEventListener('visibilitychange',() => { if (document.hidden) leave(); else void look(); });
+    // A new version waits for the last words.
+    document.addEventListener('sohub-before-update',event => { if (session || words.length) event.preventDefault(); });
     document.addEventListener('sohub-contact',() => { known = 0; void look(); });
     // The microphone is only open while its conversation is on screen and can receive a message, whatever the way out.
     setInterval(() => {

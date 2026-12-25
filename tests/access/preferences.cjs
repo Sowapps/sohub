@@ -30,6 +30,11 @@ module.exports = async function preferences(context,base) {
         await page.locator('#rows button').filter({hasText:name}).first().tap();
         await page.waitForFunction(()=>active?.initialized);
     };
+    // The bolt only shows while writing.
+    const flip=async ()=>{
+        await page.locator('#draft').focus();
+        await contact.tap();
+    };
     const checked=async (value,pending=false)=>{
         await page.waitForFunction(([expected,dirty])=>{
             const node=document.querySelector('#interrupt');
@@ -106,23 +111,27 @@ module.exports = async function preferences(context,base) {
         assert.deepEqual(sent,[['One queue','queue'],['Inherit','steer']]);
 
         block();
-        await contact.tap();
+        await flip();
         await checked(false,true);
         await until(()=>writes.length===1);
         await send('Pending');
         await until(()=>sent.length===3);
         assert.deepEqual(sent.at(-1),['Pending','queue']);
-        await contact.tap();
+        await flip();
         await checked(true,true);
         resume();
         await checked(true);
         assert.deepEqual(writes,['queue','steer']);
+        // With a keyboard, on a large screen where the bolt always shows.
+        await page.setViewportSize({width:1024,height:760});
         await contact.press('Space');
         await checked(false);
         assert.equal(await contact.locator('svg').evaluate(node=>getComputedStyle(node).fill),'none');
         assert(await contact.evaluate(node=>document.activeElement===node));
         assert.equal(await contact.getAttribute('aria-label'),copy.interruptChat);
         await shot('timingQueue');
+        await page.setViewportSize({width:320,height:760});
+        assert(await contact.isHidden());
         await page.locator('#back').tap();
         await open('Other');
         await checked(true);
@@ -142,7 +151,7 @@ module.exports = async function preferences(context,base) {
             window.dispatchEvent(new Event(value ? 'online' : 'offline'));
         },value);
         await online(false);
-        await contact.tap();
+        await flip();
         await checked(false,true);
         rows.set(peers[0].id,{mode:'steer',revision:9});
         const before=writes.length;
@@ -166,7 +175,7 @@ module.exports = async function preferences(context,base) {
         await page.locator('#closeDetails').tap();
         lose=true;
         const count=writes.length;
-        await contact.tap();
+        await flip();
         await page.waitForFunction(()=>document.querySelector('#timingPreferences .preferenceFeedback').textContent.includes(t.retrySend));
         await online(true);
         await checked(false);

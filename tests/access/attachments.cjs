@@ -105,6 +105,10 @@ module.exports = async function images(context,base) {
         if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/images.png'});
         await rail.locator('img').last().tap({position:{x:12,y:49}});
         await page.locator('#mediaDialog img').waitFor();
+        await page.waitForFunction(() => document.querySelector('#mediaDialog img').complete);
+        if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/picture.png'});
+        assert(await page.evaluate(() => document.querySelector('#mediaDialog button:last-child').getBoundingClientRect().top
+            - document.querySelector('#mediaDialog img').getBoundingClientRect().bottom >= 8),'The picture stays clear of the button');
         await page.locator('#mediaDialog button').last().tap();
         await rail.locator('button[aria-label]').last().tap();
         assert.equal(await rail.locator('img').count(),3);

@@ -526,7 +526,10 @@ const recovery = (() => {
         if (!canWrite(item)) return;
         void ready().then(()=>{
             const count = chats.get(item.id)?.queue.length ?? counts.get(item.id);
-            if (count && body.isConnected && !blocked) body.append(element('small',t.savedHere+' · '+count,'savedHere'));
+            const former = body.querySelector('.savedHere'), text = t.savedHere+' · '+count;
+            if (!count || blocked) former?.remove();
+            else if (former) former.textContent = text;
+            else if (body.isConnected) body.append(element('small',text,'savedHere'));
         }).catch(()=>{});
     }
     const pending = chat => eligible() && !chat.initialized;

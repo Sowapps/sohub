@@ -285,7 +285,7 @@ function controls() {
             try { navigator.virtualKeyboard?.show(); } catch { /* Native focus remains available. */ }
         }
     }
-    $('.primary').disabled = ['listening','writing'].includes($('#dictate')?.dataset.state) || (recovery.eligible() && !chat.initialized) || !!chat.selecting || !navigator.onLine || (!chat.text.trim() && !attached);
+    $('.primary').disabled = ['opening','listening','writing'].includes($('#dictate')?.dataset.state) || (recovery.eligible() && !chat.initialized) || !!chat.selecting || !navigator.onLine || (!chat.text.trim() && !attached);
     $('#notice').textContent = chat.recoveryFailed ? t.recoveryFailed
         : chat.draftUnavailable ? t.draftUnavailable : chat.notice || (chat.draftFailed ? t.draftFailed : chat.memoryOnly ? t.memoryOnly : '');
 }
@@ -658,6 +658,7 @@ function row(item) {
             line.append(stamp);
         }
         recovery.badge(item,body);
+        line.texts = body;
         if (item.filed && $('#search').value.trim()) body.append(element('small',t.filedMark,'filedMark'));
         if (item.unread > 0) {
             const badge = element('span', String(item.unread), 'unread');
@@ -672,7 +673,9 @@ function row(item) {
 }
 
 // What a row draws. The time of the last observation and the state change without a new row.
-const drawn = item => JSON.stringify({...item, activity: item.activity && {...item.activity, observed_at: 0, state: 0}});
+// The day counts: a time alone means today.
+const today = () => new Date().toDateString();
+const drawn = item => JSON.stringify({day: today(), ...item, activity: item.activity && {...item.activity, observed_at: 0, state: 0}});
 function section(item) {
     const rows = $('#rows'), archives = $('#archives');
     if (view === 'devices') {
@@ -705,6 +708,7 @@ function fill(items, append = false) {
             node.point = item;
             const label = node.querySelector('.sessionState');
             if (label) { label.point = item; updateLabel(label, item); }
+            if (node.texts) recovery.badge(item, node.texts);
         } else {
             node?.remove();
             node = row(item);
@@ -806,7 +810,7 @@ async function readList(append, background, name) {
             ? document.activeElement.closest('.row')?.point?.id : null;
         if (!append) {
             if (!late) directoryUpdate = Date.now();
-            const snapshot = JSON.stringify([view, page.items]);
+            const snapshot = JSON.stringify([view, today(), page.items]);
             if (!late && background && snapshot === directorySnapshot) {
                 next = page.next_cursor;
                 $('#more').hidden = !next;

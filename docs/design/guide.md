@@ -31,6 +31,8 @@ Operator decision, 25 December 2026. Every new or changed screen follows this gu
 - **Nothing moves while a finger rests on it.** The new content waits until it leaves.
 - **A long press opens the useful actions of any item**: a session, a device, a picture, a message. Add the menu with the item.
 - **A gesture is a shortcut.** The same action stays in a visible menu.
+- **A control shows its real state.** The microphone looks open only when it hears.
+- **An option of writing shows while writing.** At rest, the bar keeps what opens a message.
 - **A gesture that stops halfway does nothing.** One that goes through finishes its move: the item leaves completely and its place closes.
 - **A screen comes from somewhere**: a conversation from the right, the list from the left, in less than two tenths of a second.
 - **Reading comes first.** The editor and the keyboard step aside while the person scrolls the thread. Without the focus the editor keeps one line, with or without a text.

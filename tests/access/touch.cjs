@@ -35,8 +35,10 @@ module.exports = async function gestures(context, base) {
             {id:wanted,name:'Vega Claude',until,renewal:true,contact:ended.id}] : [];
         return route.fulfill({json:{connection:null,contact:null,offers,offer:offers[0] ?? null}});
     });
+    let refuse = false;
     await page.route(base+'/app/session', route => {
         const [id,action] = route.request().postData().split(' ');
+        if (refuse) { refuse = false; return route.fulfill({status:500}); }
         posts.push(action);
         const point = points.find(item => item.id === id);
         if (action === 'file') point.filed = true;
@@ -100,6 +102,15 @@ module.exports = async function gestures(context, base) {
         await page.waitForTimeout(250);
         assert.deepEqual(posts,[]);
         assert.equal(await page.locator('.swipeUnder').count(),0);
+        // Refused by the server: the row comes back by itself.
+        refuse = true;
+        box = await row('Altair Codex').boundingBox();
+        await drag(box.x+280,box.y+20,-170,4);
+        await finger('touchEnd');
+        await page.waitForFunction(() => document.querySelector('.leaving'));
+        await page.waitForFunction(() => !document.querySelector('.leaving'));
+        await row('Altair Codex').waitFor();
+        assert.deepEqual(posts,[]);
         box = await row('Altair Codex').boundingBox();
         await drag(box.x+280,box.y+20,-170,4);
         await page.locator('.swipeUnder.left.ready').waitFor();
