@@ -172,8 +172,15 @@ function device(item) {
 }
 
 function group(title, parent) {
+    if (parent === sections) {
+        const group = node('section', '', 'personalGroup');
+        const card = node('div', '', 'card');
+        group.append(node('h2', title), card);
+        sections.append(group);
+        return card;
+    }
     const container = node('section', '', 'card');
-    container.append(node(parent === sections ? 'h2' : 'h3', title));
+    container.append(node('h3', title));
     parent.append(container);
     return container;
 }
@@ -261,10 +268,12 @@ function choice(items) {
 }
 
 function tokens() {
-    const section = list(t.tokens, 'tokens.list', token);
+    const section = list(t.accountAccess, 'tokens.list', token);
+    const heading = node('h3', t.tokens);
+    section.prepend(heading);
     const options = ['devices.list', 'contacts.list'].filter(can).map(key => [key + '.v1', t[key + '.v1']]);
     if (!can('tokens.issue') || !options.length) return;
-    section.querySelector('h2').after(button(t.createToken, () => {
+    heading.after(button(t.createToken, () => {
         const entry = credentials();
         const audience = choice([['api', 'API'], ['mcp', 'MCP']]);
         const operation = choice(options);
@@ -357,16 +366,23 @@ function pairing() {
             }
         }));
     }
-    if (controls.length) sections.append(can('devices.prove')
+    if (controls.length) return can('devices.prove')
         ? row(t.haveCode, t.phoneHelp, controls)
-        : row(t.pairTitle, t.pairHelp, controls));
+        : row(t.pairTitle, t.pairHelp, controls);
 }
 
 function load() {
     ++generation;
     sections.replaceChildren();
     adminSections?.replaceChildren();
-    pairing();
+    const pair = pairing();
+    if (can('devices.list')) {
+        const devices = list(t.devices, 'devices.list', device);
+        if (pair) devices.prepend(pair);
+    } else if (pair) {
+        const target = sections.closest('.setup') ? sections : group(t.devices, sections);
+        target.append(pair);
+    }
     if (adminSections && admin && can('services.enroll')) {
         adminSections.append(row(t.newHost, t.newHostHelp, [button(t.enrollNew, () => {
             const entry = credentials();
@@ -374,7 +390,6 @@ function load() {
                 () => ({create_device: true, ...entry.data()}), undefined, entry.fields);
         })]));
     }
-    if (can('devices.list')) list(t.devices, 'devices.list', device);
     if (can('tokens.list')) tokens();
     if (!adminSections) return;
     if (can('members.list')) list(t.members, 'members.list', member, adminSections);

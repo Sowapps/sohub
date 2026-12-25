@@ -9,8 +9,15 @@
 .modeSwitch i::after { content:""; display:block; width:19px; height:19px; background:white; border-radius:50% }
 .modeSwitch[aria-checked=true] i { background:var(--accent) }
 .modeSwitch[aria-checked=true] i::after { margin-left:auto }
-#conversation .compose .modeSwitch svg { height:20px; width:16px }
-#conversation .compose .modeSwitch[aria-checked=true] svg { color:var(--accent); fill:currentColor }
+#conversation .compose #interrupt {
+    width:44px; margin-left:auto; border-radius:14px; color:#625f5c; background:#f3f1ef;
+    box-shadow:inset 0 0 0 1px #e8e4df;
+}
+#conversation .compose #interrupt[aria-checked=true] {
+    color:var(--accent); background:#ffeadc; box-shadow:inset 0 0 0 1px #f4c8ac;
+}
+#conversation .compose #interrupt svg { height:24px; width:24px }
+#conversation .compose #interrupt[aria-checked=true] svg { fill:currentColor }
 .modeSwitch[data-pending]::after { content:""; width:9px; height:9px; border-radius:50%; background:var(--accent); border:2px solid white; position:absolute; top:3px; right:0 }
 .modeSwitch[data-conflict]::after { content:"!"; color:white; background:#a63a0a; width:17px; height:17px; font-size:12px; line-height:17px }
 #timingPreferences { margin:14px 0 }
@@ -24,6 +31,7 @@
     #conversation .composeTools { gap:5px }
 }
 @media (forced-colors:active) {
+    #interrupt { border:1px solid ButtonText }
     .modeSwitch i { border-color:ButtonText }
     .modeSwitch i::after { background:ButtonText }
 }

@@ -14,14 +14,13 @@ header { gap: 12px; border-bottom: 1px solid var(--line) }
 #access .card {
     background: white; padding: 18px; border: 1px solid var(--line); border-radius: 14px; margin: 14px 0;
 }
-#access .card > h2:first-child, #access .card > div:first-child h2,
-#access #install > div[hidden] + h2 { margin-top: 0 }
 #access .card label { gap: 6px; font-weight: 600; font-size: .9375rem }
 #access .card input { font-size: 1rem; font-weight: 400 }
 #access form.card .meta { margin: -4px 0 6px }
 #access .card > .meta { margin: 8px 0 0 }
-#access .current { background: #fff8f2; border-color: #f3d9c4 }
-.current a { display: inline-block; margin-left: 12px; font-weight: 600; text-decoration: none }
+#install .current { justify-content:space-between; margin-bottom:12px; padding-block:0 12px }
+.current a { font-weight: 600; text-decoration: none }
+#mobileHelp { border-bottom:1px solid var(--line); padding-bottom:12px; margin-bottom:12px }
 #sections > .row, #adminSections > .row { padding: 16px 2px }
 #access .row:last-child { border-bottom: none; padding-bottom: 4px }
 #access .actions { max-width: 100% }
@@ -86,10 +85,15 @@ header { gap: 12px; border-bottom: 1px solid var(--line) }
 @media (prefers-reduced-motion:no-preference) {
     #connection button { transition: opacity .14s ease }
 }
-#network:not([hidden]) + #inboxStatus { display:none }
-#inboxStatus:not([hidden]) {
-    grid-column:1 / -1; margin:4px 0; padding:6px 10px;
-    color:#8d370b; background:#fff1e8; border-radius:10px; font-size:.875rem;
+#inboxStatus { display:none }
+#access #refreshDelay { font-size:.8125rem; color:#8d370b }
+main:not(#access) #refreshDelay {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+}
+button[aria-describedby="refreshDelay"] { position:relative }
+button[aria-describedby="refreshDelay"]::before {
+    content:"!"; position:absolute; right:3px; top:3px; width:16px; height:16px; line-height:16px;
+    color:white; background:#a63a0a; border:2px solid white; font-size:12px; font-weight:700; border-radius:50%;
 }
 .tabs [data-new] { position:relative }
 .tabs [data-new]::after {

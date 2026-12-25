@@ -59,6 +59,11 @@ $connection = static function () use ($offers, $escape, $label) {
     <?php endif ?>
     <link rel="stylesheet" href="/app/layout.css">
     <link rel="stylesheet" href="/app/preferences.css">
+    <script defer src="/app/personal.js"></script>
+    <link rel="stylesheet" href="/app/inbox.css">
+    <script defer src="/app/inbox.js"></script>
+    <link rel="stylesheet" href="/app/capture.css">
+    <script defer src="/app/capture.js"></script>
     <script defer src="/app/scope.js"></script>
     <script defer src="/app/install.js"></script>
     <?php if ($can(Operation::Enroll) && $viewer->source): ?><script defer src="/app/offer.js"></script><?php endif ?>
@@ -80,17 +85,23 @@ $connection = static function () use ($offers, $escape, $label) {
     </header>
     <?php if ($managing): ?>
     <main id="access" data-admin="<?= (int) $viewer->administrator ?>">
-        <p id="inboxStatus" role="status" hidden><?= $label('staleInbox') ?></p>
-        <h1><?= $label($first ? 'firstTitle' : ($setup ? 'pairPhone' : 'settings')) ?></h1>
+        <div class="settingsTitle">
+            <h1><?= $label($first ? 'firstTitle' : ($setup ? 'pairPhone' : 'settings')) ?></h1>
+            <span id="inboxStatus" aria-hidden="true" hidden></span>
+            <span id="refreshDelay" role="status"></span>
+        </div>
         <p id="feedback" role="status"></p>
         <?php if (!$setup && !empty($preferenceScope)): ?>
-        <section id="accountTiming" class="card">
-            <div class="preferenceRow">
-                <label for="accountSwitch"><?= $label('interruptWork') ?></label>
-                <button id="accountSwitch" type="button" class="modeSwitch" role="switch" aria-checked="false" aria-describedby="accountHelp"><i></i></button>
+        <section class="personalGroup" aria-labelledby="messagingTitle">
+            <h2 id="messagingTitle"><?= $label('messaging') ?></h2>
+            <div id="accountTiming" class="card">
+                <div class="preferenceRow">
+                    <label for="accountSwitch"><?= $label('interruptWork') ?></label>
+                    <button id="accountSwitch" type="button" class="modeSwitch" role="switch" aria-checked="false" aria-describedby="accountHelp"><i></i></button>
+                </div>
+                <p class="meta" id="accountHelp"><?= $label('interruptHelp') ?></p>
+                <div class="preferenceFeedback" hidden></div>
             </div>
-            <p class="meta" id="accountHelp"><?= $label('interruptHelp') ?></p>
-            <div class="preferenceFeedback" hidden></div>
         </section>
         <?php endif ?>
         <?php if ($first): ?>
@@ -101,29 +112,34 @@ $connection = static function () use ($offers, $escape, $label) {
             <p class="meta"><?= $label('deviceHelp') ?></p>
             <button type="submit" class="primary"><?= $label('firstComputer') ?></button>
         </form>
-        <?php elseif ($workspace['device'] ?? null): ?>
-        <section class="card current">
-            <h2><?= $label('thisDevice') ?></h2>
-            <strong><?= $escape($workspace['device']) ?></strong>
-            <a href="/app/"><?= $label('messages') ?> ›</a>
-        </section>
-        <?php endif ?>
-        <?php if (!$setup): ?>
-        <section id="install" class="card">
-            <div id="mobileHelp" hidden>
-                <h2><?= $label('installTitle') ?></h2>
-                <p><?= $label('installHelp') ?></p>
+        <?php elseif (!$setup): ?>
+        <section class="personalGroup" aria-labelledby="thisDeviceTitle">
+            <h2 id="thisDeviceTitle"><?= $label('thisDevice') ?></h2>
+            <div id="install" class="card">
+                <?php if ($workspace['device'] ?? null): ?>
+                <div class="current row">
+                    <strong><?= $escape($workspace['device']) ?></strong>
+                    <a href="/app/"><?= $label('messages') ?> ›</a>
+                </div>
+                <?php endif ?>
+                <div id="mobileHelp" hidden>
+                    <h3><?= $label('installTitle') ?></h3>
+                    <p><?= $label('installHelp') ?></p>
+                </div>
+                <h3><?= $label('notifications') ?></h3>
+                <p role="status"><?= $label('pushUnavailable') ?></p>
+                <button type="button" hidden></button>
             </div>
-            <h2><?= $label('notifications') ?></h2>
-            <p role="status"><?= $label('pushUnavailable') ?></p>
-            <button type="button" hidden></button>
         </section>
         <?php endif ?>
         <div id="sections"></div>
         <?php if (!$setup && ($can(Operation::Members) || $can(Operation::Locks) || $can(Operation::Enroll)
             || ($viewer->administrator && $can(Operation::Devices) && $can(Operation::RemoveDevice)))): ?>
         <section id="administration" aria-labelledby="adminTitle">
-            <h2 id="adminTitle"><?= $label('administration') ?></h2>
+            <h2 id="adminTitle">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5zM9 12l2 2 4-5"/></svg>
+                <?= $label('administration') ?>
+            </h2>
             <?php $connection() ?>
             <div id="adminSections"></div>
         </section>
@@ -133,7 +149,8 @@ $connection = static function () use ($offers, $escape, $label) {
     <?php else: ?>
     <main>
         <div id="network" role="status" hidden></div>
-        <p id="inboxStatus" role="status" hidden><?= $label('staleInbox') ?></p>
+        <span id="inboxStatus" aria-hidden="true" hidden></span>
+        <span id="refreshDelay" role="status"></span>
         <section id="directory">
             <div class="heading">
                 <h1 id="title" tabindex="-1"></h1>
@@ -254,7 +271,7 @@ $connection = static function () use ($offers, $escape, $label) {
                     <div id="shortcuts" hidden></div>
                     <button id="interrupt" class="modeSwitch" role="switch" type="button" aria-checked="false"
                             aria-label="<?= $label('interruptChat') ?>" hidden>
-                        <svg viewBox="0 0 20 24" aria-hidden="true"><path d="M12 2 3 14h6l-1 8 9-12h-6Z"/></svg><i></i>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4.5 13.5h6.9L10 22l9.5-11.5h-6.9Z"/></svg>
                     </button>
                     </div>
                     <textarea id="draft" rows="1" maxlength="16384" aria-label="<?= $label('message') ?>"
@@ -288,7 +305,8 @@ $connection = static function () use ($offers, $escape, $label) {
             <?php if ($managing): ?></a><?php else: ?></button><?php endif ?>
         <?php endforeach ?>
         <?php if ($management): ?>
-            <a href="/app/access"<?= $managing ? ' aria-current="page"' : '' ?>><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>
+            <a href="/app/access"<?= $managing ? ' aria-current="page"' : '' ?>>
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>
                 <?= $label('settings') ?></a>
         <?php endif ?>
     </nav>

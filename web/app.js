@@ -216,7 +216,8 @@ function controls() {
     if ($('#sync')) $('#sync').disabled = chat.syncing || !navigator.onLine;
     $('#older').hidden = !chat.cursor;
     $('#older').disabled = chat.syncing || !navigator.onLine;
-    $('#syncStatus').textContent = chat.syncNotice === t.staleInbox && !$('#inboxStatus').hidden ? '' : chat.syncNotice || '';
+    $('#syncStatus').toggleAttribute('data-interrupted', chat.syncNotice === t.staleInbox);
+    $('#syncStatus').textContent = chat.syncNotice === t.staleInbox ? '' : chat.syncNotice || '';
     $('#archive').hidden = !chat.point.archived_at;
     $('#archive').textContent = chat.point.archived_at ? t.archived : '';
     if (!$('form')) return;

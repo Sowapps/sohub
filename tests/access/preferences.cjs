@@ -86,10 +86,12 @@ module.exports = async function preferences(context,base) {
             await page.locator('#draft').focus();
             await page.waitForTimeout(180);
             assert(await contact.evaluate(node=>{
-                const r=node.getBoundingClientRect(), tools=node.parentNode;
-                return r.width>=44 && r.height>=44 && r.left>=0 && r.right<=innerWidth
+                const r=node.getBoundingClientRect(), tools=node.parentNode, bolt=node.querySelector('svg');
+                return r.width===44 && r.height===44 && r.left>=0 && r.right<=innerWidth
+                    && node.children.length===1 && node.getAttribute('role')==='switch'
+                    && bolt.getBoundingClientRect().width===24 && getComputedStyle(bolt).fill!=='none'
                     && tools.scrollWidth<=tools.clientWidth+1 && document.documentElement.scrollWidth<=innerWidth;
-            }),'Timing switch must stay visible at '+width);
+            }),'One filled bolt must stay visible at '+width);
             await shot('timing'+width);
         }
         await page.setViewportSize({width:320,height:760});
@@ -114,8 +116,12 @@ module.exports = async function preferences(context,base) {
         resume();
         await checked(true);
         assert.deepEqual(writes,['queue','steer']);
-        await contact.tap();
+        await contact.press('Space');
         await checked(false);
+        assert.equal(await contact.locator('svg').evaluate(node=>getComputedStyle(node).fill),'none');
+        assert(await contact.evaluate(node=>document.activeElement===node));
+        assert.equal(await contact.getAttribute('aria-label'),'Interrompre dans cette conversation');
+        await shot('timingQueue');
         await page.locator('#back').tap();
         await open('Other');
         await checked(true);

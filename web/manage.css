@@ -2,7 +2,15 @@
 .tabs a { flex: 1; text-align: center; padding: 10px 0 12px; font-size: .75rem; font-weight: 600; color: var(--muted); text-decoration: none }
 .tabs a[aria-current] { color: var(--accent) }
 #access { overflow-wrap: anywhere; --muted: #605e5c }
-#access #adminTitle { border-top: 1px solid var(--line); padding-top: 20px; font-size: 1.375rem; color: var(--ink); text-transform: none; letter-spacing: normal }
+#access .settingsTitle { display:flex; align-items:baseline; gap:8px; justify-content:space-between }
+#access .personalGroup h2 { font-size: .9375rem; margin: 16px 0 8px; text-transform: none; letter-spacing: normal }
+#access .personalGroup h3 { font-size: 1rem; margin: 0 0 4px }
+#access .personalGroup .card { padding: 14px 16px; margin: 0 }
+#access .personalGroup:has(> .card:empty) { display:none }
+#access .personalGroup .row:first-child { padding-top: 0 }
+#access .personalGroup .row:last-child { padding-bottom: 0 }
+#access #adminTitle { display:flex; gap:8px; align-items:center; border-top: 1px solid var(--line); padding-top: 20px; font-size: 1.375rem; color: var(--ink); text-transform: none; letter-spacing: normal }
+#adminTitle svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round }
 #adminSections h3 { margin: 0 0 8px; color: var(--muted); font-size: .8125rem; text-transform: uppercase; letter-spacing: .04em }
 #administration:not(:has(#connection, #connectionOutcome:not([hidden]), #adminSections > :not([hidden]))) { display:none }
 #access .meta { font-size: .8125rem; color: var(--muted); margin-block: 4px 8px }
