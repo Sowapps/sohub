@@ -294,6 +294,12 @@ Second delivery of the plan, from the remarks of the evening. No migration.
 
 - **Open again.** The script that reads the requests was missing from r8 and r9, so the computer never answered. It is part of the release now, and the guard says when it cannot read the requests.
 
+### AK · v1.2.0-r1 · 25 December 2026
+
+First delivery of v1.2. The stable v1.1.0 stays the tested revision of r10, tagged after the operator's trials.
+
+- **Local dictation.** Speak instead of typing, with a transcription made on this installation only. See [dictation](../dictation.md) and the [v1.2 register](v1.2.md).
+
 ### Requested for a later plan · 25 December 2026
 
 - **Plan card.** Update a plan in its own card instead of sending another one at each change.

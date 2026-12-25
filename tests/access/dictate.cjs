@@ -1,0 +1,67 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+const assert = require('node:assert/strict');
+const { chromium } = require(process.env.PW);
+
+// Speech becomes text in the editor, at the caret, and is never sent by itself. A refused try is repeated.
+// SOHUB_SPEECH_SOUND and SOHUB_SPEECH_REAL use a real recording and the real service instead of the simulated one.
+module.exports = async function dictate(context, base) {
+    const sound = process.env.SOHUB_SPEECH_SOUND, real = process.env.SOHUB_SPEECH_REAL;
+    const browser = await chromium.launch({args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream',
+        ...(sound ? ['--use-file-for-fake-audio-capture='+sound+'%noloop'] : [])]});
+    const page = await browser.newPage({locale:'fr-FR', viewport:{width:360,height:780}, isMobile:true, hasTouch:true, permissions:['microphone'], bypassCSP:true,
+        extraHTTPHeaders:{'X-Fixture-Key':process.env.SOHUB_FIXTURE_KEY, Authorization:'Bearer test-web-phone'}});
+    page.setDefaultTimeout(20000);
+    const errors = [], sizes = [], shots = process.env.SOHUB_TEST_SHOTS;
+    let sends = 0, refuse = true;
+    page.on('pageerror', e => { errors.push(e.message); console.error(e.message); });
+    const later = new Date(Date.now()+3600000).toISOString();
+    const point = {name:'Orion Claude',id:crypto.randomUUID(),capabilities:['text.receive.v1','sync.session.v1'],session_until:later,
+        activity:{client:'claude',project:'Journal',server:'Orion',state:'idle',observed_at:new Date().toISOString()}};
+    await page.route(base+'/app/dictation', async route => {
+        if (route.request().method() === 'GET') return route.fulfill({status:204});
+        const raw = route.request().postDataBuffer();
+        sizes.push(raw.length);
+        if (refuse) { refuse = false; return route.fulfill({status:503}); }
+        if (!real) return route.fulfill({json:{text:'trois mots dictés'}});
+        const answer = await fetch(real+'/text',{method:'POST',body:raw});
+        return route.fulfill({status:answer.status,contentType:'application/json',body:await answer.text()});
+    });
+    // The sound thread asks for its module without the headers that identify the test page. Hand it over instead.
+    await page.addInitScript(() => {
+        const plain = AudioWorklet.prototype.addModule;
+        AudioWorklet.prototype.addModule = async function (url) {
+            const code = await (await fetch(url)).text();
+            return plain.call(this,URL.createObjectURL(new Blob([code],{type:'text/javascript'})));
+        };
+    });
+    await page.route(base+'/app/v1/**', route => {
+        const url = route.request().url(), body = route.request().postDataJSON();
+        if (url.includes('messages.send')) sends++;
+        const result = url.includes('contacts.list') ? {items:[point]} : url.includes('messages.list') ? {items:[],activity:point.activity,session_until:later} : {items:[]};
+        return route.fulfill({json:{request_id:body?.request_id,result}});
+    });
+    try {
+        await page.goto(base+'/app/');
+        await page.locator('#rows .row').first().tap();
+        const mic = page.locator('#dictate'), field = page.locator('#draft');
+        await mic.waitFor();
+        await field.fill('Avant après');
+        await field.evaluate(node => node.setSelectionRange(5,5));
+        await mic.tap();
+        await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'listening');
+        await page.waitForTimeout(sound ? 6500 : 1500);
+        if (shots) await page.screenshot({path:shots+'/dictate.png'});
+        await mic.tap();
+        await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
+        const text = await field.inputValue();
+        if (!sizes.length) console.log('Nothing recorded');
+        if (real) console.log('Heard:',text);
+        else assert.equal(text,'Avant trois mots dictés après');
+        assert.equal(sizes.length,2,'One recording, asked again after a refusal');
+        assert(sizes[0] === sizes[1] && sizes[0] > 16000 && sizes[0] < 32000*12);
+        assert.equal(sends,0,'The person sends, never the dictation');
+        assert.deepEqual(errors,[]);
+        console.log('Dictation written at the caret and left to the person');
+    } finally { await browser.close(); }
+};

@@ -78,7 +78,7 @@
             if (session !== job || job.stopped) return finish(job);
             job.context = new AudioContext({sampleRate:RATE});
             await job.context.audioWorklet.addModule('/app/recorder.js');
-            const source = job.context.createMediaStreamSource(job.stream), node = new AudioWorkletNode(job.context,'sohub-recorder',{numberOfOutputs:0});
+            const source = job.context.createMediaStreamSource(job.stream), node = new AudioWorkletNode(job.context,'sohub-recorder');
             node.port.onmessage = ({data}) => {
                 if (job.stopped) return;
                 job.chunks.push(data);
@@ -94,6 +94,11 @@
                 job.length = rest.length;
             };
             source.connect(node);
+            // The browser only runs what leads to an output. This one stays silent.
+            const mute = job.context.createGain();
+            mute.gain.value = 0;
+            node.connect(mute).connect(job.context.destination);
+            await job.context.resume();
             navigator.vibrate?.(12);
         } catch (error) {
             job.stopped = true;

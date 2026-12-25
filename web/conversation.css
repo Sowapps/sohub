@@ -221,7 +221,7 @@
         width:100%; min-height:44px; border-radius:14px; font-weight:650;
     }
     #conversation .compose:has(#draft:focus) .primary span { display:inline }
-    #conversation .compose:has(#draft:focus) .composeTools:has(#attach[hidden]):has(#shortcuts[hidden]) { display:none }
+    #conversation .compose:has(#draft:focus) .composeTools:has(#attach[hidden]):has(#shortcuts[hidden]):has(#dictate[hidden]) { display:none }
     #conversation:has(#draft:focus) > form { display:flex; flex-direction:column; min-height:0; flex:0 1 auto }
     #conversation:has(#draft:focus) .draftContext { overflow-y:auto; min-height:0 }
     #conversation .compose:has(#draft:focus) { flex:none }
