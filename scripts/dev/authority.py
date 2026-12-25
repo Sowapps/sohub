@@ -32,6 +32,13 @@ def check(directory, action, revision):
     return record
 
 
+def check_tag(record, name, commit):
+    # The approved plan names each tag with its full commit, which may be older than HEAD.
+    tags = record.get('tags')
+    if not isinstance(tags,dict) or not re.fullmatch('[a-f0-9]{40}',commit) or tags.get(name) != commit:
+        raise ValueError('Tag absent from the approved plan.')
+
+
 def check_client_version(source, expected):
     # The page and the wake probe share this constant. Agreement between
     # those two alone cannot detect an old version left in the next build.
@@ -53,7 +60,7 @@ def main():
             except (OSError,ValueError,sp.SubprocessError):
                 sys.exit('Cannot verify supervision root.')
         args = args[1:]
-    if len(args)!=1:
+    if len(args)!=1 and not (len(args)==3 and args[0]=='tag'):
         sys.exit('Specify an authorized action.')
     git = ['git','-C',str(ROOT)]
     try:
@@ -62,6 +69,8 @@ def main():
             raise ValueError()
         record = check(directory,'verify' if args[0] in ('version','commit') else args[0],revision)
         adp['require_owner'](record, native=args[0] not in ('verify','version'))
+        if len(args)==3:
+            check_tag(record,*args[1:])
         if args[0] in ('publish','deploy','version'):
             source = sp.check_output([*git,'show',revision+':src/Http/Web.php'],text=True)
             check_client_version(source,record['version'])

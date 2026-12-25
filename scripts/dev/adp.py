@@ -149,6 +149,8 @@ def require_owner(record, native=True):
     for field in ('plan', 'base', 'version', 'approval', 'scope', 'holder', 'evidence'):
         if current[field] != record[field]:
             raise ValueError('Divergent plan')
+    if current.get('tags') != record.get('tags'):
+        raise ValueError('Divergent tags')
 
 
 @contextmanager

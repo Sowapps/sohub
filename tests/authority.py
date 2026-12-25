@@ -42,4 +42,14 @@ with tempfile.TemporaryDirectory() as tmp:
     check(directory,'deploy','b'*40)
     path.write_text(json.dumps(dict(data,approval='proposed')))
     denied('edit')
+    commit = 'c'*40
+    named = dict(data,tags={'v1.0.0-r3':commit})
+    tools['check_tag'](named,'v1.0.0-r3',commit)
+    for record,name,target in ((data,'v1.0.0-r3',commit),(named,'v1.0.0',commit),(named,'v1.0.0-r3','b'*40),
+                               (dict(data,tags={'v1.0.0-r3':'c'*10}),'v1.0.0-r3','c'*10)):
+        try:
+            tools['check_tag'](record,name,target)
+        except ValueError:
+            continue
+        raise AssertionError('Unnamed tag or different commit')
 print('Plan boundary passed.')

@@ -55,6 +55,8 @@ with tempfile.TemporaryDirectory() as work:
     command('git', 'init', '-qb', 'main')
     command('git', 'config', 'user.name', 'Test')
     command('git', 'config', 'user.email', 'test@example.invalid')
+    command('git','commit','-q','--allow-empty','-m','Earlier release')
+    past = command('git','rev-parse','HEAD').strip()
     dev = root/'scripts/dev'
     dev.mkdir(parents=True)
     for name in ['adp.sh', 'authority.py', 'adp.py']:
@@ -108,11 +110,6 @@ with tempfile.TemporaryDirectory() as work:
     launch('--snapshot','AF',expected=False)
     command('scripts/dev/hooks/pre-commit', env={**base,'CODEX_THREAD_ID':new}, expected=False)
     publish()
-    tag = f'refs/heads/main {head} refs/tags/v1.1.0 {"0"*40}\n'
-    command('scripts/dev/hooks/pre-push',expected=False,data=tag)
-    save('active.json',{**record,'scope':record['scope']+['tag']})
-    command('scripts/dev/hooks/pre-push',data=tag)
-    save('active.json',record)
     publish(False, outgoing='0'*40)
     publish(False, prior='a'*40)
     save('holder','claude '+new)
@@ -133,6 +130,28 @@ with tempfile.TemporaryDirectory() as work:
     publish(False)
     (state/'AF.closed.json').rename(state/'provisional')
     command('git','push','-q','origin','main')
+    # An annotated tag may name an earlier commit, only as approved and only once.
+    command('git','tag','-a','v1.0.9',past,'-m','Earlier release')
+    named = command('git','rev-parse','v1.0.9').strip()
+    aside = command('git','commit-tree',head+'^{tree}','-p',head,'-m','Not on main').strip()
+    def label(ok, name='v1.0.9', source=named, prior='0'*40):
+        command('scripts/dev/hooks/pre-push',expected=ok,data=f'refs/tags/{name} {source} refs/tags/{name} {prior}\n')
+    approved = {**record,'scope':record['scope']+['tag'],'tags':{'v1.0.9':past,'aside':aside}}
+    save('active.json',{**approved,'scope':record['scope']})
+    label(False)
+    save('active.json',{**record,'scope':approved['scope']})
+    label(False)
+    save('active.json',approved)
+    label(True)
+    label(True, source=past)
+    label(False, name='v1.1.0')
+    label(False, source=head)
+    label(False, prior=past)
+    label(False, source='0'*40, prior=named)
+    label(False, name='aside', source=aside)
+    pair = ''.join(f'refs/tags/{n} {named} refs/tags/{n} {"0"*40}\n' for n in ('v1.0.9','unlisted'))
+    command('scripts/dev/hooks/pre-push',expected=False,data=pair)
+    save('active.json',record)
     (state/'active.json').rename(state/'suspended')
     for change in (dict(approval='NO'),dict(verified='a'*40),dict(targetThread=old),
                    dict(readiness=''),dict(scope=['verify']),dict(transferTo='codex')):
