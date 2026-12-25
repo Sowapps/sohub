@@ -298,3 +298,47 @@ try {
 } catch (RuntimeException) {}
 fclose($memory);
 echo "Turn buffer interrupted update and changed owner passed.\n";
+
+// Guidance during a running turn. Record shapes come from Claude Code 2.1.358.
+$guided = '[SoHub '.Uuid::v7().'] Check the version too';
+$root = (string) Uuid::v4();
+$record = static fn (string $type, array $data = []) => $data + ['sessionId' => $thread, 'type' => $type, 'uuid' => (string) Uuid::v4(), 'isSidechain' => false];
+$note = static fn (string $text, string $mode = 'prompt') => $record('attachment', ['attachment' => ['type' => 'queued_command', 'prompt' => $text, 'commandMode' => $mode]]);
+$say = static fn (string $text, string $stop) => $record('assistant', ['message' => ['role' => 'assistant', 'content' => [['type' => 'text', 'text' => $text]], 'stop_reason' => $stop]]);
+$tool = $record('user', ['message' => ['role' => 'user', 'content' => [['type' => 'tool_result', 'content' => 'private']]]]);
+$prompt = static fn (string $text) => $record('user', ['message' => ['role' => 'user', 'content' => $text]]);
+$end = $record('system', ['subtype' => 'turn_duration']);
+$play = static function (array $records, string $literal, ?string $running) use ($thread): ClientTurn {
+    $turn = new ClientTurn((string) Uuid::v7(), AgentClient::Claude, $thread, $literal, $running);
+    foreach ($records as $entry) {
+        if ($turn->yields($entry)) break;
+        if (!$turn->complete()) $turn->append($entry);
+    }
+    return $turn;
+};
+$must = static function (bool $ok, string $case): void {
+    if (!$ok) throw new LogicException($case);
+};
+$joined = $play([$say('before', 'tool_use'), $tool, $note($guided), $say('working', 'tool_use'), $tool, $say('both done', 'end_turn'), $end], $guided, $root);
+$must($joined->answer() === 'both done' && !$joined->superseded(), 'Guidance receives the final answer of the turn it joined');
+$must($play([$say('early', 'end_turn'), $end], $guided, $root)->answer() === null, 'An answer given before the guidance is not attributed to it');
+$must($play([$note('done', 'task-notification'), $note($guided), $note('result', 'task-notification'), $say('fine', 'end_turn'), $end], $guided, $root)->answer() === 'fine',
+    'A background notice is not another person');
+$private = $play([$note($guided), $note('typed on the computer'), $say('mixed', 'end_turn'), $end], $guided, $root);
+$must($private->superseded() && $private->complete() && $private->answer() === null, 'Later local input keeps the mixed answer private');
+$must($play([$say('first answer', 'end_turn'), $end, $prompt('something else')], $guided, $root)->superseded(), 'Guidance taken back on the computer gets no answer');
+$foreign = ['sessionId' => (string) Uuid::v4()];
+$must(!$play([$foreign + $note($guided), ['isSidechain' => true] + $note($guided)], $guided, $root)->received(), 'Another conversation or a subagent proves nothing');
+
+// The first phone message hands its turn over to the second, which reads its own receipt.
+$firstInput = $prompt('[SoHub '.Uuid::v7().'] Start the task');
+$chain = static fn (array $entry, array $parent) => ['parentUuid' => $parent['uuid']] + $entry;
+$step = $chain($say('working', 'tool_use'), $firstInput);
+$first = $play([$firstInput, $step, $chain($tool, $step), $note($guided)], $firstInput['message']['content'], null);
+$must($first->merged() && $first->complete() && $first->answer() === null && !$first->superseded(), 'The earlier message is settled without a second answer');
+// Without a tool boundary, the guidance starts the next turn and both messages are answered.
+$own = $prompt($guided);
+$reply = $chain($say('second answer', 'end_turn'), $own);
+$next = $play([$own, $reply, $chain($end, $reply)], $guided, $root);
+$must($next->answer() === 'second answer', 'Guidance that starts the next turn is answered there');
+echo "Guidance during work, handover, local input and foreign records passed.\n";

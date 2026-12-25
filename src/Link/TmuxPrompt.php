@@ -162,7 +162,16 @@ final class TmuxPrompt implements GuardedPrompt
         if (!$this->steering || $this->intent || $this->uncertain) {
             return null;
         }
+        $claude = $this->log->editor->client === AgentClient::Claude;
+        // Claude has a single native queue that joins the current turn. Only explicit guidance may use it.
+        if ($claude && $guideAt === null) {
+            return null;
+        }
         $root = $this->log->running($guideAt ?? (time()+1));
+        // An empty idle editor wins over an unfinished record, for example after a slash command.
+        if ($claude && $root && $this->log->editor->matches()) {
+            return null;
+        }
         $head = $this->pending[0]['turn'] ?? null;
         if (!$root || ($head && !$head->acceptsGuidance($root) && !$head->waitingAfter($root))) {
             return null;
@@ -231,7 +240,7 @@ final class TmuxPrompt implements GuardedPrompt
         if (!$this->log->editor->matches(null, true, $queue)) return false;
         // A narrow or changing frame can recover before the turn ends.
         // Recheck the size without fetching a second copy of any attachment.
-        return !$this->crowded || $this->crowded[0] !== $delivery || $this->crowded[1] !== $root
+        return $this->log->editor->client === AgentClient::Claude || !$this->crowded || $this->crowded[0] !== $delivery || $this->crowded[1] !== $root
             || $this->log->editor->room($this->crowded[2], $queue);
     }
 
@@ -281,21 +290,24 @@ final class TmuxPrompt implements GuardedPrompt
         $followUp = $running && !$request->guideAt;
         $queue = $this->queue();
         $intro = !$this->introduced ? $this->log->editor->literal($request, true) : $literal;
-        $introduce = $intro !== $literal && (!$running || $this->log->editor->room(mb_strwidth($intro), $queue));
+        $introduce = $intro !== $literal && (!$running || ($this->log->editor->client === AgentClient::Codex
+            && $this->log->editor->room(mb_strwidth($intro), $queue)));
         if ($introduce) $literal = $intro;
-        if ($running && !$this->log->editor->room(mb_strwidth($literal), $queue)) {
+        if ($running && $this->log->editor->client === AgentClient::Codex && !$this->log->editor->room(mb_strwidth($literal), $queue)) {
             // Do not download the same images repeatedly while the queue is full.
             $this->crowded = [$request->delivery, $running, mb_strwidth($literal)];
             return Submission::Deferred;
         }
         $this->uncertain = true;
+        $claude = $this->log->editor->client === AgentClient::Claude;
+        $since = $this->log->size();
         $cursor = $this->log->position();
-        $turn = $followUp ? $this->log->followUp($request, $literal, $this->pending ? null : $running)
-            : $this->log->begin($request, $literal, $running);
+        $turn = $claude && $running ? $this->log->join($request, $literal, $running, (bool) $this->pending) : ($followUp ? $this->log->followUp($request, $literal, $this->pending ? null : $running)
+            : $this->log->begin($request, $literal, $running));
         $offset = $this->log->position();
         $previous = $this->pending;
         $files = count($this->files) - $from;
-        if (!$followUp && $this->pending) {
+        if (!$followUp && !$claude && $this->pending) {
             // A guide replaces the active reply target. Keep its images.
             $files += array_shift($this->pending)['files'];
         }
@@ -351,7 +363,7 @@ final class TmuxPrompt implements GuardedPrompt
                     }
                 }
             }
-            $confirmed = $turn->received();
+            $confirmed = $turn->received() || ($claude && $running && $this->log->enqueued($literal, $since));
             if (!$confirmed && $running) {
                 $at = $request->guideAt ?? (time()+1);
                 $root = $this->log->running($at);
@@ -436,7 +448,10 @@ final class TmuxPrompt implements GuardedPrompt
         if (!$turn->complete()) {
             return false;
         }
-        if ($turn->superseded()) {
+        if ($turn->merged()) {
+            // The next phone message joined this turn. Its single answer goes there.
+            $skipped = true;
+        } elseif ($turn->superseded()) {
             // The final answer now has a different audience. Send only the original reference.
             $this->withheld[$turn->message] = time() + 60;
         } else {

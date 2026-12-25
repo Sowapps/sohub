@@ -252,8 +252,7 @@ def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume
                 SOHUB_SESSION_IMAGES='1', SOHUB_SESSION_SHARING='1', SOHUB_SESSION_OUTBOUND='1', SOHUB_SESSION_CAPTURE='1',
                 SOHUB_AGENT_GUIDE=str(ROOT/'docs/agent.md'),
                 SOHUB_SESSION_ACTIVITY='1', SOHUB_SESSION_SERVER=cfg['server'], SOHUB_SESSION_PROJECT=cfg['project'])
-    if cfg['client'] == 'codex':
-        host['SOHUB_SESSION_STEERING'] = '1'
+    host['SOHUB_SESSION_STEERING'] = '1'
     if package is not None:
         host['SOHUB_DRIVER_HANDOVER'] = '1'
     if cfg['bash_child']:

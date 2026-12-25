@@ -40,7 +40,7 @@ $images = new class implements Sowapps\SoHub\Link\ImageTransport {
         return ['png', file_get_contents(dirname(__DIR__).'/web/icon-192.png')];
     }
 };
-$prompt = new TmuxPrompt($session, new Sowapps\SoHub\Link\NativeTranscript($editor, $argv[6]), $images, steering: $name === 'codex');
+$prompt = new TmuxPrompt($session, new Sowapps\SoHub\Link\NativeTranscript($editor, $argv[6]), $images, steering: true);
 mkdir($directory.'/ledger', 0700);
 $driver = new LocalDelivery($directory.'/ledger', $session->contact, $session->instance, $prompt);
 $make = static function (string $text, ?int $guideAt = null, int $count = 0) use ($session): SubmissionRequest {
@@ -208,7 +208,8 @@ while ($line = fgets(STDIN)) {
         'replay' => $driver->submit($last)->value,
     };
     if ($result === 'transmitted' && trim($line) !== 'replay') {
-        if (trim($line) === 'guide') {
+        // Codex merges guidance into the current answer. Claude answers both when no tool boundary occurs.
+        if (trim($line) === 'guide' && $name === 'codex') {
             array_pop($waiting);
         }
         $expected = match (trim($line)) {

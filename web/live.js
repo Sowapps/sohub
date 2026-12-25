@@ -34,7 +34,8 @@ function freshActivity(point) {
 }
 
 function queueLabel(point) {
-    const steering = point.capabilities?.includes('turn.steer.v1');
+    // Codex queues an ordinary message itself. Claude takes one only at rest, or as guidance.
+    const steering = point.capabilities?.includes('turn.steer.v1') && point.activity?.client?.toLowerCase() !== 'claude';
     const reason = {draft:t.waitDraft, permission:t.waitPermission, paused:t.waitPaused,
         question:t.waitQuestion, error:t.waitError, working:steering ? '' : t.waitWorking, thinking:steering ? '' : t.waitWorking,
         // A fresh sample that says unknown means the relay runs but cannot read the terminal.

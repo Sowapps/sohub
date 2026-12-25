@@ -116,6 +116,14 @@ final class VisibleEvents
         $type = $entry['type'] ?? '';
         $message = $entry['message'] ?? [];
         $body = $message['content'] ?? null;
+        $note = $entry['attachment'] ?? [];
+        if ($type === 'attachment' && ($note['type'] ?? '') === 'queued_command' && ($note['commandMode'] ?? '') === 'prompt'
+            && ($note['origin']['kind'] ?? '') === 'human' && is_string($note['prompt'] ?? null)
+            && ($entry['parentUuid'] ?? '') === $this->previous && !str_starts_with($note['prompt'], '[SoHub ')) {
+            // Typed on the computer during the current turn. The turn itself keeps its audience.
+            $this->previous = $id;
+            return [$id, 'local', $note['prompt']];
+        }
         if ($type === 'user' && is_string($body)) {
             $this->previous = $id;
             $this->local = $this->remote = false;

@@ -98,9 +98,12 @@ enum AgentClient: string
         $tail = implode("\n", array_slice($rows, max(0, $boundary - 5), min(5, $boundary)))
             ."\n".implode("\n", array_slice($rows, $y + 1));
         if ($guiding) {
-            if ($this !== self::Codex || !str_contains($tail, 'esc to interrupt')
-                || str_contains($tail, 'Messages to be submitted')
-                || ($expected !== null && !str_contains($tail, 'tab to queue message'))) {
+            // Claude takes the same Enter during work. Its own queue record then proves receipt.
+            // Its footer drops the hint while text is present. The caller then rechecks the running
+            // turn in the transcript before every paste and before Enter.
+            if ((!str_contains($tail, 'esc to interrupt') && ($this === self::Codex || $expected === null))
+                || ($this === self::Codex && (str_contains($tail, 'Messages to be submitted')
+                    || ($expected !== null && !str_contains($tail, 'tab to queue message'))))) {
                 return false;
             }
             $tail = str_replace('esc to interrupt', '', $tail);
@@ -114,7 +117,7 @@ enum AgentClient: string
             // The inverted space is the Claude cursor. Never trim typed spaces.
             // A terminal without focus draws none. Only the exact native cursor
             // position, checked below, then proves the end of the editor.
-            if (str_ends_with($raw[$y], "\033[7m \033[0m")) {
+            if (preg_match('/\x1b\[7m(?:\x1b\[[0-9;:]*m)* \x1b\[0m$/D', $raw[$y])) {
                 $rows[$y] = substr($rows[$y], 0, -1);
             } elseif (str_contains($raw[$y], "\033[7m") || $x !== mb_strwidth($rows[$y])) {
                 return false;

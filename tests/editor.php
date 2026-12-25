@@ -35,6 +35,20 @@ use Sowapps\SoHub\Link\{Activity, AgentClient};
         $must($state($rule, $lead.$cursor, 2, null, $footer.' · esc to interrupt'), false, $name.' busy');
         $must($state($rule, $lead, 2, null, $footer.' · esc to interrupt'), false, $name.' busy without focus');
     }
+    // Recorded during work: dimmed prompt, color reset inside the cursor, hint hidden while typing.
+    $busyLead = "\033[38;5;248m❯\u{00a0}";
+    $busyCursor = "\033[7m\033[39m \033[0m";
+    $busy = $footer.' · esc to interrupt';
+    $guide = static fn (string $row, int $x, ?string $expected, string $below): bool => AgentClient::Claude->matches(
+        implode("\n", ['', '', $titled, $row, $plain, $below, '']), $x, 3, $expected, true);
+    $must($guide($busyLead.$busyCursor, 2, null, $busy), true, 'guidance on an empty busy editor');
+    $must($guide($busyLead, 2, null, $busy), true, 'guidance without focus');
+    $must($guide($busyLead.$busyCursor, 2, null, $footer), false, 'guidance needs a busy screen');
+    $must($guide($busyLead.'Draft'.$busyCursor, 7, null, $busy), false, 'guidance never joins a draft');
+    $must($guide($lead.'Draft'.$cursor, 7, 'Draft', $footer), true, 'exact guidance paste without the hint');
+    $must($guide($busyLead."\033[2mPress up to edit queued messages\033[0m", 2, null, $busy), false, 'one queued message at a time');
+    $must($guide($busyLead.$busyCursor, 2, null, 'Do you want to proceed? Allow once · esc to cancel'), false, 'guidance never answers a permission');
+    $must($state($titled, $busyLead.$busyCursor, 2, null, $busy), false, 'an ordinary message waits for the end of work');
     foreach (['narrower' => str_repeat('─', 30).' Orion · Claude ─', 'open ended' => str_repeat('─', 44).' Orion · Claude',
         'prose' => str_pad('  ─ Orion · Claude ─', 60), 'missing' => ''] as $name => $rule) {
         $must($state($rule, $lead.$cursor, 2), false, $name.' upper rule');

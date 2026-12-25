@@ -69,7 +69,7 @@ try {
         throw new RuntimeException();
     }
     $sharing = getenv('SOHUB_SESSION_SHARING') === '1';
-    $steering = $client === 'codex' && getenv('SOHUB_SESSION_STEERING') === '1';
+    $steering = getenv('SOHUB_SESSION_STEERING') === '1';
     $images = getenv('SOHUB_SESSION_IMAGES') === '1';
     $outbound = $sharing && getenv('SOHUB_SESSION_OUTBOUND') === '1';
     $accept = static function ($secret, $recipient) use (&$reply, &$sessionKey, $forge) {

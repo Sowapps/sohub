@@ -17,6 +17,10 @@ final class ClientTurn
     private ?string $answer = null;
     private bool $superseded = false;
     private bool $closed = false;
+    private bool $merged = false;
+    // Claude guidance joins a turn already running, or starts the next one if that turn ends first.
+    private bool $joined;
+    private ?string $base;
 
     public function superseded(): bool
     {
@@ -33,6 +37,28 @@ final class ClientTurn
         private ?string $after = null,
     ) {
         $this->turn = $running;
+        $this->base = $running;
+        $this->joined = $running !== null && $client === AgentClient::Claude;
+    }
+
+    /** A later phone message joined this same Claude turn and receives the single final answer. */
+    public function merged(): bool
+    {
+        return $this->merged;
+    }
+
+    /** Checked before a record is consumed, so that the later message still reads its own receipt. */
+    public function yields(array $entry): bool
+    {
+        $note = $entry['attachment'] ?? [];
+        if ($this->client !== AgentClient::Claude || !$this->received || $this->complete()
+            || ($entry['type'] ?? null) !== 'attachment' || ($note['type'] ?? null) !== 'queued_command'
+            || ($note['commandMode'] ?? null) !== 'prompt' || !is_string($note['prompt'] ?? null)
+            || ($entry['sessionId'] ?? null) !== $this->thread || $note['prompt'] === $this->literal
+            || !str_starts_with($note['prompt'], '[SoHub ')) {
+            return false;
+        }
+        return $this->merged = $this->closed = true;
     }
 
     public function waitingAfter(string $turn): bool
@@ -49,7 +75,8 @@ final class ClientTurn
 
     public function acceptsGuidance(string $turn): bool
     {
-        return !$this->superseded && $this->turn === $turn && $this->received && $this->answer === null;
+        return !$this->superseded && ($this->client === AgentClient::Claude ? $this->base : $this->turn) === $turn
+            && $this->received && $this->answer === null;
     }
 
     public function received(): bool
@@ -126,8 +153,65 @@ final class ClientTurn
         }
     }
 
+    // Other records are interleaved with a running turn, so the parent chain cannot be required here.
+    // The exact text, this conversation and the native end of turn still are.
+    private function join(array $entry): bool
+    {
+        $type = $entry['type'] ?? null;
+        if (($entry['sessionId'] ?? null) !== $this->thread || ($entry['isSidechain'] ?? false)) {
+            return true;
+        }
+        $message = $entry['message'] ?? [];
+        $body = $message['content'] ?? null;
+        $queued = $type === 'attachment' && ($entry['attachment']['type'] ?? null) === 'queued_command'
+            && ($entry['attachment']['commandMode'] ?? null) === 'prompt' ? $entry['attachment']['prompt'] ?? null : null;
+        $prompt = $type === 'user' && is_string($body) && !($entry['isMeta'] ?? false);
+        if (!$this->received) {
+            if ($queued === $this->literal && Uuid::isValid($entry['uuid'] ?? '')) {
+                $this->received = true;
+            } elseif ($prompt && $body === $this->literal) {
+                // The previous turn ended first. This input owns the next one, with its ordinary chain.
+                $this->joined = false;
+                return false;
+            } elseif ($prompt) {
+                // Taken back or replaced on the computer. Never attribute another answer to it.
+                $this->superseded = $this->closed = true;
+            }
+            return true;
+        }
+        if ($queued !== null || $prompt) {
+            // A later local or phone input now shares this final answer.
+            $this->superseded = true;
+        } elseif ($type === 'user') {
+            $this->candidate = null;
+        } elseif ($type === 'assistant') {
+            $this->candidate = $this->final($entry);
+        } elseif ($type === 'system' && ($entry['subtype'] ?? null) === 'turn_duration') {
+            if ($this->superseded) {
+                $this->closed = true;
+            } else {
+                $this->finish($this->candidate ?? '');
+            }
+        }
+        return true;
+    }
+
+    private function final(array $entry): ?string
+    {
+        $message = $entry['message'] ?? [];
+        $body = $message['content'] ?? null;
+        if (($message['role'] ?? null) !== 'assistant' || ($message['stop_reason'] ?? null) !== 'end_turn'
+            || ($entry['isApiErrorMessage'] ?? false) || !is_array($body)) {
+            return null;
+        }
+        return implode("\n", array_column(array_filter($body, static fn ($block) => ($block['type'] ?? null) === 'text'), 'text'));
+    }
+
     private function claude(array $entry): void
     {
+        if ($this->joined && $this->join($entry)) {
+            return;
+        }
         $type = $entry['type'] ?? null;
         if (!in_array($type, ['user', 'assistant', 'attachment', 'system'], true)) {
             return;
@@ -144,6 +228,7 @@ final class ClientTurn
                 throw new UnexpectedValueException('Unrelated input.');
             }
             $this->received = true;
+            $this->base = $entry['uuid'];
         } else {
             if (($entry['parentUuid'] ?? null) !== $this->turn) {
                 throw new UnexpectedValueException('Broken client event chain.');

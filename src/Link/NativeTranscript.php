@@ -15,6 +15,9 @@ final class NativeTranscript
     private readonly mixed $stream;
     private readonly string $thread;
     private int $position = 0;
+    private int $watched = 0;
+    /** @var array{string,int}|null */
+    private ?array $working = null;
 
     public function __construct(public readonly TmuxEditor $editor, private readonly string $file)
     {
@@ -96,8 +99,8 @@ final class NativeTranscript
     // Require a root Codex user turn with no later completion or interruption.
     public function running(int $accepted): ?string
     {
-        if ($this->editor->client !== AgentClient::Codex) {
-            return null;
+        if ($this->editor->client === AgentClient::Claude) {
+            return $this->claudeTurn($accepted);
         }
         $this->verify();
         // A live writer can append during inspection. Read only the new suffix once
@@ -109,6 +112,37 @@ final class NativeTranscript
             }
         }
         return null;
+    }
+
+    // The latest human input without its native end of turn. Slash commands and
+    // interruptions can leave one behind, so the caller also requires a busy screen.
+    private function claudeTurn(int $accepted): ?string
+    {
+        $this->verify();
+        $size = fstat($this->stream)['size'];
+        if ($size < $this->watched || fseek($this->stream, $this->watched) !== 0) {
+            return null;
+        }
+        while (($line = fgets($this->stream, self::LINE_LIMIT + 1)) !== false && str_ends_with($line, "\n")) {
+            $this->watched += strlen($line);
+            if (!str_contains($line, '"turn_duration"') && !str_contains($line, '"type":"user"')) {
+                continue;
+            }
+            $entry = json_decode($line, true, 64);
+            if (!is_array($entry) || ($entry['sessionId'] ?? null) !== $this->thread || ($entry['isSidechain'] ?? false)) {
+                continue;
+            }
+            if (($entry['type'] ?? null) === 'system' && ($entry['subtype'] ?? null) === 'turn_duration') {
+                $this->working = null;
+            } elseif (($entry['type'] ?? null) === 'user' && !($entry['isMeta'] ?? false) && Uuid::isValid($entry['uuid'] ?? '')) {
+                $body = $entry['message']['content'] ?? null;
+                $kinds = is_array($body) ? array_column($body, 'type') : [];
+                if (is_string($body) || ($kinds && !in_array('tool_result', $kinds, true))) {
+                    $this->working = [$entry['uuid'], (int) strtotime($entry['timestamp'] ?? '')];
+                }
+            }
+        }
+        return $this->working && $this->working[1] <= $accepted ? $this->working[0] : null;
     }
 
     private function scanRoot(): bool
@@ -304,6 +338,41 @@ final class NativeTranscript
         return new ClientTurn($request->message, $this->editor->client, $this->thread, $literal, $running);
     }
 
+    /** Claude guidance. An earlier phone message keeps the shared cursor until its own turn is settled. */
+    public function join(SubmissionRequest $request, string $literal, string $running, bool $behind): ClientTurn
+    {
+        if (!$behind) {
+            $this->seekEnd();
+        }
+        return new ClientTurn($request->message, AgentClient::Claude, $this->thread, $literal, $running);
+    }
+
+    public function size(): int
+    {
+        $this->verify();
+        return fstat($this->stream)['size'];
+    }
+
+    /** Has Claude itself recorded this exact input in its queue since that point? */
+    public function enqueued(string $literal, int $from): bool
+    {
+        $this->verify();
+        if (fseek($this->stream, $from) !== 0) {
+            return false;
+        }
+        while (($line = fgets($this->stream, self::LINE_LIMIT + 1)) !== false && str_ends_with($line, "\n")) {
+            if (!str_contains($line, '"queue-operation"')) {
+                continue;
+            }
+            $entry = json_decode($line, true, 16);
+            if (($entry['type'] ?? null) === 'queue-operation' && ($entry['operation'] ?? null) === 'enqueue'
+                && ($entry['sessionId'] ?? null) === $this->thread && ($entry['content'] ?? null) === $literal) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // Pending follow-ups share a single, ordered read cursor. Only establish
     // a new boundary when there is no preceding remote reply left to read.
     public function followUp(SubmissionRequest $request, string $literal, ?string $localRoot): ClientTurn
@@ -359,8 +428,12 @@ final class NativeTranscript
                 }
                 break;
             }
+            $entry = json_decode($line, true, 64, JSON_THROW_ON_ERROR);
+            if ($turn->yields($entry)) {
+                break;
+            }
             $this->position += strlen($line);
-            $turn->append(json_decode($line, true, 64, JSON_THROW_ON_ERROR));
+            $turn->append($entry);
         }
     }
 }

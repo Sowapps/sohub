@@ -441,7 +441,7 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                 if client == 'claude':
                     check('send','deferred')
                     check('replay','deferred')
-                if client == 'codex':
+                if True:
                     time.sleep(1.05)
                     check('stale','deferred')
                     mux('send-keys','-t',target,'-l','--','DRAFT')
@@ -451,17 +451,19 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     check('send','deferred')
                     mux('send-keys','-t',target,*(['BSpace']*5))
                     until(lambda:'DRAFT' not in screen(),'clear draft')
+                    if client == 'claude': until(lambda:'esc to interrupt' in screen(),'busy hint')
                     time.sleep(.25)
                     check('guide','transmitted')
                     check('replay','transmitted')
-                    assert 'Please review' in screen()
+                    if client == 'codex': assert 'Please review' in screen()
                     print(client,'active guidance accepted, earlier turn and draft refused')
                 server.release.set()
-                until(lambda:('Guided result' if client == 'codex' else REPLY) in screen(),'reply')
-                assert server.receipts == ([SAMPLE,'Please review'] if client == 'codex' else [SAMPLE])
+                until(lambda:'Guided result' in screen(),'reply')
+                assert server.receipts == [SAMPLE,'Please review']
                 assert not mux('capture-pane','-p','-t',other)
                 time.sleep(.6)
                 check('answer','sent')
+                if client == 'claude': check('answer','sent')
                 check('answer','waiting')
                 check('ready','yes')
                 for command, text in [('oversize','a'*1024), ('command','/exit')]:
@@ -483,7 +485,7 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     check('answer','sent')
                     check('answer','waiting')
                     check('ready','yes')
-                expected = [SAMPLE] + (['Please review'] if client == 'codex' else []) + ['Text file']*2 + [ENCODED,SAMPLE]
+                expected = [SAMPLE,'Please review'] + ['Text file']*2 + [ENCODED,SAMPLE]
                 assert server.receipts == expected
                 assert len(set(server.references)) == len(expected)
                 if client == 'codex':
