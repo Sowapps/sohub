@@ -173,28 +173,33 @@ const touch = (() => {
             ring.style.height = value+'px';
             ring.style.setProperty('--turn',Math.min(100,value/64*100));
         };
-        area.addEventListener('touchstart', event => {
-            y = !busy && event.touches.length === 1 && atTop() ? event.touches[0].clientY : null;
-            x = event.touches[0].clientX;
-        },{passive:true});
-        area.addEventListener('touchmove', event => {
+        const move = event => {
             if (y == null || busy) return;
-            const move = event.touches[0].clientY-y;
-            if (!distance && (move < 8 || Math.abs(event.touches[0].clientX-x) > move || !atTop())) { if (move < -8) y = null; return; }
-            set(Math.max(0,Math.min(76,(move-8)*.5)));
-        },{passive:true});
-        const end = async () => {
+            const down = event.touches[0].clientY-y;
+            if (!distance && (down < 8 || Math.abs(event.touches[0].clientX-x) > down || !atTop())) { if (down < -8) y = null; return; }
+            set(Math.max(0,Math.min(76,(down-8)*.5)));
+        };
+        const end = async event => {
             y = null;
             if (busy || !distance) return;
-            if (distance < 64) return set(0);
+            if (event.type === 'touchcancel' || distance < 64) return set(0);
             busy = true;
             ring.classList.add('turning');
             set(56);
             try { await Promise.all([reload(),new Promise(resolve => setTimeout(resolve,450))]); }
             finally { busy = false; ring.classList.remove('turning'); set(0); }
         };
-        area.addEventListener('touchend',end,{passive:true});
-        area.addEventListener('touchcancel',() => { y = null; if (!busy) set(0); },{passive:true});
+        area.addEventListener('touchstart', event => {
+            y = !busy && event.touches.length === 1 && atTop() ? event.touches[0].clientY : null;
+            x = event.touches[0].clientX;
+            if (y == null) return;
+            // The list can be redrawn under the finger. A removed row still gets the rest of its touch, and nobody else does.
+            const node = event.target, once = {once:true,passive:true};
+            const stop = last => { node.removeEventListener('touchmove',move); void end(last); };
+            node.addEventListener('touchmove',move,{passive:true});
+            node.addEventListener('touchend',stop,once);
+            node.addEventListener('touchcancel',stop,once);
+        },{passive:true});
     }
 
     async function copy(text) {

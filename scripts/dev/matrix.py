@@ -3,7 +3,7 @@
 """Run the acceptance suites of the committed revision, as many at once as this host bears.
 
   matrix.py work [SINCE]   only what the changes since SINCE touch. For the work in progress, never enough to deliver
-  matrix.py release        everything. The real clients run again only when the relay or their version changed
+  matrix.py release        everything. The real clients rest only when documents or unrelated tests changed
   matrix.py stable         everything, real clients and the long endurance included. Required for a stable version
   matrix.py plan MODE      print the choice and its reasons without running anything
 
@@ -30,10 +30,11 @@ CLIENTS = ('codex', 'claude', 'terminal', 'outage')
 COST = {'codex': 145, 'claude': 110, 'terminal': 78, 'outage': 68, 'endurance': 50, 'console': 26, 'restore': 4, 'archive-core': 22,
         'archive-access1': 70, 'archive-access2': 70, 'archive-phone': 41, 'archive-web1': 75, 'archive-web2': 75, 'archive-web3': 75}
 # What the real clients exercise. Anything here makes them run again.
-RELAY = re.compile(r'src/Link/|src/Protocol/|scripts/(link|offer|lease|refresh|snapshot|publish|reopen)\.|docs/agent\.md'
-                   r'|scripts/dev/(links|driver|forge-link|agent|renewal|queued)\.py|src/Infrastructure/(HostLink|SessionAccess|SessionActivity|LocalEnrollment)\.php'
-                   r'|tests/(terminal|bridge|reconnect|capture|editor|tmux)\.|scripts/dev/checks\.sh|database/')
-TOUCHES = ((re.compile(r'web/|tests/access/.*\.cjs|src/Http/'), ('archive-web1', 'archive-web2', 'archive-web3', 'archive-phone')),
+# Their journeys cross the server and the page as well as the relay, so only documents and unrelated tests are left out.
+RELAY = re.compile(r'src/|web/|public/|database/|docker/|composer\.|docs/agent\.md|scripts/[^/]+$|scripts/dev/(links|driver|forge-link|agent|renewal|queued)\.py'
+                   r'|tests/(terminal|bridge|reconnect|capture|editor|tmux|Fixture|client)[^/]*$|scripts/dev/checks\.sh')
+TOUCHES = ((re.compile(r'tests/(access|account|run|Fixture)[^/]*\.php|tests/(account|http)/|composer\.|public/'), SHARES),
+           (re.compile(r'web/|tests/access/.*\.cjs|src/Http/'), ('archive-web1', 'archive-web2', 'archive-web3', 'archive-phone')),
            (re.compile(r'src/(Infrastructure|Application|Http|Protocol|Identity)/|database/|tests/access/.*\.php'), ('archive-access1', 'archive-access2', 'archive-core')),
            (re.compile(r'src/Link/|scripts/|tests/[^/]+\.(php|py)$|docs/'), ('archive-core',)),
            (re.compile(r'scripts/dev/(adp|console|claude)|tests/console'), ('console',)),
@@ -75,7 +76,7 @@ def choose(mode, since, proof, current):
     if mode == 'work':
         files = changed(since)
         picked = {suite for pattern, suites in TOUCHES if any(pattern.match(name) for name in files) for suite in suites}
-        if any(RELAY.match(name) for name in files):
+        if any(re.match(r'src/Link/|scripts/link\.php|tests/(terminal|editor|tmux)', name) for name in files):
             picked.add('terminal')
         return sorted(picked, key=lambda name: -COST[name]), 'changes since '+since[:10]
     suites = [*SHARES, *OTHERS, 'endurance']
@@ -84,23 +85,25 @@ def choose(mode, since, proof, current):
     return sorted(suites, key=lambda name: -COST[name]), 'stable version' if mode == 'stable' else due or 'real clients still covered by '+proof['revision'][:10]
 
 
-def run(suite, env):
-    head = git('rev-parse', '--short=10', 'HEAD')
-    sp.run(['bash', 'scripts/dev/checks.sh', suite], cwd=ROOT, env=env, stdin=sp.DEVNULL, stdout=sp.DEVNULL, stderr=sp.DEVNULL)
-    logs = sorted(CHECKS.glob(f'{head}-{suite}-*.log'), key=lambda item: item.stat().st_mtime)
-    end = logs[-1].read_text(errors='replace').splitlines()[-1] if logs else 'No log'
+def run(suite, env, head):
+    """Only the record written by this very run counts, for the revision chosen at the start."""
+    former = set(CHECKS.glob(f'*-{suite}-*.log'))
+    code = sp.run(['bash', 'scripts/dev/checks.sh', suite], cwd=ROOT, env=env, stdin=sp.DEVNULL, stdout=sp.DEVNULL, stderr=sp.DEVNULL).returncode
+    logs = [path for path in CHECKS.glob(f'{head[:10]}-{suite}-*.log') if path not in former]
+    lines = logs[0].read_text(errors='replace').splitlines() if len(logs) == 1 else []
+    end = lines[-1] if lines and lines[0] == f'Start {head} {suite}' else f'End {suite} without a record for this revision'
     print(time.strftime('%H:%M:%S'), end, flush=True)
-    return end.endswith(' exit 0')
+    return code == 0 and end.endswith(' exit 0')
 
 
-def execute(suites, env, lanes=4):
+def execute(suites, env, head, lanes=4):
     # Real terminals answer on a clock of their own: at most two at once, beside two suites of the application.
     slow = [name for name in suites if name in CLIENTS]
     quick = [name for name in suites if name not in CLIENTS]
     with ThreadPoolExecutor(2 if slow else 1) as real, ThreadPoolExecutor(lanes-2 if slow else lanes-1) as app:
-        jobs = {name: (real if name in CLIENTS else app).submit(run, name, env) for name in [*slow, *quick]}
+        jobs = {name: (real if name in CLIENTS else app).submit(run, name, env, head) for name in [*slow, *quick]}
         failed = [name for name, job in jobs.items() if not job.result()]
-    unstable = [name for name in failed if run(name, env)]
+    unstable = [name for name in failed if run(name, env, head)]
     return [name for name in failed if name not in unstable], unstable
 
 
@@ -118,11 +121,14 @@ def main(args):
     print(len(suites), 'suites ·', reason, '·', ' '.join(suites), flush=True)
     if dry or not suites:
         return 0
+    head = git('rev-parse', 'HEAD')
     env = dict(os.environ, SOHUB_ENDURANCE='180' if args[0] == 'stable' else '20')
     began = time.time()
-    failed, unstable = execute(suites, env)
+    failed, unstable = execute(suites, env, head)
+    if git('rev-parse', 'HEAD') != head:
+        raise SystemExit('The revision changed during the run. Nothing is proven.')
     if set(CLIENTS) <= set(suites) and not set(CLIENTS) & {*failed, *unstable}:
-        PROOF.write_text(json.dumps(dict(revision=git('rev-parse', 'HEAD'), versions=current)))
+        PROOF.write_text(json.dumps(dict(revision=head, versions=current)))
     print('Finished in %d s · failed %s · passed only alone %s' % (time.time()-began, ' '.join(failed) or 'none', ' '.join(unstable) or 'none'))
     return 1 if failed else 0
 

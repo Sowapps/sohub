@@ -615,8 +615,18 @@ def stop(name):
     profile_dir(name)
     if watching(name):
         sp.run([*mux(name),'kill-session','-t','='+session(name)+'-renew'],check=True)
+    # A deliberate stop leaves nothing to resume, neither before the supervisor ends nor after its last write.
+    folder = Path('/run/user')/str(os.getuid())/'sohub-links'/name
+    driver['forget'](folder)
     if active(name):
         sp.run([*mux(name), 'kill-session', '-t', '=' + session(name)], check=True)
+        for _ in range(80):
+            try:
+                relay(name)
+            except ValueError:
+                break
+            time.sleep(.25)
+        driver['forget'](folder)
     return 0
 
 

@@ -134,9 +134,14 @@ module.exports = async function gestures(context, base) {
         assert.equal(lists,before);
         await drag(180,box.y+90,0,190);
         assert.equal(await page.locator('.pull').evaluate(node => node.offsetHeight >= 60),true);
+        await page.evaluate(() => load(false)); // The list is drawn again under the finger.
         await shot('pull');
+        await page.evaluate(() => {
+            const ring = document.querySelector('.pull');
+            new MutationObserver(() => { window.turned ||= ring.classList.contains('turning'); }).observe(ring,{attributes:true});
+        });
         await finger('touchEnd');
-        await page.waitForFunction(() => document.querySelector('.pull.turning'));
+        await page.waitForFunction(() => window.turned);
         await page.waitForFunction(() => !document.querySelector('.pull.turning') && !document.querySelector('.pull').offsetHeight);
         assert(lists > before);
         // A device has its own menu.
@@ -184,7 +189,9 @@ module.exports = async function gestures(context, base) {
         for (let i = 0; i < 40 && !sent.length; i++) await page.waitForTimeout(100);
         assert.deepEqual(sent.map(item => item.content),[{type:'text',version:1,text:'Message perdu',timing:'steer'}]);
         await bubble('Message perdu').first().locator('.bubbleOptions').tap();
-        assert.equal(await options.getByText('Renvoyer').count(),0,'Sent again once');
+        await page.evaluate(() => syncHistory(false,true));
+        await page.waitForTimeout(300);
+        assert.equal(await page.evaluate(id => outbox.repeatable(active,active.history.find(row => row.id === id)),lost.id),false,'Sent again once, even after a new read');
         await page.keyboard.press('Escape');
         // Reading folds the editor. A touch opens it again with the same text and place.
         const field = page.locator('#draft');

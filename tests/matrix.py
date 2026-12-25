@@ -23,8 +23,8 @@ def choice(mode, files=(), proof=proof, current=same, ancestor=0):
 
 everything = SHARES | {'restore', 'console', 'endurance'}
 assert choice('release') == everything, 'Covered clients'
-assert choice('release', ['web/app.js', 'docs/link.md']) == everything
-for reason in (dict(files=['src/Link/TmuxPrompt.php']), dict(files=['scripts/dev/driver.py']), dict(files=['database/044_x.sql']), dict(proof=None),
+assert choice('release', ['docs/link.md', 'tests/matrix.py', 'scripts/dev/matrix.py']) == everything
+for reason in (dict(files=['src/Link/TmuxPrompt.php']), dict(files=['src/Infrastructure/SessionWindow.php']), dict(files=['web/app.js']), dict(files=['scripts/dev/driver.py']), dict(files=['database/044_x.sql']), dict(proof=None),
                dict(current=dict(claude='3', codex='2')), dict(current=dict(claude=None, codex='2')), dict(ancestor=1)):
     assert choice('release', **reason) == everything | CLIENTS, reason
 assert choice('stable') == everything | CLIENTS
@@ -40,11 +40,28 @@ for name in ('--late', '--window', '--refresh', '--activity', '--offers', '--sha
 
 # A failed suite runs again alone. Passing then is unstable, never silent.
 calls = []
-def fake(suite, env):
+def fake(suite, env, head):
     calls.append(suite)
     return suite == 'good' or suite == 'shaky' and calls.count('shaky') == 2
 with patch.dict(glob, run=fake):
-    assert matrix['execute'](['good', 'shaky', 'bad'], {}) == (['bad'], ['shaky'])
+    assert matrix['execute'](['good', 'shaky', 'bad'], {}, 'd'*40) == (['bad'], ['shaky'])
+
+# A runner that stops before writing its record proves nothing, even beside an older success.
+with tempfile.TemporaryDirectory() as work:
+    folder, head = Path(work), 'd'*40
+    old = folder/f'{head[:10]}-restore-old.log'
+    old.write_text(f'Start {head} restore\nEnd restore 3s exit 0\n')
+    def silent(*args, **kwargs):
+        return type('Done', (), dict(returncode=0))
+    def written(revision, code=0):
+        def act(*args, **kwargs):
+            (folder/f'{head[:10]}-restore-{revision[:3]}{code}.log').write_text(f'Start {revision} restore\nEnd restore 3s exit {code}\n')
+            return type('Done', (), dict(returncode=code))
+        return act
+    with patch.dict(glob, CHECKS=folder):
+        for action, good in ((silent, False), (written('e'*40), False), (written(head, 1), False), (written(head), True)):
+            with patch('subprocess.run', action):
+                assert matrix['run']('restore', {}, head) is good
 
 with tempfile.TemporaryDirectory() as work:
     head = 'c'*40
@@ -57,4 +74,8 @@ with tempfile.TemporaryDirectory() as work:
     assert review['outcomes'](Path(work), head)['archive'] == [(9, 1)]
     (Path(work)/f'{head[:10]}-archive-web2-x.log').unlink()
     assert review['outcomes'](Path(work), head)['archive'] == [(None, None)], 'Missing share'
+    log('archive')
+    assert review['outcomes'](Path(work), head)['archive'] == [(9, 0)]
+    log('archive-web2', 1)
+    assert review['outcomes'](Path(work), head)['archive'][-1] == (9, 1), 'A failed share stays visible'
 print('Suite choice, complete shares and named retries passed.')

@@ -31,11 +31,13 @@ def outcomes(folder, revision):
         runs[name].append((int(end[1]),int(end[2])) if end else (None,None))
     # The shares of the archive exercise together are the archive exercise. One missing or failed share proves nothing.
     shares = {name: runs.pop(name) for name in [*runs] if name.startswith('archive-')}
-    if shares and 'archive' not in runs:
+    if shares:
         last = [shares[name][-1] if name in shares else (None,None) for name in SHARES]
         whole = all(status == 0 for _, status in last)
         failed = [row for row in last if row[1]]
-        runs['archive'].append((max(row[0] for row in last),0) if whole else failed[0] if failed else (None,None))
+        # A complete run never hides a share that failed, and an incomplete set never replaces a complete run.
+        if whole or failed or 'archive' not in runs:
+            runs['archive'].append((max(row[0] for row in last),0) if whole else failed[0] if failed else (None,None))
     return runs
 
 

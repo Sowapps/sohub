@@ -313,6 +313,12 @@ with tempfile.TemporaryDirectory(dir='/tmp') as raw:
             (left/'frame').write_text('kept')
             assert links['recover']('alpha') is True and (left/'frame').exists()
             assert links['recover']('alpha') is False and not (left/'frame').exists()
+        # A deliberate stop forgets the access before the supervisor ends, so the guard has nothing to bring back.
+        (left/'frame').write_text('kept')
+        seen = []
+        with patch.dict(glob, Path=shown, active=lambda _: True, watching=lambda _: False, relay=Mock(side_effect=ValueError())), \
+                patch('subprocess.run', lambda *a, **k: seen.append((left/'frame').exists())):
+            assert links['stop']('alpha') == 0 and seen == [False] and not (left/'frame').exists()
     print('Reopening and single recovery attempt passed.')
     # Prepare a renewal only for the retired original pair and a still-pinned client.
     config = links['load']('alpha')

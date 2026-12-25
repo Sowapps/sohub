@@ -327,6 +327,7 @@
     "copied": "Copied",
     "selectText": "Select text",
     "selectHint": "Press and hold a word, then move the handles.",
+    "resending": "Sending again…",
     "resendMessage": "Send again",
     "manageAccess": "Manage access",
     "sessionClosed": "Session closed",

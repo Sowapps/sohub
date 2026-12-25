@@ -28,17 +28,22 @@ const outbox = (() => {
     }
 
     // Only a message that certainly never reached the session. An uncertain one could arrive twice.
+    // The history is read again every few seconds, so the mark belongs to the message and not to its row.
+    const again = new Set();
     const repeatable = (chat,item) => active === chat && !blocked && canWrite(chat.point) && rights.includes('messages.send') && item.direction === 'outgoing'
-        && !item.observed && !item.repeated && !item.answered && typeof item.text === 'string' && ['failed','expired'].includes(item.state);
+        && !item.observed && !item.answered && !again.has(item.id) && !chat.queue.some(job => job.repeats === item.id)
+        && !chat.history.slice(chat.history.indexOf(item)+1).some(row => row.direction === 'outgoing' && !row.observed && row.text === item.text) && typeof item.text === 'string' && ['failed','expired'].includes(item.state);
     async function repeat(chat,item) {
         if (!repeatable(chat,item)) return;
-        item.repeated = true;
+        again.add(item.id);
+        touch.say(t.resending);
         let files;
         try { files = await attachments.again(chat,item); }
-        catch { item.repeated = false; return touch.say(t.imageUnavailable); }
-        if (active !== chat || blocked || !canWrite(chat.point)) { item.repeated = false; return; }
+        catch { again.delete(item.id); return touch.say(t.imageUnavailable); }
+        if (active !== chat || blocked || !canWrite(chat.point)) { again.delete(item.id); return; }
         const known = chat.history.some(row => row.id === item.replyTo && !row.earlier);
         enqueue(chat, item.text, known ? item.replyTo : null, item.timing === 'steer', files);
+        chat.queue.at(-1).repeats = item.id;
         refresh(chat);
         $('#history').scrollTop = $('#history').scrollHeight;
         void drain(chat);

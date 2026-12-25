@@ -85,7 +85,7 @@ $connection = static function () use ($offers, $escape, $label) {
     <script defer src="/app/install.js"></script>
     <?php if ($can(Operation::Enroll) && $viewer->source): ?><script defer src="/app/offer.js"></script><?php endif ?>
 </head>
-<body data-preference-scope="<?= $escape($preferenceScope ?? '') ?>" data-version="<?= self::VERSION ?>" data-scope="<?= $escape($context) ?>" data-owner="<?= $viewer->source ? hash('sha256', 'sohub.pictures.v1/'.$viewer->organization.'/'.$viewer->actor.'/'.$viewer->source) : '' ?>" data-copy="<?= $escape(json_encode($copy, JSON_THROW_ON_ERROR)) ?>"
+<body data-preference-scope="<?= $escape($preferenceScope ?? '') ?>" data-version="<?= self::VERSION ?>" data-scope="<?= $escape($context) ?>" data-owner="<?= $viewer->source ? hash('sha256', 'sohub.pictures.v1/'.$viewer->actor) : '' ?>" data-copy="<?= $escape(json_encode($copy, JSON_THROW_ON_ERROR)) ?>"
       data-operations="<?= $escape(json_encode($operations, JSON_THROW_ON_ERROR)) ?>">
 <div class="shell<?= $setup ? ' setup' : '' ?>">
     <header>

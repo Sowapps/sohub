@@ -48,7 +48,7 @@ module.exports = async function capture(phone) {
     await phone.locator('#terminalDelete').click();
     await phone.waitForFunction(()=>document.querySelectorAll('#history .screenShot').length===1);
     await kept.locator('.bubbleOptions').click();
-    await phone.locator('#itemMenu').getByRole('button',{name:'Supprimer'}).click();
+    await phone.locator('#itemMenu').getByRole('button',{name:/^(Supprimer|Delete)$/}).click();
     await kept.waitFor({state:'detached'});
     console.log('Verified terminal PNG, view isolation, one-time read, kept in the conversation, refresh, deletion and close');
 };
