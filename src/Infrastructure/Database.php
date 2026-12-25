@@ -35,13 +35,15 @@ final readonly class Database implements \Sowapps\SoHub\Application\Transaction
      * Repeat a whole operation that lost a lock race. Only for one that gives the same result when run
      * again, and never inside a wider transaction, which must fail as a whole.
      */
-    public function patient(callable $work, int $attempts = 5): mixed
+    public function patient(callable $work, int $attempts = 5, float $seconds = 10): mixed
     {
+        $started = hrtime(true);
         for ($attempt = 1; ; ++$attempt) {
             try {
                 return $work();
             } catch (Fault $fault) {
-                if ($fault->status !== 503 || $attempt >= $attempts || $this->pdo->inTransaction()) {
+                if ($fault->status !== 503 || $attempt >= $attempts || $this->pdo->inTransaction()
+                    || hrtime(true) - $started > $seconds * 1e9) {
                     throw $fault;
                 }
                 usleep(random_int(20_000, 80_000));

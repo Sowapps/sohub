@@ -92,6 +92,7 @@ try {
         require __DIR__.'/access/activity.php';
         require __DIR__.'/access/held.php';
         require __DIR__.'/access/lifecycle.php';
+        require __DIR__.'/access/busy.php';
         require __DIR__.'/access/quota.php';
         echo "Activity passed.\n";
         return;

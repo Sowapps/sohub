@@ -221,3 +221,15 @@ Retained, with no approval yet: the seven reliability findings of the [register]
 The operator approved messages that outlive their sign-in, can be withdrawn and carry any text, guidance during a Claude turn, two independent session states, continuity of the thread across connections, the seven retained reliability findings and a resumption file per plan. The approval includes one access rule: a message already sent stays deliverable for 24 hours after a natural sign-in end, never after a sign-out or a device withdrawal. [Screens](../design/mobile-r3.html), [scenarios](acceptance.md), [progress](v1.1.md).
 
 Retained: physical checks of r2 and r3 on the operator's phone before proposing v1.1.0 stable, the native wrapper, local dictation, and the author and time under each message from a shelved local experiment.
+
+### AJ · v1.1.0-r4 · 25 December 2026
+
+Trial on the operator's phone found defects that blocked the conversation. This candidate delivers the first corrections ahead of the others. Every defect found is taken in charge and announced with its state.
+
+- **False outage.** The browser reported that it was offline while the network worked. The app now checks with the server before it believes this report. [Script](../../web/network.js), [exercise](../../tests/access/network.cjs).
+- **GO.** The approval button stays when the person writes a message after the card. Only a newer version of the same plan replaces it. This supersedes the earlier rule that a text sets GO aside.
+- **Reply after an image.** A note that the client adds inside a turn no longer hides the final reply from the phone.
+- **Busy journal.** A request refused only by a short lock is repeated instead of showing an interruption.
+- **Suggested message, questions and older relays.** Delivered earlier the same day through the relay, without a server change.
+
+Next in the same plan: a forgotten draft put aside, guidance that joins the current work, a visible reason and a way to force a blocked message, the refresh control without broken lines, author and time under each message, and the OS link.
