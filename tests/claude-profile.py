@@ -95,3 +95,4 @@ with tempfile.TemporaryDirectory() as work, patch.object(Path,'home',return_valu
     old.chmod(0o722)
     assert not live(proc,thread,home,current)
 print('Upgraded command, original client, PID reuse and unrelated session checks passed.')
+assert runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/dev/adp.py'))['WINDOW'] == ['--autocompact','1000000'], 'The launcher keeps the one-million-token window'

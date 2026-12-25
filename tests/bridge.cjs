@@ -112,6 +112,10 @@ async function prepared(phone, password) {
         let release;
         const gate = new Promise(resolve=>{ release=resolve });
         await phone.route(hub+'/app/connect',async route=>{await gate;await route.continue()},{times:1});
+        // The announced default is continuous. This journey later enables sharing itself.
+        const sharing = card.locator('.offerSharing select');
+        assert.equal(await sharing.locator('option:checked').innerText(),'Continuous · Conversation and progress');
+        await sharing.selectOption('explicit');
         await click(phone, 'Connect this session');
         await card.getByText('Waiting for the server…').waitFor();
         assert(await card.locator('button').isDisabled());
