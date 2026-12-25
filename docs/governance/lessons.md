@@ -233,3 +233,7 @@ The link of this project was reloaded after a new profile had been added for ano
 ## A part of a message is verified by its cursor
 
 tmux drops the spaces at the end of a row. A message pasted in parts of 160 characters stopped halfway when a part ended with a space and the client drew no cursor of its own. The rest then blocked the conversation as an unsent text. Parts never end with a space now, the cursor position proves the trailing ones, and an incomplete paste is withdrawn as long as its exact text is alone in the editor.
+
+## A relay that dies leaves its session open
+
+A stopped supervisor could not close its session. The next approval of the same conversation then opened a second one with the same name and an empty history. The operator no longer knew where to write, and two messages went to the session that nobody served. A new offer now ends the silent connections of its own conversation and continues them. After any link that ends by itself, check the session list as the phone shows it, not only the state of the new link.

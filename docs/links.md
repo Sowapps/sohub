@@ -58,7 +58,7 @@ Approve the session on the intended device as in the Prepared development sessio
 
 - A pane (socket and pane ID) or transcript already driven by the main link or another active profile is refused. Starts are serialized by a lock file in the links directory.
 - The controller rechecks the tmux server, session, pane, shell, client process and start time, socket and transcript every three seconds, with three attempts for temporary errors. A replaced or changed client stops the controller and both its processes. It never rebinds. Start again after a fresh check and approval.
-- `scripts/offer.php` allows one waiting offer per actor and organization. Start profiles for the same actor and organization one at a time, and approve each before the next. Any number of registered sessions can coexist.
+- `scripts/offer.php` allows one waiting offer per actor and organization. Start profiles for the same actor and organization one at a time, and approve each before the next. Any number of registered sessions can coexist. A new offer first ends the connections of the same conversation that stopped reporting for a minute, then continues them on the same host device.
 - The log and ledger are created with owner-only permissions and are never followed through links. The log holds only link status messages. The host credential never touches it. Do not put credentials in a profile.
 - Changing the client, transcript or pane needs a new check, a new profile start and a new approval. Check the former session in the hub before reusing a pane.
 
