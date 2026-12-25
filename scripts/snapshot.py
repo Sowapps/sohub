@@ -2,6 +2,7 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Render one bounded tmux grid. No files, terminal commands or external resources."""
 import io
+import os
 import re
 import sys
 import unicodedata
@@ -9,6 +10,10 @@ from PIL import Image, ImageDraw, ImageFont
 
 BASE = ('#17191f','#ec7774','#a0d791','#f0c77b','#7cb5ed','#cf9ae8','#7bd8dc','#dce1ea',
         '#828994','#ff9696','#c2efa8','#ffe09c','#b2d8ff','#f2bdff','#91f1f1','#ffffff')
+# Agents draw arrows, stars and brackets that the main font lacks. The first installed font that has one draws it.
+SPARE = ['/usr/share/fonts/'+name for name in ('truetype/freefont/FreeMono.ttf','truetype/dejavu/DejaVuSans.ttf',
+    'truetype/freefont/FreeSans.ttf','opentype/unifont/unifont.otf','opentype/unifont/unifont_upper.otf')]
+EMOJI = '/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf'
 SGR = re.compile(r'\x1b\[([0-9;:]*)m')
 
 
@@ -50,6 +55,36 @@ def style(params, current):
     return fg,bg,bold,reverse
 
 
+def drawn(font, char):
+    # A missing character gives the same box as a code point that no font may define.
+    mask, absent = font.getmask(char), font.getmask('\U0010ffff')
+    return bytes(mask) != bytes(absent) or mask.size != absent.size
+
+
+def spare(char, known):
+    if char not in known:
+        known[char] = None
+        for path in SPARE:
+            if os.path.isfile(path):
+                font = ImageFont.truetype(path,16)
+                if drawn(font,char):
+                    known[char] = font
+                    break
+    return known[char]
+
+
+def emoji(char, known):
+    if char not in known:
+        tile = None
+        if ord(char) >= 0x1f000 and os.path.isfile(EMOJI):
+            font = ImageFont.truetype(EMOJI,109)
+            tile = Image.new('RGBA',(136,128))
+            ImageDraw.Draw(tile).text((0,0),char,font=font,embedded_color=True)
+            tile = tile.resize((19,18)) if tile.getbbox() else None
+        known[char] = tile
+    return known[char]
+
+
 def paint(data):
     cols, frame = data.decode('utf-8').split('\n',1)
     cols = int(cols)
@@ -61,6 +96,7 @@ def paint(data):
     image = Image.new('RGB',(20+cols*10,20+len(rows)*20),BASE[0])
     draw = ImageDraw.Draw(image)
     state = (7,0,False,False)
+    present,spares,tiles = {},{},{}
     for row,line in enumerate(rows):
         x,y = 10,10+row*20
         parts = SGR.split(line)
@@ -83,7 +119,19 @@ def paint(data):
                 if bg != 0:
                     draw.rectangle((x,y,x+width-1,y+19),fill=color(bg))
                 if char != ' ':
-                    draw.text((x,y),char,font=fonts[int(bold)],fill=color(fg))
+                    font = fonts[int(bold)]
+                    if ord(char) > 0x24f:
+                        key = (char,bold)
+                        if key not in present:
+                            present[key] = drawn(font,char)
+                        tile = None if present[key] else emoji(char,tiles)
+                        if tile:
+                            image.paste(tile,(x,y+1),tile)
+                            x += width
+                            continue
+                        if not present[key]:
+                            font = spare(char,spares) or font
+                    draw.text((x,y),char,font=font,fill=color(fg))
                 x += width
     buffer=io.BytesIO()
     image.save(buffer,format='PNG',compress_level=3)

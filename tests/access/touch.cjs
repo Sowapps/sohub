@@ -62,6 +62,7 @@ module.exports = async function gestures(context, base) {
     const cdp = await context.browser().newBrowserCDPSession().then(() => page.context().newCDPSession(page));
     const finger = (type,x,y) => cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type === 'touchEnd' ? [] : [{x,y}]});
     const press = async node => {
+        await node.scrollIntoViewIfNeeded();
         const box = await node.boundingBox();
         await finger('touchStart',box.x+box.width/2,box.y+Math.min(box.height/2,30));
         await page.waitForTimeout(620);
@@ -205,7 +206,44 @@ module.exports = async function gestures(context, base) {
         await field.tap();
         assert((await field.boundingBox()).height >= tall-1);
         assert.deepEqual(await field.evaluate(node => [node.selectionStart,node.value.length]),[7,'Une première ligne\nUne deuxième\nUne troisième\nUne quatrième'.length]);
+        // A screen picture stays between the messages after a reload, until deleted. Another person never sees it.
+        const draw = () => page.evaluate(async () => {
+            const canvas = new OffscreenCanvas(600,400), pen = canvas.getContext('2d');
+            pen.fillStyle = '#16191f'; pen.fillRect(0,0,600,400); pen.fillStyle = '#a0d791'; pen.font = '28px monospace'; pen.fillText('● Tests passed',20,360);
+            await pictures.add(active,await canvas.convertToBlob({type:'image/png'}));
+        });
+        await draw();
+        const figure = page.locator('#history .screenShot');
+        await figure.waitFor();
+        assert.match(await figure.innerText(),/Écran de l’ordinateur · \d\d:\d\d/);
+        await page.reload();
+        await figure.waitFor();
+        assert.equal(await page.evaluate(() => [...document.querySelectorAll('#history > article')].length),await page.evaluate(() => active.history.length));
+        await figure.scrollIntoViewIfNeeded();
+        await shot('picture');
+        await figure.locator('button').first().tap();
+        await page.locator('#terminalImage').waitFor();
+        assert.deepEqual(await page.locator('#terminalActions button:visible').evaluateAll(nodes => nodes.map(n => n.title)),['Agrandir','Enregistrer','Supprimer','Fermer']);
+        await shot('viewer');
+        await page.locator('#terminalClose').tap();
+        await press(figure);
+        await sheet.waitFor();
+        assert((await sheet.locator('button').allInnerTexts()).includes('Supprimer'));
+        await page.keyboard.press('Escape');
+        await page.route(base+'/app/', async route => {
+            const answer = await route.fetch();
+            return route.fulfill({response:answer,body:(await answer.text()).replace(/data-owner="[^"]*"/,'data-owner="someone-else"')});
+        });
+        await page.reload();
+        await page.locator('#history article').first().waitFor();
+        await page.waitForTimeout(300);
+        assert.equal(await figure.count(),0);
+        await page.unroute(base+'/app/');
+        await page.reload();
+        await page.locator('#history article').first().waitFor();
+        await page.waitForTimeout(300);
+        assert.equal(await figure.count(),0,'Removed when another person signed in');
         assert.deepEqual(errors,[]);
-        console.log('Long press, swipe, pull, folded editor, copy, selection, resend and plan card passed');
+        console.log('Long press, swipe, pull, folded editor, copy, selection, resend, plan card and kept pictures passed');
     } finally { await page.close(); }
 };

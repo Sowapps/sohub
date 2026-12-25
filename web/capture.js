@@ -27,26 +27,31 @@
     img.alt = t.terminalCapture;
     viewport.append(img);
     const actions = element('div','terminalActions');
-    const zoom = element('button','terminalZoom',t.terminalZoom);
-    const download = element('a','terminalSave',t.terminalDownload);
-    download.download = 'terminal.png';
-    const refresh = element('button','terminalRefresh',t.terminalRefresh);
-    const close = element('button','terminalClose',t.close);
-    actions.append(zoom,download,refresh,close);
+    const tool = (id,icon,label) => {
+        const node = element('button',id);
+        node.className = 'iconButton';
+        node.title = label;
+        node.setAttribute('aria-label',label);
+        node.append(touch.icon(icon));
+        return node;
+    };
+    const zoom = tool('terminalZoom','zoom',t.terminalZoom);
+    const download = tool('terminalSave','save',t.saveImage);
+    const refresh = tool('terminalRefresh','again',t.terminalRefresh);
+    const erase = tool('terminalDelete','remove',t.removeItem);
+    const close = tool('terminalClose','dismiss',t.close);
+    actions.append(zoom,download,refresh,erase,close);
     dialog.setAttribute('aria-labelledby',title.id);
     dialog.append(title,status,viewport,actions);
     document.body.append(dialog);
 
-    let controller, url, until, timer, selected;
+    let controller, shown, selected;
+    // Closing the viewer loses nothing: the picture stays in the conversation until the person deletes it.
     function clear() {
         controller?.abort();
-        controller = null;
-        clearInterval(timer);
+        controller = shown = null;
         img.removeAttribute('src');
-        download.removeAttribute('href');
-        if (url) URL.revokeObjectURL(url);
-        url = null;
-        viewport.hidden = zoom.hidden = download.hidden = true;
+        viewport.hidden = zoom.hidden = download.hidden = erase.hidden = true;
         zoom.setAttribute('aria-pressed','false');
         viewport.classList.remove('zoomed');
         refresh.disabled = false;
@@ -56,14 +61,13 @@
         clear();
         dialog.close();
     }
-    function remaining() {
-        const seconds = Math.ceil((until-Date.now())/1000);
-        if (seconds<=0) {
-            clear();
-            status.textContent = t.terminalExpired;
-        } else if (url) {
-            status.textContent = t.terminalTimeout+' '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
-        }
+    async function display(item) {
+        shown = item;
+        img.src = pictures.source(item);
+        await img.decode();
+        const at = new Date(item.at);
+        status.textContent = at.toLocaleString(document.documentElement.lang,{dateStyle:'short',timeStyle:'short'});
+        viewport.hidden = download.hidden = zoom.hidden = erase.hidden = false;
     }
     async function capture(again = false) {
         clear();
@@ -85,7 +89,6 @@
         };
         refresh.disabled = true;
         status.textContent = t.terminalWaiting;
-        until = Date.now()+300000;
         try {
             const request = await load(selected.point.id,'POST');
             if (request.status!==202) throw Error();
@@ -98,14 +101,14 @@
                 if (response.status!==200 || response.headers.get('Content-Type')!=='image/png') throw Error();
                 const blob = await response.blob();
                 if (controller!==job) return;
-                if (Date.now()>=until || blob.size>1048576) throw Error();
-                img.src = url = URL.createObjectURL(blob);
-                await img.decode();
+                if (blob.size>1048576) throw Error();
+                const chat = selected;
+                const kept = await pictures.add(chat,blob);
                 if (controller!==job) return;
-                download.href = url;
-                viewport.hidden = download.hidden = zoom.hidden = refresh.disabled = false;
-                timer = setInterval(remaining,1000);
-                remaining();
+                // Without room to keep it, the picture still shows, and says so.
+                await display(kept || {id:crypto.randomUUID(),at:Date.now(),blob,loose:true});
+                erase.hidden = !kept;
+                refresh.disabled = false;
                 return;
             }
             throw Error();
@@ -144,16 +147,30 @@
     open.addEventListener('click',()=>{
         if (blocked || !active) return;
         selected = active;
-        title.textContent = t.terminalCapture+' · '+selected.point.name;
+        title.textContent = t.computerScreen;
+        refresh.hidden = false;
         dialog.showModal();
         void capture();
     });
     zoom.addEventListener('click',()=>zoom.setAttribute('aria-pressed',String(viewport.classList.toggle('zoomed'))));
     refresh.addEventListener('click',()=>capture());
+    download.addEventListener('click',()=>{ if (shown) attachments.save(pictures.file(shown)); });
+    erase.addEventListener('click',()=>{
+        const item = shown;
+        dismiss();
+        if (item) void pictures.remove(item);
+    });
+    document.addEventListener('sohub-picture',event=>{
+        if (blocked || dialog.open || !active) return;
+        clear();
+        title.textContent = t.computerScreen;
+        refresh.hidden = true;
+        dialog.showModal();
+        void display(event.detail).catch(()=>{ status.textContent = t.imageUnavailable; });
+    });
     close.addEventListener('click',dismiss);
     dialog.addEventListener('close',()=>{ if (!dialog.open) dismiss(); });
     sheet.addEventListener('close',()=>{ if (!sheet.open) dismiss(); });
-    document.addEventListener('visibilitychange',()=>{ if (url) remaining(); });
     for (const event of ['sohub-contact','sohub-ended','sohub-suspending'])
         document.addEventListener(event,dismiss);
     window.addEventListener('pagehide',dismiss);

@@ -399,6 +399,7 @@ function renderChat() {
         history.append(card);
     }
     outbox.render(active,history);
+    pictures.place(active,history);
     showActivity();
     controls();
 }

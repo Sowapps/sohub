@@ -32,20 +32,23 @@ module.exports = async function capture(phone) {
     const dl=phone.waitForEvent('download');
     await phone.locator('#terminalSave').click();
     const file=await dl;
-    assert.equal(file.suggestedFilename(),'terminal.png');
+    assert.match(file.suggestedFilename(),/^ecran-[\d-]+\.png$/);
     assert.equal(require('node:fs').readFileSync(await file.path()).toString('hex',0,8),'89504e470d0a1a0a');
-    await phone.evaluate(()=>{
-        const original=Date.now;
-        Date.now=()=>original()+301000;
-        document.dispatchEvent(new Event('visibilitychange'));
-        Date.now=original;
-    });
-    assert.equal(await image.getAttribute('src'),null);
-    assert(await phone.locator('#terminalSave').isHidden());
     await phone.locator('#terminalRefresh').click();
+    await phone.waitForFunction(()=>document.querySelectorAll('#history .screenShot').length===2,null,{timeout:18000});
     await image.waitFor({timeout:18000});
     await phone.locator('#terminalClose').click();
     assert.equal(await image.getAttribute('src'),null);
     await phone.locator('#closeDetails').click();
-    console.log('Verified terminal PNG, view isolation, one-time read, expiry, refresh and close');
+    // Both stay in the conversation. Deleting one leaves the other.
+    const kept = phone.locator('#history .screenShot');
+    await kept.last().locator('button').first().click();
+    await image.waitFor();
+    assert(await phone.locator('#terminalRefresh').isHidden());
+    await phone.locator('#terminalDelete').click();
+    await phone.waitForFunction(()=>document.querySelectorAll('#history .screenShot').length===1);
+    await kept.locator('.bubbleOptions').click();
+    await phone.locator('#itemMenu').getByRole('button',{name:'Supprimer'}).click();
+    await kept.waitFor({state:'detached'});
+    console.log('Verified terminal PNG, view isolation, one-time read, kept in the conversation, refresh, deletion and close');
 };
