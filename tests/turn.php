@@ -332,6 +332,8 @@ $must($play([$op('enqueue', $guided), $op('popAll', $guided."\nlocal")], $guided
 $stop = $record('user', ['message' => ['role' => 'user', 'content' => [['type' => 'text', 'text' => '[Request interrupted by user for tool use]']]]]);
 $broken = $play([$note($guided), $say('half', 'tool_use'), $stop], $guided, $root);
 $must($broken->complete() && $broken->superseded() && $broken->answer() === null, 'An interrupted turn answers nobody and ends the wait');
+$must($broken->worked() && !$play([$note($guided)], $guided, $root)->worked() && $play([$note($guided), $say('step', 'tool_use')], $guided, $root)->worked(),
+    'Only an input without any activity can be settled by the screen');
 $must($play([$note($guided), ['isCompactSummary' => true] + $prompt('Summary'), $say('kept', 'end_turn'), $end], $guided, $root)->answer() === 'kept',
     'A compaction summary is not another person');
 $foreign = ['sessionId' => (string) Uuid::v4()];
@@ -341,6 +343,8 @@ $must(!$play([$foreign + $note($guided), ['isSidechain' => true] + $note($guided
 $firstInput = $prompt('[SoHub '.Uuid::v7().'] Start the task');
 $chain = static fn (array $entry, array $parent) => ['parentUuid' => $parent['uuid']] + $entry;
 $step = $chain($say('working', 'tool_use'), $firstInput);
+$stopped = $play([$firstInput, $step, $chain($stop, $step)], $firstInput['message']['content'], null);
+$must($stopped->complete() && $stopped->superseded() && $stopped->worked(), 'An ordinary phone task stopped on the computer is settled');
 $first = $play([$firstInput, $step, $chain($tool, $step), $note($guided)], $firstInput['message']['content'], null);
 $must($first->merged() && $first->complete() && $first->answer() === null && !$first->superseded(), 'The earlier message is settled without a second answer');
 // Without a tool boundary, the guidance starts the next turn and both messages are answered.

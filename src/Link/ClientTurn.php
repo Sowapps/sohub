@@ -21,6 +21,7 @@ final class ClientTurn
     // Claude guidance joins a turn already running, or starts the next one if that turn ends first.
     private bool $joined;
     private bool $taken = false;
+    private bool $worked = false;
     private ?string $base;
 
     public function superseded(): bool
@@ -40,6 +41,12 @@ final class ClientTurn
         $this->turn = $running;
         $this->base = $running;
         $this->joined = $running !== null && $client === AgentClient::Claude;
+    }
+
+    /** An answer or a tool followed this input. Its end must then come from the client's own records. */
+    public function worked(): bool
+    {
+        return $this->worked;
     }
 
     /** The client had recorded this input before someone took it back. */
@@ -207,8 +214,10 @@ final class ClientTurn
             // A later local or phone input now shares this final answer.
             $this->superseded = true;
         } elseif ($type === 'user') {
+            $this->worked = true;
             $this->candidate = null;
         } elseif ($type === 'assistant') {
+            $this->worked = true;
             $this->candidate = $this->final($entry);
         } elseif ($type === 'system' && ($entry['subtype'] ?? null) === 'turn_duration') {
             if ($this->superseded) {
@@ -244,6 +253,10 @@ final class ClientTurn
         if ($this->joined && $this->join($entry)) {
             return;
         }
+        if ($this->received && ($entry['sessionId'] ?? null) === $this->thread && self::interruption($entry)) {
+            $this->abandon();
+            return;
+        }
         $type = $entry['type'] ?? null;
         if (!in_array($type, ['user', 'assistant', 'attachment', 'system'], true)) {
             return;
@@ -269,6 +282,7 @@ final class ClientTurn
                 if (!is_array($body) || !$body) {
                     throw new UnexpectedValueException('Concurrent turn.');
                 }
+                $this->worked = true;
                 foreach ($body as $block) {
                     if (($block['type'] ?? null) !== 'tool_result') {
                         throw new UnexpectedValueException('Concurrent input.');
@@ -276,6 +290,7 @@ final class ClientTurn
                 }
                 $this->candidate = null;
             } elseif ($type === 'assistant') {
+                $this->worked = true;
                 $this->candidate = null;
                 if (($message['role'] ?? null) === 'assistant' && ($message['stop_reason'] ?? null) === 'end_turn'
                     && !($entry['isApiErrorMessage'] ?? false) && is_array($body)) {

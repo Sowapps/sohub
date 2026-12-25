@@ -23,6 +23,7 @@ final class TmuxPrompt implements GuardedPrompt
     /** @var array<string,int> Files of an uncertain submission, with the time to remove them. */
     private array $kept = [];
     private ?int $quiet = null;
+    private int $sampled = 0;
     private ?TurnBuffer $buffer = null;
     private ?array $ack = null;
     private ?array $late = null;
@@ -436,7 +437,10 @@ final class TmuxPrompt implements GuardedPrompt
         // editor. Fifteen seconds of an empty editor without the busy hint, and nothing left to read,
         // prove that no answer is coming. The following messages must not wait for ever.
         $claude = $this->log->editor->client === AgentClient::Claude;
-        if ($claude && !$turn->complete() && ($this->late['message'] ?? null) !== $turn->message && $this->log->settled()
+        // Any answer or tool since the input means work: its end then comes from the records alone.
+        if (time() - $this->sampled > 5) $this->quiet = null;
+        $this->sampled = time();
+        if ($claude && !$turn->complete() && !$turn->worked() && ($this->late['message'] ?? null) !== $turn->message && $this->log->settled()
             && $this->log->editor->matches()) {
             $this->quiet ??= time();
             if (time() - $this->quiet >= 15) {
