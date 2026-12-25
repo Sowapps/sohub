@@ -37,6 +37,7 @@ if in_part core; then
     step python3 -IB tests/forge.py
     step python3 -IB tests/links.py
     step python3 -IB tests/agent.py
+    step python3 -IB tests/snapshot.py
     step python3 -IB tests/driver.py
     step python3 -IB tests/profile.py
     step php scripts/dev/plan.php

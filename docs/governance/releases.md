@@ -266,11 +266,22 @@ Replies were missing on the operator's phone all day. No migration.
 - **Dead session.** The new connection of a conversation ends the silent earlier one without any gesture.
 - **Direct update.** The socket of a dead relay no longer blocks an explicit post or a plan card.
 
-### Requested for the next plan · 25 December 2026
+### AK · v1.1.0-r8 · 25 December 2026
 
-- **Long press on a session.** Archive or unarchive, close or reopen, from the list. Make a relevant long-press menu a habit across the app.
-- **Swipe on a session.** Left and right actions in the list.
-- **Pull to refresh** on every list.
-- **Resend.** Proposed by the supervisor: one touch on a failed or expired message.
+One plan of twelve lots, approved from the phone. The operator's requests of the evening lead it. No migration.
+
+- **Reading.** The editor folds while the person scrolls the thread. [Screens](../design/mobile-r8.html).
+- **Gestures.** Long press on a session, a device or a picture. Swipe on a session. Pull to refresh the lists. Every gesture has the same action in a menu.
+- **Messages.** Copy with a confirmation, selection of a passage, one touch to send a failed message again.
+- **One session.** The operator said that the link is technical and that only the session exists for a person. The word has left the app. A session resumes by itself after a failure, and a closed one can be opened again from the phone while it runs.
+- **Screen picture.** Kept in the conversation on this device only, with icons instead of words.
+- **Checks.** The complete acceptance runs in shares. Exercises that ran twice run once. Real clients run again when the relay or their version changed. They always ran against a simulated model, without any quota.
+- **Corrections.** Plan card layout, fixed top margin of the session sheet, missing characters in pictures, socket of a dead relay, last known case of a message sent twice.
+
+Assigned to v1.2 in the same plan: local dictation, the Android application and the OS handover study.
+
+### Requested for a later plan · 25 December 2026
+
+- **Plan card.** Update a plan in its own card instead of sending another one at each change.
 
 Retained: the native wrapper, local dictation and the distinct OS handover study.

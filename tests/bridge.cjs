@@ -116,7 +116,7 @@ async function prepared(phone, password) {
         const sharing = card.locator('.offerSharing select');
         assert.equal(await sharing.locator('option:checked').innerText(),'Continuous · Conversation and progress');
         await sharing.selectOption('explicit');
-        await click(phone, 'Connect this session');
+        await click(phone, 'Allow this session');
         await card.getByText('Waiting for the server…').waitFor();
         assert(await card.locator('button').isDisabled());
         release();

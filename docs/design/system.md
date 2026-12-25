@@ -75,6 +75,18 @@ The [composer preview](composer.html) keeps a single scrolling strip of attachme
 
 Open attachment choices and message actions as bottom sheets on touch screens and anchored menus on desktop. Keep the system selection menu in the editor. On bubbles, support long press, secondary click and keyboard access. Keep the source view local to the selected bubble. Gallery, camera and clipboard actions in this study use sample content only.
 
+## Gestures
+
+Operator decision, 25 December 2026. See the [screens](mobile-r8.html).
+
+- **Long press is a habit of the whole app.** Every item of a list, every picture and every message offers its useful actions after half a second, with the right click and the menu key as equivalents. Add the menu with the item, never later.
+- **Swipe.** On a session, left files or unfiles it and right closes or opens it again. The action shows under the finger and runs only beyond a third of the width. A destructive one always asks first.
+- **Pull.** A list pulled down reads itself again, with the solid circle of the refresh control. The whole page never reloads.
+- **No hidden function.** A gesture is a shortcut. The same action stays in a visible menu.
+- **Confirmation.** An action without a visible result, such as a copy, shows a short message for two seconds.
+- **Reading first.** While the person scrolls the thread, the editor folds to one line and the keyboard leaves. A scroll made by the app never does it.
+- **One session.** A conversation is one session in every list, count and history. How the computer is connected never appears.
+
 ## Connection and delivery choices
 
 Keep a single status line while an accepted connection is registering. A slow host has a distinct waiting label. Show an empty directory only after a genuine lookup. Keep HTTP and HTTPS links operable even in source view. Use a user icon and capitalized accessible name for account navigation. The additional actions menu offers immediate guidance only to contacts declaring support. Make deferred delivery the default. Keep the selected timing visible before submission and show why a pending message cannot be delivered. A local preview is never a receipt.

@@ -159,22 +159,28 @@ module.exports = async function inbox(context,base) {
         // text on the settings page or restore it in another view.
         await page.goto(base+'/app/access');
         await page.locator('#access').waitFor();
+        // The previous message can still be announced here. Let it settle, then follow the new one only.
+        for (let quiet = 0, seen = -1; quiet < 6; await page.waitForTimeout(200)) {
+            quiet = !pending().length && reads.length === seen ? quiet+1 : 0;
+            seen = reads.length;
+        }
+        const older = await page.evaluate(()=>sessionStorage.getItem('sohub.inbox.v1'));
         add('Across settings');
         await wake();
+        await page.waitForFunction(old=>{
+            const saved = sessionStorage.getItem('sohub.inbox.v1');
+            return saved && saved !== old;
+        },older,{timeout:15000});
         await notice.waitFor();
         assert.equal(await page.getByText('Across settings').count(),0);
         assert(await page.evaluate(()=>!!sessionStorage.getItem('sohub.inbox.v1') &&
             !JSON.stringify([localStorage,sessionStorage]).includes('Across settings')));
         if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/inbox-settings.png'});
         gate=pause();
+        // The first read of the preview key is refused. The preview still appears while the history loads.
+        refuseKey = true;
         await open.click();
-        await provisional.getByText('Across settings').waitFor().catch(async error=>{
-            // Rare under load and never reproduced alone. Keep the state that explains the next one.
-            console.log('Preview missing',await page.evaluate(()=>JSON.stringify({path:location.pathname,unread:active?.point.unread,
-                syncing:active?.syncing,rows:active?.history.length,queue:active?.queue.length,saved:!!sessionStorage.getItem('sohub.inbox.v1'),
-                hidden:document.hidden,blocked})));
-            throw error;
-        });
+        await provisional.getByText('Across settings').waitFor();
         assert.equal(await page.evaluate(()=>active.point.id),b);
         assert.equal(unopened().length,2);
         if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/inbox-preview.png'});

@@ -128,7 +128,12 @@ function watchInbox(managing, visible, stale) {
             const raw = sessionStorage.getItem(storage);
             if (!raw) return;
             const [iv,body] = JSON.parse(raw);
-            const secret = await key();
+            let secret = await key();
+            // One slow or refused read must not lose the preview while the conversation is still loading.
+            for (let pause = 300; !secret && pause < 3000 && !ended && generation === transfer; pause *= 2) {
+                await new Promise(resolve => setTimeout(resolve,pause));
+                secret = await key();
+            }
             if (!secret || ended || generation !== transfer) return;
             const data = await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(iv),additionalData},
                 secret,new Uint8Array(body));

@@ -183,3 +183,20 @@ The [executable index](acceptance.md) carries the concrete procedure and test fo
 - `queue.unsent` It returns to its place in the queue, three times at most, and one that a person could still send never does.
 - `session.heal` The silent one ends by itself and one row remains with the whole history.
 - `post.live` The update goes to the listening one, and two listening ones are refused.
+
+## Gestures and one session · v1.1.0-r8
+
+- `composer.fold` The editor folds and gives the keyboard back, then opens with the same text and caret, and never folds for a scroll of the app.
+- `message.copy` A visible confirmation follows the copy, and the native selection works in the enlarged text.
+- `list.hold` The menu opens without opening the item, and closing a session still asks first.
+- `list.swipe` Only a long horizontal move acts, and closing still asks first.
+- `list.pull` Only a long pull reads the list again, with a solid circle until the answer.
+- `message.resend` The failed one leaves once as a new message, and the uncertain one never offers it.
+- `session.resume` The next one resumes the same access from private memory with its pending reply, and a normal end leaves nothing.
+- `session.reopen` Only the same conversation of the same person returns, after its own approval, and nothing opens otherwise.
+- `picture.keep` It stays between the messages on this device only, and another person never sees it.
+- `card.facts` A plan card shows every fact in full, with author, time and options below it.
+- `sheet.edge` The top margin of a session sheet holds while it scrolls.
+- `paste.race` An Enter pressed during the withdrawal of a message never sends it twice.
+- `picture.glyph` A picture of the terminal draws arrows, brackets and colored dots.
+- `checks.shares` The complete acceptance runs in independent shares without losing an exercise.

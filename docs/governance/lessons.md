@@ -241,3 +241,7 @@ A stopped supervisor could not close its session. The next approval of the same 
 ## A reply is not delivered until the phone shows it
 
 Four replies to phone messages and five later reports of the same day never reached the phone, including a correction of a wrong instruction, which the operator then followed. The log only said that the link had reconnected. Tests used one tool at a time, while the agent often runs several together. Replay a real conversation through the readers after any change of client or of reading rule. After a delivery, compare the last reply written at the computer with the last one received by the phone. Text written between two tools can be recorded by the client as private reasoning, so the important part belongs in the final reply.
+
+## A gesture that already existed was invisible
+
+Copying a message worked, but nothing said so, and the operator reported that it was impossible. A margin existed at the top of a sheet and left with its content, although the register said it was delivered. Check a finished item as the person sees it, after one scroll and one touch, not only that the function runs.

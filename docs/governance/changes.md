@@ -99,3 +99,10 @@ The operator requested a documented return point before the handover, plans whos
 - **Other leads.** Project leads exchange directly instead of relaying through the operator. Facts and questions only, never an approval. On the first exchange the OS relay was reloaded before the answer was read. Ask, wait, then act. See the [guide](../../scripts/dev/README.md#exchange-with-another-projects-lead).
 - **Bugs.** Every bug found is taken in charge and announced with its state, either corrected or with the lot that corrects it. Keep the list in the plan's `etat.md`. Taking in charge does not replace the approval of the plan.
 - **New functions.** A new function requested during a plan waits for a revised plan and its GO, even when the need is urgent. Only the correction of a found defect continues.
+
+### AK · 25 December 2026 · Faster proof, one card per plan
+
+- **Acceptance.** The complete pass took nine minutes, with several exercises run twice. It now runs in shares through `matrix.py`. The operator asked why real agents run in tests. They are the real programs with a simulated model, because their screen and their journal are what SoHub reads. They run again when the relay or their version changed, and always for a stable version.
+- **Messages during a plan.** The operator keeps writing while a plan runs. Record each message in `etat.md`, answer in one sentence and treat it at the end. A fault that blocks the person still comes first.
+- **Plan.** From one hour up, write durations in hours. A plan sent to the phone is valid only with its card and its GO button.
+- **Important text.** Text written between two tools can stay private in the client. Put what matters in the final reply.

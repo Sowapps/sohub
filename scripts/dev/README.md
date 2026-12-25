@@ -124,6 +124,8 @@ After a session is closed from the phone, `python3 -IB scripts/dev/links.py star
 
 ## Repeatable checks
 
+Before a delivery, run `python3 -IB scripts/dev/matrix.py release` on the committed revision. It runs every suite in independent shares, about five minutes with the real clients and three without. `matrix.py work` runs only what the changes touch, during the work and never as proof of a delivery. `matrix.py stable` adds the long endurance and always runs the real clients. `matrix.py plan MODE` prints the choice without running it. A suite that fails runs once more alone and is named in the result. Correct an unstable case, never ignore it.
+
 From the checkout under test, use `bash scripts/dev/checks.sh ACTION`. The runner loads the optional private runtime, resolves Playwright once, creates isolated PostgreSQL clusters when needed and retains private exit records and screenshots under `local/checks/`. It requires the existing local tools and a populated Composer cache. No Forge services or real model endpoints are used.
 
 | Action | Source and outcome |
@@ -166,7 +168,7 @@ Run `bash scripts/dev/forge.sh receipts` to separate time before the first attem
 
 ### Cross-conversation qualification
 
-Run `bash scripts/dev/checks.sh inbox` for late receipts, unopened markers, revoked access, alerts and notification activation. Use `remote` for one browser round trip and `endurance` for 180 switches with a synthetic inbox and matching names. The exercise keeps its draft, loses one acknowledgement and checks receipt identity and access withdrawal. Repeat on the accepted revision. A synthetic browser or push event cannot establish Android notification delivery.
+Run `bash scripts/dev/checks.sh inbox` for late receipts, unopened markers, revoked access, alerts and notification activation. Use `remote` for one browser round trip and `endurance` for 20 switches, 180 for a stable version, with a synthetic inbox and matching names. The exercise keeps its draft, loses one acknowledgement and checks receipt identity and access withdrawal. Repeat on the accepted revision. A synthetic browser or push event cannot establish Android notification delivery.
 
 Use `python3 -IB scripts/dev/agent.py status` in the paired foreground client before an extended remote session. It reports whether the current foreground process and publisher match and whether the separate routing check is current. No message is sent. A sandbox hiding the parent process cannot confirm the channel. The ordinary final reply uses the connector automatically. An unconfirmed check never authorizes selecting another contact.
 
