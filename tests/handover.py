@@ -108,6 +108,11 @@ with tempfile.TemporaryDirectory() as work:
     launch('--snapshot','AF',expected=False)
     command('scripts/dev/hooks/pre-commit', env={**base,'CODEX_THREAD_ID':new}, expected=False)
     publish()
+    tag = f'refs/heads/main {head} refs/tags/v1.1.0 {"0"*40}\n'
+    command('scripts/dev/hooks/pre-push',expected=False,data=tag)
+    save('active.json',{**record,'scope':record['scope']+['tag']})
+    command('scripts/dev/hooks/pre-push',data=tag)
+    save('active.json',record)
     publish(False, outgoing='0'*40)
     publish(False, prior='a'*40)
     save('holder','claude')

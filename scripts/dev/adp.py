@@ -223,7 +223,7 @@ def attach(client, directory, thread):
         if not os.path.lexists(socket):
             return
         pid, target = sp.check_output(['tmux','-S',socket,'display-message','-p',
-                '-t','adp-sohub-claude','#{pane_pid} #{session_id}'], text=True).split()
+                '-t','=adp-sohub-claude','#{pane_pid} #{session_id}'], text=True).split()
         proc = Path('/proc',pid)
         args = (proc/'cmdline').read_bytes().split(b'\0')
         if ((proc/'exe').resolve() != Path(shutil.which('claude')).resolve()

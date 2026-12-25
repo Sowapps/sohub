@@ -4,6 +4,11 @@ set -euo pipefail
 python3 -IB scripts/dev/authority.py --hook publish
 while read -r source revision target old; do
     [[ "$revision" == "$(git rev-parse HEAD)" ]] || exit 1
+    case "$target" in
+        refs/heads/*) ;;
+        refs/tags/*) python3 -IB scripts/dev/authority.py --hook tag ;;
+        *) exit 1 ;;
+    esac
     if [[ ! "$old" =~ ^0+$ ]]; then
         [[ "$target" == refs/heads/* ]] || exit 1
         git merge-base --is-ancestor "$old" "$revision"
