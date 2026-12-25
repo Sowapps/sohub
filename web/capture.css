@@ -1,5 +1,9 @@
 /* @author Florent HAZARD <f.hazard@sowapps.com> */
-#terminalCapture { width:100%; min-height:44px; margin-block:8px; }
+#sessionDetails #terminalCapture:not([hidden]) { display:flex; align-items:center; gap:12px; width:100%; min-height:56px; margin-block:12px; padding:10px 14px;
+    text-align:left; background:white; border:1px solid var(--muted); border-radius:10px }
+#terminalCapture svg { flex:none; color:var(--accent) }
+#terminalCapture :is(strong,small) { display:block }
+#terminalCapture small { font-size:.8125rem; font-weight:400; color:var(--muted) }
 #terminalViewer { width:min(94vw,64rem); max-width:94vw; max-height:92dvh; margin:auto; padding:16px; border:none; border-radius:16px; overflow:auto; }
 #terminalViewer h2 { font-size:1.05rem; overflow-wrap:anywhere; margin:0; }
 #terminalStatus { font-size:.88rem; margin:8px 0; }

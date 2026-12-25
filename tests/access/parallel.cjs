@@ -33,7 +33,7 @@ async function pair(context,base,reverse) {
     await page.route(base+'/app/connect',async r=>{
         const req = r.request();
         if (req.method()==='POST') {
-            const key = req.postData();
+            const key = req.postData().split(' ')[0];
             sent.push(key);
             if (key === left.id) {
                 if (reverse) await gate;
@@ -99,7 +99,7 @@ async function administration(context, base) {
     const gate=new Promise(resolve=>{unlock=resolve;});
     await page.route(base+'/app/connect',async r=>{
         if (r.request().method()==='GET') return r.fulfill({json:{offers:[a,b]}});
-        if (r.request().postData()===b.id) return r.fulfill({status:204});
+        if (r.request().postData()===b.id+' default') return r.fulfill({status:204});
         await gate;
         return r.fulfill({status:429,headers:{'Retry-After':'1'}});
     });

@@ -111,6 +111,11 @@ final readonly class ManagedAccess implements Management
         }
     }
 
+    public function quota(Context $caller): array
+    {
+        return (new Quota($this->db))->view($caller->actor);
+    }
+
     public function timing(Context $caller, ?string $contact, ?stdClass $change): array
     {
         if ($contact && !CurrentAccess::canGuide($this->db, $caller, $contact)) {

@@ -23,6 +23,8 @@ php tests/access.php --quote
 php tests/access.php --window
 php tests/access.php --activity
 php tests/access.php --forms
+php tests/editor.php
+python3 -IB tests/quota.py
 php tests/access.php --alerts
 php tests/access.php --images
 php tests/access.php --browser

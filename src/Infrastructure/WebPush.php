@@ -85,6 +85,10 @@ final readonly class WebPush
             } elseif ($action === 'disable') {
                 $this->db->run('DELETE FROM web_push WHERE fingerprint = ? AND context_id = ?', $params);
             } elseif ($action === 'wake') {
+                if ($this->db->run('UPDATE web_push SET quota_wake = false WHERE fingerprint = ? AND context_id = ? AND quota_wake',
+                    $params)->rowCount()) {
+                    return ['view' => $context, 'quota' => true];
+                }
                 $state = $this->db->run('SELECT last_delivery, last_intervention, waking_for_intervention FROM web_push
                     WHERE fingerprint = ? AND context_id = ? FOR SHARE', $params)->fetch(PDO::FETCH_ASSOC) ?: [];
                 $delivery = $state['last_delivery'] ?? null;
@@ -100,6 +104,25 @@ final readonly class WebPush
             }
             return [];
         });
+    }
+
+    /** Wake every subscribed device of one person. The page then reads the current value. */
+    public function quota(string $actor, ?callable $transport = null): int
+    {
+        $rows = $this->db->run('UPDATE web_push w SET quota_wake = true FROM access_context c
+            WHERE c.id = w.context_id AND c.actor_id = ? AND c.represented_id IS NULL
+                AND c.revoked_at IS NULL AND c.expires_at > clock_timestamp()
+            RETURNING w.fingerprint, w.sealed_endpoint', [$actor])->fetchAll(PDO::FETCH_ASSOC);
+        $sent = 0;
+        foreach ($rows as $row) {
+            $raw = base64_decode($row['sealed_endpoint'], true);
+            $endpoint = sodium_crypto_secretbox_open(substr($raw, 24), substr($raw, 0, 24), $this->secret);
+            if ($endpoint && hash_equals(hash('sha256', $endpoint), $row['fingerprint'])) {
+                $status = ($transport ?? $this->sender->send(...))($endpoint);
+                $sent += (int) ($status >= 200 && $status < 300);
+            }
+        }
+        return $sent;
     }
 
     public function tick(?callable $transport = null): bool

@@ -67,6 +67,22 @@ def select(tree):
     return bound
 
 
+def proposal(raw):
+    """A versioned plan becomes one GO question. The text stays complete for clients without the card."""
+    plan = json.loads(raw.decode('utf-8'))
+    if (not isinstance(plan,dict) or not {'key','version','title','duration','progress','lots'} <= set(plan)
+            or set(plan)-{'key','version','title','objective','duration','progress','lots'}
+            or not isinstance(plan['lots'],list) or not plan['lots']):
+        raise ValueError('Incomplete plan')
+    lines = ['**Plan %s · version %d · %s**' % (plan['key'],plan['version'],plan['title'])]
+    lines += [plan['objective']] if plan.get('objective') else []
+    lines += ['- **%s** · %s : %s' % (lot['name'],lot['duration'],lot['result']) for lot in plan['lots']]
+    lines.append('**%s · %s**' % (plan['duration'],plan['progress']))
+    question = dict(id='decision',label='Plan %s · version %d' % (plan['key'],plan['version']),
+                    kind='single',required=True,options=['GO','À revoir'],plan=plan)
+    return json.dumps(dict(text='\n\n'.join(lines),form=[question]),ensure_ascii=False).encode()
+
+
 def main(args):
     if args == ['startup']:
         print('When a [SoHub UUID] request arrives, read',GUIDE)
@@ -99,11 +115,13 @@ def main(args):
         print('Routing confirmed for this process and contact. No message sent.')
         return 0
     starting = len(args)==4 and args[:2]==['start',contact]
-    if len(args)!=4 or (not starting and args[:2]!=['post',contact]) or sys.stdin.isatty():
+    planning = len(args)==4 and args[:2]==['plan',contact]
+    if len(args)!=4 or (not starting and not planning and args[:2]!=['post',contact]) or sys.stdin.isatty():
         raise ValueError()
     request = LINKS['uuid_of'](args[2])
     expires = datetime.datetime.strptime(args[3],'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
-    if not time.time() < expires.timestamp() <= time.time()+300:
+    # A plan stays open for a decision. A plain update is short lived.
+    if not time.time() < expires.timestamp() <= time.time()+(86400 if planning else 300):
         raise ValueError()
     LINKS['owned'](check,stat.S_ISREG,0o600)
     if json.loads(check.read_text()) != receipt:
@@ -116,10 +134,13 @@ def main(args):
         if not title.strip() or not separator or not estimate.strip() or len(body)>1000:
             raise ValueError()
         body = ('**'+title.strip()+'**\n\n'+estimate.strip()).encode()
+    if planning:
+        body = proposal(body)
     if not body.strip() or len(body)>16384 or resolve() != (ledger,contact,client,pin):
         raise ValueError()
     command = ['bash','-ec','if [[ -f local/runtime/env.sh ]]; then source local/runtime/env.sh; fi; '
-               'exec php scripts/publish.php "$@"','sohub-agent',str(ledger),contact,request,args[3]]
+               'exec php scripts/publish.php "$@"','sohub-agent',str(ledger),contact,request,args[3],
+               *(['--question'] if planning else [])]
     env = dict(SOHUB_MANAGED_POST='1',PATH='/usr/local/bin:/usr/bin:/bin',HOME=str(Path.home()))
     # One bounded retry only for the same authorized start or update. A lost
     # acknowledgement reuses the server key, deadline and exact payload.

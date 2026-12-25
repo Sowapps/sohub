@@ -21,3 +21,7 @@ Use `python3 -IB scripts/dev/agent.py post CONTACT REQUEST EXPIRES_AT` with the 
 Other hosts can provide the same [local publishing interface](link.md) through their own launcher. Never infer availability from a project name. If a link is missing, never substitute a different session.
 
 For a read-only diagnostic, use `python3 -IB scripts/dev/agent.py status` in the SoHub checkout. A separate update requires a current local routing check. A missing publisher or a hidden parent process does not prevent an ordinary reply. Never resend a final answer to compensate for an uncertain receipt. A mobile request can wait in the native client while another turn runs.
+
+## Proposing a plan
+
+When a plan is ready for approval, use `python3 -IB scripts/dev/agent.py plan CONTACT REQUEST EXPIRES_AT` after the routing check. Supply one JSON object on standard input with `key`, `version`, `title`, optional `objective`, `duration`, `progress` and `lots` (`name`, `result`, `duration`). The expiry can be up to a day ahead. Increase `version` for each revision and keep the same `key`. The phone shows a GO button for the current version. A text reply sets it aside, so revise and send a new version. `Plan KEY · version N: "GO"` arrives as an ordinary message. Compare it with the plan you sent, then follow the project's own approval rules.

@@ -20,7 +20,7 @@ bash scripts/dev/test-docker.sh --check
 bash scripts/dev/forge.sh check
 ```
 
-On the development host, run `source local/runtime/env.sh` from the primary checkout first when it exists. The default PHP there can be older. `tests/agent.py` then times out waiting for a connection instead of naming the version. An isolated clone also needs `vendor`.
+On the development host, run `source local/runtime/env.sh` from the primary checkout first when it exists. The default PHP there can be older. `tests/agent.py` then times out waiting for a connection instead of naming the version. Browser checks need `PLAYWRIGHT_BROWSERS_PATH=/srv/forge/tools/ms-playwright`. An isolated clone also needs `vendor` and a link to `local/runtime`.
 
 Requirements are PHP 8.5 with pdo_pgsql, Composer, a dedicated PostgreSQL 18 test database whose role can create a schema, Node 24, Chromium and Playwright for browser checks, and tmux for terminal checks. Keep database credentials outside the checkout.
 
@@ -31,9 +31,9 @@ Requirements are PHP 8.5 with pdo_pgsql, Composer, a dedicated PostgreSQL 18 tes
 | Git | `git status`, `git log -5 --oneline`, `git config --local core.hooksPath` |
 | Containers | `bash scripts/dev/check-docker.sh` (exit 2 usage, 3 configuration, 4 engine, 5 image) |
 | Hosting | `bash scripts/dev/forge.sh status`, `health`, `plan`, `revision` |
-| Quota | `python3 -IB scripts/dev/usage.py` for Codex, `python3 -IB scripts/dev/claude.py` for aggregate Claude subscription capacity |
+| Quota | `bash scripts/dev/forge.sh quota` for both providers, `python3 -IB scripts/dev/usage.py` for a Codex turn |
 | Logs | `bash scripts/dev/checks.sh status`, then `bash scripts/dev/checks.sh log RUN` |
-| Delivery | `bash scripts/dev/forge.sh receipts`, `python3 -IB scripts/dev/diagnose.py` |
+| Delivery | `bash scripts/dev/forge.sh sessions`, `queue`, `receipts`, `python3 -IB scripts/dev/diagnose.py` |
 | Phone links | `bash scripts/dev/adp.sh --status`, `python3 -IB scripts/dev/links.py list`, `python3 -IB scripts/dev/links.py status NAME`, `python3 -IB scripts/dev/agent.py status` |
 | Sibling profile | `python3 -IB scripts/dev/profile.py check NAME PROJECT LABEL` |
 

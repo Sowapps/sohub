@@ -46,6 +46,7 @@ final class Form
                 }
                 array_map(self::line(...), $options);
             }
+            Plan::check($form, self::line(...));
             return;
         }
         if (!isset($input->in_reply_to)) {

@@ -108,7 +108,7 @@ Identity and routing metadata established by the server travel alongside the cal
 | 400 / 413 | invalid_input, unsupported_version, too_large | Fix input or select an advertised version |
 | 401 / 403 | unauthenticated, forbidden | Reauthenticate or stop. No privilege fallback |
 | 404 | not_found | Same response for an absent target and one hidden from this caller |
-| 409 | request_conflict, stale_revision, already_answered, unsupported_capability | Inspect current state. Never change recipients or meaning automatically |
+| 409 | request_conflict, stale_revision, already_answered, plan_set_aside, unsupported_capability | Inspect current state. Never change recipients or meaning automatically |
 | 410 | expired, target_ended | Stop this intent |
 | 429 / 503 | rate_limited, unavailable | Honor retry delay within expiry, only if safe |
 

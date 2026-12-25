@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PRIVATE = ROOT/'local/forge'
 PARTS = ('public','src','web','scripts','database')
 SCRIPTS = tuple('scripts/'+name+'.php' for name in
-                ('health','history','install','lease','migrate','offer','realtime','refresh','worker'))
+                ('health','history','install','lease','migrate','offer','quota','realtime','refresh','worker'))
 FILES = ('public','src','web','database',*SCRIPTS)
 ENVIRONMENT = ('composer.json','composer.lock','docker/forge.conf','docker/forge-keys.sh')
 BUILD = (*ENVIRONMENT,'docker/Dockerfile')

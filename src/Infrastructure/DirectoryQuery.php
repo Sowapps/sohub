@@ -37,6 +37,9 @@ final readonly class DirectoryQuery implements Directory
                 }
             }
         }
+        // The stored name identifies a session during maintenance. Only the browser shows the client suffix.
+        $name = $web && $retained ? "CASE WHEN a.client IN ('codex','claude') AND lower(r.name) !~ ('\\m' || a.client || '$')
+            THEN r.name || ' ' || initcap(a.client) ELSE r.name END" : 'r.name';
         $sql = match ($operation) {
             Operation::Devices => <<<'SQL'
                 SELECT r.id, r.revision, r.name,
@@ -45,7 +48,7 @@ final readonly class DirectoryQuery implements Directory
                 WHERE r.revoked_at IS NULL AND (r.owner_id IS NULL OR r.owner_id = :person)
                 SQL,
             Operation::Contacts => <<<SQL
-                SELECT r.id, r.revision, r.name, $capabilities AS capabilities, r.availability,
+                SELECT r.id, r.revision, $name AS name, $capabilities AS capabilities, r.availability,
                     CASE WHEN a.contact_id IS NOT NULL THEN json_strip_nulls(json_build_object(
                         'client', a.client, 'server', a.server_name, 'project', a.project,
                         'observed_at', to_char(a.observed_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),

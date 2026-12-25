@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class Web
 {
-    private const string VERSION = 'v1.1.0-r1';
+    private const string VERSION = 'v1.1.0-r2';
     private const string ROOT = __DIR__.'/../../web/';
 
     public function __construct(
@@ -45,9 +45,10 @@ final readonly class Web
                     : new Response('', 404, $headers);
             }
             $result = $this->push->change($id, $data['action'], $data['endpoint'] ?? '');
-            if (isset($result['contact'])) {
+            if (isset($result['contact']) || isset($result['quota'])) {
                 $language = $request->getPreferredLanguage(['en', 'fr']);
-                $result['title'] = json_decode(file_get_contents(self::ROOT.'locales/'.$language.'.json'), true)[!empty($result['intervention']) ? 'pushPermission' : 'pushTitle'];
+                $result['title'] = json_decode(file_get_contents(self::ROOT.'locales/'.$language.'.json'), true)[isset($result['quota']) ? 'pushQuota'
+                    : (!empty($result['intervention']) ? 'pushPermission' : 'pushTitle')];
             }
             return new JsonResponse((object) $result, 200, $headers);
         } catch (Fault $error) {
@@ -107,6 +108,18 @@ final readonly class Web
         }
         if ($request->getPathInfo() === '/app/preferences') {
             return $this->preferences($request);
+        }
+        if ($request->getPathInfo() === '/app/quota' && $request->getRealMethod() === 'GET') {
+            $headers = ['Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff'];
+            $id = $this->identity->authenticate($request, 'web');
+            if (!$id || $request->headers->get('X-SoHub-View') !== $id) {
+                return new Response('', $id ? 403 : 401, $headers);
+            }
+            try {
+                return new JsonResponse(['readings' => $this->registry->quota($id)], 200, $headers);
+            } catch (Fault $error) {
+                return new Response('', $error->status, $headers);
+            }
         }
         if (str_starts_with($request->getPathInfo(), '/app/v1/')) {
             return (new Api($this->registry, $this->identity, 'web'))->handle($request);
@@ -195,6 +208,7 @@ final readonly class Web
             'preferences.js' => 'text/javascript', 'preferences.css' => 'text/css',
             'personal.js' => 'text/javascript', 'inbox.js' => 'text/javascript', 'inbox.css' => 'text/css',
             'capture.js' => 'text/javascript', 'capture.css' => 'text/css',
+            'quota.js' => 'text/javascript', 'quota.css' => 'text/css',
             'conversation.css' => 'text/css', 'conversation.js' => 'text/javascript', 'messages.js' => 'text/javascript',
             'questions.js' => 'text/javascript', 'questions.css' => 'text/css', 'live.js' => 'text/javascript', 'recovery.js' => 'text/javascript', 'outbox.js' => 'text/javascript', 'attachments.js' => 'text/javascript',
             'layout.css' => 'text/css', 'manage.css' => 'text/css', 'manage.js' => 'text/javascript'] as $name => $type) {

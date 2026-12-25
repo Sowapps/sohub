@@ -18,7 +18,7 @@ module.exports = async function reconnect(context,base) {
         session_until:previous.session_until,activity:fresh?previous.activity:undefined}}}));
     await page.route(base+'/app/connect**',async r=>{
         if (r.request().method()==='POST') {
-            approvals.push(r.request().postData());
+            approvals.push(r.request().postData().split(' ')[0]);
             if (approvals.length===1) return r.fulfill({status:429,headers:{'Retry-After':'1'}});
             if (approvals.length===2) return r.abort();
             offer=null;

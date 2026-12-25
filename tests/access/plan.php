@@ -1,0 +1,55 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+// Runs after forms.php with the same session, phone and helpers.
+use Sowapps\SoHub\Protocol\Operation;
+
+$lots = [['name' => '1 · Search', 'result' => 'Find by title', 'duration' => '10 min']];
+$planOf = static fn (string $key, int $version, array $more = []) => $more + ['key' => $key, 'version' => $version,
+    'title' => 'Find a document', 'objective' => 'Read it from the phone', 'duration' => '25–40 min', 'progress' => '40 % → 55 %', 'lots' => $lots];
+$decision = static fn (array $plan, array $more = []) => [$more + ['id' => 'decision', 'label' => 'Plan '.$plan['key'].' · version '.$plan['version'],
+    'kind' => 'single', 'required' => true, 'options' => ['GO', 'Revise'], 'plan' => $plan]];
+
+foreach ([
+    'plan without a GO option' => $decision($planOf('AB', 1), ['options' => ['Yes', 'No']]),
+    'plan with another identifier' => $decision($planOf('AB', 1), ['id' => 'choice']),
+    'optional plan' => $decision($planOf('AB', 1), ['required' => false]),
+    'plan beside another question' => [...$decision($planOf('AB', 1)), $questions[0]],
+    'plan without lots' => $decision($planOf('AB', 1, ['lots' => []])),
+    'plan with a line break' => $decision($planOf('AB', 1, ['title' => "Two\nlines"])),
+    'plan with an unknown field' => $decision($planOf('AB', 1, ['command' => 'deploy'])),
+    'plan version zero' => $decision($planOf('AB', 0)),
+] as $name => $form) {
+    $refused($name, $asked('plan.'.$name, $question($form)));
+}
+$go = static fn (array $message, string $key, int $version) => ['in_reply_to' => $message['id'],
+    'content' => $text("Plan $key · version $version: \"GO\"") + ['answers' => [['id' => 'decision', 'values' => ['GO']]]]];
+$later = static fn () => usleep(2000);
+
+$firstPlan = $ask('plan.one', $decision($planOf('AB', 1)));
+$deliver();
+$view = $find($firstPlan['id']);
+$f->check($view['content']['form'][0]['plan']['version'] === 1 && $view['content']['form'][0]['plan']['lots'] == $lots, 'The phone receives the described plan');
+$later();
+$secondPlan = $ask('plan.two', $decision($planOf('AB', 2)));
+$deliver();
+$call(Operation::Send, $go($firstPlan, 'AB', 1), 409, request: $f->id('plan.go.old'));
+$approved = $call(Operation::Send, $go($secondPlan, 'AB', 2), 202, request: $f->id('plan.go'));
+$f->check($call(Operation::Send, $go($secondPlan, 'AB', 2), 200, request: $f->id('plan.go')) === $approved, 'A lost confirmation returns the same GO');
+$call(Operation::Send, $go($secondPlan, 'AB', 2), 409, request: $f->id('plan.go.twice'));
+
+$later();
+$thirdPlan = $ask('plan.three', $decision($planOf('CD', 1)));
+$deliver();
+$later();
+$call(Operation::Send, ['target' => ['kind' => 'contact_point', 'id' => $room], 'content' => $text('Change the first lot')], 202,
+    request: $f->id('plan.text'));
+$call(Operation::Send, $go($thirdPlan, 'CD', 1), 409, request: $f->id('plan.go.aside'));
+$later();
+$fourthPlan = $ask('plan.four', $decision($planOf('CD', 2)));
+$deliver();
+$call(Operation::Send, $go($fourthPlan, 'CD', 2), 404, 'other', request: $f->id('plan.go.other'));
+$call(Operation::Send, $go($fourthPlan, 'CD', 2), 202, request: $f->id('plan.go.revised'));
+$f->check((int) $f->sql("SELECT count(*) FROM message WHERE jsonb_exists(content, 'answers') AND content->>'text' LIKE 'Plan %GO\"'")->fetchColumn() === 2,
+    'Only the two current versions were approved');

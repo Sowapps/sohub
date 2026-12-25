@@ -198,6 +198,9 @@ const timingPreferences = (() => {
         // Never interrupt by inference before learning an existing contact exception.
         return !!(contact.server || contact.edit) && local(state(account))==='steer';
     }
+    // An open native list redraws on any write, even an identical one. Write real changes only.
+    const put = (node,name,value) => { if (node[name]!==value) node[name]=value; };
+    const attribute = (node,name,value) => { if (node.getAttribute(name)!==value) node.setAttribute(name,value); };
     function update() {
         if (!alive()) return;
         const defaults = state(account);
@@ -211,25 +214,32 @@ const timingPreferences = (() => {
         }
         if (!active || !find('#interrupt')) return;
         const switcher=find('#interrupt'), panel=find('#timingPreferences');
-        const visible=enabled(active);
-        switcher.hidden=panel.hidden=!visible;
+        const visible=enabled(active), absent=find('#timingUnavailable');
+        put(switcher,'hidden',!visible);
+        put(panel,'hidden',!visible);
+        // Say why the choice is missing on a live session. An ordinary contact has no such option.
+        put(absent,'hidden',visible || !canWrite(active.point) || !active.point.capabilities.includes('sync.session.v1'));
+        if (!absent.hidden) {
+            const name=active.point.activity?.client;
+            put(absent.lastElementChild,'textContent',t.interruptAbsent.replace('%s',name ? name[0].toUpperCase()+name.slice(1) : t.thisAgent));
+        }
         if (!visible) return;
         const record=state(active.point.id);
         const on=effective(active);
         const parent=local(record)==='inherit';
         const pending = record.edit || parent && defaults.edit;
         const conflict = record.conflict || parent && defaults.conflict;
-        switcher.setAttribute('aria-checked',String(on));
+        attribute(switcher,'aria-checked',String(on));
         switcher.toggleAttribute('data-pending',!!pending);
         switcher.toggleAttribute('data-conflict',!!conflict);
-        switcher.disabled=!!record.denied;
-        switcher.title=t.interruptChat+' · '+label(on?'steer':'queue')+(parent?' · '+t.accountDefault:'')
-            +(conflict?' · '+t.preferenceConflict:pending?' · '+t.preferencePending:'');
+        put(switcher,'disabled',!!record.denied);
+        put(switcher,'title',t.interruptChat+' · '+label(on?'steer':'queue')+(parent?' · '+t.accountDefault:'')
+            +(conflict?' · '+t.preferenceConflict:pending?' · '+t.preferencePending:''));
         const select=find('#conversationTiming');
-        select.options[0].textContent=t.accountDefault+' · '+(defaults.server || defaults.edit ? label(local(defaults)) : t.preferenceUnknown);
-        switcher.setAttribute('aria-busy',String(!record.server && !record.edit && !record.denied && !record.failed));
-        select.value=local(record);
-        select.disabled=!!record.denied;
+        put(select.options[0],'textContent',t.accountDefault+' · '+(defaults.server || defaults.edit ? label(local(defaults)) : t.preferenceUnknown));
+        attribute(switcher,'aria-busy',String(!record.server && !record.edit && !record.denied && !record.failed));
+        put(select,'value',local(record));
+        put(select,'disabled',!!record.denied);
         feedback(panel,record);
     }
     function wake(force=false) {

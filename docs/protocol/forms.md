@@ -5,6 +5,12 @@ A session can ask its original browser up to 8 questions. The browser answers on
 
 No user supplied code or markup is accepted. Everything below is data.
 
+## Work plan and GO
+
+A plan is a question with exactly one field. Its `id` is `decision`, its `kind` is `single`, it is required and its first option is `GO`. The field also carries `plan`: `key`, `version`, `title`, optional `objective`, `duration`, `progress` and 1 to 12 `lots` (`name`, `result`, `duration`). Every value is a single line of text. A client without the card shows the message text, which repeats the plan.
+
+GO is the ordinary answer to that question, so it is accepted once, from the approving device, before `question_until`. The server also refuses it with `409 plan_set_aside` when the person has since sent a message to the session, or when the session has sent another plan with the same `key`. The answer proves the person's choice for that version. It grants no permission, and the agent still checks its own scope. See `tests/access/plan.php`.
+
 ## Question: `content.form`
 
 The session sends it as an explicit outbound message: `input.target` is the receiving browser's contact point and there is no `in_reply_to`.

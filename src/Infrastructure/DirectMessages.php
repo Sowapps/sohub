@@ -165,6 +165,16 @@ final readonly class DirectMessages implements Mailbox
         if ($this->db->run('SELECT ?::timestamptz <= clock_timestamp()', [$parent['expires_at']])->fetchColumn()) {
             throw new Fault('expired', 410, 'The question is closed.');
         }
+        // A text reply or a newer version of the same plan sets this approval aside.
+        $plan = $form[0]->plan ?? null;
+        if ($plan && $this->db->run(<<<'SQL'
+            SELECT 1 FROM message later WHERE later.created_at > ?::timestamptz
+                AND ((later.source_id = ? AND later.target_id = ? AND later.observed_as IS NULL AND NOT jsonb_exists(later.content, 'answers'))
+                    OR (later.source_id = ? AND later.target_id = ? AND later.content #>> '{form,0,plan,key}' = ?)) LIMIT 1
+            SQL, [$parent['created_at'], $parent['target_id'], $parent['source_id'], $parent['source_id'], $parent['target_id'],
+                $plan->key])->fetchColumn()) {
+            throw new Fault('plan_set_aside', 409, 'A later message replaces this approval request.');
+        }
         // The terminal only reads text: it must be exactly the canonical rendering.
         if ($content->text !== Form::render($form, $content->answers)) {
             throw Fault::invalid();

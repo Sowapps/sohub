@@ -105,7 +105,7 @@ final readonly class Erasure
             $one("DELETE FROM $table WHERE login_id IN ($logins)");
         }
         $this->db->run("DELETE FROM assistant_consent WHERE owner_id IN ($affected) OR context_id IN ($affected)");
-        foreach (['password_recovery', 'app_permission', 'login_session', 'login_event', 'message_timing'] as $table) {
+        foreach (['password_recovery', 'app_permission', 'login_session', 'login_event', 'message_timing', 'quota_reading', 'quota_alert'] as $table) {
             $one("DELETE FROM $table WHERE actor_id = ?");
         }
         $this->db->run('DELETE FROM login_event WHERE reference = ?', [$actor]);

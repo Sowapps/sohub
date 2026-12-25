@@ -115,3 +115,22 @@ The [executable index](acceptance.md) carries the concrete procedure and test fo
 - `capture.host` The host returns one PNG through the server and the user can enlarge and download it without sending a chat message.
 - `capture.access` Only the requesting authorized view can read once, a withdrawn grant stops delivery and an invalid host or payload fails.
 - `capture.expiry` Expired tickets cannot be read, the worker purges abandoned bytes and the viewer clears the image on timeout or close.
+
+## Claude on the phone, plans and quotas · v1.1.0-r2
+
+- `editor.claude` An idle Claude is recognized with or without focus, while work, permission prompts, drafts and typed spaces are refused.
+- `queue.hold` A waiting phone message is renewed up to a day, and an expired, attempted or withdrawn one never returns.
+- `queue.reason` The receipt names the observed reason and returns to neutral when the observation is old.
+- `sharing.default` New sessions start continuous with progress, another choice is respected and a renewal keeps its setting.
+- `names.client` The browser name ends with Codex or Claude once, and the stored name used for maintenance is unchanged.
+- `options.explained` The missing choice is named with its reason and no inactive control is offered.
+- `capture.label` The action says what it shows, that it takes a picture and when the picture is cleared.
+- `plan.approval` Only the current version is approved once, a text reply or newer version sets GO aside and the composer stays available.
+- `quota.visibility` Each provider and account stays separate, unknown is never zero and nobody else can read the values.
+- `quota.alert` One alert per threshold and period announces the lowest threshold, without any agent, purchase or reset.
+- `toast.countdown` The ring and the six-second timer pause together and reduced motion keeps a still ring.
+- `sync.indicator` The refresh control shows a distinct shape per state, keeps the reason readable and ignores a quick success.
+- `sheet.inset` The handle starts 8 px below the edge and the title follows without a larger gap.
+- `timing.stable` Identical data writes nothing in the open list and a real change still applies.
+- `manage.commands` Fixed actions preview first, leave a receipt, print no content and refuse an ambiguous session or missing authority.
+- `backup.verified` Only an archive that decrypts and contains the core tables is reported as verified.

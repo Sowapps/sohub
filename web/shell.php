@@ -70,6 +70,8 @@ $connection = static function () use ($offers, $escape, $label) {
     <link rel="stylesheet" href="/app/preferences.css">
     <script defer src="/app/personal.js"></script>
     <link rel="stylesheet" href="/app/inbox.css">
+    <link rel="stylesheet" href="/app/quota.css">
+    <script defer src="/app/quota.js"></script>
     <script defer src="/app/inbox.js"></script>
     <link rel="stylesheet" href="/app/capture.css">
     <script defer src="/app/capture.js"></script>
@@ -122,6 +124,16 @@ $connection = static function () use ($offers, $escape, $label) {
             <button type="submit" class="primary"><?= $label('firstComputer') ?></button>
         </form>
         <?php elseif (!$setup): ?>
+        <?php if (!empty($preferenceScope)): ?>
+        <section class="personalGroup" aria-labelledby="quotaTitle">
+            <h2 id="quotaTitle"><?= $label('quota') ?></h2>
+            <div id="quota" class="card">
+                <div class="quotaList"></div>
+                <p class="meta quotaEmpty"><?= $label('quotaEmpty') ?></p>
+                <p class="meta"><?= $label('quotaHelp') ?></p>
+            </div>
+        </section>
+        <?php endif ?>
         <section class="personalGroup" aria-labelledby="thisDeviceTitle">
             <h2 id="thisDeviceTitle"><?= $label('thisDevice') ?></h2>
             <div id="install" class="card">
@@ -218,6 +230,7 @@ $connection = static function () use ($offers, $escape, $label) {
                     <p><?= $label('interruptChatHelp') ?></p>
                     <div class="preferenceFeedback" hidden></div>
                 </div>
+                <div id="timingUnavailable" class="unavailable" hidden><strong><?= $label('interruptWork') ?></strong><span></span></div>
                 <details id="technical"><summary><?= $label('technical') ?></summary>
                 <p id="observation" hidden></p>
                 <small><?= $label('contactIdentifier') ?></small>

@@ -76,3 +76,10 @@ The operator requested a documented return point before the handover, plans whos
 - **Presentation and names.** [Shared rules](../../AGENTS.md) now cover both. Check each plan before showing it.
 - **Readable commands.** The operator refused a long inline command that tested, integrated and published at once. One-off steps now go in a short script under `local/`, run one at a time.
 - **Waiver.** The operator chose self-review for AG, without a rehearsal of the [return procedure](../../notes/handover/before-AF.md) or an independent review. This applies to AG only.
+
+### AH · 25 December 2026 · Management commands and a sober context
+
+- **Commands.** Reading the queue and extending blocked messages needed handwritten SQL. `forge.sh sessions`, `queue`, `extend`, `quota` and `backup` replace it, with a preview by default and `--apply` to write. A dated operator instruction in the private `standing.json` can authorize `extend` and `backup` between plans. It never authorizes a deployment. See the [guide](../../scripts/dev/README.md#managing-the-running-service).
+- **Blocked messages.** The operator requires that a technical fault never expires a phone message. The worker renews it, and the supervisor states the fix with the diagnosis.
+- **Relay replacement.** An ordinary termination ends the pairing by design. AH used it by mistake and a new approval was needed. Replace a relay only by an interruption the supervisor recovers, as described in the [guide](../../scripts/dev/README.md#replace-a-relay-without-a-new-approval).
+- **Context.** Startup reading filled most of the window. Read the checkpoint and the head of the private log, then only the needed sections. The launcher requests a one-million-token window. Report the context size at plan closure.

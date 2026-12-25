@@ -209,3 +209,9 @@ The operator approved handover alone. The application candidate remains v1.1.0-r
 ### AG · 25 December 2026 · Return point
 
 The operator approved the tags `v1.1.0-r1` and `handover-AF`, the [return guide](../../notes/handover/before-AF.md) and the [v1.1 register](v1.1.md). The application is unchanged. Neither tag is a stable release. Retained for the next proposal, with no approval yet: the 13 pending items of the register, session names ending in Codex or Claude everywhere they are shown, a single terminal status bar, and the same conversation available from the terminal and the phone.
+
+### AH · v1.1.0-r2 · 25 December 2026
+
+The operator approved one plan and one development delivery. It repairs phone messages to Claude, announces continuous sharing with progress at approval, explains missing session options, adds a first plan approval with a GO button, and delivers quotas, alerts and the interface feedback retained after AE. [Screens](../design/mobile-r2.html), [scenarios](acceptance.md) and [progress](v1.1.md) are tracked separately. No stable tag, release or production.
+
+Retained, with no approval yet: the seven reliability findings of the [register](v1.1.md), guidance during work with Claude, a preview inside an empty conversation, an intermittent failure of the terminal image during one automated run, the native wrapper and local dictation.

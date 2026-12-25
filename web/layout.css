@@ -92,11 +92,18 @@ header { gap: 12px; border-bottom: 1px solid var(--line) }
 main:not(#access) #refreshDelay {
     position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
 }
-button[aria-describedby="refreshDelay"] { position:relative }
-button[aria-describedby="refreshDelay"]::before {
-    content:"!"; position:absolute; right:3px; top:3px; width:16px; height:16px; line-height:16px;
-    color:white; background:#a63a0a; border:2px solid white; font-size:12px; font-weight:700; border-radius:50%;
+/* Idle draws nothing. Each other state has its own line style as well as its own color. */
+button[data-sync] { position:relative }
+button[data-sync]:not([data-sync=idle])::before {
+    content:""; position:absolute; inset:3px 5px; margin:auto; width:36px; height:36px; box-sizing:border-box;
+    border-radius:50%; border:2.5px solid var(--accent); pointer-events:none;
 }
+button[data-sync=updating]::before { border-color:var(--accent) transparent transparent !important; animation:syncTurn 1s linear infinite }
+button[data-sync=delayed]::before { border:2.5px dashed #885400 !important }
+button[data-sync=offline]::before { border:2.5px dotted #605e5c !important }
+button[data-sync=failed]::before { border-color:#ad2727 !important }
+@keyframes syncTurn { to { transform:rotate(1turn) } }
+@media (prefers-reduced-motion:reduce) { button[data-sync=updating]::before { animation:none } }
 .tabs [data-new] { position:relative }
 .tabs [data-new]::after {
     content:""; position:absolute; width:10px; height:10px; border:2px solid white;

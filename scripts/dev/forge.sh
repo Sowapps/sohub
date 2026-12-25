@@ -4,11 +4,11 @@ set -euo pipefail
 umask 077
 cd -P -- "$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}")")/../.."
 if ! { (( $# == 1 )) && [[ "$1" != extend ]] || [[ "${1:-}" == extend && ( $# == 2 || ( $# == 3 && "$3" == --apply ) ) ]]; }; then
-    echo "Usage: $0 check|prepare|plan|build|start|deploy|rollback|check-rollback|revision|status|health|live|receipts|restart|install|stop|sessions|queue|backup" >&2
+    echo "Usage: $0 check|prepare|plan|build|start|deploy|rollback|check-rollback|revision|status|health|live|receipts|restart|install|stop|sessions|queue|quota|backup" >&2
     echo "       $0 extend SESSION [--apply]" >&2
     exit 2
 fi
-case "$1" in check|prepare|plan|build|start|deploy|rollback|check-rollback|revision|status|health|live|receipts|restart|install|stop|sessions|queue|extend|backup) ;; *) exit 2 ;; esac
+case "$1" in check|prepare|plan|build|start|deploy|rollback|check-rollback|revision|status|health|live|receipts|restart|install|stop|sessions|queue|quota|extend|backup) ;; *) exit 2 ;; esac
 
 case "$1" in
     start|deploy|rollback|check-rollback|restart|stop|install) python3 -IB scripts/dev/authority.py --hook deploy ;;
@@ -91,6 +91,7 @@ case "$1" in
         "${compose[@]}" exec -T --user www-data sohub php -- "$2" ${3:+"$3"} < scripts/dev/extend.php
         ;;
     backup) exec python3 -IB scripts/dev/backup.py ;;
+    quota) exec python3 -IB scripts/dev/quota.py status ;;
     restart) "${compose[@]}" restart sohub worker relay ;;
     stop) "${compose[@]}" stop sohub worker gateway relay hub database ;;
 esac

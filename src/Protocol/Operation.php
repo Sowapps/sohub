@@ -131,6 +131,7 @@ enum Operation: string
                             'required' => ['type' => 'boolean'],
                             'options' => ['type' => 'array', 'minItems' => 2, 'maxItems' => 20,
                                 'items' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 100]],
+                            'plan' => Plan::schema(),
                         ], ['id', 'label', 'kind', 'required'])],
                         'answers' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 8, 'items' => self::object([
                             'id' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 32],

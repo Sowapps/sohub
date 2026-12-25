@@ -46,6 +46,18 @@ final readonly class Registry
         });
     }
 
+    // Provider capacity belongs to the signed-in person. No delegate or represented caller reads it.
+    public function quota(string $contextId): array
+    {
+        return $this->transaction->transaction(function () use ($contextId) {
+            $caller = $this->access->current($contextId);
+            if (!$caller->canChooseTiming()) {
+                throw Fault::denied();
+            }
+            return $this->management->quota($caller);
+        });
+    }
+
     // Personal web defaults are not grants or agent operations.
     public function timing(string $contextId, ?string $contact, ?stdClass $change): array
     {

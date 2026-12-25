@@ -12,8 +12,29 @@
     const history = find('syncStatus');
     const network = find('network');
     const settings = find('access');
+    const source = find('sourceStatus');
     const {staleInbox, refreshRetry} = JSON.parse(document.body.dataset.copy);
-    let timer, marked;
+    let timer, marked, busy, failing;
+    // One shape per state on the refresh control. A quick success never flickers.
+    function indicate() {
+        const target = chat && !chat.hidden ? find('sync') : find('refresh');
+        if (!target) return;
+        const names = JSON.parse(document.body.dataset.copy);
+        const loading = target.disabled && navigator.onLine;
+        // A late session feed used to be a triangle beside the name. The text stays readable here.
+        const late = target.id === 'sync' && source && !source.hidden ? source.textContent : '';
+        if (loading && !busy) busy = setTimeout(() => { busy = -1; indicate(); }, 400);
+        if (!loading && busy) { clearTimeout(busy); busy = undefined; }
+        if (!status.textContent) { clearTimeout(failing); failing = undefined; }
+        else if (failing === undefined) failing = setTimeout(() => { failing = -1; indicate(); }, 50000);
+        const state = !navigator.onLine ? 'offline' : failing === -1 ? 'failed' : status.textContent || late ? 'delayed'
+            : busy === -1 ? 'updating' : 'idle';
+        target.dataset.sync = state;
+        const label = state === 'idle' ? names.refresh : names.refresh + ' · ' + (state === 'delayed' && late || names['sync' + state[0].toUpperCase() + state.slice(1)]);
+        if (target.title === label) return;
+        target.setAttribute('aria-label', label);
+        target.title = label;
+    }
     function mark(target) {
         if (target === marked) return;
         if (marked) marked.removeAttribute('aria-describedby');
@@ -28,6 +49,7 @@
             timer = undefined;
             mark(null);
             if (status.textContent) status.textContent = '';
+            indicate();
             return;
         }
         if (status.textContent) {
@@ -38,15 +60,21 @@
                 render();
             }, 10000);
         }
+        indicate();
     }
     const observer = new MutationObserver(render);
-    for (const source of [inbox, chat, history, network]) {
-        if (source) observer.observe(source, {attributes:true, attributeFilter:['hidden','data-interrupted']});
+    for (const item of [inbox, chat, history, network, source]) {
+        if (item) observer.observe(item, {attributes:true, attributeFilter:['hidden','data-interrupted']});
+    }
+    for (const control of [find('sync'), find('refresh')]) {
+        if (control) observer.observe(control, {attributes:true, attributeFilter:['disabled']});
     }
     window.addEventListener('offline', render);
     window.addEventListener('online', render);
     document.addEventListener('sohub-ended', () => {
         clearTimeout(timer);
+        clearTimeout(busy);
+        clearTimeout(failing);
         observer.disconnect();
         window.removeEventListener('offline', render);
         window.removeEventListener('online', render);

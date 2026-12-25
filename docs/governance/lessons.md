@@ -193,3 +193,9 @@ Measure input acceptance, native queue entry and turn start independently. A vis
 ### 25 December 2026 · Loss of private state
 
 The former publication hook treated a missing supervisor directory as a contributor checkout. A deleted private record could therefore remove the check precisely when authority was unknown. Keep managed checkout configuration in local Git configuration and validate the primary record before supervised work. Test with the private state removed in a disposable copy. Native sessions, credentials, approvals and device receipts are not recoverable from a public checkpoint. Preserve them independently. A read-only assignment cannot establish interactive readiness.
+
+## Check the screen the operator really uses · 25 December 2026
+
+The relay was accepted with a classic, focused Claude terminal. The operator's terminal showed a session name in the editor rule, and lost its drawn cursor as soon as the operator moved to the phone. Messages stayed waiting with no attempt and no visible reason. Exercise the named, full-screen and unfocused layout, and show why a message waits.
+
+A shortened command output once hid a failed exit status. Read the recorded end line of each suite before claiming a result. The shared browser path and the development runtime must both be loaded outside the original client.

@@ -27,6 +27,19 @@
 .questionCard .questionCheck:not(:disabled):hover { background: #fff1e8 }
 .questionCard [aria-disabled=true] { opacity: .6; cursor: default }
 
+.planCard h3 { margin: 0; font-size: 1.0625rem; line-height: 1.35 }
+.planCard p { margin: 0; font-size: .9375rem }
+.planFacts { display: grid; grid-template-columns: auto 1fr; gap: 8px; margin: 0 }
+.planFacts div { padding: 8px 10px; background: #fff; border-radius: 10px }
+.planFacts dt { color: #605e5c; font-size: .8125rem }
+.planFacts dd { margin: 0; font-weight: 700 }
+.planLots { margin: 0; padding: 0; list-style: none; border-top: 1px solid #f3d9c4 }
+.planLots li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid #f3d9c4 }
+.planLots p { grid-column: 1 / -1; color: #605e5c }
+article .planCard .questionSend { font-size: 1.0625rem; font-weight: 700 }
+/* The card repeats the plain text kept for other clients. */
+article:has(.planCard) > :is(p, .messageBody), article:has(.planCard) > * > .messageBody { display: none }
+
 /* The bubble's absolute 44 px options button sits at the bottom-right corner: keep the footer text clear of it. */
 .questionFoot { display: grid; gap: 2px; min-height: 24px; padding-inline-end: 20px }
 .questionMeta { color: #605e5c; font-size: .8125rem }

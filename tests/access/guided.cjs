@@ -1,0 +1,186 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+const assert = require('node:assert/strict');
+
+// v1.1.0-r2 on a phone: plan approval, waiting reasons, session options, quotas, notices and sync state.
+module.exports = async function guided(context, base) {
+    const options = {locale:'fr-FR', viewport:{width:360,height:780}, isMobile:true, hasTouch:true,
+        extraHTTPHeaders:{'X-Fixture-Key':process.env.SOHUB_FIXTURE_KEY, Authorization:'Bearer test-web-phone'}};
+    const page = await context.browser().newPage(options);
+    page.setDefaultTimeout(5000);
+    const errors = [], shots = process.env.SOHUB_TEST_SHOTS;
+    const shot = name => shots ? page.screenshot({path:shots+'/'+name+'.png'}) : null;
+    page.on('pageerror', e => { errors.push(e.message); console.error(e.message); });
+    const point = {name:'Orion Claude', id:crypto.randomUUID(), instance:crypto.randomUUID(),
+        capabilities:['text.receive.v1','sync.session.v1','terminal.capture.v1'], session_until:new Date(Date.now()+3600000).toISOString()};
+    const activity = state => { point.activity = {client:'claude',project:'Journal',server:'Orion',state,observed_at:new Date().toISOString()}; };
+    activity('working');
+    const plan = version => ({key:'AB',version,title:'Retrouver un document depuis le téléphone',objective:'Lire un fichier sans ordinateur',
+        duration:'25–40 min',progress:'40 % → 55 %',lots:[{name:'1 · Recherche',result:'Trouver par titre et par date',duration:'10–15 min'},
+            {name:'2 · Livraison',result:'Essais puis mise en service',duration:'15–25 min'}]});
+    let second = 0;
+    const stamp = () => new Date(Date.now()-60000+1000*second++).toISOString();
+    const proposal = version => ({id:crypto.randomUUID(),contact_point_id:point.id,direction:'incoming',created_at:stamp(),
+        deliveries:[{state:'received'}],question_until:new Date(Date.now()+3600000).toISOString(),
+        content:{text:'**Plan AB**',form:[{id:'decision',label:'Plan AB · version '+version,kind:'single',required:true,options:['GO','À revoir'],plan:plan(version)}]}});
+    const text = (body,state='recorded') => ({id:crypto.randomUUID(),contact_point_id:point.id,direction:'outgoing',created_at:stamp(),
+        content:{text:body},deliveries:[{state}]});
+    const items = [proposal(1)], sends = [];
+    let quota = {known:true,provider:'claude',account:'forge',minutes:10080,remaining:17,renews:Math.floor(Date.now()/1000)+90000,resets:null,
+        observed:Math.floor(Date.now()/1000),threshold:20};
+    await page.route(base+'/app/quota', route => route.fulfill({json:{readings:[quota,
+        {...quota,known:false,provider:'codex',remaining:2,threshold:null,resets:0}]}}));
+    await page.route(base+'/app/v1/**', route => {
+        const url = route.request().url(), body = route.request().postDataJSON();
+        if (url.includes('messages.send')) {
+            sends.push(body.input);
+            const result = {id:crypto.randomUUID(),contact_point_id:point.id,direction:'outgoing',created_at:stamp(),
+                in_reply_to:body.input.in_reply_to,content:body.input.content,deliveries:[{state:'recorded'}]};
+            items.unshift(result);
+            const asked = items.find(item=>item.id===body.input.in_reply_to);
+            if (asked && body.input.content.answers) asked.answered_by = result.id;
+            return route.fulfill({json:{request_id:body.request_id,result}});
+        }
+        const result = url.includes('contacts.list') ? {items:[point]} : url.includes('messages.list')
+            ? {items,activity:point.activity,session_until:point.session_until} : {items:[]};
+        return route.fulfill({json:{request_id:body?.request_id,result}});
+    });
+    const reread = async () => { await page.evaluate(()=>syncHistory(false,true)); };
+    try {
+        await page.goto(base+'/app/');
+        // Quota notice: once for this threshold, on this device.
+        const warning = page.locator('#quotaNotice');
+        await warning.waitFor();
+        assert.match(await warning.innerText(),/Claude : reste 17/);
+        await shot('quota-notice');
+        await warning.locator('button').click();
+        await page.reload();
+        await page.locator('#rows button').first().waitFor();
+        await page.waitForTimeout(400);
+        assert.equal(await warning.count(),0);
+        await page.locator('#rows button').first().click();
+
+        // The card replaces its own text. The ordinary composer remains available.
+        const cards = page.locator('.planCard'), go = card => card.locator('.questionSend');
+        await cards.first().waitFor();
+        assert.equal(await go(cards.first()).innerText(),'GO');
+        assert(await page.locator('#draft').isEnabled());
+        assert.equal(await page.locator('article .messageBody:visible').count(),0);
+        assert.equal(await cards.first().locator('.planLots li').count(),2);
+        const box = await go(cards.first()).boundingBox();
+        assert(box.height >= 44 && box.width > 200);
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
+        await shot('plan');
+
+        // A text reply sets GO aside, and a new version brings a new button.
+        items.unshift(text('Change le premier lot'));
+        await reread();
+        await page.waitForFunction(()=>document.querySelector('.planCard')?.dataset.state==='aside');
+        assert(await go(cards.first()).isHidden());
+        assert.match(await cards.first().innerText(),/En révision/);
+        items.unshift(proposal(2));
+        await reread();
+        await cards.nth(1).waitFor();
+        assert(await go(cards.first()).isHidden());
+        assert.equal(sends.length,0);
+        await go(cards.nth(1)).dblclick();
+        await page.waitForFunction(()=>document.querySelectorAll('.planCard')[1]?.dataset.state==='answered');
+        assert.equal(sends.length,1);
+        assert.deepEqual(sends[0].content.answers,[{id:'decision',values:['GO']}]);
+        assert.equal(sends[0].content.text,'Plan AB · version 2: "GO"');
+        assert.match(await cards.nth(1).innerText(),/GO envoyé/);
+
+        // The reason for waiting follows the observed state.
+        const receipt = page.locator('#history article small[data-queued]').first();
+        assert.match(await receipt.innerText(),/L’agent travaille/);
+        activity('unknown');
+        await reread();
+        await page.waitForFunction(()=>/non reconnu/.test(document.querySelector('#history article small[data-queued]').textContent));
+        await shot('waiting');
+
+        // Session sheet: a missing option is explained and the capture looks like an action.
+        await page.locator('#details').click();
+        const sheet = page.locator('#sessionDetails');
+        assert.match(await sheet.locator('#timingUnavailable').innerText(),/Indisponible avec Claude/);
+        assert(await sheet.locator('#timingPreferences').isHidden());
+        assert.match(await sheet.locator('#terminalCapture').innerText(),/Voir l’écran de l’ordinateur/);
+        assert.deepEqual(await sheet.evaluate(node=>{
+            const handle=node.querySelector('.handle'), title=node.querySelector('h2');
+            return [getComputedStyle(handle).paddingTop, Math.round(title.getBoundingClientRect().top-node.getBoundingClientRect().top)];
+        }),['8px',20]);
+        await shot('session');
+        await page.keyboard.press('Escape');
+
+        // Identical data writes nothing in the option list. A real change still applies.
+        point.capabilities.push('turn.steer.v1');
+        await page.evaluate(()=>{ active.point.capabilities.push('turn.steer.v1'); timingPreferences.update(); });
+        await page.waitForTimeout(300);
+        const writes = await page.evaluate(async ()=>{
+            let count = 0;
+            const watch = new MutationObserver(list=>{ count += list.length; });
+            for (const node of document.querySelectorAll('#timingPreferences,#interrupt'))
+                watch.observe(node,{subtree:true,childList:true,attributes:true,characterData:true});
+            for (let i=0;i<5;i++) timingPreferences.update();
+            await new Promise(resolve=>setTimeout(resolve,50));
+            const still = count;
+            active.point.capabilities = active.point.capabilities.filter(name=>name!=='turn.steer.v1');
+            timingPreferences.update();
+            await new Promise(resolve=>setTimeout(resolve,50));
+            return {still, changed:count>still, hidden:document.querySelector('#timingPreferences').hidden};
+        });
+        assert.deepEqual(writes,{still:0,changed:true,hidden:true});
+
+        // Sync state on the refresh control: distinct shapes, no flicker on a quick success.
+        const sync = page.locator('#sync');
+        await page.evaluate(()=>{ document.querySelector('#sourceStatus').hidden=true; });
+        await page.waitForFunction(()=>document.querySelector('#sync').dataset.sync==='idle');
+        await page.evaluate(()=>{ const late=document.querySelector('#sourceStatus'); late.textContent='Retard'; late.hidden=false; });
+        await page.waitForFunction(()=>document.querySelector('#sync').dataset.sync==='delayed');
+        assert.match(await sync.getAttribute('aria-label'),/Retard/);
+        assert.equal(await page.locator('#sourceStatus').evaluate(node=>node.offsetWidth),1);
+        await shot('delayed');
+        await page.evaluate(()=>{ document.querySelector('#sourceStatus').hidden=true; });
+        await page.context().setOffline(true);
+        await page.waitForFunction(()=>document.querySelector('#sync').dataset.sync==='offline');
+        assert.match(await sync.getAttribute('aria-label'),/Hors ligne/);
+        await page.context().setOffline(false);
+        await page.waitForFunction(()=>document.querySelector('#sync').dataset.sync!=='offline');
+
+        // Quotas in settings: an unknown value is never displayed as zero.
+        await page.goto(base+'/app/access');
+        const card = page.locator('#quota');
+        await card.locator('section').nth(1).waitFor();
+        const written = await card.innerText();
+        assert.match(written,/Reste 17/);
+        assert.match(written,/Reste inconnu/);
+        assert.match(written,/Dernière valeur connue : 2/);
+        assert.doesNotMatch(written,/Reste 0/);
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
+        await card.scrollIntoViewIfNeeded();
+        await shot('quotas');
+        quota = {...quota,remaining:4,threshold:5};
+        await page.reload();
+        await warning.waitFor();
+        assert.match(await warning.innerText(),/reste 4/);
+        assert.deepEqual(errors,[]);
+        console.log('Plan approval, waiting reasons, session options, quotas and sync state passed.');
+    } finally { await page.close(); }
+
+    // The notice ring and its timer pause together.
+    const desk = await context.browser().newPage({...options,viewport:{width:1000,height:700},isMobile:false,hasTouch:false});
+    try {
+        await desk.goto(base+'/app/');
+        await desk.setContent('<html lang="fr"><head><link rel="stylesheet" href="'+base+'/app/inbox.css"></head><body><aside id="inboxNotice" class="paused">'
+            +'<button><span>Un nom de session vraiment très long pour une notification</span> Claude · Nouveau message</button>'
+            +'<button><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9" pathLength="100"/></svg></button></aside></body></html>');
+        await desk.locator('#inboxNotice').evaluate(node=>{ node.style.width='300px'; });
+        await desk.waitForFunction(()=>getComputedStyle(document.querySelector('circle')).animationName==='noticeRing');
+        assert.equal(await desk.locator('circle').evaluate(node=>getComputedStyle(node).animationPlayState),'paused');
+        assert.equal(await desk.locator('circle').evaluate(node=>getComputedStyle(node).animationDuration),'6s');
+        const name = desk.locator('#inboxNotice button span').first();
+        assert(await name.evaluate(node=>node.scrollWidth>node.clientWidth), 'Only the long part is shortened');
+        await desk.emulateMedia({reducedMotion:'reduce'});
+        assert.equal(await desk.locator('circle').evaluate(node=>getComputedStyle(node).animationName),'none');
+    } finally { await desk.close(); }
+    console.log('Notice ring, pause, visible client suffix and reduced motion passed.');
+};

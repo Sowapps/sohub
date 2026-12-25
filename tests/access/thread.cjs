@@ -24,7 +24,7 @@ module.exports = async function thread(context, base) {
     await page.route(base+'/app/connect',async route=>{
         const request=route.request();
         if (request.method()==='POST') {
-            assert.equal(request.postData(),offer.id);
+            assert.equal(request.postData(),offer.id+' default');
             sent++;
             return route.abort();
         }

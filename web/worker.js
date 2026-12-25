@@ -20,7 +20,9 @@ self.addEventListener('push', event => event.waitUntil((async () => {
         if ((await self.registration.pushManager.getSubscription())?.endpoint!==sub.endpoint) return;
     }
     if (!alert || (await self.registration.pushManager.getSubscription())?.endpoint!==sub.endpoint) return;
-    const {view, contact, title, intervention} = alert;
+    const {view, contact, title, intervention, quota} = alert;
+    if (view && quota) return self.registration.showNotification('SoHub',
+        {body: title, icon: '/app/icon-192.png', tag: 'quota', renotify: true, data: {quota: true}});
     if (view && contact) await self.registration.showNotification('SoHub',
         {body: title, icon: '/app/icon-192.png', tag: intervention ? contact + ':permission' : contact,
             renotify: Boolean(intervention), data: {view, contact}});
@@ -28,6 +30,7 @@ self.addEventListener('push', event => event.waitUntil((async () => {
 
 self.addEventListener('notificationclick', event => {
     event.notification.close();
-    const {view, contact} = event.notification.data;
+    const {view, contact, quota} = event.notification.data;
+    if (quota) return event.waitUntil(clients.openWindow('/app/access#quota'));
     event.waitUntil(clients.openWindow('/app/#' + new URLSearchParams({view, contact})));
 });

@@ -32,8 +32,12 @@ function watchInbox(managing, visible, stale) {
         toast.setAttribute('aria-live','polite');
         const open = document.createElement('button'), dismiss = document.createElement('button');
         open.type = dismiss.type = 'button';
-        open.textContent = point.name+' · '+t.newMessage;
-        dismiss.textContent = '×';
+        // Keep the client suffix visible when the name is too long for the notice.
+        const name = document.createElement('span'), suffix = /\s(?:Codex|Claude)$/.exec(point.name)?.[0] || '';
+        name.textContent = suffix ? point.name.slice(0,-suffix.length) : point.name;
+        open.append(name,suffix+' · '+t.newMessage);
+        // The ring and the timer share one remaining duration, pauses included.
+        dismiss.innerHTML = '<svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9" pathLength="100"/></svg><span aria-hidden="true">×</span>';
         dismiss.setAttribute('aria-label',t.close);
         dismiss.onclick = close;
         open.onclick = () => {
@@ -47,11 +51,20 @@ function watchInbox(managing, visible, stale) {
             }
         };
         toast.append(open,dismiss);
-        const expire = () => { dismissal = setTimeout(close,6000); };
-        toast.onfocusin = () => clearTimeout(dismissal);
-        toast.onfocusout = expire;
+        let left = 6000, since = 0;
+        const box = toast, holds = new Set();
+        const run = () => { since = Date.now(); dismissal = setTimeout(close,left); box.classList.remove('paused'); };
+        const hold = event => {
+            if (!holds.size) { clearTimeout(dismissal); left = Math.max(0,left-Date.now()+since); box.classList.add('paused'); }
+            holds.add(event.type.slice(0,5));
+        };
+        const release = event => { if (holds.delete(event.type.slice(0,5)) && !holds.size && box===toast) run(); };
+        box.addEventListener('focusin',hold);
+        box.addEventListener('focusout',release);
+        box.addEventListener('pointerenter',hold);
+        box.addEventListener('pointerleave',release);
         document.body.append(toast);
-        expire();
+        run();
     }
 
     // Only the most recent text preview travels between full page navigations.

@@ -11,7 +11,11 @@
         if (tag==='button') node.type = 'button';
         return node;
     };
-    const open = element('button','terminalCapture',t.terminalCapture);
+    const open = element('button','terminalCapture');
+    open.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">'
+        +'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg><span><strong></strong><small></small></span>';
+    open.querySelector('strong').textContent = t.terminalCapture;
+    open.querySelector('small').textContent = t.terminalHelp;
     open.hidden = true;
     $('#technical').before(open);
     const dialog = element('dialog','terminalViewer');

@@ -211,7 +211,7 @@ module.exports = async function messages(context, base) {
             const before=active.point.activity;
             const item={direction:'outgoing',state:'recorded'};
             for (const [state,reason] of [['permission',t.waitPermission],['draft',t.waitDraft],['paused',t.waitPaused],
-                    ['error',t.waitError],['question',t.waitQuestion],['working',t.recorded],['idle',t.recorded]]) {
+                    ['error',t.waitError],['question',t.waitQuestion],['working',t.waitWorking],['idle',t.recorded]]) {
                 active.point.activity={...before, observed_at:new Date(Date.now()+clockOffset).toISOString(),state};
                 showActivity();
                 if (document.querySelector('[data-queued]')?.textContent!==reason || deliveryLabel(item,active)!==reason)

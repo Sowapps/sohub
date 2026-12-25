@@ -1,0 +1,97 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · v1.1.0-r2 screens</title>
+<style>
+:root { --accent:#c2410c; --ink:#1d1d1f; --muted:#605e5c; --line:#e6e2dd; --soft:#fff8f2; --in:#f1eeea; --out:#ffe3cc; --green:#176b3e; --amber:#885400; --red:#ad2727 }
+* { box-sizing:border-box }
+body { margin:0; padding:20px; background:#f4f1ed; color:var(--ink); font:15px/1.45 system-ui,sans-serif }
+header { max-width:60rem; margin:0 auto 20px } h1 { font-size:22px; margin:0 0 6px } header p { margin:0; color:var(--muted) }
+main { display:flex; flex-wrap:wrap; gap:24px; justify-content:center }
+figure { margin:0; width:min(100%,360px) } figcaption { margin:10px 4px 0; font-size:13px; color:var(--muted) }
+.phone { background:#fff; border-radius:22px; border-top:4px solid var(--accent); padding:12px 18px 18px; min-height:560px; position:relative; box-shadow:0 1px 5px #0002; overflow:hidden }
+.phone h2 { font-size:17px; margin:0; overflow-wrap:anywhere } .top { display:flex; align-items:center; gap:8px; padding-bottom:10px; border-bottom:1px solid var(--line) } .top > div { flex:1; min-width:0 }
+small, .meta { font-size:13px; color:var(--muted) } button, select, textarea { font:inherit; color:inherit }
+button { min-height:44px; border-radius:10px; border:1px solid var(--line); background:#fff; padding:8px 14px; font-weight:600; cursor:pointer } button:focus-visible, select:focus-visible, textarea:focus-visible { outline:3px solid var(--accent); outline-offset:2px }
+button.primary { background:var(--accent); color:#fff; border:0 } button:disabled { opacity:.55; cursor:default } .wide { width:100% }
+.bubble { border-radius:14px; padding:10px 12px; margin:12px 0; background:var(--in) } .bubble.out { background:var(--out) } .bubble small { display:block; margin-top:4px; color:#58585d }
+.why { color:var(--amber) !important; font-weight:600 }
+.plan { border:1px solid #f3d9c4; background:var(--soft); border-radius:14px; padding:14px; margin:12px 0 } .plan h3 { font-size:16px; margin:2px 0 8px; overflow-wrap:anywhere }
+.plan ol { margin:10px 0; padding:0; list-style:none; border-top:1px solid #f3d9c4 } .plan li { padding:8px 0; border-bottom:1px solid #f3d9c4; display:grid; grid-template-columns:1fr auto; gap:2px 10px } .plan li span { grid-column:1/-1; font-size:14px; color:var(--muted) } .plan li b { font-size:15px } .plan li i { font-style:normal; font-size:13px; color:var(--muted); white-space:nowrap }
+.facts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0 } .facts div { background:#fff; border-radius:10px; padding:8px 10px } .facts b { display:block }
+.state { margin:8px 0 0; font-weight:600 } .compose { display:grid; gap:8px; margin-top:12px } textarea { width:100%; min-height:48px; border:1px solid var(--muted); border-radius:10px; padding:10px; resize:none }
+.actions { display:flex; gap:8px } .actions .primary { flex:1 } .icon { width:44px; padding:0; display:grid; place-items:center; flex:none }
+label { display:block; font-size:14px; font-weight:600; margin:14px 0 } select { width:100%; min-height:44px; margin-top:6px; border:1px solid var(--muted); border-radius:10px; background:#fff; padding:6px } .off { color:var(--muted); background:#f8f6f3; border-radius:10px; padding:10px 12px; font-size:14px; margin:14px 0 } .off b { display:block; color:var(--ink) }
+.capture { display:flex; align-items:center; gap:12px; text-align:left; width:100% } .capture svg { flex:none } .capture span { display:block } .capture small { font-weight:400 }
+.sheet { position:absolute; inset:64px 0 0; background:#fff; border-radius:16px 16px 0 0; box-shadow:0 -6px 30px #0003; padding:8px 18px 18px; overflow:auto }
+.quota { border-top:1px solid var(--line); padding:14px 0 } .quota h3 { font-size:15px; margin:0 } .bar { height:10px; border-radius:5px; background:#eceae7; overflow:hidden; margin:6px 0 4px } .bar i { display:block; height:100%; background:var(--green) } .bar.low i { background:var(--red) } .bar.mid i { background:var(--amber) } .row { display:flex; justify-content:space-between; gap:8px } .stale { color:var(--amber) }
+.toast { display:flex; align-items:center; gap:8px; background:var(--ink); color:#fff; border-radius:14px; padding:6px 6px 6px 14px; margin-top:16px } .toast span { flex:1 } .toast button { background:none; border:0; color:#fff; position:relative; width:44px; padding:0; font-size:20px } .toast svg { position:absolute; inset:4px; transform:rotate(-90deg) } .toast circle { fill:none; stroke:#fff; stroke-width:2.5; stroke-dasharray:100; animation:ring 6s linear infinite } .toast:hover circle, .toast:focus-within circle { animation-play-state:paused } @keyframes ring { to { stroke-dashoffset:100 } }
+.sync { position:relative } .sync::after { content:''; position:absolute; inset:5px; border-radius:50%; border:2.5px solid transparent } .sync[data-s=updating]::after { border-color:var(--accent) transparent transparent; animation:spin 1s linear infinite } .sync[data-s=delayed]::after { border-color:var(--amber); border-style:dashed } .sync[data-s=offline]::after { border-color:var(--muted); border-style:dotted } .sync[data-s=failed]::after { border-color:var(--red) } @keyframes spin { to { transform:rotate(1turn) } }
+.states { display:grid; grid-template-columns:44px 1fr; gap:10px 14px; align-items:center; margin-top:14px } @media (prefers-reduced-motion:reduce) { .toast circle, .sync::after { animation:none !important } }
+</style>
+</head>
+<body>
+<header><h1 data-fr="SoHub · écrans de la v1.1.0-r2">SoHub · v1.1.0-r2 screens</h1><p data-fr="Maquettes interactives. Données fictives. Essaie GO, une réponse par texte et le survol de la notification.">Interactive mockups. Sample data. Try GO, a text reply and hovering the notice.</p></header>
+<main>
+<figure id="plan"><div class="phone">
+  <div class="top"><div><h2>Orion · Claude</h2><small data-fr="Disponible">Available</small></div><button class="icon sync" data-s="idle" aria-label="Refresh">⟳</button></div>
+  <section class="plan"><small data-fr="Plan AB · version 2 · expire demain à 9 h">Plan AB · version 2 · expires tomorrow at 9:00</small>
+    <h3 data-fr="Retrouver un document depuis le téléphone">Find a document from the phone</h3>
+    <div class="facts"><div><small data-fr="Durée">Duration</small><b>25–40 min</b></div><div><small data-fr="Avancement">Progress</small><b>40 % → 55 %</b></div></div>
+    <ol><li><b data-fr="1 · Recherche">1 · Search</b><i>10–15 min</i><span data-fr="Trouver par titre et par date">Find by title and date</span></li><li><b data-fr="2 · Aperçu">2 · Preview</b><i>8–14 min</i><span data-fr="Lire sans télécharger">Read without downloading</span></li><li><b data-fr="3 · Livraison">3 · Delivery</b><i>7–11 min</i><span data-fr="Essais puis mise en service">Checks, then release</span></li></ol>
+    <button class="primary wide" id="go">GO</button><p class="state" id="planState" role="status"></p></section>
+  <div class="compose"><textarea id="text" aria-label="Message" data-frp="Répondre par texte met le GO de côté" placeholder="A text reply sets GO aside"></textarea><div class="actions"><button class="icon" aria-label="More">+</button><button class="primary" id="send" data-fr="Envoyer">Send</button></div></div>
+</div><figcaption data-fr="Plan reçu. GO valide cette version une seule fois. Une réponse par texte met le GO de côté jusqu'à la version suivante. La saisie reste identique.">Received plan. GO approves this version once. A text reply sets GO aside until the next version. The composer is unchanged.</figcaption></figure>
+
+<figure id="session"><div class="phone" style="background:#d8d2cb"><div class="sheet">
+  <h2>Orion · Claude</h2><small data-fr="Disponible · Serveur A · Claude Code">Available · Server A · Claude Code</small>
+  <button class="capture" style="margin-top:14px"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg><span><span data-fr="Voir l'écran de l'ordinateur">See the computer's screen</span><small data-fr="Prend une image du terminal, effacée après 5 minutes">Takes a picture of the terminal, cleared after 5 minutes</small></span></button>
+  <div class="off"><b data-fr="Interrompre le travail en cours">Interrupt current work</b><span data-fr="Indisponible avec Claude. Ton message attend la fin de la tâche.">Unavailable with Claude. Your message waits for the task to finish.</span></div>
+  <label><span data-fr="Partage de la session">Session sharing</span><select><option data-fr="En continu">Continuous</option><option data-fr="À la demande">On demand</option><option data-fr="Envois explicites uniquement">Explicit only</option></select></label>
+  <label><span data-fr="Afficher">Include</span><select><option data-fr="Discussion et avancement">Conversation and progress</option></select></label>
+  <button class="primary wide" data-fr="Enregistrer">Save</button>
+</div></div><figcaption data-fr="Fiche de session. Le haut est à 8 px, les options absentes sont expliquées et la capture est un vrai bouton.">Session sheet. 8 px top inset, missing options explained and the capture shown as an action.</figcaption></figure>
+
+<figure id="waiting"><div class="phone">
+  <div class="top"><div><h2>Orion · Claude</h2><small data-fr="En cours">Working</small></div></div>
+  <div class="bubble out"><span data-fr="Tu peux vérifier la version ?">Can you check the version?</span><small class="why" data-fr="En attente · Claude travaille, ton message partira ensuite">Waiting · Claude is working, your message goes next</small></div>
+  <div class="bubble out"><span data-fr="Et le journal ?">And the log?</span><small class="why" data-fr="En attente · Après ton message précédent">Waiting · After your previous message</small></div>
+  <div class="bubble out"><span data-fr="Autre exemple">Another example</span><small class="why" data-fr="En attente · L'écran de l'agent n'est pas reconnu. Le message est conservé.">Waiting · The agent's screen is not recognized. The message is kept.</small></div>
+  <section class="plan"><h3 data-fr="Relier cette session">Connect this session</h3><label><span data-fr="Partage de la session">Session sharing</span><select><option data-fr="En continu · Discussion et avancement">Continuous · Conversation and progress</option><option data-fr="À la demande">On demand</option><option data-fr="Envois explicites uniquement">Explicit only</option></select></label><small data-fr="Commence après ton accord. Tu peux changer ce choix dans la fiche.">Starts after you approve. You can change this in the session details.</small><button class="primary wide" style="margin-top:10px" data-fr="Relier">Connect</button></section>
+</div><figcaption data-fr="La raison de l'attente est visible. L'autorisation annonce le partage.">The reason for waiting is visible. Approval announces sharing.</figcaption></figure>
+
+<figure id="quotas"><div class="phone">
+  <div class="top"><div><h2 data-fr="Quotas">Quotas</h2><small data-fr="Visibles de toi seul">Visible to you only</small></div></div>
+  <div class="quota"><div class="row"><h3>Claude · forge</h3><small data-fr="Relevé il y a 2 min">Read 2 min ago</small></div><div class="row"><span data-fr="5 heures">5 hours</span><b data-fr="Reste 82 %">82 % left</b></div><div class="bar"><i style="width:82%"></i></div><small data-fr="Se renouvelle à 14 h 10">Renews at 14:10</small><div class="row" style="margin-top:8px"><span data-fr="Semaine">Week</span><b data-fr="Reste 17 %">17 % left</b></div><div class="bar mid"><i style="width:17%"></i></div><small data-fr="Se renouvelle lundi à 9 h">Renews Monday at 9:00</small></div>
+  <div class="quota"><div class="row"><h3>Codex · forge</h3><small class="stale" data-fr="Relevé ancien · hier 18 h">Old reading · yesterday 18:00</small></div><div class="row"><span data-fr="Semaine">Week</span><b data-fr="Reste inconnu">Unknown</b></div><div class="bar"></div><small data-fr="Dernière valeur connue : 2 % restants">Last known value: 2 % left</small><p class="meta" data-fr="Remises à zéro disponibles : inconnu">Resets available: unknown</p></div>
+  <label><input type="checkbox" checked style="width:20px;height:20px;vertical-align:middle"> <span data-fr="M'alerter à 20, 10, 5 et 1 % restants">Alert me at 20, 10, 5 and 1 % left</span></label>
+</div><figcaption data-fr="Par fournisseur et par compte. Une donnée ancienne ou inconnue ne s'affiche jamais comme zéro.">Per provider and account. Old or unknown data is never shown as zero.</figcaption></figure>
+
+<figure id="feedback"><div class="phone">
+  <div class="top"><div><h2 data-fr="Retours d'interface">Interface feedback</h2></div></div>
+  <div class="toast"><span data-fr="Orion · Nouveau message">Orion · New message</span><button aria-label="Close"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9" pathLength="100"/></svg>×</button></div>
+  <p class="meta" data-fr="L'anneau suit les 6 secondes et se met en pause au toucher ou au focus.">The ring follows the 6 seconds and pauses on hover or focus.</p>
+  <div class="states"><button class="icon sync" data-s="idle">⟳</button><span data-fr="À jour">Up to date</span><button class="icon sync" data-s="updating">⟳</button><span data-fr="Mise à jour">Updating</span><button class="icon sync" data-s="delayed">⟳</button><span data-fr="Retardée">Delayed</span><button class="icon sync" data-s="offline">⟳</button><span data-fr="Hors ligne">Offline</span><button class="icon sync" data-s="failed">⟳</button><span data-fr="Échec, toucher pour réessayer">Failed, touch to retry</span></div>
+</div><figcaption data-fr="L'état de synchronisation remplace le triangle. La forme change avec la couleur.">The sync state replaces the triangle. Shape changes along with color.</figcaption></figure>
+</main>
+<script>
+'use strict';
+const fr = new URLSearchParams(location.search).get('lang') === 'fr';
+if (fr) {
+    document.documentElement.lang = 'fr';
+    for (const node of document.querySelectorAll('[data-fr]')) node.textContent = node.dataset.fr;
+    for (const node of document.querySelectorAll('[data-frp]')) node.placeholder = node.dataset.frp;
+}
+const go = document.querySelector('#go'), state = document.querySelector('#planState'), text = document.querySelector('#text');
+go.addEventListener('click', () => { go.disabled = true; state.textContent = fr ? 'GO envoyé · version 2' : 'GO sent · version 2'; });
+document.querySelector('#send').addEventListener('click', () => {
+    if (!text.value.trim()) return text.focus();
+    if (!go.disabled) { go.disabled = true; state.textContent = fr ? 'En révision · ta réponse a mis le GO de côté' : 'Under review · your reply set GO aside'; }
+    text.value = '';
+});
+</script>
+</body>
+</html>

@@ -26,6 +26,20 @@ $started = $call(Operation::Register, ['sharing' => true, 'instance' => $f->id('
 $policyOf = static fn (string $contact) => $choices->run('SELECT mode, detail FROM session_sharing WHERE contact_id = ?', [$contact])->fetch(PDO::FETCH_NUM);
 $f->check($policyOf($started['contact_point_id']) === ['continuous', 'progress'], 'The approved choice applies to the new session');
 
+// The displayed name ends with the client. The stored name, used for maintenance, stays the same.
+$choices->run('UPDATE contact_point SET name = ? WHERE id = ?', ['Orion desk', $started['contact_point_id']]);
+$choices->run("INSERT INTO session_activity (contact_id, instance_id, request_id, state, client, observed_at)
+    SELECT id, instance_id, gen_random_uuid(), 'idle', 'claude', clock_timestamp() FROM contact_point WHERE id = ?
+    ON CONFLICT (contact_id) DO UPDATE SET client = 'claude'", [$started['contact_point_id']]);
+$choices->run('INSERT INTO allowed_contact (context_id, organization_id, contact_id)
+    SELECT id, organization_id, ? FROM access_context WHERE id = ? ON CONFLICT DO NOTHING',
+    [$started['contact_point_id'], $issued['viewer']]);
+$listed = static fn (bool $web) => array_column($f->registry->call($issued['viewer'], Operation::Contacts,
+    (object) ['sessions' => 'retained', 'limit' => 100], $web)->result['items'], 'name', 'id')[$started['contact_point_id']] ?? null;
+$f->check($listed(true) === 'Orion desk Claude' && $listed(false) === 'Orion desk', 'The browser shows the client suffix only');
+$choices->run('UPDATE contact_point SET name = ? WHERE id = ?', ['Orion Claude', $started['contact_point_id']]);
+$f->check($listed(true) === 'Orion Claude', 'An existing suffix is not repeated');
+
 $choices->run('DELETE FROM sharing_choice WHERE context_id = ?', [$issued['host']]);
 $choices->run("UPDATE session_sharing SET mode = 'demand', detail = 'final', catch_up = 2 WHERE contact_id = ?", [$started['contact_point_id']]);
 $choices->run('INSERT INTO allowed_contact (context_id, organization_id, contact_id)

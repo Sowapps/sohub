@@ -28,9 +28,17 @@ function activityState(point) {
         ? data.state : 'unknown';
 }
 
+function freshActivity(point) {
+    const age = Date.now()+clockOffset-Date.parse(point.activity?.observed_at);
+    return !point.archived_at && navigator.onLine && !document.hidden && age>=-2000 && age<15000;
+}
+
 function queueLabel(point) {
+    const steering = point.capabilities?.includes('turn.steer.v1');
     const reason = {draft:t.waitDraft, permission:t.waitPermission, paused:t.waitPaused,
-        question:t.waitQuestion, error:t.waitError};
+        question:t.waitQuestion, error:t.waitError, working:steering ? '' : t.waitWorking, thinking:steering ? '' : t.waitWorking,
+        // A fresh sample that says unknown means the relay runs but cannot read the terminal.
+        unknown:freshActivity(point) ? t.waitUnread : ''};
     return reason[activityState(point)] || t.recorded;
 }
 

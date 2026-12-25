@@ -29,7 +29,8 @@ const questionBoard = (() => {
         const ids = new Set();
         return form.every(q => {
             if (!q || typeof q !== 'object' || Array.isArray(q)) return false;
-            if (Object.keys(q).some(key => !['id', 'label', 'kind', 'required', 'options'].includes(key))) return false;
+            if (Object.keys(q).some(key => !['id', 'label', 'kind', 'required', 'options', 'plan'].includes(key))) return false;
+            if ('plan' in q && (form.length !== 1 || !validPlan(q))) return false;
             if (typeof q.id !== 'string' || !FIELD_ID.test(q.id) || ids.has(q.id)) return false;
             ids.add(q.id);
             if (!oneLine(q.label) || size(q.label) < 1 || size(q.label) > 200) return false;
@@ -39,6 +40,26 @@ const questionBoard = (() => {
                 && new Set(q.options).size === q.options.length
                 && q.options.every(option => oneLine(option) && size(option) >= 1 && size(option) <= 100);
         });
+    }
+
+    // Same shape as src/Protocol/Plan.php. Anything else falls back to the plain text.
+    function validPlan(q) {
+        const { plan } = q, line = (value, max) => oneLine(value) && size(value) >= 1 && size(value) <= max;
+        return q.id === 'decision' && q.kind === 'single' && q.required === true && q.options?.[0] === 'GO'
+            && plan && typeof plan === 'object' && line(plan.key, 32) && Number.isSafeInteger(plan.version) && line(plan.title, 120)
+            && line(plan.duration, 40) && line(plan.progress, 60) && (plan.objective === undefined || line(plan.objective, 300))
+            && Array.isArray(plan.lots) && plan.lots.length >= 1 && plan.lots.length <= 12
+            && plan.lots.every(lot => lot && line(lot.name, 80) && line(lot.result, 240) && line(lot.duration, 40));
+    }
+
+    // The server applies the same rule. History is in order, so only later rows count.
+    function setAside(state) {
+        const plan = state.item.form?.[0]?.plan;
+        if (!plan) return false;
+        const rows = state.chat.history, place = rows.findIndex(row => row.id === state.id);
+        const answersAnother = row => row.replyTo && row.replyTo !== state.id && rows.some(asked => asked.id === row.replyTo && asked.form);
+        return place >= 0 && rows.slice(place + 1).some(row => row.direction === 'incoming'
+            ? row.form?.[0]?.plan?.key === plan.key : !row.observed && !answersAnother(row));
     }
 
     function until(item) {
@@ -51,6 +72,7 @@ const questionBoard = (() => {
         if (item.answeredBy || state.answeredId) return 'answered';
         if (state.intent) return 'unconfirmed';
         if (item.earlier || chat.point?.archived_at) return 'archived';
+        if (setAside(state)) return 'aside';
         const limit = until(item);
         if (limit !== null && Date.now() >= limit) return 'expired';
         if (blocked || !canWrite(chat.point) || !ANSWERABLE.includes(item.state)) return 'unavailable';
@@ -69,8 +91,10 @@ const questionBoard = (() => {
         const state = { chat, item, id: item.id, key: JSON.stringify(item.form), fields: new Map(), focus: null,
             sending: false, checking: false, intent: null, answeredId: null, notice: '', timer: 0 };
         const node = element('fieldset', '', 'questionCard');
-        node.append(element('legend', copy('questionTitle')));
-        for (const q of item.form) {
+        const plan = item.form[0].plan;
+        node.append(element('legend', copy(plan ? 'planTitle' : 'questionTitle')));
+        if (plan) describe(node, plan);
+        for (const q of plan ? [] : item.form) {
             const base = 'question' + (++serial);
             const error = element('div', '', 'questionError');
             error.id = base + '-error';
@@ -117,7 +141,7 @@ const questionBoard = (() => {
         state.count = element('div', '', 'questionCount');
         state.alert = element('div', '', 'questionError');
         state.alert.setAttribute('role', 'alert');
-        state.send = element('button', copy('questionSend'), 'questionSend');
+        state.send = element('button', plan ? 'GO' : copy('questionSend'), 'questionSend');
         state.check = element('button', copy('check'), 'questionCheck');
         state.send.type = state.check.type = 'button';
         state.meta = element('span', '', 'questionMeta');
@@ -130,6 +154,26 @@ const questionBoard = (() => {
         state.node = node;
         wire(state);
         return state;
+    }
+
+    function describe(node, plan) {
+        node.classList.add('planCard');
+        const head = element('p', plan.key + ' · ' + fill(copy('planVersion'), plan.version), 'questionMeta');
+        const facts = element('dl', '', 'planFacts');
+        for (const [label, value] of [['planDuration', plan.duration], ['planProgress', plan.progress]]) {
+            const box = element('div', '');
+            box.append(element('dt', copy(label)), element('dd', value));
+            facts.append(box);
+        }
+        const lots = element('ol', '', 'planLots');
+        for (const lot of plan.lots) {
+            const row = element('li', '');
+            row.append(element('strong', lot.name), element('span', lot.duration, 'questionMeta'), element('p', lot.result));
+            lots.append(row);
+        }
+        node.append(head, element('h3', plan.title));
+        if (plan.objective) node.append(element('p', plan.objective));
+        node.append(facts, lots);
     }
 
     function wire(state) {
@@ -157,6 +201,8 @@ const questionBoard = (() => {
 
     function collect(state) {
         const answers = [], lines = [], raw = new Map();
+        const [approval] = state.item.form;
+        if (approval.plan) return { answers: [{ id: approval.id, values: ['GO'] }], text: approval.label + ': "GO"', raw };
         for (const { q, nodes } of state.fields.values()) {
             let values = [];
             if (q.kind === 'text') {
@@ -228,8 +274,9 @@ const questionBoard = (() => {
     }
 
     function text(state, m) {
-        if (m === 'answered') return copy('questionAnswered');
+        if (m === 'answered') return copy(state.item.form[0].plan ? 'planApproved' : 'questionAnswered');
         if (m === 'archived') return copy('archived');
+        if (m === 'aside') return copy('planAside');
         if (m === 'expired') return copy('questionExpired');
         if (m === 'unavailable') return copy('questionUnavailable');
         if (m === 'unconfirmed') return state.checking ? copy('pending') : state.notice || copy('questionUnconfirmed');
@@ -255,10 +302,10 @@ const questionBoard = (() => {
         set(state.send, 'aria-disabled', String(state.sending || !navigator.onLine));
         state.check.hidden = !(m === 'unconfirmed' && rights.includes('messages.get'));
         set(state.check, 'aria-disabled', String(state.checking || !navigator.onLine));
-        state.count.hidden = m !== 'open';
-        if (m === 'open') counter(state);
+        state.count.hidden = m !== 'open' || !!state.item.form[0].plan;
+        if (!state.count.hidden) counter(state);
         const limit = until(state.item);
-        const meta = limit !== null && m === 'open' ? fill(copy('questionUntil'),
+        const meta = limit !== null && m === 'open' ? fill(copy(state.item.form[0].plan ? 'planUntil' : 'questionUntil'),
             new Date(limit).toLocaleString(document.documentElement.lang, { dateStyle: 'short', timeStyle: 'short' })) : '';
         if (state.meta.textContent !== meta) state.meta.textContent = meta;
         const status = text(state, m);
@@ -322,7 +369,8 @@ const questionBoard = (() => {
             state.intent = null;
             state.answeredId = true;
             reread = true;
-        } else if (code === 'offline') state.notice = copy('offlineMessage');
+        } else if (code === 'plan_set_aside') { state.notice = copy('planAside'); reread = true; }
+        else if (code === 'offline') state.notice = copy('offlineMessage');
         else if (code === 'rate_limited') state.notice = copy('throttled');
         else if (code === 'invalid_input') { state.notice = copy('invalid'); reread = true; }
         else if (['not_found', 'unsupported_capability'].includes(code)) { state.notice = copy('missing'); reread = true; }

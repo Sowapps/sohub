@@ -1,0 +1,17 @@
+/* @author Florent HAZARD <f.hazard@sowapps.com> */
+#quota section + section { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line) }
+#quota h3 { margin: 0; font-size: .9375rem }
+#quota small { display: block; color: var(--muted); font-size: .8125rem }
+.quotaRow { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; margin-top: 6px }
+.quotaBar { height: 10px; margin: 6px 0 4px; overflow: hidden; background: #eceae7; border-radius: 5px }
+.quotaBar i { display: block; height: 100%; background: #176b3e }
+.quotaBar[data-level=short] i { background: #885400 }
+.quotaBar[data-level=low] i { background: #ad2727 }
+#quota .quotaOld { color: #885400 }
+#quotaNotice {
+    position: fixed; z-index: 5; inset-inline: 12px; top: calc(66px + env(safe-area-inset-top)); max-width: 30rem; margin-inline: auto;
+    display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 14px; background: #fff8f2; border: 1px solid #885400;
+    border-radius: 14px; box-shadow: 0 3px 14px #20160a29;
+}
+#quotaNotice a { flex: 1; min-height: 44px; display: flex; align-items: center; color: var(--ink); font-size: .9375rem; font-weight: 600 }
+#quotaNotice button { min-width: 44px; min-height: 44px; background: none; border: 0; font-size: 1.3125rem; color: var(--muted) }
