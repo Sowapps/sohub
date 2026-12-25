@@ -1,6 +1,6 @@
 # Replacement supervisor recovery checklist
 
-Run everything from the repository root. Read only until the operator gives an explicit GO for a named plan. A missing private record is never a reason to guess. Verify what the clone can show and report the rest.
+Run everything from the repository root. Start at the [tracked checkpoint](../handover/README.md). Read only until the operator gives an explicit GO for a named plan. A missing private record is never a reason to guess. Verify what the clone can show and report the rest.
 
 ## 1. Rediscover evidence
 
@@ -9,7 +9,7 @@ Run everything from the repository root. Read only until the operator gives an e
 3. Read `docs/governance/planning.md`, `lessons.md`, `v1.md`, `releases.md` and `changes.md`.
 4. Compare the conversation with any private `local/supervisor/active.json`. Stop on conflict.
 
-## 2. Provision a clean environment
+## 2. Provision an approved isolated environment
 
 ```sh
 git config --local core.hooksPath scripts/dev/hooks
@@ -29,7 +29,7 @@ Requirements are PHP 8.5 with pdo_pgsql, Composer, a dedicated PostgreSQL 18 tes
 | Git | `git status`, `git log -5 --oneline`, `git config --local core.hooksPath` |
 | Containers | `bash scripts/dev/check-docker.sh` (exit 2 usage, 3 configuration, 4 engine, 5 image) |
 | Hosting | `bash scripts/dev/forge.sh status`, `health`, `plan`, `revision` |
-| Quota | `python3 -IB scripts/dev/usage.py` and `/usage` in the client |
+| Quota | `python3 -IB scripts/dev/usage.py` for Codex, `python3 -IB scripts/dev/claude.py` for aggregate Claude subscription capacity |
 | Logs | `bash scripts/dev/checks.sh status`, then `bash scripts/dev/checks.sh log RUN` |
 | Delivery | `bash scripts/dev/forge.sh receipts`, `python3 -IB scripts/dev/diagnose.py` |
 | Phone links | `bash scripts/dev/adp.sh --status`, `python3 -IB scripts/dev/links.py list`, `python3 -IB scripts/dev/links.py status NAME`, `python3 -IB scripts/dev/agent.py status` |

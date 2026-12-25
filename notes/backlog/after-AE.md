@@ -1,6 +1,6 @@
 # After v1.1.0-r1 · planning input, 25 December 2026
 
-The operator requested a proposal. AF covers handover alone. The following candidate v1.1.0-r2 outcomes need their own approval. Maintain the [release register](../../docs/governance/releases.md). Before implementation assign permanent scenarios and measurable acceptance criteria, including negative cases. Review the [visual system](../../docs/design/system.md) and publish interactive web mockups first.
+The operator requested a proposal. AF covers handover alone. The following candidate v1.1.0-r2 outcomes need their own approval. Maintain the [release register](../../docs/governance/releases.md). Include the development host delivery, a reviewed main publication and no stable tag in the proposal. Before implementation assign permanent scenarios and measurable acceptance criteria, including negative cases. Review the [visual system](../../docs/design/system.md) and publish interactive web mockups first.
 
 | Origin and need | Acceptance direction |
 | --- | --- |

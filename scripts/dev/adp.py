@@ -2,6 +2,9 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Select a bound conversation. Selection never transfers the project."""
 import fcntl
+import hashlib
+import re
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -55,48 +58,120 @@ def holder(directory):
     return client
 
 
-def caller(directory, expected):
+def caller(directory, expected, *, native=True):
     if expected != holder(directory):
         raise ValueError('Not the holder')
     thread = binding(directory, expected)
     if expected == 'codex':
         if os.getenv('CODEX_THREAD_ID') != thread:
             raise ValueError('Wrong supervisor thread')
-        return
+        if not native:
+            return
     pid = os.getppid()
-    binary = Path(shutil.which('claude') or '/missing').resolve()
+    binary = Path(shutil.which(expected) or '/missing').resolve()
     for _ in range(64):
         if pid <= 1:
             break
         process = Path('/proc', str(pid))
         if (process/'exe').resolve() == binary:
             args = (process/'cmdline').read_bytes().split(b'\0')
-            if any(k in (b'--session-id', b'--resume', b'-r') and v == thread.encode()
-                   for k, v in zip(args, args[1:])):
+            if expected == 'codex' and b'resume' in args and args[-2] == thread.encode():
+                return
+            if expected == 'claude' and any(k in (b'--session-id', b'--resume', b'-r')
+                    and v == thread.encode() for k,v in zip(args,args[1:])):
                 return
             break
         pid = int((process/'stat').read_text().rpartition(')')[2].split()[1])
-    raise ValueError('Wrong Claude process')
+    raise ValueError('Wrong native process')
 
 
-def require_owner(record):
+def available(directory, plan):
+    if (not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9-]{0,63}', plan) or any(
+            os.path.lexists(directory/(plan+suffix)) for suffix in ('.closed.json','.transferred'))):
+        raise ValueError('Invalid or already completed plan')
+
+
+def require_owner(record, native=True):
     directory = home()
     if directory is None:
         raise ValueError('Set the supervision root first')
-    caller(directory, record['holder'])
+    available(directory, record['plan'])
+    caller(directory, record['holder'], native=native)
     current = json.loads(private(directory / 'active.json'))
     for field in ('plan', 'base', 'version', 'approval', 'scope', 'holder', 'evidence'):
         if current[field] != record[field]:
             raise ValueError('Divergent plan')
 
 
+@contextmanager
+def locked(directory):
+    if directory != ROOT/'local/supervisor':
+        raise ValueError('Use the primary checkout')
+    with os.fdopen(os.open(directory/'handover.lock', os.O_RDWR | os.O_CREAT |
+                          os.O_NOFOLLOW, 0o600), 'r+b') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+
+
+def activate(directory, plan):
+    with locked(directory):
+        available(directory, plan)
+        source = directory/(plan+'.pending.json')
+        record = json.loads(private(source))
+        caller(directory,record['holder'])
+        if (record['plan'] != plan or record['approval'] != 'GO' or not record['evidence'].strip()
+                or not record['scope'] or record['base'] != git('rev-parse','HEAD')):
+            raise ValueError('Unverified plan')
+        # Link exclusively so a concurrent or unrelated approval cannot be replaced.
+        os.link(source, directory/'active.json', follow_symlinks=False)
+        source.unlink()
+
+
+def inventory(folder, create=False):
+    if git('diff','--cached','--name-only'):
+        raise ValueError('Reconcile staged changes before transfer')
+    if create:
+        folder.mkdir(mode=0o700)
+    if folder.resolve() != folder or folder.stat().st_mode & 0o077:
+        raise ValueError('Unsafe backup')
+    entries = {}
+    paths = os.fsdecode(sp.check_output(['git','ls-files','--modified','--others',
+                                         '--exclude-standard','-z'], cwd=ROOT))
+    for index,name in enumerate(sorted(set(paths.split(chr(0))) - {''})):
+        source = ROOT/name
+        if not source.is_file() or source.resolve() != source or source.stat().st_uid != os.getuid():
+            raise ValueError('Reconcile deleted or indirect work')
+        data = source.read_bytes()
+        dest = folder/str(index)
+        if create:
+            with dest.open('xb') as out:
+                out.write(data)
+        if dest.is_symlink() or dest.read_bytes() != data:
+            raise ValueError('Local work changed')
+        entries[name] = [index, hashlib.sha256(data).hexdigest(), stat.S_IMODE(source.stat().st_mode)]
+    manifest = folder/'manifest.json'
+    if create:
+        with manifest.open('x') as out:
+            json.dump(entries,out,indent=2)
+    if entries != json.loads(private(manifest)):
+        raise ValueError('Inventory mismatch')
+    return len(entries)
+
+
+def snapshot(directory,plan):
+    with locked(directory):
+        record = json.loads(private(directory/'active.json'))
+        require_owner(record)
+        if record['plan'] != plan or 'handover' not in record['scope']:
+            raise ValueError('No matching transfer')
+        print('Protected working files:', inventory(directory/(plan+'.files'),create=True))
+
+
 def transfer(directory, old, new, plan):
     if directory != ROOT/'local/supervisor' or old == new or not plan.isalpha() or not plan.isupper():
         raise ValueError('Invalid transfer')
     # Serialize role changes. The active plan must have been archived already.
-    with os.fdopen(os.open(directory/'handover.lock',
-            os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600), 'r+b') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with locked(directory):
         caller(directory, old)
         binding(directory, new)
         record = json.loads(private(directory / (plan+'.closed.json')))
@@ -110,14 +185,26 @@ def transfer(directory, old, new, plan):
                 or git('ls-remote', 'origin', 'refs/heads/main') != head+'\trefs/heads/main'):
             raise ValueError('Unverified transfer')
         git('cat-file', '-e', 'HEAD:notes/handover/'+plan+'.md')
-        with tempfile.NamedTemporaryFile(dir=directory, mode='w', delete=False) as out:
-            out.write(new+'\n')
-            out.flush()
-            os.fsync(out.fileno())
-        if (holder(directory) != old or os.path.lexists(directory/'active.json')
-                or git('rev-parse', 'HEAD') != head or binding(directory, new) != record['targetThread']):
-            raise ValueError('State changed')
-        os.replace(out.name, directory/'holder')
+        inventory(directory/(plan+'.files'))
+        pending = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=directory, mode='w', delete=False) as out:
+                pending = Path(out.name)
+                out.write(new+'\n')
+                out.flush()
+                os.fsync(out.fileno())
+            if (holder(directory) != old or os.path.lexists(directory/'active.json')
+                    or git('rev-parse','HEAD') != head or binding(directory, new) != record['targetThread']):
+                raise ValueError('State changed')
+            # A crash after reservation requires reconciliation, never a blind replay.
+            with (directory/(plan+'.transferred')).open('x') as receipt:
+                receipt.write(head+'\n')
+                receipt.flush()
+                os.fsync(receipt.fileno())
+            os.replace(pending,directory/'holder')
+        finally:
+            if pending is not None:
+                pending.unlink(missing_ok=True)
         print('Holder:', holder(directory))
 
 
@@ -148,9 +235,14 @@ def attach(client, directory, thread):
 
 
 def main(args):
+    os.umask(0o077)
     directory = home()
     if directory != ROOT/'local/supervisor':
         raise ValueError('Select the primary checkout')
+    if len(args) == 2 and args[0] == '--open':
+        return activate(directory,args[1])
+    if len(args) == 2 and args[0] == '--snapshot':
+        return snapshot(directory,args[1])
     if len(args) == 4 and args[0] == '--transfer':
         return transfer(directory, *args[1:])
     current = holder(directory)

@@ -61,7 +61,7 @@ def main():
         if directory.resolve() != directory:
             raise ValueError()
         record = check(directory,'verify' if args[0] in ('version','commit') else args[0],revision)
-        adp['require_owner'](record)
+        adp['require_owner'](record, native=args[0] not in ('verify','version'))
         if args[0] in ('publish','deploy','version'):
             source = sp.check_output([*git,'show',revision+':src/Http/Web.php'],text=True)
             check_client_version(source,record['version'])

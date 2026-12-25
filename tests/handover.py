@@ -4,20 +4,27 @@
 import json
 import os
 from pathlib import Path
-import runpy
+import sys
 import shutil
 import subprocess as sp
 import tempfile
 import uuid
-from unittest.mock import patch
+
 
 SOURCE = Path(__file__).resolve().parents[1]
-tools = runpy.run_path(str(SOURCE/'scripts/dev/adp.py'))
+
 old, new = str(uuid.uuid4()), str(uuid.uuid4())
 
 
-def command(*args, expected=True, data='', env=None):
-    call = sp.run(args, cwd=root, input=data, text=True, capture_output=True,
+def fixture(args, client='codex'):
+    # Disposable client processes, never the installed account or interactive CLI.
+    options = ['resume','--test',old] if client=='codex' else ['--session-id',new]
+    script = 'import sys,subprocess;sys.exit(subprocess.call('+repr(list(args))+'))'
+    return [str(Path(work)/client),'-c',script,*options]
+
+
+def command(*args, expected=True, data='', env=None, native='codex'):
+    call = sp.run(fixture(args,native) if native else args, cwd=root, input=data, text=True, capture_output=True,
                   env=base if env is None else env, timeout=15)
     assert (call.returncode == 0) == expected, (args, call.stderr)
     return call.stdout
@@ -41,7 +48,9 @@ def publish(ok=True, prior=None, outgoing=None):
 with tempfile.TemporaryDirectory() as work:
     root = Path(work)/'local-repo'
     root.mkdir()
-    base = dict(PATH=os.environ['PATH'], HOME=work, CODEX_THREAD_ID=old,
+    for name in ('codex','claude'):
+        shutil.copy(sys.executable,Path(work)/name)
+    base = dict(PATH=work+os.pathsep+os.environ['PATH'], HOME=work, CODEX_THREAD_ID=old,
                 GIT_CONFIG_NOSYSTEM='1', GIT_TERMINAL_PROMPT='0')
     command('git', 'init', '-qb', 'main')
     command('git', 'config', 'user.name', 'Test')
@@ -53,6 +62,7 @@ with tempfile.TemporaryDirectory() as work:
     shutil.copytree(SOURCE/'scripts/dev/hooks', dev/'hooks')
     command('git', 'config', 'core.hooksPath', 'scripts/dev/hooks')
     command('git', 'config', 'sohub.supervisorRoot', str(root))
+    (root/'.gitignore').write_text('/local/\n')
     state = root/'local/supervisor'
     command('scripts/dev/hooks/pre-commit', expected=False)
     command('scripts/dev/hooks/pre-push', expected=False)
@@ -88,8 +98,14 @@ with tempfile.TemporaryDirectory() as work:
                   targetThread=new, readiness='both sessions checked',
                   review=dict(revision=head,alternative='a',observation='b',
                               independent='c',counterexample='d'))
-    save('active.json',record)
+    save('AF.pending.json',record)
+    launch('--open','AF')
+    save('AF.pending.json',record)
+    launch('--open','AF',expected=False)
     command('scripts/dev/hooks/pre-commit')
+    command('scripts/dev/hooks/pre-commit', native=None, expected=False)
+    launch('--snapshot','AF')
+    launch('--snapshot','AF',expected=False)
     command('scripts/dev/hooks/pre-commit', env={**base,'CODEX_THREAD_ID':new}, expected=False)
     publish()
     publish(False, outgoing='0'*40)
@@ -99,6 +115,9 @@ with tempfile.TemporaryDirectory() as work:
     save('holder','codex')
     save('active.json',{**record,'holder':'claude'})
     publish(False)
+    save('holder','claude')
+    command('scripts/dev/hooks/pre-commit',native='claude')
+    save('holder','codex')
     save('active.json',record)
     save('AF.closed.json',record)
     transfer = ('--transfer','codex','claude','AF')
@@ -106,6 +125,8 @@ with tempfile.TemporaryDirectory() as work:
     (state/'active.json').rename(state/'suspended')
     launch(*transfer,expected=False)  # remote has no verified checkpoint
     (state/'suspended').rename(state/'active.json')
+    publish(False)
+    (state/'AF.closed.json').rename(state/'provisional')
     command('git','push','-q','origin','main')
     (state/'active.json').rename(state/'suspended')
     for change in (dict(approval='NO'),dict(verified='a'*40),dict(targetThread=old),
@@ -113,10 +134,17 @@ with tempfile.TemporaryDirectory() as work:
         save('AF.closed.json',{**record,**change})
         launch(*transfer,expected=False)
     save('AF.closed.json',record)
-    racers = [sp.Popen(['bash','scripts/dev/adp.sh',*transfer], cwd=root,
+    launch('--open','AF',expected=False)
+    untouched.write_text('changed')
+    launch(*transfer,expected=False)
+    untouched.write_text('keep')
+    racers = [sp.Popen(fixture(['bash','scripts/dev/adp.sh',*transfer]), cwd=root,
                        stdout=sp.PIPE, stderr=sp.PIPE, env=base) for _ in range(2)]
     assert sorted(p.wait(timeout=15) for p in racers) == [0,1]
     assert 'claude' in launch('--status')
+    save('holder','codex')
+    launch(*transfer,expected=False)
+    save('holder','claude')
     launch(*transfer,expected=False)
     launch('--transfer','claude','codex','AF', expected=False)
     save('active.json',record)
