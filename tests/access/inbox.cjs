@@ -19,7 +19,7 @@ module.exports = async function inbox(context,base) {
         const wait = new Promise(resolve=>{resume=resolve;});
         return {resume,wait};
     };
-    let gate, prefetchGate, missing = false, foreign = false, revoked = false, paged = 0;
+    let interrupt = true, gate, prefetchGate, missing = false, foreign = false, revoked = false, paged = 0;
     page.on('pageerror',err=>errors.push(err.message));
     await page.route(base+'/app/v1/**',async route=>{
         const req=route.request(), url = new URL(req.url()), op=url.pathname.split('/').pop();
@@ -31,6 +31,10 @@ module.exports = async function inbox(context,base) {
             result.items = missing || url.searchParams.get('query')==='filter' ? [peers[0]] :
                 [peers[0],{...peers[1],preview,unread:unopened().length+pending().length}];
             if (url.searchParams.get('limit')==='100' && !missing) {
+                if (interrupt && unopened().length) {
+                    interrupt = false;
+                    return route.abort();
+                }
                 if (url.searchParams.get('cursor')==='further') {
                     ++paged;
                     result.items.shift();
@@ -88,6 +92,9 @@ module.exports = async function inbox(context,base) {
             [...node.children].every(button=>button.offsetHeight>=44) && !node.textContent.includes('Private')));
         assert.deepEqual(reads,[b]);
         assert.equal(paged,1);
+        assert.equal(interrupt,false);
+        assert.equal(events.length,1);
+        console.log('Interrupted preview recovered without replaying a receipt');
         await notice.locator('button').last().click();
         await wake();
         await page.locator('#back[data-new]').waitFor();

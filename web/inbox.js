@@ -11,7 +11,7 @@ function watchInbox(managing, visible, stale) {
         : request(name+'.v1?'+new URLSearchParams(query));
     const checking = document.documentElement.lang === 'fr' ? 'Mise à jour…' : 'Checking for updates…';
     let ended = false, navigating = false, busy = false, next = 0, timer, expiry;
-    let hint, toast, dismissal, panel, observer;
+    let hint, toast, dismissal, panel, observer, failures = 0;
     const close = () => {
         clearTimeout(dismissal);
         toast?.remove();
@@ -214,7 +214,7 @@ function watchInbox(managing, visible, stale) {
             do {
                 const query = {sessions:'continuous',limit:100};
                 if (cursor) {
-                    if (visited.has(cursor)) return;
+                    if (visited.has(cursor)) throw new Error('Repeated cursor');
                     visited.add(cursor);
                     query.cursor = cursor;
                 }
@@ -232,11 +232,21 @@ function watchInbox(managing, visible, stale) {
                 const point = found.get(id);
                 if (point) await preload(point,deliveries,epoch);
                 else forget(id);
+                wanted.delete(id);
             }
-        } catch { /* The regular inbox and foreground history remain independent. */ }
-        finally {
+            failures = 0;
+        } catch (error) {
+            // The delivery receipt can succeed just before the directory goes
+            // offline. Retry reads only. Never repeat a receipt or a shown hint.
+            if (!ended && !document.hidden && navigator.onLine && ++failures<=3
+                && (!error.status || error.status===429 || error.status>=500)) {
+                for (const [id,deliveries] of wanted) {
+                    if (id!==current() && !pending.has(id)) pending.set(id,deliveries);
+                }
+            } else failures = 0;
+        } finally {
             busy = false;
-            next = Date.now()+1000;
+            next = Date.now()+1000*Math.max(1,2**(failures-1));
             if (pending.size) void flush(epoch,false);
         }
     }
@@ -258,6 +268,7 @@ function watchInbox(managing, visible, stale) {
         clearPanel();
         clearTimeout(timer);
         pending.clear();
+        failures = 0;
     }
     document.addEventListener('visibilitychange',suspend);
     window.addEventListener('offline',suspend);
@@ -275,7 +286,7 @@ function watchInbox(managing, visible, stale) {
         received(item) {
             const id = item.contact_point_id;
             if (id===current()) return;
-            if (!pending.has(id)) pending.set(id,new Set());
+            if (!pending.get(id)) pending.set(id,new Set());
             pending.get(id).add(item.message_id);
         },
         flush
