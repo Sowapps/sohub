@@ -14,7 +14,7 @@ DEV = Path(__file__).resolve().parent
 ROOT = DEV.parents[1]
 ADP = runpy.run_path(str(DEV/'adp.py'))
 LINK = runpy.run_path(str(DEV/'links.py'))
-NAME = 'adp-claude'
+NAME = 'claude-lead'
 
 
 def resolve():
@@ -22,26 +22,34 @@ def resolve():
     if directory != ROOT/'local/supervisor':
         raise ValueError('Primary checkout required')
     thread = ADP['binding'](directory,'claude')
-    socket = str(directory/'claude.sock')
+    socket = ADP['claude_socket'](directory)
     binary = Path(shutil.which('claude')).resolve()
     pane, pid = sp.check_output(['tmux','-S',socket,'display-message','-p',
         '-t','=adp-sohub-claude:','#{pane_id} #{pane_pid}'], text=True, timeout=5).split()
     proc = Path('/proc',pid)
-    if (proc/'cwd').resolve()!=ROOT or (proc/'exe').resolve()!=binary:
+    if (proc/'cwd').resolve()!=ROOT or not ADP['running_claude'](proc,thread,ROOT,binary):
         raise ValueError('Different process')
+    binary = (proc/'exe').resolve()
     args = (proc/'cmdline').read_bytes().split(b'\0')
     if not any(k in (b'--session-id', b'--resume') and v==thread.encode()
                for k,v in zip(args,args[1:])):
         raise ValueError('Different session')
+    options = ADP['claude_options'](directory,thread)
+    for key,value in zip(options[::2],options[1::2]):
+        if [v for k,v in zip(args,args[1:]) if k == key.encode()] != [value.encode()]:
+            raise ValueError('Wrong lead configuration')
     log, = (Path.home()/'.claude/projects').glob('*/'+thread+'.jsonl')
     if log.resolve()!=log or not log.is_file() or log.stat().st_uid!=os.getuid():
         raise ValueError('Unverified transcript')
     with log.open() as stream:
-        if not any(r.get('sessionId')==thread and r.get('cwd')==str(ROOT)
+        models = [r['message'].get('model','') for r in map(json.loads,stream)
+                   if r.get('sessionId')==thread and r.get('cwd')==str(ROOT)
                    and r.get('type')=='assistant' and not r.get('isApiErrorMessage')
                    and r.get('message',{}).get('stop_reason')=='end_turn'
-                   for r in map(json.loads,stream)):
-            raise ValueError('First turn unfinished')
+                   ]
+        model = options[1]
+        if not models or not (models[-1]==model or models[-1].startswith('claude-'+model+'-')):
+            raise ValueError('First turn unfinished or model differs')
     _,_,_,_,actor,org,*_ = runpy.run_path(str(DEV/'diagnose.py'))['binding']()
     cfg = dict(client='claude',socket=socket,pane=pane,binary=str(binary),log=str(log),
                bash_child=False,actor=actor,org=org,label='ADP SoHub Claude',

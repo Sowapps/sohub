@@ -45,7 +45,33 @@ def private(path):
     return path.read_text().strip()
 
 
+def claude_settings(directory):
+    # A handover profile belongs to the project, independent of review workers.
+    requested = json.loads(private(directory/'claude-lead.json'))
+    if (set(requested) != {'thread','model','effort'} or
+            not re.fullmatch(r'[a-z][a-z0-9.-]{1,63}',requested['model']) or
+            requested['effort'] not in ('low','medium','high','xhigh','max') or
+            str(uuid.UUID(requested['thread'])) != requested['thread']):
+        raise ValueError('Invalid lead settings')
+    return requested
+
+
+def claude_options(directory, thread):
+    profile = claude_settings(directory)
+    if profile['thread'] != thread:
+        raise ValueError('Unrelated lead profile')
+    return ['--model',profile['model'],'--effort',profile['effort']]
+
+
+def claude_socket(directory):
+    if os.path.lexists(directory/'claude-lead.json'):
+        return str(directory/'claude-lead.sock')
+    return str(directory/'claude.sock')
+
+
 def binding(directory, client):
+    if client == 'claude' and os.path.lexists(directory/'claude-lead.json'):
+        return claude_settings(directory)['thread']
     value = private(directory / CLIENTS[client])
     if str(uuid.UUID(value)) != value:
         raise ValueError('Invalid thread')
@@ -56,6 +82,23 @@ def holder(directory):
     client = private(directory / 'holder')
     binding(directory, client)
     return client
+
+
+def running_claude(process, thread, project, installed):
+    """An upgrade can move the command symlink while the original client runs."""
+    binary = (process/'exe').resolve()
+    if binary == installed:
+        return True
+    if (binary.parent != installed.parent or binary.parent != Path.home()/'.local/share/claude/versions'
+            or not re.fullmatch(r'[0-9]+[.][0-9]+[.][0-9]+', binary.name)
+            or not binary.is_file() or binary.stat().st_uid != os.getuid()
+            or binary.stat().st_mode & 0o022):
+        return False
+    state = json.loads(private(Path.home()/'.claude/sessions'/(process.name+'.json')))
+    born = (process/'stat').read_text().rpartition(')')[2].split()[19]
+    return (state.get('version') == binary.name and state.get('sessionId') == thread
+            and state.get('pid') == int(process.name) and state.get('procStart') == born
+            and state.get('cwd') == str(project) and (process/'cwd').resolve() == project)
 
 
 def caller(directory, expected, *, native=True):
@@ -73,7 +116,8 @@ def caller(directory, expected, *, native=True):
         if pid <= 1:
             break
         process = Path('/proc', str(pid))
-        if (process/'exe').resolve() == binary:
+        if ((expected == 'codex' and (process/'exe').resolve() == binary)
+                or (expected == 'claude' and running_claude(process,thread,directory.parents[1],binary))):
             args = (process/'cmdline').read_bytes().split(b'\0')
             if expected == 'codex' and b'resume' in args and args[-2] == thread.encode():
                 return
@@ -219,14 +263,14 @@ def attach(client, directory, thread):
             return
         target = probe['check_target'](allow_paused=True)[1]
     else:
-        socket = str(directory/'claude.sock')
+        socket = claude_socket(directory)
         if not os.path.lexists(socket):
             return
         pid, target = sp.check_output(['tmux','-S',socket,'display-message','-p',
                 '-t','=adp-sohub-claude:','#{pane_pid} #{session_id}'], text=True).split()
         proc = Path('/proc',pid)
         args = (proc/'cmdline').read_bytes().split(b'\0')
-        if ((proc/'exe').resolve() != Path(shutil.which('claude')).resolve()
+        if (not running_claude(proc,thread,ROOT,Path(shutil.which('claude')).resolve())
                 or (proc/'cwd').resolve() != ROOT or not any(
                     k in (b'--session-id', b'--resume') and v == thread.encode()
                     for k,v in zip(args,args[1:]))):
@@ -257,7 +301,7 @@ def main(args):
         print('Standby only. Opening a conversation does not transfer authority.', flush=True)
     attach(client, directory, thread)
     if client == 'claude':
-        os.execvp('claude',['claude','--resume',thread])
+        os.execvp('claude',['claude','--resume',thread,*claude_options(directory,thread)])
     os.execvp('codex',['codex','resume','--sandbox','workspace-write','--no-alt-screen',
         '-c','model_reasoning_effort="high"','-c','tui.fullscreen_transcript=false',
         '-c','tui.status_line=["current-dir","git-branch","model-with-reasoning","context-used","five-hour-limit","weekly-limit"]',

@@ -113,3 +113,9 @@ The v1.1 development exercise reproduced two explicit HTTP 429 responses during 
 ### 25 December 2026 · Project handover
 
 With tmux 3.6, `display-message -p -t '=adp-sohub-claude'` returned an empty pane lookup on the dedicated socket. The explicit session separator in `'=adp-sohub-claude:'` returned the pinned pane. Verify actual pane metadata, executable and thread before attaching. A process visible at the Claude Code 2.1.347 trust dialog is not a completed first turn. A read-only subscription assignment can succeed while the interactive client is waiting. The native Codex 0.179.0 resume invocation can include options between the resume verb and the final thread argument. Recheck the [supervisor procedure](../scripts/dev/README.md#supervisor-handover) and the [disposable client tests](../tests/handover.py) after upgrades.
+
+### 25 December 2026 · Interactive lead profile
+
+Claude Code 2.1.347 launched via its resolved numeric path presented a numeric foreground name. The local terminal adapter correctly refused to claim it. The CLI symlink moved to 2.1.358 during first use. Launching the named Claude command retained the expected foreground name. Verify the installed version, actual process, model and reasoning setting separately. The dedicated lead uses the operator's selected interactive settings. Review worker defaults do not select a supervisor. A UI setting change does not replace a running executable.
+
+For a moved symlink, check the original versioned installation, session record owner, process ID and start time, project, thread and arguments. Check the first completed response in the pinned transcript before creating the development profile. Never repurpose an existing grant. See [launcher](../scripts/dev/README.md#supervisor-handover) and [fixture](../tests/claude-profile.py).
