@@ -102,6 +102,34 @@ if ($claude->answer() !== 'done') {
 }
 echo "Claude final text and isolation passed.\n";
 
+// Tools run together: each result follows its own call. A compaction restarts the chain inside the same turn.
+$row = static fn (string $type, ?string $parent, array $data = []) => $data + ['sessionId' => $thread, 'type' => $type,
+    'uuid' => (string) Uuid::v4(), 'parentUuid' => $parent, 'isSidechain' => false];
+$call = static fn (?string $parent) => $row('assistant', $parent, ['message' => ['role' => 'assistant',
+    'content' => [['type' => 'tool_use']], 'stop_reason' => 'tool_use']]);
+$result = static fn (?string $parent) => $row('user', $parent, ['message' => ['role' => 'user', 'content' => [['type' => 'tool_result']]]]);
+$open = $row('user', null, $user);
+$one = $call($open['uuid']);
+$two = $call($one['uuid']);
+$early = $result($one['uuid']);
+$late = $result($two['uuid']);
+$cut = $row('system', null, ['subtype' => 'compact_boundary', 'logicalParentUuid' => $late['uuid']]);
+$summary = $row('user', $cut['uuid'], ['isCompactSummary' => true, 'message' => ['role' => 'user', 'content' => 'private summary']]);
+$done = $row('assistant', $summary['uuid'], ['message' => ['role' => 'assistant', 'content' => [['type' => 'text', 'text' => 'both']],
+    'stop_reason' => 'end_turn']]);
+$parallel = new ClientTurn((string) Uuid::v7(), AgentClient::Claude, $thread, 'fixture');
+foreach ([$open, $one, $two, $early, $late] as $entry) $parallel->append($entry);
+foreach ([['logicalParentUuid' => (string) Uuid::v4()] + $cut, $result((string) Uuid::v4()), $row('user', $late['uuid'], $user)] as $foreign) {
+    try {
+        (clone $parallel)->append($foreign);
+        throw new LogicException('Foreign record accepted');
+    } catch (UnexpectedValueException) {
+    }
+}
+foreach ([$cut, $summary, $done, $row('system', $done['uuid'], ['subtype' => 'turn_duration'])] as $entry) $parallel->append($entry);
+if ($parallel->answer() !== 'both') throw new LogicException('Reply lost after parallel tools or compaction');
+echo "Parallel tools and compaction inside a turn passed.\n";
+
 $prior = (string) Uuid::v7();
 $waiting = new ClientTurn((string) Uuid::v7(), AgentClient::Codex, $thread, 'fixture', after: $prior);
 $priorEnd = $event('task_complete', ['turn_id' => $prior, 'root_turn_id' => $prior, 'last_agent_message' => 'private']);

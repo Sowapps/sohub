@@ -146,7 +146,7 @@ final class NativeTranscript
             }
             if (($entry['type'] ?? null) === 'system' && ($entry['subtype'] ?? null) === 'turn_duration') {
                 $this->working = null;
-            } elseif (($entry['type'] ?? null) === 'user' && !($entry['isMeta'] ?? false) && Uuid::isValid($entry['uuid'] ?? '')) {
+            } elseif (($entry['type'] ?? null) === 'user' && !($entry['isMeta'] ?? false) && !($entry['isCompactSummary'] ?? false) && Uuid::isValid($entry['uuid'] ?? '')) {
                 if (ClientTurn::interruption($entry)) {
                     $this->working = null;
                     continue;

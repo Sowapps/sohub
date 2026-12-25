@@ -130,6 +130,32 @@ $read = static function (array $between) use ($thread, $one, $two): ?string {
 $check($read($note) === 'Reply', 'A note about an image never loses the reply');
 $check($read(['turnCompanion'=>false] + $note) === null, 'Input from another agent opens a private turn');
 $check($read(['parentUuid'=>$uuid()] + $note) === null, 'A note from another branch proves nothing');
+// Tools run together, a compaction inside the turn, then an answer to the client's own background work.
+$play = static function (array $rows) use ($thread): array {
+    $reader = new VisibleEvents(AgentClient::Claude, $thread);
+    $texts = [];
+    foreach ($rows as $i => $line) if ($entry = $reader->append($line, $i, 'final')) $texts[] = $entry['text'];
+    return $texts;
+};
+$tool = static fn (string $parent) => ['type'=>'assistant','uuid'=>$uuid(),'parentUuid'=>$parent,'message'=>['role'=>'assistant',
+    'stop_reason'=>'tool_use','content'=>[['type'=>'tool_use']]]] + $base;
+$back = static fn (string $parent) => ['type'=>'user','uuid'=>$uuid(),'parentUuid'=>$parent,'message'=>['role'=>'user',
+    'content'=>[['type'=>'tool_result']]]] + $base;
+$a = $tool($one['uuid']);
+$b = $tool($a['uuid']);
+$first = $back($a['uuid']);
+$second = $back($b['uuid']);
+$cut = ['type'=>'system','subtype'=>'compact_boundary','uuid'=>$uuid(),'parentUuid'=>null,'logicalParentUuid'=>$second['uuid']] + $base;
+$summary = ['type'=>'user','uuid'=>$uuid(),'parentUuid'=>$cut['uuid'],'isCompactSummary'=>true,
+    'message'=>['role'=>'user','content'=>'Private summary']] + $base;
+$check($play([$one,$a,$b,$first,$second,['parentUuid'=>$second['uuid']]+$two]) === ['Local','Reply'], 'Parallel tools keep the reply');
+$check($play([$one,$a,$b,$first,$second,$cut,$summary,['parentUuid'=>$summary['uuid']]+$two]) === ['Local','Reply'],
+    'A compaction keeps the reply and never publishes its summary');
+$check($play([$one,$a,['logicalParentUuid'=>$uuid()]+$cut,$summary,['parentUuid'=>$summary['uuid']]+$two]) === ['Local'], 'Another conversation proves nothing');
+$notice = ['message'=>['role'=>'user','content'=>"<task-notification>\nprivate"],'origin'=>['kind'=>'task-notification'],'promptSource'=>'system'] + $one;
+$check($play([$notice,$two]) === ['Reply'], 'The answer to background work is shown, its notice is not');
+$check($play([['origin'=>['kind'=>'peer'],'isMeta'=>true]+$notice,$two]) === [] && $play([array_diff_key($notice,['origin'=>1]),$two]) === [],
+    'Input from another agent stays private');
 echo "Session sharing, catch-up, retry, origin and filters passed.\n";
 
 $host->policy['mode'] = 'demand';

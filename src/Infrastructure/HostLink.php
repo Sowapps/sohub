@@ -262,10 +262,17 @@ final readonly class HostLink implements Link
             INSERT INTO delivery_evidence (context_id, request_id, attempt_id, expected_revision, expires_at, evidence)
             VALUES (?, ?, ?, ?, ?, ?)
             SQL, [$host->id, $write->request_id, $attempt['id'], $row['revision'], $write->expires_at, $input->evidence]);
-        $this->db->run('UPDATE delivery_attempt SET outcome = ? WHERE id = ?', [$input->evidence, $attempt['id']]);
-        $row['state'] = $input->evidence === 'deferred' ? 'recorded' : $input->evidence;
+        // Proof that nothing was submitted is no reason to lose a message that is still expected. It returns to the
+        // queue, three times at most so that it can never hold the next ones for ever.
+        $again = $input->evidence === 'failed' && strtotime($row['deadline']) > time() && $this->db->run(<<<'SQL'
+            SELECT count(*) FROM delivery_evidence e JOIN delivery_attempt a ON a.id = e.attempt_id
+            WHERE a.delivery_id = ? AND e.evidence = 'failed'
+            SQL, [$row['id']])->fetchColumn() <= 3;
+        $outcome = $again ? 'deferred' : $input->evidence;
+        $this->db->run('UPDATE delivery_attempt SET outcome = ? WHERE id = ?', [$outcome, $attempt['id']]);
+        $row['state'] = $outcome === 'deferred' ? 'recorded' : $outcome;
         $row['revision'] = $this->advance($row['id'], $row['state']);
-        if ($input->evidence === 'deferred') {
+        if ($outcome === 'deferred') {
             $this->bus->dispatch(new Deliver($row['id']));
         }
         return $this->status($row, $attempt['id'], $write);

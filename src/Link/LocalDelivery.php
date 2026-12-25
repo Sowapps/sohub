@@ -112,6 +112,46 @@ final readonly class LocalDelivery
         }
     }
 
+    /**
+     * The prompt proved that this exact attempt never reached the client. Only then may the hub hand the same
+     * message over again. Anything else keeps the record that forbids a repeat.
+     */
+    public function withdrawn(string $delivery, string $attempt): bool
+    {
+        if (!preg_match('/^[0-9a-f-]{36}$/D', $delivery) || $this->directoryIdentity() !== $this->identity) {
+            return false;
+        }
+        $path = $this->directory.'/'.$delivery;
+        clearstatcache(true, $path);
+        $named = @lstat($path);
+        $file = $named && ($named['mode'] & 0170022) === 0100000 && $named['nlink'] === 1 ? @fopen($path, 'r+b') : false;
+        if (!$file) {
+            return false;
+        }
+        try {
+            $opened = fstat($file);
+            if ($opened['ino'] !== $named['ino'] || $opened['dev'] !== $named['dev'] || $opened['uid'] !== $this->identity[2]
+                || !flock($file, LOCK_EX | LOCK_NB) || fseek($file, max(0, $opened['size'] - 1024)) !== 0) {
+                return false;
+            }
+            $tail = (string) stream_get_contents($file);
+            $lines = explode("\n", rtrim($tail, "\n"));
+            $saved = str_ends_with($tail, "\n") ? json_decode(end($lines), true) : null;
+            if (!is_array($saved) || ($saved['attempt'] ?? null) !== $attempt || ($saved['contact'] ?? null) !== $this->contact
+                || ($saved['instance'] ?? null) !== $this->instance || !is_int($saved['revision'] ?? null)) {
+                return false;
+            }
+            // A confirmed submission is never undone, whatever is claimed later.
+            if (($saved['state'] ?? null) === Submission::Unknown->value) {
+                $this->append($file, ['state' => Submission::Deferred->value] + $saved);
+                return true;
+            }
+            return ($saved['state'] ?? null) === Submission::Deferred->value;
+        } finally {
+            fclose($file);
+        }
+    }
+
     private function directoryIdentity(): array
     {
         clearstatcache(true, $this->directory);
@@ -124,10 +164,15 @@ final readonly class LocalDelivery
 
     private function record($file, SubmissionRequest $request, Submission $outcome): void
     {
-        $json = json_encode([
+        $this->append($file, [
             'message' => $request->message, 'contact' => $this->contact, 'instance' => $this->instance,
             'revision' => $request->revision, 'attempt' => $request->attempt, 'state' => $outcome->value,
-        ], JSON_THROW_ON_ERROR)."\n";
+        ]);
+    }
+
+    private function append($file, array $record): void
+    {
+        $json = json_encode($record, JSON_THROW_ON_ERROR)."\n";
         if (fseek($file, 0, SEEK_END) !== 0 || fwrite($file, $json) !== strlen($json) || !fsync($file)) {
             throw new RuntimeException('Cannot persist delivery record.');
         }

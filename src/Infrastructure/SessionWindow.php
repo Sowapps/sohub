@@ -128,6 +128,24 @@ final class SessionWindow
     }
 
     /**
+     * A session that reports ends the earlier connections of its own conversation that fell silent. The phone
+     * then shows one row with the whole history, without asking anything of the person.
+     */
+    public static function succeeded(Database $db, string $contact): void
+    {
+        $db->run('WITH owned AS ('.self::OWNED.') '.<<<'SQL'
+            UPDATE contact_point p SET ended_at = a.observed_at
+            FROM owned mine JOIN session_thread t ON t.contact_id = mine.contact
+            JOIN session_thread same ON same.thread_key = t.thread_key AND same.contact_id < mine.contact
+            JOIN owned o ON o.contact = same.contact AND o.closed IS NULL AND o.actor_id = mine.actor_id
+                AND o.source_id = mine.source_id AND o.organization_id = mine.organization_id
+            JOIN session_activity a ON a.contact_id = o.contact AND a.instance_id = o.instance_id
+                AND a.observed_at < clock_timestamp() - interval '2 minutes'
+            WHERE mine.contact = ? AND p.id = o.contact AND p.ended_at IS NULL
+            SQL, [$contact]);
+    }
+
+    /**
      * The closed connection that a new offer of the same conversation continues. A live one, another
      * name or an unknown thread gives nothing, and the offer then stands on its own.
      *

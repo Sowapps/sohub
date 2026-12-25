@@ -117,9 +117,20 @@ try {
     $f->check($driver->submit($request) === Submission::Unknown, 'Uncertain after external effect');
     $f->check($restart->submit($request) === Submission::Unknown, 'Recovery still uncertain');
     $f->check(count($prompt->writes) === 2, 'No repeat under uncertainty');
+    // Only a proof about this exact attempt allows the same message again. A confirmed one never comes back.
+    $f->check(!$driver->withdrawn($request->delivery, $f->id('another-attempt')) && !$driver->withdrawn('../'.$request->delivery, $request->attempt)
+        && !$wrongSession->withdrawn($request->delivery, $request->attempt) && $restart->submit($request) === Submission::Unknown,
+        'Foreign proof changes nothing');
+    $f->check($driver->withdrawn($request->delivery, $request->attempt) && $driver->withdrawn($request->delivery, $request->attempt),
+        'Proven withdrawal recorded once');
+    $prompt->state = 'idle';
+    $request = $next();
+    $f->check($restart->submit($request) === Submission::Transmitted && count($prompt->writes) === 3, 'Handed over again');
+    $f->check(!$restart->withdrawn($request->delivery, $request->attempt) && $restart->submit($next()) === Submission::Unknown,
+        'A confirmed submission is never undone');
     file_put_contents($dir.'/'.$request->delivery, '{"state":', FILE_APPEND);
     $f->check($restart->submit($next()) === Submission::Unknown, 'Torn journal blocks submission');
-    $f->check(count($prompt->writes) === 2, 'Torn record cannot cause an extra effect');
+    $f->check(count($prompt->writes) === 3, 'Torn record cannot cause an extra effect');
 } finally {
     foreach (glob($dir.'/*') as $path) {
         unlink($path);

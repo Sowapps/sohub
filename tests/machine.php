@@ -145,7 +145,10 @@ try {
     $transport->delayed=true;
     $link->poll();
     $f->check(count($prompt->writes)===1 && $f->api('phone','messages.get.v1?message_id='.$delayed['id'],200)
-        ['result']['deliveries'][0]['state']==='failed','No late deferral, retry or terminal input');
+        ['result']['deliveries'][0]['state']==='recorded','Nothing typed too late, and the message returns to the queue');
+    $link->poll();
+    $f->check(count($prompt->writes)===2 && $f->api('phone','messages.get.v1?message_id='.$delayed['id'],200)
+        ['result']['deliveries'][0]['state']==='transmitted','It is then typed exactly once');
     foreach ([Operation::Dispatch, Operation::Acknowledge, null] as $i => $drop) {
         $case = $f->api('phone', 'messages.send.v1', 202, $f->write('disruption-'.$i))['result'];
         $transport->drop = $drop;

@@ -70,6 +70,7 @@ final class SessionActivity
                 $data->server??null,$data->project??null,$fingerprint,$data->incident??null,$data->incident??null])->fetchColumn()) {
             throw new Fault('stale_revision',409,'A newer observation is available.');
         }
+        if ($row) SessionWindow::succeeded($db, $id);
         if ($row && $messages) {
             // Keep the first evidence only. A host cannot promote a different
             // session, a pending dispatch, a local observation or a guided queue.

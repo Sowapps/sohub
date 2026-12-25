@@ -13,6 +13,8 @@ use UnexpectedValueException;
 final class ClientTurn
 {
     private ?string $turn = null;
+    /** @var array<string,true> */
+    private array $records = [];
     private bool $received = false;
     private ?string $answer = null;
     private bool $superseded = false;
@@ -274,11 +276,18 @@ final class ClientTurn
             }
             $this->received = true;
             $this->base = $entry['uuid'];
+            $this->records = [];
         } else {
-            if (($entry['parentUuid'] ?? null) !== $this->turn) {
+            // Results of tools run together each follow their own call, not the last record. Any record of this
+            // turn is a valid parent. Another branch never is.
+            $boundary = $type === 'system' && ($entry['subtype'] ?? null) === 'compact_boundary';
+            if (!isset($this->records[$entry[$boundary ? 'logicalParentUuid' : 'parentUuid'] ?? ''])) {
                 throw new UnexpectedValueException('Broken client event chain.');
             }
-            if ($type === 'user') {
+            if ($type === 'user' && ($entry['isCompactSummary'] ?? false)) {
+                // Written by the client when it compacts its context inside this turn.
+                $this->candidate = null;
+            } elseif ($type === 'user') {
                 if (!is_array($body) || !$body) {
                     throw new UnexpectedValueException('Concurrent turn.');
                 }
@@ -307,6 +316,7 @@ final class ClientTurn
             }
         }
         $this->turn = $entry['uuid'];
+        $this->records[$entry['uuid']] = true;
     }
 
     private function finish(string $text): void

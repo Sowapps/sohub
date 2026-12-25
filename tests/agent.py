@@ -30,6 +30,22 @@ def post():
 
 
 os.umask(0o077)
+# A relay that died leaves its socket. Only the listening one counts, and two listening ones stay ambiguous.
+import socket as sockets
+with tempfile.TemporaryDirectory(prefix='sh-') as raw:
+    folder, live, dead = Path(raw).resolve(), *(str(uuid.uuid4()) for _ in range(2))
+    with sockets.socket(sockets.AF_UNIX) as old:
+        old.bind(str(folder/(dead+'.sock')))
+        old.listen()
+    with sockets.socket(sockets.AF_UNIX) as new, patch.dict(module, select=lambda _:((1,)*6,folder,'log','claude')):
+        refused(agent['resolve'])
+        new.bind(str(folder/(live+'.sock')))
+        new.listen()
+        assert agent['resolve']()[1] == live
+        with sockets.socket(sockets.AF_UNIX) as other:
+            other.bind(str(folder/(str(uuid.uuid4())+'.sock')))
+            other.listen()
+            refused(agent['resolve'])
 with tempfile.TemporaryDirectory() as root:
     directory = Path(root)/"ledger"
     contact = str(uuid.uuid4())

@@ -11,7 +11,8 @@ use Symfony\Component\Uid\Uuid;
 final class VisibleEvents
 {
     private ?string $turn = null;
-    private ?string $previous = null;
+    /** @var array<string,true> Records of the current Claude turn. Tools run together give several branches. */
+    private array $turnRecords = [];
     private bool $local = false;
     private bool $remote = false;
     private bool $mixed = false;
@@ -117,35 +118,51 @@ final class VisibleEvents
         $message = $entry['message'] ?? [];
         $body = $message['content'] ?? null;
         $note = $entry['attachment'] ?? [];
+        $inside = isset($this->turnRecords[$entry['parentUuid'] ?? '']);
+        if ($type === 'system' && ($entry['subtype'] ?? '') === 'compact_boundary'
+            && isset($this->turnRecords[$entry['logicalParentUuid'] ?? ''])) {
+            $inside = true;
+        }
+        if ($type === 'user' && ($entry['isCompactSummary'] ?? false)) {
+            // The client summarized its context and goes on with the same turn. Nobody wrote this text.
+            $this->turnRecords = $inside ? $this->turnRecords + [$id => true] : [];
+            return null;
+        }
         if ($type === 'attachment' && ($note['type'] ?? '') === 'queued_command' && ($note['commandMode'] ?? '') === 'prompt'
             && ($note['origin']['kind'] ?? '') === 'human' && is_string($note['prompt'] ?? null)
-            && ($entry['parentUuid'] ?? '') === $this->previous && !preg_match("~^(?:\x3a ')?\\[SoHub ~", $note['prompt'])) {
+            && $inside && !preg_match("~^(?:\x3a ')?\\[SoHub ~", $note['prompt'])) {
             // Typed on the computer during the current turn. The turn itself keeps its audience.
-            $this->previous = $id;
+            $this->turnRecords[$id] = true;
             return [$id, 'local', $note['prompt']];
         }
-        if ($type === 'user' && ($entry['isMeta'] ?? false) && ($entry['turnCompanion'] ?? false) && $this->previous
-            && ($entry['parentUuid'] ?? '') === $this->previous) {
+        if ($type === 'user' && ($entry['isMeta'] ?? false) && ($entry['turnCompanion'] ?? false) && $inside) {
             // A note added by the client inside this turn, for example the scale of an image. Same turn, same audience.
-            $this->previous = $id;
+            $this->turnRecords[$id] = true;
             return null;
         }
         if ($type === 'user' && is_string($body)) {
-            $this->previous = $id;
+            $this->turnRecords = [$id => true];
             $this->local = $this->remote = false;
             if (($entry['isMeta'] ?? false) || ($message['role'] ?? '') !== 'user') {
                 return null;
             }
+            if (($entry['origin']['kind'] ?? '') === 'task-notification' && ($entry['promptSource'] ?? '') === 'system'
+                && str_starts_with($body, '<task-notification>')) {
+                // The client itself resumes the conversation when its own background work ends. The notice stays
+                // private, the answer is for the person who follows this conversation.
+                $this->local = true;
+                return null;
+            }
             return $this->user($id, $body);
         }
-        if (!in_array($type, ['user', 'assistant', 'attachment', 'system'], true) || !$this->previous) {
+        if (!in_array($type, ['user', 'assistant', 'attachment', 'system'], true) || !$this->turnRecords) {
             return null;
         }
-        if (($entry['parentUuid'] ?? '') !== $this->previous) {
-            $this->previous = null;
+        if (!$inside) {
+            $this->turnRecords = [];
             return null;
         }
-        $this->previous = $id;
+        $this->turnRecords[$id] = true;
         if ($type !== 'assistant' || !is_array($body) || ($message['role'] ?? '') !== 'assistant'
             || ($entry['isApiErrorMessage'] ?? false) || ($entry['isMeta'] ?? false)) {
             return null;

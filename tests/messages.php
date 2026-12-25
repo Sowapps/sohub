@@ -121,9 +121,20 @@ $proof['request_id']=$f->id('withdrawal');
 $proof['input']['evidence']='failed';
 $f->api('host',$ack,409,$proof,'stale_revision');
 $proof['expected_revision']=3;
-$f->check($f->api('host',$ack,200,$proof)['result']['state']==='failed','Withdrawal closes this attempt');
+$f->check($f->api('host',$ack,200,$proof)['result']['state']==='recorded','A proven withdrawal returns the message to the queue');
 $f->api('host',$ack,200,$proof);
-$f->check(array_column($f->api('host',$poll,200)['result']['items'],'id')===[$nextId],'Only the following input released');
+$f->check($f->api('host',$poll,200)['result']['items'][0]['id']===$staged,'It leaves first, in its original order');
+// Three times at most. A message that can never be typed must not hold the next ones for ever.
+for ($i=1;$i<=3;$i++) {
+    $revision = (int) $f->sql('SELECT revision FROM delivery WHERE id=?',[$staged])->fetchColumn();
+    $claim = $f->api('host',$dispatch,202,['request_id'=>$f->id('again-'.$i),'expected_revision'=>$revision,
+        'expires_at'=>gmdate('Y-m-d\TH:i:s\Z',time()+60),'input'=>['delivery_id'=>$staged,'instance'=>$f->id('agent.run')]])['result'];
+    $state = $f->api('host',$ack,200,['request_id'=>$f->id('again-proof-'.$i),'expected_revision'=>$claim['revision'],
+        'expires_at'=>gmdate('Y-m-d\TH:i:s\Z',time()+60),
+        'input'=>['delivery_id'=>$staged,'attempt_id'=>$claim['attempt_id'],'evidence'=>'failed']])['result']['state'];
+    $f->check($state === ($i < 3 ? 'recorded' : 'failed'), 'Bounded return to the queue');
+}
+$f->check(array_column($f->api('host',$poll,200)['result']['items'],'id')===[$nextId],'Then the following input is released');
 $pendingBeforeRemoval = $f->api('phone', $send, 202, $f->write('before-removal'))['result'];
 $staleAttempt = [
     'request_id' => $f->id('stale-attempt'), 'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 60),

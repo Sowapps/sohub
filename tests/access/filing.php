@@ -88,3 +88,26 @@ $choices->run("INSERT INTO session_activity (contact_id, instance_id, request_id
 $f->check(!$end('Filing desk', $threadOf) && !$choices->run('SELECT 1 FROM host_binding WHERE target_id = ? AND revoked_at IS NULL', [$old])->fetchColumn()
     && SessionWindow::previous($choices, $own['actor_id'], $own['organization_id'], 'Filing desk', $threadOf)[0] === $filing,
     'The connection closed since is continued');
+
+// The new connection of a conversation ends the silent earlier one by itself, never a reporting or a later one.
+$pairThread = hash('sha256', 'pair thread');
+$pair = [];
+foreach (['before', 'after'] as $name) {
+    $pair[$name] = $call(Operation::Register, ['sharing' => true, 'thread_key' => $pairThread, 'instance' => $f->id('pair.'.$name)] + $registration,
+        bearer: $otherHost['credential'])['contact_point_id'];
+    $choices->run("INSERT INTO session_activity (contact_id, instance_id, request_id, state, client, observed_at)
+        VALUES (?, ?, ?, 'idle', 'claude', clock_timestamp())", [$pair[$name], $f->id('pair.'.$name), $f->id('pair.seen.'.$name)]);
+}
+$open = static fn (string $name) => !$choices->run('SELECT ended_at FROM contact_point WHERE id = ?', [$pair[$name]])->fetchColumn();
+$silent = static fn (string $name, int $seconds) => $choices->run('UPDATE session_activity SET observed_at = clock_timestamp() - make_interval(secs => ?)
+    WHERE contact_id = ?', [$seconds, $pair[$name]]);
+SessionWindow::succeeded($choices, $pair['after']);
+$f->check($open('before') && $open('after'), 'Two reporting sessions stay');
+$silent('after', 300);
+SessionWindow::succeeded($choices, $pair['before']);
+$f->check($open('after'), 'An earlier session never ends a later one');
+$silent('before', 300);
+$call(Operation::Activity, ['contact_point_id' => $pair['after'], 'instance' => $f->id('pair.after'), 'state' => 'idle', 'client' => 'claude',
+    'observed_at' => gmdate('Y-m-d\TH:i:s\Z')], bearer: $otherHost['credential']);
+$f->check(!$open('before') && $open('after') && isset($list(false)[$pair['after']]) && !isset($list(false)[$pair['before']]),
+    'One report leaves a single row for the conversation');

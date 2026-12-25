@@ -48,6 +48,11 @@ def candidates():
             continue
 
 
+def listening():
+    rows = (row.split(None,7) for row in Path('/proc/net/unix').read_text().splitlines()[1:])
+    return {row[7] for row in rows if len(row) == 8 and int(row[3],16) & 0x10000}
+
+
 def resolve():
     tree = parents()
     pin, ledger, log, client = select(tree)
@@ -56,7 +61,9 @@ def resolve():
         if os.getenv('CODEX_THREAD_ID',thread) != thread:
             raise ValueError('Different thread')
     LINKS['owned'](ledger,stat.S_ISDIR)
-    socket, = ledger.glob('*.sock')
+    # A relay that died leaves its socket behind. Only a listening one can publish.
+    heard = listening()
+    socket, = [item for item in ledger.glob('*.sock') if str(item) in heard]
     if socket.is_symlink() or not socket.is_socket() or socket.stat().st_uid != os.getuid():
         raise ValueError('No publisher')
     return ledger, LINKS['uuid_of'](socket.stem), client, pin

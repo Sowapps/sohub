@@ -94,6 +94,10 @@ final readonly class MachineLink
             $this->prompt?->evidence(null);
             return;
         }
+        if ($ack['input']['evidence'] === 'failed') {
+            // Before the hub may queue it again. Without this record the next attempt would stay uncertain.
+            foreach ($this->bindings as $binding) $binding->withdrawn($ack['input']['delivery_id'], $ack['input']['attempt_id']);
+        }
         $evidence = $this->call(Operation::Acknowledge, $ack)['result'];
         if ($evidence['id'] !== $ack['input']['delivery_id'] || $evidence['attempt_id'] !== $ack['input']['attempt_id']
             || $evidence['revision'] <= $ack['expected_revision']) {
