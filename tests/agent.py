@@ -66,11 +66,16 @@ with tempfile.TemporaryDirectory() as root:
         publish.side_effect=[subprocess.TimeoutExpired('post',18),subprocess.CompletedProcess([],0)]
         assert announce(b'Checking recovery\n5 min, finish 10:42')==0
         assert publish.call_args_list[-1]==publish.call_args_list[-2]
+        publish.side_effect=[subprocess.CompletedProcess([],1),subprocess.CompletedProcess([],0)]
+        assert post()==0 and publish.call_args_list[-1]==publish.call_args_list[-2]
+        publish.side_effect=[subprocess.CompletedProcess([],3)]
+        assert post()==3
+        print('Unconfirmed MCP update retried with same key and payload, explicit stop respected')
         changed=directory,contact,'codex',pin+(9,)
         with patch.dict(module,resolve=Mock(side_effect=[target,target,changed])):
             publish.side_effect=[subprocess.CompletedProcess([],1)]
             refused(lambda:announce(b'Checking recovery\n5 min, finish 10:42'))
         target = changed
         refused(post)
-        assert publish.call_count==6
+        assert publish.call_count==9
 print('Agent routing, wrong caller, wrong answer, changed binding and explicit post passed.')

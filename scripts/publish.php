@@ -41,6 +41,11 @@ try {
         throw new RuntimeException();
     }
     $id = trim((string) fgets($client, 64));
+    if ($id === 'stop' || preg_match('/^wait [0-9]+$/D',$id)) {
+        fwrite(STDERR,$id==='stop' ? "Publication not confirmed. Check the link before continuing.\n"
+            : "Publication rate limited. ".$id." seconds before another attempt.\n");
+        exit(3);
+    }
     if (!Uuid::isValid($id)) {
         throw new RuntimeException();
     }
