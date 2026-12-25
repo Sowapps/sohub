@@ -67,6 +67,15 @@ def claude_options(directory, thread):
 WINDOW = ['--autocompact','1000000']
 
 
+def claude_terminal(directory, thread):
+    """Open the conversation in its dedicated terminal, the one the phone link is prepared for."""
+    dev = ROOT/'scripts/dev'
+    # Same choice as Codex below: outside full screen the history and the selection stay with the console.
+    return ['tmux','-S',claude_socket(directory),'-f',str(dev/'console.conf'),'new-session','-s','adp-sohub-claude','-c',str(ROOT),
+            '-e','CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1','-e','SOHUB_CONSOLE_COPY='+str(dev/'console.py'),
+            shutil.which('claude'),'--resume',thread,'--name','ADP SoHub Claude',*claude_options(directory,thread),*WINDOW]
+
+
 def claude_socket(directory):
     if os.path.lexists(directory/'claude-lead.json'):
         return str(directory/'claude-lead.sock')
@@ -311,7 +320,7 @@ def main(args):
         print('Standby only. Opening a conversation does not transfer authority.', flush=True)
     attach(client, directory, thread)
     if client == 'claude':
-        os.execvp('claude',['claude','--resume',thread,*claude_options(directory,thread),*WINDOW])
+        os.execvp('tmux',claude_terminal(directory,thread))
     os.execvp('codex',['codex','resume','--sandbox','workspace-write','--no-alt-screen',
         '-c','model_reasoning_effort="high"','-c','tui.fullscreen_transcript=false',
         '-c','tui.status_line=["current-dir","git-branch","model-with-reasoning","context-used","five-hour-limit","weekly-limit"]',

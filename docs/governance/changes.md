@@ -90,3 +90,9 @@ The operator requested a documented return point before the handover, plans whos
 - **Resumption.** Each plan keeps `local/plan-*/etat.md` with its approval, state, remaining steps, findings and remarks. Update it at each lot and read it first after a context compaction.
 - **Ownership.** The supervisor resolves unexplained state in the repository. Four uncommitted files had been carried since 22 December as the operator's work. They were an abandoned experiment, now kept in a local branch, and the checkout must stay clean between plans.
 - **Relay.** `links.py reload NAME` replaces the manual procedure, and `links.py list` reports a relay older than the installed code.
+
+### AJ · 25 December 2026 · Same comfort after a change of client
+
+- **Client change.** The operator could no longer copy text after the move from Codex to Claude. Codex was launched outside full screen and Claude was not. Before handing a project from one client to another, compare the launch options, the copy, the wheel and the status line, and correct the gaps in the launcher. The operator configures nothing. See the [guide](../../scripts/dev/README.md#copy-from-the-claude-terminal) and its [test](../../tests/console.py).
+- **Dedicated terminal.** The launcher now opens Claude in the terminal that the phone link is prepared for. It previously resumed in the current shell, where no link could follow.
+- **Plans.** Give the plan at once and put analysis and design inside its lots. Offer all available work in one plan.

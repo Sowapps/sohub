@@ -3,8 +3,11 @@
 """Exercise first enrollment from synthetic data, without reading a native session."""
 from pathlib import Path
 import json
+import os
 import runpy
+import subprocess
 import tempfile
+import time
 import uuid
 from unittest.mock import patch
 
@@ -96,3 +99,33 @@ with tempfile.TemporaryDirectory() as work, patch.object(Path,'home',return_valu
     assert not live(proc,thread,home,current)
 print('Upgraded command, original client, PID reuse and unrelated session checks passed.')
 assert runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/dev/adp.py'))['WINDOW'] == ['--autocompact','1000000'], 'The launcher keeps the one-million-token window'
+
+# The launcher opens the resumed conversation in the dedicated terminal, outside full screen and as the pane process.
+with tempfile.TemporaryDirectory(prefix='sohub-launch-') as name:
+    folder = Path(name)
+    adp = runpy.run_path(str(source/'scripts/dev/adp.py'))
+    (folder/'claude-lead.json').write_text(json.dumps(dict(thread=thread,model='opus',effort='high')))
+    (folder/'claude-lead.json').chmod(0o600)
+    stub = folder/'claude'
+    stub.write_text('#!/bin/sh\nprintf "%s\\n" "$CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN" "$$" "$@" > "'+name+'/seen.tmp"\n'
+                    'mv "'+name+'/seen.tmp" "'+name+'/seen"\nexec sleep 20\n')
+    stub.chmod(0o700)
+    before = os.environ['PATH']
+    os.environ['PATH'] = name+':'+before
+    command = adp['claude_terminal'](folder,thread)
+    command.insert(command.index('new-session')+1,'-d')
+    try:
+        subprocess.run(command,check=True,timeout=5)
+        for _ in range(50):
+            if (folder/'seen').exists(): break
+            time.sleep(.1)
+        shown = subprocess.check_output(['tmux','-S',name+'/claude-lead.sock','display-message','-p','-t','=adp-sohub-claude:',
+                                         '#{pane_pid} #{mouse} #{status}'],text=True,timeout=5).split()
+        seen = (folder/'seen').read_text().splitlines()
+        assert seen == ['1',shown[0],'--resume',thread,'--name','ADP SoHub Claude','--model','opus','--effort','high','--autocompact','1000000'], seen
+        assert shown[1:] == ['1','off'], shown
+        assert subprocess.run(command,capture_output=True,timeout=5).returncode, 'A second copy must be refused'
+    finally:
+        os.environ['PATH'] = before
+        subprocess.run(['tmux','-S',name+'/claude-lead.sock','kill-server'],capture_output=True)
+print('Dedicated launch checked: classic screen, console settings, single copy.')
