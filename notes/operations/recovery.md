@@ -20,6 +20,8 @@ bash scripts/dev/test-docker.sh --check
 bash scripts/dev/forge.sh check
 ```
 
+On the development host, run `source local/runtime/env.sh` from the primary checkout first when it exists. The default PHP there can be older. `tests/agent.py` then times out waiting for a connection instead of naming the version. An isolated clone also needs `vendor`.
+
 Requirements are PHP 8.5 with pdo_pgsql, Composer, a dedicated PostgreSQL 18 test database whose role can create a schema, Node 24, Chromium and Playwright for browser checks, and tmux for terminal checks. Keep database credentials outside the checkout.
 
 ## 3. Verify without touching data

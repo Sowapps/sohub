@@ -19,7 +19,7 @@ Read and maintain the [release register](docs/governance/releases.md) across ses
 - Update the target, visual system and mockups before any interface implementation. Never draw interface mockups in ASCII or text art. Present rendered web mockups on the workshop site and link directly to the relevant screen. Verify that the shared copy matches the reviewed version.
 - Prefer scoped versioned project scripts for container work. Keep the application, model clients, development hosting and production permissions distinct.
 
-Use the [repeatable checks](scripts/dev/README.md#repeatable-checks) for setup, tests, log summaries and assignment reviews. When a repeated procedure is missing, add a scoped script and reference it in the development guide within the approved tooling scope.
+Use the [repeatable checks](scripts/dev/README.md#repeatable-checks) for setup, tests, log summaries and assignment reviews. When a repeated procedure is missing, add a scoped script and reference it in the development guide within the approved tooling scope. Put one-off steps in a short readable script under a subfolder of `local/`, never in a long inline command. Run one step per command so the operator can review it.
 
 ## Plans and process changes
 

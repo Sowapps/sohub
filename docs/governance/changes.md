@@ -74,4 +74,5 @@ The operator requested a documented return point before the handover, plans whos
 - **Tags.** The push check accepted only a tag on the current commit and any name under the `tag` scope. It refused annotated tags and earlier releases. It now accepts a new tag only when the approved plan names it with its full commit, already on main. This supersedes the unnamed `tag` permission. Moving, deleting or publishing an unlisted tag remains refused. Verify with [the handover exercise](../../tests/handover.py) and [the authority checks](../../tests/authority.py).
 - **Progress.** The [v1.1 register](v1.1.md) replaces the V1 percentage in plans and reports. The V1 count is unchanged.
 - **Presentation and names.** [Shared rules](../../AGENTS.md) now cover both. Check each plan before showing it.
+- **Readable commands.** The operator refused a long inline command that tested, integrated and published at once. One-off steps now go in a short script under `local/`, run one at a time.
 - **Waiver.** The operator chose self-review for AG, without a rehearsal of the [return procedure](../../notes/handover/before-AF.md) or an independent review. This applies to AG only.
