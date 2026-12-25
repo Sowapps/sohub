@@ -26,6 +26,11 @@
     }
     let subscription, info, enabled, reading = false, writing = false;
     function display() {
+        if (!enabled && Notification.permission==='denied') {
+            control.hidden = true;
+            label.textContent = t.pushUnavailable;
+            return;
+        }
         label.textContent = enabled ? t.pushOn : t.pushOff;
         control.textContent = enabled ? t.pushDisable : t.pushEnable;
         control.hidden = false;

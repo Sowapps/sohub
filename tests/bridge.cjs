@@ -215,9 +215,21 @@ async function enablePush(phone) {
     };
     await phone.route(hub+'/app/push',inspect);
     await phone.goto(hub+'/app/access');
-    await click(phone, 'Enable notifications');
+    const enable = phone.getByRole('button',{name:'Enable notifications'});
+    await enable.waitFor();
     assert.equal(reads,2);
     await phone.unroute(hub+'/app/push',inspect);
+    await phone.evaluate(()=>{
+        Object.defineProperty(Notification,'permission',{value:'denied',configurable:true});
+        window.dispatchEvent(new Event('online'));
+    });
+    await enable.waitFor({state:'hidden'});
+    await phone.evaluate(()=>{
+        delete Notification.permission;
+        Object.defineProperty(Notification,'permission',{value:'granted',configurable:true});
+        window.dispatchEvent(new Event('online'));
+    });
+    await enable.click();
     console.log('Notification settings recovered after interrupted status without automatic subscription');
     await phone.getByRole('button', {name:'Disable notifications'}).waitFor();
     await phone.goto(hub+'/app/');

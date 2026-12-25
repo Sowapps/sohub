@@ -182,6 +182,32 @@ module.exports = async function inbox(context,base) {
         await wake();
         await lookup;
         assert.equal(await notice.count(),0);
+        missing=false;
+        prefetchGate=pause();
+        add('Across sleep');
+        const previewRead = r=>r.url().includes('messages.list.v1?') && r.url().includes('limit=5');
+        const asleep = page.waitForRequest(previewRead);
+        await wake();
+        await asleep;
+        await page.evaluate(()=>{
+            Object.defineProperty(document,'hidden',{value:true,configurable:true});
+            document.dispatchEvent(new Event('visibilitychange'));
+        });
+        const late=page.waitForResponse(previewRead);
+        prefetchGate.resume();
+        await late;
+        const fresh=page.waitForResponse(previewRead);
+        await page.evaluate(()=>{
+            delete document.hidden;
+            document.dispatchEvent(new Event('visibilitychange'));
+        });
+        await wake();
+        await fresh;
+        await page.waitForFunction(()=>!!sessionStorage.getItem('sohub.inbox.v1'));
+        assert.equal(await notice.count(),0,'Do not resurrect a stale notification');
+        assert.equal(await draft.inputValue(),'Private draft A');
+        assert(unopened().length>0);
+        console.log('Suspended preview reread after wake, draft and unread retained');
         // A delayed response must not reintroduce a notice or storage after revocation.
         missing=false;
         prefetchGate=pause();

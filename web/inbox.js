@@ -232,7 +232,7 @@ function watchInbox(managing, visible, stale) {
                 const point = found.get(id);
                 if (point) await preload(point,deliveries,epoch);
                 else forget(id);
-                wanted.delete(id);
+                if (!stale(epoch)) wanted.delete(id);
             }
             failures = 0;
         } catch (error) {
@@ -245,6 +245,13 @@ function watchInbox(managing, visible, stale) {
                 }
             } else failures = 0;
         } finally {
+            // A suspension can invalidate an in-flight authorized read after
+            // the delivery was acknowledged. Carry IDs only, without an alert.
+            if (!ended && stale(epoch)) {
+                for (const id of wanted.keys()) {
+                    if (id!==current() && !pending.has(id)) pending.set(id,null);
+                }
+            }
             busy = false;
             next = Date.now()+1000*Math.max(1,2**(failures-1));
             if (pending.size) void flush(epoch,false);
@@ -267,7 +274,8 @@ function watchInbox(managing, visible, stale) {
         close();
         clearPanel();
         clearTimeout(timer);
-        pending.clear();
+        if (ended) pending.clear();
+        else for (const id of pending.keys()) pending.set(id,null);
         failures = 0;
     }
     document.addEventListener('visibilitychange',suspend);
