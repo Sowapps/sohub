@@ -19,7 +19,8 @@ module.exports = async function inbox(context,base) {
         const wait = new Promise(resolve=>{resume=resolve;});
         return {resume,wait};
     };
-    let interrupt = true, gate, prefetchGate, missing = false, foreign = false, revoked = false, paged = 0;
+    // Four failures in a row used to drop the alert for good.
+    let interrupt = 4, refuseKey = false, refusedKeys = 0, gate, prefetchGate, missing = false, foreign = false, revoked = false, paged = 0;
     page.on('pageerror',err=>errors.push(err.message));
     await page.route(base+'/app/v1/**',async route=>{
         const req=route.request(), url = new URL(req.url()), op=url.pathname.split('/').pop();
@@ -32,7 +33,7 @@ module.exports = async function inbox(context,base) {
                 [peers[0],{...peers[1],preview,unread:unopened().length+pending().length}];
             if (url.searchParams.get('limit')==='100' && !missing) {
                 if (interrupt && unopened().length) {
-                    interrupt = false;
+                    interrupt--;
                     return route.abort();
                 }
                 if (url.searchParams.get('cursor')==='further') {
@@ -71,6 +72,12 @@ module.exports = async function inbox(context,base) {
         } else return route.continue();
         return route.fulfill({json:{request_id:body?.request_id,result}});
     });
+    await page.route(base+'/app/outbox-key',route=>{
+        if (!refuseKey) return route.continue();
+        refuseKey = false;
+        refusedKeys++;
+        return route.fulfill({status:503});
+    });
     const notice = page.locator('#inboxNotice'), open = notice.locator('button').first();
     const rows = page.locator('#rows button'), draft = page.locator('#draft');
     const provisional = page.locator('#recentInbox');
@@ -79,9 +86,10 @@ module.exports = async function inbox(context,base) {
         await page.goto(base+'/app/');
         await rows.first().click();
         await draft.fill('Private draft A');
+        refuseKey = true;
         add(message);
         await wake();
-        await notice.waitFor();
+        await notice.waitFor({timeout:25000});
         assert.equal(await draft.inputValue(),'Private draft A');
         assert(await draft.evaluate(node=>document.activeElement===node));
         assert.equal(await page.locator('#history article').count(),0);
@@ -92,7 +100,9 @@ module.exports = async function inbox(context,base) {
             [...node.children].every(button=>button.offsetHeight>=44) && !node.textContent.includes('Private')));
         assert.deepEqual(reads,[b]);
         assert.equal(paged,1);
-        assert.equal(interrupt,false);
+        assert.equal(interrupt,0);
+        assert.equal(refusedKeys,1);
+        assert.equal(await page.evaluate(()=>sessionStorage.getItem('sohub.inbox.v1')),null);
         assert.equal(events.length,1);
         console.log('Interrupted preview recovered without replaying a receipt');
         await notice.locator('button').last().click();
@@ -107,6 +117,8 @@ module.exports = async function inbox(context,base) {
         add('Second reply B');
         await wake();
         await notice.waitFor();
+        // One refused key read does not disable previews for the rest of the page.
+        await page.waitForFunction(()=>sessionStorage.getItem('sohub.inbox.v1'));
         assert.equal(await search.inputValue(),'filter');
         assert.equal(await rows.count(),1);
         gate=pause();

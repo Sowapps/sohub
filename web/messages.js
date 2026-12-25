@@ -198,6 +198,7 @@ const messageView = (() => {
             reply:'M9 5l-6 6 6 6M3 11h11a6 6 0 0 1 6 6v2',
             source:'m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16',
             copy:'M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4',
+            withdraw:'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
         };
         const action = (label, run, icon = 'source') => {
             const button = element('button',label);

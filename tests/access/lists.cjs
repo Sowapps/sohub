@@ -74,6 +74,8 @@ module.exports = async function lists(context, base) {
         // The Codex notice belongs to the list. It never covers a Claude conversation.
         const notice = page.locator('#quotaNotice');
         await notice.waitFor();
+        const [alert,search] = [await notice.boundingBox(),await page.locator('#searchBox').boundingBox()];
+        assert(alert.y+alert.height<=search.y, 'The notice never covers the search');
         await page.locator('#rows .row').first().tap();
         await page.locator('#history article').first().waitFor();
         await notice.waitFor({state:'detached'});

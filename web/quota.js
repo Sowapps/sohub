@@ -102,9 +102,9 @@
         close.setAttribute('aria-label', copy.close);
         close.onclick = () => notice.remove();
         notice.append(text, close);
-        // In a conversation it takes its own row above the messages instead of covering them.
-        const history = conversation() !== null && document.querySelector('#history');
-        if (history) history.before(notice);
+        // It takes its own row above the messages or the search, instead of covering them.
+        const place = document.querySelector(conversation() !== null ? '#history' : '#searchBox');
+        if (place) place.before(notice);
         else document.body.append(notice);
     }
 

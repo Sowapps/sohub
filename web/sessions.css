@@ -15,4 +15,3 @@
 #sessionStatus:empty { display: none }
 article.withdrawn { opacity: .7 }
 article.withdrawn .messageBody { text-decoration: line-through }
-article .takeBack { width: 100%; min-height: 44px; margin-top: 8px; background: white; border: 1px solid var(--line); border-radius: 10px; font-weight: 600 }

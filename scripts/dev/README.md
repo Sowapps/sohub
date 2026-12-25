@@ -96,7 +96,9 @@ Run from the serving checkout. Output never contains message text, identifiers o
 
 ### Replace a relay without a new approval
 
-A normal termination of `scripts/link.php` closes the pairing. To load new relay code, interrupt that one process with `SIGKILL` while its supervisor runs. The supervisor recovers the same contact, deadline and pending answers, as `tests/reconnect.py` exercises. Check the queue first and never do this during a submission.
+A normal termination of `scripts/link.php` closes the pairing. To load new relay code, run `python3 -IB scripts/dev/links.py reload NAME`. It refuses a recent submission, interrupts only that relay, and succeeds when the supervisor has recovered the same contact, deadline and pending answers. `links.py list` reports a relay older than the installed code.
+
+After a session is closed from the phone, `python3 -IB scripts/dev/links.py start NAME` offers it again. The phone continues the same thread when the name and conversation are unchanged.
 
 ## Repeatable checks
 

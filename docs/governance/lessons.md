@@ -199,3 +199,9 @@ The former publication hook treated a missing supervisor directory as a contribu
 The relay was accepted with a classic, focused Claude terminal. The operator's terminal showed a session name in the editor rule, and lost its drawn cursor as soon as the operator moved to the phone. Messages stayed waiting with no attempt and no visible reason. Exercise the named, full-screen and unfocused layout, and show why a message waits.
 
 A shortened command output once hid a failed exit status. Read the recorded end line of each suite before claiming a result. The shared browser path and the development runtime must both be loaded outside the original client.
+
+## Reproduce before closing as intermittent · 25 December 2026
+
+A single sign-out failed twice with a 503 and stayed open as intermittent. One read holding the session row for longer than the one-second lock wait reproduces it every time. When a failure appears under load, hold the suspected lock deliberately in a second process before calling it random.
+
+An inherited note called four modified files the operator's. Check the date and the first mention before repeating who owns something.

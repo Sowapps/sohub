@@ -4,7 +4,7 @@ Start with the [shared rules](../AGENTS.md) and the [handover index](handover/RE
 
 | Need | Reference |
 | --- | --- |
-| Current state, unresolved evidence and next action | [AF checkpoint](handover/AF.md) |
+| Current state, unresolved evidence and next action | [Resume here](handover/current.md) |
 | Decisions and conflict handling | [Operating decisions](decisions/supervision.md) |
 | Work waiting for a proposal | [Pending work](backlog/after-AE.md) and [release register](../docs/governance/releases.md) |
 | Return to the state before the handover | [Return point](handover/before-AF.md) |

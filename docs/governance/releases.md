@@ -215,3 +215,9 @@ The operator approved the tags `v1.1.0-r1` and `handover-AF`, the [return guide]
 The operator approved one plan and one development delivery. It repairs phone messages to Claude, announces continuous sharing with progress at approval, explains missing session options, adds a first plan approval with a GO button, and delivers quotas, alerts and the interface feedback retained after AE. [Screens](../design/mobile-r2.html), [scenarios](acceptance.md) and [progress](v1.1.md) are tracked separately. No stable tag, release or production.
 
 Retained, with no approval yet: the seven reliability findings of the [register](v1.1.md), guidance during work with Claude, a preview inside an empty conversation, a message above about 1,000 bytes or with unsupported text that the terminal cannot take and that the phone should refuse or split clearly, a way to withdraw a waiting message, a waiting message whose web sign-in ends naturally, an intermittent failure of the terminal image during one automated run, the native wrapper and local dictation.
+
+### AI · v1.1.0-r3 · 25 December 2026
+
+The operator approved messages that outlive their sign-in, can be withdrawn and carry any text, guidance during a Claude turn, two independent session states, continuity of the thread across connections, the seven retained reliability findings and a resumption file per plan. The approval includes one access rule: a message already sent stays deliverable for 24 hours after a natural sign-in end, never after a sign-out or a device withdrawal. [Screens](../design/mobile-r3.html), [scenarios](acceptance.md), [progress](v1.1.md).
+
+Retained: physical checks of r2 and r3 on the operator's phone before proposing v1.1.0 stable, the native wrapper, local dictation, and the author and time under each message from a shelved local experiment.

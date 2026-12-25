@@ -14,6 +14,6 @@
     display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 14px; background: #fff8f2; border: 1px solid #885400;
     border-radius: 14px; box-shadow: 0 3px 14px #20160a29;
 }
-#conversation #quotaNotice { position: static; margin: 6px 0; box-shadow: none }
+:is(#conversation, #directory) #quotaNotice { position: static; max-width: none; margin: 6px 0; box-shadow: none }
 #quotaNotice a { flex: 1; min-height: 44px; display: flex; align-items: center; color: var(--ink); font-size: .9375rem; font-weight: 600 }
 #quotaNotice button { min-width: 44px; min-height: 44px; background: none; border: 0; font-size: 1.3125rem; color: var(--muted) }

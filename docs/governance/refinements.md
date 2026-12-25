@@ -134,3 +134,21 @@ The [executable index](acceptance.md) carries the concrete procedure and test fo
 - `timing.stable` Identical data writes nothing in the open list and a real change still applies.
 - `manage.commands` Fixed actions preview first, leave a receipt, print no content and refuse an ambiguous session or missing authority.
 - `backup.verified` Only an archive that decrypts and contains the core tables is reported as verified.
+
+## Messages during work and session lists · v1.1.0-r3
+
+- `message.signin` A sent message stays deliverable for a day after a natural end, and never after a sign-out or a withdrawal.
+- `message.withdraw` Only the author removes a message still waiting, and the app says when it is too late.
+- `message.long` The whole text reaches the agent through a private file that is removed after its turn.
+- `guide.turn` The client records the exact input before it counts as received, and anything unproven keeps waiting.
+- `session.file` Filing only changes the list, keeps the connection and shows new messages in a counter.
+- `session.close` Closing needs a confirmation, ends every exchange and keeps the history readable.
+- `session.thread` The new connection continues the same thread, and another name or conversation continues nothing.
+- `toast.retry` The new message is still announced once reading works again.
+- `preview.key` The next preview asks for the key again instead of staying disabled.
+- `wake.reconnect` The page reads again within seconds, keeps the draft and recovers by itself.
+- `reload.full` The same conversation returns with its complete history and draft.
+- `queue.images` Every message arrives once in its original order with its own files.
+- `logout.single` The sign-out waits and succeeds instead of failing with the access still open.
+- `capture.parallel` The second window waits its turn and a lost response returns the same picture request.
+- `relay.reload` The older relay is reported and reloaded with the same contact and pairing.

@@ -99,7 +99,7 @@ With `SOHUB_SESSION_STEERING=1` the tested Codex terminal advertises `turn.steer
 
 For explicit guidance the adapter requires a user turn already running before acceptance, a matching thread, an empty editor and the native running indicator. It checks the same turn again before paste and Enter. Unavailable evidence, another task or a draft leaves the send pending for an eligible moment or idle delivery. A change after a possible effect is uncertain and cannot cause automatic resubmission. The existing message expiry still applies. A terminal is subject to concurrent local input.
 
-Codex may wait for a tool boundary. An exact native queue entry proves transmission to the client. Only the exact transcript input and the final event on that turn allow a reply. Guidance extends the turn. Its one final reply references the latest confirmed input, including when a previous phone prompt started the work. Claude continues to use idle delivery. Recheck client versions and terminal layouts before enabling other configurations.
+Codex may wait for a tool boundary. An exact native queue entry proves transmission to the client. Only the exact transcript input and the final event on that turn allow a reply. Guidance extends the turn. Its one final reply references the latest confirmed input, including when a previous phone prompt started the work. Claude takes explicit guidance during a turn: its own queue record proves receipt, and the message then joins the turn or starts the next one. An ordinary message to Claude still waits for idle. Recheck client versions and terminal layouts before enabling other configurations.
 
 ### Updating the original development link
 

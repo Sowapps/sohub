@@ -22,6 +22,10 @@ Other hosts can provide the same [local publishing interface](link.md) through t
 
 For a read-only diagnostic, use `python3 -IB scripts/dev/agent.py status` in the SoHub checkout. A separate update requires a current local routing check. A missing publisher or a hidden parent process does not prevent an ordinary reply. Never resend a final answer to compensate for an uncertain receipt. A mobile request can wait in the native client while another turn runs.
 
+## Messages during work
+
+Guidance from the phone can join your current turn. Note it, answer in one short sentence next to your next action, and continue the approved work. It changes the scope only when it says so. A text too long for the terminal arrives as the path of a private file. Read that file entirely: it is the message.
+
 ## Proposing a plan
 
 When a plan is ready for approval, use `python3 -IB scripts/dev/agent.py plan CONTACT REQUEST EXPIRES_AT` after the routing check. Supply one JSON object on standard input with `key`, `version`, `title`, optional `objective`, `duration`, `progress` and `lots` (`name`, `result`, `duration`). The expiry can be up to a day ahead. Increase `version` for each revision and keep the same `key`. The phone shows a GO button for the current version. A text reply sets it aside, so revise and send a new version. `Plan KEY · version N: "GO"` arrives as an ordinary message. Compare it with the plan you sent, then follow the project's own approval rules.

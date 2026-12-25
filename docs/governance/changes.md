@@ -83,3 +83,10 @@ The operator requested a documented return point before the handover, plans whos
 - **Blocked messages.** The operator requires that a technical fault never expires a phone message. The worker renews it, and the supervisor states the fix with the diagnosis.
 - **Relay replacement.** An ordinary termination ends the pairing by design. AH used it by mistake and a new approval was needed. Replace a relay only by an interruption the supervisor recovers, as described in the [guide](../../scripts/dev/README.md#replace-a-relay-without-a-new-approval).
 - **Context.** Startup reading filled most of the window. Read the checkpoint and the head of the private log, then only the needed sections. The launcher requests a one-million-token window. Report the context size at plan closure.
+
+### AI · 25 December 2026 · Remarks during work and a resumption file
+
+- **Remarks.** The operator sends remarks while work runs. Write each one in the plan's private `etat.md`, answer in one sentence beside the next command, and continue the approved work. A remark changes the scope only when it says so.
+- **Resumption.** Each plan keeps `local/plan-*/etat.md` with its approval, state, remaining steps, findings and remarks. Update it at each lot and read it first after a context compaction.
+- **Ownership.** The supervisor resolves unexplained state in the repository. Four uncommitted files had been carried since 22 December as the operator's work. They were an abandoned experiment, now kept in a local branch, and the checkout must stay clean between plans.
+- **Relay.** `links.py reload NAME` replaces the manual procedure, and `links.py list` reports a relay older than the installed code.
