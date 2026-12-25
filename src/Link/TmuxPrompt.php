@@ -166,7 +166,9 @@ final class TmuxPrompt implements GuardedPrompt
     // answer, even when submitted during a locally initiated Codex task.
     private function running(?int $guideAt): ?string
     {
-        if (!$this->steering || $this->intent || $this->uncertain) {
+        // The server marks a message as guidance only for a session registered with it. This mark wins over the
+        // option of a relay started earlier: refusing it would hold the message, and all the next ones, for ever.
+        if ((!$this->steering && $guideAt === null) || $this->intent || $this->uncertain) {
             return null;
         }
         $claude = $this->log->editor->client === AgentClient::Claude;
@@ -253,9 +255,6 @@ final class TmuxPrompt implements GuardedPrompt
 
     public function submitIfIdle(SubmissionRequest $request): Submission
     {
-        if ($request->guideAt && !$this->steering) {
-            return Submission::Deferred;
-        }
         $from = count($this->files);
         try {
             return $result = $this->submitGuarded($request, $from);

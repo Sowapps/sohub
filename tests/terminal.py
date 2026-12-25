@@ -632,6 +632,14 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     assert [item for item in added if item != 'Please review'] == [SAMPLE]*2 and added.count('Please review') <= 1, added
                     expected += added
                     print(client,'guidance taken back or interrupted never blocks the next message')
+                if client == 'claude':
+                    check('older-relay','started')
+                    check('ready','yes')
+                    check('question','transmitted')
+                    time.sleep(1.5)
+                    check('answer','sent')
+                    check('ready','yes')
+                    print(client,'guidance through a relay started earlier, beginning with a question mark')
                 print('race',file=adapter.stdin,flush=True)
                 until(lambda:'Racing draft' in screen(),'concurrent paste')
                 mux('send-keys','-t',target,'-l','--','RACE')

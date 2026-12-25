@@ -14,9 +14,10 @@ enum AgentClient: string
     public function literal(SubmissionRequest $request): ?string
     {
         $text = $request->text;
-        // Plain punctuation is chat. Command-like input with a payload stays deferred.
-        $punctuation = preg_match('/\A[\s\p{Z}]*[!?][\s\p{Z}!?]*\z/u', $text);
-        if ((!$punctuation && preg_match('/^[\s\p{Z}]*[!\/#?@]/u', $text))
+        // Plain punctuation and questions are chat, quoted behind the message reference.
+        // Command-like input with a payload goes through a private file instead.
+        $punctuation = preg_match('/\A[\s\p{Z}]*(?:[!?][\s\p{Z}!?]*\z|\?)/u', $text);
+        if ((!$punctuation && preg_match('/^[\s\p{Z}]*[!\/#@]/u', $text))
             || preg_match('/[\p{Cf}\p{Zl}\p{Zp}]/u', $text)) {
             return null;
         }

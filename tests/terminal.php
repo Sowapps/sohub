@@ -125,7 +125,13 @@ while ($line = fgets(STDIN)) {
         foreach (['?', '??', '! ', ' ?!', '!!!'] as $allowed) {
             if (!$editor->literal($make($allowed))) throw new LogicException('Chat punctuation refused');
         }
-        foreach (['!exit', '/exit', '@file', '#cmd', '?help', ' ? /exit'] as $blocked) {
+        // A question stays visible in the terminal, quoted behind its reference.
+        foreach (['?help', ' ? /exit', '??? Is it broken'] as $quoted) {
+            if (!str_contains((string) $editor->literal($make($quoted)), '] '.json_encode($quoted, JSON_UNESCAPED_SLASHES))) {
+                throw new LogicException('Question refused');
+            }
+        }
+        foreach (['!exit', '/exit', '@file', '#cmd'] as $blocked) {
             if ($editor->literal($make($blocked)) !== null) throw new LogicException('Command accepted');
         }
         echo "checked\n";
@@ -182,6 +188,13 @@ while ($line = fgets(STDIN)) {
         echo $result->value, "\n";
         continue;
     }
+    if (trim($line) === 'older-relay') {
+        // The server accepts guidance while a relay started earlier does not know the option. An idle session takes it.
+        $prompt = new TmuxPrompt($session, new Sowapps\SoHub\Link\NativeTranscript($editor, $argv[6]), $images);
+        $driver = new LocalDelivery($directory.'/ledger', $session->contact, $session->instance, $prompt);
+        echo "started\n";
+        continue;
+    }
     if (trim($line) === 'settle') {
         // Whatever Claude did with the interrupted input, this conversation must become usable again.
         $sent = 0;
@@ -217,6 +230,7 @@ while ($line = fgets(STDIN)) {
         'milestone' => isset($prompt->milestones()['withheld_message']) ? 'withheld' : 'none',
         'guide-photos' => $driver->submit($last = $make('Three images', time(), 3))->value,
         'photos' => $driver->submit($last = $make('Three images', null, 3))->value,
+        'question' => $driver->submit($last = $make('??? Is it broken', time()))->value,
         'send' => $driver->submit($last = $make($sample))->value,
         'replay' => $driver->submit($last)->value,
     };
@@ -227,6 +241,7 @@ while ($line = fgets(STDIN)) {
         }
         $expected = match (trim($line)) {
             'photos', 'guide-photos' => 'Photos received', 'oversize', 'command' => 'Whole text received',
+            'question' => 'Fixture metadata',
             'long' => "Second answer\nWith another line.", 'guide' => 'Guided result', default => 'Echo local 42',
         };
         $waiting[] = [$last->message, $expected];
