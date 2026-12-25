@@ -30,6 +30,12 @@ use Sowapps\SoHub\Protocol\{Fault, Operation};
     $refuse(fn () => $request($other));
     $ticket = $request($viewer);
     $f->check($take($viewer,$ticket)===null,'Not ready yet');
+    $f->check($request($viewer)===$ticket,'A lost response asks again for the same picture');
+    // The same person, another window: it waits for its turn and the first picture is kept.
+    $f->sql('UPDATE terminal_image SET viewer_id=? WHERE ticket=?',[$other,$ticket]);
+    $refuse(fn () => $request($viewer),429);
+    $f->check($f->sql('SELECT ticket FROM terminal_image WHERE contact_id=?',[$contact])->fetchColumn()===$ticket,'The picture in progress is kept');
+    $f->sql('UPDATE terminal_image SET viewer_id=? WHERE ticket=?',[$viewer,$ticket]);
     $refuse(fn () => $take($other,$ticket));
     $remove = fn () => $f->sql("DELETE FROM allowed_operation WHERE context_id=? AND operation='sessions.configure'",[$viewer]);
     $remove();

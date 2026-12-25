@@ -65,7 +65,7 @@
             status.textContent = t.terminalTimeout+' '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
         }
     }
-    async function capture() {
+    async function capture(again = false) {
         clear();
         if (!selected || selected!==active || blocked || selected.point.archived_at) return dismiss();
         const job = controller = new AbortController();
@@ -111,7 +111,16 @@
             throw Error();
         } catch {
             if (controller!==job) return;
+            const expired = job.signal.aborted;
             clear();
+            // One automatic new picture after a lost response. A picture changes nothing on the host.
+            if (again!==true && !expired && navigator.onLine && dialog.open) {
+                clearTimeout(limit);
+                status.textContent = t.terminalWaiting;
+                await new Promise(resolve=>setTimeout(resolve,1200));
+                if (!controller && dialog.open && selected) return capture(true);
+                return;
+            }
             status.textContent = t.terminalFailed;
         } finally { clearTimeout(limit); }
     }
@@ -140,7 +149,7 @@
         void capture();
     });
     zoom.addEventListener('click',()=>zoom.setAttribute('aria-pressed',String(viewport.classList.toggle('zoomed'))));
-    refresh.addEventListener('click',capture);
+    refresh.addEventListener('click',()=>capture());
     close.addEventListener('click',dismiss);
     dialog.addEventListener('close',()=>{ if (!dialog.open) dismiss(); });
     sheet.addEventListener('close',()=>{ if (!sheet.open) dismiss(); });

@@ -208,12 +208,14 @@ final readonly class Accounts
 
     public function logout(#[\SensitiveParameter] string $login, ?string $id = null): void
     {
-        $this->db->within(function () use ($login, $id) {
+        // An ordinary read can hold the session row longer than one lock wait. Nothing was
+        // revoked then, so the click is repeated instead of leaving the access open.
+        $this->db->patient(fn () => $this->db->within(function () use ($login, $id) {
             $actor = $this->sessionWriter($login);
             $this->db->run('UPDATE login_session SET revoked_at = now() WHERE actor_id = ? AND revoked_at IS NULL
                 AND id = coalesce(?::uuid, id)', [$actor, $id]);
             $this->event($actor, 'sign_out', $id);
-        });
+        }));
     }
 
     // The local installation console is the only issuer of these links.

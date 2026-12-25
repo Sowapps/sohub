@@ -84,7 +84,11 @@ function watchInbox(managing, visible, stale) {
             if (response.status !== 200) return;
             return crypto.subtle.importKey('raw',await response.arrayBuffer(),'AES-GCM',false,['encrypt','decrypt']);
         })();
-        return keyRequest;
+        // A failed or refused read must not disable previews for the rest of the page.
+        const asked = keyRequest;
+        const result = await asked.catch(()=>null);
+        if (!result && keyRequest === asked) keyRequest = null;
+        return result;
     }
     function erase() {
         ++transfer;
@@ -251,7 +255,8 @@ function watchInbox(managing, visible, stale) {
         } catch (error) {
             // The delivery receipt can succeed just before the directory goes
             // offline. Retry reads only. Never repeat a receipt or a shown hint.
-            if (!ended && !document.hidden && navigator.onLine && ++failures<=3
+            // Keep trying slowly: the new message must still be announced once reading works again.
+            if (!ended && !document.hidden && navigator.onLine && ++failures
                 && (!error.status || error.status===429 || error.status>=500)) {
                 for (const [id,deliveries] of wanted) {
                     if (id!==current() && !pending.has(id)) pending.set(id,deliveries);
@@ -266,7 +271,7 @@ function watchInbox(managing, visible, stale) {
                 }
             }
             busy = false;
-            next = Date.now()+1000*Math.max(1,2**(failures-1));
+            next = Date.now()+1000*Math.min(30,Math.max(1,2**(failures-1)));
             if (pending.size) void flush(epoch,false);
         }
     }

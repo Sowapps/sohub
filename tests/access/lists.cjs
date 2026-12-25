@@ -119,7 +119,9 @@ module.exports = async function lists(context, base) {
         await page.locator('#confirmClose').tap();
         await page.locator('#archive').getByText('Session fermée').waitFor();
         assert.deepEqual(posts.filter(item=>!item.startsWith('withdraw')),['file','unfile','close']);
-        assert(await page.locator('#send').isHidden() || await page.locator('#send').isDisabled());
+        const send = page.locator('#conversation form button[type=submit]');
+        assert.equal(await send.count(),1);
+        assert(await send.isHidden() || await send.isDisabled());
         await page.locator('#back').tap();
         await page.waitForFunction(()=>document.querySelectorAll('#archives .row').length===2);
         assert.deepEqual(errors,[]);

@@ -22,6 +22,7 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         await require('./session-sheet.cjs')(context, base);
         await require('./guided.cjs')(context, base);
         await require('./lists.cjs')(context, base);
+        await require('./resume.cjs')(context, base);
         await require('./inbox.cjs')(context, base);
         await require('./retry.cjs')(context, base);
         await require('./preferences.cjs')(context, base);

@@ -78,10 +78,20 @@ final readonly class TerminalImage
 
     public function request(Context $caller, string $contact): string
     {
-        $row = $this->db->run("SELECT host_id,instance_id FROM terminal_image WHERE contact_id=?
+        $row = $this->db->run("SELECT host_id,instance_id,viewer_id,
+                CASE WHEN deadline>clock_timestamp() AND image IS NULL THEN ticket END AS current
+            FROM terminal_image WHERE contact_id=?
             AND announced_at>clock_timestamp()-interval '20 seconds' FOR UPDATE",[$contact])->fetch(PDO::FETCH_ASSOC);
         if (!$row) throw Fault::hidden();
         $this->viewer($caller,$contact,$row['instance_id'],$row['host_id']);
+        if ($row['current'] !== null) {
+            // A lost response asks again: same picture in progress, same ticket.
+            if ($row['viewer_id'] === $caller->id) {
+                return $row['current'];
+            }
+            // Another window is waiting for its own picture. Take turns instead of cancelling it.
+            throw new Fault('rate_limited', 429, 'Another picture is being taken.', 2);
+        }
         $ticket = (string) Uuid::v4();
         $this->db->run("UPDATE terminal_image SET ticket=?, viewer_id=?, deadline=clock_timestamp()+interval '30 seconds',
             claimed=false,image=NULL WHERE contact_id=?",[$ticket,$caller->id,$contact]);

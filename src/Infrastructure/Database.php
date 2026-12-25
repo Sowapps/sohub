@@ -31,6 +31,24 @@ final readonly class Database implements \Sowapps\SoHub\Application\Transaction
         return $this->pdo->inTransaction() ? $work() : $this->transaction($work);
     }
 
+    /**
+     * Repeat a whole operation that lost a lock race. Only for one that gives the same result when run
+     * again, and never inside a wider transaction, which must fail as a whole.
+     */
+    public function patient(callable $work, int $attempts = 5): mixed
+    {
+        for ($attempt = 1; ; ++$attempt) {
+            try {
+                return $work();
+            } catch (Fault $fault) {
+                if ($fault->status !== 503 || $attempt >= $attempts || $this->pdo->inTransaction()) {
+                    throw $fault;
+                }
+                usleep(random_int(20_000, 80_000));
+            }
+        }
+    }
+
     public function transaction(callable $work): mixed
     {
         try {
