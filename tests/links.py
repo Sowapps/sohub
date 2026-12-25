@@ -169,6 +169,7 @@ with tempfile.TemporaryDirectory(dir='/tmp') as raw:
         links['exclusive']('gamma', links['load']('gamma'))
         links['exclusive']('beta', links['load']('beta'))
         # A neighbour written by newer code: a new link stops, a link that recovers goes on. A collision still stops both.
+        states['beta'] = True
         neighbour = private/'links/beta'
         known = json.loads((neighbour/'config.json').read_text())
         write(neighbour, dict(known, later_field=True))
@@ -177,6 +178,7 @@ with tempfile.TemporaryDirectory(dir='/tmp') as raw:
         write(neighbour, dict(known, pane=links['load']('gamma')['pane'], socket=links['load']('gamma')['socket']))
         refused(lambda: links['exclusive']('gamma', links['load']('gamma'), recovering=True), 'collision while recovering')
         write(neighbour, known)
+        states['beta'] = False
     print('Duplicate binding prevention passed.')
 
     # Only per-profile tmux metadata commands are used.
