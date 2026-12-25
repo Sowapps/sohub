@@ -107,7 +107,7 @@ with tempfile.TemporaryDirectory(prefix='sohub-launch-') as name:
     (folder/'claude-lead.json').write_text(json.dumps(dict(thread=thread,model='opus',effort='high')))
     (folder/'claude-lead.json').chmod(0o600)
     stub = folder/'claude'
-    stub.write_text('#!/bin/sh\nprintf "%s\\n" "$CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN" "$$" "$@" > "'+name+'/seen.tmp"\n'
+    stub.write_text('#!/bin/sh\nprintf "%s\\n" "$CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN" "$SOHUB_CONSOLE_THREAD" "$$" "$@" > "'+name+'/seen.tmp"\n'
                     'mv "'+name+'/seen.tmp" "'+name+'/seen"\nexec sleep 20\n')
     stub.chmod(0o700)
     before = os.environ['PATH']
@@ -122,7 +122,7 @@ with tempfile.TemporaryDirectory(prefix='sohub-launch-') as name:
         shown = subprocess.check_output(['tmux','-S',name+'/claude-lead.sock','display-message','-p','-t','=adp-sohub-claude:',
                                          '#{pane_pid} #{mouse} #{status}'],text=True,timeout=5).split()
         seen = (folder/'seen').read_text().splitlines()
-        assert seen == ['1',shown[0],'--resume',thread,'--name','ADP SoHub Claude','--model','opus','--effort','high','--autocompact','1000000'], seen
+        assert seen == ['1',thread,shown[0],'--resume',thread,'--name','ADP SoHub Claude','--model','opus','--effort','high','--autocompact','1000000'], seen
         assert shown[1:] == ['1','off'], shown
         assert subprocess.run(command,capture_output=True,timeout=5).returncode, 'A second copy must be refused'
     finally:

@@ -73,6 +73,7 @@ def claude_terminal(directory, thread):
     # Same choice as Codex below: outside full screen the history and the selection stay with the console.
     return ['tmux','-S',claude_socket(directory),'-f',str(dev/'console.conf'),'new-session','-s','adp-sohub-claude','-c',str(ROOT),
             '-e','CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1','-e','SOHUB_CONSOLE_COPY='+str(dev/'console.py'),
+            '-e','SOHUB_CONSOLE_THREAD='+thread,
             shutil.which('claude'),'--resume',thread,'--name','ADP SoHub Claude',*claude_options(directory,thread),*WINDOW]
 
 

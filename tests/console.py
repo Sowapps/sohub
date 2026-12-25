@@ -5,7 +5,7 @@ The outer console has the settings of the development host. A pseudo-terminal pl
 mouse reports and receives the clipboard sequence.
 """
 import base64, fcntl, importlib.util, json, os, pty, re, select, shlex, shutil, struct, subprocess as sp, sys, tempfile
-import termios, threading, time
+import termios, threading, time, uuid
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
@@ -14,7 +14,10 @@ spec = importlib.util.spec_from_file_location('terminal', ROOT/'tests/terminal.p
 terminal = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(terminal)
 PARAGRAPH = 'Le guide des consoles commence ici ' + 'avec une phrase assez longue pour occuper plusieurs lignes ' * 4 + 'et finit là.'
-REPLY = '\n\n'.join(['\n'.join(f'- ligne numéro {n}' for n in range(1, 61)), PARAGRAPH, '```bash\necho premier\necho second\n```'])
+COMMANDS = 'rm -rf ' + 'a' * 50 + '\n' + './' + 'b' * 60 + '.sh\necho ' + 'c' * 130
+NESTED = 'def f():\n    return 1'
+REPLY = '\n\n'.join(['\n'.join(f'- ligne numéro {n}' for n in range(1, 61)), PARAGRAPH, '```bash\n' + COMMANDS + '\n```', '```python\n' + NESTED + '\n```',
+                       '```bash\necho premier\necho second\n```'])
 OUTER = ("set -g status off\nset -g prefix None\nset -g escape-time 10\nset -g default-terminal 'xterm-256color'\n"
          "set -g history-limit 50000\nset -g mouse on\nunbind -n MouseDown3Pane\n")
 COLS, ROWS = 113, 53
@@ -92,10 +95,11 @@ def session(fullscreen, corrected):
                    HTTPS_PROXY='http://127.0.0.1:1', HTTP_PROXY='http://127.0.0.1:1', NO_PROXY='localhost,127.0.0.1',
                    CLAUDE_CONFIG_DIR=name+'/.claude', ANTHROPIC_API_KEY='local-only',
                    ANTHROPIC_BASE_URL='http://127.0.0.1:'+str(server.server_port))
+        thread = str(uuid.uuid4())
         if not fullscreen:
             env['CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN'] = '1'
         if corrected:
-            env['SOHUB_CONSOLE_COPY'] = str(ROOT/'scripts/dev/console.py')
+            env.update(SOHUB_CONSOLE_COPY=str(ROOT/'scripts/dev/console.py'), SOHUB_CONSOLE_THREAD=thread)
         sp.run(['git', '-c', 'init.templateDir=', 'init', '-q', str(work)], env=env, check=True, timeout=5)
         inner, outer = name+'/inner', f'{name}/tmux-{os.getuid()}/console'
 
@@ -113,7 +117,7 @@ def session(fullscreen, corrected):
                 operator.read(.1)
             raise AssertionError(label+'\n'+'\n'.join(lines())[-1500:])
 
-        claude = [shutil.which('claude'), '--model', 'sonnet', '--tools', '', '--strict-mcp-config', '--setting-sources', '',
+        claude = [shutil.which('claude'), '--session-id', thread, '--model', 'sonnet', '--tools', '', '--strict-mcp-config', '--setting-sources', '',
                   '--settings', json.dumps(dict(tui='fullscreen'))]
         conf = str(ROOT/'scripts/dev/console.conf') if corrected else '/dev/null'
         mux('-f', conf, 'new-session', '-d', '-s', 'lead', '-x', str(COLS), '-y', str(ROWS), shlex.join(['exec', *claude]))
@@ -157,6 +161,10 @@ def exercise(fullscreen, corrected):
         check(copied == PARAGRAPH, 'Paragraph: '+repr(copied))
         code = operator.drag((1, row(lines, 'echo premier')), (COLS, row(lines, 'echo second')))
         check(code == 'echo premier\necho second', 'Code: '+repr(code))
+        commands = operator.drag((3, row(lines, 'rm -rf')), (COLS, row(lines, 'def f()') - 2))
+        check(commands == COMMANDS, 'Commands: '+repr(commands))
+        nested = operator.drag((1, row(lines, 'def f()')), (COLS, row(lines, 'return 1')))
+        check(nested == NESTED, 'Indentation: '+repr(nested))
         items = operator.drag((3, row(lines, 'numéro 58')), (COLS, row(lines, 'numéro 60')))
         check(items == '- ligne numéro 58\n- ligne numéro 59\n- ligne numéro 60', 'List: '+repr(items))
         check(mux('display-message', '-p', '-t', 'lead', '#{pane_in_mode}').strip() == '0', 'Copy mode left open')
@@ -187,4 +195,4 @@ if __name__ == '__main__':
     else:
         # Independent sockets, homes and models. Every exit status counts.
         jobs = [sp.Popen([sys.executable, '-IBu', __file__, name]) for name in CASES]
-        sys.exit(max(job.wait(timeout=90) for job in jobs))
+        sys.exit(any([job.wait(timeout=90) for job in jobs]))

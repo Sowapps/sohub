@@ -100,12 +100,13 @@ Two Claude leads on the same host can talk directly with the client's own sessio
 
 ### Copy from the Claude terminal
 
-`adp.sh` opens Claude in its dedicated tmux session with [console.conf](console.conf), outside full screen like Codex. A drag selects, the wheel reaches the history, and [console.py](console.py) hands the selection to the console around it because that console ignores clipboard sequences sent by programs. The helper removes the display margin and rejoins wrapped paragraphs. A code line that almost fills the width can be joined with the next one, so check a long command before running it. Nothing changes in the operator's personal Claude settings.
+`adp.sh` opens Claude in its dedicated tmux session with [console.conf](console.conf), outside full screen like Codex. A drag selects, the wheel reaches the history, and [console.py](console.py) hands the selection to the console around it because that console ignores clipboard sequences sent by programs. The helper removes the display margin. It rejoins a wrapped line only when the conversation record has the same words on one line, so separate commands stay separate. A reply still being written keeps its display breaks. Nothing changes in the operator's personal Claude settings.
 
 To correct a session already running, without restarting it, run from the project root:
 
 ```bash
 tmux -S local/supervisor/claude-lead.sock set-environment -t adp-sohub-claude SOHUB_CONSOLE_COPY "$PWD/scripts/dev/console.py"
+tmux -S local/supervisor/claude-lead.sock set-environment -t adp-sohub-claude SOHUB_CONSOLE_THREAD "$(cut -d' ' -f2 local/supervisor/holder)"
 tmux -S local/supervisor/claude-lead.sock source-file scripts/dev/console.conf
 ```
 
