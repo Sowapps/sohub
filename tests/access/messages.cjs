@@ -211,7 +211,9 @@ module.exports = async function messages(context, base) {
             const before=active.point.activity;
             const item={direction:'outgoing',state:'recorded'};
             for (const [state,reason] of [['permission',t.waitPermission],['draft',t.waitDraft],['paused',t.waitPaused],
-                    ['error',t.waitError],['question',t.waitQuestion],['working',t.waitWorking],['idle',t.recorded]]) {
+                    ['error',t.waitError],['question',t.waitQuestion],['idle',t.recorded],
+                    // A session that accepts guidance does not make the message wait for the end of the task.
+                    ['working',active.point.capabilities.includes('turn.steer.v1') ? t.recorded : t.waitWorking]]) {
                 active.point.activity={...before, observed_at:new Date(Date.now()+clockOffset).toISOString(),state};
                 showActivity();
                 if (document.querySelector('[data-queued]')?.textContent!==reason || deliveryLabel(item,active)!==reason)
