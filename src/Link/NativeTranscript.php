@@ -458,9 +458,11 @@ final class NativeTranscript
             throw new RuntimeException('Unreadable client log.');
         }
         for ($count = 0; $count < 128 && !$turn->complete(); ++$count) {
-            $line = fgets($this->stream, self::LINE_LIMIT + 1);
+            // One Claude tool result can hold a whole picture. It is read only to follow the chain.
+            $limit = $this->editor->client === AgentClient::Claude ? 8 * self::LINE_LIMIT : self::LINE_LIMIT;
+            $line = fgets($this->stream, $limit + 1);
             if ($line === false || !str_ends_with($line, "\n")) {
-                if ($line !== false && strlen($line) >= self::LINE_LIMIT) {
+                if ($line !== false && strlen($line) >= $limit) {
                     throw new RuntimeException('Client event too large.');
                 }
                 break;

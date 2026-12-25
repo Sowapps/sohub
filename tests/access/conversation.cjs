@@ -100,11 +100,11 @@ module.exports = async function conversation(context, base) {
         point.archived_at = new Date().toISOString();
         point.capabilities = [];
         await page.evaluate(()=>syncHistory(false,true));
-        await page.getByText('Session terminée · Lecture seule').waitFor();
+        await page.getByText('Session fermée · Lecture seule').waitFor();
         assert(await page.locator('#draft').isHidden());
         assert(await log.getByText(/^Test 30 /).isVisible());
         await page.locator('#back').click();
-        await page.getByText(/Lecture seule · Fin le/).waitFor();
+        await page.getByText(/Lecture seule · Fermée le/).waitFor();
         await page.locator('#rows button').first().click();
         await page.locator('#draft').waitFor();
         assert.equal(await page.locator('#draft').inputValue(),'');

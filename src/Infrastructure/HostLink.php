@@ -86,6 +86,8 @@ final readonly class HostLink implements Link
             AND p.capabilities @> '["text.receive.v1"]'::jsonb
             AND NOT EXISTS (SELECT 1 FROM person_access WHERE actor_id = p.actor_id AND NOT usable)
             AND EXISTS (SELECT 1 FROM delivery_work q WHERE q.delivery_id = d.id)
+            AND NOT EXISTS (SELECT 1 FROM access_context own JOIN managed_credential k ON k.context_id = own.id AND k.kind = 'session'
+                WHERE own.source_id = p.id AND own.expires_at <= clock_timestamp() + interval '35 seconds')
             AND NOT EXISTS (
                 SELECT 1 FROM delivery_attempt a WHERE a.delivery_id = d.id AND a.outcome IS DISTINCT FROM 'deferred'
             )
@@ -99,6 +101,8 @@ final readonly class HostLink implements Link
                     AND represented.actor_id = sender.represented_id
                 LEFT JOIN device sd ON sd.id = sp.device_id
                 WHERE sender.id = audit.context_id AND SENDER_ALIVE
+                    AND (sender.channel IN ('web', 'phone') OR sender.expires_at > clock_timestamp() + interval '35 seconds')
+                    AND NOT EXISTS (SELECT 1 FROM unavailable_session WHERE contact_id = sender.source_id)
                     AND sender.actor_id = m.actor_id AND sender.client_id = m.client_id AND sender.source_id = m.source_id
                     AND sender.represented_id IS NOT DISTINCT FROM m.represented_id
                     AND sender.session_id = audit.session_id AND sender.delegation_id IS NOT DISTINCT FROM audit.delegation_id

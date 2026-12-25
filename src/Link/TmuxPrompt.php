@@ -43,6 +43,8 @@ final class TmuxPrompt implements GuardedPrompt
         $this->late = $state['late'];
         $this->intent = $state['intent'];
         $this->files = $state['files'];
+        // Absent from a checkpoint written by the previous version.
+        $this->kept = $state['kept'] ?? [];
         foreach ($state['pending'] as $entry) {
             $entry['turn'] = $this->log->restore($entry, !$this->pending);
             $this->pending[] = $entry;
@@ -78,7 +80,7 @@ final class TmuxPrompt implements GuardedPrompt
             $pending[] = $entry;
         }
         $this->buffer->save(['ack'=>$this->ack,'late'=>$this->late,'pending'=>$pending,
-            'files'=>$this->files,'intent'=>$this->intent]);
+            'files'=>$this->files,'intent'=>$this->intent,'kept'=>$this->kept]);
     }
 
     // When the pane failed to show the input, only the matching native event
@@ -113,7 +115,7 @@ final class TmuxPrompt implements GuardedPrompt
     public function __destruct()
     {
         if (!$this->preserve) $this->clearImages();
-        foreach (array_keys($this->kept) as $file) @unlink($file);
+        if (!$this->preserve) foreach (array_keys($this->kept) as $file) @unlink($file);
     }
 
     // Private to this account, and removed with the attachments of the same turn.
@@ -430,13 +432,16 @@ final class TmuxPrompt implements GuardedPrompt
             throw $error;
         }
         $this->uncertain = false;
-        // Guidance without an end: taken back, or its turn stopped. Fifteen seconds of an empty, idle
-        // editor with nothing left to read prove it. The following messages must not wait for ever.
-        if ($turn->guided() && !$turn->complete() && !$this->late && $this->log->settled()
-            && $this->log->running(time()+1) === null && $this->log->editor->matches()) {
+        // Claude writes nothing when a turn is stopped before any answer, and puts its text back into the
+        // editor. Fifteen seconds of an empty editor without the busy hint, and nothing left to read,
+        // prove that no answer is coming. The following messages must not wait for ever.
+        $claude = $this->log->editor->client === AgentClient::Claude;
+        if ($claude && !$turn->complete() && ($this->late['message'] ?? null) !== $turn->message && $this->log->settled()
+            && $this->log->editor->matches()) {
             $this->quiet ??= time();
             if (time() - $this->quiet >= 15) {
                 $turn->abandon();
+                $this->quiet = null;
             }
         } else {
             $this->quiet = null;
@@ -474,6 +479,17 @@ final class TmuxPrompt implements GuardedPrompt
             return false;
         }
         $this->confirmLate($turn);
+        if (!$this->ack && $this->late && $this->late['message'] === $turn->message && $claude && $turn->complete()) {
+            // Still staged means Enter was never attempted. Taken back means the client had it.
+            // Neither: the outcome stays unknown at the hub and is never replayed.
+            if (isset($this->late['staged']) || $turn->taken()) {
+                $this->ack = $this->late['proof'];
+                if (isset($this->late['staged'])) $this->ack['input']['evidence'] = 'failed';
+                $this->ack['expires_at'] = gmdate('Y-m-d\TH:i:s\Z', time()+3600);
+            }
+            $this->late = null;
+            $this->save();
+        }
         if ($this->ack) return false;
         if (!$turn->complete()) {
             return false;

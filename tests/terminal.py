@@ -583,6 +583,53 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     check('ready','yes')
                     assert len(set(server.references)) == len(expected)
                     print(client,'queued ten messages before local completion, local answer excluded')
+                if client == 'claude':
+                    def hold():
+                        server.release.clear()
+                        server.accepted.clear()
+                        mux('send-keys','-t',target,'-l','--','Hold a private local turn')
+                        time.sleep(.4)
+                        mux('send-keys','-t',target,'Enter')
+                        assert server.accepted.wait(5), screen()[-900:]
+                        until(lambda:'esc to interrupt' in screen(),'local work')
+                        time.sleep(1.05)
+                        check('guide-lost','transmitted')
+                    # Taken back into the editor, then erased on the computer.
+                    hold()
+                    mux('send-keys','-t',target,'Up')
+                    time.sleep(.5)
+                    mux('send-keys','-t',target,'C-u')
+                    time.sleep(.4)
+                    check('answer','waiting')
+                    check('milestone','withheld')
+                    server.release.set()
+                    time.sleep(1.5)
+                    check('ready','yes')
+                    check('send','transmitted')
+                    time.sleep(1.5)
+                    check('answer','sent')
+                    # Escape puts the text back into the editor, with or without a record of the turn it had
+                    # just started. It is a local draft from then on, and an answer never comes.
+                    hold()
+                    mux('send-keys','-t',target,'Escape')
+                    server.release.set()
+                    time.sleep(2)
+                    # Depending on the instant, Claude answers it in a turn of its own or gives the text back.
+                    if 'Please review' in screen().split('❯')[-1]:
+                        check('state','draft')
+                        check('send','deferred')
+                        mux('send-keys','-t',target,'C-u')
+                        time.sleep(.5)
+                    check('settle','settled')
+                    check('ready','yes')
+                    check('send','transmitted')
+                    time.sleep(1.5)
+                    check('answer','sent')
+                    # The stopped input may have reached the model once. The two ordinary messages arrived once each.
+                    added = server.receipts[len(expected):]
+                    assert [item for item in added if item != 'Please review'] == [SAMPLE]*2 and added.count('Please review') <= 1, added
+                    expected += added
+                    print(client,'guidance taken back or interrupted never blocks the next message')
                 print('race',file=adapter.stdin,flush=True)
                 until(lambda:'Racing draft' in screen(),'concurrent paste')
                 mux('send-keys','-t',target,'-l','--','RACE')

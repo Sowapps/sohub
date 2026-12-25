@@ -29,4 +29,23 @@ try {
     fclose($pipes[1]);
     proc_close($worker);
 }
-echo "Sign-out behind a slow read passed.\n";
+// Two devices of one person signing in together under load: the second waits for the shared counter.
+$worker = proc_open([PHP_BINARY, __DIR__.'/sign-in-worker.php'], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => STDERR], $pipes);
+try {
+    stream_set_timeout($pipes[1], 8);
+    fwrite($pipes[0], json_encode([$schema, $email, $password], JSON_THROW_ON_ERROR)."\n");
+    $f->check(fgets($pipes[1]) === "ready\n", 'The second device is ready');
+    $db->beginTransaction();
+    $f->sql("INSERT INTO sign_in_attempt AS t VALUES (?, 1, now() + interval '5 minutes') ON CONFLICT (bucket) DO UPDATE SET attempts = 1",
+        [hash('sha256', 'account:'.$email)]);
+    fwrite($pipes[0], "go\n");
+    usleep(1_600_000);
+    $db->commit();
+    $f->check(fgets($pipes[1]) === "200\n", 'A sign-in outlives another one in progress');
+} finally {
+    if ($db->inTransaction()) $db->rollBack();
+    fclose($pipes[0]);
+    fclose($pipes[1]);
+    proc_close($worker);
+}
+echo "Sign-in and sign-out behind a slow lock passed.\n";

@@ -20,7 +20,7 @@ final class ClientTurn
     private bool $merged = false;
     // Claude guidance joins a turn already running, or starts the next one if that turn ends first.
     private bool $joined;
-    private bool $guided;
+    private bool $taken = false;
     private ?string $base;
 
     public function superseded(): bool
@@ -39,13 +39,13 @@ final class ClientTurn
     ) {
         $this->turn = $running;
         $this->base = $running;
-        $this->joined = $this->guided = $running !== null && $client === AgentClient::Claude;
+        $this->joined = $running !== null && $client === AgentClient::Claude;
     }
 
-    /** Input typed during a running turn. Its receipt and its end come from two different records. */
-    public function guided(): bool
+    /** The client had recorded this input before someone took it back. */
+    public function taken(): bool
     {
-        return $this->client === AgentClient::Claude && $this->guided;
+        return $this->taken;
     }
 
     /** The turn stopped without an answer for this input. Never attribute a later one to it. */
@@ -182,6 +182,7 @@ final class ClientTurn
         $prompt = $type === 'user' && is_string($body) && !($entry['isMeta'] ?? false) && !($entry['isCompactSummary'] ?? false);
         if (!$this->received && $type === 'queue-operation' && ($entry['operation'] ?? null) === 'popAll'
             && str_contains((string) ($entry['content'] ?? ''), $this->literal)) {
+            $this->taken = true;
             $this->abandon();
             return true;
         }

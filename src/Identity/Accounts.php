@@ -132,7 +132,9 @@ final readonly class Accounts
         #[\SensitiveParameter] ?string $replacement = null): string|PasswordStep|null
     {
         $email = strtolower(trim($email));
-        return $this->db->transaction(function () use ($email, $password, $address, $previous, $replacement) {
+        // Two devices signing in together share one counter, held while a password is verified. The
+        // second waits its turn. A lost race left nothing behind, and each verification still counts.
+        return $this->db->patient(fn () => $this->db->transaction(function () use ($email, $password, $address, $previous, $replacement) {
             foreach (['address:'.$address => 40, 'account:'.$email => 8] as $bucket => $limit) {
                 $used = $this->db->run("INSERT INTO sign_in_attempt AS t VALUES (?, 1, now() + interval '5 minutes')
                     ON CONFLICT (bucket) DO UPDATE SET attempts = CASE WHEN t.until_at <= now() THEN 1 ELSE t.attempts + 1 END,
@@ -177,7 +179,7 @@ final readonly class Accounts
             }
             $this->event($row['actor_id'], 'signed_in', $session);
             return $secret;
-        });
+        }));
     }
 
     public function person(#[\SensitiveParameter] string $login): array

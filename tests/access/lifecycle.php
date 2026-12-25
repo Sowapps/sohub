@@ -87,6 +87,15 @@ $kept = $life->run('SELECT d.state, m.withdrawn_at IS NOT NULL AS taken FROM mes
     [$sent['id']])->fetch(PDO::FETCH_ASSOC);
 $f->check($kept === ['state' => 'expired', 'taken' => true], 'The withdrawal is recorded');
 
+// A session about to end is not offered a message that its dispatch would refuse.
+$soon = $fresh('Close to the end');
+$ownContext = $life->run("SELECT c.id, c.expires_at FROM access_context c JOIN managed_credential k ON k.context_id = c.id AND k.kind = 'session' WHERE c.source_id = ?", [$contact])->fetch(PDO::FETCH_ASSOC);
+$f->check($polled($soon), 'A session with time left receives it');
+$life->run("UPDATE access_context SET expires_at = clock_timestamp() + interval '20 seconds' WHERE id = ?", [$ownContext['id']]);
+$f->check(!$polled($soon), 'A session about to end is offered nothing');
+$life->run('UPDATE access_context SET expires_at = ? WHERE id = ?', [$ownContext['expires_at'], $ownContext['id']]);
+$withdraw($soon['id'], $ctx);
+
 $next = $deliver($contact, 'Already handed over');
 $life->run("INSERT INTO delivery_attempt (id, organization_id, context_id, delivery_id, instance_id, request_id, request_expires_at, expected_revision, submit_before)
     SELECT gen_random_uuid(), d.organization_id, ?, d.id, m.target_instance_id, gen_random_uuid(), clock_timestamp() + interval '1 minute', d.revision,

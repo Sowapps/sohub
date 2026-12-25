@@ -182,6 +182,16 @@ while ($line = fgets(STDIN)) {
         echo $result->value, "\n";
         continue;
     }
+    if (trim($line) === 'settle') {
+        // Whatever Claude did with the interrupted input, this conversation must become usable again.
+        $sent = 0;
+        for ($i = 0; $i < 110 && !$driver->supports($session->contact, $session->instance); ++$i) {
+            $prompt->relay(static function () use (&$sent): void { ++$sent; });
+            usleep(250_000);
+        }
+        echo $sent <= 1 && $driver->supports($session->contact, $session->instance) ? "settled\n" : "blocked\n";
+        continue;
+    }
     $result = match (trim($line)) {
         'answer' => $prompt->relay(static function (array $intent) use (&$waiting, &$pending) {
             [$original, $expected] = array_shift($waiting);
@@ -202,12 +212,15 @@ while ($line = fgets(STDIN)) {
         'race' => $driver->submit($last = $make('Racing draft '.str_repeat('more words ', 56).'end'))->value,
         'stale' => $driver->submit($make('Earlier work', time()-60))->value,
         'guide' => $driver->submit($last = $make('Please review', time()))->value,
+        // Its answer never comes: the exercise takes it back or stops the turn.
+        'guide-lost' => $driver->submit($make('Please review', time()))->value,
+        'milestone' => isset($prompt->milestones()['withheld_message']) ? 'withheld' : 'none',
         'guide-photos' => $driver->submit($last = $make('Three images', time(), 3))->value,
         'photos' => $driver->submit($last = $make('Three images', null, 3))->value,
         'send' => $driver->submit($last = $make($sample))->value,
         'replay' => $driver->submit($last)->value,
     };
-    if ($result === 'transmitted' && trim($line) !== 'replay') {
+    if ($result === 'transmitted' && !in_array(trim($line), ['replay', 'guide-lost'], true)) {
         // Codex merges guidance into the current answer. Claude answers both when no tool boundary occurs.
         if (trim($line) === 'guide' && $name === 'codex') {
             array_pop($waiting);
