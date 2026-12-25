@@ -58,8 +58,8 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         await item("Shared").first().waitFor();
         await page.locator('#install').getByRole('heading', {name:'Notifications'}).waitFor();
         assert.deepEqual(await page.locator('.personalGroup > h2').allTextContents(),
-            ['Messagerie','Cet appareil','Appareils','Accès au compte']);
-        assert.equal(await page.locator('.personalGroup > .card').count(), 4);
+            ['Messagerie','Quotas','Cet appareil','Appareils','Accès au compte']);
+        assert.equal(await page.locator('.personalGroup > .card').count(), 5);
         // The token fixture has no browser device name and must not invent one.
         assert.equal(await page.locator('#install .current').count(), 0);
         assert.equal(await page.locator('.tabs [aria-current] svg path').count(), 1);
