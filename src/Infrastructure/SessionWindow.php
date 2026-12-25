@@ -38,6 +38,7 @@ final class SessionWindow
             AND b.revoked_at IS NOT DISTINCT FROM p.ended_at
         SQL;
 
+    // One conversation is one row, also when a lost connection was approved again as another host device.
     // Rebuild the projection under the current viewer on every page. An
     // ambiguous live pair cannot absorb either session or its archives.
     public static function continuous(): string
@@ -52,7 +53,7 @@ final class SessionWindow
             LEFT JOIN session_thread t ON t.contact_id=o.contact
             WHERE o.actor_id=:actor AND o.source_id=:source AND o.organization_id=:organization
                 AND NOT EXISTS (SELECT 1 FROM person_access WHERE actor_id=peer.actor_id AND NOT usable)
-            WINDOW family AS (PARTITION BY o.device_id, coalesce(t.thread_key,o.contact::text)),
+            WINDOW family AS (PARTITION BY coalesce(t.thread_key,o.contact::text)),
                 newest AS (family ORDER BY o.closed DESC NULLS FIRST, o.contact DESC)
             SQL;
     }

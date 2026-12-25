@@ -87,6 +87,19 @@ $f->check(isset($rows()[$newContact],$rows()[$twin['contact_point_id']],$rows()[
 $call(Operation::End, ['instance'=>$f->id('ambiguous'),'contact_point_id'=>$twin['contact_point_id']],
     bearer:$otherHost['credential']);
 $f->sql('DELETE FROM session_thread WHERE contact_id=?',[$twin['contact_point_id']]);
+// A lost connection approved again as another host device continues the same row. Live pairs stay apart.
+$f->sql("INSERT INTO device (id, organization_id, name) VALUES (?,?,'Second approval')", [$f->id('again'),$f->id('home')]);
+$f->sql('INSERT INTO allowed_device VALUES (?,?,?)', [$f->id('home'),$ctx,$f->id('again')]);
+$againHost = $call(Operation::Enroll, ['device_id'=>$f->id('again')]+$enroll);
+$again = $call(Operation::Register, ['thread_key'=>$thread,'instance'=>$f->id('again.run')]+$registration,
+    bearer:$againHost['credential'])['contact_point_id'];
+$f->check(isset($rows()[$newContact],$rows()[$again],$rows()[$contact]), 'Two live devices of one conversation stay apart');
+$call(Operation::End, ['instance'=>$f->id('again.run'),'contact_point_id'=>$again], bearer:$againHost['credential']);
+$f->check(isset($rows()[$newContact]) && !isset($rows()[$again]) && !isset($rows()[$contact]) && count($journey()['items'])===2,
+    'An ended device of the same conversation joins its live row');
+$f->sql('DELETE FROM allowed_device WHERE context_id=? AND device_id=?', [$ctx,$f->id('again')]);
+$f->sql('DELETE FROM session_thread WHERE contact_id=?',[$again]);
+$f->check(!isset($rows()[$again]), 'A withdrawn device gives nothing');
 $first = $journey(['limit'=>1]);
 $f->check($first['items'][0]['contact_point_id']===$contact && $first['items'][0]['id']===$answer['id']
     && count($journey(['cursor'=>$first['next_cursor']])['items'])===1, 'Paged history preserves original addresses');
