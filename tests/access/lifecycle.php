@@ -87,6 +87,37 @@ $kept = $life->run('SELECT d.state, m.withdrawn_at IS NOT NULL AS taken FROM mes
     [$sent['id']])->fetch(PDO::FETCH_ASSOC);
 $f->check($kept === ['state' => 'expired', 'taken' => true], 'The withdrawal is recorded');
 
+// Forcing hands over this message and every earlier one, never a later one, during work if needed.
+$force = static function (string $id, string $viewer) use ($f): int {
+    try {
+        $f->registry->force($viewer, $id);
+    } catch (Sowapps\SoHub\Protocol\Fault $fault) {
+        return $fault->status;
+    }
+    return 204;
+};
+$capabilities = $life->run('SELECT capabilities FROM contact_point WHERE id = ?', [$contact])->fetchColumn();
+$held = array_map($fresh, ['Held first', 'Held second', 'Held third']);
+$life->run("UPDATE contact_point SET capabilities = capabilities - 'turn.steer.v1' WHERE id = ?", [$contact]);
+$f->check($force($held[1]['id'], $ctx) === 403, 'A session without guidance cannot be forced');
+$life->run("UPDATE contact_point SET capabilities = (capabilities - 'turn.steer.v1') || '[\"turn.steer.v1\"]' WHERE id = ?", [$contact]);
+$f->check($force($held[1]['id'], $f->id('other')) === 404, 'Another person cannot force it');
+$offered = static fn (): array => json_decode(json_encode($f->registry->call($lifeHost, Operation::Poll, (object) [])->result), true)['items'];
+$mine = static fn (array $items): array => array_values(array_filter($items, static fn ($item) => $item['contact_point_id'] === $contact));
+$f->check(!isset($mine($offered())[0]['guide_at']), 'An ordinary message waits for the end of work');
+$f->check($force($held[1]['id'], $ctx) === 204 && $force($held[1]['id'], $ctx) === 204, 'Forcing twice is the same result');
+$marked = $life->run('SELECT count(forced_at) FROM message WHERE id IN (?, ?, ?)', array_column($held, 'id'))->fetchColumn();
+$f->check($marked === 2 && !$life->run('SELECT forced_at FROM message WHERE id = ?', [$held[2]['id']])->fetchColumn(), 'Only the series up to this message is forced');
+$first = $mine($offered())[0];
+$f->check($first['id'] === $held[0]['deliveries'][0]['id'] && abs(strtotime($first['guide_at']) - time()) < 5, 'The oldest one leaves first, in the current work');
+$content = $f->registry->call($lifeHost, Operation::Dispatch, (object) ['request_id' => (string) Symfony\Component\Uid\Uuid::v4(),
+    'expected_revision' => $first['revision'], 'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 30),
+    'input' => (object) ['delivery_id' => $first['id'], 'instance' => $first['instance']]])->result['content'];
+$f->check($content->timing === 'steer' && $content->text === 'Held first', 'The session receives it as guidance');
+$f->check($force($held[0]['id'], $ctx) === 409, 'A message a session may already have is never handed over again');
+$life->run("UPDATE message SET expires_at = clock_timestamp() - interval '1 minute' WHERE id IN (?, ?, ?)", array_column($held, 'id'));
+$life->run('UPDATE contact_point SET capabilities = ?::jsonb WHERE id = ?', [$capabilities, $contact]);
+
 // A session about to end is not offered a message that its dispatch would refuse.
 $soon = $fresh('Close to the end');
 $ownContext = $life->run("SELECT c.id, c.expires_at FROM access_context c JOIN managed_credential k ON k.context_id = c.id AND k.kind = 'session' WHERE c.source_id = ?", [$contact])->fetch(PDO::FETCH_ASSOC);

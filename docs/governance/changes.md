@@ -97,3 +97,5 @@ The operator requested a documented return point before the handover, plans whos
 - **Dedicated terminal.** The launcher now opens Claude in the terminal that the phone link is prepared for. It previously resumed in the current shell, where no link could follow.
 - **Plans.** Give the plan at once and put analysis and design inside its lots. Offer all available work in one plan.
 - **Other leads.** Project leads exchange directly instead of relaying through the operator. Facts and questions only, never an approval. On the first exchange the OS relay was reloaded before the answer was read. Ask, wait, then act. See the [guide](../../scripts/dev/README.md#exchange-with-another-projects-lead).
+- **Bugs.** Every bug found is taken in charge and announced with its state, either corrected or with the lot that corrects it. Keep the list in the plan's `etat.md`. Taking in charge does not replace the approval of the plan.
+- **New functions.** A new function requested during a plan waits for a revised plan and its GO, even when the need is urgent. Only the correction of a found defect continues.

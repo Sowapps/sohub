@@ -1,0 +1,101 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · v1.1.0-r5 screens</title>
+<style>
+:root { --accent:#c2410c; --ink:#1d1d1f; --muted:#58585d; --line:#e6e2dd; --in:#f1eeea; --out:#ffe3cc; --amber:#885400; --green:#176b3e }
+* { box-sizing:border-box } body { margin:0; padding:20px 16px 40px; background:#f4f1ed; color:var(--ink); font:15px/1.4 system-ui,sans-serif }
+main { max-width:440px; margin:auto } h1 { font-size:21px; margin:0 0 6px } p { margin:0 0 12px; color:var(--muted) }
+.phone { background:#fff; border-radius:22px; border-top:4px solid var(--accent); box-shadow:0 1px 5px #0002; padding:12px 14px 18px; position:relative; overflow:hidden }
+.top { font-size:18px; font-weight:700; padding-bottom:10px; border-bottom:1px solid var(--line) }
+article { background:var(--out); border-radius:14px; padding:10px 12px; margin:10px 0 10px auto; width:fit-content; max-width:85%; cursor:pointer } article.in { margin-left:0; background:var(--in); cursor:default }
+article small { display:block; margin-top:4px; font-size:12px; color:var(--muted); overflow-wrap:anywhere } article small b { font-weight:600; color:#3c3c40 } article.held small i { font-style:normal; color:var(--amber); font-weight:600 } article.sent small i { font-style:normal; color:var(--green); font-weight:600 }
+article:focus-visible, button:focus-visible { outline:3px solid var(--accent); outline-offset:2px }
+.sheet { position:absolute; inset:auto 0 0; background:#fff; border-radius:20px 20px 0 0; box-shadow:0 -4px 24px #0003; padding:14px 16px 18px; transform:translateY(105%); transition:transform .2s; visibility:hidden } .sheet.on { transform:none; visibility:visible }
+.sheet header { display:flex; justify-content:space-between; font-weight:700; padding-bottom:8px } .sheet header button { border:0; background:none; font-size:22px; min-width:44px; min-height:44px; margin:-10px -8px 0 0 }
+.sheet .entry { display:flex; gap:14px; align-items:center; width:100%; min-height:50px; border:0; background:none; font:500 16px system-ui; text-align:left; color:var(--ink); padding:8px 4px; cursor:pointer } .sheet svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:none }
+.why { background:#fff6e2; border-radius:10px; padding:9px 12px; color:var(--amber); font-size:14px; margin-bottom:6px } .entry.force { color:var(--accent); font-weight:700 } .entry small { display:block; font-weight:400; font-size:13px; color:var(--muted) }
+.again { margin-top:14px; min-height:44px; border:1px solid var(--line); border-radius:10px; background:#fff; font:600 14px system-ui; padding:8px 14px; cursor:pointer }
+@media (prefers-reduced-motion:reduce) { .sheet { transition:none } }
+</style>
+</head>
+<body>
+<main>
+<h1 data-fr="Forcer l'envoi, auteur et heure">Force sending, author and time</h1>
+<p data-fr="Touche un de tes messages en attente, puis « Forcer l'envoi ». Tous ceux qui le précèdent partent aussi, dans l'ordre.">Touch one of your waiting messages, then “Force sending”. Every earlier one leaves too, in order.</p>
+<div class="phone">
+  <div class="top">ADP SoHub Claude</div>
+  <div id="thread"></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+</div>
+<button class="again" id="again" data-fr="Recommencer">Start again</button>
+</main>
+<script>
+'use strict';
+const fr = document.documentElement.lang === 'fr', L = (en, french) => fr ? french : en;
+if (fr) for (const node of document.querySelectorAll('[data-fr]')) node.textContent = node.dataset.fr;
+const thread = document.getElementById('thread'), sheet = document.getElementById('sheet');
+const ICONS = {force:'M5 5l7 7-7 7M12 5l7 7-7 7', reply:'M9 5l-6 6 6 6M3 11h11a6 6 0 0 1 6 6v2', copy:'M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4', withdraw:'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', info:'M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18M12 11v6M12 7v1'};
+const WHY = L('Waiting · A text was started in the terminal', 'En attente · Un texte est commencé dans le terminal');
+let items, timers = [];
+function start() {
+    timers.forEach(clearTimeout); timers = [];
+    items = [
+        {who:'ADP SoHub Claude', at:'16:26', text:L('The mockup is ready.', 'La maquette est prête.')},
+        {mine:true, at:'16:31', text:L('Only solid lines', 'Seulement des traits pleins'), state:'held'},
+        {mine:true, at:'16:32', text:L('And show the author', 'Et affiche l\'auteur'), state:'held'},
+        {mine:true, at:'16:34', text:L('Any news?', 'Du nouveau ?'), state:'held'}];
+    close(); draw();
+}
+function draw() {
+    thread.replaceChildren(...items.map((item, place) => {
+        const node = document.createElement('article'), meta = document.createElement('small'), name = document.createElement('b'), note = document.createElement('i');
+        node.className = item.mine ? item.state : 'in';
+        node.append(item.text);
+        name.textContent = item.mine ? L('You', 'Toi') : item.who;
+        const first = items.findIndex(other => other.state === 'held') === place;
+        note.textContent = {held: first ? WHY : L('Waiting · Behind an earlier message', 'En attente · Derrière un message précédent'), forced:L('Forced, on its way', 'Forcé, envoi en cours'), sent:L('Received by the session', 'Reçu par la session')}[item.state] || '';
+        meta.append(name, ' · ' + item.at + (note.textContent ? ' · ' : ''), note);
+        node.append(meta);
+        if (item.mine) { node.tabIndex = 0; node.onclick = () => open(place); node.onkeydown = event => { if (event.key === 'Enter') open(place); }; }
+        return node;
+    }));
+}
+function entry(icon, label, detail, run, kind = '') {
+    const node = document.createElement('button');
+    node.className = 'entry ' + kind;
+    node.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONS[icon] + '"/></svg><span></span>';
+    node.lastChild.append(label);
+    if (detail) { const more = document.createElement('small'); more.textContent = detail; node.lastChild.append(more); }
+    node.onclick = run;
+    return node;
+}
+function close() { sheet.classList.remove('on'); }
+function open(place) {
+    const item = items[place], head = document.createElement('header'), shut = document.createElement('button'), parts = [];
+    head.append(L('Today at ', 'Aujourd\'hui à ') + item.at); shut.textContent = '×'; shut.setAttribute('aria-label', L('Close', 'Fermer')); shut.onclick = close; head.append(shut);
+    parts.push(head);
+    if (item.state === 'held') {
+        const before = items.slice(0, place).filter(other => other.state === 'held').length, why = document.createElement('div');
+        why.className = 'why'; why.textContent = WHY; parts.push(why);
+        parts.push(entry('force', L('Force sending', 'Forcer l\'envoi'), before ? L('The ' + before + ' earlier ones leave too', before > 1 ? 'Les ' + before + ' messages avant partent aussi' : 'Le message avant part aussi') : L('Your text in the terminal is kept', 'Le texte du terminal est conservé'), () => force(place), 'force'));
+        parts.push(entry('withdraw', L('Withdraw this message', 'Retirer ce message'), '', close));
+    }
+    parts.push(entry('copy', L('Copy the text', 'Copier le texte'), '', close), entry('info', L('Message details', 'Informations du message'), '', close));
+    sheet.replaceChildren(...parts); sheet.classList.add('on');
+}
+function force(place) {
+    close();
+    const series = items.slice(0, place + 1).filter(item => item.state === 'held');
+    for (const item of series) item.state = 'forced';
+    draw();
+    series.forEach((item, n) => timers.push(setTimeout(() => { item.state = 'sent'; draw(); }, 900 * (n + 1))));
+}
+document.getElementById('again').onclick = start;
+start();
+</script>
+</body>
+</html>

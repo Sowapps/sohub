@@ -17,6 +17,7 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         await require('./remote.cjs')(context,base);
         await require('./warnings.cjs')(context,base);
         await require('./network.cjs')(context,base);
+        await require('./force.cjs')(context,base);
         await require('./continuity.cjs')(context, base);
         await require('./parallel.cjs')(context, base);
         await require('./thread.cjs')(context, base);

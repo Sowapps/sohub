@@ -143,6 +143,9 @@ module.exports = async function guided(context, base) {
         await page.evaluate(()=>{ document.querySelector('#sourceStatus').hidden=true; });
         await page.context().setOffline(true);
         await page.waitForFunction(()=>document.querySelector('#sync').dataset.sync==='offline');
+        // Every state is drawn with a solid line, and the control can still ask the server.
+        assert.equal(await sync.evaluate(node=>getComputedStyle(node,'::before').borderTopStyle),'solid');
+        assert(await sync.isEnabled());
         assert.match(await sync.getAttribute('aria-label'),/Hors ligne/);
         await page.context().setOffline(false);
         await page.waitForFunction(()=>document.querySelector('#sync').dataset.sync!=='offline');

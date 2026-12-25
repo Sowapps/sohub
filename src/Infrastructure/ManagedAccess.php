@@ -171,7 +171,8 @@ final readonly class ManagedAccess implements Management
         if (!$row || $caller->represented || $caller->delegation) {
             throw Fault::hidden();
         }
-        if (!CurrentAccess::canGuide($this->db, $caller, $row['target_id'])) {
+        if (!CurrentAccess::canGuide($this->db, $caller, $row['target_id']) || !$this->db->run(
+            'SELECT 1 FROM contact_point WHERE id = ? AND ended_at IS NULL AND capabilities @> \'["turn.steer.v1"]\'::jsonb', [$row['target_id']])->fetchColumn()) {
             throw Fault::denied();
         }
         // Same lock as a host dispatch, oldest first. A message a session may already have is never handed over again.

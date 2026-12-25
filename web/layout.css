@@ -92,18 +92,26 @@ header { gap: 12px; border-bottom: 1px solid var(--line) }
 main:not(#access) #refreshDelay {
     position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
 }
-/* Idle draws nothing. Each other state has its own line style as well as its own color. */
+/* One circle, always a solid line. Idle draws nothing. The label of the control also names the state. */
 button[data-sync] { position:relative }
-button[data-sync]:not([data-sync=idle])::before {
+button[data-sync]:not([data-sync=idle])::before, button[data-sync=updating]::after {
     content:""; position:absolute; inset:3px 5px; margin:auto; width:36px; height:36px; box-sizing:border-box;
-    border-radius:50%; border:2.5px solid var(--accent); pointer-events:none;
+    border-radius:50%; border:2.5px solid #f6cdb8; pointer-events:none;
 }
-button[data-sync=updating]::before { border-color:var(--accent) transparent transparent !important; animation:syncTurn 1s linear infinite }
-button[data-sync=delayed]::before { border:2.5px dashed #885400 !important }
-button[data-sync=offline]::before { border:2.5px dotted #605e5c !important }
-button[data-sync=failed]::before { border-color:#ad2727 !important }
+button[data-sync=updating]::after { border-color:var(--accent) transparent transparent; animation:syncTurn 1s linear infinite }
+button[data-sync=delayed]::before { border-color:#b07800 }
+button[data-sync=offline]::before { border-color:#76736f }
+button[data-sync=failed]::before { border-color:#ad2727 }
+button[data-sync=failed] { animation:syncRefused .36s }
+button[data-sync] svg { transition:transform .14s ease-out }
+button[data-sync]:enabled:active svg { transform:scale(.86) }
 @keyframes syncTurn { to { transform:rotate(1turn) } }
-@media (prefers-reduced-motion:reduce) { button[data-sync=updating]::before { animation:none } }
+@keyframes syncRefused { 25% { translate:-3px } 50% { translate:3px } 75% { translate:-2px } }
+@media (prefers-reduced-motion:reduce) {
+    button[data-sync=updating]::after, button[data-sync=failed] { animation:none }
+    button[data-sync=updating]::before { border-color:var(--accent) }
+    button[data-sync] svg { transition:none }
+}
 .tabs [data-new] { position:relative }
 .tabs [data-new]::after {
     content:""; position:absolute; width:10px; height:10px; border:2px solid white;

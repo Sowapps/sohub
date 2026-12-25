@@ -99,7 +99,20 @@ const sessions = (() => {
             return error.status === 409 ? t.alreadySent : t.unavailable;
         }
     }
+    // Hand it over now with every earlier one still waiting. The server decides what can still leave.
+    async function force(chat, item) {
+        try {
+            await post('/app/force', item.id);
+            const now = new Date().toISOString();
+            for (const row of chat.history.slice(0, chat.history.findIndex(other => other.id === item.id) + 1)) if (waiting(row)) row.forcedAt ??= now;
+            if (active === chat) renderChat();
+            return true;
+        } catch (error) {
+            if (active === chat) syncHistory(false, true);
+            return error.status === 409 ? t.alreadySent : t.unavailable;
+        }
+    }
     const waiting = item => item.direction !== 'incoming' && !item.observed && item.state === 'recorded' && !item.withdrawnAt
         && !item.earlier && item.id && !item.answers;
-    return {filter, withdraw, waiting};
+    return {filter, withdraw, force, waiting};
 })();

@@ -198,6 +198,7 @@ const messageView = (() => {
             reply:'M9 5l-6 6 6 6M3 11h11a6 6 0 0 1 6 6v2',
             source:'m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16',
             copy:'M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4',
+            force:'M5 5l7 7-7 7M12 5l7 7-7 7',
             withdraw:'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
         };
         const action = (label, run, icon = 'source') => {
@@ -213,6 +214,21 @@ const messageView = (() => {
             button.onclick = run;
             dialog.append(button);
         };
+        // What holds the message, and how to pass over it, come before everything else.
+        if (sessions.waiting(item) && rights.includes('messages.send')) {
+            const kind = queuedKind(item, chat), before = chat.history.slice(0, chat.history.indexOf(item)).filter(sessions.waiting).length;
+            const reason = kind === 'forced' ? t.forced : freshActivity(chat.point) ? queueLabel(chat.point) : t.recorded;
+            dialog.append(element('p', reason, 'holdReason'));
+            if (!item.forcedAt && chat.point.capabilities.includes('turn.steer.v1')) {
+                action(t.forceMessage, async () => {
+                    const result = await sessions.force(chat,item);
+                    if (result === true) { if (dialog.open) dialog.close(); }
+                    else if (dialog.open) dialog.replaceChildren(heading,element('p',result));
+                },'force');
+                if (before) dialog.lastElementChild.append(element('small', before === 1 ? t.forceOne : t.forceMany.replace('%d',before)));
+                dialog.lastElementChild.classList.add('force');
+            }
+        }
         if (canReply(chat,item)) action(t.reply, () => {
             dialog.close();
             selectReply(chat,item);
@@ -269,6 +285,7 @@ const messageView = (() => {
             if (item.queuedAt) add(t.clientQueue,date(item.queuedAt));
             if (item.startedAt) add(t.clientStarted,date(item.startedAt));
             if (item.withheldAt) add(t.replyWithheld,date(item.withheldAt));
+            if (item.forcedAt) add(t.forced,date(item.forcedAt));
             if (item.withdrawnAt) add(t.withdrawn,date(item.withdrawnAt));
             if (item.receivedAt) add(t.confirmedAt,date(item.receivedAt));
             add(t.deliveryState,deliveryLabel(item, chat));

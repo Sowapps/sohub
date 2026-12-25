@@ -11,7 +11,8 @@ use Symfony\Component\Uid\Uuid;
 /** A separate cursor and parser. Never change the position used for submission receipts. */
 final class SessionFeed
 {
-    private const int WINDOW = 8388608;
+    // Several screenshots can arrive between two reads. The window stays well above the longest line.
+    private const int WINDOW = 33554432;
     // A screenshot read by the agent makes one line of several megabytes. Losing it would lose the end of the turn.
     private const int LINE = 8388608;
     private int $offset = 0;

@@ -209,3 +209,15 @@ An inherited note called four modified files the operator's. Check the date and 
 ## A suggestion is not a draft
 
 At rest Claude Code can show a proposed next message in dim text inside its empty editor. The relay read it as the operator's draft and held every phone message until someone typed in the terminal. The isolated client had suggestions disabled, so no exercise showed it, and an earlier suspicion had been dropped without a recording. Record the real screen at rest, with its colors, before discarding a hypothesis. The full-screen [terminal exercise](../../tests/terminal.py) now runs with suggestions, and the [editor cases](../../tests/editor.php) keep real drafts protected.
+
+## A message pushed to the client loses its author
+
+Typing in the terminal looked fragile, so two documented routes of Claude Code 2.1.358 were compared: an MCP channel and the messages between sessions. Both present the text as external content rather than the user's words, so a GO sent from the phone would no longer be one. The channel is a preview, needs a development flag, and gives no receipt. The terminal keeps the person's authority and the client's own record proves receipt. Reconsider if a supported route carries the user's identity and a receipt. No isolated trial was run, since the loss of authority was enough to decide.
+
+## A capability needs both sides
+
+Guidance was enabled on the server for a session whose relay had started without that option. The relay refused every guided message, silently and for ever. Check the running relay before enabling a capability, and let the side that receives a valid mark honour it. A refusal that repeats must end in a visible reason.
+
+## An arrow function copies its captured references
+
+A retry wrapped the main transaction in an arrow function, which copied the caller variable instead of keeping its reference. Refusals were no longer recorded in the audit journal. The audit exercise found it before delivery. Build the referenced closure first, then pass it to the retry.

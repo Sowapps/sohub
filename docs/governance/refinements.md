@@ -152,3 +152,16 @@ The [executable index](acceptance.md) carries the concrete procedure and test fo
 - `logout.single` The sign-out waits and succeeds instead of failing with the access still open.
 - `capture.parallel` The second window waits its turn and a lost response returns the same picture request.
 - `relay.reload` The older relay is reported and reloaded with the same contact and pairing.
+
+## Nothing held without a reason · v1.1.0-r5
+
+- `hold.draft` A text left at the computer never blocks the phone, and Claude restores it after the message.
+- `hold.scroll` A terminal left in its history returns to the live screen before the next delivery.
+- `hold.hint` A message proposed by Claude is not taken for a draft, and a real draft stays protected.
+- `message.force` Forcing hands over the message and every earlier one in order, never one that a session may already have.
+- `message.byline` Each message shows who wrote it and when, with the date when it is older than today.
+- `network.false` A wrong offline report changes nothing while the server answers, and a real outage still shows.
+- `plan.keep` A text after the card keeps GO, and only a newer version of the plan replaces it.
+- `sync.solid` Every state of the refresh control is a solid circle, and offline it can still ask the server.
+- `feed.image` The reply after reading images reaches the phone, and input from another agent stays private.
+- `request.busy` A request refused only by a short lock succeeds, and a long outage is still reported.

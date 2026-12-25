@@ -99,6 +99,9 @@
 #messageOptions .messageTitle button { font-size: 1.375rem; font-weight: normal; min-width: 44px }
 #messageOptions > button { display: flex; align-items: center; gap: 14px; text-align: left; min-height: 50px; width: 100%; font-size: 1rem; font-weight: 500; padding: 10px }
 #messageOptions > button svg { flex: none; color: var(--accent) }
+#messageOptions > .force { color: var(--accent); font-weight: 700; flex-wrap: wrap }
+#messageOptions > .force small { flex-basis: 100%; margin: -8px 0 0 36px; font-weight: 400 }
+#messageOptions .holdReason { margin: 10px 0 4px; padding: 9px 12px; border-radius: 10px; background: #fff6e2; color: #7a4c00; font-size: .875rem }
 #messageOptions textarea { width: 100% }
 #history article blockquote { padding: 6px 9px; background: #ffffffa8; border-radius: 4px }
 @media (min-width:860px) {
@@ -155,6 +158,10 @@
 #history .incoming.replyReady { box-shadow: inset 4px 0 var(--accent) }
 #history article.incoming :is(blockquote,small,.messageBody > :not(.tableWrap,pre)) { touch-action: pan-y pinch-zoom }
 #history article small { min-height: 20px; padding-right: 32px }
+#history article .byline { font-size: .75rem; color: #58585d; overflow-wrap: anywhere }
+#history article .byline bdi { font-weight: 600 }
+#history article .byline + small { display: inline; margin: 0 }
+#history article .byline + small:not(:empty)::before { content: "\a0· " }
 #history article .bubbleOptions { position: absolute; bottom: 0; right: 0; padding: 8px 0 0;
     width: 44px; height: 44px; color: #58534f; font-size: 1.15rem; line-height: 1 }
 #quoteDraft { border-inline-start: 3px solid var(--accent); background: #fff3ec; border-radius: 4px 12px 12px 4px;

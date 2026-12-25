@@ -175,8 +175,10 @@ final readonly class DirectMessages implements Mailbox
         }
         if ($plan && $this->db->run(<<<'SQL'
             SELECT 1 FROM message later WHERE later.created_at > ?::timestamptz
-                AND later.source_id = ? AND later.target_id = ? AND later.content #>> '{form,0,plan,key}' = ? LIMIT 1
-            SQL, [$parent['created_at'], $parent['source_id'], $parent['target_id'], $plan->key])->fetchColumn()) {
+                AND later.source_id = ? AND later.content #>> '{form,0,plan,key}' = ?
+                AND (later.target_id = ? OR later.target_id IN (SELECT mine.id FROM contact_point mine
+                    JOIN contact_point asked ON asked.actor_id = mine.actor_id WHERE asked.id = ?)) LIMIT 1
+            SQL, [$parent['created_at'], $parent['source_id'], $plan->key, $parent['target_id'], $parent['target_id']])->fetchColumn()) {
             throw new Fault('plan_set_aside', 409, 'A newer version replaces this approval request.');
         }
         // The terminal only reads text: it must be exactly the canonical rendering.

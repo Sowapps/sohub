@@ -232,4 +232,16 @@ Trial on the operator's phone found defects that blocked the conversation. This 
 - **Busy journal.** A request refused only by a short lock is repeated instead of showing an interruption.
 - **Suggested message, questions and older relays.** Delivered earlier the same day through the relay, without a server change.
 
-Next in the same plan: a forgotten draft put aside, guidance that joins the current work, a visible reason and a way to force a blocked message, the refresh control without broken lines, author and time under each message, and the OS link.
+### AJ · v1.1.0-r5 · 25 December 2026
+
+Second delivery of the same plan. Migration 043 records a forced message.
+
+- **Forgotten draft and history.** A text left in the Claude editor is put aside with the client's own command, then restored. A terminal left in its history returns to the live screen. Both after a minute without change, or ten seconds for guidance or a forced message. A text being typed, and a text the operator put aside, stay untouched. Codex has no such command, so its reason stays visible.
+- **Guidance.** A held guide joins the work running when it can leave, not only the one it was written for.
+- **Force sending.** In the menu of a held message, with the reason. Every earlier message of the series leaves first. [Screens](../design/mobile-r5.html).
+- **Author and time** under each message, from the experiment shelved on 22 December.
+- **Refresh control.** Solid circles only. The dashed and dotted lines were never requested.
+- **Supervisor alert.** [held.sh](../../scripts/dev/held.sh) ends when a message is held for three minutes by something else than the current work.
+- **Direct delivery to Claude, studied and not adopted.** See the [lesson](lessons.md#a-message-pushed-to-the-client-loses-its-author).
+
+Retained: the native wrapper, local dictation and the distinct OS handover study.

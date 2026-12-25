@@ -125,7 +125,8 @@ function network() {
         const time = updated && new Date(updated).toLocaleTimeString(document.documentElement.lang);
         $('#network').textContent = updated ? t.offline + ' ' + time + ' (' + elapsedText + ')' : t.never;
     }
-    $('#refresh').disabled = !online;
+    // Touching it while offline asks the server again. See network.js.
+    if (!online) $('#refresh').disabled = false;
     $('#more').disabled = !online;
     $('#search').disabled = !online;
     controls();
@@ -141,6 +142,29 @@ function shortQuote(item) {
     return preview;
 }
 
+// Why this message is still waiting: an earlier one, a person's decision, or the state of the session.
+function queuedKind(item, chat) {
+    if (item.forcedAt) return 'forced';
+    const guide = item.timing === 'steer', earlier = chat.history.slice(0,chat.history.indexOf(item));
+    if (earlier.some(row=>!row.earlier && row.direction==='outgoing' && !row.observed && !row.answered && !row.withheldAt && !row.withdrawnAt
+        && (row.state==='recorded' || (guide && (row.state==='unknown' || (row.state==='transmitted' && row.queuedAt && !row.startedAt)))))) return 'behind';
+    return guide ? 'guide' : 'true';
+}
+
+function byline(item, chat) {
+    const line = element('span','','byline'), mine = item.direction !== 'incoming' || item.observed === 'local';
+    line.append(element('bdi', mine ? t.you : chat.point.name));
+    const at = item.acceptedAt && new Date(item.acceptedAt);
+    if (at) {
+        const today = at.toDateString() === new Date().toDateString();
+        const time = element('time', at.toLocaleString(document.documentElement.lang, {hour:'2-digit',minute:'2-digit',
+            ...(today ? {} : {day:'2-digit',month:'2-digit'})}));
+        time.dateTime = item.acceptedAt;
+        line.append(' · ', time);
+    }
+    return line;
+}
+
 function deliveryLabel(item, chat) {
     const fallback = t[item.state] || t.unknown;
     if (item.observed || item.direction === 'incoming') return fallback;
@@ -148,12 +172,9 @@ function deliveryLabel(item, chat) {
     if (item.answered) return guide ? t.guideAnswered : t.replyReceived;
     if (item.withheldAt) return t.replyWithheld;
     if (item.withdrawnAt) return t.withdrawn;
-    if (item.state === 'recorded' && !item.earlier && !item.timing) return queueLabel(chat.point);
-    if (item.state === 'recorded' && guide) {
-        const earlier = chat.history.slice(0,chat.history.indexOf(item));
-        return earlier.some(row=>!row.earlier && row.direction==='outgoing' && !row.answered && !row.withheldAt
-            && (['recorded','unknown'].includes(row.state) || (row.state==='transmitted' && row.queuedAt && !row.startedAt)))
-            ? t.guideBehind : t.guidePending;
+    if (item.state === 'recorded' && !item.earlier) {
+        const kind = queuedKind(item, chat);
+        return kind === 'behind' ? t.guideBehind : kind === 'forced' ? t.forced : kind === 'guide' ? guideLabel(chat.point) : queueLabel(chat.point);
     }
     if (item.state !== 'transmitted') return fallback;
     if (item.startedAt) return guide ? t.guideStarted : t.clientStarted;
@@ -214,7 +235,7 @@ $('#draft')?.addEventListener('blur',cancelKeyboard);
 function controls() {
     if (!active || blocked) return;
     const chat = active;
-    if ($('#sync')) $('#sync').disabled = chat.syncing || !navigator.onLine;
+    if ($('#sync')) $('#sync').disabled = chat.syncing && navigator.onLine;
     $('#older').hidden = !chat.cursor;
     $('#older').disabled = chat.syncing || !navigator.onLine;
     $('#syncStatus').toggleAttribute('data-interrupted', chat.syncNotice === t.staleInbox);
@@ -339,9 +360,10 @@ function renderChat() {
             bubble.querySelector(':scope > p').textContent = status;
             bubble.querySelector('small').hidden = true;
         }
-        if (!item.earlier && item.state === 'recorded' && item.direction !== 'incoming' && !item.observed && !item.timing) {
-            bubble.querySelector('small').dataset.queued = 'true';
+        if (!item.earlier && item.state === 'recorded' && item.direction !== 'incoming' && !item.observed) {
+            bubble.querySelector('small').dataset.queued = queuedKind(item, active);
         }
+        if (item.text !== undefined) bubble.querySelector(':scope > small').before(byline(item, active));
         messageView(bubble, item, active);
         attachments.show(bubble, item, active);
         const question = questionCard(active, item);
@@ -499,7 +521,7 @@ async function syncHistory(older = false, background = false) {
             && !(head && chat.sending && item.original_request_id === head.intent.request_id)).reverse().map(item => ({
             unopened:item.unopened ? item.deliveries[0] : undefined,
             earlier:item.contact_point_id === chat.point.id ? null : item.contact_point_id,
-            queuedAt:item.queued_at, startedAt:item.started_at, withheldAt:item.withheld_at, withdrawnAt:item.withdrawn_at, answers:!!item.content?.answers, answered:item.answered,
+            queuedAt:item.queued_at, startedAt:item.started_at, withheldAt:item.withheld_at, withdrawnAt:item.withdrawn_at, forcedAt:item.forced_at, answers:!!item.content?.answers, answered:item.answered,
             acceptedAt:item.created_at, transmittedAt:item.transmitted_at, receivedAt:item.received_at,
             recovered: item.recovered, timing: item.content?.timing, images: item.content?.images,
             form: item.content?.form, questionUntil: item.question_until, answeredBy: item.answered_by,
