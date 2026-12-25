@@ -76,6 +76,19 @@ module.exports = async function dictate(context, base) {
         await page.locator('#rows .row').first().tap();
         if (!real) await page.waitForFunction(() => document.querySelector('#draft').value.split('trois mots dictés').length === 3);
         for (const word of draft.split(/\s+/)) assert((await field.inputValue()).includes(word),'The draft is still there');
+        // The session opens again during a dictation: its new editor receives the words.
+        if (!real) {
+            await field.fill('');
+            await mic.tap();
+            await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'listening');
+            await page.waitForTimeout(900);
+            await page.evaluate(() => {
+                const former = active;
+                former.point = {...former.point,archived_at:new Date().toISOString(),capabilities:[]};
+                select({...former.point,id:crypto.randomUUID(),archived_at:undefined,capabilities:['text.receive.v1','sync.session.v1']},former);
+            });
+            await page.waitForFunction(() => document.querySelector('#draft').value.trim() === 'trois mots dictés');
+        }
         assert.deepEqual(errors,[]);
         console.log('Dictation written at the caret and left to the person');
     } finally { await browser.close(); }

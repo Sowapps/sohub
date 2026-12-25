@@ -57,15 +57,22 @@
         return best;
     }
     // Words only enter an editor that the person sees and whose saved draft is back. Until then they wait here, so that
-    // they never replace a draft. A conversation closed meanwhile gives them back to be copied.
+    // they never replace a draft. A session that opened again receives them in its new editor. A closed one gives them back
+    // to be copied, all together.
     const words = [];
     const shown = chat => active === chat && !blocked && !document.querySelector('#conversation').hidden;
     function place() {
         for (const item of [...words]) {
-            const {chat,text} = item;
+            const {text} = item, chat = active?.previousDraft === item.chat ? active : item.chat;
             if (!shown(chat) || (canWrite(chat.point) && recovery.pending(chat))) continue;
+            if (!canWrite(chat.point)) {
+                if (session?.chat === chat) continue;
+                const all = words.filter(other => other.chat === chat).map(other => other.text).join(' ');
+                for (const other of words.filter(other => other.chat === chat)) words.splice(words.indexOf(other),1);
+                touch.menu(t.dictate,[{icon:'copy',label:t.copyText,run:() => touch.copy(all)}],all);
+                return;
+            }
             words.splice(words.indexOf(item),1);
-            if (!canWrite(chat.point)) { touch.menu(t.dictate,[{icon:'copy',label:t.copyText,run:() => touch.copy(text)}],text); continue; }
             const start = field.selectionStart, before = chat.text.slice(0,start), after = chat.text.slice(field.selectionEnd);
             const added = (before && !/\s$/.test(before) ? ' ' : '')+text+(after && !/^\s/.test(after) ? ' ' : '');
             field.value = before+added+after;
@@ -74,11 +81,12 @@
         }
     }
     async function write(sound) {
+        const begun = performance.now();
         for (let pause = 800, tries = 0;; pause *= 2, tries++) {
             const answer = await fetch('/app/dictation',{method:'POST',headers:{'X-SoHub-View':scope,'Content-Type':'audio/l16'},body:sound,
-                cache:'no-store',redirect:'error',signal:AbortSignal.timeout(40000)}).catch(() => null);
+                cache:'no-store',redirect:'error',signal:AbortSignal.timeout(30000)}).catch(() => null);
             if (answer?.ok) return (await answer.json()).text;
-            if (tries >= 4 || (answer && answer.status < 500 && answer.status !== 429)) throw new Error('unavailable');
+            if (tries >= 4 || performance.now()-begun > 45000 || (answer && answer.status < 500 && answer.status !== 429)) throw new Error('unavailable');
             await new Promise(resolve => setTimeout(resolve,pause));
         }
     }
@@ -102,6 +110,7 @@
             if (session !== job || job.stopped) return finish(job);
             job.context = new AudioContext({sampleRate:RATE});
             await job.context.audioWorklet.addModule('/app/recorder.js');
+            if (job.stopped) return;
             const source = job.context.createMediaStreamSource(job.stream), node = new AudioWorkletNode(job.context,'sohub-recorder');
             node.port.onmessage = ({data}) => {
                 if (job.stopped) return;
@@ -126,6 +135,8 @@
             await job.context.resume();
             navigator.vibrate?.(12);
         } catch (error) {
+            // Ended by the person while it was opening: nothing went wrong.
+            if (job.stopped) return;
             job.stopped = true;
             touch.say(error?.name === 'NotAllowedError' ? t.dictateDenied : t.dictateAbsent);
             finish(job);
