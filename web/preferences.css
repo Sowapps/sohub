@@ -1,7 +1,8 @@
 /* @author Florent HAZARD <f.hazard@sowapps.com> */
+.personalGroup > .card + .card { margin-top:12px }
 .preferenceRow { display:flex; align-items:center; gap:12px; justify-content:space-between }
 #access .preferenceRow label { margin:0; cursor:pointer }
-#access #accountTiming .modeSwitch, #conversation .compose .modeSwitch {
+#access .preferenceRow .modeSwitch, #conversation .compose .modeSwitch {
     position:relative; flex:none; display:flex; justify-content:center; align-items:center; gap:3px;
     min-width:44px; width:auto; height:44px; padding:0; margin:0; color:var(--ink); background:transparent;
 }

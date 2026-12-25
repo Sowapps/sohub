@@ -1,0 +1,8 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement {
+    repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
+    repositories { google(); mavenCentral() }
+}
+rootProject.name = 'sohub'
+include ':app'

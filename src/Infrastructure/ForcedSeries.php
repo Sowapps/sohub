@@ -15,17 +15,17 @@ final readonly class ForcedSeries
     public function __construct(private Database $db) {}
 
     /**
-     * Waiting messages up to this one, never those the session may already have.
+     * Waiting messages up to this one, or all of them, never those the session may already have.
      *
      * @return list<string>
      */
-    public function through(Context $caller, string $target, string $message): array
+    public function through(Context $caller, string $target, ?string $message = null): array
     {
         // Same lock as a host dispatch, oldest first. Read again under the lock: a dispatch may just have won.
         $series = $this->db->run(<<<'SQL'
-            SELECT m.id FROM delivery d JOIN message m ON m.id = d.message_id JOIN message last ON last.id = ?
+            SELECT m.id FROM delivery d JOIN message m ON m.id = d.message_id LEFT JOIN message last ON last.id = ?
             WHERE m.organization_id = ? AND m.source_id = ? AND m.actor_id = ? AND m.target_id = ? AND m.channel IN ('web', 'phone')
-                AND (m.created_at, m.id) <= (last.created_at, last.id)
+                AND (last.id IS NULL OR (m.created_at, m.id) <= (last.created_at, last.id))
                 AND d.state = 'recorded' AND m.withdrawn_at IS NULL AND m.expires_at > clock_timestamp()
             ORDER BY m.created_at, m.id FOR UPDATE OF d, m
             SQL, [$message, $caller->organization, $caller->source, $caller->actor, $target])->fetchAll(PDO::FETCH_COLUMN);

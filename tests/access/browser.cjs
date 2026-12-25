@@ -50,7 +50,7 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         await page.locator('#install').getByRole('heading', {name:copy.notifications}).waitFor();
         assert.deepEqual(await page.locator('.personalGroup > h2').allTextContents(),
             [copy.messaging,copy.quota,copy.thisDevice,copy.devices,copy.accountAccess]);
-        assert.equal(await page.locator('.personalGroup > .card').count(), 5);
+        assert.equal(await page.locator('.personalGroup > .card:visible').count(), 5);
         // The token fixture has no browser device name and must not invent one.
         assert.equal(await page.locator('#install .current').count(), 0);
         assert.equal(await page.locator('.tabs [aria-current] svg path').count(), 1);

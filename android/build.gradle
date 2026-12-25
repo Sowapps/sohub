@@ -1,0 +1,2 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+plugins { id 'com.android.application' version '9.5.3' apply false }

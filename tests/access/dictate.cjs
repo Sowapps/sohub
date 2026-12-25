@@ -13,7 +13,7 @@ module.exports = async function dictate(context, base) {
         extraHTTPHeaders:{'X-Fixture-Key':process.env.SOHUB_FIXTURE_KEY, Authorization:'Bearer test-web-phone'}});
     page.setDefaultTimeout(20000);
     const errors = [], sizes = [], shots = process.env.SOHUB_TEST_SHOTS;
-    let sends = 0, refuse = true, live = !!process.env.SOHUB_SPEECH_LIVE;
+    let sends = 0, refuse = true, live = !!process.env.SOHUB_SPEECH_LIVE, down = false;
     page.on('pageerror', e => { errors.push(e.message); console.error(e.message); });
     const later = new Date(Date.now()+3600000).toISOString();
     const point = {name:'Orion Claude',id:crypto.randomUUID(),capabilities:['text.receive.v1','sync.session.v1'],session_until:later,
@@ -22,6 +22,7 @@ module.exports = async function dictate(context, base) {
         if (route.request().method() === 'GET') return route.fulfill({status:204,headers:{'X-SoHub-Live':live ? '1' : '0'}});
         const raw = route.request().postDataBuffer();
         sizes.push(raw.length);
+        if (down) return route.fulfill({status:400});
         if (refuse) { refuse = false; return route.fulfill({status:503}); }
         if (!real) return route.fulfill({json:{text:live ? 'un deux trois quatre cinq six'.split(' ').slice(0,1+Math.floor(raw.length/32000)).join(' ') : 'trois mots dictés'}});
         const answer = await fetch(real+'/text',{method:'POST',body:raw});
@@ -96,6 +97,17 @@ module.exports = async function dictate(context, base) {
             await mic.tap();
             await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
             assert.match(await field.inputValue(),/^Avant un 2 trois quatre( cinq| six)* un( deux| trois| quatre| cinq| six)* après$/);
+            // The service stops: the words already written stay, and what is missing is marked.
+            await field.fill('');
+            await mic.tap();
+            await page.waitForFunction(() => document.querySelector('#draft').value === 'un deux');
+            down = true;
+            await page.waitForTimeout(1800);
+            await mic.tap();
+            await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
+            assert.match(await field.inputValue(),/^un deux( trois)? \[…\]$/);
+            down = false;
+            await field.fill('Avant après');
             live = false;
             await page.reload();
             // The page comes back to its conversation.

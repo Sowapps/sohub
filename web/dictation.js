@@ -96,26 +96,28 @@
             if (!shown(chat) || (canWrite(chat.point) && recovery.pending(chat))) continue;
             if (!canWrite(chat.point)) {
                 if (session?.chat === chat) continue;
-                const all = words.filter(other => other.chat === chat).map(other => other.text).join(' ');
+                const all = words.filter(other => other.chat === chat).map(other => other.text).filter(Boolean).join(' ');
                 for (const other of words.filter(other => other.chat === chat)) words.splice(words.indexOf(other),1);
-                touch.menu(t.dictate,[{icon:'copy',label:t.copyText,run:() => touch.copy(all)}],all);
+                if (all) touch.menu(t.dictate,[{icon:'copy',label:t.copyText,run:() => touch.copy(all)}],all);
                 return;
             }
             words.splice(words.indexOf(item),1);
-            insert(item.job,chat,text,true);
+            if (insert(item.job,chat,text,true)) continue;
+            // Corrected while the last passage was being written: only the sound after the corrected words is written again.
+            const {job,sound,covered} = item;
+            job.tail = '';
+            if (covered < sound.length) hand(job,sound.slice(covered));
+            else if (!job.stopped && covered > sound.length) keep(job,pcm(job.chunks,job.length).slice(covered-sound.length));
         }
     }
     // While a person speaks, the last passage is provisional: `tail` is its exact text in the editor, replaced each time.
+    // False when the person corrected these words meanwhile: their text wins and nothing is written.
     function insert(job, chat, text, last) {
         const value = field.value;
         let from = field.selectionStart, to = field.selectionEnd, follows = true;
         if (job.tail && job.where === chat) {
             const at = value.startsWith(job.tail,job.at) ? job.at : value.lastIndexOf(job.tail);
-            // The person corrected these words meanwhile. Their text wins, see corrected().
-            if (at < 0) {
-                if (last) job.tail = '';
-                return;
-            }
+            if (at < 0) return false;
             follows = from === to && from === at+job.tail.length;
             from = at;
             to = at+job.tail.length;
@@ -126,7 +128,7 @@
             from = to = at;
         }
         const before = value.slice(0,from), after = value.slice(to), caret = [field.selectionStart,field.selectionEnd];
-        const added = (before && !/\s$/.test(before) ? ' ' : '')+text+(after && !/^\s/.test(after) ? ' ' : '');
+        const added = text && (before && !/\s$/.test(before) ? ' ' : '')+text+(after && !/^\s/.test(after) ? ' ' : '');
         if (value !== before+added+after) {
             field.value = before+added+after;
             const shift = at => at <= from ? at : Math.max(from,at+added.length-(to-from));
@@ -138,6 +140,7 @@
         job.at = from;
         job.tail = last ? '' : added;
         job.after = after;
+        return true;
     }
     // Once the person has corrected the provisional words, the sound that gave them is done. Only what follows is still written.
     function corrected(job, all) {
@@ -153,7 +156,7 @@
         while (session === job && !job.stopped) {
             await job.work;
             await wait(250);
-            if (job.stopped || job.ending || job.length < .8*RATE || job.length-job.tried < .6*RATE) continue;
+            if (job.stopped || job.ending || job.length < .8*RATE || job.length-job.tried < .9*RATE) continue;
             const whole = pcm(job.chunks,job.length), all = corrected(job,whole);
             if (all !== whole) { keep(job,all); continue; }
             const place = settled(all);
@@ -161,8 +164,7 @@
             job.tried = job.length;
             const segment = job.segment, text = await ask(all).catch(() => null);
             if (text && segment === job.segment && !job.stopped && shown(job.chat) && canWrite(job.chat.point) && !recovery.pending(job.chat)) {
-                insert(job,job.chat,text,false);
-                if (job.tail) job.covered = all.length;
+                if (insert(job,job.chat,text,false)) job.covered = all.length;
             } else if (text === null) await wait(1500);
         }
     }
@@ -185,11 +187,16 @@
     function hand(job, sound) {
         const all = corrected(job,sound);
         if (all.length <= RATE/4) return;
+        const covered = job.tail ? job.covered : 0;
         job.work = job.work.then(async () => {
-            let text;
-            // A passage that cannot be written keeps its provisional words, or leaves a visible mark in its place.
-            try { text = await write(all) || job.tail.trim(); } catch { job.lost = !job.tail; text = job.tail.trim() || '[…]'; }
-            if (text) words.push({job,chat:job.chat,text});
+            // The provisional words may cover less than this passage, or more after a cut at a pause.
+            let text = '', failed = false;
+            try { text = await write(all); } catch { failed = true; }
+            if (!text && job.tail && covered <= all.length) text = job.tail.trim();
+            else if (failed) text = '';
+            // What could not be written leaves a visible mark in its place.
+            if (failed && (!text || all.length-covered > RATE/2)) { job.lost = true; text = (text+' […]').trim(); }
+            if (text || job.tail) words.push({job,chat:job.chat,text,sound:all,covered});
             place();
         });
     }

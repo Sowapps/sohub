@@ -65,6 +65,17 @@ final readonly class DirectMessages implements Mailbox
             return new Outcome($this->receipt($existing), $request);
         }
 
+        // A forced message never waits behind an ordinary one: those still waiting leave with it, in order. They are locked
+        // before the parent, as a host dispatch does.
+        $forced = new ForcedSeries($this->db);
+        $waiting = [];
+        if (isset($input->content->timing)) {
+            $peer = $input->target->id ?? $this->byId($caller, $input->in_reply_to);
+            if (is_array($peer)) {
+                $peer = $peer['source_id'] === $caller->source ? $peer['target_id'] : $peer['source_id'];
+            }
+            $waiting = $peer ? $forced->through($caller, $peer) : [];
+        }
         $parent = null;
         if (isset($input->in_reply_to)) {
             $parent = $this->byId($caller, $input->in_reply_to, true);
@@ -135,11 +146,7 @@ final readonly class DirectMessages implements Mailbox
             VALUES (?, ?, ?, ?, ?)
             SQL, [$caller->organization, $id, $caller->id, $caller->session, $caller->delegation]);
         $this->bus->dispatch(new Deliver($delivery));
-        if (isset($input->content->timing)) {
-            // A forced message never waits behind an ordinary one: those still waiting before it leave with it, in order.
-            $forced = new ForcedSeries($this->db);
-            $forced->force(array_values(array_diff($forced->through($caller, $target, $id), [$id])));
-        }
+        $forced->force($waiting);
         if ($parent && !$own && $parent['state'] === 'transmitted') {
             $this->db->run(<<<'SQL'
                 UPDATE delivery SET state = 'received', revision = revision + 1, changed_at = clock_timestamp()

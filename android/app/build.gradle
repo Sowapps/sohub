@@ -1,0 +1,44 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+// Values given by scripts/dev/android.sh. The signing key never enters the repository.
+plugins { id 'com.android.application' }
+
+def value = { String name -> providers.gradleProperty(name).get() }
+
+android {
+    namespace = 'com.sowapps.sohub'
+    compileSdk = 36
+    defaultConfig {
+        applicationId = 'com.sowapps.sohub'
+        minSdk = 29
+        targetSdk = 36
+        versionCode = value('sohubCode').toInteger()
+        versionName = value('sohubVersion')
+        ndk { abiFilters 'arm64-v8a' }
+        manifestPlaceholders = [host: value('sohubHost')]
+        buildConfigField 'String', 'ORIGIN', "\"https://${value('sohubHost')}\""
+        resValue 'string', 'launch_url', "https://${value('sohubHost')}/app/"
+        resValue 'string', 'asset_statements', '[{\\"relation\\":[\\"delegate_permission/common.handle_all_urls\\"],' +
+            '\\"target\\":{\\"namespace\\":\\"web\\",\\"site\\":\\"https://' + value('sohubHost') + '\\"}}]'
+        resValue 'string', 'share_target', '{\\"action\\":\\"https://' + value('sohubHost') + '/app/share\\",\\"method\\":\\"POST\\",' +
+            '\\"enctype\\":\\"multipart/form-data\\",\\"params\\":{\\"title\\":\\"title\\",\\"text\\":\\"text\\",\\"url\\":\\"url\\",' +
+            '\\"files\\":[{\\"name\\":\\"files\\",\\"accept\\":[\\"image/*\\"]}]}}'
+    }
+    buildFeatures { buildConfig = true; resValues = true }
+    signingConfigs {
+        release {
+            storeFile = file(value('sohubStore'))
+            storePassword = file(value('sohubStorePassword')).text.trim()
+            keyAlias = 'sohub'
+            keyPassword = storePassword
+        }
+    }
+    buildTypes { release { signingConfig = signingConfigs.release; minifyEnabled = false } }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    lint { abortOnError = true; checkReleaseBuilds = true }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+    // Speech on the phone, built by the sherpa-onnx project. Fetched and checked by scripts/dev/android.sh.
+    implementation files(value('sohubSpeech'))
+}

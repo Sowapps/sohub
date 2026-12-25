@@ -116,7 +116,7 @@ module.exports = async function remote(context,base,cycles=1) {
         // An interrupted notification lookup must retry the exact ID even if names collide.
         retry=true;
         await page.goto(base+'/app/#'+new URLSearchParams({view,contact:b}));
-        await page.waitForFunction(()=>retryAt>Date.now());
+        await page.waitForFunction(()=>retryAt>0);
         assert(await page.locator('#conversation').isHidden());
         await page.waitForTimeout(1100);
         const opened = page.waitForResponse(response=>response.url().endsWith('/messages.receive.v1')

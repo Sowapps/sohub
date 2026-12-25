@@ -35,7 +35,7 @@ final readonly class SessionReply
             throw new UnexpectedValueException('No receiving device.');
         }
         return $this->send(['request_id' => $id, 'expires_at' => $expires,
-            // The hub accepts a reply to a message of this session only when it still goes to the same device.
+            // The hub decides where a reply goes. For a message of this session, the right to write first is checked again.
             'input' => ($reply ? ['in_reply_to' => $reply] : ['target' => ['kind' => 'contact_point', 'id' => $this->recipient]]) + [
                 'content' => ['type' => 'text', 'version' => 1, 'text' => $text]+($form===null ? [] : ['form'=>$form])]]);
     }
