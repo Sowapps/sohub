@@ -14,7 +14,8 @@ module.exports = async function gestures(context, base) {
     const later = new Date(Date.now()+3600000).toISOString();
     const session = (name,more={}) => ({name,id:crypto.randomUUID(),capabilities:['text.receive.v1','sync.session.v1','turn.steer.v1'],session_until:later,
         activity:{client:'claude',project:'Journal',server:'Orion',state:'idle',observed_at:new Date().toISOString()},...more});
-    const first = session('Orion Claude'), second = session('Altair Codex'), points = [first,second];
+    const first = session('Orion Claude'), second = session('Altair Codex'),
+        ended = session('Vega Claude',{capabilities:[],archived_at:new Date(Date.now()-86400000).toISOString(),session_until:undefined}), points = [first,second,ended];
     const message = (text,state,more={}) => ({id:crypto.randomUUID(),contact_point_id:first.id,direction:'outgoing',
         created_at:new Date(Date.now()-60000).toISOString(),content:{text},deliveries:[{state}],...more});
     const plan = {key:'AK',version:6,title:'Des gestes partout',objective:'Piloter au doigt.',duration:'5 h 15 à 8 h 10, hors attentes',
@@ -25,6 +26,14 @@ module.exports = async function gestures(context, base) {
     const lost = message('Message perdu','failed',{content:{text:'Message perdu',timing:'steer'}}), unsure = message('Remise douteuse','unknown');
     const items = [card,lost,unsure,...Array.from({length:14},(_,i) => incoming('Paragraphe '+i+' '+'Un texte à lire tranquillement. '.repeat(6)))];
     let lists = 0;
+    const approvals = [], wanted = crypto.randomUUID();
+    await page.route(base+'/app/connect', route => {
+        if (route.request().method() === 'POST') { approvals.push(route.request().postData()); return route.fulfill({status:204}); }
+        const until = new Date(Date.now()+3600000).toISOString();
+        const offers = posts.includes('reopen') && !approvals.length ? [{id:crypto.randomUUID(),name:'Autre',until,renewal:true,contact:crypto.randomUUID()},
+            {id:wanted,name:'Vega Claude',until,renewal:true,contact:ended.id}] : [];
+        return route.fulfill({json:{connection:null,contact:null,offers,offer:offers[0] ?? null}});
+    });
     await page.route(base+'/app/session', route => {
         const [id,action] = route.request().postData().split(' ');
         posts.push(action);
@@ -107,6 +116,15 @@ module.exports = async function gestures(context, base) {
         await sheet.getByText('Fermer cette session ?').waitFor();
         assert.deepEqual(posts,['file']);
         await page.keyboard.press('Escape');
+        // A closed session is asked again, then approved for this very session only.
+        await press(row('Vega Claude'));
+        assert.deepEqual(await sheet.locator('button').allInnerTexts(),['Archiver','Rouvrir']);
+        await sheet.getByText('Rouvrir').tap();
+        await toast('Réouverture demandée');
+        for (let i = 0; i < 60 && !approvals.length; i++) await page.waitForTimeout(100);
+        await toast('Session rouverte');
+        assert.equal(posts.at(-1),'reopen');
+        assert.deepEqual(approvals,[wanted+' default']);
         // Pull the list: a short pull gives nothing, a long one reads it again.
         const before = lists;
         await drag(180,box.y+90,0,60);

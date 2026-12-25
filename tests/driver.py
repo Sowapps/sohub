@@ -206,3 +206,62 @@ sys.exit(76)
                 continue
             raise AssertionError('Unbound turn state accepted')
     print('Live controller handover, named file and fresh offer refusal passed.')
+
+# A killed supervisor leaves a resumable pairing in memory. One that ends by itself leaves nothing.
+import signal
+import subprocess
+with tempfile.TemporaryDirectory(prefix='sh-') as work, tempfile.TemporaryFile() as output:
+    root = Path(work)
+    folder, ledger = root/'kept', root/'ledger'
+    folder.mkdir(mode=0o700)
+    ledger.mkdir(mode=0o700)
+    deadline = int(time.time())+600
+    frame = dict(contact=str(uuid.uuid4()), instance=str(uuid.uuid4()), recipient=str(uuid.uuid4()), host='sh_'+'0'*64, session='sh_'+'1'*64,
+                 resume_thread='a'*64, deadline=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(deadline)))
+    child = """import json,os,socket,sys,time
+from pathlib import Path
+ledger,frame=Path(sys.argv[1]),json.loads(sys.argv[2])
+line=sys.stdin.buffer.readline()
+turns=os.fdopen(int(os.environ['SOHUB_TURNS_FD']),'r+b')
+if line!=b'first\\n':
+ assert os.environ['SOHUB_DRIVER_HANDOVER']=='1' and json.loads(line)['instance']==frame['instance'] and turns.read()==b'pending reply'
+ (ledger.parent/'resumed').write_text('yes')
+ sys.exit(0)
+sock=socket.socket(socket.AF_UNIX)
+path=ledger/(frame['contact']+'.sock')
+sock.bind(str(path)); sock.listen()
+frame['socket']=[path.stat().st_dev,path.stat().st_ino]
+turns.write(b'pending reply'); turns.flush()
+os.write(int(os.environ['SOHUB_RECOVERY_FD']),json.dumps(frame).encode()+b'\\n')
+time.sleep(60)
+"""
+    link = [sys.executable,'-IB','-c',child,str(ledger),json.dumps(frame),'until']
+    code = """import os,runpy,sys,json
+from pathlib import Path
+driver=runpy.run_path(sys.argv[1])
+link=json.loads(sys.argv[2])
+driver['supervise']([sys.executable,'-c','print("first")'],os.environ,link,os.environ,sys.stderr.buffer,lambda:None,lambda:None,int(sys.argv[3]),folder=Path(sys.argv[4]))
+"""
+    supervisor = subprocess.Popen([sys.executable,'-IB','-c',code,str(Path(__file__).resolve().parents[1]/'scripts/dev/driver.py'),
+                                   json.dumps(link),str(deadline),str(folder)],stderr=subprocess.PIPE,start_new_session=True)
+    for _ in range(100):
+        if (folder/'frame').exists(): break
+        real_sleep(.1)
+    assert (folder/'frame').stat().st_mode & 0o777 == 0o600 and (folder/'turns').stat().st_mode & 0o777 == 0o600
+    recall = driver['recall']
+    os.killpg(supervisor.pid,signal.SIGKILL)
+    supervisor.wait()
+    assert recall(folder,ledger,deadline-1) is None, 'Another deadline'
+    (folder/'frame').chmod(0o644)
+    assert recall(folder,ledger,deadline) is None, 'Readable by others'
+    (folder/'frame').chmod(0o600)
+    package = recall(folder,ledger,deadline)
+    assert package and not list(ledger.glob('*.sock'))
+    with patch('time.sleep',lambda seconds:real_sleep(.015)):
+        assert start([],os.environ,link,dict(os.environ,SOHUB_DRIVER_HANDOVER='1'),output,lambda:None,lambda:None,deadline,package,folder=folder)==0
+    assert (root/'resumed').exists() and not list(folder.iterdir()), 'Nothing remains after a normal end'
+    if Path('/run/user',str(os.getuid())).is_dir():
+        place = driver['vault']('test-'+uuid.uuid4().hex[:8])
+        assert place.stat().st_mode & 0o777 == 0o700
+        place.rmdir()
+print('Killed supervisor resumed from private memory with its pending reply, normal end forgotten.')

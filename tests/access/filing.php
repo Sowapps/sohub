@@ -115,3 +115,18 @@ $report = $api->handle(Symfony\Component\HttpFoundation\Request::create(Operatio
 $f->check($report->getStatusCode() === 200, 'Report accepted');
 $f->check(!$open('before') && $open('after') && isset($list(false)[$pair['after']]) && !isset($list(false)[$pair['before']]),
     'One report leaves a single row for the conversation');
+
+// Asking to open a closed session again reaches the host once, for its owner only, and grants nothing by itself.
+$place = sys_get_temp_dir().'/sohub-ask-'.bin2hex(random_bytes(6));
+mkdir($place, 0700);
+putenv('SOHUB_ENROLLMENT_DIR='.$place);
+$asked = static fn () => Sowapps\SoHub\Infrastructure\LocalEnrollment::asked();
+$f->sql('INSERT INTO organization_administrator (organization_id, actor_id) VALUES (?, ?) ON CONFLICT DO NOTHING', [$own['organization_id'], $own['actor_id']]);
+$f->check(in_array($status($f->id('other'), $filing, 'reopen'), [403, 404], true) && !$asked(), 'Another person cannot ask');
+$f->check($status($owner, $pair['after'], 'reopen') === 204 && !$asked(), 'An open session needs nothing');
+$f->check($status($owner, $filing, 'reopen') === 204 && $asked() === [$threadOf] && !$asked(), 'The host reads the request once');
+$f->check($status($owner, $filing, 'reopen') === 204 && touch(glob($place.'/*')[0], time() - 120) && !$asked() && !glob($place.'/*'),
+    'An old request is dropped');
+$f->check((bool) $choices->run('SELECT ended_at FROM contact_point WHERE id = ?', [$filing])->fetchColumn(), 'Asking opens nothing by itself');
+putenv('SOHUB_ENROLLMENT_DIR');
+rmdir($place);

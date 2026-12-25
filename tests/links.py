@@ -288,6 +288,32 @@ with tempfile.TemporaryDirectory(dir='/tmp') as raw:
             links['exclusive']('alpha', links['load']('alpha'))
     main_conf.unlink()
     print('Alias and dedicated link binding prevention passed.')
+    # Asked again on the phone: only the same conversation, only while its client runs, and never one already open.
+    digest = links['thread_key'](links['load']('alpha', expiry=False))
+    launched, saved = [], (directory/'config.json').read_bytes()
+    write(directory, dict(cfg, until=int(time.time())-60))
+    def again(threads, running=lambda _: False, who=lambda _: PIN):
+        launched.clear()
+        with patch.dict(glob, active=running, identity=who, exclusive=lambda *a, **k: None, launch=lambda name: launched.append(name) or True):
+            return links['reopen'](threads)
+    assert again({'0'*64}) == [] and not launched, 'Another conversation'
+    assert again({digest}, running=lambda _: True) == [] and not launched, 'Already open'
+    assert again({digest}, who=Mock(side_effect=ValueError('client gone'))) == [] and not launched, 'Client gone'
+    assert json.loads((directory/'config.json').read_text())['until'] < time.time()
+    assert again({digest}) == ['alpha'] == launched
+    assert time.time()+80000 < links['load']('alpha')['until'] and (directory/'config.json').stat().st_mode & 0o777 == 0o600
+    (directory/'config.json').write_bytes(saved)
+    # A pairing left by a killed supervisor is tried once, then forgotten.
+    with tempfile.TemporaryDirectory() as memory:
+        left = Path(memory)/str(os.getuid())/'sohub-links'/'alpha'
+        left.mkdir(parents=True)
+        shown = lambda *parts: Path(memory, *parts[1:]) if parts[0] == '/run/user' else Path(*parts)
+        with patch.dict(glob, Path=shown, active=lambda _: False, launch=Mock(side_effect=[True, False])) as _:
+            assert links['recover']('alpha') is False
+            (left/'frame').write_text('kept')
+            assert links['recover']('alpha') is True and (left/'frame').exists()
+            assert links['recover']('alpha') is False and not (left/'frame').exists()
+    print('Reopening and single recovery attempt passed.')
     # Prepare a renewal only for the retired original pair and a still-pinned client.
     config = links['load']('alpha')
     pair = (str(uuid.uuid4()),str(uuid.uuid4()))
