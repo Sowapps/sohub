@@ -93,7 +93,8 @@ public final class SpeechService extends Service {
         } catch (IOException ignored) {
         }
         workers.shutdown();
-        rest(true);
+        // A passage being written ends first, without holding the screen.
+        new Thread(() -> rest(true)).start();
         super.onDestroy();
     }
 

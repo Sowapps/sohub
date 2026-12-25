@@ -44,6 +44,8 @@ x-runtime: &runtime
     SOHUB_MCP_ORIGIN: https://sohub-mcp.forge.sowapps.com
     SOHUB_ENROLLMENT_DIR: /run/sohub
     SOHUB_IMAGE_DIR: /var/lib/sohub-images
+    # Public certificate of the signed Android application, see docs/android.md.
+    SOHUB_ANDROID_CERT: "8D:E9:2E:D8:F0:8C:97:9E:11:10:41:94:58:AE:9C:B4:47:4D:D9:60:55:34:1D:3F:3E:20:C8:38:F7:4C:91:F7"
     # Words while speaking. 0 switches it off for everyone, otherwise each person chooses in the settings.
     SOHUB_DICTATION_LIVE: ${SOHUB_DICTATION_LIVE:-1}
     SOHUB_DSN: "pgsql:host=database;dbname=sohub"

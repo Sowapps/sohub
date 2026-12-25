@@ -217,7 +217,7 @@ final readonly class Web
         $headers = [
             'Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff',
             'Referrer-Policy' => 'same-origin',
-            'Content-Security-Policy' => "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self';"
+            'Content-Security-Policy' => "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' http://127.0.0.1:47821;"
                 ." manifest-src 'self'; worker-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
         ];
         $assets = ['manifest.webmanifest' => 'application/manifest+json', 'worker.js' => 'text/javascript',
@@ -275,7 +275,7 @@ final readonly class Web
                 'offer'=>$offers[0] ?? null], 200, $headers);
         }
         foreach (['network.js' => 'text/javascript', 'offer.js' => 'text/javascript', 'install.js' => 'text/javascript', 'scope.js' => 'text/javascript', 'app.css' => 'text/css', 'app.js' => 'text/javascript',
-            'spoken.js' => 'text/javascript', 'preferences.js' => 'text/javascript', 'preferences.css' => 'text/css',
+            'phone.js' => 'text/javascript', 'launch.js' => 'text/javascript', 'share.js' => 'text/javascript', 'spoken.js' => 'text/javascript', 'preferences.js' => 'text/javascript', 'preferences.css' => 'text/css',
             'personal.js' => 'text/javascript', 'inbox.js' => 'text/javascript', 'inbox.css' => 'text/css',
             'capture.js' => 'text/javascript', 'capture.css' => 'text/css',
             'quota.js' => 'text/javascript', 'quota.css' => 'text/css', 'sessions.js' => 'text/javascript', 'sessions.css' => 'text/css', 'touch.js' => 'text/javascript', 'touch.css' => 'text/css', 'pictures.js' => 'text/javascript', 'dictation.js' => 'text/javascript', 'recorder.js' => 'text/javascript',

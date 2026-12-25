@@ -1,7 +1,23 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 
-// No fetch handler or private cache. A wakeup is neither content nor a receipt.
+// A wakeup is neither content nor a receipt. The only page request handled here is a share from another application: it stays on
+// the device until the person chooses a conversation. Everything else goes straight to the network.
+self.addEventListener('install', event => event.addRoutes?.([{condition:{not:{urlPattern:'/app/share'}},source:'network'}]));
+self.addEventListener('fetch', event => {
+    if (event.request.method !== 'POST' || new URL(event.request.url).pathname !== '/app/share') return;
+    event.respondWith((async () => {
+        try {
+            const form = await event.request.formData(), store = await caches.open('sohub-share');
+            const text = ['title','text','url'].map(name => form.get(name)).filter(value => typeof value === 'string' && value.trim());
+            const files = form.getAll('files').filter(file => file instanceof File && file.type.startsWith('image/')).slice(0,4);
+            for (const key of await store.keys()) await store.delete(key);
+            await store.put('/app/share/text',new Response([...new Set(text)].join('\n').slice(0,16000)));
+            for (const [index,file] of files.entries()) await store.put('/app/share/'+index,new Response(file,{headers:{'Content-Type':file.type}}));
+        } catch { /* The page opens without the share. */ }
+        return Response.redirect('/app/#shared',303);
+    })());
+});
 self.addEventListener('push', event => event.waitUntil((async () => {
     const sub = await self.registration.pushManager.getSubscription();
     if (!sub) return;

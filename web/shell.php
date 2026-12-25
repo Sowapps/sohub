@@ -53,6 +53,7 @@ $connection = static function () use ($offers, $escape, $label) {
     <?php if ($management): ?>
     <link rel="stylesheet" href="/app/manage.css">
     <?php endif ?>
+    <script defer src="/app/phone.js"></script>
     <script defer src="/app/network.js"></script>
     <script defer src="/app/spoken.js"></script>
     <script defer src="/app/preferences.js"></script>
@@ -64,7 +65,8 @@ $connection = static function () use ($offers, $escape, $label) {
     <script defer src="/app/attachments.js"></script>
     <script defer src="/app/sessions.js"></script>
     <script defer src="/app/touch.js"></script>
-    <script defer src="/app/pictures.js"></script><?php endif ?>
+    <script defer src="/app/pictures.js"></script>
+    <script defer src="/app/share.js"></script><?php endif ?>
     <script defer src="/app/<?= $managing ? 'manage' : 'app' ?>.js"></script>
     <?php if (!$managing): ?>
     <link rel="stylesheet" href="/app/conversation.css">
@@ -89,6 +91,11 @@ $connection = static function () use ($offers, $escape, $label) {
 </head>
 <body data-preference-scope="<?= $escape($preferenceScope ?? '') ?>" data-version="<?= self::VERSION ?>" data-scope="<?= $escape($context) ?>" data-owner="<?= $viewer->source ? hash('sha256', 'sohub.pictures.v1/'.$viewer->actor) : '' ?>" data-copy="<?= $escape(json_encode($copy, JSON_THROW_ON_ERROR)) ?>"
       data-operations="<?= $escape(json_encode($operations, JSON_THROW_ON_ERROR)) ?>">
+<div id="launch" aria-hidden="true">
+    <svg viewBox="0 0 100 100"><path d="M41 32C20 20 9 44 31 50S42 81 18 68"/><path d="M59 29V71M82 29V71M59 50H82"/></svg>
+    <i></i>
+</div>
+<script src="/app/launch.js"></script>
 <div class="shell<?= $setup ? ' setup' : '' ?>">
     <header>
         <a class="brand" href="/app/" aria-label="SoHub"><b>So</b><span>Hub</span></a>
@@ -127,6 +134,15 @@ $connection = static function () use ($offers, $escape, $label) {
                     <button id="liveSwitch" type="button" class="modeSwitch" role="switch" aria-checked="false" aria-describedby="liveHelp"><i></i></button>
                 </div>
                 <p class="meta" id="liveHelp"><?= $label('liveHelp') ?></p>
+            </div>
+            <div id="phoneSpeech" class="card" hidden>
+                <div class="preferenceRow">
+                    <label for="phoneSwitch"><?= $label('phoneSpeech') ?></label>
+                    <button id="phoneSwitch" type="button" class="modeSwitch" role="switch" aria-checked="false" aria-describedby="phoneState"><i></i></button>
+                </div>
+                <p class="meta"><?= $label('phoneHelp') ?></p>
+                <p id="phoneState" role="status"></p>
+                <button id="phoneModel" type="button"></button>
             </div>
         </section>
         <?php endif ?>

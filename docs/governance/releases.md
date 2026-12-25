@@ -323,6 +323,9 @@ Migration 044, one new table.
 - **Forced messages.** The ordinary ones waiting before a forced message leave with it. It no longer waits behind an uncertain one.
 - **Blocked session.** Two messages received while Claude compacted its context at the very start of a turn stopped the relay: the answer was never published and the next messages waited up to fourteen minutes. Replayed on the real journal.
 - **Words.** The interface says terminal, not computer.
+- **Android application.** First signed file. Sharing, notifications and an option to transcribe on the phone itself. See [the application](../android.md).
+- **First screen.** The sign alone, then a thin line that follows the real loading.
+- **Sharing.** Another application shares a text or pictures to SoHub, also with the version installed from the browser.
 
 ### Requested for a later plan · 25 December 2026
 

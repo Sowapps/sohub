@@ -438,5 +438,5 @@ const attachments = (() => {
         cache.clear();
         dialog?.close();
     }
-    return {controls:sync, upload, sent, again, options, save, show, resetPreviews, queued, clear, schedule};
+    return {add, controls:sync, upload, sent, again, options, save, show, resetPreviews, queued, clear, schedule};
 })();

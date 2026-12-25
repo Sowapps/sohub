@@ -72,3 +72,16 @@ html, body { overscroll-behavior-y: contain }
 
 /* A picture seen large stays clear of the button below it. */
 #mediaDialog:has(img) button:last-child { margin-top: 14px }
+
+/* First screen of the installed application. */
+#launch { display: none }
+#launch.on { display: grid; place-content: center; justify-items: center; gap: 28px; position: fixed; inset: 0; z-index: 90; background: white; transition: opacity .15s ease-out }
+#launch.done { opacity: 0; pointer-events: none }
+#launch svg { width: 144px; height: 144px; fill: none; stroke: #222; stroke-width: 8; stroke-linecap: round }
+#launch svg path:first-child { stroke: #ff5f00 }
+#launch i { width: 120px; height: 3px; border-radius: 2px; background: #ff5f00; transform: scaleX(0); transform-origin: left; transition: transform .15s linear; opacity: 0; animation: launchLine 0s .35s forwards }
+@keyframes launchLine { to { opacity: 1 } }
+
+/* What another application shared, until a conversation is chosen. */
+#shared { display: flex; align-items: center; gap: 10px; margin: 10px 0; padding: 10px 14px; border-radius: 14px; background: #fff1e8; color: #7a2c0a }
+#shared span { flex: 1; min-width: 0 }

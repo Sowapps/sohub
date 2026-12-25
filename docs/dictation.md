@@ -7,6 +7,7 @@ A person speaks, the text appears in the editor at the caret, and the person sen
 - **Measured on the Forge on 25 December 2026**, four shared cores, two threads: 0.6 s for 5 s of French speech, 2.2 s for 20 s, just under 1 GB of memory. The French sample came back without a mistake. This is one sample: accuracy on the operator's own voice stays to be observed.
 - **Words while speaking.** The recording in progress is transcribed again about every second, and the last passage in the editor is replaced. It settles at a pause after six seconds, or after twenty. A word corrected meanwhile by the person is never overwritten. Measured with the real browser, voice and model: one to two seconds behind the voice, same final text as in one piece.
 - **Choice.** `SOHUB_DICTATION_LIVE=0` in the private environment of the installation switches it off for everyone. Otherwise each person chooses in the settings, on all their devices.
+- **On the phone.** An option of the [Android application](android.md) uses the same model on the phone itself.
 - **Limits.** One recording is transcribed at a time. Longer speech leaves in parts of about 45 seconds, cut in a quiet instant.
 
 ## Commands

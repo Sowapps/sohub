@@ -41,7 +41,11 @@ final class Model {
         ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
         context.getSystemService(ActivityManager.class).getMemoryInfo(info);
         if (info.totalMem < MEMORY || !Arrays.asList(Build.SUPPORTED_ABIS).contains("arm64-v8a") || folder() == null) return "unfit 0";
-        if (memory.getBoolean("ready", false) && file(FILES[0][0]).isFile()) return "ready 100";
+        if (memory.getBoolean("ready", false)) {
+            boolean whole = true;
+            for (String[] item : FILES) whole = whole && file(item[0]).isFile();
+            return whole ? "ready 100" : fail();
+        }
         if (checking) return "checking 100";
         String ids = memory.getString("downloads", "");
         if (ids.isEmpty()) return memory.getBoolean("failed", false) ? "failed 0" : "absent 0";

@@ -15,7 +15,7 @@
         known = Date.now();
         const answer = await fetch('/app/dictation',{headers:{'X-SoHub-View':scope},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(5000)}).catch(() => null);
         if (!answer || session) return;
-        button.hidden = answer.status !== 204;
+        button.hidden = answer.status !== 204 && !phone.chosen();
         live = answer.headers.get('X-SoHub-Live') === '1';
     }
     function draw() {
@@ -169,6 +169,8 @@
         }
     }
     async function ask(sound) {
+        // The phone first when the person chose it. Otherwise, or if it does not answer, the installation.
+        if (phone.chosen()) try { return await phone.write(sound); } catch {}
         const answer = await fetch('/app/dictation',{method:'POST',headers:{'X-SoHub-View':scope,'Content-Type':'audio/l16'},body:sound,
             cache:'no-store',redirect:'error',signal:AbortSignal.timeout(30000)}).catch(() => null);
         if (answer?.ok) return (await answer.json()).text;

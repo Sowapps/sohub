@@ -1,5 +1,6 @@
 /* @author Florent HAZARD <f.hazard@sowapps.com> */
-.personalGroup > .card + .card { margin-top:12px }
+#access .personalGroup > .card + .card { margin-top:12px }
+#phoneState { font-size:.875rem; margin:8px 0 12px }
 .preferenceRow { display:flex; align-items:center; gap:12px; justify-content:space-between }
 #access .preferenceRow label { margin:0; cursor:pointer }
 #access .preferenceRow .modeSwitch, #conversation .compose .modeSwitch {
