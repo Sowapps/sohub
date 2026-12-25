@@ -21,6 +21,8 @@ try {
     (new Sowapps\SoHub\Infrastructure\Recovery($pdo))->requireReady();
     $db = new Database($pdo);
     $worker = new ScheduledWorker($db);
+    $held = new Sowapps\SoHub\Infrastructure\Queue\HeldMessages($db);
+    $held->tick();
     $worker->reconcile();
     $images = new Sowapps\SoHub\Infrastructure\ImageStore($db);
     $images->purge();
@@ -41,6 +43,7 @@ try {
             }
             if (time() >= $nextPurge) {
                 $images->purge();
+                $held->tick();
                 $nextPurge = time() + 60;
             }
             $push?->tick();

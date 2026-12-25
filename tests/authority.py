@@ -42,6 +42,14 @@ with tempfile.TemporaryDirectory() as tmp:
     check(directory,'deploy','b'*40)
     path.write_text(json.dumps(dict(data,approval='proposed')))
     denied('edit')
+    assert not tools['standing'](directory,'extend')
+    record = directory/'standing.json'
+    record.write_text(json.dumps(dict(extend='Operator, 25 December',deploy='never',backup=' ')))
+    record.chmod(0o600)
+    assert tools['standing'](directory,'extend')
+    assert not any(tools['standing'](directory,name) for name in ('deploy','backup','publish'))
+    record.chmod(0o644)
+    assert not tools['standing'](directory,'extend')
     commit = 'c'*40
     named = dict(data,tags={'v1.0.0-r3':commit})
     tools['check_tag'](named,'v1.0.0-r3',commit)

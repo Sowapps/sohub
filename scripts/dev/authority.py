@@ -32,6 +32,18 @@ def check(directory, action, revision):
     return record
 
 
+STANDING = ('extend', 'backup')
+
+
+def standing(directory, action):
+    """A dated operator instruction that stays valid between plans, for bounded actions only."""
+    path = directory / 'standing.json'
+    if action not in STANDING or path.is_symlink() or not path.is_file() or path.stat().st_mode & 0o077:
+        return False
+    evidence = json.loads(path.read_text()).get(action)
+    return isinstance(evidence,str) and bool(evidence.strip())
+
+
 def check_tag(record, name, commit):
     # The approved plan names each tag with its full commit, which may be older than HEAD.
     tags = record.get('tags')
@@ -67,6 +79,10 @@ def main():
         revision = sp.check_output([*git,'rev-parse','HEAD'],text=True).strip()
         if directory.resolve() != directory:
             raise ValueError()
+        if len(args)==1 and standing(directory,args[0]):
+            adp['caller'](directory,adp['holder'](directory))
+            print('Standing instruction',args[0])
+            return
         record = check(directory,'verify' if args[0] in ('version','commit') else args[0],revision)
         adp['require_owner'](record, native=args[0] not in ('verify','version'))
         if len(args)==3:

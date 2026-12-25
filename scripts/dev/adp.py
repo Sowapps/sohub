@@ -63,6 +63,10 @@ def claude_options(directory, thread):
     return ['--model',profile['model'],'--effort',profile['effort']]
 
 
+# The window belongs to the launch, not to one model's personal setting.
+WINDOW = ['--autocompact','1000000']
+
+
 def claude_socket(directory):
     if os.path.lexists(directory/'claude-lead.json'):
         return str(directory/'claude-lead.sock')
@@ -307,7 +311,7 @@ def main(args):
         print('Standby only. Opening a conversation does not transfer authority.', flush=True)
     attach(client, directory, thread)
     if client == 'claude':
-        os.execvp('claude',['claude','--resume',thread,*claude_options(directory,thread)])
+        os.execvp('claude',['claude','--resume',thread,*claude_options(directory,thread),*WINDOW])
     os.execvp('codex',['codex','resume','--sandbox','workspace-write','--no-alt-screen',
         '-c','model_reasoning_effort="high"','-c','tui.fullscreen_transcript=false',
         '-c','tui.status_line=["current-dir","git-branch","model-with-reasoning","context-used","five-hour-limit","weekly-limit"]',

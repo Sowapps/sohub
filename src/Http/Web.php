@@ -121,7 +121,8 @@ final readonly class Web
             }
             try {
                 $this->registry->admit($id);
-                LocalEnrollment::approve($this->registry, $this->registry->view($id), $request->getContent());
+                [$offer, $sharing] = explode(' ', $request->getContent(), 2) + [1 => null];
+                LocalEnrollment::approve($this->registry, $this->registry->view($id), $offer, $sharing);
                 return new Response('', 204, ['Cache-Control' => 'no-store']);
             } catch (Fault $error) {
                 return new Response('', $error->status);

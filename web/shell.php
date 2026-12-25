@@ -12,6 +12,15 @@ $connection = static function () use ($offers, $escape, $label) {
         <section class="card">
             <strong><?= $escape($offer['name']) ?></strong><span class="reference meta"></span>
             <p><?= $label(isset($offer['prior']) ? 'renewHelp' : 'linkHelp') ?></p>
+            <label class="offerSharing"><?= $label('shareMode') ?>
+                <select>
+                    <option value="default"><?= $label(isset($offer['prior']) ? 'shareKeep' : 'shareDefault') ?></option>
+                    <?php if (isset($offer['prior'])): ?><option value="continuous"><?= $label('shareDefault') ?></option><?php endif ?>
+                    <option value="demand"><?= $label('shareDemand') ?></option>
+                    <option value="explicit"><?= $label('shareExplicit') ?></option>
+                </select>
+            </label>
+            <p class="meta"><?= $label('shareNotice') ?></p>
             <p class="meta"><?= $label('linkUntil') ?> <time datetime="<?= gmdate('c', $offer['until']) ?>"></time></p>
             <button type="button" data-renewal="<?= isset($offer['prior']) ? 'true' : 'false' ?>" value="<?= $escape($offer['id']) ?>"><?= $label(isset($offer['prior']) ? 'renewSession' : 'linkSession') ?></button>
             <p role="status"></p>

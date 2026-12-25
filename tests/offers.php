@@ -121,7 +121,11 @@ use Symfony\Component\Uid\Uuid;
             'Stale id consumes nothing');
 
         // Approving one offer delivers one credential to that child only.
-        LocalEnrollment::approve($f->registry, $viewer, $a['id']);
+        $f->check($denied(fn () => LocalEnrollment::approve($f->registry, $viewer, $a['id'], 'everything')) && $running($alpha),
+            'An unknown sharing choice consumes nothing');
+        LocalEnrollment::approve($f->registry, $viewer, $a['id'], 'default');
+        $f->check($db->query('SELECT mode, detail FROM sharing_choice')->fetchAll(PDO::FETCH_NUM) === [['continuous', 'progress']],
+            'Approval records the announced sharing for this host only');
         $until_true(fn () => !$running($alpha), 'Approved child finishes');
         $f->check($children[$alpha]['exit'] === 0
             && preg_match('/^sh_[a-f0-9]{64}\n$/D', $children[$alpha]['out']) === 1, 'Approved child receives one credential');

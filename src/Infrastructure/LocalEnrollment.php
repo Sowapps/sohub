@@ -132,8 +132,10 @@ final class LocalEnrollment
         return $row['total'] ? 'linked' : 'approved';
     }
 
-    public static function approve(Registry $registry, Context $viewer, string $id): void
+    /** The choice comes from the card. A page without it keeps explicit sharing. */
+    public static function approve(Registry $registry, Context $viewer, string $id, ?string $sharing = null): void
     {
+        if ($sharing !== null && !in_array($sharing, ['default', 'continuous', 'demand', 'explicit'], true)) throw Fault::denied();
         if (!Uuid::isValid($id) || !$viewer->source || !$viewer->administrator
             || !in_array(Operation::Enroll, $viewer->operations, true)) throw Fault::denied();
         $prefix = self::path($viewer->actor, $viewer->organization) ?? throw Fault::denied();
@@ -158,6 +160,9 @@ final class LocalEnrollment
                     'valid_until' => gmdate('Y-m-d\TH:i:s\Z', $info['until'])]),
             ])->result;
             $issued = true;
+            if ($sharing !== null) {
+                $registry->chooseSharing($viewer->id, $result['id'], $sharing, $info['prior']['contact'] ?? null);
+            }
             $line = $id.' '.($result['credential'] ?? throw Fault::denied())."\n";
             if (fwrite($peer, $line) !== strlen($line)) {
                 throw Fault::denied();

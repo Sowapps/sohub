@@ -360,7 +360,7 @@ final readonly class DirectMessages implements Mailbox
     {
         $query = <<<'SQL'
             SELECT m.*, to_char(m.created_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS accepted, d.id AS delivery_id, d.revision AS delivery_revision, d.state,
-                to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline,
+                to_char(coalesce(m.requested_until, m.expires_at), 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline,
                 CASE WHEN jsonb_exists(m.content, 'form') THEN to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END AS question_until,
                 (SELECT a.id FROM message a WHERE a.in_reply_to = m.id AND jsonb_exists(a.content, 'answers')) AS answered_by
             FROM message m JOIN delivery_status d ON d.message_id = m.id AND d.organization_id = m.organization_id

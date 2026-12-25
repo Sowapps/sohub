@@ -8,6 +8,8 @@ use Sowapps\SoHub\Protocol\Operation;
 
 interface Management
 {
+    public function chooseSharing(Context $caller, string $host, string $choice, ?string $prior): void;
+
     public function timing(Context $caller, ?string $contact, ?\stdClass $change): array;
 
     public function change(Context $caller, Operation $operation, \stdClass $input): Outcome;

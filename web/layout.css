@@ -70,6 +70,8 @@ header { gap: 12px; border-bottom: 1px solid var(--line) }
 #connection h2 { font-size: .8125rem; margin: 0 0 10px }
 #connection p:not(:empty) { font-size: .9375rem; line-height: 1.45; margin: 8px 0 }
 #connection p.meta { font-size: .8125rem; color: var(--muted) }
+#connection .offerSharing { display: grid; gap: 4px; margin-block: 10px; font-size: .875rem; font-weight: 600 }
+#connection .offerSharing select { width: 100%; min-height: 44px }
 #connection button { background: var(--accent); color: white; margin-top: 6px; border: none }
 #connection button:not(:disabled):hover { background: #95310b }
 

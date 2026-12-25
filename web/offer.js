@@ -111,6 +111,12 @@
             button.value = offer.id;
             button.dataset.renewal = String(offer.renewal);
             button.textContent = offer.renewal ? copy.renewSession : copy.linkSession;
+            if (offer.renewal) {
+                // A renewed session keeps its current choice unless the person changes it here.
+                const choice = card.querySelector('.offerSharing select');
+                choice.options[0].textContent = copy.shareKeep;
+                choice.options[0].after(new Option(copy.shareDefault,'continuous'));
+            }
             group.append(card);
             bind(card);
         }
@@ -224,7 +230,7 @@
             feedback.textContent = copy.serverWaiting;
             try {
                 const result = await fetch('/app/connect',{method:'POST',cache:'no-store',redirect:'error',
-                    signal:AbortSignal.timeout(4000),headers,body:id});
+                    signal:AbortSignal.timeout(4000),headers,body:id+' '+card.querySelector('.offerSharing select').value});
                 if (!slot.isConnected) return;
                 if (result.status === 204) {
                     requests.get(id).approved = true;

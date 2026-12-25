@@ -93,6 +93,24 @@ final readonly class ManagedAccess implements Management
         return new Outcome($result, $request);
     }
 
+    public function chooseSharing(Context $caller, string $host, string $choice, ?string $prior): void
+    {
+        // Renewing an earlier session keeps the settings already in use there.
+        $kept = $choice === 'default' && $prior ? $this->db->run(<<<'SQL'
+            SELECT s.mode, s.detail, s.catch_up FROM session_sharing s
+            JOIN allowed_contact g ON g.contact_id = s.contact_id AND g.context_id = ? WHERE s.contact_id = ?
+            SQL, [$caller->id, $prior])->fetch(PDO::FETCH_ASSOC) : null;
+        $mode = $choice === 'default' ? 'continuous' : $choice;
+        $policy = $kept ?: ['mode' => $mode, 'detail' => $mode === 'explicit' ? 'dialogue' : 'progress', 'catch_up' => 5];
+        if ($this->db->run(<<<'SQL'
+            INSERT INTO sharing_choice (context_id, mode, detail, catch_up)
+            SELECT k.context_id, ?, ?, ? FROM managed_credential k
+            WHERE k.context_id = ? AND k.kind = 'host' AND k.issuer_id = ?
+            SQL, [$policy['mode'], $policy['detail'], $policy['catch_up'], $host, $caller->id])->rowCount() !== 1) {
+            throw Fault::denied();
+        }
+    }
+
     public function timing(Context $caller, ?string $contact, ?stdClass $change): array
     {
         if ($contact && !CurrentAccess::canGuide($this->db, $caller, $contact)) {

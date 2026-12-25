@@ -90,6 +90,7 @@ try {
     }
     if (in_array('--activity', $argv, true)) {
         require __DIR__.'/access/activity.php';
+        require __DIR__.'/access/held.php';
         echo "Activity passed.\n";
         return;
     }
@@ -120,11 +121,13 @@ try {
     }
     if (in_array('--sharing', $argv, true)) {
         require __DIR__.'/access/sharing.php';
+        require __DIR__.'/access/choice.php';
         echo "Sharing checks passed.\n";
         return;
     }
     if (in_array('--forms', $argv, true)) {
         require __DIR__.'/access/sharing.php';
+        require __DIR__.'/access/choice.php';
         require __DIR__.'/access/forms.php';
         echo "Form checks passed.\n";
         return;
