@@ -33,7 +33,7 @@ function legacyHistory(Database $db, array $pin, bool $apply): array
                 $current = $row;
                 $viewer = (new CurrentAccess($db))->current(SessionWindow::viewer($db,$row['issuer'],$row['contact']));
                 if (!in_array(Operation::History,$viewer->operations,true)) throw Fault::denied();
-            } elseif ($row['device_id'] !== $current['device_id'] || $row['source_id'] !== $current['source_id']) {
+            } elseif (($row['device_id'] !== $current['device_id'] && $row['thread_key'] !== $pin['thread']) || $row['source_id'] !== $current['source_id']) {
                 continue;
             } elseif (!$row['closed']) {
                 throw Fault::denied();

@@ -116,13 +116,14 @@ final class SessionWindow
      */
     public static function abandoned(Database $db, string $actor, string $org, string $name, string $thread): bool
     {
-        $live = 'WITH owned AS ('.self::OWNED.') SELECT o.contact FROM owned o
+        $live = 'WITH owned AS ('.self::OWNED.') SELECT o.contact, a.observed_at FROM owned o
             JOIN session_thread t ON t.contact_id=o.contact
             JOIN session_activity a ON a.contact_id=o.contact AND a.instance_id=o.instance_id
             WHERE o.closed IS NULL AND o.actor_id=? AND o.organization_id=? AND o.name=? AND t.thread_key=?';
         $scope = [$actor, $org, $name, $thread];
-        $db->run("UPDATE contact_point SET ended_at = clock_timestamp() WHERE ended_at IS NULL AND id IN ($live
-            AND a.observed_at < clock_timestamp() - interval '60 seconds')", $scope);
+        // It ended when it was last seen. A connection closed later stays the one to continue.
+        $db->run("UPDATE contact_point p SET ended_at = lost.observed_at FROM ($live
+            AND a.observed_at < clock_timestamp() - interval '60 seconds') lost WHERE p.id = lost.contact AND p.ended_at IS NULL", $scope);
         return (bool) $db->run($live.' LIMIT 1', $scope)->fetchColumn();
     }
 
