@@ -327,6 +327,13 @@ $must($play([$note('done', 'task-notification'), $note($guided), $note('result',
 $private = $play([$note($guided), $note('typed on the computer'), $say('mixed', 'end_turn'), $end], $guided, $root);
 $must($private->superseded() && $private->complete() && $private->answer() === null, 'Later local input keeps the mixed answer private');
 $must($play([$say('first answer', 'end_turn'), $end, $prompt('something else')], $guided, $root)->superseded(), 'Guidance taken back on the computer gets no answer');
+$op = static fn (string $kind, string $text) => ['sessionId' => $thread, 'type' => 'queue-operation', 'operation' => $kind, 'content' => $text];
+$must($play([$op('enqueue', $guided), $op('popAll', $guided."\nlocal")], $guided, $root)->superseded(), 'Guidance taken back into the editor is settled at once');
+$stop = $record('user', ['message' => ['role' => 'user', 'content' => [['type' => 'text', 'text' => '[Request interrupted by user for tool use]']]]]);
+$broken = $play([$note($guided), $say('half', 'tool_use'), $stop], $guided, $root);
+$must($broken->complete() && $broken->superseded() && $broken->answer() === null, 'An interrupted turn answers nobody and ends the wait');
+$must($play([$note($guided), ['isCompactSummary' => true] + $prompt('Summary'), $say('kept', 'end_turn'), $end], $guided, $root)->answer() === 'kept',
+    'A compaction summary is not another person');
 $foreign = ['sessionId' => (string) Uuid::v4()];
 $must(!$play([$foreign + $note($guided), ['isSidechain' => true] + $note($guided)], $guided, $root)->received(), 'Another conversation or a subagent proves nothing');
 

@@ -30,7 +30,7 @@ final class SessionActivity
         $queue = $data->queued_messages ?? [];
         $started = $data->started_message ?? null;
         $withheld = $data->withheld_message ?? null;
-        if ($withheld && $data->client !== 'codex') throw Fault::invalid();
+        if ($withheld && !in_array($data->client, ['codex', 'claude'], true)) throw Fault::invalid();
         $messages = $started ? [...$queue,$started] : $queue;
         if ($withheld) $messages[] = $withheld;
         if (($queue && $data->client !== 'codex') || count($messages) !== count(array_unique(array_map('strtolower',$messages)))) {

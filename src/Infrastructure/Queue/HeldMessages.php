@@ -52,7 +52,7 @@ final readonly class HeldMessages
              AND m.expires_at < clock_timestamp() + interval '5 minutes')
             UPDATE message m SET requested_until = coalesce(m.requested_until, m.expires_at),
                 expires_at = date_trunc('second', least(clock_timestamp() + interval '15 minutes', held.ceiling))
-            FROM held WHERE held.id = m.id
+            FROM held WHERE held.id = m.id AND m.withdrawn_at IS NULL
                 AND date_trunc('second', least(clock_timestamp() + interval '15 minutes', held.ceiling)) > m.expires_at
             SQL)->rowCount();
     }

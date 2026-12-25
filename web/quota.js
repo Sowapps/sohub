@@ -69,6 +69,12 @@
         else void read();
     });
 
+    const chat = document.querySelector('#conversation');
+    if (chat) new MutationObserver(() => {
+        const notice = document.querySelector('#conversation #quotaNotice');
+        if (notice && chat.hidden) document.querySelector('#searchBox')?.before(notice);
+    }).observe(chat, {attributes: true, attributeFilter: ['hidden']});
+
     // One notice per threshold and renewal period on this device, even across pages.
     function announce(rows) {
         let done;

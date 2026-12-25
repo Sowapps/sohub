@@ -88,9 +88,10 @@ final class LocalEnrollment
             $info = json_decode(stream_get_contents($file, 2048), true);
             if (!Uuid::isValid($info['id'] ?? '') || !str_ends_with($path, '.'.$info['id'])
                 || ($info['until'] ?? 0) <= time() + 60 || !isset($info['name'])
-                || (isset($info['prior']) && $info['prior']['source_id'] !== $viewer->source)) {
+                || (isset($info['prior']) && empty($info['prior']['optional']) && $info['prior']['source_id'] !== $viewer->source)) {
                 return null;
             }
+            if (isset($info['prior']) && $info['prior']['source_id'] !== $viewer->source) unset($info['prior']);
             return $info;
         } finally {
             fclose($file);

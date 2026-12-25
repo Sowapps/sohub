@@ -122,7 +122,8 @@ with tempfile.TemporaryDirectory(dir='/tmp') as raw:
     commands, offer = run_serve('alpha')
     (recipient, options), (link, host) = commands
     assert recipient[:4] == ['docker', 'compose', '--project-name', 'sohub'] and 'scripts/offer.php' in recipient
-    assert recipient[-4:-1] == [cfg['actor'], cfg['org'], cfg['label']] and recipient[-1] == link[-1]
+    assert recipient[-6:-3] == [cfg['actor'], cfg['org'], cfg['label']] and recipient[-3] == link[-1]
+    assert recipient[-2] == '--thread' and len(recipient[-1]) == 64 and int(recipient[-1],16)
     assert host['stdin'] is offer.stdout and options['stdout'] == subprocess.PIPE
     assert link[:2] == ['bash', '-ec'] and link[3:11] == [
         'sohub-link', 'codex', cfg['binary'], cfg['socket'], cfg['pane'], cfg['log'], str(directory / 'ledger'), cfg['label']]
@@ -137,7 +138,7 @@ with tempfile.TemporaryDirectory(dir='/tmp') as raw:
     assert run_serve('alpha')[0][1][1]['env']['SOHUB_CODEX_BASH_CHILD'] == '1'
     write(directory, cfg)
     commands, _ = run_serve('beta')
-    assert 'SOHUB_SESSION_STEERING' not in commands[1][1]['env'] and commands[1][0][4] == 'claude'
+    assert commands[1][1]['env']['SOHUB_SESSION_STEERING'] == '1' and commands[1][0][4] == 'claude'
     print('Pipe, environment and per-client flags passed.')
 
     # A replaced client stops both processes.

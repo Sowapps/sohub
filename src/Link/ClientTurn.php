@@ -20,6 +20,7 @@ final class ClientTurn
     private bool $merged = false;
     // Claude guidance joins a turn already running, or starts the next one if that turn ends first.
     private bool $joined;
+    private bool $guided;
     private ?string $base;
 
     public function superseded(): bool
@@ -38,7 +39,19 @@ final class ClientTurn
     ) {
         $this->turn = $running;
         $this->base = $running;
-        $this->joined = $running !== null && $client === AgentClient::Claude;
+        $this->joined = $this->guided = $running !== null && $client === AgentClient::Claude;
+    }
+
+    /** Input typed during a running turn. Its receipt and its end come from two different records. */
+    public function guided(): bool
+    {
+        return $this->client === AgentClient::Claude && $this->guided;
+    }
+
+    /** The turn stopped without an answer for this input. Never attribute a later one to it. */
+    public function abandon(): void
+    {
+        $this->superseded = $this->closed = true;
     }
 
     /** A later phone message joined this same Claude turn and receives the single final answer. */
@@ -165,7 +178,17 @@ final class ClientTurn
         $body = $message['content'] ?? null;
         $queued = $type === 'attachment' && ($entry['attachment']['type'] ?? null) === 'queued_command'
             && ($entry['attachment']['commandMode'] ?? null) === 'prompt' ? $entry['attachment']['prompt'] ?? null : null;
-        $prompt = $type === 'user' && is_string($body) && !($entry['isMeta'] ?? false);
+        // A compaction summary is written by the client, not typed by anyone.
+        $prompt = $type === 'user' && is_string($body) && !($entry['isMeta'] ?? false) && !($entry['isCompactSummary'] ?? false);
+        if (!$this->received && $type === 'queue-operation' && ($entry['operation'] ?? null) === 'popAll'
+            && str_contains((string) ($entry['content'] ?? ''), $this->literal)) {
+            $this->abandon();
+            return true;
+        }
+        if ($this->received && self::interruption($entry)) {
+            $this->abandon();
+            return true;
+        }
         if (!$this->received) {
             if ($queued === $this->literal && Uuid::isValid($entry['uuid'] ?? '')) {
                 $this->received = true;
@@ -194,6 +217,14 @@ final class ClientTurn
             }
         }
         return true;
+    }
+
+    /** Claude writes no end of turn after Escape, only this line in place of the next input. */
+    public static function interruption(array $entry): bool
+    {
+        $body = $entry['message']['content'] ?? null;
+        return ($entry['type'] ?? null) === 'user' && is_array($body) && count($body) === 1
+            && str_starts_with((string) ($body[0]['text'] ?? ''), '[Request interrupted by user');
     }
 
     private function final(array $entry): ?string

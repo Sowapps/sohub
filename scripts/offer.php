@@ -24,6 +24,7 @@ try {
             $pair = SessionWindow::previous($db, $argv[1], $argv[2], $argv[3], $argv[6]);
         }
         $prior = $pair ? SessionWindow::renewal($db, $argv[1], $argv[2], $argv[3], ...$pair, checkOnly: $argc === 8 && $argv[7] === '--check') : null;
+        if ($prior && $argv[5] === '--thread') $prior['optional'] = true;
         if ($argc === 8) {
             echo "Eligible pairing.\n";
             exit(0);

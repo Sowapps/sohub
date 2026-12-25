@@ -120,6 +120,11 @@ final readonly class Api
                     throw Fault::invalid();
                 }
                 $value = (int) $value;
+            } elseif ($key === 'filed') {
+                if (!in_array($value, ['true', 'false'], true)) {
+                    throw Fault::invalid();
+                }
+                $value = $value === 'true';
             }
             $input[$key] = $value;
         }

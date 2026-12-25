@@ -20,6 +20,9 @@ final class TmuxPrompt implements GuardedPrompt
     private ?array $crowded = null;
 
     private array $files = [];
+    /** @var array<string,int> Files of an uncertain submission, with the time to remove them. */
+    private array $kept = [];
+    private ?int $quiet = null;
     private ?TurnBuffer $buffer = null;
     private ?array $ack = null;
     private ?array $late = null;
@@ -110,6 +113,7 @@ final class TmuxPrompt implements GuardedPrompt
     public function __destruct()
     {
         if (!$this->preserve) $this->clearImages();
+        foreach (array_keys($this->kept) as $file) @unlink($file);
     }
 
     // Private to this account, and removed with the attachments of the same turn.
@@ -268,7 +272,11 @@ final class TmuxPrompt implements GuardedPrompt
             }
         }
         $literal = $this->log->editor->literal($request);
-        if ($literal === null && $this->ready($request->delivery, $request->guideAt) && $file = $this->store('txt', $request->text)) {
+        if ($literal === null) {
+            $file = $this->ready($request->delivery, $request->guideAt) ? $this->store('txt', $request->text) : null;
+            if (!$file) {
+                return Submission::Deferred;
+            }
             $request = $request->withTextFile($file);
             $literal = $this->log->editor->literal($request);
         }
@@ -336,6 +344,11 @@ final class TmuxPrompt implements GuardedPrompt
             $this->uncertain = false;
             $this->pending = $previous;
             $this->late = null;
+            if ($result === Submission::Unknown) {
+                foreach (array_splice($this->files, $from) as $file) {
+                    $this->kept[$file] = time() + 900;
+                }
+            }
             $this->clearImages($from);
             $this->save();
             return $result;
@@ -395,6 +408,12 @@ final class TmuxPrompt implements GuardedPrompt
         }
         if ($this->ack) return false;
         $this->log->verify();
+        foreach ($this->kept as $file => $until) {
+            if ($until < time()) {
+                @unlink($file);
+                unset($this->kept[$file]);
+            }
+        }
         $turn = $this->pending[0]['turn'] ?? null;
         if (!$turn) {
             return false;
@@ -411,6 +430,17 @@ final class TmuxPrompt implements GuardedPrompt
             throw $error;
         }
         $this->uncertain = false;
+        // Guidance without an end: taken back, or its turn stopped. Fifteen seconds of an empty, idle
+        // editor with nothing left to read prove it. The following messages must not wait for ever.
+        if ($turn->guided() && !$turn->complete() && !$this->late && $this->log->settled()
+            && $this->log->running(time()+1) === null && $this->log->editor->matches()) {
+            $this->quiet ??= time();
+            if (time() - $this->quiet >= 15) {
+                $turn->abandon();
+            }
+        } else {
+            $this->quiet = null;
+        }
         if (isset($this->late['staged']) && !$turn->received() && $this->late['message'] === $turn->message
             && count($this->pending) === 1 && $this->late['staged_at'] >= time()-90
             && str_contains($this->late['staged'], '[SoHub '.$turn->message.']')
@@ -476,6 +506,10 @@ final class TmuxPrompt implements GuardedPrompt
         }
         $done = array_shift($this->pending);
         $count = $done['files'];
+        if ($turn->merged() && $this->pending) {
+            $this->pending[0]['files'] += $count;
+            $count = 0;
+        }
         foreach (array_splice($this->files, 0, $count) as $file) {
             @unlink($file);
         }

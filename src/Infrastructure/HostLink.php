@@ -143,10 +143,12 @@ final readonly class HostLink implements Link
             throw self::stale();
         }
         $this->deadline($write, $row['deadline']);
+        // checkSender() has already accepted a browser whose sign-in ended after it sent this message.
         if (!$this->db->run(<<<'SQL'
             SELECT count(*) = 2 FROM access_context
-            WHERE id IN (?, ?) AND expires_at >= ?::timestamptz AND revoked_at IS NULL
-            SQL, [$host->id, $row['context_id'], $write->expires_at])->fetchColumn()) {
+            WHERE id IN (?, ?) AND revoked_at IS NULL
+                AND (expires_at >= ?::timestamptz OR (id = ? AND channel IN ('web', 'phone')))
+            SQL, [$host->id, $row['context_id'], $write->expires_at, $row['context_id']])->fetchColumn()) {
             throw Fault::denied();
         }
         // A host may outlive its registered session. Never grant a submission

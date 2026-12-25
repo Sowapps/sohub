@@ -490,6 +490,17 @@ def relay(name):
     return found[0]
 
 
+def typing(item):
+    """A submission recorded a moment ago, or one still without its outcome."""
+    age = time.time()-item.lstat().st_mtime
+    if age < 5:
+        return True
+    try:
+        return age < 180 and json.loads(item.read_bytes().splitlines()[-1]).get('state') == 'unknown'
+    except (OSError, ValueError, IndexError, AttributeError):
+        return age < 180
+
+
 def outdated(started, root=ROOT):
     """True when a file loaded by the relay changed after that process started."""
     files = [root/'scripts/link.php', *(root/'src/Link').glob('*.php'), *(root/'src/Protocol').glob('*.php')]
@@ -510,7 +521,7 @@ def reload(name):
     if state(name) != 'registered':
         raise ValueError('Expected a registered profile')
     ledger = profile_dir(name)/'ledger'
-    if any(time.time()-item.lstat().st_mtime < 5 for item in ledger.iterdir() if not item.name.endswith('.sock')):
+    if any(typing(item) for item in ledger.iterdir() if not item.name.endswith('.sock')):
         raise ValueError('A submission is recent. Try again in a few seconds')
     original, = ledger.glob('*.sock')
     before, old = original.stat().st_ctime_ns, relay(name)

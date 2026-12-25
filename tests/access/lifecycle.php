@@ -20,13 +20,32 @@ $fresh = static function (string $body) use ($deliver, $contact, $shorten): arra
 };
 $senderOf = static fn (string $id) => $life->run('SELECT context_id FROM message_audit WHERE message_id = ?', [$id])->fetchColumn();
 
+$ahead = $fresh('Written first');
 $sent = $fresh('Written before the sign-in ended');
 $context = $senderOf($sent['id']);
 $until = $life->run('SELECT expires_at FROM access_context WHERE id = ?', [$context])->fetchColumn();
-$f->check($polled($sent), 'An ordinary waiting message is offered to its session');
+$f->check($polled($ahead) && !$polled($sent), 'Waiting messages are offered in order');
 // Natural expiry: the context ends by itself, one second from its last message.
 $life->run("UPDATE access_context SET expires_at = clock_timestamp() - interval '1 millisecond' WHERE id = ?", [$context]);
-$f->check($polled($sent), 'The message survives the natural end of the sign-in');
+$f->check($polled($ahead), 'The message survives the natural end of the sign-in');
+// The host does take it: a poll that offers a message the dispatch refuses would stall the whole session.
+$take = static function (array $message) use ($f, $life, $lifeHost, $contact): int {
+    $row = $life->run('SELECT d.id, d.revision, m.target_instance_id AS instance FROM delivery d JOIN message m ON m.id = d.message_id WHERE m.id = ?',
+        [$message['id']])->fetch(PDO::FETCH_ASSOC);
+    try {
+        return $f->registry->call($lifeHost, Operation::Dispatch, (object) ['request_id' => (string) Symfony\Component\Uid\Uuid::v4(),
+            'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 20), 'expected_revision' => $row['revision'],
+            'input' => (object) ['delivery_id' => $row['id'], 'instance' => $row['instance']]])->result['content'] ? 200 : 0;
+    } catch (Sowapps\SoHub\Protocol\Fault $fault) {
+        return $fault->status;
+    }
+};
+$life->run('UPDATE access_context SET revoked_at = clock_timestamp() WHERE id = ?', [$context]);
+$f->check($take($ahead) === 403, 'The host cannot take a message from a withdrawn access');
+$life->run('UPDATE access_context SET revoked_at = NULL WHERE id = ?', [$context]);
+$f->check($take($ahead) === 200, 'The host can take a message sent before a natural sign-in end');
+$life->run("UPDATE message SET expires_at = clock_timestamp() - interval '1 second' WHERE id = ?", [$ahead['id']]);
+$f->check($polled($sent), 'The following message is then offered');
 $life->run("UPDATE message SET created_at = clock_timestamp() - interval '25 hours' WHERE id = ?", [$sent['id']]);
 $f->check(!$polled($sent), 'Never beyond a day after acceptance');
 $life->run('UPDATE message SET created_at = clock_timestamp() WHERE id = ?', [$sent['id']]);
@@ -50,7 +69,7 @@ $db->rollBack();
 $life->run('UPDATE access_context SET expires_at = ? WHERE id = ?', [$until, $context]);
 
 $post = static fn (string $body, string $view, array $headers = []) => $web->handle(Request::create($origin.'/app/withdraw', 'POST',
-    server: $headers + ['HTTP_AUTHORIZATION' => 'Bearer test-web-phone', 'HTTP_X_SOHUB_VIEW' => $view], content: $body))->getStatusCode();
+    server: $headers + ['HTTP_AUTHORIZATION' => 'Bearer test-web-phone', 'HTTP_X_SOHUB_VIEW' => $view, 'HTTP_ORIGIN' => $origin], content: $body))->getStatusCode();
 $f->check($post($sent['id'], $f->id('other')) === 403 && $post('not-an-id', $ctx) === 400, 'Another view or a malformed identifier is refused');
 $withdraw = static function (string $id, string $viewer) use ($f): int {
     try {

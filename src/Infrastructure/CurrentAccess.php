@@ -76,7 +76,7 @@ final readonly class CurrentAccess implements Access
     {
         $sent = str_starts_with($message, '(') ? "(SELECT x.created_at FROM $message x)" : "$message.created_at";
         return "($context.revoked_at IS NULL AND ($context.expires_at > clock_timestamp()
-            OR ($sent <= $context.expires_at AND $sent > clock_timestamp() - interval '24 hours'
+            OR ($context.channel IN ('web', 'phone') AND $sent <= $context.expires_at AND $sent > clock_timestamp() - interval '24 hours'
                 AND NOT EXISTS (SELECT 1 FROM web_login w JOIN login_session l ON l.id = w.login_id
                     WHERE w.context_id = $context.id AND l.revoked_at IS NOT NULL))))";
     }

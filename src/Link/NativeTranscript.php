@@ -123,7 +123,19 @@ final class NativeTranscript
         if ($size < $this->watched || fseek($this->stream, $this->watched) !== 0) {
             return null;
         }
-        while (($line = fgets($this->stream, self::LINE_LIMIT + 1)) !== false && str_ends_with($line, "\n")) {
+        while (($line = fgets($this->stream, self::LINE_LIMIT + 1)) !== false) {
+            if (!str_ends_with($line, "\n")) {
+                $length = $this->skipLine(strlen($line));
+                if ($length === null) {
+                    break;
+                }
+                // A large tool result stays inside its turn. Anything else that long could start another one.
+                $this->watched += $length;
+                if (!str_contains($line, '"tool_result"')) {
+                    $this->working = null;
+                }
+                continue;
+            }
             $this->watched += strlen($line);
             if (!str_contains($line, '"turn_duration"') && !str_contains($line, '"type":"user"')) {
                 continue;
@@ -135,6 +147,10 @@ final class NativeTranscript
             if (($entry['type'] ?? null) === 'system' && ($entry['subtype'] ?? null) === 'turn_duration') {
                 $this->working = null;
             } elseif (($entry['type'] ?? null) === 'user' && !($entry['isMeta'] ?? false) && Uuid::isValid($entry['uuid'] ?? '')) {
+                if (ClientTurn::interruption($entry)) {
+                    $this->working = null;
+                    continue;
+                }
                 $body = $entry['message']['content'] ?? null;
                 $kinds = is_array($body) ? array_column($body, 'type') : [];
                 if (is_string($body) || ($kinds && !in_array('tool_result', $kinds, true))) {
@@ -143,6 +159,27 @@ final class NativeTranscript
             }
         }
         return $this->working && $this->working[1] <= $accepted ? $this->working[0] : null;
+    }
+
+    /** Length of an oversized line already read in part, or null while it is still being written. */
+    private function skipLine(int $length): ?int
+    {
+        if ($length < self::LINE_LIMIT) {
+            return null;
+        }
+        while (($part = fgets($this->stream, self::LINE_LIMIT + 1)) !== false) {
+            $length += strlen($part);
+            if (str_ends_with($part, "\n")) {
+                return $length;
+            }
+        }
+        return null;
+    }
+
+    /** Has every complete record been read? */
+    public function settled(): bool
+    {
+        return $this->size() === $this->position;
     }
 
     private function scanRoot(): bool
