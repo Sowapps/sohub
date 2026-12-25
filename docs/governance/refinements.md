@@ -167,3 +167,11 @@ The [executable index](acceptance.md) carries the concrete procedure and test fo
 - `request.busy` A request refused only by a short lock succeeds, and a long outage is still reported.
 - `sync.retry` One touch on the refresh control is enough when the first request is refused for a moment.
 - `link.shell` A Claude opened from an interactive shell receives the phone and replies like one started directly.
+
+## One conversation, one session · v1.1.0-r6
+
+- `session.lost` The silent session is ended and continued, and a session that still reports is never cut.
+- `session.single` One conversation stays on one row with its whole history, and two live sessions stay apart.
+- `unread.opened` The counter clears with the last message shown, never beyond it.
+- `paste.space` The whole text is submitted once, and an incomplete paste alone in the editor is withdrawn.
+- `link.neighbour` The link survives and every stop writes its reason.

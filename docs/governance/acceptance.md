@@ -280,3 +280,8 @@ The extra android, relay and provider labels require separate evidence on the ac
 | request.busy | Hold the audit journal briefly, then for longer | A request refused only by a short lock succeeds, and a long outage is still reported | access/busy.php | archive |
 | sync.retry | Refuse the first on-demand refresh, then answer | One touch on the refresh control is enough when the first request is refused for a moment | access/session-sheet.cjs | archive |
 | link.shell | Resume Claude from Bash and exchange messages, guidance and drafts | A Claude opened from an interactive shell receives the phone and replies like one started directly | terminal.py links.py | terminal |
+| session.lost | Kill a relay without closing it, then offer the same conversation again | The silent session is ended and continued, and a session that still reports is never cut | access/filing.php | archive |
+| session.single | Approve the same conversation again as another host device | One conversation stays on one row with its whole history, and two live sessions stay apart | access/window.php | archive android |
+| unread.opened | Open a conversation that holds earlier unopened messages | The counter clears with the last message shown, never beyond it | access/late.php access/force.cjs | archive android |
+| paste.space | Send a long text whose pasted part ends with a space | The whole text is submitted once, and an incomplete paste alone in the editor is withdrawn | terminal.py editor.php | terminal |
+| link.neighbour | Reload a link beside a profile that its supervisor cannot read | The link survives and every stop writes its reason | links.py | archive |

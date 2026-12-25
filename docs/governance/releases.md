@@ -247,4 +247,13 @@ Second delivery of the same plan. Migration 043 records a forced message.
 - **Supervisor alert.** [held.sh](../../scripts/dev/held.sh) ends when a message is held for three minutes by something else than the current work.
 - **Direct delivery to Claude, studied and not adopted.** See the [lesson](lessons.md#a-message-pushed-to-the-client-loses-its-author).
 
+### AJ · v1.1.0-r6 · 25 December 2026
+
+Corrections found during the operator's trials. No migration.
+
+- **One session per conversation.** A relay that dies no longer leaves a dead session beside the new one. A conversation approved again keeps one row and its whole history. See the [lesson](lessons.md#a-relay-that-dies-leaves-its-session-open).
+- **Unread counter.** Opening a conversation also opens the earlier messages that were already shown.
+- **Long messages.** A pasted part that ends with a space is recognized, and an incomplete paste is withdrawn.
+- **Links.** An unreadable neighbour profile no longer ends a link that recovers.
+
 Retained: the native wrapper, local dictation and the distinct OS handover study.
