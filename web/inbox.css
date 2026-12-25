@@ -1,0 +1,26 @@
+/* @author Florent HAZARD <f.hazard@sowapps.com> */
+#inboxNotice {
+    position: fixed; z-index: 4; top: calc(66px + env(safe-area-inset-top));
+    right: max(12px, calc((100vw - var(--width)) / 2 + 12px));
+    display: flex; align-items: center; padding-inline: 2px; max-width: calc(100vw - 24px);
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    box-shadow: 0 3px 14px #20160a29;
+}
+body:has(dialog[open]) #inboxNotice { display: none }
+#inboxNotice button { min-height: 44px; padding: 8px; font-weight: 600 }
+#inboxNotice button:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left }
+#inboxNotice button:first-child::before {
+    content: ''; display: inline-block; width: 8px; height: 8px; background: var(--accent);
+    margin-inline: 8px; border-radius: 50%;
+}
+#inboxNotice button + button { min-width: 44px; font-size: 1.3125rem; color: var(--muted) }
+#conversation #recentInbox { flex: 1 1 0; min-height: 64px; overflow-y: auto }
+#recentInbox > p { text-align: center; color: var(--muted); font-size: .875rem }
+#recentInbox + #history, #conversation:has(#recentInbox) #syncStatus { display: none }
+@media (max-width: 360px) {
+    #inboxNotice button:first-child { font-size: .8125rem; padding-inline: 5px }
+}
+@media (max-width: 859px) {
+    #conversation #recentInbox { margin-inline: -9px }
+    #recentInbox article { max-width: 94% }
+}

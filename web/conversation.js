@@ -111,6 +111,10 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
     const valid = value => value && ['explicit','continuous','demand'].includes(value.mode)
         && ['final','dialogue','progress'].includes(value.detail)
         && (value.catch_up===undefined || Number.isInteger(value.catch_up) && value.catch_up>=1 && value.catch_up<=10);
+    document.addEventListener('sohub-before-update',event=>{
+        if (memory.size) event.preventDefault();
+    });
+
     function pending(chat) {
         if (memory.has(key(chat))) return memory.get(key(chat));
         try {

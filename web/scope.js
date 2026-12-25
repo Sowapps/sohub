@@ -37,6 +37,7 @@ function distinguish(entries) {
         if (!messaging || blocked || document.hidden || connectingOffer || loadingDirectory
             || document.querySelector('dialog[open], [aria-busy=true]') || $('#search')?.value
             || document.activeElement?.matches('input,textarea,select,[contenteditable]')) return false;
+        if (!document.dispatchEvent(new Event('sohub-before-update',{cancelable:true}))) return false;
         for (const chat of chats.values()) {
             if (chat.sending || chat.queue.length || chat.files?.length || chat.selecting || chat.guide != null
                 || chat.formPending || chat.formEdited || chat.reply || chat.recovering || chat.draftSaving
@@ -95,6 +96,8 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
         window.addEventListener('pagehide',suspend);
     }
     const stale = epoch => !visible() || (managing ? epoch !== adminEpoch : lateRead(epoch));
+    const inbox = typeof watchInbox === 'function' ? watchInbox(managing,visible,stale) : null;
+    let unread = false;
     const status = document.querySelector('#inboxStatus');
     function indicator(value) {
         const tab = document.querySelector('.tabs [data-view="contacts"], .tabs a[href="/app/"]');
@@ -139,7 +142,7 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
                 if (!item.contact_point_id || !item.id || !Number.isInteger(item.revision)
                     || typeof item.text !== 'string') continue;
                 try {
-                    await acknowledge(item, 'deferred');
+                    if (await acknowledge(item, 'deferred') && !stale(epoch)) inbox?.received(item);
                     refresh = true;
                     // Read the authoritative marker after the burst. A silent
                     // history import never warrants a new-message indicator.
@@ -151,6 +154,9 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
                 }
             }
             if (stale(epoch)) return;
+            const recover = result.unopened && !unread && !refresh;
+            unread = Boolean(result.unopened || refresh);
+            void inbox?.flush(epoch,recover);
             if (status) status.hidden = true;
             if (managing) return;
             const chat = active;
@@ -158,13 +164,13 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
                 chat.receiptFailed = false;
                 renderChat();
             }
-            if (refresh && chat && !chat.sending) {
+            if (refresh && chat && !chat.sending && result.items.some(item=>item.contact_point_id===chat.point.id)) {
                 if (chat.syncing) again = true;
                 else await syncHistory(false, true);
             }
             // Only clear entries in the rendered, authorized page. Do not clear
             // older collapsed pages, suspended views or a newly selected peer.
-            if (chat && !chat.syncing && chat.authorized) {
+            if (chat && !chat.syncing && chat.authorized && !$('#recentInbox')) {
                 for (const item of chat.history) {
                     if (chat !== active || stale(epoch) || $('#conversation').hidden || document.querySelector('dialog[open]')) break;
                     if (!item.unopened || item.direction !== 'incoming'

@@ -1,0 +1,199 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+const assert = require('node:assert/strict');
+
+module.exports = async function inbox(context,base) {
+    const page = await context.newPage();
+    page.setDefaultTimeout(7500);
+    const errors = [], events = [], messages = [], reads = [];
+    const key = () => crypto.randomUUID();
+    const [a,b] = [key(),key()];
+    const peers = [a,b].map(id=>({id,name:'Studio',capabilities:['text.receive.v1']}));
+    const wake = () => page.evaluate(()=>document.dispatchEvent(new Event('sohub-change')));
+    const add = (text,silent=false) => messages.unshift({id:key(),message_id:key(),contact_point_id:b,
+        revision:1,text,state:'recorded',silent});
+    const pending = () => messages.filter(item=>item.state==='recorded');
+    const unopened = () => messages.filter(item=>item.unopened);
+    const pause = () => {
+        let resume;
+        const wait = new Promise(resolve=>{resume=resolve;});
+        return {resume,wait};
+    };
+    let gate, prefetchGate, missing = false, foreign = false, revoked = false, paged = 0;
+    page.on('pageerror',err=>errors.push(err.message));
+    await page.route(base+'/app/v1/**',async route=>{
+        const req=route.request(), url = new URL(req.url()), op=url.pathname.split('/').pop();
+        const body = req.postDataJSON();
+        let result={items:[]};
+        if (op==='contacts.list.v1') {
+            const last = messages[0];
+            const preview = last && {id:last.message_id,text:last.text.slice(0,120),direction:'incoming',created_at:'2026-12-24T11:24:00Z'};
+            result.items = missing || url.searchParams.get('query')==='filter' ? [peers[0]] :
+                [peers[0],{...peers[1],preview,unread:unopened().length+pending().length}];
+            if (url.searchParams.get('limit')==='100' && !missing) {
+                if (url.searchParams.get('cursor')==='further') {
+                    ++paged;
+                    result.items.shift();
+                } else {
+                    result.items=[peers[0]];
+                    result.next_cursor='further';
+                }
+            }
+        } else if (op==='messages.inbox.v1') {
+            if (revoked) return route.fulfill({status:403});
+            result={items:pending(),unopened:!!unopened().length};
+        } else if (op==='messages.list.v1') {
+            const target = url.searchParams.get('contact_point_id');
+            const preview = url.searchParams.get('limit')==='5';
+            if (preview) reads.push(target);
+            if (preview && prefetchGate) await prefetchGate.wait;
+            if (!preview && target===b && gate) await gate.wait;
+            if (target===b) result.items=messages.slice(0,preview ? 5 : 25).map(item=>({
+                id:item.message_id,contact_point_id:foreign && preview ? a : b,direction:'incoming',
+                content:{text:item.text,images:preview ? [key()] : undefined},
+                unopened:item.unopened,deliveries:[{id:item.id,state:item.state,revision:item.revision}]
+            }));
+        } else if (op==='messages.receive.v1') {
+            const item = messages.find(row=>row.id===body.input.delivery_id);
+            const mode=body.input.presentation;
+            assert.equal(item.revision,body.expected_revision);
+            assert.equal(mode,item.state==='recorded'?'deferred':'opened');
+            if (mode==='opened') assert(item.unopened);
+            item.revision++;
+            item.state='received';
+            item.unopened=mode==='deferred' && !item.silent;
+            events.push([item.id,mode]);
+            result={id:item.id};
+        } else return route.continue();
+        return route.fulfill({json:{request_id:body?.request_id,result}});
+    });
+    const notice = page.locator('#inboxNotice'), open = notice.locator('button').first();
+    const rows = page.locator('#rows button'), draft = page.locator('#draft');
+    const provisional = page.locator('#recentInbox');
+    const message = 'Private reply B';
+    try {
+        await page.goto(base+'/app/');
+        await rows.first().click();
+        await draft.fill('Private draft A');
+        add(message);
+        await wake();
+        await notice.waitFor();
+        assert.equal(await draft.inputValue(),'Private draft A');
+        assert(await draft.evaluate(node=>document.activeElement===node));
+        assert.equal(await page.locator('#history article').count(),0);
+        assert.equal(await rows.nth(1).locator('.excerpt').textContent(),message);
+        assert.equal(await rows.nth(1).locator('.unread').textContent(),'1');
+        assert.equal(await notice.locator('button').count(),2);
+        assert(await notice.evaluate(node=>node.getBoundingClientRect().right<=innerWidth &&
+            [...node.children].every(button=>button.offsetHeight>=44) && !node.textContent.includes('Private')));
+        assert.deepEqual(reads,[b]);
+        assert.equal(paged,1);
+        await notice.locator('button').last().click();
+        await wake();
+        await page.locator('#back[data-new]').waitFor();
+        assert.equal(unopened().length,1);
+        assert.equal(await notice.count(),0);
+        await page.locator('#back').click();
+        const search = page.locator('#search');
+        await search.fill('filter');
+        await rows.first().waitFor();
+        add('Second reply B');
+        await wake();
+        await notice.waitFor();
+        assert.equal(await search.inputValue(),'filter');
+        assert.equal(await rows.count(),1);
+        gate=pause();
+        await open.click();
+        await provisional.getByText('Second reply B').waitFor();
+        assert.equal(await page.evaluate(()=>active.point.id),b);
+        assert.equal(await page.locator('#history article').count(),0);
+        assert.equal(await provisional.locator('img,button,a').count(),0);
+        assert.equal(await provisional.locator('article').count(),2);
+        assert.equal(unopened().length,2);
+        gate.resume();
+        await page.locator('#history article').last().waitFor();
+        await page.locator('#back:not([data-new])').waitFor();
+        assert.equal(await provisional.count(),0);
+        assert.equal(unopened().length,0);
+        await page.locator('#back').click();
+        await rows.first().click();
+        await page.waitForFunction(()=>document.querySelector('#draft').value==='Private draft A');
+
+        // A silent import and a mismatched contact cannot produce a notification.
+        add('Imported',true);
+        const silent=page.waitForResponse(r=>r.url().includes('contacts.list.v1?') && r.url().includes('limit=100'));
+        await wake();
+        await silent;
+        assert.equal(unopened().length,0);
+        assert.equal(await notice.count(),0);
+        const incoming = page.waitForResponse(r=>r.url().includes('messages.list.v1?') && r.url().includes('limit=5'));
+        foreign=true;
+        add('Foreign result');
+        await wake();
+        await incoming;
+        await page.waitForTimeout(120);
+        assert.equal(await notice.count(),0);
+        assert.equal(await provisional.count(),0);
+        foreign=false;
+
+        // A different full document can prefetch, but cannot display message
+        // text on the settings page or restore it in another view.
+        await page.goto(base+'/app/access');
+        await page.locator('#access').waitFor();
+        add('Across settings');
+        await wake();
+        await notice.waitFor();
+        assert.equal(await page.getByText('Across settings').count(),0);
+        assert(await page.evaluate(()=>!!sessionStorage.getItem('sohub.inbox.v1') &&
+            !JSON.stringify([localStorage,sessionStorage]).includes('Across settings')));
+        if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/inbox-settings.png'});
+        gate=pause();
+        await open.click();
+        await provisional.getByText('Across settings').waitFor();
+        assert.equal(await page.evaluate(()=>active.point.id),b);
+        assert.equal(unopened().length,2);
+        if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/inbox-preview.png'});
+        gate.resume();
+        await page.locator('#history article').last().waitFor();
+        await page.locator('#back:not([data-new])').waitFor();
+        assert.equal(unopened().length,0);
+        await page.locator('#back').click();
+        await page.locator('button[data-view=devices]').click();
+        add('From devices');
+        await wake();
+        await notice.waitFor();
+        assert.equal(await page.evaluate(()=>view),'devices');
+        await open.click();
+        await page.locator('#history').getByText('From devices').waitFor();
+        assert.equal(await page.evaluate(()=>active.point.id),b);
+        await page.locator('#back:not([data-new])').waitFor();
+        await page.locator('#back').click();
+        await rows.first().click();
+        missing=true;
+        add('Withdrawn peer');
+        const lookup=page.waitForResponse(r=>r.url().includes('contacts.list.v1?') && r.url().includes('limit=100'));
+        await wake();
+        await lookup;
+        assert.equal(await notice.count(),0);
+        // A delayed response must not reintroduce a notice or storage after revocation.
+        missing=false;
+        prefetchGate=pause();
+        add('Late result');
+        const fetching=page.waitForRequest(r=>r.url().includes('messages.list.v1?') && r.url().includes('limit=5'));
+        await wake();
+        await fetching;
+        revoked=true;
+        await wake();
+        await page.locator('.accessEnded').waitFor();
+        const completed=page.waitForResponse(r=>r.url().includes('messages.list.v1?') && r.url().includes('limit=5'));
+        prefetchGate.resume();
+        await completed;
+        await page.waitForTimeout(100);
+        assert.equal(await notice.count(),0);
+        assert.equal(await provisional.count(),0);
+        assert.equal(await page.evaluate(()=>sessionStorage.getItem('sohub.inbox.v1')),null);
+        assert.equal(events.length,new Set(events.map(event=>event.join('/'))).size);
+        assert.deepEqual(errors,[]);
+        console.log('Other conversations: filtered list, drafts, settings, devices, unread previews, silent imports and withdrawal passed.');
+    } finally { gate?.resume(); prefetchGate?.resume(); await page.close(); }
+};

@@ -19,6 +19,10 @@ const timingPreferences = (() => {
     const label = mode => mode==='inherit'? t.accountDefault : mode==='steer'? t.interruptOn : t.interruptOff;
     const readKey = key => prefix+key;
 
+    document.addEventListener('sohub-before-update',event=>{
+        if ([...states.values()].some(record=>record.memory && record.edit)) event.preventDefault();
+    });
+
     function load(record) {
         if (record.memory) return;
         try {

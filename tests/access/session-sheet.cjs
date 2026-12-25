@@ -254,11 +254,15 @@ module.exports = async function settings(context,base) {
         await page.locator('#details').tap();
         assert(await page.evaluate(()=>$('#sharingStatus').innerText===t.preferenceMemory));
         await page.locator('#closeDetails').tap();
+        const canUpgrade=()=>page.evaluate(()=>document.dispatchEvent(new Event('sohub-before-update',{cancelable:true})));
+        assert(!await canUpgrade(),'Version change would discard the only copy of this edit');
         assert.equal(writes,6,'Memory-only changes still require a fresh authorized read');
         release();
         await page.waitForFunction(()=>active?.policy?.revision===11);
         assert.equal(policy.mode,'continuous');
         await page.evaluate(()=>window.restoreSharingStorage());
+        assert(await canUpgrade(),'Saved preferences should not delay a version change');
+        console.log('Version update held until memory-only changes were synchronized');
         await online(false);
         await save('explicit');
         // An older read matching our draft must not make it look acknowledged.

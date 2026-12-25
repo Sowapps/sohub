@@ -74,7 +74,9 @@ module.exports = async function remote(context,base,cycles=1) {
         await hidden(false);
         await page.waitForTimeout(300);
         assert.equal(events.length,0);
-        await page.locator('#inboxStatus').waitFor();
+        await page.waitForFunction(()=>!document.querySelector('#inboxStatus').hidden);
+        assert(await page.locator('#inboxStatus').isHidden());
+        assert.equal(await page.locator('#refreshDelay').textContent(),'');
         off=false;
         for (let i=0;i<cycles;i++) {
             add('Answer B '+i);
@@ -85,7 +87,7 @@ module.exports = async function remote(context,base,cycles=1) {
                 await wake();
             }
             await page.locator('#back[data-new]').waitFor();
-            await page.locator('#inboxStatus').waitFor({state:'hidden'});
+            await page.waitForFunction(()=>document.querySelector('#inboxStatus').hidden);
             assert.equal(await draft.inputValue(),'Private draft A');
             assert.equal(await page.locator('#history article').count(),0);
             await page.locator('#back').click();

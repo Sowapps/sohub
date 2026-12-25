@@ -15,10 +15,13 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         }
         await require('./acceptance.cjs')(context,base);
         await require('./remote.cjs')(context,base);
+        await require('./warnings.cjs')(context,base);
         await require('./continuity.cjs')(context, base);
         await require('./parallel.cjs')(context, base);
         await require('./thread.cjs')(context, base);
         await require('./session-sheet.cjs')(context, base);
+        await require('./inbox.cjs')(context, base);
+        await require('./retry.cjs')(context, base);
         await require('./preferences.cjs')(context, base);
         await require('./conversation.cjs')(context, base);
         await require('./messages.cjs')(context, base);
@@ -53,6 +56,14 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
             && [...document.querySelectorAll('dialog[open], #access')].every(e => e.scrollWidth <= e.clientWidth)), true);
         await item("Shared").first().waitFor();
         await page.locator('#install').getByRole('heading', {name:'Notifications'}).waitFor();
+        assert.deepEqual(await page.locator('.personalGroup > h2').allTextContents(),
+            ['Messagerie','Cet appareil','Appareils','Accès au compte']);
+        assert.equal(await page.locator('.personalGroup > .card').count(), 4);
+        // The token fixture has no browser device name and must not invent one.
+        assert.equal(await page.locator('#install .current').count(), 0);
+        assert.equal(await page.locator('.tabs [aria-current] svg path').count(), 1);
+        assert.equal(await administration.locator('#adminTitle svg').count(), 1);
+        assert.equal(await administration.locator('.personalGroup').count(), 0);
         await administration.getByRole('button', {name:'Enrôler un hôte', exact:true}).waitFor();
         await administration.getByText('Inscriptions', {exact:true}).waitFor();
         await administration.getByRole('heading', {name:'Membres', exact:true}).waitFor();
