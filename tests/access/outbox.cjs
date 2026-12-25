@@ -93,11 +93,11 @@ module.exports = async function ordered(context,base) {
         assert.equal(await page.locator('article.outgoing').count(),10);
         await draft.fill('Lost before commit');
         await page.locator('.primary').tap();
-        await page.getByText('Réessayer',{exact:true}).waitFor();
+        await page.locator('article.local .retrySend').waitFor();
         await draft.fill('After loss');
         await page.locator('.primary').tap();
         assert.equal(writes.length,10);
-        await page.getByText('Réessayer',{exact:true}).tap();
+        // A missing receipt permits an automatic replay of exactly that request.
         await page.waitForFunction(()=>active.queue.length===0);
         assert.deepEqual(writes.slice(-2).map(row=>row.text),['Lost before commit','After loss']);
         const original=await page.evaluate(async ()=>{

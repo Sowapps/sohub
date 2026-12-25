@@ -48,43 +48,70 @@ const outbox = (() => {
         void drain(chat);
     }
 
-    function accept(chat, job, result) {
+    async function accept(chat, job, result) {
         const {input} = job.intent;
-        if (!result?.id || !result.deliveries?.[0] || result.in_reply_to !== input.in_reply_to
-            || (result.content && result.content.text !== input.content.text)) throw new Error('request_conflict');
+        if (!result?.id || !result.deliveries?.[0] || (job.uncertain && !result.content)) throw new Error('unavailable');
+        if (result.in_reply_to !== input.in_reply_to
+            || (result.expires_at && result.expires_at !== job.intent.expires_at)
+            || (result.contact_point_id && result.contact_point_id !== job.target)
+            || (result.original_request_id && result.original_request_id !== job.intent.request_id)
+            || (result.content && (result.content.text !== input.content.text
+                || result.content.timing !== input.content.timing
+                || JSON.stringify(result.content.images || []) !== JSON.stringify(input.content.images || [])))) {
+            throw new Error('request_conflict');
+        }
+        if (!present(chat,job)) return;
+        if (!await recovery.forget(job)) throw new Error('unavailable');
         if (!present(chat,job)) return;
         chat.change = (chat.change || 0) + 1;
         const item = chat.history.find(i => i.id === result.id);
         if (!item) chat.history.push({id:result.id, direction:'outgoing', acceptedAt:result.created_at,
             text:input.content.text, images:input.content.images, replyTo:input.in_reply_to,
             timing:input.content.timing, state:result.deliveries[0].state});
-        recovery.forget(job);
         attachments.sent(job);
         chat.queue.shift();
     }
 
+    const expired = job => Date.parse(job.intent.expires_at) <= Date.now();
+    const delays = [1,2,5,10,30,60];
+    let onlineEpoch = 0;
+    function defer(job,error,epoch) {
+        const step = Math.min(job.attempt || 0,delays.length-1);
+        const delay = Math.round(delays[step] * (900 + Math.random()*200));
+        job.attempt = step+1;
+        job.serverAt = error.resumeAt || 0;
+        job.resumeAt = Math.max(job.serverAt,Date.now() + (epoch===onlineEpoch ? delay : 0));
+        job.state = 'retryScheduled';
+    }
+    function guard(chat,job) {
+        const point = chat.point;
+        if (expired(job)) throw new Error('expired');
+        if (!current(chat,job) || job.target !== point.id
+            || (point.session_until && Date.parse(point.session_until)<=Date.now())
+            || (job.files.length && !point.capabilities.includes('image.receive.v1'))
+            || (job.intent.input.content.timing && !point.capabilities.includes('turn.steer.v1'))) {
+            throw new Error('unsupported_capability');
+        }
+        if (!navigator.onLine) throw new Error('offline');
+    }
     async function drain(chat) {
         const job = chat.queue[0];
-        if (!job || chat.sending || chat.collecting || chat.formPending || !current(chat,job) || job.error || !navigator.onLine) return;
-        if (job.damaged) return;
-        if (job.held && !job.uncertain) {
-            job.state = 'heldSend';
-            refresh(chat);
-            return;
-        }
+        if (!job || chat.sending || chat.collecting || chat.formPending || !current(chat,job)
+            || job.damaged || job.stop || expired(job) || !navigator.onLine) return;
+        clearTimeout(job.wake);
         if (job.resumeAt > Date.now()) {
-            if (job.state !== 'waitingWindow') job.state = 'localQueued';
-            clearTimeout(job.wake);
+            if (job.state !== 'waitingWindow') job.state = 'retryScheduled';
+            const wake = Math.min(job.resumeAt,Date.parse(job.intent.expires_at));
             job.wake = setTimeout(()=>{
-                if (current(chat,job)) {
-                    if (job.state==='waitingWindow') void recovery.revisit(chat);
-                    else void drain(chat);
-                }
-            },job.resumeAt-Date.now()+10);
+                if (!current(chat,job)) return;
+                if (job.state==='waitingWindow') void recovery.revisit(chat);
+                else void drain(chat);
+            },wake-Date.now()+10);
             refresh(chat);
             return;
         }
         chat.sending = true;
+        const epoch = onlineEpoch;
         let submitted = false;
         try {
             await job.saved;
@@ -97,65 +124,81 @@ const outbox = (() => {
             }
             if (!current(chat,job)) return;
             if (job.uncertain) {
-                // A missing acknowledgement can only trigger a read, never another POST.
+                // A failed lookup is not evidence that the write was lost.
+                // Only an explicit absence permits the original idempotent POST.
                 job.state = 'checkingSend';
                 refresh(chat);
-                const result = await request('messages.get.v1?original_request_id=' + job.intent.request_id);
-                accept(chat,job,result);
-            } else {
-                if (Date.parse(job.intent.expires_at) <= Date.now()) {
-                    job.error = t.expired;
+                try {
+                    const result = await request('messages.get.v1?original_request_id=' + job.intent.request_id);
+                    await accept(chat,job,result);
                     return;
+                } catch (error) {
+                    if (error.status !== 404 || error.message !== 'not_found') throw error;
+                    job.uncertain = false;
                 }
-                if (job.files.length) {
-                    job.state = 'uploading';
-                    refresh(chat);
-                    job.intent.input.content.images = await attachments.upload(job);
-                }
-                if (!current(chat,job)) return;
-                job.state = 'pending';
-                refresh(chat);
-                submitted = true;
-                accept(chat,job,await request('messages.send.v1',job.intent));
             }
+            guard(chat,job);
+            if (job.files.length) {
+                job.state = 'uploading';
+                refresh(chat);
+                job.intent.input.content.images = await attachments.upload(job,()=>guard(chat,job));
+            }
+            guard(chat,job);
+            job.state = 'pending';
+            refresh(chat);
+            submitted = true;
+            await accept(chat,job,await request('messages.send.v1',job.intent));
         } catch (error) {
             if (!present(chat,job)) return;
             const code = error.message;
-            const rejected = {rate_limited:t.throttled, invalid_input:t.invalid, not_found:t.missing,
-                unsupported_capability:t.missing, expired:t.expired};
-            // A 429 with a bounded delay was refused before admission. Preserve
-            // the request and its deadline. Never apply this to ambiguous failures.
-            if (code === 'rate_limited' && error.resumeAt && !job.backedOff) {
-                job.backedOff = true;
-                job.resumeAt = error.resumeAt;
+            const rejected = {invalid_input:'invalid',not_found:'missing',unsupported_capability:'missing',
+                expired:'expired',request_conflict:'uncertain'};
+            const refused = error.status===429 || code==='rate_limited';
+            const transient = refused || error.status===408 || error.status===425 || error.status>=500;
+            const definite = !transient && (Object.hasOwn(rejected,code) || (error.status>=400 && error.status<500));
+            if (expired(job)) job.stop = 'expired';
+            else if (definite) {
+                if (job.uncertain) job.stop = 'uncertain';
+                else if (Object.hasOwn(rejected,code)) job.stop = rejected[code];
+                else if ([401,403,404].includes(error.status)) job.stop = 'missing';
+                else job.stop = submitted ? 'invalid' : 'imageFailed';
+            } else {
+                if (submitted && !refused) job.uncertain = true;
+                if (job.uncertain && !rights.includes('messages.get')) job.stop = 'uncertain';
+                else defer(job,error,epoch);
             }
-            else if (job.uncertain) {
-                job.missing = code === 'not_found';
-                job.error = job.missing ? t.noProof : t.uncertain;
-            }
-            else if (code === 'offline') job.error = t.offlineMessage;
-            else if (!submitted) job.error = t.imageFailed;
-            else if (Object.hasOwn(rejected,code)) job.error = rejected[code];
-            else {
-                job.uncertain = true;
-                if (!rights.includes('messages.get') || code === 'request_conflict') job.error = t.uncertain;
-                setTimeout(()=>{if (present(chat,job) && job.uncertain) refresh(chat);},
-                    Math.max(0,Date.parse(job.intent.expires_at)-Date.now()+100));
+            try { await recovery.checkpoint(job); }
+            catch {
+                // A stale saved copy must not forget a refusal or a server wait.
+                await recovery.forget(job);
+                job.volatile = true;
             }
         } finally {
             chat.sending = false;
             refresh(chat);
             if (active !== chat) recovery.leave(chat);
-            if (!blocked && canWrite(chat.point) && chat.queue[0] && !chat.queue[0].error) void drain(chat);
+            if (!blocked && chat.queue.length) void drain(chat);
         }
     }
 
-    function discard(chat,job) {
+    async function discard(chat,job) {
         if (!present(chat,job) || chat.sending || (!job.damaged && !canWrite(chat.point))) return;
-        recovery.forget(job);
-        for (const file of job.files) URL.revokeObjectURL(file.url);
-        chat.queue.shift();
+        if (job.uncertain && !expired(job) && !job.stop) return;
+        // A disappearing bubble is a promise that a reload cannot send it.
+        chat.sending = true;
+        const removed = await recovery.forget(job);
+        if (!removed && !job.damaged) {
+            job.stop = 'heldSend';
+            await recovery.checkpoint(job).catch(()=>{});
+        }
+        chat.sending = false;
+        if (!present(chat,job)) return;
+        if (removed) {
+            for (const file of job.files) URL.revokeObjectURL(file.url);
+            chat.queue.shift();
+        }
         refresh(chat);
+        if (active !== chat) recovery.leave(chat);
         void drain(chat);
     }
 
@@ -176,59 +219,30 @@ const outbox = (() => {
             const {content,in_reply_to} = job.intent.input;
             if (in_reply_to) bubble.append(element('blockquote',shortQuote(chat.history.find(row=>row.id===in_reply_to))));
             attachments.queued(bubble,job);
-            bubble.append(element('p',content.text),element('small',chat.point.archived_at ? t.undelivered
-                : Date.parse(job.intent.expires_at) <= Date.now() ? t.expired
-                : job.saving ? t.savingHere : job.held && (job.missing || !job.uncertain) ? t.heldSend : job.error || t[job.state]));
+            const first = job === chat.queue[0];
+            const delayed = job.state==='retryScheduled';
+            const status = chat.point.archived_at ? t.undelivered : expired(job) ? t.expired
+                : job.saving ? t.savingHere : job.stop ? t[job.stop]
+                : first && !navigator.onLine ? t.retryOnline
+                : delayed ? t.retryScheduled+' · '+new Date(job.resumeAt).toLocaleTimeString(document.documentElement.lang)
+                : t[job.state];
+            bubble.append(element('p',content.text),element('small',status));
             if (job.volatile) bubble.append(element('small',t.memoryOnly));
-            if (job.held && job === chat.queue[0] && canWrite(chat.point) && (!job.uncertain || job.missing)) {
-                const resume = element('button',t.resumeSending,'resumeSending');
-                resume.type = 'button';
-                resume.disabled = !navigator.onLine || Date.parse(job.intent.expires_at) <= Date.now();
-                resume.onclick = () => {
-                    if (!current(chat,job) || chat.sending || !navigator.onLine) return;
-                    for (const entry of chat.queue) {
-                        if (entry.damaged) break;
-                        if (entry.held) entry.uncertain = entry.held = false;
-                    }
-                    job.missing = job.uncertain = false;
-                    job.error = '';
-                    void drain(chat);
-                };
-                const remove = element('button',t.removeSaved);
-                remove.type = 'button';
-                remove.onclick = () => discard(chat,job);
-                bubble.append(resume,remove);
-                history.append(bubble);
-                continue;
-            }
-            if (job.error && canWrite(chat.point)) {
-                const expired = Date.parse(job.intent.expires_at) <= Date.now();
-                const retry = element('button',job.uncertain ? t.check : t.retrySend,'retrySend');
-                retry.type = 'button';
-                retry.disabled = !navigator.onLine || (job.uncertain && !rights.includes('messages.get'))
-                    || (!job.uncertain && expired);
-                retry.onclick = () => {
-                    if (!current(chat,job) || chat.sending) return;
-                    job.error = '';
-                    void drain(chat);
-                };
-                bubble.append(retry);
-                // After a negative lookup an explicit retry reuses the exact same
-                // request, including its original deadline. A racing commit deduplicates.
-                if (job.uncertain && job.missing && !expired) {
-                    const replay = element('button',t.retrySend);
-                    replay.type = 'button';
-                    replay.disabled = !navigator.onLine;
-                    replay.onclick = () => {
-                        if (!current(chat,job) || chat.sending || !job.missing || !navigator.onLine) return;
-                        job.missing = job.uncertain = false;
-                        job.error = '';
+            if (first && !chat.sending && canWrite(chat.point) && (delayed || job.stop || expired(job))) {
+                if (!expired(job) && (job.stop ? ['invalid','imageFailed'].includes(job.stop) : delayed)) {
+                    const retry = element('button',t.retrySend,'retrySend');
+                    retry.type = 'button';
+                    retry.disabled = !navigator.onLine || job.serverAt>Date.now();
+                    retry.onclick = () => {
+                        if (!current(chat,job) || chat.sending || !navigator.onLine || job.serverAt>Date.now()) return;
+                        job.stop = null;
+                        job.resumeAt = 0;
                         void drain(chat);
                     };
-                    bubble.append(replay);
+                    bubble.append(retry);
                 }
-                if (job.held || !job.uncertain || expired) {
-                    const cancel = element('button',job.held ? t.removeSaved : t.cancel);
+                if (!job.uncertain || expired(job) || job.stop) {
+                    const cancel = element('button',job.uncertain || job.stop==='uncertain' ? t.removeSaved : t.cancel);
                     cancel.type = 'button';
                     cancel.onclick = () => discard(chat,job);
                     bubble.append(cancel);
@@ -241,9 +255,10 @@ const outbox = (() => {
     // Navigation can interrupt deferred scripts before app.js creates its state.
     function bind() {
         window.addEventListener('online', () => {
+            ++onlineEpoch;
             for (const chat of chats.values()) {
                 const head = chat.queue[0];
-                if (head?.uncertain && !head.missing) head.error = '';
+                if (head?.state==='retryScheduled') head.resumeAt = head.serverAt || 0;
                 if (head) { refresh(chat); void drain(chat); }
             }
         });

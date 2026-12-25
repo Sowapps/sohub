@@ -37,6 +37,9 @@ module.exports = async function recoveryTest(context,base) {
             const url=new URL(route.request().url());
             if (url.pathname.endsWith('messages.send.v1')) {
                 const {request_id,input}=route.request().postDataJSON();
+                if (['Remove me','Still here'].includes(input.content.text)) {
+                    return route.fulfill({status:429,headers:{'Retry-After':'10'},json:{error:{code:'rate_limited'}}});
+                }
                 writes.push(input.content.text);
                 const result={id:crypto.randomUUID(),original_request_id:request_id,contact_point_id:contact.id,
                     direction:'outgoing',created_at:new Date().toISOString(),content:input.content,deliveries:[{state:'recorded'}]};
@@ -103,22 +106,26 @@ module.exports = async function recoveryTest(context,base) {
         assert.deepEqual(writes,[]);
         await page.close();
         stall=false;
+        let resume;
+        gate=new Promise(resolve=>{resume=resolve});
         page=second;
         await page.evaluate(()=>syncHistory(false,true));
-        await page.locator('.resumeSending').waitFor();
+        await page.waitForFunction(()=>active.queue.length===4 && active.queue[0].state==='uploading');
+        assert.equal(await page.locator('.resumeSending').count(),0);
         assert(await page.locator('#draft').isEditable());
         assert.equal(await page.locator('article.local').count(),4);
         assert.equal(await page.locator('#draft').inputValue(),'Still my own draft');
         assert.equal(await page.locator('article.local img').count(),1);
-        assert.equal(uploads.length,1);
+        await page.waitForFunction(()=>active.sending);
         assert.deepEqual(writes,[]);
-        await page.locator('.resumeSending').tap();
+        resume();
+        gate=null;
         await page.waitForFunction(()=>!active.queue.length);
+        assert.equal(uploads.length,2);
         assert.deepEqual(uploads[0],uploads[1]);
         assert.deepEqual(writes,['Private image','Private second','Private third','New window']);
         assert.deepEqual(await storage(page),[]);
         console.log('Concurrent drafts, stalled upload, owner exit and ordered recovery passed');
-        let resume;
         gate=new Promise(resolve=>{resume=resolve});
         const peer=await open();
         await submit(page,'Live photo',true);
@@ -137,9 +144,9 @@ module.exports = async function recoveryTest(context,base) {
         await submit(page,'Remove me');
         await page.close();
         page=await open();
-        await page.locator('.resumeSending').waitFor();
+        await page.locator('article.local .retrySend:disabled').waitFor();
         assert.equal(await page.locator('article.local').count(),1);
-        await page.getByRole('button',{name:'Retirer',exact:true}).tap();
+        await page.locator('article.local').getByRole('button',{name:'Annuler',exact:true}).tap();
         assert.deepEqual(await storage(page),[]);
         assert.equal(writes.length,7);
         stall=true;
@@ -162,10 +169,10 @@ module.exports = async function recoveryTest(context,base) {
         page=await open();
         await page.getByText(/Envoi local illisible/).waitFor();
         await page.getByRole('button',{name:'Retirer',exact:true}).tap();
-        await page.locator('.resumeSending').waitFor();
+        await page.locator('article.local .retrySend:disabled').waitFor();
         await page.getByText('Still here').waitFor();
         assert.equal(writes.length,7);
-        await page.getByRole('button',{name:'Retirer',exact:true}).tap();
+        await page.locator('article.local').getByRole('button',{name:'Annuler',exact:true}).tap();
         await page.evaluate(()=>{
             const add=IDBObjectStore.prototype.add;
             IDBObjectStore.prototype.add=function(...args){
@@ -201,6 +208,6 @@ module.exports = async function recoveryTest(context,base) {
         assert.deepEqual(await storage(page),[]);
         assert.deepEqual(errors,[]);
         await page.close();
-        console.log('Sealed queue, same bytes and order, concurrent writers, explicit resume, lost receipt, discard and denial passed.');
+        console.log('Sealed queue, same bytes and order, concurrent writers, automatic resume, lost receipt, discard and denial passed.');
     } finally { release(); }
 };

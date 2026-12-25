@@ -210,25 +210,48 @@ const recovery = (() => {
         if (!db || !chat.release || blocked) return;
         return navigator.locks.request(keyFor(chat)+'/insert',()=>persist(chat,job));
     }
+    async function seal(record,bytes,index) {
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const data = await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:label(record,index)},key,bytes);
+        return {iv,data};
+    }
+    function header(job) {
+        return {view:scope,target:job.target,id:job.intent.request_id,until:Date.parse(job.intent.expires_at)};
+    }
     async function persist(chat,job) {
         if (!db || !key || blocked) return;
-        const record = {writer:chat.writer,view:scope,target:job.target,id:job.intent.request_id,until:Date.parse(job.intent.expires_at)};
-        async function seal(bytes,index) {
-            const iv = crypto.getRandomValues(new Uint8Array(12));
-            const data = await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:label(record,index)},key,bytes);
-            return {iv,data};
-        }
+        const record = {writer:chat.writer,...header(job)};
         const files = [];
         record.parts = [];
         for (const item of job.files) {
             const blob = await item.ready;
             files.push({id:item.id,type:blob.type});
-            record.parts.push(await seal(await blob.arrayBuffer(),files.length));
+            record.parts.push(await seal(record,await blob.arrayBuffer(),files.length));
         }
-        record.body = await seal(encoder.encode(JSON.stringify({intent:job.intent,files})),0);
+        record.body = await seal(record,encoder.encode(JSON.stringify({intent:job.intent,files})),0);
         if (blocked || record.until <= Date.now()) return;
         job.slot = await transaction('readwrite',store=>store.add(record));
         expire(job);
+    }
+    // Only the sealed metadata changes. Preserve the insertion slot, prepared
+    // image bytes and writer lease. Never recreate a retired transmission.
+    async function checkpoint(job) {
+        const slot = job.slot;
+        if (!slot || !db || !key || blocked) return;
+        const {intent,attempt,resumeAt,serverAt,stop} = job;
+        const files = job.files.map(item=>({id:item.id,type:item.file.type}));
+        const body = await seal(header(job),encoder.encode(JSON.stringify({
+            intent,files,retry:{attempt,resumeAt,serverAt,stop}
+        })),0);
+        if (slot !== job.slot || blocked || !key) return;
+        await transaction('readwrite',store=>{
+            const request = store.get(slot);
+            request.onsuccess = () => {
+                const record = request.result;
+                if (record && slot===job.slot && !blocked && record.view===scope && record.id===intent.request_id
+                    && record.target===job.target && record.until>Date.now()) store.put({...record,body},slot);
+            };
+        });
     }
     function expire(job) {
         job.cleanup = setTimeout(()=>{
@@ -236,24 +259,30 @@ const recovery = (() => {
             if (!blocked && active?.queue.includes(job)) renderChat();
         },Math.max(0,Date.parse(job.intent.expires_at)-Date.now()));
     }
-    function forget(job) {
+    async function forget(job) {
+        clearTimeout(job.wake);
+        if (job.slot && db) {
+            try { await transaction('readwrite',store=>store.delete(job.slot)); }
+            catch { return false; }
+        }
         clearTimeout(job.cleanup);
-        if (job.slot && db) void transaction('readwrite',store=>store.delete(job.slot)).catch(()=>{});
         job.slot = null;
+        return true;
     }
     async function restore(record,slot) {
         const unseal = ({iv,data},index) => crypto.subtle.decrypt({
             name:'AES-GCM',iv,additionalData:label(record,index)
         },key,data);
-        const {intent,files} = JSON.parse(new TextDecoder().decode(await unseal(record.body,0)));
+        const {intent,files,retry} = JSON.parse(new TextDecoder().decode(await unseal(record.body,0)));
         if (record.id !== intent.request_id || Date.parse(intent.expires_at) !== record.until
+            || (intent.input.target && intent.input.target.id !== record.target)
             || files.length !== record.parts.length) throw new Error('invalid');
         for (const [i,file] of files.entries()) {
             const bytes = await unseal(record.parts[i],i+1);
             file.file = new Blob([bytes],{type:file.type});
             file.ready = Promise.resolve(file.file);
         }
-        return {slot,intent,files,target:record.target,state:'localQueued',held:true};
+        return {slot,intent,files,target:record.target,state:'localQueued',...retry};
     }
     function lease(chat,writer) {
         return new Promise((resolve,reject)=>{
@@ -354,12 +383,13 @@ const recovery = (() => {
         const owned = chat.leases;
         if (!owned?.size || !db || blocked || !chat.authorized || !canWrite(chat.point)) return;
         const jobs = [];
-        await transaction('readonly',store=>{
+        await transaction('readwrite',store=>{
             const cursor = store.index('contact').openCursor([scope,chat.point.id]);
             cursor.onsuccess = () => {
                 const row = cursor.result;
                 if (!row) return;
                 if (row.value.until > Date.now()) jobs.push([row.value,row.primaryKey]);
+                else row.delete(); // A closed window cannot fire its expiry timer.
                 row.continue();
             };
         });
@@ -376,11 +406,13 @@ const recovery = (() => {
             const writer = record.writer || '';
             if (!owned.has(writer) || (chat.initialized && writer === chat.writer)
                 || chat.queue.some(job=>job.slot===slot)) continue;
-            // Another window might have completed its POST before closing.
-            if (writer !== chat.writer && !await transaction('readonly',store=>store.getKey(slot))) continue;
-            try { restored.push(await restore(record,slot)); }
+            // The previous writer may have received a rejection, a server wait
+            // or a receipt after the scan but before releasing the lease.
+            const latest = writer===chat.writer ? record : await transaction('readonly',store=>store.get(slot));
+            if (!latest || latest.id!==record.id || latest.view!==scope || latest.target!==chat.point.id) continue;
+            try { restored.push(await restore(latest,slot)); }
             catch {
-                restored.push({slot,files:[],damaged:true,held:true,
+                restored.push({slot,files:[],damaged:true,
                     intent:{expires_at:new Date(record.until).toISOString(), input:{content:{}}}});
             }
         }
@@ -388,7 +420,7 @@ const recovery = (() => {
         for (const job of restored) {
             expire(job);
             for (const file of job.files) file.url = URL.createObjectURL(file.file);
-            job.uncertain = !job.damaged;
+            job.uncertain = !job.damaged && !job.stop;
             if (job.files.length) job.intent.input.content.images = job.files.map(file=>file.id);
             chat.queue.push(job);
         }
@@ -498,5 +530,5 @@ const recovery = (() => {
         }).catch(()=>{});
     }
     const pending = chat => eligible() && !chat.initialized;
-    return {start,leave,save,first,revisit,forget,close,badge,eligible,draft,pending};
+    return {start,leave,save,checkpoint,first,revisit,forget,close,badge,eligible,draft,pending};
 })();

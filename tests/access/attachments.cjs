@@ -108,7 +108,7 @@ module.exports = async function images(context,base) {
         await rail.locator('button[aria-label]').last().tap();
         assert.equal(await rail.locator('img').count(),3);
         await page.locator('.primary').tap();
-        await page.getByText(/Échec du transfert/).waitFor();
+        await page.getByText(/Nouvel essai automatique/).waitFor();
         assert.equal(history.length,0);
         assert.equal(await page.locator('#quoteDraft').isVisible(),false);
         assert.equal(await page.locator('article.local img').count(),3);

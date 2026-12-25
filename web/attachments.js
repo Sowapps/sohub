@@ -226,11 +226,16 @@ const attachments = (() => {
             cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000),
         });
         throttle(response);
-        if (!response.ok || blocked) throw new Error();
+        if (!response.ok || blocked) {
+            const after = response.headers.get('Retry-After')?.trim() || '';
+            const deadline = /^\d+$/.test(after) ? Date.now()+Number(after)*1000 : Date.parse(after);
+            const resumeAt = Number.isSafeInteger(deadline) && deadline>Date.now() ? deadline : 0;
+            throw Object.assign(new Error('imageFailed'),{status:response.status,resumeAt});
+        }
         return response;
     }
 
-    async function upload(job) {
+    async function upload(job,guard) {
         for (const item of job.files) {
             if (item.uploaded) continue;
             const id = item.id;
@@ -240,6 +245,7 @@ const attachments = (() => {
             // Probe a committed prefix on retry, including when a reservation has expired.
             let offset = 0;
             while (offset < file.size) {
+                guard();
                 const response = await exchange(id, {method:'POST', headers:{
                     'Content-Type':'application/octet-stream','X-SoHub-Target':job.target,
                     'X-SoHub-Digest':item.hash,'X-SoHub-Size':String(file.size),'X-SoHub-Offset':String(offset),
