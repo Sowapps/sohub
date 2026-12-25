@@ -199,6 +199,11 @@ final readonly class ManagedAccess implements Management
         }
     }
 
+    public function openedThrough(Context $caller, string $contact, string $message): void
+    {
+        (new WebInbox($this->db))->openedThrough($caller, $contact, $message);
+    }
+
     public function quota(Context $caller): array
     {
         return (new Quota($this->db))->view($caller->actor);

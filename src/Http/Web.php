@@ -142,6 +142,23 @@ final readonly class Web
                 return new Response('', $error->status);
             }
         }
+        if ($request->getPathInfo() === '/app/opened' && $request->getRealMethod() === 'POST') {
+            $id = $this->identity->authenticate($request, 'web');
+            if (!$id || $request->headers->get('X-SoHub-View') !== $id) {
+                return new Response('', $id ? 403 : 401);
+            }
+            try {
+                $ids = explode(' ', $request->getContent());
+                if (count($ids) !== 2 || !Uuid::isValid($ids[0]) || !Uuid::isValid($ids[1])) {
+                    throw Fault::invalid();
+                }
+                $this->registry->admit($id);
+                $this->registry->opened($id, ...$ids);
+                return new Response('', 204, ['Cache-Control' => 'no-store']);
+            } catch (Fault $error) {
+                return new Response('', $error->status);
+            }
+        }
         if ($request->getPathInfo() === '/app/quota' && $request->getRealMethod() === 'GET') {
             $headers = ['Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff'];
             $id = $this->identity->authenticate($request, 'web');

@@ -76,6 +76,28 @@ $call(Operation::Receive, $open, 404, revision:$revision);
 $after = array_column($call(Operation::History, $filter)['items'], null, 'id')[$delayed['id']];
 $f->check(!isset($after['unopened']) && $after['received_at']===$entry['received_at']
     && $summary()['unread']===0 && !$call(Operation::Inbox,$all)['unopened'], 'Opening preserves the receipt');
+// Opening the conversation at its last message also opens those outside the loaded page, and nothing after it.
+$older = [];
+foreach (['older-one', 'older-two', 'shown', 'after'] as $name) {
+    $sent = $late($name);
+    $item = $call(Operation::Inbox, $all)['items'][0];
+    $call(Operation::Receive, ['delivery_id'=>$item['id'], 'presentation'=>'deferred'], revision:$item['revision']);
+    $older[$name] = $sent['id'];
+}
+$f->check($summary()['unread'] === 4, 'Four messages received without opening');
+try {
+    $f->registry->opened($f->id('other'), $active['contact_point_id'], $older['shown']);
+    throw new LogicException('Another view cannot open messages');
+} catch (Sowapps\SoHub\Protocol\Fault $refusal) {
+    $f->check($refusal->status === 403, 'Another view is refused');
+}
+$f->registry->opened($ctx, $f->id('phone'), $older['shown']);
+$f->registry->opened($ctx, $active['contact_point_id'], (string) Symfony\Component\Uid\Uuid::v7());
+$f->check($summary()['unread'] === 4, 'Another person, another conversation and an unknown message open nothing');
+$f->registry->opened($ctx, $active['contact_point_id'], $older['shown']);
+$f->check($summary()['unread'] === 1, 'Everything up to the message shown is read, a later one stays new');
+$f->registry->opened($ctx, $active['contact_point_id'], $older['after']);
+$f->check($summary()['unread'] === 0 && !$call(Operation::Inbox, $all)['unopened'], 'Nothing stays unread for ever');
 // The first twenty fail the final sender audit, after the SQL prefilter.
 for ($i=0; $i<20; $i++) {
     $invalid = $late('invalid-source-'.$i);

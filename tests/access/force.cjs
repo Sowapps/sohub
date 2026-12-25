@@ -26,11 +26,15 @@ module.exports = async function force(context, base) {
         for (const item of items.slice(items.findIndex(row=>row.id===id),3)) item.forced_at = new Date().toISOString();
         return route.fulfill({status:204});
     });
+    let hidden = 0;
+    const seen = [];
+    await page.route(base+'/app/opened', route => { seen.push(route.request().postData()); hidden = 0; return route.fulfill({status:204}); });
     await page.route(base+'/app/v1/**', route => {
         const url = new URL(route.request().url());
         point.activity.observed_at = new Date().toISOString();
         const result = url.pathname.includes('contacts.list') ? {items:[point]}
-            : url.pathname.includes('messages.list') ? {items,activity:point.activity,session_until:point.session_until} : {items:[]};
+            : url.pathname.includes('messages.list') ? {items,activity:point.activity,session_until:point.session_until}
+            : url.pathname.includes('messages.inbox') ? {items:[],unopened:hidden>0} : {items:[]};
         return route.fulfill({json:{request_id:route.request().postDataJSON()?.request_id,result}});
     });
     const bubble = text => page.locator('#history article').filter({hasText:text});
@@ -73,6 +77,14 @@ module.exports = async function force(context, base) {
         options = await menu('Deuxième');
         assert.equal(await options.locator('.force').count(),0);
         await page.keyboard.press('Escape');
+        // Ten new messages are older than the loaded page. Reading the last one clears the counter, once.
+        assert.deepEqual(seen,[]);
+        hidden = 10;
+        for (let i=0; i<80 && hidden; ++i) await page.waitForTimeout(100);
+        assert.deepEqual(seen,[point.id+' '+items[3].id]);
+        hidden = 10;
+        await page.waitForTimeout(6000);
+        assert.equal(seen.length,1,'The same last message is reported once');
         // An uncertain message holds the ordinary ones until its deadline, and is named as the reason until then only.
         const doubtful = message('Incertain',4,{deliveries:[{state:'unknown'}],expires_at:new Date(Date.now()+600000).toISOString()});
         for (const item of items.slice(0,2)) item.deliveries[0].state = 'transmitted';

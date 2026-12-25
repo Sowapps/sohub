@@ -16,6 +16,8 @@ interface Management
 
     public function force(Context $caller, string $message): void;
 
+    public function openedThrough(Context $caller, string $contact, string $message): void;
+
     /** @param string $action file, unfile or close */
     public function session(Context $caller, string $contact, string $action): void;
 

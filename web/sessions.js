@@ -114,5 +114,13 @@ const sessions = (() => {
     }
     const waiting = item => item.direction !== 'incoming' && !item.observed && item.state === 'recorded' && !item.withdrawnAt
         && !item.earlier && item.id && !item.answers;
-    return {filter, withdraw, force, waiting};
+    // The last message is on screen: earlier ones outside the loaded page are no longer new either. Once per last message.
+    async function seen(chat) {
+        const last = chat.history.findLast(item => item.id && item.direction === 'incoming' && !item.earlier && typeof item.text === 'string');
+        if (!last || chat.seen === last.id) return false;
+        await post('/app/opened', chat.point.id + ' ' + last.id);
+        chat.seen = last.id;
+        return true;
+    }
+    return {filter, withdraw, force, seen, waiting};
 })();

@@ -70,6 +70,14 @@ final readonly class Registry
         });
     }
 
+    // The person has the last message of this conversation in front of them.
+    public function opened(string $contextId, string $contact, string $message): void
+    {
+        $this->transaction->transaction(function () use ($contextId, $contact, $message) {
+            $this->management->openedThrough($this->access->current($contextId), $contact, $message);
+        });
+    }
+
     // Provider capacity belongs to the signed-in person. No delegate or represented caller reads it.
     public function quota(string $contextId): array
     {

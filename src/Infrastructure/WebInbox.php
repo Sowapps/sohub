@@ -83,7 +83,7 @@ final readonly class WebInbox
 
     // Share exactly the same predicate between the indicator and its removal.
     // A previous address may be read only through the original device's retained grant.
-    private function unopened(Context $caller, ?string $delivery = null, ?int $revision = null): bool
+    private function unopened(Context $caller, ?string $delivery = null, ?int $revision = null, ?array $through = null): array
     {
         if (!$caller->source || !in_array(Operation::History, $caller->operations, true)
             || !in_array(Operation::Inbox, $caller->operations, true)) throw Fault::denied();
@@ -96,7 +96,7 @@ final readonly class WebInbox
             $retained = 'EXISTS (SELECT FROM family WHERE contact=p.id AND closed IS NOT NULL)';
         }
         $sql = $family.<<<SQL
-            SELECT 1 FROM delivery d JOIN message m ON m.id=d.message_id
+            SELECT d.id FROM delivery d JOIN message m ON m.id=d.message_id
             JOIN contact_point v ON v.id=m.target_id AND v.instance_id=m.target_instance_id
             JOIN allowed_contact g ON g.context_id=:context AND g.contact_id=m.source_id
             JOIN contact_point p ON p.id=m.source_id
@@ -109,15 +109,29 @@ final readonly class WebInbox
         if ($delivery !== null) {
             $sql .= ' AND d.id=:delivery AND d.revision=:revision FOR UPDATE OF d FOR SHARE OF g';
             $params += ['delivery'=>$delivery,'revision'=>$revision];
+        } elseif ($through !== null) {
+            // The whole conversation up to one message that this person has just been shown.
+            $peer = $family === '' ? 'm.source_id=:peer' : '(m.source_id=:peer OR m.source_id IN (SELECT contact FROM family WHERE head=:peer))';
+            $sql .= " AND $peer AND (m.created_at,m.id) <= (SELECT shown.created_at, shown.id FROM message shown
+                WHERE shown.id=:shown AND shown.target_id=:source) ORDER BY d.id FOR UPDATE OF d FOR SHARE OF g";
+            $params += ['peer'=>$through[0],'shown'=>$through[1]];
         } else {
             $sql .= ' LIMIT 1';
         }
-        return (bool) $this->db->run($sql, $params)->fetchColumn();
+        return $this->db->run($sql, $params)->fetchAll(PDO::FETCH_COLUMN);
     }
 
     public function hasUnopened(Context $caller): bool
     {
-        return $this->unopened($caller);
+        return (bool) $this->unopened($caller);
+    }
+
+    /** Opening a conversation at its last message also opens the earlier ones, even those outside the loaded page. */
+    public function openedThrough(Context $caller, string $contact, string $message): void
+    {
+        foreach ($this->unopened($caller, through: [$contact, $message]) as $delivery) {
+            $this->db->run('UPDATE delivery SET unopened=false, revision=revision+1 WHERE id=?', [$delivery]);
+        }
     }
 
     // Preserve the receipt timestamp, even when opening it hours later.

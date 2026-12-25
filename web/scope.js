@@ -180,6 +180,8 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
                         again = refresh = true;
                     }
                 }
+                if (result.unopened && chat === active && !stale(epoch) && !$('#conversation').hidden && !document.querySelector('dialog[open]')
+                    && !chat.history.some(item => item.unopened) && await sessions.seen(chat)) again = refresh = true;
             }
             if (refresh && !blocked && !$('#directory').hidden && view === 'contacts'
                 && !loadingDirectory && !directoryExpanded) void load(false,true);
