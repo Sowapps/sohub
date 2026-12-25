@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # @author Florent HAZARD <f.hazard@sowapps.com>
 set -euo pipefail
-[[ -d local/supervisor ]] || exit 0
-python3 -IB scripts/dev/authority.py publish
+python3 -IB scripts/dev/authority.py --hook publish
 while read -r source revision target old; do
     [[ "$revision" == "$(git rev-parse HEAD)" ]] || exit 1
+    if [[ ! "$old" =~ ^0+$ ]]; then
+        [[ "$target" == refs/heads/* ]] || exit 1
+        git merge-base --is-ancestor "$old" "$revision"
+    fi
 done

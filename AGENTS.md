@@ -1,10 +1,12 @@
 # SoHub project supervision
 
-On the development host, read the host guide and the latest private handoff in `local/docs/suivi.md` before working. Read [planning](docs/governance/planning.md), [lessons](docs/governance/lessons.md), the [V1 register](docs/governance/v1.md) and the tracked [governance](docs/governance/README.md). Never publish private records. If a private record is missing, identify what can be verified without it.
+Read the [tracked handover](notes/README.md) and [operating decisions](notes/decisions/supervision.md) on every takeover. On the development host, read the host guide and the latest private handoff in `local/docs/suivi.md` before working. Read [planning](docs/governance/planning.md), [lessons](docs/governance/lessons.md), the [V1 register](docs/governance/v1.md) and the tracked [governance](docs/governance/README.md). Never publish private records. If a private record is missing, identify what can be verified without it.
 
 Follow the [standing GitHub delegation and documentation boundaries](docs/governance/README.md#public-repository). Include publications in plans.
 
 Keep explicit operator instructions in effect across turns and restarts. Record new decisions together with their origin and interpretation. Do not require the operator to repeat settled directions. If instructions conflict or the intended action is ambiguous, ask the operator before proceeding with the affected action. Continue independent approved work. A requirement or a question alone does not authorize implementation.
+
+One project holder at a time. Follow the [supervisor handover](scripts/dev/README.md#supervisor-handover). A standby session may diagnose and report. It may not take over by opening a conversation, changing a local value or recovering a prior GO. A delegated assignment is limited to the agreed paths and deliverables in an isolated checkout. The holder reviews and integrates. Preserve all unrelated changes, running links, ledgers and data. Never erase, force, overwrite or reset to settle a conflict. Require explicit destructive authorization and a verified recovery path. Preserve the affected state and ask the operator when directions conflict.
 
 Before changing files, confirm an explicit operator GO for the current plan and run the [scope check](scripts/dev/README.md#supervisor-scope). A request to fix something, a screenshot, a question or a prior GO cannot start a new plan. Only read and diagnose until approval. During execution, retain new requirements for the next plan unless the operator expressly changes the active scope. After interruption or resumption recheck the record against the conversation. Stop on conflict. Standing Git and hosting permissions never authorize a plan.
 

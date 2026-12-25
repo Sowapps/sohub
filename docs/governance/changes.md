@@ -58,3 +58,7 @@ The operator requested automatic return for all existing pairings, an explicit a
 ## 24 December 2026 · AA · Continuity and reports
 
 The operator reported a silent session and literal Markdown links on Android. Reproduce the actual boundaries in isolated terminals and use a representative full report in the browser. Confirm recovery with the hub, the terminal and the next reply independently. Keep private operational evidence outside the public tree. The [acceptance matrix](acceptance.md) separates the verified software paths from device and provider observations. This adds 15 refinements and leaves the V1 denominator unchanged.
+
+### AF · 25 December 2026 · Shared project supervision
+
+The operator requested a durable handover across native clients. Private daily notes previously carried essential context. [Tracked checkpoints](../../notes/README.md) now preserve transferable knowledge, with one [shared policy](../../AGENTS.md) and a Claude import. A private holder and distinct client bindings replace the Codex-only launcher. Opening a session never transfers the role. The [supervisor controls](../../scripts/dev/README.md#supervisor-handover) compare the active plan against the primary checkout. Keep private approvals separate. Test missing state, divergent scope, conflicting instructions, simultaneous transfers and stale publication with [handover checks](../../tests/handover.py). Independent clean-clone recovery and live phone enrollment are separate acceptance steps.

@@ -201,3 +201,7 @@ The operator selected the single lightning button in the comparison and approved
 Implementation choices for this candidate include five recent excerpts per conversation, a ten-second delay for a brief background synchronization warning, ordered retries with bounded jitter and a one-time relay ticket with a five-minute local viewer. A downloaded copy is independent. A pending queue resumes automatically in the same open document or on reopening its authorized conversation after a restart. No silent submission of a draft, a new credential or a replacement session.
 
 Qualify on the development host before considering a stable release. Keep real-device checks open for Android navigation, sleep, sharing, the photo queue, terminal downloads and external notification delivery. Track the intermittent single sign-out separately from the reproduced simultaneous sign-out race. The candidate includes no wrapper, speech model, new public release or tag.
+
+### AF · 25 December 2026 · Supervision only
+
+The operator approved handover alone. The application candidate remains v1.1.0-r1. The [post-AE register](../../notes/backlog/after-AE.md) preserves quota visibility, alerts, the toast countdown, synchronization indicator, mobile inset, selector stability and reliability follow-up for the incoming lead's proposal. No development approval, tag or release is implied.

@@ -2,6 +2,7 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Check the supervisor's private approval record. No command grants approval."""
 import json
+import runpy
 from pathlib import Path
 import re
 import subprocess as sp
@@ -42,16 +43,25 @@ def check_client_version(source, expected):
 def main():
     directory = ROOT/'local/supervisor'
     args = sys.argv[1:]
+    adp = runpy.run_path(str(ROOT/'scripts/dev/adp.py'))
     if args[:1] == ['--hook']:
-        if not directory.exists():
-            return
+        # A managed Git checkout stays managed after a lost private directory.
+        if not directory.exists() and not directory.is_symlink():
+            try:
+                if adp['home']() is None:
+                    return
+            except (OSError,ValueError,sp.SubprocessError):
+                sys.exit('Cannot verify supervision root.')
         args = args[1:]
     if len(args)!=1:
         sys.exit('Specify an authorized action.')
     git = ['git','-C',str(ROOT)]
     try:
         revision = sp.check_output([*git,'rev-parse','HEAD'],text=True).strip()
-        record = check(directory,'verify' if args[0]=='version' else args[0],revision)
+        if directory.resolve() != directory:
+            raise ValueError()
+        record = check(directory,'verify' if args[0] in ('version','commit') else args[0],revision)
+        adp['require_owner'](record)
         if args[0] in ('publish','deploy','version'):
             source = sp.check_output([*git,'show',revision+':src/Http/Web.php'],text=True)
             check_client_version(source,record['version'])

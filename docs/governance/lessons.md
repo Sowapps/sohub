@@ -189,3 +189,7 @@ A correct running revision can still advertise the previous web version. Verify 
 An empty earlier editor cannot show that a new offline writer hides saved input. Save a quotation with images, fail the first read, write another message, reload, open an independent window and duplicate the original tab. Send only the new text. Reopen the original conversation and check the exact previous text, image count and quotation. Retain the old editor reservation during the newer draft. Never trust a copied session hint as a lock.
 
 Measure input acceptance, native queue entry and turn start independently. A visible reply provides no timing for earlier stages. Expiry of the initiating viewer can prevent a new progress post while the running agent is still allowed to reply to a transmitted message. Verify both operations before diagnosing a disconnected agent.
+
+### 25 December 2026 · Loss of private state
+
+The former publication hook treated a missing supervisor directory as a contributor checkout. A deleted private record could therefore remove the check precisely when authority was unknown. Keep managed checkout configuration in local Git configuration and validate the primary record before supervised work. Test with the private state removed in a disposable copy. Native sessions, credentials, approvals and device receipts are not recoverable from a public checkpoint. Preserve them independently. A read-only assignment cannot establish interactive readiness.

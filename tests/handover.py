@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+# @author Florent HAZARD <f.hazard@sowapps.com>
+"""Disposable two-holder exercise. No real service, client or remote is used."""
+import json
+import os
+from pathlib import Path
+import runpy
+import shutil
+import subprocess as sp
+import tempfile
+import uuid
+from unittest.mock import patch
+
+SOURCE = Path(__file__).resolve().parents[1]
+tools = runpy.run_path(str(SOURCE/'scripts/dev/adp.py'))
+old, new = str(uuid.uuid4()), str(uuid.uuid4())
+
+
+def command(*args, expected=True, data='', env=None):
+    call = sp.run(args, cwd=root, input=data, text=True, capture_output=True,
+                  env=base if env is None else env, timeout=15)
+    assert (call.returncode == 0) == expected, (args, call.stderr)
+    return call.stdout
+
+
+def save(name, value):
+    path = state/name
+    path.write_text(value if isinstance(value, str) else json.dumps(value))
+    path.chmod(0o600)
+
+
+def launch(*args, **kw):
+    return command('bash', 'scripts/dev/adp.sh', *args, **kw)
+
+
+def publish(ok=True, prior=None, outgoing=None):
+    line = 'refs/heads/main %s refs/heads/main %s\n' % (outgoing or head, prior or '0'*40)
+    command('scripts/dev/hooks/pre-push', expected=ok, data=line)
+
+
+with tempfile.TemporaryDirectory() as work:
+    root = Path(work)/'local-repo'
+    root.mkdir()
+    base = dict(PATH=os.environ['PATH'], HOME=work, CODEX_THREAD_ID=old,
+                GIT_CONFIG_NOSYSTEM='1', GIT_TERMINAL_PROMPT='0')
+    command('git', 'init', '-qb', 'main')
+    command('git', 'config', 'user.name', 'Test')
+    command('git', 'config', 'user.email', 'test@example.invalid')
+    dev = root/'scripts/dev'
+    dev.mkdir(parents=True)
+    for name in ['adp.sh', 'authority.py', 'adp.py']:
+        shutil.copy(SOURCE/'scripts/dev'/name, dev)
+    shutil.copytree(SOURCE/'scripts/dev/hooks', dev/'hooks')
+    command('git', 'config', 'core.hooksPath', 'scripts/dev/hooks')
+    command('git', 'config', 'sohub.supervisorRoot', str(root))
+    state = root/'local/supervisor'
+    command('scripts/dev/hooks/pre-commit', expected=False)
+    command('scripts/dev/hooks/pre-push', expected=False)
+    launch('--status', expected=False)
+    command('git','config','--unset','sohub.supervisorRoot')
+    command('scripts/dev/hooks/pre-commit')
+    checkpoint = root/'notes/handover/AF.md'
+    checkpoint.parent.mkdir(parents=True)
+    checkpoint.write_text('Test transfer')
+    app = root/'src/Http/Web.php'
+    app.parent.mkdir(parents=True)
+    app.write_text("    private const string VERSION = 'v1.1.0-r1';")
+    command('git','add','scripts','notes','src')
+    command('git','commit','-qm','Initial fixture')
+    head = command('git','rev-parse','HEAD').strip()
+    remote = Path(work)/'remote.git'
+    command('git','init','-q','--bare',str(remote))
+    command('git','remote','add','origin',str(remote))
+    command('git','config','sohub.supervisorRoot',str(root))
+    state.mkdir(parents=True, mode=0o700)
+    save('holder','codex')
+    save('thread',old)
+    save('claude-thread',new)
+    assert 'codex' in launch('--status')
+    untouched = root/'untracked'
+    untouched.write_text('keep')
+    launch('claude', expected=False)
+    launch('--transfer','codex','claude','AF',expected=False)
+    assert 'codex' in launch('--status')
+    record = dict(plan='AF', version='v1.1.0-r1', base=head, approval='GO',
+                  holder='codex', evidence='test only', transferTo='claude',
+                  scope=['verify','publish','handover'], verified=head,
+                  targetThread=new, readiness='both sessions checked',
+                  review=dict(revision=head,alternative='a',observation='b',
+                              independent='c',counterexample='d'))
+    save('active.json',record)
+    command('scripts/dev/hooks/pre-commit')
+    command('scripts/dev/hooks/pre-commit', env={**base,'CODEX_THREAD_ID':new}, expected=False)
+    publish()
+    publish(False, outgoing='0'*40)
+    publish(False, prior='a'*40)
+    save('holder','claude')
+    publish(False)
+    save('holder','codex')
+    save('active.json',{**record,'holder':'claude'})
+    publish(False)
+    save('active.json',record)
+    save('AF.closed.json',record)
+    transfer = ('--transfer','codex','claude','AF')
+    launch(*transfer,expected=False)
+    (state/'active.json').rename(state/'suspended')
+    launch(*transfer,expected=False)  # remote has no verified checkpoint
+    (state/'suspended').rename(state/'active.json')
+    command('git','push','-q','origin','main')
+    (state/'active.json').rename(state/'suspended')
+    for change in (dict(approval='NO'),dict(verified='a'*40),dict(targetThread=old),
+                   dict(readiness=''),dict(scope=['verify']),dict(transferTo='codex')):
+        save('AF.closed.json',{**record,**change})
+        launch(*transfer,expected=False)
+    save('AF.closed.json',record)
+    racers = [sp.Popen(['bash','scripts/dev/adp.sh',*transfer], cwd=root,
+                       stdout=sp.PIPE, stderr=sp.PIPE, env=base) for _ in range(2)]
+    assert sorted(p.wait(timeout=15) for p in racers) == [0,1]
+    assert 'claude' in launch('--status')
+    launch(*transfer,expected=False)
+    launch('--transfer','claude','codex','AF', expected=False)
+    save('active.json',record)
+    publish(False)
+    save('holder','conflict')
+    launch('--status',expected=False)
+    assert untouched.read_text()=='keep'
+    save('holder','claude')
+    (state/'claude-thread').chmod(0o644)
+    launch('--status',expected=False)
+    (state/'claude-thread').rename(state/'original')
+    (state/'claude-thread').symlink_to('original')
+    launch('--status',expected=False)
+    assert (state/'original').read_text() == new
+print('Handover, rival holders, protected files, approval, hooks and local remote checks passed.')

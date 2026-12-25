@@ -22,7 +22,7 @@ The development app checks the visible conversation or first directory page ever
 
 Use the account module and browser adapter for interactive sessions. Use `BearerIdentity` for host, session and personal credentials on the corresponding API and MCP adapters. The test web provider and the private test router are for isolated fixtures only. Keep the project root, test files, local configuration and dependency directory outside any document root.
 
-Code files carry the header `@author Florent HAZARD <f.hazard@sowapps.com>`. Keep commit messages free of attribution trailers. The optional supervisor launcher reads its conversation binding from the untracked `local/supervisor/thread` file.
+Code files carry the header `@author Florent HAZARD <f.hazard@sowapps.com>`. Keep commit messages free of attribution trailers. The [optional supervisor launcher](../scripts/dev/README.md#supervisor-handover) selects the current holder and keeps client bindings private.
 
 ## Docker tests
 

@@ -40,3 +40,5 @@ Keep source, reusable specifications, reviewed design artifacts and development 
 Prefer reviewed project scripts for container work. The existing [test launcher](../../scripts/dev/test-docker.sh) validates the composition with `--check` and runs disposable tests with no arguments. The check cannot establish engine access. The launcher creates an isolated project and removes its test resources. It does not host a site.
 
 Use the [read-only preflight](../../scripts/dev/check-docker.sh) to distinguish configuration, engine and image issues. Use the [Forge launcher](../../scripts/dev/forge.sh) for development lifecycle operations. Fix the project, composition, services and allowable arguments. Separate disposable tests from persistent data. Reject arbitrary Docker arguments and avoid global cleanup. Review any elevated invocation independently. A script does not confer daemon access. Keep production provisioning with the infrastructure team.
+
+For a change of project lead, begin with the [tracked handover](../../notes/README.md) and follow the [client and holder procedure](../../scripts/dev/README.md#supervisor-handover). Keep the original approval private.
