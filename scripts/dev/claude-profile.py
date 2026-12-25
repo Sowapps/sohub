@@ -25,7 +25,7 @@ def resolve():
     socket = str(directory/'claude.sock')
     binary = Path(shutil.which('claude')).resolve()
     pane, pid = sp.check_output(['tmux','-S',socket,'display-message','-p',
-        '-t','=adp-sohub-claude','#{pane_id} #{pane_pid}'], text=True, timeout=5).split()
+        '-t','=adp-sohub-claude:','#{pane_id} #{pane_pid}'], text=True, timeout=5).split()
     proc = Path('/proc',pid)
     if (proc/'cwd').resolve()!=ROOT or (proc/'exe').resolve()!=binary:
         raise ValueError('Different process')
