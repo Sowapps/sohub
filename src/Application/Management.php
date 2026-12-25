@@ -14,6 +14,9 @@ interface Management
 
     public function withdraw(Context $caller, string $message): void;
 
+    /** @param string $action file, unfile or close */
+    public function session(Context $caller, string $contact, string $action): void;
+
     public function timing(Context $caller, ?string $contact, ?\stdClass $change): array;
 
     public function change(Context $caller, Operation $operation, \stdClass $input): Outcome;

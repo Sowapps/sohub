@@ -1,0 +1,56 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+// Runs after choice.php. Filing and closing are independent, and a new connection continues its thread.
+use Sowapps\SoHub\Infrastructure\SessionWindow;
+use Sowapps\SoHub\Protocol\{Fault, Operation};
+
+$owner = $issued['viewer'];
+$own = $choices->run('SELECT actor_id, organization_id FROM access_context WHERE id = ?', [$owner])->fetch(PDO::FETCH_ASSOC);
+$threadOf = hash('sha256', 'filing thread');
+$filing = $call(Operation::Register, ['sharing' => true, 'thread_key' => $threadOf, 'instance' => $f->id('filing.run')] + $registration,
+    bearer: $otherHost['credential'])['contact_point_id'];
+$choices->run('UPDATE contact_point SET name = ? WHERE id = ?', ['Filing desk', $filing]);
+$status = static function (string $viewer, string $contact, string $action) use ($f): int {
+    try {
+        $f->registry->session($viewer, $contact, $action);
+    } catch (Fault $fault) {
+        return $fault->status;
+    }
+    return 204;
+};
+$list = static fn (?bool $filed) => array_column($f->registry->call($owner, Operation::Contacts,
+    (object) (['sessions' => 'continuous', 'limit' => 100] + ($filed === null ? [] : ['filed' => $filed])), true)->result['items'], null, 'id');
+
+$f->check(isset($list(false)[$filing]) && !isset($list(true)[$filing]) && !isset($list(null)[$filing]['filed']), 'A new session is active');
+$f->check(in_array($status($f->id('other'), $filing, 'file'), [403, 404], true) && !isset($list(true)[$filing]), 'Another person cannot file it');
+$f->check($status($owner, $filing, 'file') === 204 && $status($owner, $filing, 'file') === 204, 'Filing twice is one filing');
+$f->check(!isset($list(false)[$filing]) && $list(true)[$filing]['filed'] === true && !isset($list(true)[$filing]['archived_at']),
+    'A filed session is listed apart and stays open');
+$f->check($status($owner, $filing, 'erase') === 400, 'An unknown action is refused');
+$live = static fn () => (bool) $choices->run('SELECT 1 FROM host_binding WHERE target_id = ? AND revoked_at IS NULL', [$filing])->fetchColumn();
+$f->check($live(), 'Filing keeps the connection');
+$f->check(SessionWindow::previous($choices, $own['actor_id'], $own['organization_id'], 'Filing desk', $threadOf) === null, 'A live session is not resumed');
+
+$f->check(in_array($status($f->id('other'), $filing, 'close'), [403, 404], true) && $live(), 'Another person cannot close it');
+$f->check($status($owner, $filing, 'close') === 204 && !$live(), 'Closing ends the connection');
+$f->check($status($owner, $filing, 'close') === 204, 'Closing twice is one closing');
+$f->check(isset($list(true)[$filing]['archived_at'], $list(true)[$filing]['filed']), 'A session can be filed and closed');
+$f->check($status($owner, $filing, 'unfile') === 204 && isset($list(false)[$filing]['archived_at']) && !isset($list(true)[$filing]),
+    'A closed session can return to the active list');
+try {
+    $f->registry->call($owner, Operation::Send, (object) ['request_id' => $f->id('closed.send'), 'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 60),
+        'input' => (object) ['target' => (object) ['kind' => 'contact_point', 'id' => $filing], 'content' => (object) ['type' => 'text', 'version' => 1, 'text' => 'Too late']]]);
+    throw new RuntimeException('Sent to a closed session');
+} catch (Fault $fault) {
+    $f->check(in_array($fault->status, [403, 404, 409], true), 'A closed session receives nothing');
+}
+
+$pair = SessionWindow::previous($choices, $own['actor_id'], $own['organization_id'], 'Filing desk', $threadOf);
+$f->check($pair === [$filing, $f->id('filing.run')], 'A new offer finds the closed connection of the same conversation');
+$f->check(SessionWindow::previous($choices, $own['actor_id'], $own['organization_id'], 'Another name', $threadOf) === null
+    && SessionWindow::previous($choices, $own['actor_id'], $own['organization_id'], 'Filing desk', hash('sha256', 'other')) === null,
+    'Another name or conversation continues nothing');
+$prior = SessionWindow::renewal($choices, $own['actor_id'], $own['organization_id'], 'Filing desk', ...$pair);
+$f->check($prior['contact'] === $filing && $prior['device_id'] !== null, 'The new connection keeps the same host device, hence the same thread');

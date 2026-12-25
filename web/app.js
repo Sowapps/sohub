@@ -147,6 +147,7 @@ function deliveryLabel(item, chat) {
     const guide = item.timing === 'steer';
     if (item.answered) return guide ? t.guideAnswered : t.replyReceived;
     if (item.withheldAt) return t.replyWithheld;
+    if (item.withdrawnAt) return t.withdrawn;
     if (item.state === 'recorded' && !item.earlier && !item.timing) return queueLabel(chat.point);
     if (item.state === 'recorded' && guide) {
         const earlier = chat.history.slice(0,chat.history.indexOf(item));
@@ -498,7 +499,7 @@ async function syncHistory(older = false, background = false) {
             && !(head && chat.sending && item.original_request_id === head.intent.request_id)).reverse().map(item => ({
             unopened:item.unopened ? item.deliveries[0] : undefined,
             earlier:item.contact_point_id === chat.point.id ? null : item.contact_point_id,
-            queuedAt:item.queued_at, startedAt:item.started_at, withheldAt:item.withheld_at, answered:item.answered,
+            queuedAt:item.queued_at, startedAt:item.started_at, withheldAt:item.withheld_at, withdrawnAt:item.withdrawn_at, answers:!!item.content?.answers, answered:item.answered,
             acceptedAt:item.created_at, transmittedAt:item.transmitted_at, receivedAt:item.received_at,
             recovered: item.recovered, timing: item.content?.timing, images: item.content?.images,
             form: item.content?.form, questionUntil: item.question_until, answeredBy: item.answered_by,
@@ -596,6 +597,7 @@ function row(item) {
             line.append(stamp);
         }
         recovery.badge(item,body);
+        if (item.filed && $('#search').value.trim()) body.append(element('small',t.filedMark,'filedMark'));
         if (item.unread > 0) {
             const badge = element('span', String(item.unread), 'unread');
             badge.setAttribute('aria-label',t.unread+' '+item.unread);
@@ -612,7 +614,10 @@ async function load(append = false, background = false) {
     if (blocked || !view || !navigator.onLine) return;
     const revision = ++generation;
     const params = new URLSearchParams({ query: $('#search').value, limit: '25' });
-    if (view === 'contacts' && rights.includes('messages.list')) params.set('sessions','continuous');
+    if (view === 'contacts' && rights.includes('messages.list')) {
+        params.set('sessions','continuous');
+        sessions.filter(params);
+    }
     if (append && next) params.set('cursor', next);
     loadingDirectory = true;
     const epoch = startRead();

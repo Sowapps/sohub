@@ -1,0 +1,105 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+
+// Filing is a personal way to tidy the list. Closing ends the connection. The two never imply each other.
+const sessions = (() => {
+    const find = selector => document.querySelector(selector);
+    const bar = find('#sessionFilter');
+    let filed = false, checked = 0;
+
+    async function post(path, body) {
+        const response = await fetch(path, {method: 'POST', headers: {'X-SoHub-View': scope, 'Content-Type': 'text/plain'},
+            body, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(6000)});
+        if (response.status !== 204) throw Object.assign(new Error('refused'), {status: response.status});
+    }
+    function show(value) {
+        filed = value;
+        for (const button of bar.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.value === String(filed)));
+        void load();
+        void count(true);
+    }
+    // Unopened messages of filed sessions, so that tidying never hides new activity.
+    async function count(now = false) {
+        if (!bar || blocked || document.hidden || !navigator.onLine || (!now && Date.now() - checked < 20000)) return;
+        checked = Date.now();
+        try {
+            const page = await request('contacts.list.v1?' + new URLSearchParams({sessions: 'continuous', filed: 'true', limit: '100'}));
+            const total = page.items.reduce((sum, item) => sum + (item.unread || 0), 0);
+            const badge = bar.querySelector('.filedCount');
+            badge.hidden = !total;
+            if (badge.textContent !== String(total)) badge.textContent = String(total);
+            bar.hidden = !page.items.length && !filed;
+        } catch { /* The list itself reports an interruption. */ }
+    }
+    // A search covers both lists. Otherwise the server returns the selected one, page by page.
+    function filter(params) {
+        if (bar && !params.get('query')) params.set('filed', String(filed));
+    }
+
+    if (bar) {
+        for (const button of bar.querySelectorAll('button')) button.addEventListener('click', () => show(button.value === 'true'));
+        document.addEventListener('DOMContentLoaded', () => void count(true));
+        document.addEventListener('sohub-rows', () => void count());
+        document.addEventListener('visibilitychange', () => void count());
+        find('#search').addEventListener('input', () => { bar.classList.toggle('searching', !!find('#search').value.trim()); });
+    }
+
+    const sheet = find('#sessionDetails'), actions = find('#sessionActions');
+    if (actions) {
+        const file = find('#fileSession'), shut = find('#closeSession'), ask = find('#closeConfirm'), status = find('#sessionStatus');
+        const mine = chat => chat && chat.point.capabilities && (chat.point.archived_at || chat.point.capabilities.includes('sync.session.v1'));
+        const draw = () => {
+            const chat = active;
+            actions.hidden = !mine(chat);
+            if (actions.hidden) return;
+            file.textContent = chat.point.filed ? t.unfileSession : t.fileSession;
+            shut.hidden = !!chat.point.archived_at;
+            ask.hidden = true;
+            status.textContent = '';
+        };
+        find('#details').addEventListener('click', draw);
+        const act = async (button, action, done) => {
+            const chat = active;
+            if (!chat || blocked || button.disabled) return;
+            if (!navigator.onLine) { status.textContent = t.offlineMessage; return; }
+            button.disabled = true;
+            try {
+                await post('/app/session', chat.point.id + ' ' + action);
+                if (active === chat) done(chat);
+                void count(true);
+            } catch (error) {
+                status.textContent = error.status === 404 ? t.missing : t.unavailable;
+            } finally { button.disabled = false; }
+        };
+        file.addEventListener('click', () => act(file, active?.point.filed ? 'unfile' : 'file', chat => {
+            chat.point = {...chat.point, filed: chat.point.filed ? undefined : true};
+            draw();
+            status.textContent = chat.point.filed ? t.sessionFiled : t.sessionUnfiled;
+        }));
+        shut.addEventListener('click', () => { ask.hidden = false; find('#cancelClose').focus(); });
+        find('#cancelClose').addEventListener('click', () => { ask.hidden = true; shut.focus(); });
+        find('#confirmClose').addEventListener('click', event => act(event.currentTarget, 'close', chat => {
+            chat.point = {...chat.point, capabilities: [], archived_at: new Date().toISOString()};
+            sheet.close();
+            renderChat();
+            controls();
+            syncHistory(false, true);
+        }));
+    }
+
+    // Only the author's own waiting message. The server decides if a terminal may already have it.
+    async function withdraw(chat, item) {
+        try {
+            await post('/app/withdraw', item.id);
+            Object.assign(item, {state: 'expired', withdrawnAt: new Date().toISOString()});
+            if (active === chat) renderChat();
+            return true;
+        } catch (error) {
+            if (active === chat) syncHistory(false, true);
+            return error.status === 409 ? t.alreadySent : t.unavailable;
+        }
+    }
+    const waiting = item => item.direction !== 'incoming' && !item.observed && item.state === 'recorded' && !item.withdrawnAt
+        && !item.earlier && item.id && !item.answers;
+    return {filter, withdraw, waiting};
+})();

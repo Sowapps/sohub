@@ -5,6 +5,7 @@
 Python never reads the screen or sends input. It only starts, watches and stops the existing PHP pipe.
 """
 import fcntl
+import hashlib
 import io
 import json
 import os
@@ -246,7 +247,10 @@ def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume
     ledger.mkdir(mode=0o700, exist_ok=True)
     owned(ledger, stat.S_ISDIR)
     compose, env, deadline = runtime(cfg['until'])
-    offer_cmd = [*compose, 'php', 'scripts/offer.php', cfg['actor'], cfg['org'], cfg['label'], deadline, *renewal]
+    # A new offer names its conversation, so that the phone continues the same thread after a close.
+    thread = hashlib.sha256(('sohub.thread.v1/%s/%s' % (cfg['client'],Path(cfg['log']).stem[-36:].lower())).encode()).hexdigest()
+    offer_cmd = [*compose, 'php', 'scripts/offer.php', cfg['actor'], cfg['org'], cfg['label'], deadline,
+                 *(renewal or ('--thread', thread))]
     host = dict(env, SOHUB_ORIGIN='https://sohub.forge.sowapps.com',
                 SOHUB_MCP_ORIGIN='https://sohub-mcp.forge.sowapps.com', SOHUB_FORGE_LOOPBACK='1',
                 SOHUB_SESSION_IMAGES='1', SOHUB_SESSION_SHARING='1', SOHUB_SESSION_OUTBOUND='1', SOHUB_SESSION_CAPTURE='1',

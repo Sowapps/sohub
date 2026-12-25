@@ -250,6 +250,11 @@ const messageView = (() => {
                 area.select();
             }
         }
+        if (sessions.waiting(item) && rights.includes('messages.send')) action(t.withdrawMessage,async()=>{
+            const result = await sessions.withdraw(chat,item);
+            if (result === true) { if (dialog.open) dialog.close(); }
+            else if (dialog.open) dialog.replaceChildren(heading,element('p',result));
+        },'withdraw');
         action(t.copyText, () => copy(false),'copy');
         action(t.copySource, () => copy(true));
         action(t.messageInfo,()=>{
@@ -263,6 +268,7 @@ const messageView = (() => {
             if (item.queuedAt) add(t.clientQueue,date(item.queuedAt));
             if (item.startedAt) add(t.clientStarted,date(item.startedAt));
             if (item.withheldAt) add(t.replyWithheld,date(item.withheldAt));
+            if (item.withdrawnAt) add(t.withdrawn,date(item.withdrawnAt));
             if (item.receivedAt) add(t.confirmedAt,date(item.receivedAt));
             add(t.deliveryState,deliveryLabel(item, chat));
             add(t.messageId,item.id);

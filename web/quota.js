@@ -57,14 +57,33 @@
         card.querySelector('.quotaEmpty').hidden = rows.length > 0;
     }
 
+    // The client of the open conversation, an empty name when unknown, or null outside a conversation.
+    function conversation() {
+        const chat = document.querySelector('#conversation');
+        if (!chat || chat.hidden || typeof active === 'undefined' || !active) return null;
+        return (active.point.activity?.client || '').toLowerCase();
+    }
+    document.addEventListener('sohub-contact', () => {
+        const notice = document.querySelector('#quotaNotice');
+        if (notice && conversation() !== null && notice.dataset.provider !== conversation()) notice.remove();
+        else void read();
+    });
+
     // One notice per threshold and renewal period on this device, even across pages.
     function announce(rows) {
         let done;
         try { done = JSON.parse(localStorage.getItem(seen)) || {}; } catch { done = {}; }
         const current = {};
         let urgent;
+        // Inside a conversation only its own client matters. The others wait for the list.
+        const client = conversation();
         for (const row of rows) {
             if (!row.known || !row.threshold) continue;
+            if (client !== null && row.provider !== client) {
+                const kept = [row.provider, row.account, row.minutes, Math.round(row.renews / 7200)].join('/');
+                if (done[kept] !== undefined) current[kept] = done[kept];
+                continue;
+            }
             const key = [row.provider, row.account, row.minutes, Math.round(row.renews / 7200)].join('/');
             current[key] = Math.min(row.threshold, done[key] ?? 100);
             if (row.threshold < (done[key] ?? 100) && (!urgent || row.remaining < urgent.remaining)) urgent = row;
@@ -76,13 +95,17 @@
             names[urgent.provider] || urgent.provider, percent(urgent.remaining), period(urgent.minutes)));
         const close = node('button', '×');
         notice.id = 'quotaNotice';
+        notice.dataset.provider = urgent.provider;
         notice.setAttribute('role', 'status');
         text.href = '/app/access#quota';
         close.type = 'button';
         close.setAttribute('aria-label', copy.close);
         close.onclick = () => notice.remove();
         notice.append(text, close);
-        document.body.append(notice);
+        // In a conversation it takes its own row above the messages instead of covering them.
+        const history = conversation() !== null && document.querySelector('#history');
+        if (history) history.before(notice);
+        else document.body.append(notice);
     }
 
     async function read() {

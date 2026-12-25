@@ -109,6 +109,22 @@ final readonly class Web
         if ($request->getPathInfo() === '/app/preferences') {
             return $this->preferences($request);
         }
+        if ($request->getPathInfo() === '/app/session' && $request->getRealMethod() === 'POST') {
+            $id = $this->identity->authenticate($request, 'web');
+            if (!$id || $request->headers->get('X-SoHub-View') !== $id) {
+                return new Response('', $id ? 403 : 401);
+            }
+            try {
+                if (!preg_match('/^([0-9a-f-]{36}) (file|unfile|close)$/D', $request->getContent(), $match) || !Uuid::isValid($match[1])) {
+                    throw Fault::invalid();
+                }
+                $this->registry->admit($id);
+                $this->registry->session($id, $match[1], $match[2]);
+                return new Response('', 204, ['Cache-Control' => 'no-store']);
+            } catch (Fault $error) {
+                return new Response('', $error->status);
+            }
+        }
         if ($request->getPathInfo() === '/app/withdraw' && $request->getRealMethod() === 'POST') {
             $id = $this->identity->authenticate($request, 'web');
             if (!$id || $request->headers->get('X-SoHub-View') !== $id) {
@@ -224,7 +240,7 @@ final readonly class Web
             'preferences.js' => 'text/javascript', 'preferences.css' => 'text/css',
             'personal.js' => 'text/javascript', 'inbox.js' => 'text/javascript', 'inbox.css' => 'text/css',
             'capture.js' => 'text/javascript', 'capture.css' => 'text/css',
-            'quota.js' => 'text/javascript', 'quota.css' => 'text/css',
+            'quota.js' => 'text/javascript', 'quota.css' => 'text/css', 'sessions.js' => 'text/javascript', 'sessions.css' => 'text/css',
             'conversation.css' => 'text/css', 'conversation.js' => 'text/javascript', 'messages.js' => 'text/javascript',
             'questions.js' => 'text/javascript', 'questions.css' => 'text/css', 'live.js' => 'text/javascript', 'recovery.js' => 'text/javascript', 'outbox.js' => 'text/javascript', 'attachments.js' => 'text/javascript',
             'layout.css' => 'text/css', 'manage.css' => 'text/css', 'manage.js' => 'text/javascript'] as $name => $type) {

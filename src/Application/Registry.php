@@ -46,6 +46,14 @@ final readonly class Registry
         });
     }
 
+    // File, unfile or close a session of one's own. A delegate never decides this.
+    public function session(string $contextId, string $contact, string $action): void
+    {
+        $this->transaction->transaction(function () use ($contextId, $contact, $action) {
+            $this->management->session($this->access->current($contextId), $contact, $action);
+        });
+    }
+
     // Take back one's own message while no terminal has received it.
     public function withdraw(string $contextId, string $message): void
     {

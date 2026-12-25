@@ -7,7 +7,7 @@ use Sowapps\SoHub\Infrastructure\{Database, LocalEnrollment, SessionWindow};
 require dirname(__DIR__).'/vendor/autoload.php';
 
 if (PHP_SAPI !== 'cli' || (!in_array($argc,[5,7,8],true) || ($argc === 8 && !in_array($argv[7], ['--check','--closed'], true))) || stream_isatty(STDOUT)) {
-    fwrite(STDERR, "Usage: php scripts/offer.php ACTOR ORGANIZATION NAME UNTIL [CONTACT INSTANCE] | php scripts/link.php ...\n");
+    fwrite(STDERR, "Usage: php scripts/offer.php ACTOR ORGANIZATION NAME UNTIL [CONTACT INSTANCE | --thread KEY] | php scripts/link.php ...\n");
     exit(2);
 }
 try {
@@ -15,7 +15,15 @@ try {
     $prior = null;
     if ($argc >= 7) {
         $db = new Database(new PDO(getenv('SOHUB_DSN'), getenv('PGUSER') ?: null, getenv('PGPASSWORD') ?: null));
-        $prior = SessionWindow::renewal($db, $argv[1], $argv[2], $argv[3], $argv[5], $argv[6], $argc === 8 && $argv[7] === '--check');
+        $pair = [$argv[5], $argv[6]];
+        if ($argv[5] === '--thread') {
+            if ($argc !== 7 || !preg_match('/^[0-9a-f]{64}$/D', $argv[6])) {
+                throw new InvalidArgumentException('Invalid thread.');
+            }
+            // Same conversation after a close: propose to continue it, on the same host device.
+            $pair = SessionWindow::previous($db, $argv[1], $argv[2], $argv[3], $argv[6]);
+        }
+        $prior = $pair ? SessionWindow::renewal($db, $argv[1], $argv[2], $argv[3], ...$pair, checkOnly: $argc === 8 && $argv[7] === '--check') : null;
         if ($argc === 8) {
             echo "Eligible pairing.\n";
             exit(0);

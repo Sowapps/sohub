@@ -1,0 +1,95 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · v1.1.0-r3 screens</title>
+<style>
+:root { --accent:#c2410c; --ink:#1d1d1f; --muted:#605e5c; --line:#e6e2dd; --soft:#fff8f2; --in:#f1eeea; --out:#ffe3cc; --green:#176b3e; --amber:#885400; --red:#ad2727 }
+* { box-sizing:border-box }
+body { margin:0; padding:20px; background:#f4f1ed; color:var(--ink); font:15px/1.45 system-ui,sans-serif }
+header { max-width:60rem; margin:0 auto 20px } h1 { font-size:22px; margin:0 0 6px } header p { margin:0; color:var(--muted) }
+main { display:flex; flex-wrap:wrap; gap:24px; justify-content:center }
+figure { margin:0; width:min(100%,360px) } figcaption { margin:10px 4px 0; font-size:13px; color:var(--muted) }
+.phone { background:#fff; border-radius:22px; border-top:4px solid var(--accent); padding:12px 18px 18px; min-height:560px; position:relative; box-shadow:0 1px 5px #0002; overflow:hidden }
+.phone h2 { font-size:17px; margin:0; overflow-wrap:anywhere } .top { display:flex; align-items:center; gap:8px; padding-bottom:10px; border-bottom:1px solid var(--line) } .top > div { flex:1; min-width:0 }
+small, .meta { font-size:13px; color:var(--muted) } button, select, textarea { font:inherit; color:inherit }
+button { min-height:44px; border-radius:10px; border:1px solid var(--line); background:#fff; padding:8px 14px; font-weight:600; cursor:pointer } button:focus-visible, select:focus-visible, textarea:focus-visible { outline:3px solid var(--accent); outline-offset:2px }
+button.primary { background:var(--accent); color:#fff; border:0 } button:disabled { opacity:.55; cursor:default } .wide { width:100% }
+.bubble { border-radius:14px; padding:10px 12px; margin:12px 0; background:var(--in) } .bubble.out { background:var(--out) } .bubble small { display:block; margin-top:4px; color:#58585d }
+.why { color:var(--amber) !important; font-weight:600 }
+.plan { border:1px solid #f3d9c4; background:var(--soft); border-radius:14px; padding:14px; margin:12px 0 } .plan h3 { font-size:16px; margin:2px 0 8px; overflow-wrap:anywhere }
+.plan ol { margin:10px 0; padding:0; list-style:none; border-top:1px solid #f3d9c4 } .plan li { padding:8px 0; border-bottom:1px solid #f3d9c4; display:grid; grid-template-columns:1fr auto; gap:2px 10px } .plan li span { grid-column:1/-1; font-size:14px; color:var(--muted) } .plan li b { font-size:15px } .plan li i { font-style:normal; font-size:13px; color:var(--muted); white-space:nowrap }
+.facts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0 } .facts div { background:#fff; border-radius:10px; padding:8px 10px } .facts b { display:block }
+.state { margin:8px 0 0; font-weight:600 } .compose { display:grid; gap:8px; margin-top:12px } textarea { width:100%; min-height:48px; border:1px solid var(--muted); border-radius:10px; padding:10px; resize:none }
+.actions { display:flex; gap:8px } .actions .primary { flex:1 } .icon { width:44px; padding:0; display:grid; place-items:center; flex:none }
+label { display:block; font-size:14px; font-weight:600; margin:14px 0 } select { width:100%; min-height:44px; margin-top:6px; border:1px solid var(--muted); border-radius:10px; background:#fff; padding:6px } .off { color:var(--muted); background:#f8f6f3; border-radius:10px; padding:10px 12px; font-size:14px; margin:14px 0 } .off b { display:block; color:var(--ink) }
+.capture { display:flex; align-items:center; gap:12px; text-align:left; width:100% } .capture svg { flex:none } .capture span { display:block } .capture small { font-weight:400 }
+.sheet { position:absolute; inset:64px 0 0; background:#fff; border-radius:16px 16px 0 0; box-shadow:0 -6px 30px #0003; padding:8px 18px 18px; overflow:auto }
+.quota { border-top:1px solid var(--line); padding:14px 0 } .quota h3 { font-size:15px; margin:0 } .bar { height:10px; border-radius:5px; background:#eceae7; overflow:hidden; margin:6px 0 4px } .bar i { display:block; height:100%; background:var(--green) } .bar.low i { background:var(--red) } .bar.mid i { background:var(--amber) } .row { display:flex; justify-content:space-between; gap:8px } .stale { color:var(--amber) }
+.toast { display:flex; align-items:center; gap:8px; background:var(--ink); color:#fff; border-radius:14px; padding:6px 6px 6px 14px; margin-top:16px } .toast span { flex:1 } .toast button { background:none; border:0; color:#fff; position:relative; width:44px; padding:0; font-size:20px } .toast svg { position:absolute; inset:4px; transform:rotate(-90deg) } .toast circle { fill:none; stroke:#fff; stroke-width:2.5; stroke-dasharray:100; animation:ring 6s linear infinite } .toast:hover circle, .toast:focus-within circle { animation-play-state:paused } @keyframes ring { to { stroke-dashoffset:100 } }
+.sync { position:relative } .sync::after { content:''; position:absolute; inset:5px; border-radius:50%; border:2.5px solid transparent } .sync[data-s=updating]::after { border-color:var(--accent) transparent transparent; animation:spin 1s linear infinite } .sync[data-s=delayed]::after { border-color:var(--amber); border-style:dashed } .sync[data-s=offline]::after { border-color:var(--muted); border-style:dotted } .sync[data-s=failed]::after { border-color:var(--red) } @keyframes spin { to { transform:rotate(1turn) } }
+.states { display:grid; grid-template-columns:44px 1fr; gap:10px 14px; align-items:center; margin-top:14px } @media (prefers-reduced-motion:reduce) { .toast circle, .sync::after { animation:none !important } }
+
+.seg { display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; background:#f1eeea; border-radius:12px; margin:12px 0 }
+.seg button { border:0; background:none; min-height:44px } .seg button[aria-pressed=true] { background:#fff; box-shadow:0 1px 4px #0002; color:var(--accent) }
+.count { display:inline-grid; place-items:center; min-width:22px; height:22px; padding:0 6px; border-radius:11px; background:var(--accent); color:#fff; font-size:13px }
+.item { display:flex; gap:12px; align-items:center; padding:12px 0; border-bottom:1px solid var(--line) } .item > div { flex:1; min-width:0 } .item b { display:block }
+.dot { width:40px; height:40px; border-radius:50%; display:grid; place-items:center; background:#ffe3cc; color:var(--accent); font-weight:700; flex:none } .closed { opacity:.75 } .closed .dot { background:#eceae7; color:var(--muted) }
+.sub { font-size:14px; color:var(--muted); margin:18px 0 0 } .danger { color:var(--red); border-color:var(--red) } .pair { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:14px }
+.box { border:1px solid var(--red); border-radius:14px; padding:14px; margin-top:14px } .box p { margin:4px 0 12px }
+</style>
+</head>
+<body>
+<header><h1 data-fr="SoHub · écrans de la v1.1.0-r3">SoHub · v1.1.0-r3 screens</h1><p data-fr="Maquettes interactives. Données fictives. Essaie les deux listes, Fermer et Retirer.">Interactive mockups. Sample data. Try both lists, Close and Withdraw.</p></header>
+<main>
+<figure id="list"><div class="phone">
+  <div class="top"><div><h2 data-fr="Messages">Messages</h2></div></div>
+  <div class="seg" role="group" aria-label="Sessions"><button aria-pressed="true" data-tab="active" data-fr="Actives">Active</button><button aria-pressed="false" data-tab="filed"><span data-fr="Archivées">Archived</span> <span class="count">2</span></button></div>
+  <div data-list="active">
+    <div class="item"><span class="dot">O</span><div><b>Orion · Claude</b><small data-fr="En cours · Serveur A">Working · Server A</small></div></div>
+    <div class="item"><span class="dot">L</span><div><b>Lyra · Codex</b><small data-fr="Disponible · Serveur A">Available · Server A</small></div></div>
+    <p class="sub" data-fr="Sessions fermées">Closed sessions</p>
+    <div class="item closed"><span class="dot">V</span><div><b>Vega · Claude</b><small data-fr="Fermée le 24 déc. · Lecture seule">Closed 24 Dec · Read only</small></div></div>
+  </div>
+  <div data-list="filed" hidden>
+    <div class="item"><span class="dot">A</span><div><b>Altair · Codex</b><small data-fr="Disponible · Ouverte">Available · Open</small></div><span class="count">2</span></div>
+    <p class="sub" data-fr="Sessions fermées">Closed sessions</p>
+    <div class="item closed"><span class="dot">D</span><div><b>Deneb · Claude</b><small data-fr="Fermée le 20 déc. · Lecture seule">Closed 20 Dec · Read only</small></div></div>
+  </div>
+</div><figcaption data-fr="Archiver range la session dans la seconde liste. Elle continue de communiquer, et le compteur signale ses nouveaux messages. Une session ouverte ou fermée peut se trouver dans chaque liste.">Archiving moves the session to the second list. It keeps communicating and the counter shows its new messages. Each list can hold open and closed sessions.</figcaption></figure>
+
+<figure id="sheet"><div class="phone" style="background:#d8d2cb"><div class="sheet">
+  <h2>Orion · Claude</h2><small data-fr="Disponible · Serveur A · Claude Code">Available · Server A · Claude Code</small>
+  <label><span data-fr="Interrompre le travail en cours">Interrupt current work</span><select><option data-fr="Activé">On</option><option data-fr="Désactivé">Off</option></select></label>
+  <small data-fr="Activé, ton message arrive pendant la tâche. Sinon il attend la fin.">On, your message arrives during the task. Otherwise it waits for the end.</small>
+  <div class="pair"><button id="file" data-fr="Archiver">Archive</button><button id="shut" class="danger" data-fr="Fermer">Close</button></div>
+  <div class="box" id="confirm" hidden><b data-fr="Fermer cette session ?">Close this session?</b><p data-fr="Plus aucun message ne passera. L'historique reste lisible. L'ordinateur pourra proposer une nouvelle liaison.">No more messages will pass. History stays readable. The computer can offer a new connection.</p><div class="pair" style="margin:0"><button id="keep" data-fr="Annuler">Cancel</button><button class="danger" data-fr="Fermer">Close</button></div></div>
+</div></div><figcaption data-fr="Fiche de session. Fermer demande une confirmation.">Session sheet. Closing asks for confirmation.</figcaption></figure>
+
+<figure id="messages"><div class="phone">
+  <div class="top"><div><h2>Orion · Claude</h2><small data-fr="En cours">Working</small></div></div>
+  <div class="bubble out"><span data-fr="Pense aussi à la version anglaise">Remember the English version too</span><small data-fr="Reçu pendant la tâche en cours">Received during the current task</small></div>
+  <div class="bubble"><span data-fr="C'est noté, je continue.">Noted, I am continuing.</span><small data-fr="Avancement">Progress</small></div>
+  <div class="bubble out"><span data-fr="Autre idée pour plus tard">Another idea for later</span><small class="why" data-fr="En attente · L'agent travaille, ton message partira ensuite">Waiting · The agent is working, your message goes next</small><button style="margin-top:8px;width:100%" id="take" data-fr="Retirer ce message">Withdraw this message</button></div>
+  <div class="bubble out" style="opacity:.7"><s data-fr="Message envoyé trop vite">Message sent too fast</s><small data-fr="Retiré avant sa remise">Withdrawn before delivery</small></div>
+</div><figcaption data-fr="Un message en attente peut être retiré. Une fois remis, il ne peut plus l'être.">A waiting message can be withdrawn. Once delivered it cannot.</figcaption></figure>
+</main>
+<script>
+'use strict';
+if (new URLSearchParams(location.search).get('lang') === 'fr') {
+    document.documentElement.lang = 'fr';
+    for (const node of document.querySelectorAll('[data-fr]')) node.textContent = node.dataset.fr;
+}
+for (const tab of document.querySelectorAll('[data-tab]')) tab.addEventListener('click', () => {
+    for (const other of document.querySelectorAll('[data-tab]')) other.setAttribute('aria-pressed', String(other === tab));
+    for (const list of document.querySelectorAll('[data-list]')) list.hidden = list.dataset.list !== tab.dataset.tab;
+});
+const ask = document.querySelector('#confirm');
+document.querySelector('#shut').addEventListener('click', () => { ask.hidden = false; ask.querySelector('button').focus(); });
+document.querySelector('#keep').addEventListener('click', () => { ask.hidden = true; });
+document.querySelector('#take').addEventListener('click', event => { event.target.closest('.bubble').style.opacity = '.7'; event.target.remove(); });
+</script>
+</body>
+</html>

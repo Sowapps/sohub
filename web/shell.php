@@ -59,7 +59,8 @@ $connection = static function () use ($offers, $escape, $label) {
     <script defer src="/app/questions.js"></script>
     <script defer src="/app/recovery.js"></script>
     <script defer src="/app/outbox.js"></script>
-    <script defer src="/app/attachments.js"></script><?php endif ?>
+    <script defer src="/app/attachments.js"></script>
+    <script defer src="/app/sessions.js"></script><?php endif ?>
     <script defer src="/app/<?= $managing ? 'manage' : 'app' ?>.js"></script>
     <?php if (!$managing): ?>
     <link rel="stylesheet" href="/app/conversation.css">
@@ -71,6 +72,7 @@ $connection = static function () use ($offers, $escape, $label) {
     <script defer src="/app/personal.js"></script>
     <link rel="stylesheet" href="/app/inbox.css">
     <link rel="stylesheet" href="/app/quota.css">
+    <link rel="stylesheet" href="/app/sessions.css">
     <script defer src="/app/quota.js"></script>
     <script defer src="/app/inbox.js"></script>
     <link rel="stylesheet" href="/app/capture.css">
@@ -189,6 +191,12 @@ $connection = static function () use ($offers, $escape, $label) {
                 <input id="search" type="search" autocomplete="off" maxlength="256" aria-label="<?= $label('search') ?>"
                        placeholder="<?= $label('search') ?>">
             </label>
+            <?php if ($can(Operation::History)): ?>
+            <div id="sessionFilter" role="group" aria-label="<?= $label('sessionLists') ?>" hidden>
+                <button type="button" value="false" aria-pressed="true"><?= $label('activeSessions') ?></button>
+                <button type="button" value="true" aria-pressed="false"><?= $label('filedSessions') ?> <span class="filedCount" hidden></span></button>
+            </div>
+            <?php endif ?>
             <p id="feedback" role="status"></p>
             <div id="rows"></div>
             <button id="more" hidden><?= $label('more') ?></button>
@@ -231,6 +239,17 @@ $connection = static function () use ($offers, $escape, $label) {
                     <div class="preferenceFeedback" hidden></div>
                 </div>
                 <div id="timingUnavailable" class="unavailable" hidden><strong><?= $label('interruptWork') ?></strong><span></span></div>
+                <div id="sessionActions" hidden>
+                    <button id="fileSession" type="button"></button>
+                    <button id="closeSession" type="button" class="danger"><?= $label('closeSession') ?></button>
+                    <div id="closeConfirm" hidden>
+                        <strong><?= $label('closeQuestion') ?></strong>
+                        <p><?= $label('closeHelp') ?></p>
+                        <div><button id="cancelClose" type="button"><?= $label('cancel') ?></button>
+                        <button id="confirmClose" type="button" class="danger"><?= $label('closeSession') ?></button></div>
+                    </div>
+                    <p id="sessionStatus" role="status"></p>
+                </div>
                 <details id="technical"><summary><?= $label('technical') ?></summary>
                 <p id="observation" hidden></p>
                 <small><?= $label('contactIdentifier') ?></small>

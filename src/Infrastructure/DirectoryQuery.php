@@ -7,7 +7,7 @@ namespace Sowapps\SoHub\Infrastructure;
 use PDO;
 use Sowapps\SoHub\Application\Context;
 use Sowapps\SoHub\Application\Directory;
-use Sowapps\SoHub\Protocol\Operation;
+use Sowapps\SoHub\Protocol\{Fault, Operation};
 use stdClass;
 
 final readonly class DirectoryQuery implements Directory
@@ -19,6 +19,9 @@ final readonly class DirectoryQuery implements Directory
         $cursor = new PageCursor($this->db, $caller, $operation, $filter);
         $params = ['context' => $caller->id, 'query' => $filter->query ?? '', 'organization' => $caller->organization];
         $retained = $operation === Operation::Contacts && SessionWindow::requested($caller, $filter);
+        if (isset($filter->filed) && !$retained) {
+            throw Fault::invalid();
+        }
         $capabilities = 'r.capabilities';
         if ($web && $operation === Operation::Contacts) {
             $capabilities = "r.capabilities - 'turn.steer.v1'";
@@ -40,6 +43,8 @@ final readonly class DirectoryQuery implements Directory
         // The stored name identifies a session during maintenance. Only the browser shows the client suffix.
         $name = $web && $retained ? "CASE WHEN a.client IN ('codex','claude') AND lower(r.name) !~ ('\\m' || a.client || '$')
             THEN r.name || ' ' || initcap(a.client) ELSE r.name END" : 'r.name';
+        $filed = $retained ? "(EXISTS (SELECT 1 FROM session_filed f WHERE f.actor_id = :filer AND f.organization_id = r.organization_id
+            AND f.thread = coalesce((SELECT t.thread_key FROM session_thread t WHERE t.contact_id = r.id), r.id::text)) OR NULL)" : 'NULL::boolean';
         $sql = match ($operation) {
             Operation::Devices => <<<'SQL'
                 SELECT r.id, r.revision, r.name,
@@ -48,7 +53,7 @@ final readonly class DirectoryQuery implements Directory
                 WHERE r.revoked_at IS NULL AND (r.owner_id IS NULL OR r.owner_id = :person)
                 SQL,
             Operation::Contacts => <<<SQL
-                SELECT r.id, r.revision, $name AS name, $capabilities AS capabilities, r.availability,
+                SELECT r.id, r.revision, $name AS name, $capabilities AS capabilities, r.availability, $filed AS filed,
                     CASE WHEN a.contact_id IS NOT NULL THEN json_strip_nulls(json_build_object(
                         'client', a.client, 'server', a.server_name, 'project', a.project,
                         'observed_at', to_char(a.observed_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
@@ -80,6 +85,12 @@ final readonly class DirectoryQuery implements Directory
                 $sql .= ' AND (w.head IS NULL OR w.head=r.id)';
             }
             $sql = 'WITH windows AS ('.$windows.') '.$sql;
+        }
+        if ($retained) {
+            $params['filer'] = $caller->actor;
+            if (isset($filter->filed)) {
+                $sql .= ' AND '.$filed.($filter->filed ? ' IS NOT NULL' : ' IS NULL');
+            }
         }
         if ($operation === Operation::Devices) {
             $params['person'] = $caller->represented ?? $caller->actor;
@@ -132,7 +143,7 @@ final readonly class DirectoryQuery implements Directory
                     $items[$index]['availability'] = 'offline';
                     unset($items[$index]['observed_at']);
                 }
-                foreach (['archived_at','session_until','observed_at'] as $name) {
+                foreach (['archived_at','session_until','observed_at','filed'] as $name) {
                     if ($item[$name] === null) unset($items[$index][$name]);
                 }
             }

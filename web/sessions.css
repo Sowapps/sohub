@@ -1,0 +1,18 @@
+/* @author Florent HAZARD <f.hazard@sowapps.com> */
+#sessionFilter:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 12px 0; background: #f1eeea; border-radius: 12px }
+#sessionFilter button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 6px; background: none; border: 0; border-radius: 9px; font-weight: 600; color: var(--ink) }
+#sessionFilter button[aria-pressed=true] { background: white; color: var(--accent); box-shadow: 0 1px 4px #20160a29 }
+#sessionFilter.searching button { color: var(--muted); background: none; box-shadow: none }
+.filedCount:not([hidden]) { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--accent); color: white; font-size: .8125rem }
+#rows .filedMark { color: var(--muted) }
+#sessionDetails #sessionActions:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 8px; margin: 16px 0 }
+#sessionDetails #sessionActions button { min-height: 44px; margin: 0; background: white; border: 1px solid var(--line); border-radius: 10px }
+#sessionDetails #sessionActions .danger { color: #ad2727; border-color: #ad2727 }
+#closeConfirm:not([hidden]) { grid-column: 1 / -1; display: grid; gap: 8px; padding: 14px; border: 1px solid #ad2727; border-radius: 14px }
+#closeConfirm p { margin: 0; font-size: .9375rem }
+#closeConfirm div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+#sessionStatus { grid-column: 1 / -1; margin: 0; font-size: .875rem }
+#sessionStatus:empty { display: none }
+article.withdrawn { opacity: .7 }
+article.withdrawn .messageBody { text-decoration: line-through }
+article .takeBack { width: 100%; min-height: 44px; margin-top: 8px; background: white; border: 1px solid var(--line); border-radius: 10px; font-weight: 600 }

@@ -107,6 +107,22 @@ final class SessionWindow
         return $row;
     }
 
+    /**
+     * The closed connection that a new offer of the same conversation continues. A live one, another
+     * name or an unknown thread gives nothing, and the offer then stands on its own.
+     *
+     * @return array{string,string}|null contact and instance
+     */
+    public static function previous(Database $db, string $actor, string $org, string $name, string $thread): ?array
+    {
+        $rows = $db->run('WITH owned AS ('.self::OWNED.') '.<<<'SQL'
+            SELECT o.contact, o.instance_id, o.closed FROM owned o JOIN session_thread t ON t.contact_id=o.contact
+            WHERE o.actor_id=? AND o.organization_id=? AND o.name=? AND t.thread_key=?
+            ORDER BY o.closed DESC NULLS FIRST, o.contact DESC LIMIT 1
+            SQL, [$actor, $org, $name, $thread])->fetchAll(PDO::FETCH_ASSOC);
+        return $rows && $rows[0]['closed'] !== null ? [$rows[0]['contact'], $rows[0]['instance_id']] : null;
+    }
+
     public static function describe(Database $db, Context $caller, string $contact): array
     {
         $row = $db->run('WITH owned AS ('.self::OWNED.') '.<<<'SQL'

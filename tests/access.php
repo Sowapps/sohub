@@ -124,12 +124,14 @@ try {
     if (in_array('--sharing', $argv, true)) {
         require __DIR__.'/access/sharing.php';
         require __DIR__.'/access/choice.php';
+        require __DIR__.'/access/filing.php';
         echo "Sharing checks passed.\n";
         return;
     }
     if (in_array('--forms', $argv, true)) {
         require __DIR__.'/access/sharing.php';
         require __DIR__.'/access/choice.php';
+        require __DIR__.'/access/filing.php';
         require __DIR__.'/access/forms.php';
         echo "Form checks passed.\n";
         return;

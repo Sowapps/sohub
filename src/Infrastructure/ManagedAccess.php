@@ -111,6 +111,32 @@ final readonly class ManagedAccess implements Management
         }
     }
 
+    public function session(Context $caller, string $contact, string $action): void
+    {
+        if (!$caller->source || $caller->represented || $caller->delegation || !in_array($caller->channel, ['web', 'phone'], true)) {
+            throw Fault::denied();
+        }
+        $row = $this->db->run('WITH owned AS ('.SessionWindow::OWNED.') '.<<<'SQL'
+            SELECT o.closed, coalesce(t.thread_key, o.contact::text) AS thread FROM owned o
+            JOIN allowed_contact g ON g.contact_id=o.contact AND g.context_id=?
+            LEFT JOIN session_thread t ON t.contact_id=o.contact
+            WHERE o.contact=? AND o.actor_id=? AND o.source_id=? AND o.organization_id=?
+            SQL, [$caller->id, $contact, $caller->actor, $caller->source, $caller->organization])->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
+            throw Fault::hidden();
+        }
+        match ($action) {
+            'file' => $this->db->run('INSERT INTO session_filed (actor_id, organization_id, thread) VALUES (?, ?, ?) ON CONFLICT DO NOTHING',
+                [$caller->actor, $caller->organization, $row['thread']]),
+            'unfile' => $this->db->run('DELETE FROM session_filed WHERE actor_id = ? AND organization_id = ? AND thread = ?',
+                [$caller->actor, $caller->organization, $row['thread']]),
+            // The retirement trigger ends the host binding and its access at the same instant.
+            'close' => $row['closed'] !== null ?: $this->db->run('UPDATE contact_point SET ended_at = clock_timestamp()
+                WHERE id = ? AND ended_at IS NULL', [$contact]),
+            default => throw Fault::invalid(),
+        };
+    }
+
     public function withdraw(Context $caller, string $message): void
     {
         // Same lock as a host dispatch. Whichever comes first decides, and the other sees the result.

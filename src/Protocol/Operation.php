@@ -107,6 +107,7 @@ enum Operation: string
                 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 25],
                 'cursor' => $uuid,
             ] + ($this !== self::Devices ? ['sessions'=>['enum'=>['retained','continuous']]] : [])
+                + ($this === self::Contacts ? ['filed' => ['type' => 'boolean']] : [])
                 + ($this === self::History ? ['conversation_id' => $uuid, 'contact_point_id' => $uuid] : [])),
             self::Message => self::object(['message_id' => $uuid, 'original_request_id' => $uuid])
                 + ['oneOf' => [['required' => ['message_id']], ['required' => ['original_request_id']]]],
@@ -180,6 +181,8 @@ enum Operation: string
                 $fields['unread'] = ['type' => 'integer', 'minimum' => 0];
                 $fields['observed_at'] = $time;
                 $fields['session_until'] = $fields['archived_at'] = $time;
+                // The caller's own filing. Unrelated to archived_at, which reports a closed session.
+                $fields['filed'] = ['const' => true];
             }
             $result = self::object([
                 'items' => ['type' => 'array', 'items' => self::object($fields, $required), 'maxItems' => 100],

@@ -35,6 +35,8 @@ final readonly class PersonalData
                     LEFT JOIN organization o ON o.id = t.organization_id
                     WHERE t.actor_id = ? AND (t.organization_id IS NULL OR (o.enabled AND m.enabled))
                     GROUP BY t.organization_id, t.mode ORDER BY t.organization_id, t.mode'),
+                'filed_sessions' => $query('SELECT organization_id, count(*) AS sessions FROM session_filed WHERE actor_id = ?
+                    GROUP BY organization_id ORDER BY organization_id'),
                 'quota' => $query('SELECT provider, account, window_minutes, used, renews_at, observed_at FROM quota_reading
                     WHERE actor_id = ? ORDER BY provider, account, window_minutes'),
                 'sessions' => $query('SELECT created_at, deadline, revoked_at FROM login_session WHERE actor_id = ?
