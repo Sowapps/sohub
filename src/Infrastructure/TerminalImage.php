@@ -64,8 +64,15 @@ final readonly class TerminalImage
                     AND deadline>clock_timestamp() RETURNING ticket,viewer_id
                 SQL, [$contact,$instance,$context])->fetch(PDO::FETCH_ASSOC);
             if (!$row) return null;
-            $this->viewer($this->access->current($row['viewer_id']),$contact,$instance,$context);
-            return $row['ticket'];
+            try {
+                $this->viewer($this->access->current($row['viewer_id']),$contact,$instance,$context);
+                return $row['ticket'];
+            } catch (Fault $error) {
+                if (!in_array($error->status,[403,404],true)) throw $error;
+                $this->db->run('UPDATE terminal_image SET ticket=NULL,viewer_id=NULL,deadline=NULL,claimed=false,image=NULL
+                    WHERE ticket=?',[$row['ticket']]);
+                return null;
+            }
         });
     }
 

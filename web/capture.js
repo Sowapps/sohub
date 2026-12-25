@@ -108,9 +108,10 @@
         if (!chat || blocked || !chat.point.capabilities.includes('sync.session.v1') || !navigator.onLine) return;
         // The host may have joined or stopped since this conversation was opened.
         try {
-            const page = await request('contacts.list.v1?'+new URLSearchParams({query:chat.point.name,limit:'25'}));
-            if (active===chat && sheet.open && !blocked)
-                open.hidden = !eligible(page.items.find(item=>item.id===chat.point.id));
+            const page = await request('contacts.list.v1?'+new URLSearchParams({query:chat.point.name,limit:'25',sessions:'continuous'}));
+            const current = page.items.find(item=>item.id===chat.point.id);
+            if (active===chat && sheet.open && !blocked && (current || !page.next_cursor))
+                open.hidden = !eligible(current);
         } catch { /* The server rechecks the grant on every image operation. */ }
     });
     open.addEventListener('click',()=>{
