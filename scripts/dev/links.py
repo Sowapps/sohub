@@ -273,7 +273,7 @@ def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume
     def recheck():
         if cfg != load(name) or identity(cfg) != pinned:
             raise ValueError('Pending target changed')
-        exclusive(name, cfg)
+        exclusive(name, cfg, recovering=True)
 
     def extend(previous, packet):
         renewed = driver['renew_lease'](compose,env,directory/'config.json',recheck,previous,packet)
@@ -286,7 +286,10 @@ def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume
             options = {} if package is None else {'package': package}
             return supervise(offer_cmd, env, link, host, messages,
                              lambda: monitor(cfg, pinned, messages), recheck, cfg['until'], renew=extend, resume_turns=resume_turns, **options)
-        except (ValueError, OSError, sp.SubprocessError):
+        except (ValueError, OSError, sp.SubprocessError) as error:
+            # Never stop in silence: the reason stays in the private log.
+            messages.write(('Supervisor stopped. %s.\n' % (error if type(error) is ValueError else type(error).__name__)).encode())
+            messages.flush()
             return 1
 
 
@@ -304,8 +307,11 @@ def claims(endpoint, pane, log):
     return found
 
 
-def exclusive(name, cfg):
-    """Refuse a pane or conversation already driven by the main controller (dedicated link) or another profile."""
+def exclusive(name, cfg, recovering=False):
+    """Refuse a pane or conversation already driven by the main controller (dedicated link) or another profile.
+
+    A new link needs every other profile to be readable. A link that recovers already owns its client process, so a
+    neighbour written by newer code must not end it."""
     mine = claims(cfg['socket'], cfg['pane'], cfg['log'])
     try:
         lines = MAIN.read_text().splitlines() if MAIN.is_file() and not MAIN.is_symlink() else []
@@ -319,7 +325,12 @@ def exclusive(name, cfg):
     for other in sorted(os.listdir(BASE)):
         if other == name or not NAME.fullmatch(other) or not active(other):
             continue
-        theirs = load(other, expiry=False)
+        try:
+            theirs = load(other, expiry=False)
+        except (ValueError, OSError):
+            if recovering:
+                continue
+            raise
         if mine & claims(theirs['socket'], theirs['pane'], theirs['log']):
             raise ValueError('Already bound by another profile')
 

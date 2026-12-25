@@ -225,3 +225,11 @@ A retry wrapped the main transaction in an arrow function, which copied the call
 ## Parallel exercises can create their own failure
 
 Several real-terminal runs started beside the full matrix raised the load to twelve, and short database locks expired in two suites. The failures were real product weaknesses, since the app never asked again, but the runs could not be compared. Run one matrix at a time and nothing heavy beside it. Correct the weakness, then repeat the matrix alone.
+
+## A running supervisor keeps its old rules
+
+The link of this project was reloaded after a new profile had been added for another one. Its supervisor, started before that change, could not read the new profile and stopped without a word, so the phone needed a new approval. A neighbour can no longer end a link that recovers, and every stop writes its reason. Before a reload, compare the start time of the supervisor with its own code, not only that of the relay.
+
+## A part of a message is verified by its cursor
+
+tmux drops the spaces at the end of a row. A message pasted in parts of 160 characters stopped halfway when a part ended with a space and the client drew no cursor of its own. The rest then blocked the conversation as an unsent text. Parts never end with a space now, the cursor position proves the trailing ones, and an incomplete paste is withdrawn as long as its exact text is alone in the editor.
