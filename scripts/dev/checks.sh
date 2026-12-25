@@ -111,8 +111,9 @@ case "$action" in
         python3 -IBu tests/terminal.py claude & second=$!
         python3 -IBu tests/terminal.py claude-full & third=$!
         python3 -IBu tests/terminal.py claude-left & fourth=$!
+        SOHUB_CODEX_BASH_CHILD=1 python3 -IBu tests/terminal.py claude-shell & fifth=$!
         failed=0
-        for job in "$first" "$second" "$third" "$fourth"; do wait "$job" || failed=1; done
+        for job in "$first" "$second" "$third" "$fourth" "$fifth"; do wait "$job" || failed=1; done
         exit "$failed" ;;
 esac
 export PGHOST="$work"

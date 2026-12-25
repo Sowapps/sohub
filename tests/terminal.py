@@ -159,7 +159,7 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 raise
 
-def probe(client, browser=False, full=False, left=False):
+def probe(client, browser=False, full=False, left=False, shell=False):
     with tempfile.TemporaryDirectory(prefix='sohub-test-') as name, ThreadingHTTPServer(('127.0.0.1',0),Handler) as server:
         root=Path(name)
         work=root/'test'
@@ -322,6 +322,16 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     snapshot = screen()
                     return 'Resuming session' not in snapshot and 'Fixture metadata' in snapshot and ready()
                 until(resumed, 'resume')
+            if shell:
+                # Same conversation, started again from an interactive shell, as an operator does.
+                mux('kill-pane','-t',target)
+                time.sleep(.65)
+                target=mux('new-window','-d','-P','-F','#{pane_id}','-n','resume','exec bash --noprofile --norc -i')
+                time.sleep(.4)
+                mux('send-keys','-t',target,'-l','--','unset TMUX TMUX_PANE; '+shlex.join([*args,'--resume',logs[0].stem]))
+                mux('send-keys','-t',target,'Enter')
+                until(lambda:'Fixture metadata' in screen() and ready(),'resume from a shell')
+                time.sleep(1)
             if browser:
                 ledger = root / 'ledger'
                 ledger.mkdir(mode=0o700)
@@ -712,7 +722,8 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
             mux('kill-server',check=False)
             server.shutdown()
 if __name__ == '__main__':
-    if len(sys.argv) < 2 or not all(c in ('codex', 'claude', 'claude-full', 'claude-left') for c in sys.argv[1:]):
-        sys.exit('Usage: python3 -IB tests/terminal.py codex [claude] [claude-full]')
+    if len(sys.argv) < 2 or not all(c in ('codex', 'claude', 'claude-full', 'claude-left', 'claude-shell') for c in sys.argv[1:]):
+        sys.exit('Usage: python3 -IB tests/terminal.py codex [claude] [claude-full] [claude-left] [claude-shell]')
     for client in sys.argv[1:]:
-        probe(client.partition('-')[0], full=client in ('claude-full', 'claude-left'), left=client == 'claude-left')
+        probe(client.partition('-')[0], full=client in ('claude-full', 'claude-left'), left=client == 'claude-left',
+              shell=client == 'claude-shell')

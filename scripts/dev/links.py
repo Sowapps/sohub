@@ -86,8 +86,8 @@ def load(name, expiry=True):
     if type(cfg['bash_child']) is not bool:
         raise ValueError('Invalid configuration field')
     client, binary, socket, log = cfg['client'], Path(cfg['binary']), Path(cfg['socket']), Path(cfg['log'])
-    if client not in CLIENTS or (cfg['bash_child'] and client != 'codex'):
-        raise ValueError('Unsupported client or foreground')
+    if client not in CLIENTS:
+        raise ValueError('Unsupported client')
     if not (binary.is_absolute() and binary.resolve() == binary and binary.is_file() and os.access(binary, os.X_OK)
             and (binary.name == client or (client == 'claude' and re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', binary.name)))
             and not binary.stat().st_mode & 0o022):

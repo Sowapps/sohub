@@ -114,7 +114,7 @@ with tempfile.TemporaryDirectory(dir='/tmp') as raw:
     claude, claude_cfg = fixture(private, 'beta', 'claude', '%2')
     assert links['load']('beta')['client'] == 'claude'
     write(claude, dict(claude_cfg, bash_child=True))
-    refused(lambda: links['load']('beta'), 'Claude Bash child')
+    assert links['load']('beta')['bash_child'] is True, 'A Claude started from a shell is accepted'
     write(claude, claude_cfg)
 
     # Command lines, environment and per-client flags.

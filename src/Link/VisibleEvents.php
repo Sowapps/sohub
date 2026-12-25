@@ -119,7 +119,7 @@ final class VisibleEvents
         $note = $entry['attachment'] ?? [];
         if ($type === 'attachment' && ($note['type'] ?? '') === 'queued_command' && ($note['commandMode'] ?? '') === 'prompt'
             && ($note['origin']['kind'] ?? '') === 'human' && is_string($note['prompt'] ?? null)
-            && ($entry['parentUuid'] ?? '') === $this->previous && !str_starts_with($note['prompt'], '[SoHub ')) {
+            && ($entry['parentUuid'] ?? '') === $this->previous && !preg_match("~^(?:\x3a ')?\\[SoHub ~", $note['prompt'])) {
             // Typed on the computer during the current turn. The turn itself keeps its audience.
             $this->previous = $id;
             return [$id, 'local', $note['prompt']];

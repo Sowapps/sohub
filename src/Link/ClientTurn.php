@@ -75,7 +75,7 @@ final class ClientTurn
             || ($entry['type'] ?? null) !== 'attachment' || ($note['type'] ?? null) !== 'queued_command'
             || ($note['commandMode'] ?? null) !== 'prompt' || !is_string($note['prompt'] ?? null)
             || ($entry['sessionId'] ?? null) !== $this->thread || $note['prompt'] === $this->literal
-            || !str_starts_with($note['prompt'], '[SoHub ')) {
+            || !preg_match("~^(?:\x3a ')?\\[SoHub ~", $note['prompt'])) {
             return false;
         }
         return $this->merged = $this->closed = true;

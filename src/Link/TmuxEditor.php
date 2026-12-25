@@ -6,7 +6,7 @@ namespace Sowapps\SoHub\Link;
 
 use InvalidArgumentException;
 
-// Direct by default. A Codex job under Bash requires an explicit host opt-in.
+// Direct by default. A client started from a Bash shell requires an explicit host opt-in.
 final readonly class TmuxEditor
 {
     private string $process;
@@ -45,7 +45,7 @@ final readonly class TmuxEditor
         $leader = $pid;
         $fields = $this->stat($leader);
         if ($this->bashChild) {
-            if ($this->client !== AgentClient::Codex || !$fields || $fields[1] !== '(bash)'
+            if (!$fields || $fields[1] !== '(bash)'
                 || @readlink('/proc/'.$leader.'/exe') !== realpath('/bin/bash')
                 || $fields[4] !== $leader || $fields[5] !== $leader || $fields[7] === $leader
                 || !ctype_digit($fields[7])) {
