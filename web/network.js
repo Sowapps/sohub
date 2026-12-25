@@ -46,7 +46,7 @@
 // lasts, waits, and comes back by itself. No other script has to explain it.
 const service = (() => {
     const copy = JSON.parse(document.body?.dataset.copy || '{}'), plain = window.fetch.bind(window);
-    let away = 0, kind = '', bar, timer;
+    let away = 0, resumed = 0, kind = '', bar, timer;
     function show() {
         if (!away || Date.now()-away < 2500 || !navigator.onLine) return bar?.remove();
         bar ||= Object.assign(document.createElement('div'),{id:'serviceState'});
@@ -63,8 +63,9 @@ const service = (() => {
         show();
         if (away) timer = setTimeout(ask,document.hidden ? 15000 : 1500);
     }
-    function note(status, json) {
-        const down = !status ? 'lost' : status === 502 || status === 504 || (status === 503 && !json) ? 'update' : '';
+    function note(status) {
+        // Only the gateway answers 502 or 504, when the application behind it is away. A 503 is an answer of the application.
+        const down = !status ? 'lost' : status === 502 || status === 504 ? 'update' : '';
         if (down) {
             kind = down;
             if (!away) { away = Date.now(); timer = setTimeout(ask,1500); }
@@ -73,14 +74,15 @@ const service = (() => {
             clearTimeout(timer);
             bar?.remove();
             // Everything that waits for the network resumes at once: reads, drafts and messages.
-            window.dispatchEvent(new Event('online'));
+            // Not more than once in ten seconds: a single address that keeps failing must not restart everything.
+            if (Date.now()-resumed > 10000) { resumed = Date.now(); window.dispatchEvent(new Event('online')); }
         }
     }
     window.fetch = async (input, options) => {
         const own = String(input?.url || input).replace(location.origin,'').startsWith('/app/');
         try {
             const response = await plain(input,options);
-            if (own) note(response.status,(response.headers.get('Content-Type') || '').includes('json'));
+            if (own) note(response.status);
             return response;
         } catch (error) {
             if (own && error instanceof TypeError && navigator.onLine) note(0);

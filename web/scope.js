@@ -135,7 +135,6 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
         try {
             const result = managing ? await request('messages.inbox',null,{scope:'all'})
                 : await request('messages.inbox.v1?scope=all');
-            missed = 0;
             if (stale(epoch)) return;
             indicator(Boolean(result.unopened));
             for (const item of result.items) {
@@ -155,6 +154,7 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
                 }
             }
             if (stale(epoch)) return;
+            missed = 0;
             const recover = result.unopened && !unread && !refresh;
             unread = Boolean(result.unopened || refresh);
             void inbox?.flush(epoch,recover);

@@ -135,7 +135,12 @@ const quotes = new Map();
 async function quoted(chat, id, node) {
     if (!quotes.has(id)) quotes.set(id,rights.includes('messages.get') ? request('messages.get.v1?message_id='+id)
         .then(found => shortQuote({text:found.content?.text}))
-        .catch(error => { if (error.message !== 'not_found') quotes.delete(id); return error.message === 'not_found' ? t.missingQuote : ''; }) : Promise.resolve(t.missingQuote));
+        .catch(error => {
+            // An earlier part of the conversation cannot be read alone. Its text comes with the older messages, one touch away.
+            const whole = error.message === 'not_found' && !chat.cursor;
+            if (!whole) quotes.delete(id);
+            return whole ? t.missingQuote : '';
+        }) : Promise.resolve(''));
     node.textContent = t.olderMessage;
     const text = await quotes.get(id);
     if (text && node.isConnected && active === chat) node.textContent = text;
@@ -879,6 +884,7 @@ $('#search').addEventListener('input', () => {
     directorySnapshot = null;
     loadingDirectory = false;
     ++generation;
+    reading = null;
     present();
     typing = setTimeout(() => load(), 200);
 });
