@@ -54,6 +54,7 @@ $connection = static function () use ($offers, $escape, $label) {
     <link rel="stylesheet" href="/app/manage.css">
     <?php endif ?>
     <script defer src="/app/network.js"></script>
+    <script defer src="/app/spoken.js"></script>
     <script defer src="/app/preferences.js"></script>
     <?php if (!$managing): ?><script defer src="/app/messages.js"></script>
     <script defer src="/app/live.js"></script>
@@ -119,6 +120,13 @@ $connection = static function () use ($offers, $escape, $label) {
                 </div>
                 <p class="meta" id="accountHelp"><?= $label('interruptHelp') ?></p>
                 <div class="preferenceFeedback" hidden></div>
+            </div>
+            <div id="liveDictation" class="card" hidden>
+                <div class="preferenceRow">
+                    <label for="liveSwitch"><?= $label('liveDictation') ?></label>
+                    <button id="liveSwitch" type="button" class="modeSwitch" role="switch" aria-checked="false" aria-describedby="liveHelp"><i></i></button>
+                </div>
+                <p class="meta" id="liveHelp"><?= $label('liveHelp') ?></p>
             </div>
         </section>
         <?php endif ?>

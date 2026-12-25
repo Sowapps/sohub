@@ -235,7 +235,7 @@ module.exports = async function gestures(context, base) {
         await draw();
         const figure = page.locator('#history .screenShot');
         await figure.waitFor();
-        assert.match(await figure.innerText(),/Écran de l’ordinateur · \d\d:\d\d/);
+        assert.match(await figure.innerText(),new RegExp(copy.computerScreen+' · \\d\\d:\\d\\d'));
         await page.reload();
         await figure.waitFor();
         assert.equal(await page.evaluate(() => [...document.querySelectorAll('#history > article')].length),await page.evaluate(() => active.history.length));

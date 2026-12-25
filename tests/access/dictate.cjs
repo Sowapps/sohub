@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { chromium } = require(process.env.PW);
 
 // Speech becomes text in the editor, at the caret, and is never sent by itself. A refused try is repeated.
-// SOHUB_SPEECH_SOUND and SOHUB_SPEECH_REAL use a real recording and the real service instead of the simulated one.
+// SOHUB_SPEECH_SOUND and SOHUB_SPEECH_REAL use a real recording and the real service instead of the simulated one, SOHUB_SPEECH_LIVE from its first words.
 module.exports = async function dictate(context, base) {
     const sound = process.env.SOHUB_SPEECH_SOUND, real = process.env.SOHUB_SPEECH_REAL;
     const browser = await chromium.launch({args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream',
@@ -13,17 +13,17 @@ module.exports = async function dictate(context, base) {
         extraHTTPHeaders:{'X-Fixture-Key':process.env.SOHUB_FIXTURE_KEY, Authorization:'Bearer test-web-phone'}});
     page.setDefaultTimeout(20000);
     const errors = [], sizes = [], shots = process.env.SOHUB_TEST_SHOTS;
-    let sends = 0, refuse = true;
+    let sends = 0, refuse = true, live = !!process.env.SOHUB_SPEECH_LIVE;
     page.on('pageerror', e => { errors.push(e.message); console.error(e.message); });
     const later = new Date(Date.now()+3600000).toISOString();
     const point = {name:'Orion Claude',id:crypto.randomUUID(),capabilities:['text.receive.v1','sync.session.v1'],session_until:later,
         activity:{client:'claude',project:'Journal',server:'Orion',state:'idle',observed_at:new Date().toISOString()}};
     await page.route(base+'/app/dictation', async route => {
-        if (route.request().method() === 'GET') return route.fulfill({status:204});
+        if (route.request().method() === 'GET') return route.fulfill({status:204,headers:{'X-SoHub-Live':live ? '1' : '0'}});
         const raw = route.request().postDataBuffer();
         sizes.push(raw.length);
         if (refuse) { refuse = false; return route.fulfill({status:503}); }
-        if (!real) return route.fulfill({json:{text:'trois mots dictés'}});
+        if (!real) return route.fulfill({json:{text:live ? 'un deux trois quatre cinq six'.split(' ').slice(0,1+Math.floor(raw.length/32000)).join(' ') : 'trois mots dictés'}});
         const answer = await fetch(real+'/text',{method:'POST',body:raw});
         return route.fulfill({status:answer.status,contentType:'application/json',body:await answer.text()});
     });
@@ -76,6 +76,32 @@ module.exports = async function dictate(context, base) {
         await page.locator('#rows .row').first().tap();
         if (!real) await page.waitForFunction(() => document.querySelector('#draft').value.split('trois mots dictés').length === 3);
         for (const word of draft.split(/\s+/)) assert((await field.inputValue()).includes(word),'The draft is still there');
+        // Live: the words appear while the person speaks, replace themselves, and respect a correction.
+        if (!real) {
+            live = true;
+            await page.reload();
+            // The page comes back to its conversation.
+            await mic.waitFor();
+            await page.waitForFunction(() => active?.initialized);
+            await field.fill('Avant après');
+            await field.evaluate(node => { node.setSelectionRange(5,5); node.blur(); });
+            await mic.tap();
+            await page.waitForFunction(() => document.querySelector('#draft').value === 'Avant un deux après');
+            assert.equal(await field.evaluate(node => document.activeElement === node && node.inputMode),'none','Open without the keyboard');
+            await page.waitForFunction(() => /^Avant un deux trois quatre( cinq)?( six)? après$/.test(document.querySelector('#draft').value));
+            if (shots) await page.screenshot({path:shots+'/dictate-live.png'});
+            await field.evaluate(node => { node.setRangeText('2',9,13,'end'); node.dispatchEvent(new Event('input',{bubbles:true})); });
+            await page.waitForFunction(() => /^Avant un 2 trois quatre( cinq| six)* un deux.* après$/.test(document.querySelector('#draft').value));
+            assert.equal(await field.evaluate(node => node.selectionStart),10,'The caret stays where the person corrects');
+            await mic.tap();
+            await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
+            assert.match(await field.inputValue(),/^Avant un 2 trois quatre( cinq| six)* un( deux| trois| quatre| cinq| six)* après$/);
+            live = false;
+            await page.reload();
+            // The page comes back to its conversation.
+            await mic.waitFor();
+            await page.waitForFunction(() => active?.initialized);
+        }
         // The session opens again during a dictation: its new editor receives the words.
         if (!real) {
             await field.fill('');

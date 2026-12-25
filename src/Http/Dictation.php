@@ -26,11 +26,15 @@ final readonly class Dictation
         $origin = getenv('SOHUB_SPEECH_URL') ?: 'http://speech:8080';
         try {
             $viewer = $this->registry->view($id);
+            if ($request->getPathInfo() === '/app/dictation/live') {
+                return $this->live($request, $id);
+            }
             if (!in_array(Operation::Send, $viewer->operations, true)) {
                 throw Fault::denied();
             }
             if ($request->getRealMethod() === 'GET') {
-                return new Response('', self::call($origin.'/ready') === null ? 404 : 204, self::HEADERS);
+                return new Response('', self::call($origin.'/ready') === null ? 404 : 204,
+                    self::HEADERS + ['X-SoHub-Live' => self::offered() && ($this->registry->dictation($id) ?? true) ? '1' : '0']);
             }
             $this->registry->admit($id);
             $sound = $request->getContent();
@@ -45,6 +49,31 @@ final readonly class Dictation
         } catch (Fault $error) {
             return new Response('', $error->status, self::HEADERS + ($error->retryAfter === null ? [] : ['Retry-After' => (string) $error->retryAfter]));
         }
+    }
+
+    // The installation decides whether words can appear while speaking. Then each person chooses.
+    private static function offered(): bool
+    {
+        return getenv('SOHUB_DICTATION_LIVE') !== '0';
+    }
+
+    private function live(Request $request, string $id): Response
+    {
+        if (!self::offered()) {
+            return new Response('', 404, self::HEADERS);
+        }
+        $choice = null;
+        if ($request->getRealMethod() === 'POST') {
+            $this->registry->admit($id);
+            $choice = match ($request->getContent()) {
+                '1' => true,
+                '0' => false,
+                default => throw Fault::invalid(),
+            };
+        } elseif ($request->getRealMethod() !== 'GET') {
+            return new Response('', 405, self::HEADERS);
+        }
+        return new JsonResponse(['live' => $this->registry->dictation($id, $choice) ?? true], 200, self::HEADERS);
     }
 
     private static function call(string $url, ?string $sound = null): ?string

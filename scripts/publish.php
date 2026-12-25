@@ -7,8 +7,14 @@ use Symfony\Component\Uid\Uuid;
 
 require dirname(__DIR__).'/vendor/autoload.php';
 
-if (PHP_SAPI !== 'cli' || ($argc !== 5 && !($argc===6 && $argv[5]==='--question')) || stream_isatty(STDIN)) {
-    fwrite(STDERR, "Usage: php scripts/publish.php LEDGER CONTACT REQUEST_ID EXPIRES_AT [--question] < input\n");
+$shape = match ($argc) {
+    5 => true,
+    6 => $argv[5] === '--question',
+    7 => $argv[5] === '--reply' && Uuid::isValid($argv[6]),
+    default => false,
+};
+if (PHP_SAPI !== 'cli' || !$shape || stream_isatty(STDIN)) {
+    fwrite(STDERR, "Usage: php scripts/publish.php LEDGER CONTACT REQUEST_ID EXPIRES_AT [--question | --reply MESSAGE] < input\n");
     exit(2);
 }
 try {
@@ -23,6 +29,7 @@ try {
         $text = $question->text;
         $extra['form']=$question->form;
     }
+    if ($argc===7) $extra['reply']=$argv[6];
     Contract::text($text);
     if (!Uuid::isValid($contact) || !Uuid::isValid($request_id)
         || !is_dir($ledger) || (fileperms($ledger) & 077) !== 0

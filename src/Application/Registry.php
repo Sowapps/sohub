@@ -90,6 +90,18 @@ final readonly class Registry
         });
     }
 
+    // The way of dictating belongs to the person, on every device. No delegate changes it.
+    public function dictation(string $contextId, ?bool $live = null): ?bool
+    {
+        return $this->transaction->transaction(function () use ($contextId, $live) {
+            $caller = $this->access->current($contextId);
+            if ($caller->represented || $caller->delegation) {
+                throw Fault::denied();
+            }
+            return $this->management->dictation($caller, $live);
+        });
+    }
+
     // Personal web defaults are not grants or agent operations.
     public function timing(string $contextId, ?string $contact, ?stdClass $change): array
     {

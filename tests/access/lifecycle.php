@@ -13,8 +13,8 @@ $life->run("UPDATE message SET expires_at = clock_timestamp() - interval '1 minu
 // Straight to the registry: the previous exercise deliberately used up this host's request budget.
 $lifeHost = $life->run('SELECT context_id FROM managed_credential WHERE fingerprint = ?', [hash('sha256', $key)])->fetchColumn();
 $polled = static fn (array $message): bool => str_contains(json_encode($f->registry->call($lifeHost, Operation::Poll, (object) [])->result), $message['deliveries'][0]['id']);
-$fresh = static function (string $body) use ($deliver, $contact, $shorten): array {
-    $message = $deliver($contact, $body);
+$fresh = static function (string $body, ?string $timing = null) use ($deliver, $contact, $shorten): array {
+    $message = $deliver($contact, $body, $timing);
     $shorten($message['id'], '20 hours');
     return $message;
 };
@@ -125,6 +125,16 @@ $f->check($mine($offered())[0]['id'] === $held[1]['deliveries'][0]['id'], 'A for
 $life->run("UPDATE delivery SET state = 'transmitted' WHERE message_id = ?", [$held[1]['id']]);
 $f->check($mine($offered()) === [], 'An ordinary one still waits behind it');
 $life->run("UPDATE message SET expires_at = clock_timestamp() - interval '1 minute' WHERE id IN (?, ?, ?)", array_column($held, 'id'));
+// A message sent for the current work takes the ordinary ones before it along, and passes over an uncertain one.
+$queued = array_map($fresh, ['Lost before', 'Ordinary before', 'Sent during work', 'Ordinary after']);
+$life->run("UPDATE delivery SET state = 'unknown' WHERE message_id = ?", [$queued[0]['id']]);
+$life->run("UPDATE message SET expires_at = clock_timestamp() - interval '1 minute' WHERE id IN (?, ?)", [$queued[2]['id'], $queued[3]['id']]);
+$now = $fresh('Forced now', 'steer');
+$f->check($life->run('SELECT forced_at IS NOT NULL FROM message WHERE id = ?', [$queued[1]['id']])->fetchColumn()
+    && $mine($offered())[0]['id'] === $queued[1]['deliveries'][0]['id'], 'The ordinary message before it leaves first, during the work');
+$life->run("UPDATE delivery SET state = 'transmitted' WHERE message_id = ?", [$queued[1]['id']]);
+$f->check($mine($offered())[0]['id'] === $now['deliveries'][0]['id'], 'Then the forced one, over the uncertain one');
+$life->run("UPDATE message SET expires_at = clock_timestamp() - interval '1 minute' WHERE id IN (?, ?)", [$queued[0]['id'], $now['id']]);
 $life->run('UPDATE contact_point SET capabilities = ?::jsonb WHERE id = ?', [$capabilities, $contact]);
 
 // A session about to end is not offered a message that its dispatch would refuse.

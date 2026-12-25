@@ -52,8 +52,21 @@ module.exports = async function preferences(context,base) {
         await page.locator('.compose .primary:enabled').tap();
     };
     try {
+        // Words while speaking: the person's choice is read, changed and kept on the server.
+        let live = true;
+        await page.route(base+'/app/dictation**', route => {
+            if (!route.request().url().endsWith('/live')) return route.fulfill({status:204});
+            if (route.request().method() === 'POST') live = route.request().postData() === '1';
+            return route.fulfill({json:{live}});
+        });
         await page.goto(base+'/app/access');
         await accountState(false);
+        const spoken = page.locator('#liveSwitch');
+        await page.waitForFunction(() => document.querySelector('#liveSwitch').getAttribute('aria-checked') === 'true');
+        await spoken.tap();
+        await page.waitForFunction(() => document.querySelector('#liveSwitch').getAttribute('aria-checked') === 'false' && !document.querySelector('#liveSwitch').disabled);
+        assert.equal(live,false);
+        await shot('liveSwitch');
         await page.locator('#accountSwitch').tap();
         await accountState(true);
         await page.reload();

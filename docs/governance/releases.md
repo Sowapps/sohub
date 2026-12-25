@@ -314,6 +314,16 @@ The operator found the app not fluid enough. No migration.
 - **Picture seen large.** It no longer touches the button below.
 - **Known limit.** Signing out from the account site while the app is closed leaves the last list on the device until the app opens.
 
+### AK · v1.2.0-r3 · 26 December 2026
+
+Migration 044, one new table.
+
+- **Live dictation.** The words appear while the person speaks. One switch for the installation, one for each person.
+- **Own messages.** A person continues one of their messages, by the menu or a swipe. A session does the same with `agent.py post` and a last argument.
+- **Forced messages.** The ordinary ones waiting before a forced message leave with it. It no longer waits behind an uncertain one.
+- **Blocked session.** Two messages received while Claude compacted its context at the very start of a turn stopped the relay: the answer was never published and the next messages waited up to fourteen minutes. Replayed on the real journal.
+- **Words.** The interface says terminal, not computer.
+
 ### Requested for a later plan · 25 December 2026
 
 - **Plan card.** Update a plan in its own card instead of sending another one at each change.

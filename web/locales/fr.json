@@ -335,6 +335,8 @@
     "dictateStop": "Terminer la dictée",
     "dictateWriting": "Écriture en cours…",
     "dictateDenied": "Autorise le micro pour SoHub dans les réglages du téléphone.",
+    "liveDictation": "Dictée en direct",
+    "liveHelp": "Le texte s’écrit pendant que tu parles. Les derniers mots peuvent encore changer.",
     "dictateAbsent": "Le micro n’a pas démarré.",
     "dictateFailed": "Un passage n’a pas pu être écrit. Il est marqué […].",
     "copied": "Copié",

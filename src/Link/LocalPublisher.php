@@ -46,11 +46,11 @@ final class LocalPublisher
             }
             $data = Json::object($line);
             if (($data->contact ?? null) !== $this->session->contact
-                || array_diff(array_keys((array) $data), ['contact', 'request_id', 'expires_at', 'text','form'])
+                || array_diff(array_keys((array) $data), ['contact', 'request_id', 'expires_at', 'text','form','reply'])
                 || !isset($data->request_id, $data->expires_at, $data->text)) {
                 return;
             }
-            $id = $this->reply->publish($data->request_id, $data->expires_at, $data->text, $data->form ?? null);
+            $id = $this->reply->publish($data->request_id, $data->expires_at, $data->text, $data->form ?? null, $data->reply ?? null);
             @fwrite($client, $id."\n");
         } catch (LinkThrottled $limit) {
             @fwrite($client,"wait ".$limit->seconds."\n");

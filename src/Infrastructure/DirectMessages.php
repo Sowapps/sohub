@@ -38,21 +38,7 @@ final readonly class DirectMessages implements Mailbox
             throw Fault::denied();
         }
         if ($session && !isset($input->in_reply_to)) {
-            // Only a new, explicitly enabled binding can initiate a message.
-            // Resolve the original receiving device again for every call and retry.
-            $recipient = $this->db->run(<<<'SQL'
-                SELECT owner.id FROM managed_credential k
-                JOIN host_binding b ON b.context_id=k.issuer_id AND b.target_id=? AND b.revoked_at IS NULL
-                JOIN contact_point p ON p.id=b.target_id AND p.instance_id=b.instance_id
-                JOIN managed_credential h ON h.context_id=b.context_id AND h.kind='host'
-                JOIN access_context owner ON owner.id=h.issuer_id
-                JOIN allowed_contact g ON g.context_id=owner.id AND g.contact_id=b.target_id
-                WHERE k.context_id=? AND k.kind='session' AND p.capabilities @> '["send.device.v1"]'::jsonb
-                    AND owner.revoked_at IS NULL FOR SHARE
-                SQL, [$caller->source, $caller->id])->fetchColumn();
-            if (!$recipient || $this->access->current(SessionWindow::viewer($this->db,$recipient,$caller->source))->source !== $input->target->id) {
-                throw Fault::denied();
-            }
+            $this->checkInitiative($caller, $input->target->id);
         }
         $request = $write->request_id;
         // Concurrent submissions for one intent must observe the committed
@@ -82,11 +68,17 @@ final readonly class DirectMessages implements Mailbox
         $parent = null;
         if (isset($input->in_reply_to)) {
             $parent = $this->byId($caller, $input->in_reply_to, true);
-            if (!$parent || $parent['target_id'] !== $caller->source
+            // People and sessions also continue one of their own messages. It goes to the same contact.
+            $own = $parent && $parent['source_id'] === $caller->source;
+            if (!$parent || (!$own && $parent['target_id'] !== $caller->source)
+                || ($own && ($parent['observed_as'] !== null || isset($input->content->answers)))
                 || !in_array($parent['state'], ['transmitted', 'received', 'read'], true)) {
                 throw Fault::hidden();
             }
-            $target = $parent['source_id'];
+            $target = $own ? $parent['target_id'] : $parent['source_id'];
+            if ($own && $session) {
+                $this->checkInitiative($caller, $target);
+            }
         } else {
             $target = $input->target->id;
         }
@@ -143,13 +135,37 @@ final readonly class DirectMessages implements Mailbox
             VALUES (?, ?, ?, ?, ?)
             SQL, [$caller->organization, $id, $caller->id, $caller->session, $caller->delegation]);
         $this->bus->dispatch(new Deliver($delivery));
-        if ($parent && $parent['state'] === 'transmitted') {
+        if (isset($input->content->timing)) {
+            // A forced message never waits behind an ordinary one: those still waiting before it leave with it, in order.
+            $forced = new ForcedSeries($this->db);
+            $forced->force(array_values(array_diff($forced->through($caller, $target, $id), [$id])));
+        }
+        if ($parent && !$own && $parent['state'] === 'transmitted') {
             $this->db->run(<<<'SQL'
                 UPDATE delivery SET state = 'received', revision = revision + 1, changed_at = clock_timestamp()
                 WHERE organization_id = ? AND message_id = ?
                 SQL, [$caller->organization, $parent['id']]);
         }
         return new Outcome($this->receipt($this->byId($caller, $id)), $request, true);
+    }
+
+    // Only a new, explicitly enabled binding can initiate a message.
+    // Resolve the original receiving device again for every call and retry.
+    private function checkInitiative(Context $caller, string $target): void
+    {
+        $recipient = $this->db->run(<<<'SQL'
+            SELECT owner.id FROM managed_credential k
+            JOIN host_binding b ON b.context_id=k.issuer_id AND b.target_id=? AND b.revoked_at IS NULL
+            JOIN contact_point p ON p.id=b.target_id AND p.instance_id=b.instance_id
+            JOIN managed_credential h ON h.context_id=b.context_id AND h.kind='host'
+            JOIN access_context owner ON owner.id=h.issuer_id
+            JOIN allowed_contact g ON g.context_id=owner.id AND g.contact_id=b.target_id
+            WHERE k.context_id=? AND k.kind='session' AND p.capabilities @> '["send.device.v1"]'::jsonb
+                AND owner.revoked_at IS NULL FOR SHARE
+            SQL, [$caller->source, $caller->id])->fetchColumn();
+        if (!$recipient || $this->access->current(SessionWindow::viewer($this->db, $recipient, $caller->source))->source !== $target) {
+            throw Fault::denied();
+        }
     }
 
     // The parent is locked and already known to be delivered to this exact browser.

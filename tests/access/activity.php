@@ -57,8 +57,8 @@ $report('idle',1,200,['contact_point_id'=>$otherContact,'instance'=>$f->id('anot
     'client'=>'Claude','project'=>'Journal','server'=>'Orion'],$otherHost['credential']);
 $found = $call(Operation::Contacts, $keep+['query'=>'journal'])['items'];
 $f->check(count($found)===1 && $found[0]['id']===$otherContact,'Two same-name sessions have separate metadata');
-$deliver = fn ($id,$body) => $call(Operation::Send, ['target'=>['kind'=>'contact_point','id'=>$id],
-    'content'=>$text($body)],202);
+$deliver = fn ($id,$body,$timing=null) => $call(Operation::Send, ['target'=>['kind'=>'contact_point','id'=>$id],
+    'content'=>$text($body)+($timing ? ['timing'=>$timing] : [])],202);
 $left = $deliver($contact,'Left desk');
 $right = $deliver($otherContact,'Right desk');
 foreach ([[$key,$left,$right],[$otherHost['credential'],$right,$left]] as [$token,$own,$otherMessage]) {

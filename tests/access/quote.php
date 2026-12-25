@@ -6,7 +6,7 @@ use Sowapps\SoHub\Protocol\Operation;
 use Sowapps\SoHub\Link\{AgentClient, SubmissionRequest, TmuxEditor};
 
 $selected = ['in_reply_to'=>$answer['id'], 'content'=>$text('More details')];
-$call(Operation::Send, ['in_reply_to'=>$message['id']]+$selected, 404);
+$call(Operation::Send, ['in_reply_to'=>(string) Symfony\Component\Uid\Uuid::v7()]+$selected, 404);
 $call(Operation::Send, ['target'=>['kind'=>'contact_point','id'=>$active['contact_point_id']]]+$selected, 400);
 $call(Operation::Send, ['reply_context'=>['excerpt'=>'Forged']]+$selected, 400);
 $request = $f->id('quoted');
@@ -52,3 +52,16 @@ $effect(Operation::Acknowledge,['delivery_id'=>$delivery['id'],'attempt_id'=>$ag
 $f->check(array_column($call(Operation::Poll, [], bearer:$key)['items'],'id') === [$next['delivery_id']],
     'Following message is ready before first reply');
 $effect(Operation::Dispatch, $next, 1, $key);
+
+// A person continues their own message. It goes to the same session, with the reference, and never counts as its answer.
+$own = $call(Operation::Send, ['in_reply_to'=>$saved['id'],'content'=>$text('One more thing')], 202);
+$f->check($own['in_reply_to'] === $saved['id'], 'Bound to the own message');
+$call(Operation::Send, ['in_reply_to'=>$own['id'],'content'=>$text('Too early')], 404);
+$row = array_column($call(Operation::History, $filter)['items'],null,'id');
+$f->check(!isset($row[$saved['id']]['answered']) && $row[$own['id']]['direction'] === 'outgoing', 'A continuation is not an answer');
+$f->sql("UPDATE message SET expires_at = clock_timestamp() - interval '1 minute' WHERE id = ?", [$later['id']]);
+$first = $own['deliveries'][0];
+$sent = $effect(Operation::Dispatch, ['delivery_id'=>$first['id'],'instance'=>$next['instance']], $first['revision'], $key);
+$f->check($sent['reply_context'] === ['id'=>$saved['id'],'excerpt'=>'More details'], 'The session reads which message is continued');
+$f->check($tool($active['credential'], Operation::Send, ['request_id'=>$f->id('own.session'),'expires_at'=>$f->ids['write_time'],
+    'input'=>['in_reply_to'=>$answer['id'],'content'=>$text('Unasked')]])['isError'], 'A session without the right to write first cannot use its own message for that');

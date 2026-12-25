@@ -104,7 +104,7 @@ module.exports = async function guided(context, base) {
         const sheet = page.locator('#sessionDetails');
         assert.match(await sheet.locator('#timingUnavailable').innerText(),/Indisponible avec Claude/);
         assert(await sheet.locator('#timingPreferences').isHidden());
-        assert.match(await sheet.locator('#terminalCapture').innerText(),/Voir l’écran de l’ordinateur/);
+        assert((await sheet.locator('#terminalCapture').innerText()).includes(require('../../web/locales/fr.json').terminalCapture));
         assert.deepEqual(await sheet.evaluate(node=>{
             const handle=node.querySelector('.handle'), title=node.querySelector('h2');
             return [getComputedStyle(handle).paddingTop, Math.round(title.getBoundingClientRect().top-node.getBoundingClientRect().top)];

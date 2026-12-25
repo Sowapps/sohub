@@ -156,13 +156,13 @@ function shortQuote(item) {
     return preview;
 }
 
-// The first message that this one waits for. A forced message passes over an uncertain one, and an uncertain one
+// The first message that this one waits for. A forced message takes the earlier ones with it and passes over an uncertain one, and an uncertain one
 // stops holding the others at its own deadline.
 function blocker(item, chat) {
     const guide = item.timing === 'steer';
     return chat.history.slice(0,chat.history.indexOf(item)).find(row=>!row.earlier && row.direction==='outgoing' && !row.observed
         && !row.answered && !row.withheldAt && !row.withdrawnAt
-        && (row.state==='recorded' || (row.state==='unknown' && !(Date.parse(row.expiresAt) <= Date.now())) || (guide && row.state==='transmitted' && row.queuedAt && !row.startedAt)));
+        && (row.state==='recorded' || (row.state==='unknown' && !guide && !(Date.parse(row.expiresAt) <= Date.now())) || (guide && row.state==='transmitted' && row.queuedAt && !row.startedAt)));
 }
 
 // Why this message is still waiting: an earlier one, a person's decision, or the state of the session.
@@ -205,7 +205,7 @@ function deliveryLabel(item, chat) {
 
 function canReply(chat, item) {
     return active === chat && !item.earlier && !blocked && canWrite(chat.point)
-        && item.direction === 'incoming' && item.observed !== 'local' && typeof item.text === 'string'
+        && item.observed !== 'local' && typeof item.text === 'string'
         && ['received','read','transmitted'].includes(item.state)
         && chat.history.some(row => row.id === item.id && row.text === item.text && row.direction === item.direction
             && row.observed === item.observed && ['received','read','transmitted'].includes(row.state));

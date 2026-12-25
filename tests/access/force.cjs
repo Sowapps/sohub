@@ -46,8 +46,8 @@ module.exports = async function force(context, base) {
         await bubble('Premier').waitFor();
         assert.match(await bubble('Premier').locator('.byline').innerText(),/^Toi · \d\d:\d\d$/);
         assert.match(await bubble('Réponse').locator('.byline').innerText(),/^Orion Claude · \d\d\/\d\d.*\d\d:\d\d$/);
-        await page.waitForFunction(()=>/Brouillon sur l/.test(document.querySelector('#history').innerText));
-        assert.match(await bubble('Premier').locator('small').innerText(),/Brouillon sur l’ordinateur/);
+        await page.waitForFunction(()=>document.querySelector('#history').innerText.includes(t.waitDraft));
+        assert((await bubble('Premier').locator('small').innerText()).includes(copy.waitDraft));
         assert.match(await bubble('Deuxième').locator('small').innerText(),/Derrière un message précédent/);
         assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
         await shot('held');
@@ -55,7 +55,7 @@ module.exports = async function force(context, base) {
         assert.equal(await options.getByText(copy.forceMessage).count(),0);
         await page.keyboard.press('Escape');
         options = await menu('Premier');
-        assert.match(await options.innerText(),/Brouillon sur l’ordinateur/);
+        assert((await options.innerText()).includes(copy.waitDraft));
         assert.equal(await options.locator('.force small').count(),0);
         await page.keyboard.press('Escape');
         options = await menu('Deuxième');
@@ -70,7 +70,7 @@ module.exports = async function force(context, base) {
         refuse = false;
         options = await menu('Deuxième');
         await options.locator('.force').tap();
-        await page.waitForFunction(()=>[...document.querySelectorAll('#history article small')].filter(n=>n.textContent==='Envoi forcé · En attente · Brouillon sur l’ordinateur').length===2);
+        await page.waitForFunction(()=>[...document.querySelectorAll('#history article small')].filter(n=>n.textContent===t.forced+' · '+t.waitDraft).length===2);
         // A state that no longer holds anything leaves the plain label.
         point.activity.state = 'working';
         await page.waitForFunction(()=>[...document.querySelectorAll('#history article small')].filter(n=>n.textContent===t.forced).length===2,null,{timeout:9000});
@@ -94,7 +94,7 @@ module.exports = async function force(context, base) {
         point.activity.state = 'draft';
         await page.waitForFunction(()=>[...document.querySelectorAll('#history article')].some(n=>n.innerText.includes('Premier') && n.innerText.includes('Derrière un message précédent')),null,{timeout:9000});
         doubtful.expires_at = new Date(Date.now()-1000).toISOString();
-        await page.waitForFunction(()=>[...document.querySelectorAll('#history article')].some(n=>n.innerText.includes('Premier') && n.innerText.includes('Brouillon sur l’ordinateur')),null,{timeout:9000});
+        await page.waitForFunction(()=>[...document.querySelectorAll('#history article')].some(n=>n.innerText.includes('Premier') && n.innerText.includes(t.waitDraft)),null,{timeout:9000});
         assert.deepEqual(posts,[items[1].id,items[1].id]);
         assert.deepEqual(errors,[]);
     } finally { await page.close(); }

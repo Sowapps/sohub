@@ -12,6 +12,9 @@ interface Management
 
     public function quota(Context $caller): array;
 
+    /** Whether this person sees the words while speaking. Null without a choice. */
+    public function dictation(Context $caller, ?bool $live): ?bool;
+
     public function withdraw(Context $caller, string $message): void;
 
     public function force(Context $caller, string $message): void;

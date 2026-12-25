@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class Web
 {
-    private const string VERSION = 'v1.2.0-r2';
+    private const string VERSION = 'v1.2.0-r3';
     private const string ROOT = __DIR__.'/../../web/';
 
     public function __construct(
@@ -188,7 +188,7 @@ final readonly class Web
                 return new Response('', $error->status, $headers);
             }
         }
-        if ($request->getPathInfo() === '/app/dictation') {
+        if (in_array($request->getPathInfo(), ['/app/dictation', '/app/dictation/live'], true)) {
             return (new Dictation($this->registry, $this->identity))->handle($request);
         }
         if (str_starts_with($request->getPathInfo(), '/app/v1/')) {
@@ -275,7 +275,7 @@ final readonly class Web
                 'offer'=>$offers[0] ?? null], 200, $headers);
         }
         foreach (['network.js' => 'text/javascript', 'offer.js' => 'text/javascript', 'install.js' => 'text/javascript', 'scope.js' => 'text/javascript', 'app.css' => 'text/css', 'app.js' => 'text/javascript',
-            'preferences.js' => 'text/javascript', 'preferences.css' => 'text/css',
+            'spoken.js' => 'text/javascript', 'preferences.js' => 'text/javascript', 'preferences.css' => 'text/css',
             'personal.js' => 'text/javascript', 'inbox.js' => 'text/javascript', 'inbox.css' => 'text/css',
             'capture.js' => 'text/javascript', 'capture.css' => 'text/css',
             'quota.js' => 'text/javascript', 'quota.css' => 'text/css', 'sessions.js' => 'text/javascript', 'sessions.css' => 'text/css', 'touch.js' => 'text/javascript', 'touch.css' => 'text/css', 'pictures.js' => 'text/javascript', 'dictation.js' => 'text/javascript', 'recorder.js' => 'text/javascript',

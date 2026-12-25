@@ -46,7 +46,7 @@ try {
             $clientEnv['TEST_PASSWORD'] = $password;
             $clientEnv['TEST_DEVICE'] = $finish->headers->getCookies()[2]->getValue();
         }
-        foreach (['PW', 'HOME', 'SOHUB_BROWSER_PART', 'SOHUB_BROWSER_ONLY', 'SOHUB_SPEECH_SOUND', 'SOHUB_SPEECH_REAL', 'SOHUB_REMOTE_CYCLES', 'PLAYWRIGHT_BROWSERS_PATH', 'SOHUB_TEST_SHOTS'] as $name) {
+        foreach (['PW', 'HOME', 'SOHUB_BROWSER_PART', 'SOHUB_BROWSER_ONLY', 'SOHUB_SPEECH_SOUND', 'SOHUB_SPEECH_REAL', 'SOHUB_SPEECH_LIVE', 'SOHUB_REMOTE_CYCLES', 'PLAYWRIGHT_BROWSERS_PATH', 'SOHUB_TEST_SHOTS'] as $name) {
             if (getenv($name) !== false) $clientEnv[$name] = getenv($name);
         }
     }

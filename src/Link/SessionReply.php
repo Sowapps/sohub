@@ -29,13 +29,14 @@ final readonly class SessionReply
         $this->send($intent);
     }
 
-    public function publish(string $id, string $expires, string $text, ?array $form=null): string
+    public function publish(string $id, string $expires, string $text, ?array $form=null, ?string $reply=null): string
     {
         if (!$this->recipient) {
             throw new UnexpectedValueException('No receiving device.');
         }
         return $this->send(['request_id' => $id, 'expires_at' => $expires,
-            'input' => ['target' => ['kind' => 'contact_point', 'id' => $this->recipient],
+            // The hub accepts a reply to a message of this session only when it still goes to the same device.
+            'input' => ($reply ? ['in_reply_to' => $reply] : ['target' => ['kind' => 'contact_point', 'id' => $this->recipient]]) + [
                 'content' => ['type' => 'text', 'version' => 1, 'text' => $text]+($form===null ? [] : ['form'=>$form])]]);
     }
 

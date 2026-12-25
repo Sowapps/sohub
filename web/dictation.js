@@ -7,14 +7,16 @@
     const button = document.querySelector('#dictate'), field = document.querySelector('#draft');
     if (!button || !field || !navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) return;
     const RATE = 16000, PART = 45*RATE, LONGEST = 58*RATE;
-    let session = null, known = 0;
+    let session = null, known = 0, live = false;
 
     // The service can be absent. The button only shows when it answers.
     async function look() {
         if (blocked || document.hidden || !active || !navigator.onLine || Date.now()-known < 60000) return;
         known = Date.now();
         const answer = await fetch('/app/dictation',{headers:{'X-SoHub-View':scope},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(5000)}).catch(() => null);
-        if (answer && !session) button.hidden = answer.status !== 204;
+        if (!answer || session) return;
+        button.hidden = answer.status !== 204;
+        live = answer.headers.get('X-SoHub-Live') === '1';
     }
     function draw() {
         // Red only once the microphone really hears. Words said before would be lost.
@@ -56,6 +58,33 @@
         }
         return best;
     }
+    function split(job, all, place) {
+        hand(job,all.slice(0,place));
+        keep(job,all.subarray(place));
+    }
+    // What stays to be written.
+    function keep(job, all) {
+        job.chunks = [Float32Array.from(all,value => value/32767)];
+        job.length = all.length;
+        job.tried = job.covered = 0;
+        job.segment++;
+    }
+    // Words that will not change any more end at a pause, or after twenty seconds without one.
+    function settled(all) {
+        if (all.length < 6*RATE) return 0;
+        const step = RATE/10, levels = [];
+        for (let at = 0; at+step <= all.length; at += step) {
+            let sum = 0;
+            for (let i = at; i < at+step; i++) sum += all[i]*all[i];
+            levels.push(Math.sqrt(sum/step));
+        }
+        const loud = [...levels].sort((a,b) => a-b)[Math.floor(levels.length*.9)];
+        for (let at = levels.length, quiet = 0; at-- > 55;) {
+            quiet = levels[at] < loud*.12 ? quiet+1 : 0;
+            if (quiet === 5) return (at+2)*step;
+        }
+        return all.length >= 20*RATE ? cut(all) : 0;
+    }
     // Words only enter an editor that the person sees and whose saved draft is back. Until then they wait here, so that
     // they never replace a draft. A session that opened again receives them in its new editor. A closed one gives them back
     // to be copied, all together.
@@ -73,37 +102,110 @@
                 return;
             }
             words.splice(words.indexOf(item),1);
-            const start = field.selectionStart, before = chat.text.slice(0,start), after = chat.text.slice(field.selectionEnd);
-            const added = (before && !/\s$/.test(before) ? ' ' : '')+text+(after && !/^\s/.test(after) ? ' ' : '');
+            insert(item.job,chat,text,true);
+        }
+    }
+    // While a person speaks, the last passage is provisional: `tail` is its exact text in the editor, replaced each time.
+    function insert(job, chat, text, last) {
+        const value = field.value;
+        let from = field.selectionStart, to = field.selectionEnd, follows = true;
+        if (job.tail && job.where === chat) {
+            const at = value.startsWith(job.tail,job.at) ? job.at : value.lastIndexOf(job.tail);
+            // The person corrected these words meanwhile. Their text wins, see corrected().
+            if (at < 0) {
+                if (last) job.tail = '';
+                return;
+            }
+            follows = from === to && from === at+job.tail.length;
+            from = at;
+            to = at+job.tail.length;
+        } else if (job.where === chat && value.endsWith(job.after)) {
+            // The next words follow the last ones, wherever the person is reading or correcting.
+            const at = value.length-job.after.length;
+            follows = from === to && from === at;
+            from = to = at;
+        }
+        const before = value.slice(0,from), after = value.slice(to), caret = [field.selectionStart,field.selectionEnd];
+        const added = (before && !/\s$/.test(before) ? ' ' : '')+text+(after && !/^\s/.test(after) ? ' ' : '');
+        if (value !== before+added+after) {
             field.value = before+added+after;
-            field.setSelectionRange(start+added.length,start+added.length);
+            const shift = at => at <= from ? at : Math.max(from,at+added.length-(to-from));
+            field.setSelectionRange(...(follows ? [from+added.length,from+added.length] : caret.map(shift)));
+            if (follows) field.scrollTop = field.scrollHeight;
             field.dispatchEvent(new Event('input',{bubbles:true}));
         }
+        job.where = chat;
+        job.at = from;
+        job.tail = last ? '' : added;
+        job.after = after;
+    }
+    // Once the person has corrected the provisional words, the sound that gave them is done. Only what follows is still written.
+    function corrected(job, all) {
+        if (!job.covered || !job.tail || !shown(job.where) || field.value.includes(job.tail)) return all;
+        const rest = all.slice(job.covered);
+        job.tail = '';
+        job.covered = 0;
+        return rest;
+    }
+    // One pass after the other: a slow service only makes the words come later.
+    async function speak(job) {
+        const wait = time => new Promise(resolve => setTimeout(resolve,time));
+        while (session === job && !job.stopped) {
+            await job.work;
+            await wait(250);
+            if (job.stopped || job.ending || job.length < .8*RATE || job.length-job.tried < .6*RATE) continue;
+            const whole = pcm(job.chunks,job.length), all = corrected(job,whole);
+            if (all !== whole) { keep(job,all); continue; }
+            const place = settled(all);
+            if (place) { split(job,all,place); continue; }
+            job.tried = job.length;
+            const segment = job.segment, text = await ask(all).catch(() => null);
+            if (text && segment === job.segment && !job.stopped && shown(job.chat) && canWrite(job.chat.point) && !recovery.pending(job.chat)) {
+                insert(job,job.chat,text,false);
+                if (job.tail) job.covered = all.length;
+            } else if (text === null) await wait(1500);
+        }
+    }
+    async function ask(sound) {
+        const answer = await fetch('/app/dictation',{method:'POST',headers:{'X-SoHub-View':scope,'Content-Type':'audio/l16'},body:sound,
+            cache:'no-store',redirect:'error',signal:AbortSignal.timeout(30000)}).catch(() => null);
+        if (answer?.ok) return (await answer.json()).text;
+        throw Object.assign(new Error('unavailable'),{again:!answer || answer.status >= 500 || answer.status === 429});
     }
     async function write(sound) {
         const begun = performance.now();
         for (let pause = 800, tries = 0;; pause *= 2, tries++) {
-            const answer = await fetch('/app/dictation',{method:'POST',headers:{'X-SoHub-View':scope,'Content-Type':'audio/l16'},body:sound,
-                cache:'no-store',redirect:'error',signal:AbortSignal.timeout(30000)}).catch(() => null);
-            if (answer?.ok) return (await answer.json()).text;
-            if (tries >= 4 || performance.now()-begun > 45000 || (answer && answer.status < 500 && answer.status !== 429)) throw new Error('unavailable');
+            try { return await ask(sound); } catch (error) {
+                if (tries >= 4 || performance.now()-begun > 45000 || !error.again) throw error;
+            }
             await new Promise(resolve => setTimeout(resolve,pause));
         }
     }
     // Parts are written in their order, even when one takes longer.
-    function hand(job, all) {
+    function hand(job, sound) {
+        const all = corrected(job,sound);
+        if (all.length <= RATE/4) return;
         job.work = job.work.then(async () => {
             let text;
-            // A passage that cannot be written leaves a visible mark in its place.
-            try { text = await write(all); } catch { job.lost = true; text = '[…]'; }
-            if (text) words.push({chat:job.chat,text});
+            // A passage that cannot be written keeps its provisional words, or leaves a visible mark in its place.
+            try { text = await write(all) || job.tail.trim(); } catch { job.lost = !job.tail; text = job.tail.trim() || '[…]'; }
+            if (text) words.push({job,chat:job.chat,text});
             place();
         });
     }
+    // The editor opens wide so that the words can be read, without the keyboard. A touch in the text brings it.
+    function room() {
+        if (document.activeElement === field) return;
+        field.inputMode = 'none';
+        field.focus({preventScroll:true});
+    }
+    for (const name of ['pointerdown','blur']) field.addEventListener(name,() => { field.inputMode = ''; });
     async function start() {
         const chat = active;
         if (session || blocked || !chat || !canWrite(chat.point) || recovery.pending(chat)) return;
-        const job = session = {chat, chunks:[], length:0, stopped:false, work:Promise.resolve(), lost:false};
+        const job = session = {chat, chunks:[], length:0, stopped:false, work:Promise.resolve(), lost:false,
+            segment:0, tried:0, covered:0, tail:'', after:'', at:0};
+        room();
         draw();
         try {
             job.stream = await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:false,noiseSuppression:false,autoGainControl:true}});
@@ -114,7 +216,7 @@
             const source = job.context.createMediaStreamSource(job.stream), node = new AudioWorkletNode(job.context,'sohub-recorder');
             node.port.onmessage = ({data}) => {
                 if (job.stopped) return;
-                if (!job.heard) { job.heard = true; draw(); follow(job); }
+                if (!job.heard) { job.heard = true; draw(); follow(job); if (live) void speak(job); }
                 job.chunks.push(data);
                 job.length += data.length;
                 let peak = 0;
@@ -122,10 +224,7 @@
                 job.level = Math.min(1,peak*3);
                 if (job.length < PART) return;
                 const all = pcm(job.chunks,job.length), place = Math.min(cut(all),LONGEST);
-                hand(job,all.slice(0,place));
-                const rest = Float32Array.from(all.subarray(place),value => value/32767);
-                job.chunks = [rest];
-                job.length = rest.length;
+                split(job,all,place);
             };
             source.connect(node);
             // The browser only runs what leads to an output. This one stays silent.

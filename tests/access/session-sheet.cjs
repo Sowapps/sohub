@@ -102,7 +102,7 @@ module.exports = async function settings(context,base) {
         for (const state of ['permission','paused','error']) {
             await page.evaluate(state=>{active.point.activity.state=state;showActivity()},state);
             assert(await page.locator('#timing').isHidden());
-            assert.match(await page.locator('#localAttention').innerText(),/ordinateur/);
+            assert.match(await page.locator('#localAttention').innerText(),/terminal/);
         }
         await page.evaluate(()=>{active.point.activity.observed_at=new Date(0).toISOString();showActivity()});
         assert(await page.locator('#localAttention').isHidden());

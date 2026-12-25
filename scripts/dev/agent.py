@@ -118,7 +118,9 @@ def main(args):
         return 0
     starting = len(args)==4 and args[:2]==['start',contact]
     planning = len(args)==4 and args[:2]==['plan',contact]
-    if len(args)!=4 or (not starting and not planning and args[:2]!=['post',contact]) or sys.stdin.isatty():
+    # A fifth argument continues one of the messages already sent by this session.
+    reply = LINKS['uuid_of'](args[4]) if len(args)==5 and args[0]=='post' else None
+    if len(args)!=(5 if reply else 4) or (not starting and not planning and args[:2]!=['post',contact]) or sys.stdin.isatty():
         raise ValueError()
     request = LINKS['uuid_of'](args[2])
     expires = datetime.datetime.strptime(args[3],'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
@@ -142,7 +144,7 @@ def main(args):
         raise ValueError()
     command = ['bash','-ec','if [[ -f local/runtime/env.sh ]]; then source local/runtime/env.sh; fi; '
                'exec php scripts/publish.php "$@"','sohub-agent',str(ledger),contact,request,args[3],
-               *(['--question'] if planning else [])]
+               *(['--question'] if planning else ['--reply',reply] if reply else [])]
     env = dict(SOHUB_MANAGED_POST='1',PATH='/usr/local/bin:/usr/bin:/bin',HOME=str(Path.home()))
     # One bounded retry only for the same authorized start or update. A lost
     # acknowledgement reuses the server key, deadline and exact payload.

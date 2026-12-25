@@ -335,6 +335,8 @@
     "dictateStop": "Finish dictation",
     "dictateWriting": "Writing…",
     "dictateDenied": "Allow the microphone for SoHub in the settings of the phone.",
+    "liveDictation": "Live dictation",
+    "liveHelp": "The text appears while you speak. The last words can still change.",
     "dictateAbsent": "The microphone did not start.",
     "dictateFailed": "A passage could not be written. It is marked […].",
     "copied": "Copied",
