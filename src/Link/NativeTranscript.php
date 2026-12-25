@@ -100,6 +100,7 @@ final class NativeTranscript
     public function running(int $accepted): ?string
     {
         if ($this->editor->client === AgentClient::Claude) {
+            $this->verify();
             return $this->claudeTurn($accepted);
         }
         $this->verify();
@@ -118,7 +119,6 @@ final class NativeTranscript
     // interruptions can leave one behind, so the caller also requires a busy screen.
     private function claudeTurn(int $accepted): ?string
     {
-        $this->verify();
         $size = fstat($this->stream)['size'];
         if ($size < $this->watched || fseek($this->stream, $this->watched) !== 0) {
             return null;

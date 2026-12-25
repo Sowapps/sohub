@@ -349,3 +349,31 @@ $reply = $chain($say('second answer', 'end_turn'), $own);
 $next = $play([$own, $reply, $chain($end, $reply)], $guided, $root);
 $must($next->answer() === 'second answer', 'Guidance that starts the next turn is answered there');
 echo "Guidance during work, handover, local input and foreign records passed.\n";
+
+// One oversized record must not freeze the detection of the running turn.
+$path = tempnam(sys_get_temp_dir(), 'sohub-turn-');
+$write = static function (array $entry) use ($path): void {
+    file_put_contents($path, json_encode($entry, JSON_THROW_ON_ERROR)."\n", FILE_APPEND);
+};
+$reader = (new ReflectionClass(Sowapps\SoHub\Link\NativeTranscript::class))->newInstanceWithoutConstructor();
+(function (string $path, string $thread): void {
+    $this->file = $path;
+    $this->thread = $thread;
+    $this->stream = fopen($path, 'rb');
+})->bindTo($reader, $reader::class)($path, $thread);
+$working = static fn () => (fn () => $this->claudeTurn(time() + 5))->bindTo($reader, $reader::class)();
+$typed = ['timestamp' => gmdate('c')] + $prompt('Long task');
+$write($typed);
+$must($working() === $typed['uuid'], 'The latest input is the running turn');
+$write(['message' => ['role' => 'user', 'content' => [['type' => 'tool_result', 'content' => str_repeat('x', 3_000_000)]]]] + $tool);
+$must($working() === $typed['uuid'], 'A huge tool result stays inside its turn');
+$write($stop);
+$must($working() === null, 'An interrupted turn is not running');
+$write($typed);
+$write(['message' => ['role' => 'user', 'content' => [['type' => 'image', 'data' => str_repeat('x', 3_000_000)]]]] + $typed);
+$must($working() === null, 'An unreadable input leaves no assumed turn');
+$write($typed);
+$write($end);
+$must($working() === null, 'A finished turn is not running');
+unlink($path);
+echo "Oversized records and interrupted turn detection passed.\n";

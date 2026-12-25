@@ -29,6 +29,11 @@ $f->check($status($owner, $filing, 'file') === 204 && $status($owner, $filing, '
 $f->check(!isset($list(false)[$filing]) && $list(true)[$filing]['filed'] === true && !isset($list(true)[$filing]['archived_at']),
     'A filed session is listed apart and stays open');
 $f->check($status($owner, $filing, 'erase') === 400, 'An unknown action is refused');
+// Through HTTP, where a filter is only text.
+$call(Operation::Contacts, ['sessions' => 'continuous', 'filed' => 'true']);
+$call(Operation::Contacts, ['sessions' => 'continuous', 'filed' => 'false']);
+$call(Operation::Contacts, ['sessions' => 'continuous', 'filed' => 'maybe'], 400);
+$call(Operation::Contacts, ['filed' => 'true'], 400);
 $live = static fn () => (bool) $choices->run('SELECT 1 FROM host_binding WHERE target_id = ? AND revoked_at IS NULL', [$filing])->fetchColumn();
 $f->check($live(), 'Filing keeps the connection');
 $f->check(SessionWindow::previous($choices, $own['actor_id'], $own['organization_id'], 'Filing desk', $threadOf) === null, 'A live session is not resumed');

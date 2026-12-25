@@ -347,3 +347,12 @@ with tempfile.TemporaryDirectory() as work:
     assert links['outdated'](1001,root) and not links['outdated'](2001,root)
 refused(lambda: links['relay']('missing-profile'),'unknown profile')
 print('Outdated relay and unknown profile passed.')
+
+# A submission can outlast the short delay. Its ledger says so until the outcome is known.
+with tempfile.TemporaryDirectory() as work:
+    ledger = Path(work)/'entry'
+    for state, age, busy in (('unknown',30,True),('transmitted',30,False),('transmitted',1,True),('unknown',600,False)):
+        ledger.write_text(json.dumps(dict(state='deferred'))+'\n'+json.dumps(dict(state=state))+'\n')
+        os.utime(ledger,(time.time()-age,)*2)
+        assert links['typing'](ledger) is busy, (state,age)
+print('Relay reload waits for a submission in progress.')

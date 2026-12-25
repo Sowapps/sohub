@@ -84,6 +84,24 @@ use Symfony\Component\Uid\Uuid;
             return null;
         };
 
+        // Continuing a thread is a suggestion for its original phone. Another device sees a plain offer.
+        $prefix = (new ReflectionMethod(LocalEnrollment::class, 'path'))->invoke(null, $viewer->actor, $viewer->organization);
+        $pending = new ReflectionMethod(LocalEnrollment::class, 'pending');
+        foreach ([[true, false], [false, null]] as [$optional, $expected]) {
+            $offerId = (string) Uuid::v4();
+            $offerFile = $prefix.'.'.$offerId;
+            $prior = ['contact' => (string) Uuid::v4(), 'device_id' => (string) Uuid::v4(), 'source_id' => (string) Uuid::v4()]
+                + ($optional ? ['optional' => true] : []);
+            $held = fopen($offerFile, 'x');
+            flock($held, LOCK_EX);
+            fwrite($held, json_encode(['id' => $offerId, 'name' => 'Desk', 'until' => time() + 600, 'prior' => $prior]));
+            fflush($held);
+            $seen = $pending->invoke(null, $viewer, $offerFile);
+            $f->check($expected === null ? $seen === null : $seen !== null && !isset($seen['prior']), 'Another device sees a suggestion as a new session only');
+            fclose($held);
+            unlink($offerFile);
+        }
+
         // Two names for the same actor and organization wait at the same time.
         $f->check(LocalEnrollment::offers($viewer) === [], 'No offer before any child');
         $alpha = $start('Alpha host');
