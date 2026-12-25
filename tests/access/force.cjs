@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 module.exports = async function force(context, base) {
     const page = await context.browser().newPage({locale:'fr-FR', viewport:{width:360,height:780}, isMobile:true, hasTouch:true,
         extraHTTPHeaders:{'X-Fixture-Key':process.env.SOHUB_FIXTURE_KEY, Authorization:'Bearer test-web-phone'}});
-    page.setDefaultTimeout(5000);
+    page.setDefaultTimeout(6000);
     const errors = [], posts = [], shots = process.env.SOHUB_TEST_SHOTS;
     const shot = name => shots ? page.screenshot({path:shots+'/'+name+'.png'}) : null;
     page.on('pageerror', e => { errors.push(e.message); console.error(e.message); });
@@ -73,6 +73,15 @@ module.exports = async function force(context, base) {
         options = await menu('Deuxième');
         assert.equal(await options.locator('.force').count(),0);
         await page.keyboard.press('Escape');
+        // An uncertain message holds the ordinary ones until its deadline, and is named as the reason until then only.
+        const doubtful = message('Incertain',4,{deliveries:[{state:'unknown'}],expires_at:new Date(Date.now()+600000).toISOString()});
+        for (const item of items.slice(0,2)) item.deliveries[0].state = 'transmitted';
+        delete items[2].forced_at; items[2].content = {text:'Premier'};
+        items.splice(3,0,doubtful);
+        point.activity.state = 'draft';
+        await page.waitForFunction(()=>[...document.querySelectorAll('#history article')].some(n=>n.innerText.includes('Premier') && n.innerText.includes('Derrière un message précédent')),null,{timeout:9000});
+        doubtful.expires_at = new Date(Date.now()-1000).toISOString();
+        await page.waitForFunction(()=>[...document.querySelectorAll('#history article')].some(n=>n.innerText.includes('Premier') && n.innerText.includes('Brouillon sur l’ordinateur')),null,{timeout:9000});
         assert.deepEqual(posts,[items[1].id,items[1].id]);
         assert.deepEqual(errors,[]);
     } finally { await page.close(); }

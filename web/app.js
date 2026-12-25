@@ -142,12 +142,13 @@ function shortQuote(item) {
     return preview;
 }
 
-// The first message that this one waits for. A forced message passes over an uncertain one.
+// The first message that this one waits for. A forced message passes over an uncertain one, and an uncertain one
+// stops holding the others at its own deadline.
 function blocker(item, chat) {
     const guide = item.timing === 'steer';
     return chat.history.slice(0,chat.history.indexOf(item)).find(row=>!row.earlier && row.direction==='outgoing' && !row.observed
         && !row.answered && !row.withheldAt && !row.withdrawnAt
-        && (['recorded','unknown'].includes(row.state) || (guide && row.state==='transmitted' && row.queuedAt && !row.startedAt)));
+        && (row.state==='recorded' || (row.state==='unknown' && !(Date.parse(row.expiresAt) <= Date.now())) || (guide && row.state==='transmitted' && row.queuedAt && !row.startedAt)));
 }
 
 // Why this message is still waiting: an earlier one, a person's decision, or the state of the session.
@@ -526,7 +527,7 @@ async function syncHistory(older = false, background = false) {
             && !(head && chat.sending && item.original_request_id === head.intent.request_id)).reverse().map(item => ({
             unopened:item.unopened ? item.deliveries[0] : undefined,
             earlier:item.contact_point_id === chat.point.id ? null : item.contact_point_id,
-            queuedAt:item.queued_at, startedAt:item.started_at, withheldAt:item.withheld_at, withdrawnAt:item.withdrawn_at, forcedAt:item.forced_at, placedAt:item.placed_at, answers:!!item.content?.answers, answered:item.answered,
+            queuedAt:item.queued_at, startedAt:item.started_at, withheldAt:item.withheld_at, withdrawnAt:item.withdrawn_at, forcedAt:item.forced_at, placedAt:item.placed_at, expiresAt:item.expires_at, answers:!!item.content?.answers, answered:item.answered,
             acceptedAt:item.created_at, transmittedAt:item.transmitted_at, receivedAt:item.received_at,
             recovered: item.recovered, timing: item.content?.timing, images: item.content?.images,
             form: item.content?.form, questionUntil: item.question_until, answeredBy: item.answered_by,
