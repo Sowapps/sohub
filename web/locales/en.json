@@ -283,7 +283,7 @@
     "shareMode": "Session sharing",
     "shareDefault": "Continuous · Conversation and progress",
     "shareKeep": "Keep my current setting",
-    "shareNotice": "Starts after you approve. Continuous sharing can include sensitive information. You can change this in the session details.",
+    "shareNotice": "Starts after you approve and includes up to 5 recent exchanges from the terminal. They can contain sensitive information. You can change this in the session details.",
     "shareExplicit": "Explicit only",
     "shareDemand": "On demand",
     "shareContinuous": "Continuous",

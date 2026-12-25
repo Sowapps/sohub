@@ -63,10 +63,11 @@ final readonly class SessionAccess
                 }
             }
             $this->db->run(<<<'SQL'
+                WITH c AS (DELETE FROM sharing_choice WHERE context_id = ? RETURNING mode, detail, catch_up)
                 INSERT INTO session_sharing (contact_id, mode, detail, catch_up)
                 SELECT ?, coalesce(c.mode, 'explicit'), coalesce(c.detail, 'dialogue'), coalesce(c.catch_up, 5)
-                FROM (VALUES (1)) one LEFT JOIN sharing_choice c ON c.context_id = ?
-                SQL, [$contact, $host->id]);
+                FROM (VALUES (1)) one LEFT JOIN c ON true
+                SQL, [$host->id, $contact]);
             $this->db->run("UPDATE contact_point SET capabilities = capabilities || '[\"sync.session.v1\"]'::jsonb
                 WHERE id = ?", [$contact]);
         }

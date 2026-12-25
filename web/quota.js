@@ -43,7 +43,8 @@
                     node('strong', row.known ? fill(copy.quotaLeft, percent(row.remaining)) : copy.quotaUnknown));
                 const bar = node('div', '', 'quotaBar'), level = node('i');
                 bar.setAttribute('aria-hidden', 'true');
-                level.style.width = (row.known ? row.remaining : 0) + '%';
+                level.style.width = (row.known ? row.remaining : 100) + '%';
+                if (!row.known) bar.dataset.level = 'unknown';
                 if (row.known && row.remaining <= 20) bar.dataset.level = row.remaining <= 5 ? 'low' : 'short';
                 bar.append(level);
                 const detail = [row.known ? '' : fill(copy.quotaLast, percent(row.remaining)),

@@ -42,6 +42,21 @@ $f->check((int) $heldDb->run("SELECT count(*) FROM management_receipt WHERE requ
 $f->check($remaining($first['id']) <= 86400, 'Never beyond a day after acceptance');
 $f->check($heldQueue->extend('No such session', (string) Uuid::v7(), true) === null, 'An unknown name is refused');
 
+// A text declined by the relay on a free session is not kept in front of the others.
+$state = static fn (string $name) => $heldDb->run('UPDATE session_activity SET state = ?, observed_at = clock_timestamp() WHERE contact_id = ?', [$name, $contact]);
+$db->beginTransaction();
+$heldDb->run("INSERT INTO delivery_attempt (id, organization_id, context_id, delivery_id, instance_id, request_id, request_expires_at,
+        expected_revision, submit_before, outcome)
+    SELECT gen_random_uuid(), d.organization_id, b.context_id, d.id, b.instance_id, gen_random_uuid(), clock_timestamp(), 1,
+        clock_timestamp(), 'deferred' FROM delivery d JOIN host_binding b ON b.target_id = ? AND b.revoked_at IS NULL WHERE d.message_id = ?",
+    [$contact, $second['id']]);
+$shorten($second['id'], '2 minutes');
+$state('idle');
+$f->check($heldQueue->tick() === 0, 'A text the relay cannot type expires normally');
+$state('working');
+$f->check($heldQueue->tick() === 1, 'A deferral during work is still held');
+$db->rollBack();
+
 // An attempt, an expired message or a withdrawn viewer never comes back.
 $shorten($second['id'], '-1 minute');
 $f->check($heldQueue->extend($heldName, (string) Uuid::v7(), true)['messages'] === 1, 'An expired message stays expired');

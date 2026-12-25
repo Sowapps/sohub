@@ -101,6 +101,9 @@ final readonly class DirectMessages implements Mailbox
         if (isset($input->content->answers)) {
             $this->checkAnswers($parent, $input->content);
         }
+        if (isset($input->content->form[0]->plan)) {
+            $this->lockPlans($caller->source, $target);
+        }
         $seconds = $this->db->run(
             'SELECT EXTRACT(epoch FROM (?::timestamptz - clock_timestamp()))',
             [$write->expires_at],
@@ -167,6 +170,9 @@ final readonly class DirectMessages implements Mailbox
         }
         // A text reply or a newer version of the same plan sets this approval aside.
         $plan = $form[0]->plan ?? null;
+        if ($plan) {
+            $this->lockPlans($parent['source_id'], $parent['target_id']);
+        }
         if ($plan && $this->db->run(<<<'SQL'
             SELECT 1 FROM message later WHERE later.created_at > ?::timestamptz
                 AND ((later.source_id = ? AND later.target_id = ? AND later.observed_as IS NULL AND NOT jsonb_exists(later.content, 'answers'))
@@ -179,6 +185,11 @@ final readonly class DirectMessages implements Mailbox
         if ($content->text !== Form::render($form, $content->answers)) {
             throw Fault::invalid();
         }
+    }
+
+    private function lockPlans(string $session, string $person): void
+    {
+        $this->db->run('SELECT pg_advisory_xact_lock(hashtextextended(?, 1))', [$session.$person]);
     }
 
     public function history(Context $caller, stdClass $filter): array

@@ -40,7 +40,7 @@ $f->check($listed(true) === 'Orion desk Claude' && $listed(false) === 'Orion des
 $choices->run('UPDATE contact_point SET name = ? WHERE id = ?', ['Orion Claude', $started['contact_point_id']]);
 $f->check($listed(true) === 'Orion Claude', 'An existing suffix is not repeated');
 
-$choices->run('DELETE FROM sharing_choice WHERE context_id = ?', [$issued['host']]);
+$f->check($stored() === false, 'The choice serves one registration only');
 $choices->run("UPDATE session_sharing SET mode = 'demand', detail = 'final', catch_up = 2 WHERE contact_id = ?", [$started['contact_point_id']]);
 $choices->run('INSERT INTO allowed_contact (context_id, organization_id, contact_id)
     SELECT id, organization_id, ? FROM access_context WHERE id = ? ON CONFLICT DO NOTHING',

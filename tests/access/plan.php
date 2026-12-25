@@ -51,5 +51,11 @@ $fourthPlan = $ask('plan.four', $decision($planOf('CD', 2)));
 $deliver();
 $call(Operation::Send, $go($fourthPlan, 'CD', 2), 404, 'other', request: $f->id('plan.go.other'));
 $call(Operation::Send, $go($fourthPlan, 'CD', 2), 202, request: $f->id('plan.go.revised'));
+// A GO given in time stays valid while the agent finishes its current task.
+$waitingGo = $f->sql("SELECT id FROM message WHERE request_id = ?", [$f->id('plan.go.revised')])->fetchColumn();
+$f->sql("UPDATE message SET expires_at = clock_timestamp() + interval '2 minutes' WHERE id = ?", [$waitingGo]);
+(new \Sowapps\SoHub\Infrastructure\Queue\HeldMessages(new \Sowapps\SoHub\Infrastructure\Database($db)))->tick();
+$f->check($f->sql("SELECT expires_at > clock_timestamp() + interval '10 minutes' FROM message WHERE id = ?", [$waitingGo])->fetchColumn(),
+    'A waiting GO is renewed');
 $f->check((int) $f->sql("SELECT count(*) FROM message WHERE jsonb_exists(content, 'answers') AND content->>'text' LIKE 'Plan %GO\"'")->fetchColumn() === 2,
     'Only the two current versions were approved');

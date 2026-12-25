@@ -7,6 +7,7 @@
 .quotaBar i { display: block; height: 100%; background: #176b3e }
 .quotaBar[data-level=short] i { background: #885400 }
 .quotaBar[data-level=low] i { background: #ad2727 }
+.quotaBar[data-level=unknown] i { background: repeating-linear-gradient(135deg, #b9b2ab 0 5px, #eceae7 5px 10px) }
 #quota .quotaOld { color: #885400 }
 #quotaNotice {
     position: fixed; z-index: 5; inset-inline: 12px; top: calc(66px + env(safe-area-inset-top)); max-width: 30rem; margin-inline: auto;

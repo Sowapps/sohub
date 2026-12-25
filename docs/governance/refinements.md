@@ -119,7 +119,7 @@ The [executable index](acceptance.md) carries the concrete procedure and test fo
 ## Claude on the phone, plans and quotas · v1.1.0-r2
 
 - `editor.claude` An idle Claude is recognized with or without focus, while work, permission prompts, drafts and typed spaces are refused.
-- `queue.hold` A waiting phone message is renewed up to a day, and an expired, attempted or withdrawn one never returns.
+- `queue.hold` A waiting phone message or GO is renewed up to a day, and an expired, attempted, withdrawn or untypable one is not.
 - `queue.reason` The receipt names the observed reason and returns to neutral when the observation is old.
 - `sharing.default` New sessions start continuous with progress, another choice is respected and a renewal keeps its setting.
 - `names.client` The browser name ends with Codex or Claude once, and the stored name used for maintenance is unchanged.

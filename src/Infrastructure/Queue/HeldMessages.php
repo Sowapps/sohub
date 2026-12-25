@@ -12,7 +12,8 @@ use Sowapps\SoHub\Infrastructure\Database;
  *
  * The browser asks for fifteen minutes. A busy agent or an unrecognized terminal can hold the queue
  * for longer without any decision by the sender. Only messages never handed to a host qualify, and
- * never beyond a day after acceptance or beyond the access of either side.
+ * never beyond a day after acceptance or beyond the access of either side. A text the relay has
+ * already declined on a free session is not held, so that it cannot block the following ones.
  */
 final readonly class HeldMessages
 {
@@ -30,9 +31,12 @@ final readonly class HeldMessages
         JOIN contact_point origin ON origin.id = m.source_id AND origin.ended_at IS NULL
         LEFT JOIN device ON device.id = origin.device_id
         WHERE d.state = 'recorded' AND m.channel IN ('web', 'phone') AND m.expires_at > clock_timestamp()
-            AND device.revoked_at IS NULL AND NOT jsonb_exists(m.content, 'answers')
+            AND device.revoked_at IS NULL
             AND NOT EXISTS (SELECT 1 FROM delivery_attempt a
                 WHERE a.delivery_id = d.id AND a.outcome IS DISTINCT FROM 'deferred')
+            AND NOT (EXISTS (SELECT 1 FROM delivery_attempt a WHERE a.delivery_id = d.id)
+                AND EXISTS (SELECT 1 FROM session_activity s WHERE s.contact_id = p.id AND s.instance_id = p.instance_id
+                    AND s.state = 'idle' AND s.observed_at > clock_timestamp() - interval '15 seconds'))
         SQL;
 
     public function __construct(private Database $db) {}

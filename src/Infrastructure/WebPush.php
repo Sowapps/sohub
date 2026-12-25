@@ -120,6 +120,11 @@ final readonly class WebPush
             if ($endpoint && hash_equals(hash('sha256', $endpoint), $row['fingerprint'])) {
                 $status = ($transport ?? $this->sender->send(...))($endpoint);
                 $sent += (int) ($status >= 200 && $status < 300);
+                if (in_array($status, [404, 410], true)) {
+                    $this->db->run('DELETE FROM web_push WHERE fingerprint = ? AND quota_wake', [$row['fingerprint']]);
+                } elseif ($status < 200 || $status >= 300) {
+                    $this->db->run('UPDATE web_push SET quota_wake = false WHERE fingerprint = ?', [$row['fingerprint']]);
+                }
             }
         }
         return $sent;
