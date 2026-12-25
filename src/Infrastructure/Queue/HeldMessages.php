@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Sowapps\SoHub\Infrastructure\Queue;
 
 use PDO;
-use Sowapps\SoHub\Infrastructure\Database;
+use Sowapps\SoHub\Infrastructure\{CurrentAccess, Database};
 
 /**
  * Keep phone messages alive while their session cannot take them.
@@ -18,15 +18,14 @@ use Sowapps\SoHub\Infrastructure\Database;
 final readonly class HeldMessages
 {
     private const string ELIGIBLE = <<<'SQL'
-        SELECT m.id, least(m.created_at + interval '24 hours', sender.expires_at, h.expires_at) AS ceiling, h.id AS host
+        SELECT m.id, least(m.created_at + interval '24 hours', h.expires_at) AS ceiling, h.id AS host
         FROM delivery d
         JOIN message m ON m.id = d.message_id
         JOIN contact_point p ON p.id = m.target_id AND p.ended_at IS NULL AND p.instance_id = m.target_instance_id
         JOIN host_binding b ON b.target_id = p.id AND b.instance_id = p.instance_id AND b.revoked_at IS NULL
         JOIN access_context h ON h.id = b.context_id AND h.revoked_at IS NULL AND h.expires_at > clock_timestamp()
         JOIN message_audit audit ON audit.message_id = m.id
-        JOIN access_context sender ON sender.id = audit.context_id AND sender.revoked_at IS NULL
-            AND sender.expires_at > clock_timestamp()
+        JOIN access_context sender ON sender.id = audit.context_id AND SENDER_ALIVE
         JOIN allowed_contact g ON g.context_id = sender.id AND g.contact_id = m.target_id
         JOIN contact_point origin ON origin.id = m.source_id AND origin.ended_at IS NULL
         LEFT JOIN device ON device.id = origin.device_id
@@ -41,10 +40,15 @@ final readonly class HeldMessages
 
     public function __construct(private Database $db) {}
 
+    private static function eligible(): string
+    {
+        return str_replace('SENDER_ALIVE', CurrentAccess::alive('sender'), self::ELIGIBLE);
+    }
+
     /** Called by the worker. Renews short deadlines only, in small steps. */
     public function tick(): int
     {
-        return $this->db->run('WITH held AS ('.self::ELIGIBLE.<<<'SQL'
+        return $this->db->run('WITH held AS ('.self::eligible().<<<'SQL'
              AND m.expires_at < clock_timestamp() + interval '5 minutes')
             UPDATE message m SET requested_until = coalesce(m.requested_until, m.expires_at),
                 expires_at = date_trunc('second', least(clock_timestamp() + interval '15 minutes', held.ceiling))
@@ -71,7 +75,7 @@ final readonly class HeldMessages
             if (count($contacts) !== 1) {
                 return null;
             }
-            $held = $this->db->run('SELECT * FROM ('.self::ELIGIBLE.' AND m.target_id = ? FOR UPDATE OF d, m) held',
+            $held = $this->db->run('SELECT * FROM ('.self::eligible().' AND m.target_id = ? FOR UPDATE OF d, m) held',
                 [$contacts[0]])->fetchAll(PDO::FETCH_ASSOC);
             if (!$held) {
                 return ['messages' => 0, 'until' => null];

@@ -10,5 +10,8 @@ interface Access
 
     public function current(string $contextId): Context;
 
+    /** The original sender of an accepted message, including after its sign-in ended naturally. */
+    public function sender(string $contextId, string $acceptedAt): Context;
+
     public function target(Context $caller, string $contactId): array;
 }

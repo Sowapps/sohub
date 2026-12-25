@@ -32,7 +32,7 @@ final readonly class HostLink implements Link
     // Each new top-level message can have a different conversation_id. Order the
     // originating device's stream to this exact instance, even across replies.
     // Include heads that have been claimed or deferred and have no work row.
-    private const string FIRST = <<<'SQL'
+    private const string PRECEDED = <<<'SQL'
         NOT EXISTS (
             SELECT 1 FROM message earlier JOIN delivery prior ON prior.message_id = earlier.id
             JOIN message_audit origin ON origin.message_id = earlier.id
@@ -41,13 +41,18 @@ final readonly class HostLink implements Link
                 AND earlier.target_id = m.target_id AND earlier.target_instance_id = m.target_instance_id
                 AND (earlier.created_at, earlier.id) < (m.created_at, m.id)
                 AND prior.state IN ('recorded','unknown') AND earlier.expires_at > statement_timestamp()
-                AND ((owner.revoked_at IS NULL AND owner.expires_at > statement_timestamp())
+                AND (OWNER_ALIVE
                     OR EXISTS (SELECT 1 FROM delivery_attempt a WHERE a.delivery_id=prior.id
                         AND a.outcome IS NULL AND a.submit_before > statement_timestamp()))
         )
         SQL;
 
     public function __construct(private Database $db, private Access $access, private MessageBusInterface $bus) {}
+
+    private static function first(): string
+    {
+        return str_replace('OWNER_ALIVE', CurrentAccess::alive('owner', 'earlier'), self::PRECEDED);
+    }
 
     public static function authorizeImage(Database $db, Context $host, string $attempt, string $message): void
     {
@@ -93,7 +98,7 @@ final readonly class HostLink implements Link
                 LEFT JOIN membership represented ON represented.organization_id = sender.organization_id
                     AND represented.actor_id = sender.represented_id
                 LEFT JOIN device sd ON sd.id = sp.device_id
-                WHERE sender.id = audit.context_id AND sender.revoked_at IS NULL AND sender.expires_at > clock_timestamp()
+                WHERE sender.id = audit.context_id AND SENDER_ALIVE
                     AND sender.actor_id = m.actor_id AND sender.client_id = m.client_id AND sender.source_id = m.source_id
                     AND sender.represented_id IS NOT DISTINCT FROM m.represented_id
                     AND sender.session_id = audit.session_id AND sender.delegation_id IS NOT DISTINCT FROM audit.delegation_id
@@ -105,7 +110,7 @@ final readonly class HostLink implements Link
                     AND sp.ended_at IS NULL AND sd.revoked_at IS NULL
             )
             SQL;
-        $sql .= ' AND '.self::FIRST;
+        $sql = str_replace('SENDER_ALIVE', CurrentAccess::alive('sender'), $sql).' AND '.self::first();
         if ($last = $cursor->after()) {
             $params['last'] = $last['last_id'];
             $sql .= ' AND d.id > :last';
@@ -252,10 +257,10 @@ final readonly class HostLink implements Link
         $this->db->run('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$host->id.$write->request_id]);
         $select = <<<'SQL'
             SELECT d.id, d.revision, d.state, d.message_id, m.source_id, m.target_id, m.channel, m.operation, m.major,
-                m.content, m.in_reply_to, m.conversation_id, m.actor_id, m.client_id, m.represented_id, audit.session_id, audit.delegation_id,
+                m.content, m.in_reply_to, m.conversation_id, m.actor_id, m.client_id, m.represented_id, audit.session_id, audit.delegation_id, m.created_at,
                 h.instance_id, audit.context_id, to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline
             SQL;
-        $row = $this->db->run($select.', '.self::FIRST.' AS first_in_stream '.self::ASSIGNMENT.' AND d.id = :id FOR UPDATE OF d FOR SHARE OF h, p, member',
+        $row = $this->db->run($select.', '.self::first().' AS first_in_stream '.self::ASSIGNMENT.' AND d.id = :id FOR UPDATE OF d FOR SHARE OF h, p, member',
             ['org' => $host->organization, 'context' => $host->id, 'id' => $write->input->delivery_id])->fetch(PDO::FETCH_ASSOC);
         if (!$row) {
             throw Fault::hidden();

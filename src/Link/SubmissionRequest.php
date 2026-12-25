@@ -32,6 +32,14 @@ final readonly class SubmissionRequest
             $this->guideAt, $this->parent, $this->excerpt);
     }
 
+    /** A text the terminal line cannot carry travels as a private file, like an image. */
+    public function withTextFile(string $path): self
+    {
+        return new self($this->delivery, $this->revision, $this->attempt, $this->message, $this->contact,
+            $this->instance, $this->channel, "Full message from the phone, read it entirely in this file:\n".$path, $this->deadline, [],
+            $this->guideAt, $this->parent, $this->excerpt);
+    }
+
     // Called only on an authenticated response to the original dispatch.
     public static function fromDispatch(array $payload, string $requestId, ?int $guideAt = null): ?self
     {

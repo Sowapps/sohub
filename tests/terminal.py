@@ -56,6 +56,16 @@ class Handler(BaseHTTPRequestHandler):
                 self.server.references.append(match[1])
                 matched = match[2]
                 break
+            if match and 'Full message from the phone' in match[2]:
+                # A text the line cannot carry. The model sees only a private file path.
+                body = match[2] if isinstance(match,tuple) else json.loads(match[2])
+                path = Path(body.partition('file:\n')[2])
+                assert re.fullmatch('/tmp/sohub-[a-f0-9]{32}.txt',str(path))
+                assert path.stat().st_mode & 0o077 == 0
+                self.server.texts.append((path,path.read_text()))
+                self.server.references.append(match[1])
+                matched = 'Text file'
+                break
             if match and 'Three images' in match[2]:
                 body = match[2] if isinstance(match,tuple) else json.loads(match[2])
                 content, _, images = body.partition('\nAttached images:\n')
@@ -107,7 +117,7 @@ class Handler(BaseHTTPRequestHandler):
             self.server.accepted.set()
             if matched != 'Please review':
                 self.server.release.wait(20)
-        text={SAMPLE:REPLY, 'Three images':'Photos received', ENCODED:SECOND, 'Please review':'Guided result', 'After renewal':'Renewal confirmed', 'Priority: "High"':'Priority confirmed'}.get(matched, 'Fixture metadata')
+        text={SAMPLE:REPLY, 'Three images':'Photos received', ENCODED:SECOND, 'Please review':'Guided result', 'Text file':'Whole text received', 'After renewal':'Renewal confirmed', 'Priority: "High"':'Priority confirmed'}.get(matched, 'Fixture metadata')
         if matched and matched.startswith('queue '):
             text = 'Reply to '+matched
         if self.path.startswith('/v1/responses'):
@@ -163,6 +173,7 @@ def probe(client, browser=False, full=False):
         server.receipts=[]
         server.references=[]
         server.queued_images=[]
+        server.texts=[]
         server.guided=threading.Event()
         server.accepted=threading.Event()
         server.release=threading.Event()
@@ -395,8 +406,6 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                 assert 'e65be464-' not in screen()
                 print(client,'verified interrupted paste cleared, local change retained, no submission')
                 check('punctuation','checked')
-                check('command','deferred')
-                check('repeat-command','no')
                 if client=='codex':
                     mux('send-keys','-t',target,'-l','--','/permissions')
                     time.sleep(.4)
@@ -455,9 +464,15 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                 check('answer','sent')
                 check('answer','waiting')
                 check('ready','yes')
-                before = screen().count('[SoHub')
-                check('oversize','deferred')
-                assert screen().count('[SoHub') == before
+                for command, text in [('oversize','a'*1024), ('command','/exit')]:
+                    check(command,'transmitted')
+                    until(lambda:len(server.texts)==1,'text file')
+                    path, body = server.texts.pop()
+                    assert body == text
+                    time.sleep(1.2)
+                    check('answer','sent')
+                    check('ready','yes')
+                    assert not path.exists(), 'The private text is removed after its turn'
                 for command, reply in [('long',SECOND), ('send',REPLY)]:
                     check(command,'transmitted')
                     check('replay','transmitted')
@@ -468,7 +483,7 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     check('answer','sent')
                     check('answer','waiting')
                     check('ready','yes')
-                expected = [SAMPLE] + (['Please review'] if client == 'codex' else []) + [ENCODED,SAMPLE]
+                expected = [SAMPLE] + (['Please review'] if client == 'codex' else []) + ['Text file']*2 + [ENCODED,SAMPLE]
                 assert server.receipts == expected
                 assert len(set(server.references)) == len(expected)
                 if client == 'codex':

@@ -12,6 +12,8 @@ interface Management
 
     public function quota(Context $caller): array;
 
+    public function withdraw(Context $caller, string $message): void;
+
     public function timing(Context $caller, ?string $contact, ?\stdClass $change): array;
 
     public function change(Context $caller, Operation $operation, \stdClass $input): Outcome;

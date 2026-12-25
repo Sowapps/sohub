@@ -196,9 +196,8 @@ while ($line = fgets(STDIN)) {
         'offer' => $driver->supports($session->contact, $session->instance, (string) Uuid::v7()) ? 'yes' : 'no',
         'retry-ready' => $driver->supports($session->contact, $session->instance, $last->delivery) ? 'yes' : 'no',
         'ready' => $driver->supports($session->contact, $session->instance) ? 'yes' : 'no',
-        'command' => $driver->submit($command = $make('/exit'))->value,
-        'repeat-command' => $driver->supports($session->contact, $session->instance, $command->delivery) ? 'yes' : 'no',
-        'oversize' => $driver->submit($make(str_repeat('a', 1024)))->value,
+        'command' => $driver->submit($last = $make('/exit'))->value,
+        'oversize' => $driver->submit($last = $make(str_repeat('a', 1024)))->value,
         'long' => $driver->submit($last = $make($argv[7]))->value,
         'race' => $driver->submit($last = $make('Racing draft '.str_repeat('more words ', 56).'end'))->value,
         'stale' => $driver->submit($make('Earlier work', time()-60))->value,
@@ -213,7 +212,7 @@ while ($line = fgets(STDIN)) {
             array_pop($waiting);
         }
         $expected = match (trim($line)) {
-            'photos', 'guide-photos' => 'Photos received',
+            'photos', 'guide-photos' => 'Photos received', 'oversize', 'command' => 'Whole text received',
             'long' => "Second answer\nWith another line.", 'guide' => 'Guided result', default => 'Echo local 42',
         };
         $waiting[] = [$last->message, $expected];

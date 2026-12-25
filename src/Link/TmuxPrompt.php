@@ -112,6 +112,27 @@ final class TmuxPrompt implements GuardedPrompt
         if (!$this->preserve) $this->clearImages();
     }
 
+    // Private to this account, and removed with the attachments of the same turn.
+    private function store(string $extension, string $bytes): ?string
+    {
+        $mask = umask(0077);
+        try {
+            $file = '/tmp/sohub-'.bin2hex(random_bytes(16)).'.'.$extension;
+            $handle = fopen($file, 'xb');
+            if (!$handle) {
+                return null;
+            }
+            $this->files[] = $file;
+            try {
+                return fwrite($handle, $bytes) === strlen($bytes) ? $file : null;
+            } finally {
+                fclose($handle);
+            }
+        } finally {
+            umask($mask);
+        }
+    }
+
     private function download(SubmissionRequest $request): ?SubmissionRequest
     {
         if (!$this->images || !$this->ready($request->delivery, $request->guideAt)) {
@@ -122,18 +143,8 @@ final class TmuxPrompt implements GuardedPrompt
         try {
             foreach ($request->images as $image) {
                 [$extension, $bytes] = $this->images->image($image, $request->attempt);
-                $file = '/tmp/sohub-'.bin2hex(random_bytes(16)).'.'.$extension;
-                $handle = fopen($file, 'xb');
-                if (!$handle) {
+                if (!$this->store($extension, $bytes)) {
                     return null;
-                }
-                $this->files[] = $file;
-                try {
-                    if (fwrite($handle, $bytes) !== strlen($bytes)) {
-                        return null;
-                    }
-                } finally {
-                    fclose($handle);
                 }
             }
             return $request->withPaths(array_slice($this->files, $start));
@@ -248,6 +259,10 @@ final class TmuxPrompt implements GuardedPrompt
             }
         }
         $literal = $this->log->editor->literal($request);
+        if ($literal === null && $this->ready($request->delivery, $request->guideAt) && $file = $this->store('txt', $request->text)) {
+            $request = $request->withTextFile($file);
+            $literal = $this->log->editor->literal($request);
+        }
         if ($literal === null) {
             // Unsupported immutable content stays pending without a dispatch loop.
             if (count($this->unsupported) >= 1024) {

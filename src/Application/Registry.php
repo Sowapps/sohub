@@ -46,6 +46,14 @@ final readonly class Registry
         });
     }
 
+    // Take back one's own message while no terminal has received it.
+    public function withdraw(string $contextId, string $message): void
+    {
+        $this->transaction->transaction(function () use ($contextId, $message) {
+            $this->management->withdraw($this->access->current($contextId), $message);
+        });
+    }
+
     // Provider capacity belongs to the signed-in person. No delegate or represented caller reads it.
     public function quota(string $contextId): array
     {

@@ -1,0 +1,75 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+// Runs after held.php. A message outlives the sign-in that sent it, and its author can take it back.
+use Sowapps\SoHub\Infrastructure\Database;
+use Sowapps\SoHub\Protocol\Operation;
+use Symfony\Component\HttpFoundation\Request;
+
+$life = new Database($db);
+$life->run("UPDATE message SET expires_at = clock_timestamp() - interval '1 minute' WHERE target_id IN (?, ?)
+    AND expires_at > clock_timestamp()", [$contact, $otherContact]);
+// Straight to the registry: the previous exercise deliberately used up this host's request budget.
+$lifeHost = $life->run('SELECT context_id FROM managed_credential WHERE fingerprint = ?', [hash('sha256', $key)])->fetchColumn();
+$polled = static fn (array $message): bool => str_contains(json_encode($f->registry->call($lifeHost, Operation::Poll, (object) [])->result), $message['deliveries'][0]['id']);
+$fresh = static function (string $body) use ($deliver, $contact, $shorten): array {
+    $message = $deliver($contact, $body);
+    $shorten($message['id'], '20 hours');
+    return $message;
+};
+$senderOf = static fn (string $id) => $life->run('SELECT context_id FROM message_audit WHERE message_id = ?', [$id])->fetchColumn();
+
+$sent = $fresh('Written before the sign-in ended');
+$context = $senderOf($sent['id']);
+$until = $life->run('SELECT expires_at FROM access_context WHERE id = ?', [$context])->fetchColumn();
+$f->check($polled($sent), 'An ordinary waiting message is offered to its session');
+// Natural expiry: the context ends by itself, one second from its last message.
+$life->run("UPDATE access_context SET expires_at = clock_timestamp() - interval '1 millisecond' WHERE id = ?", [$context]);
+$f->check($polled($sent), 'The message survives the natural end of the sign-in');
+$life->run("UPDATE message SET created_at = clock_timestamp() - interval '25 hours' WHERE id = ?", [$sent['id']]);
+$f->check(!$polled($sent), 'Never beyond a day after acceptance');
+$life->run('UPDATE message SET created_at = clock_timestamp() WHERE id = ?', [$sent['id']]);
+$f->check(!$polled($sent), 'Nothing dated after the end of the access is delivered');
+$life->run("UPDATE message SET created_at = clock_timestamp() - interval '1 minute' WHERE id = ?", [$sent['id']]);
+$f->check($polled($sent), 'The same message is offered again within the rule');
+$life->run('UPDATE access_context SET revoked_at = clock_timestamp() WHERE id = ?', [$context]);
+$f->check(!$polled($sent), 'A withdrawn access delivers nothing');
+$life->run('UPDATE access_context SET revoked_at = NULL WHERE id = ?', [$context]);
+
+// Signing out revokes the login, even when the access had already ended.
+$db->beginTransaction();
+$hasLogin = (bool) $life->run("SELECT 1 FROM information_schema.tables WHERE table_name = 'web_login'")->fetchColumn();
+$f->check($hasLogin, 'The login table exists');
+$login = $life->run('SELECT l.id FROM login_session l JOIN web_login w ON w.login_id = l.id WHERE w.context_id = ?', [$context])->fetchColumn();
+if ($login) {
+    $life->run('UPDATE login_session SET revoked_at = clock_timestamp() WHERE id = ?', [$login]);
+    $f->check(!$polled($sent), 'A sign-out stops the waiting message');
+}
+$db->rollBack();
+$life->run('UPDATE access_context SET expires_at = ? WHERE id = ?', [$until, $context]);
+
+$post = static fn (string $body, string $view, array $headers = []) => $web->handle(Request::create($origin.'/app/withdraw', 'POST',
+    server: $headers + ['HTTP_AUTHORIZATION' => 'Bearer test-web-phone', 'HTTP_X_SOHUB_VIEW' => $view], content: $body))->getStatusCode();
+$f->check($post($sent['id'], $f->id('other')) === 403 && $post('not-an-id', $ctx) === 400, 'Another view or a malformed identifier is refused');
+$withdraw = static function (string $id, string $viewer) use ($f): int {
+    try {
+        $f->registry->withdraw($viewer, $id);
+    } catch (Sowapps\SoHub\Protocol\Fault $fault) {
+        return $fault->status;
+    }
+    return 204;
+};
+$f->check($withdraw((string) Symfony\Component\Uid\Uuid::v7(), $ctx) === 404, 'An unknown message is hidden');
+$f->check($withdraw($sent['id'], $f->id('other')) === 404 && $polled($sent), 'Another person cannot withdraw it');
+$f->check($withdraw($sent['id'], $ctx) === 204 && !$polled($sent), 'A withdrawn message leaves the queue');
+$f->check($withdraw($sent['id'], $ctx) === 204, 'Withdrawing twice is the same result');
+$kept = $life->run('SELECT d.state, m.withdrawn_at IS NOT NULL AS taken FROM message m JOIN delivery d ON d.message_id = m.id WHERE m.id = ?',
+    [$sent['id']])->fetch(PDO::FETCH_ASSOC);
+$f->check($kept === ['state' => 'expired', 'taken' => true], 'The withdrawal is recorded');
+
+$next = $deliver($contact, 'Already handed over');
+$life->run("INSERT INTO delivery_attempt (id, organization_id, context_id, delivery_id, instance_id, request_id, request_expires_at, expected_revision, submit_before)
+    SELECT gen_random_uuid(), d.organization_id, ?, d.id, m.target_instance_id, gen_random_uuid(), clock_timestamp() + interval '1 minute', d.revision,
+        clock_timestamp() + interval '1 minute' FROM delivery d JOIN message m ON m.id = d.message_id WHERE m.id = ?", [$lifeHost, $next['id']]);
+$f->check($withdraw($next['id'], $ctx) === 409, 'A message being handed to the session stays there');

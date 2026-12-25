@@ -1,0 +1,6 @@
+# @author Florent HAZARD <f.hazard@sowapps.com>
+# Project identity for the Forge tools, including the Claude Code status line.
+app:
+  name: sohub
+  label: 'SoHub'
+  code: SH

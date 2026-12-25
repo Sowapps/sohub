@@ -60,14 +60,37 @@ final readonly class CurrentAccess implements Access
 
     public function current(string $contextId): Context
     {
-        $row = $this->db->run(<<<'SQL'
+        return $this->load($contextId, 'a.revoked_at IS NULL AND a.expires_at > clock_timestamp()', []);
+    }
+
+    public function sender(string $contextId, string $acceptedAt): Context
+    {
+        return $this->load($contextId, self::alive('a', '(SELECT CAST(:accepted AS timestamptz) AS created_at)'), ['accepted' => $acceptedAt]);
+    }
+
+    /**
+     * SQL condition for the sender of an accepted message. A sign-in that ended by itself keeps what it had
+     * sent for a day. Sign-out and withdrawal revoke the context or its login and never qualify.
+     */
+    public static function alive(string $context, string $message = 'm'): string
+    {
+        $sent = str_starts_with($message, '(') ? "(SELECT x.created_at FROM $message x)" : "$message.created_at";
+        return "($context.revoked_at IS NULL AND ($context.expires_at > clock_timestamp()
+            OR ($sent <= $context.expires_at AND $sent > clock_timestamp() - interval '24 hours'
+                AND NOT EXISTS (SELECT 1 FROM web_login w JOIN login_session l ON l.id = w.login_id
+                    WHERE w.context_id = $context.id AND l.revoked_at IS NOT NULL))))";
+    }
+
+    private function load(string $contextId, string $condition, array $params): Context
+    {
+        $row = $this->db->run(<<<SQL
             SELECT a.*
             FROM access_context a
             JOIN organization o ON o.id = a.organization_id AND o.enabled
             JOIN membership m ON m.organization_id = a.organization_id AND m.actor_id = a.actor_id AND m.enabled
-            WHERE a.id = :id AND a.revoked_at IS NULL AND a.expires_at > clock_timestamp()
+            WHERE a.id = :id AND $condition
             FOR SHARE OF a, o, m
-            SQL, ['id' => $contextId])->fetch(PDO::FETCH_ASSOC);
+            SQL, ['id' => $contextId] + $params)->fetch(PDO::FETCH_ASSOC);
         if (!$row) {
             throw Fault::denied();
         }
@@ -174,7 +197,7 @@ final readonly class CurrentAccess implements Access
 
     public static function checkSender(Access $access, array $row): void
     {
-        $sender = $access->current($row['context_id']);
+        $sender = $access->sender($row['context_id'], $row['created_at']);
         if (Operation::resolve($row['operation'], $row['major']) !== Operation::Send
             || !in_array(Operation::Send, $sender->operations, true) || $sender->source !== $row['source_id']
             || $sender->actor !== $row['actor_id'] || $sender->represented !== $row['represented_id']

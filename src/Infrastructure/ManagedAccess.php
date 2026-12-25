@@ -111,6 +111,30 @@ final readonly class ManagedAccess implements Management
         }
     }
 
+    public function withdraw(Context $caller, string $message): void
+    {
+        // Same lock as a host dispatch. Whichever comes first decides, and the other sees the result.
+        $row = $this->db->run(<<<'SQL'
+            SELECT d.id, d.state, m.withdrawn_at, jsonb_exists(m.content, 'answers') AS answer FROM delivery d
+            JOIN message m ON m.id = d.message_id
+            WHERE m.id = ? AND m.organization_id = ? AND m.source_id = ? AND m.actor_id = ?
+                AND m.channel IN ('web', 'phone') FOR UPDATE OF d, m
+            SQL, [$message, $caller->organization, $caller->source, $caller->actor])->fetch(PDO::FETCH_ASSOC);
+        if (!$row || $caller->represented || $caller->delegation) {
+            throw Fault::hidden();
+        }
+        if ($row['withdrawn_at'] !== null) {
+            return;
+        }
+        if ($row['answer'] || $row['state'] !== 'recorded' || $this->db->run(
+            "SELECT 1 FROM delivery_attempt WHERE delivery_id = ? AND outcome IS DISTINCT FROM 'deferred'", [$row['id']])->fetchColumn()) {
+            throw new Fault('already_sent', 409, 'The session may already have this message.');
+        }
+        $this->db->run('UPDATE message SET withdrawn_at = clock_timestamp(), requested_until = coalesce(requested_until, expires_at),
+            expires_at = least(expires_at, clock_timestamp()) WHERE id = ?', [$message]);
+        $this->db->run("UPDATE delivery SET state = 'expired', revision = revision + 1, changed_at = clock_timestamp() WHERE id = ?", [$row['id']]);
+    }
+
     public function quota(Context $caller): array
     {
         return (new Quota($this->db))->view($caller->actor);

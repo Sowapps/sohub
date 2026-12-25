@@ -109,6 +109,22 @@ final readonly class Web
         if ($request->getPathInfo() === '/app/preferences') {
             return $this->preferences($request);
         }
+        if ($request->getPathInfo() === '/app/withdraw' && $request->getRealMethod() === 'POST') {
+            $id = $this->identity->authenticate($request, 'web');
+            if (!$id || $request->headers->get('X-SoHub-View') !== $id) {
+                return new Response('', $id ? 403 : 401);
+            }
+            try {
+                if (!Uuid::isValid($message = $request->getContent())) {
+                    throw Fault::invalid();
+                }
+                $this->registry->admit($id);
+                $this->registry->withdraw($id, $message);
+                return new Response('', 204, ['Cache-Control' => 'no-store']);
+            } catch (Fault $error) {
+                return new Response('', $error->status);
+            }
+        }
         if ($request->getPathInfo() === '/app/quota' && $request->getRealMethod() === 'GET') {
             $headers = ['Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff'];
             $id = $this->identity->authenticate($request, 'web');
