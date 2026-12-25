@@ -97,7 +97,7 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
     }
     const stale = epoch => !visible() || (managing ? epoch !== adminEpoch : lateRead(epoch));
     const inbox = typeof watchInbox === 'function' ? watchInbox(managing,visible,stale) : null;
-    let unread = false;
+    let unread = false, missed = 0;
     const status = document.querySelector('#inboxStatus');
     function indicator(value) {
         const tab = document.querySelector('.tabs [data-view="contacts"], .tabs a[href="/app/"]');
@@ -135,6 +135,7 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
         try {
             const result = managing ? await request('messages.inbox',null,{scope:'all'})
                 : await request('messages.inbox.v1?scope=all');
+            missed = 0;
             if (stale(epoch)) return;
             indicator(Boolean(result.unopened));
             for (const item of result.items) {
@@ -187,16 +188,18 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
                 && !loadingDirectory && !directoryExpanded) void load(false,true);
         } catch {
             if (status && navigator.onLine && !document.hidden) status.hidden = false;
-            if (visible() && !managing && active && !active.receiptFailed
+            // Nobody else brings this message: try again, further apart, until it is here.
+            missed = Math.min(missed+1,6);
+            if (visible() && !managing && active && !active.receiptFailed && missed >= 4
                 && active.history.some(row => row.direction === 'incoming' && row.text === undefined)) {
                 active.receiptFailed = true;
                 renderChat();
             }
         } finally {
             receiving = false;
-            if (again) {
+            if (again || missed) {
                 again = false;
-                if (visible()) timer = setTimeout(receive, 500);
+                if (visible() && !timer) timer = setTimeout(receive, missed ? Math.min(15000,250*2**missed) : 500);
             }
         }
     }

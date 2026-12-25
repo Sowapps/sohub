@@ -34,11 +34,7 @@ function disconnect() {
     stopped = true;
     document.dispatchEvent(new Event('sohub-ended'));
     form.replaceChildren();
-    const notice = node('div','','end accessEnded');
-    const link = node('a',t.returnToHub,'primary');
-    link.href = '/app/';
-    notice.append(node('p',t.denied),link);
-    document.body.replaceChildren(notice);
+    void accessEnded(t,document.body.dataset.scope);
 }
 
 async function request(name, write, cursor) {
@@ -207,7 +203,7 @@ function list(title, operation, render, parent = sections) {
             if (next) container.append(more);
             else if (!container.querySelector('.row')) container.append(node('p', t.blank, 'meta'));
         } catch {
-            container.append(node('p', t.unavailable));
+            container.append(node('p', t.stillLoading));
         }
     }
     page();
@@ -247,7 +243,7 @@ async function locks() {
             container.append(row(title, state[key] ? t.closed : t.open, can('installation.configure') ? [control] : []));
         }
     } catch {
-        container.append(node('p', t.unavailable));
+        container.append(node('p', t.stillLoading));
     }
 }
 
@@ -311,7 +307,7 @@ function tokens() {
                     targets.append(more);
                 }
             } catch {
-                targets.append(node('p', t.unavailable));
+                targets.append(node('p', t.stillLoading));
             }
         }
         operation.addEventListener('change', () => page());

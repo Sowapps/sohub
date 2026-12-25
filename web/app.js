@@ -17,6 +17,7 @@ let retryAt = 0;
 let loadingDirectory = false;
 let directoryExpanded = false;
 let directorySnapshot;
+let directoryMissed = 0;
 // Reads are stamped with the suspension epoch they start in. A response that finishes after
 // a suspension (or while hidden/offline) keeps its content but never counts as a live sample.
 let readEpoch = 0;
@@ -68,11 +69,7 @@ function endAccess(preserve = false) {
     directorySnapshot = null;
     next = null;
     active = null;
-    const notice = element('div','','end accessEnded');
-    const link = element('a', t.returnToHub, 'primary');
-    link.href = '/app/';
-    notice.append(element('p', t.denied), link);
-    document.body.replaceChildren(notice);
+    void accessEnded(t,scope);
 }
 
 function throttle(response) {
@@ -133,6 +130,16 @@ function network() {
 }
 
 const previews = new WeakMap();
+// A quoted message can be older than the page read so far. Read that one alone, and say missing only when it is.
+const quotes = new Map();
+async function quoted(chat, id, node) {
+    if (!quotes.has(id)) quotes.set(id,rights.includes('messages.get') ? request('messages.get.v1?message_id='+id)
+        .then(found => shortQuote({text:found.content?.text}))
+        .catch(error => { if (error.message !== 'not_found') quotes.delete(id); return error.message === 'not_found' ? t.missingQuote : ''; }) : Promise.resolve(t.missingQuote));
+    node.textContent = t.olderMessage;
+    const text = await quotes.get(id);
+    if (text && node.isConnected && active === chat) node.textContent = text;
+}
 function shortQuote(item) {
     if (!item?.text) return t.missingQuote;
     if (previews.has(item)) return previews.get(item);
@@ -346,7 +353,9 @@ function renderChat() {
             const quote = element('blockquote', '');
             const jump = element('button','','jump');
             jump.type = 'button';
-            jump.append(element('span', t.inReplyTo + ' '),element('bdi', shortQuote(parent)));
+            const words = element('bdi', parent ? shortQuote(parent) : '');
+            jump.append(element('span', t.inReplyTo + ' '),words);
+            if (!parent) void quoted(active,item.replyTo,words);
             const current = active;
             jump.onclick = () => revealMessage(current,item.replyTo);
             quote.append(jump);
@@ -362,7 +371,7 @@ function renderChat() {
         if (item.recovered && !item.observed) bubble.querySelector('small').textContent = t.recovered;
         if (item.text === undefined) {
             const status = item.direction === 'incoming' && ['recorded','expired'].includes(item.state)
-                ? (navigator.onLine ? (active.receiptFailed ? t.unavailable : t.recovering) : t.offlineMessage) : t[item.state] || t.unknown;
+                ? (navigator.onLine ? (active.receiptFailed ? t.stillLoading : t.recovering) : t.offlineMessage) : t[item.state] || t.unknown;
             bubble.querySelector(':scope > p').textContent = status;
             bubble.querySelector('small').hidden = true;
         }
@@ -559,6 +568,7 @@ async function syncHistory(older = false, background = false) {
         if (changed) chat.history = history;
         chat.cursor = cursor;
         chat.syncNotice = '';
+        chat.missed = 0;
         chat.authorized = true;
         if (active === chat && !lateRead(epoch) && rows.some(item => item.unopened)) {
             document.dispatchEvent(new Event('sohub-unopened'));
@@ -566,7 +576,9 @@ async function syncHistory(older = false, background = false) {
         if (!chat.initialized && !chat.recovering && active === chat) void recovery.start(chat);
         else if (chat.initialized && active===chat) void recovery.revisit(chat);
     } catch {
-        if (!lateRead(epoch)) chat.syncNotice = background && chat.updated ? t.staleInbox : t.unavailable;
+        // The next reads follow by themselves. Only a lasting failure is worth a word.
+        chat.missed = (chat.missed || 0)+1;
+        if (!lateRead(epoch)) chat.syncNotice = background && chat.updated ? t.staleInbox : chat.missed < 4 ? '' : t.stillLoading;
     } finally {
         if (chat.syncNotice === t.loading) chat.syncNotice = '';
         chat.syncing = false;
@@ -660,6 +672,7 @@ async function load(append = false, background = false) {
     try {
         const page = await request(view + '.list.v1?' + params);
         if (revision !== generation) return;
+        directoryMissed = 0;
         const late = lateRead(epoch);
         if (late) for (const item of page.items) holdActivity(item.activity);
         const visible = page.items.some(item => !item.archived_at) || (!connectionStarted && page.items.length);
@@ -716,7 +729,8 @@ async function load(append = false, background = false) {
         $('#feedback').textContent = directoryNotice(append ? $('#rows').childElementCount : visible);
     } catch {
         if (revision !== generation) return;
-        $('#feedback').textContent = t.unavailable;
+        directoryMissed++;
+        $('#feedback').textContent = $('#rows').childElementCount ? '' : directoryMissed < 4 ? t.loading : t.stillLoading;
     } finally {
         if (revision === generation) {
             loadingDirectory = false;

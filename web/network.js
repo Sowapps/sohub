@@ -41,3 +41,79 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden) void ask(); });
     void ask();
 })();
+
+// The service can be away while the network works, for example during an update. The app says so once, only when it
+// lasts, waits, and comes back by itself. No other script has to explain it.
+const service = (() => {
+    const copy = JSON.parse(document.body?.dataset.copy || '{}'), plain = window.fetch.bind(window);
+    let away = 0, kind = '', bar, timer;
+    function show() {
+        if (!away || Date.now()-away < 2500 || !navigator.onLine) return bar?.remove();
+        bar ||= Object.assign(document.createElement('div'),{id:'serviceState'});
+        bar.setAttribute('role','status');
+        // A restart takes seconds. Beyond two minutes it is no longer an update.
+        bar.textContent = kind === 'update' && Date.now()-away < 120000 ? copy.updating : copy.unreachable;
+        if (!bar.isConnected) document.body.prepend(bar);
+    }
+    async function ask() {
+        clearTimeout(timer);
+        if (!away) return;
+        try { await window.fetch('/app/network.js',{method:'HEAD',cache:'no-store',redirect:'manual',signal:AbortSignal.timeout(4000)}); }
+        catch { /* Noted below, like any other call. */ }
+        show();
+        if (away) timer = setTimeout(ask,document.hidden ? 15000 : 1500);
+    }
+    function note(status, json) {
+        const down = !status ? 'lost' : status === 502 || status === 504 || (status === 503 && !json) ? 'update' : '';
+        if (down) {
+            kind = down;
+            if (!away) { away = Date.now(); timer = setTimeout(ask,1500); }
+        } else if (away) {
+            away = 0;
+            clearTimeout(timer);
+            bar?.remove();
+            // Everything that waits for the network resumes at once: reads, drafts and messages.
+            window.dispatchEvent(new Event('online'));
+        }
+    }
+    window.fetch = async (input, options) => {
+        const own = String(input?.url || input).replace(location.origin,'').startsWith('/app/');
+        try {
+            const response = await plain(input,options);
+            if (own) note(response.status,(response.headers.get('Content-Type') || '').includes('json'));
+            return response;
+        } catch (error) {
+            if (own && error instanceof TypeError && navigator.onLine) note(0);
+            throw error;
+        }
+    };
+    return {get away() { return !!away; }};
+})();
+
+// The access ended. Say why, once, and give the only useful step. The server decides, never a guess.
+async function accessEnded(copy, scope) {
+    const link = document.createElement('a'), text = document.createElement('p'), box = document.createElement('div');
+    box.className = 'end accessEnded';
+    link.className = 'primary';
+    link.href = '/app/';
+    text.textContent = copy.checkingAccess;
+    box.append(text,link);
+    link.hidden = true;
+    document.body.replaceChildren(box);
+    const say = (words, action) => { text.textContent = words; link.textContent = action; link.hidden = false; };
+    for (let pause = 1000;; pause = Math.min(pause*2,15000)) {
+        try {
+            const answer = await fetch('/app/',{headers:{'X-SoHub-View':scope,'X-SoHub-Check':'1'},cache:'no-store',redirect:'manual',signal:AbortSignal.timeout(6000)});
+            // Signed in again in another tab: this page only has to be read again.
+            if (answer.status === 403) {
+                // Once. A second refusal in a row is a real one.
+                let last = 0;
+                try { last = Number(sessionStorage.getItem('sohub-reread')) || 0; sessionStorage.setItem('sohub-reread',String(Date.now())); } catch {}
+                return Date.now()-last > 20000 ? location.assign('/app/') : say(copy.denied,copy.returnToHub);
+            }
+            if (answer.status === 401 || answer.type === 'opaqueredirect') return say(copy.signedOut,copy.signInAgain);
+            if (answer.status < 500) return say(copy.denied,copy.returnToHub);
+        } catch { /* Away for a moment. Ask again. */ }
+        await new Promise(resolve => setTimeout(resolve,pause));
+    }
+}

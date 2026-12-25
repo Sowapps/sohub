@@ -14,7 +14,7 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
             return await require('./remote.cjs')(context,base,Number(process.env.SOHUB_REMOTE_CYCLES));
         }
         // Independent parts, each with its own page. SOHUB_BROWSER_PART=2/3 runs one share of them, the last one with the journey below.
-        const parts = ['acceptance', 'remote', 'warnings', 'network', 'force', 'continuity', 'parallel', 'thread', 'session-sheet', 'guided', 'lists', 'touch', 'resume', 'inbox', 'retry', 'preferences', 'conversation', 'messages', 'outbox', 'recovery', 'reconnect', 'attachments'];
+        const parts = ['acceptance', 'remote', 'warnings', 'network', 'force', 'continuity', 'parallel', 'thread', 'session-sheet', 'guided', 'lists', 'touch', 'steady', 'resume', 'inbox', 'retry', 'preferences', 'conversation', 'messages', 'outbox', 'recovery', 'reconnect', 'attachments'];
         const [share, of] = (process.env.SOHUB_BROWSER_PART || '1/1').split('/').map(Number);
         assert(share >= 1 && share <= of && of <= 6);
         for (const [index, name] of parts.entries()) {
@@ -143,8 +143,8 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         await idle.getByText('Mobile', {exact: true}).waitFor();
         await click(item('Mobile'), 'Retirer');
         await confirm();
-        await page.getByText('Accès indisponible').waitFor();
-        await idle.getByText('Accès indisponible').waitFor({timeout: 7500});
+        await page.locator('.accessEnded').waitFor();
+        await idle.locator('.accessEnded').waitFor({timeout: 7500});
         assert.equal((await page.reload()).status(), 403);
         assert.deepEqual(errors, []);
         console.log('Mobile access checks passed.');

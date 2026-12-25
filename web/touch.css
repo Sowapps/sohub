@@ -40,3 +40,7 @@ html, body { overscroll-behavior-y: contain }
 /* Reading: the editor steps aside until it is touched again. */
 #conversation form.reading #draft { field-sizing: fixed; height: 44px !important; min-height: 44px; max-height: 44px; overflow: hidden }
 @media (prefers-reduced-motion:no-preference) { #conversation #draft { transition: border-color .14s ease-out } }
+
+/* The service is away for a moment. Above everything, never over a button. */
+#serviceState { position: fixed; inset: calc(6px + env(safe-area-inset-top)) auto auto 50%; translate: -50% 0; width: max-content; max-width: 92vw; padding: 8px 16px; border-radius: 20px;
+    background: #fff6e2; color: #7a4c00; border: 1px solid #e8c98a; font-size: .875rem; font-weight: 600; z-index: 40; pointer-events: none }

@@ -46,7 +46,7 @@ const pictures = (() => {
     }
     async function remove(item) {
         try { await store('readwrite',items => items.delete(item.id)); }
-        catch { return touch.say(t.unavailable); }
+        catch { return touch.say(t.actionFailed); }
         list = list.filter(other => other !== item);
         const shown = document.querySelector('#picture-'+item.id);
         shown?.remove();

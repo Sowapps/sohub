@@ -54,7 +54,7 @@ const sessions = (() => {
                 ...(action === 'close' ? {capabilities: [], archived_at: new Date().toISOString()} : {filed: action === 'file' ? true : undefined})};
             touch.say(done);
         } catch (error) {
-            touch.say(error.status === 404 ? t.missing : t.unavailable);
+            touch.say(error.status === 404 ? t.missing : t.actionFailed);
         }
         void load(false, true);
         void count(true);
@@ -90,7 +90,7 @@ const sessions = (() => {
                 return;
             }
             touch.say(t.reopenFailed);
-        } catch { touch.say(t.unavailable); }
+        } catch { touch.say(t.actionFailed); }
         finally { if (reopening === mark) reopening = null; }
     }
 
@@ -117,7 +117,7 @@ const sessions = (() => {
                 if (active === chat) done(chat);
                 void count(true);
             } catch (error) {
-                status.textContent = error.status === 404 ? t.missing : t.unavailable;
+                status.textContent = error.status === 404 ? t.missing : t.actionFailed;
             } finally { button.disabled = false; }
         };
         file.addEventListener('click', () => press(file, active?.point.filed ? 'unfile' : 'file', chat => {
@@ -145,7 +145,7 @@ const sessions = (() => {
             return true;
         } catch (error) {
             if (active === chat) syncHistory(false, true);
-            return error.status === 409 ? t.alreadySent : t.unavailable;
+            return error.status === 409 ? t.alreadySent : t.actionFailed;
         }
     }
     // Hand it over now with every earlier one still waiting. The server decides what can still leave.
@@ -158,7 +158,7 @@ const sessions = (() => {
             return true;
         } catch (error) {
             if (active === chat) syncHistory(false, true);
-            return error.status === 409 ? t.alreadySent : t.unavailable;
+            return error.status === 409 ? t.alreadySent : t.actionFailed;
         }
     }
     const waiting = item => item.direction !== 'incoming' && !item.observed && item.state === 'recorded' && !item.withdrawnAt

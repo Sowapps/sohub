@@ -800,7 +800,7 @@ async function exchange(phone, token, renewed=false) {
         assert.equal((await logout).status(),303,'Sign out must invalidate the login and redirect');
         await desk.waitForURL(account+'/home');
         await desk.locator('[name=email]').waitFor();
-        await phone.getByText('Access unavailable').waitFor();
+        await phone.locator('.accessEnded').waitFor();
         if (e.TEST_OUTAGE) {
             const worker = profile.serviceWorkers().find(w => w.url() === hub+'/app/worker.js');
             const result = await worker.evaluate(async endpoint => {

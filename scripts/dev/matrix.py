@@ -33,7 +33,7 @@ COST = {'codex': 145, 'claude': 110, 'terminal': 78, 'outage': 68, 'endurance': 
 # What the real clients exercise. Anything here makes them run again.
 # Operator decision, 25 December 2026: real clients run when they are the subject, never as a routine.
 RELAY = re.compile(r'src/Link/|src/Infrastructure/(HostLink|SessionAccess|LocalEnrollment)\.php|scripts/(link|offer|snapshot|publish|reopen)\.'
-                   r'|scripts/dev/(links|driver|forge-link|agent|renewal|queued)\.py|tests/(terminal|bridge|reconnect|capture|editor|tmux)\.')
+                   r'|scripts/dev/(links|driver|forge-link|agent|renewal|queued)\.py')
 TOUCHES = ((re.compile(r'tests/(access|account|run|Fixture)[^/]*\.php|tests/(account|http)/|composer\.|public/'), SHARES),
            (re.compile(r'web/|tests/access/.*\.cjs|src/Http/'), ('archive-web1', 'archive-web2', 'archive-web3', 'archive-phone')),
            (re.compile(r'src/(Infrastructure|Application|Http|Protocol|Identity)/|database/|tests/access/.*\.php'), ('archive-access1', 'archive-access2', 'archive-core')),
