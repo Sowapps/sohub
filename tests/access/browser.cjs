@@ -13,28 +13,17 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         if (process.env.SOHUB_REMOTE_CYCLES) {
             return await require('./remote.cjs')(context,base,Number(process.env.SOHUB_REMOTE_CYCLES));
         }
-        await require('./acceptance.cjs')(context,base);
-        await require('./remote.cjs')(context,base);
-        await require('./warnings.cjs')(context,base);
-        await require('./network.cjs')(context,base);
-        await require('./force.cjs')(context,base);
-        await require('./continuity.cjs')(context, base);
-        await require('./parallel.cjs')(context, base);
-        await require('./thread.cjs')(context, base);
-        await require('./session-sheet.cjs')(context, base);
-        await require('./guided.cjs')(context, base);
-        await require('./lists.cjs')(context, base);
-        await require('./touch.cjs')(context, base);
-        await require('./resume.cjs')(context, base);
-        await require('./inbox.cjs')(context, base);
-        await require('./retry.cjs')(context, base);
-        await require('./preferences.cjs')(context, base);
-        await require('./conversation.cjs')(context, base);
-        await require('./messages.cjs')(context, base);
-        await require('./outbox.cjs')(context, base);
-        await require('./recovery.cjs')(context, base);
-        await require('./reconnect.cjs')(context, base);
-        await require('./attachments.cjs')(context, base);
+        // Independent parts, each with its own page. SOHUB_BROWSER_PART=2/3 runs one share of them, the last one with the journey below.
+        const parts = ['acceptance', 'remote', 'warnings', 'network', 'force', 'continuity', 'parallel', 'thread', 'session-sheet', 'guided', 'lists', 'touch', 'resume', 'inbox', 'retry', 'preferences', 'conversation', 'messages', 'outbox', 'recovery', 'reconnect', 'attachments'];
+        const [share, of] = (process.env.SOHUB_BROWSER_PART || '1/1').split('/').map(Number);
+        assert(share >= 1 && share <= of && of <= 6);
+        for (const [index, name] of parts.entries()) {
+            if (process.env.SOHUB_BROWSER_ONLY ? process.env.SOHUB_BROWSER_ONLY !== name : of > 1 && index % of !== share-1) continue;
+            const begun = Date.now();
+            await require('./'+name+'.cjs')(context, base);
+            console.log('Part '+name+' '+((Date.now()-begun)/1000).toFixed(1)+' s');
+        }
+        if (share !== of || process.env.SOHUB_BROWSER_ONLY) return;
         const page = await context.newPage();
         page.setDefaultTimeout(5000);
         const errors = [];

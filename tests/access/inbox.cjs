@@ -168,7 +168,13 @@ module.exports = async function inbox(context,base) {
         if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/inbox-settings.png'});
         gate=pause();
         await open.click();
-        await provisional.getByText('Across settings').waitFor();
+        await provisional.getByText('Across settings').waitFor().catch(async error=>{
+            // Rare under load and never reproduced alone. Keep the state that explains the next one.
+            console.log('Preview missing',await page.evaluate(()=>JSON.stringify({path:location.pathname,unread:active?.point.unread,
+                syncing:active?.syncing,rows:active?.history.length,queue:active?.queue.length,saved:!!sessionStorage.getItem('sohub.inbox.v1'),
+                hidden:document.hidden,blocked})));
+            throw error;
+        });
         assert.equal(await page.evaluate(()=>active.point.id),b);
         assert.equal(unopened().length,2);
         if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/inbox-preview.png'});

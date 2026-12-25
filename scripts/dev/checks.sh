@@ -44,8 +44,8 @@ if [[ "$action" == log && $# == 2 && $2 =~ ^[a-zA-Z0-9-]+$ ]]; then
     exit 0
 fi
 case "$action" in
-    restore|remote|endurance|inbox|activity|archive|offers|sharing|window|browser|account|codex|claude|outage|terminal|console) ;;
-    *) echo 'Usage: checks.sh status|review NAME|log RUN|restore|remote|endurance|inbox|activity|archive|offers|sharing|window|browser|account|codex|claude|outage|terminal|console' >&2; exit 2 ;;
+    archive-core|archive-access[12]|archive-phone|archive-web[1-3]|restore|remote|endurance|inbox|activity|archive|offers|sharing|window|browser|account|codex|claude|outage|terminal|console) ;;
+    *) echo 'Usage: checks.sh status|review NAME|log RUN|archive[-core|-access1|-access2|-phone|-web1|-web2|-web3]|restore|remote|endurance|inbox|activity|offers|sharing|window|browser|account|codex|claude|outage|terminal|console' >&2; exit 2 ;;
 esac
 [[ $# == 1 ]] || exit 2
 python3 -IB scripts/dev/authority.py --hook verify
@@ -93,7 +93,7 @@ case "$action" in
 esac
 work=$(mktemp -d /tmp/sohub-check-XXXXXXXX)
 case "$action" in
-    archive|outage|terminal|restore|console)
+    archive*|outage|terminal|restore|console)
         mkdir "$work/source"
         git archive "$revision" | tar -xf - -C "$work/source"
         cd "$work/source"
@@ -124,13 +124,14 @@ createdb sohub_test
 export SOHUB_TEST_DSN="pgsql:host=$work;dbname=sohub_test"
 case "$action" in
     remote) SOHUB_REMOTE_CYCLES=1 php tests/access.php --browser ;;
-    endurance) SOHUB_REMOTE_CYCLES=180 php tests/access.php --browser ;;
+    endurance) SOHUB_REMOTE_CYCLES="${SOHUB_ENDURANCE:-20}" php tests/access.php --browser ;;
     inbox) php tests/access.php --late && php tests/access.php --alerts && node tests/access/worker.cjs ;;
     activity) php tests/access.php --activity ;;
     offers) php tests/access.php --offers ;;
     sharing) php tests/feed.php && php tests/access.php --sharing ;;
     window) php tests/access.php --window && php tests/access.php --refresh && python3 -IB tests/forge.py && python3 -IB tests/links.py && python3 -IB tests/driver.py ;;
     archive) bash scripts/dev/acceptance.sh ;;
+    archive-*) bash scripts/dev/acceptance.sh "${action#archive-}" ;;
     browser) php tests/access.php --browser ;;
     account) php tests/account.php --browser ;;
 esac

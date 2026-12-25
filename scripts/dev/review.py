@@ -13,6 +13,9 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 
 
+SHARES = ('archive-core', 'archive-access1', 'archive-access2', 'archive-phone', 'archive-web1', 'archive-web2', 'archive-web3')
+
+
 def outcomes(folder, revision):
     runs = collections.defaultdict(list)
     for path in sorted(folder.glob(revision[:10]+'-*.log'), key=lambda p:p.stat().st_mtime):
@@ -20,12 +23,19 @@ def outcomes(folder, revision):
             first = stream.readline(160).decode(errors='replace').strip()
             stream.seek(max(0,path.stat().st_size-256))
             lines = stream.read().decode(errors='replace').splitlines()
-        match = re.fullmatch(r'Start '+revision+r' ([a-z]+)', first)
+        match = re.fullmatch(r'Start '+revision+r' ([a-z]+(?:-[a-z]+[0-9]?)?)', first)
         if not match:
             continue
         name = match[1]
         end = re.fullmatch(r'End '+name+r' (\d+)s exit (\d+)', lines[-1] if lines else '')
         runs[name].append((int(end[1]),int(end[2])) if end else (None,None))
+    # The shares of the archive exercise together are the archive exercise. One missing or failed share proves nothing.
+    shares = {name: runs.pop(name) for name in [*runs] if name.startswith('archive-')}
+    if shares and 'archive' not in runs:
+        last = [shares[name][-1] if name in shares else (None,None) for name in SHARES]
+        whole = all(status == 0 for _, status in last)
+        failed = [row for row in last if row[1]]
+        runs['archive'].append((max(row[0] for row in last),0) if whole else failed[0] if failed else (None,None))
     return runs
 
 
