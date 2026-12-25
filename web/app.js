@@ -283,7 +283,7 @@ function controls() {
             try { navigator.virtualKeyboard?.show(); } catch { /* Native focus remains available. */ }
         }
     }
-    $('.primary').disabled = (recovery.eligible() && !chat.initialized) || !!chat.selecting || !navigator.onLine || (!chat.text.trim() && !attached);
+    $('.primary').disabled = ['listening','writing'].includes($('#dictate')?.dataset.state) || (recovery.eligible() && !chat.initialized) || !!chat.selecting || !navigator.onLine || (!chat.text.trim() && !attached);
     $('#notice').textContent = chat.recoveryFailed ? t.recoveryFailed
         : chat.draftUnavailable ? t.draftUnavailable : chat.notice || (chat.draftFailed ? t.draftFailed : chat.memoryOnly ? t.memoryOnly : '');
 }

@@ -61,6 +61,19 @@ module.exports = async function dictate(context, base) {
         assert.equal(sizes.length,2,'One recording, asked again after a refusal');
         assert(sizes[0] === sizes[1] && sizes[0] > 16000 && sizes[0] < 32000*12);
         assert.equal(sends,0,'The person sends, never the dictation');
+        // Back to the list: the microphone closes at once, and the words wait for their conversation without touching its draft.
+        await page.evaluate(() => { const plain = MediaStreamTrack.prototype.stop; MediaStreamTrack.prototype.stop = function () { window.released = true; return plain.call(this); }; });
+        const draft = await field.inputValue();
+        await mic.tap();
+        await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'listening');
+        assert(await page.locator('.primary').isDisabled());
+        await page.waitForTimeout(900);
+        await page.locator('#back').tap();
+        await page.waitForFunction(() => window.released);
+        await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
+        await page.locator('#rows .row').first().tap();
+        if (!real) await page.waitForFunction(() => document.querySelector('#draft').value.split('trois mots dictés').length === 3);
+        for (const word of draft.split(/\s+/)) assert((await field.inputValue()).includes(word),'The draft is still there');
         assert.deepEqual(errors,[]);
         console.log('Dictation written at the caret and left to the person');
     } finally { await browser.close(); }

@@ -24,6 +24,8 @@
         button.title = label;
         button.setAttribute('aria-label',label);
         button.disabled = state === 'writing';
+        // The message leaves with its last words, or not yet.
+        if (active && !blocked) controls();
     }
     function pcm(chunks, length) {
         const out = new Int16Array(length);
@@ -42,17 +44,22 @@
         }
         return best;
     }
-    function insert(chat, text) {
-        if (!text) return;
-        const start = active === chat ? field.selectionStart : chat.text.length, end = active === chat ? field.selectionEnd : start;
-        const before = chat.text.slice(0,start), after = chat.text.slice(end);
-        const words = (before && !/\s$/.test(before) ? ' ' : '')+text+(after && !/^\s/.test(after) ? ' ' : '');
-        chat.text = before+words+after;
-        recovery.draft(chat);
-        if (active !== chat) return;
-        field.value = chat.text;
-        field.setSelectionRange(start+words.length,start+words.length);
-        field.dispatchEvent(new Event('input',{bubbles:true}));
+    // Words only enter an editor that the person sees and whose saved draft is back. Until then they wait here, so that
+    // they never replace a draft. A conversation closed meanwhile gives them back to be copied.
+    const words = [];
+    const shown = chat => active === chat && !blocked && !document.querySelector('#conversation').hidden;
+    function place() {
+        for (const item of [...words]) {
+            const {chat,text} = item;
+            if (!shown(chat) || (canWrite(chat.point) && recovery.pending(chat))) continue;
+            words.splice(words.indexOf(item),1);
+            if (!canWrite(chat.point)) { touch.menu(t.dictate,[{icon:'copy',label:t.copyText,run:() => touch.copy(text)}],text); continue; }
+            const start = field.selectionStart, before = chat.text.slice(0,start), after = chat.text.slice(field.selectionEnd);
+            const added = (before && !/\s$/.test(before) ? ' ' : '')+text+(after && !/^\s/.test(after) ? ' ' : '');
+            field.value = before+added+after;
+            field.setSelectionRange(start+added.length,start+added.length);
+            field.dispatchEvent(new Event('input',{bubbles:true}));
+        }
     }
     async function write(sound) {
         for (let pause = 800, tries = 0;; pause *= 2, tries++) {
@@ -65,12 +72,17 @@
     }
     // Parts are written in their order, even when one takes longer.
     function hand(job, all) {
-        const part = job;
-        part.work = part.work.then(async () => insert(part.chat,await write(all))).catch(() => { part.lost = true; });
+        job.work = job.work.then(async () => {
+            let text;
+            // A passage that cannot be written leaves a visible mark in its place.
+            try { text = await write(all); } catch { job.lost = true; text = '[…]'; }
+            if (text) words.push({chat:job.chat,text});
+            place();
+        });
     }
     async function start() {
         const chat = active;
-        if (session || blocked || !chat || !canWrite(chat.point)) return;
+        if (session || blocked || !chat || !canWrite(chat.point) || recovery.pending(chat)) return;
         const job = session = {chat, chunks:[], length:0, stopped:false, work:Promise.resolve(), lost:false};
         draw();
         try {
@@ -102,7 +114,7 @@
             navigator.vibrate?.(12);
         } catch (error) {
             job.stopped = true;
-            touch.say(error?.name === 'NotAllowedError' ? t.dictateDenied : t.dictateFailed);
+            touch.say(error?.name === 'NotAllowedError' ? t.dictateDenied : t.dictateAbsent);
             finish(job);
         }
     }
@@ -123,7 +135,12 @@
     // Leaving the page or the conversation ends the recording and keeps what was said.
     const leave = () => { if (session && !session.stopped) void finish(session); };
     document.addEventListener('visibilitychange',() => { if (document.hidden) leave(); else void look(); });
-    document.addEventListener('sohub-contact',() => { if (session && session.chat !== active) leave(); known = 0; void look(); });
+    document.addEventListener('sohub-contact',() => { known = 0; void look(); });
+    // The microphone is only open while its conversation is on screen and can receive a message, whatever the way out.
+    setInterval(() => {
+        if (session && !session.stopped && (!shown(session.chat) || !canWrite(session.chat.point))) leave();
+        if (words.length) place();
+    },300);
     document.addEventListener('sohub-ended',() => { if (session) { session.stopped = true; for (const track of session.stream?.getTracks() || []) track.stop(); } });
     draw();
     void look();

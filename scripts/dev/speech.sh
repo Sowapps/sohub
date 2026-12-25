@@ -17,7 +17,7 @@ case "${1:-}" in
         [[ ! -d "$SOHUB_SPEECH_MODEL" ]] || { echo 'Model already present.'; exit 0; }
         mkdir -p "$store"
         archive="$store/$name.tar.bz2"
-        [[ -f "$archive" ]] || curl -sSfL -o "$archive" "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$name.tar.bz2"
+        [[ -f "$archive" ]] || { curl -sSfL -o "$archive.part" "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$name.tar.bz2" && mv "$archive.part" "$archive"; }
         sha256sum --check --status <<<"$digest  $archive" || { echo 'The archive is not the expected one.' >&2; exit 1; }
         tar -xjf "$archive" -C "$store" --no-same-owner
         # The service runs as another user and only reads.

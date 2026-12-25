@@ -8,7 +8,7 @@ use Sowapps\SoHub\Application\Registry;
 use Sowapps\SoHub\Protocol\{Fault, Operation};
 use Symfony\Component\HttpFoundation\{JsonResponse, Request, Response};
 
-/** Hands a short recording to the local service and returns its text. Neither is written or kept anywhere. */
+/** Hands a short recording to the local service and returns its text. Neither is kept. Buffers of the way stay in memory, see compose.forge.yaml. */
 final readonly class Dictation
 {
     // One minute of 16 kHz, 16-bit, single channel sound.

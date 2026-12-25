@@ -142,6 +142,8 @@ services:
       <<: *environment
       SOHUB_MERCURE_PUBLIC_URL: https://sohub.forge.sowapps.com/.well-known/mercure
       MERCURE_SUBSCRIBER_JWT_KEY: ${MERCURE_SUBSCRIBER_JWT_KEY:-}
+    # A request can be buffered on its way, a recording included. Keep that in memory, never on a disk.
+    tmpfs: ["/tmp:size=96m,mode=1777"]
     networks: [private, outbound]
     healthcheck:
       test: ["CMD", "php", "scripts/health.php"]
@@ -157,6 +159,7 @@ services:
     security_opt: [no-new-privileges:true]
     mem_limit: 96m
     pids_limit: 16
+    tmpfs: ["/tmp:size=64m,uid=33,gid=33,mode=0700"]
     networks: [outbound, live]
     ports: ["8101:8080"]
     volumes:
