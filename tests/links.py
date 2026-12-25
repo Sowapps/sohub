@@ -52,6 +52,22 @@ def fixture(private, name, client='codex', pane='%1'):
     return directory, cfg
 
 
+def swept(links):
+    """Only the abandoned sockets of the ledger go away. A live one, a link and an ordinary file stay."""
+    with tempfile.TemporaryDirectory(prefix='sh-') as raw:
+        ledger = Path(raw).resolve()
+        with socket.socket(socket.AF_UNIX) as dead:
+            dead.bind(str(ledger/'dead.sock'))
+            dead.listen()
+        (ledger/'file.sock').write_text('kept')
+        (ledger/'link.sock').symlink_to(ledger/'dead.sock')
+        with socket.socket(socket.AF_UNIX) as live:
+            live.bind(str(ledger/'live.sock'))
+            live.listen()
+            links['sweep'](ledger)
+            assert sorted(item.name for item in ledger.iterdir()) == ['file.sock', 'link.sock', 'live.sock']
+
+
 def refused(call, message):
     try:
         call()
@@ -367,3 +383,6 @@ with tempfile.TemporaryDirectory() as work:
         os.utime(ledger,(time.time()-age,)*2)
         assert links['typing'](ledger) is busy, (state,age)
 print('Relay reload waits for a submission in progress.')
+
+swept(links)
+print('Socket of a dead relay swept, others kept.')

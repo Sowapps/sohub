@@ -183,6 +183,19 @@ def proc(pid):
     return [head.split()[0], '(' + head.partition('(')[2] + ')', *rest.split()]
 
 
+def listening():
+    rows = (row.split(None,7) for row in Path('/proc/net/unix').read_text(errors='surrogateescape').splitlines()[1:])
+    return {row[7] for row in rows if len(row) == 8 and int(row[3],16) & 0x10000}
+
+
+def sweep(ledger):
+    """A relay that died leaves its socket. Beside the next one it would stop reloads, renewals and posts."""
+    heard = listening()
+    for item in ledger.glob('*.sock'):
+        if str(item) not in heard and not item.is_symlink() and item.is_socket() and item.lstat().st_uid == os.getuid():
+            item.unlink()
+
+
 def identity(cfg):
     """Pin the pane, the exact client process and the transcript. Metadata only, never terminal content."""
     out = sp.check_output(['tmux', '-S', cfg['socket'], 'display-message', '-p', '-t', cfg['pane'],
@@ -246,6 +259,8 @@ def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume
         raise ValueError('Profile path too long for publishing')
     ledger.mkdir(mode=0o700, exist_ok=True)
     owned(ledger, stat.S_ISDIR)
+    if package is None:
+        sweep(ledger)
     compose, env, deadline = runtime(cfg['until'])
     # A new offer names its conversation, so that the phone continues the same thread after a close.
     thread = hashlib.sha256(('sohub.thread.v1/%s/%s' % (cfg['client'],Path(cfg['log']).stem[-36:].lower())).encode()).hexdigest()

@@ -138,6 +138,18 @@ module.exports = async function settings(context,base) {
         assert.equal(writes,0,'The sheet closes without waiting for the server read');
         await page.locator('#details').tap();
         await page.getByText(/Synchronisation en attente/).last().waitFor();
+        // The top margin holds while the sheet scrolls. The rounded edge never cuts the text.
+        const edge = await page.locator('#sessionDetails').evaluate(sheet => {
+            const height = sheet.style.maxHeight;
+            sheet.style.maxHeight = '240px';
+            sheet.scrollTop = 40;
+            const box = sheet.getBoundingClientRect(), moved = sheet.scrollTop;
+            const seen = [4, 12, 19].map(y => document.elementFromPoint(box.x + 60, box.y + y)?.className);
+            sheet.scrollTop = 0;
+            sheet.style.maxHeight = height;
+            return {moved, seen};
+        });
+        assert.deepEqual(edge, {moved: 40, seen: ['handle', 'handle', 'handle']}, 'Fixed top margin on the session sheet');
         assert.equal(await recent.inputValue(),'8');
         assert.equal(await page.locator('#shareMode').inputValue(),'continuous');
         release();

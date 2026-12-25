@@ -92,7 +92,7 @@
 @media (pointer:coarse) { .messageBody { user-select: none } .messageBody a { user-select: text } }
 #messageOptions { position: fixed; inset: auto 0 0; width: min(100%, 540px); max-width: none; max-height: 90dvh;
     margin: 0 auto; border: 0; background: white; color: var(--ink); border-radius: 20px 20px 0 0;
-    box-shadow: 0 3px 25px #0002; padding: 10px 16px max(16px, env(safe-area-inset-bottom)) }
+    box-shadow: 0 3px 25px #0002; border-top: 10px solid white; padding: 0 16px max(16px, env(safe-area-inset-bottom)) }
 #messageOptions::backdrop { background: rgb(20 13 10 / 35%) }
 #messageOptions::before { content: ''; display: block; width: 38px; height: 4px; background: #d6d1cd; margin: 0 auto 6px; border-radius: 8px }
 #messageOptions .messageTitle { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line) }
@@ -210,7 +210,9 @@
 #messageOptions dd { margin:2px 0 }
 @media (max-width:859px) {
     #sessionDetails { width:100%; max-width:none; margin:auto 0 0; border:0; border-radius:22px 22px 0 0; padding:0 20px max(12px,env(safe-area-inset-bottom)) }
-    #sessionDetails .handle { display:grid; justify-items:center; align-items:start; height:20px; padding-top:8px }
+    /* Stays while the sheet scrolls. The rounded edge never cuts the text. */
+    #sessionDetails .handle { display:grid; justify-items:center; align-items:start; height:20px; padding-top:8px;
+        position:sticky; top:0; z-index:2; margin-inline:-20px; background:white }
     #sessionDetails .handle::before { content:''; width:38px; height:4px; background:#d6d1cd; border-radius:8px }
     #conversation .compose:has(#draft:focus) { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; margin-top:4px }
     #conversation .compose:has(#draft:focus) .primary,
