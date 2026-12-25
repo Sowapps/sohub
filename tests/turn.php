@@ -375,6 +375,13 @@ $stopped = $play([$firstInput, $step, $chain($stop, $step)], $firstInput['messag
 $must($stopped->complete() && $stopped->superseded() && $stopped->worked(), 'An ordinary phone task stopped on the computer is settled');
 $first = $play([$firstInput, $step, $chain($tool, $step), $note($guided)], $firstInput['message']['content'], null);
 $must($first->merged() && $first->complete() && $first->answer() === null && !$first->superseded(), 'The earlier message is settled without a second answer');
+// The second message arrives while the client compacts its context, before any answer: an ordinary input of the same turn.
+$late = $chain($prompt($guided), $firstInput);
+$bound = $record('system', ['subtype' => 'compact_boundary', 'parentUuid' => null, 'logicalParentUuid' => $late['uuid']]);
+$both = $chain($say('both answered', 'end_turn'), $bound);
+$start = $play([$firstInput, $late], $firstInput['message']['content'], null);
+$must($start->merged() && !$start->superseded(), 'A message that joins at the very start settles the earlier one');
+$must($play([$late, $bound, $both, $chain($end, $both)], $guided, null)->answer() === 'both answered', 'The later message receives the single answer');
 // Without a tool boundary, the guidance starts the next turn and both messages are answered.
 $own = $prompt($guided);
 $reply = $chain($say('second answer', 'end_turn'), $own);

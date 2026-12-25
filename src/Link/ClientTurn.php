@@ -73,11 +73,15 @@ final class ClientTurn
     public function yields(array $entry): bool
     {
         $note = $entry['attachment'] ?? [];
-        if ($this->client !== AgentClient::Claude || !$this->received || $this->complete()
-            || ($entry['type'] ?? null) !== 'attachment' || ($note['type'] ?? null) !== 'queued_command'
-            || ($note['commandMode'] ?? null) !== 'prompt' || !is_string($note['prompt'] ?? null)
-            || ($entry['sessionId'] ?? null) !== $this->thread || $note['prompt'] === $this->literal
-            || !preg_match("~^(?:\x3a ')?\\[SoHub ~", $note['prompt'])) {
+        $type = $entry['type'] ?? null;
+        $prompt = $type === 'attachment' && ($note['type'] ?? null) === 'queued_command' && ($note['commandMode'] ?? null) === 'prompt'
+            ? $note['prompt'] ?? null : null;
+        // Before its first answer, and while it compacts its context, the client writes the later message as an ordinary input.
+        if ($type === 'user' && !($entry['isMeta'] ?? false) && !($entry['isCompactSummary'] ?? false)
+            && !($entry['isSidechain'] ?? false)) $prompt = $entry['message']['content'] ?? null;
+        if ($this->client !== AgentClient::Claude || !$this->received || $this->complete() || !is_string($prompt)
+            || ($entry['sessionId'] ?? null) !== $this->thread || $prompt === $this->literal
+            || !preg_match("~^(?:\x3a ')?\\[SoHub ~", $prompt)) {
             return false;
         }
         return $this->merged = $this->closed = true;
