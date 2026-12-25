@@ -159,7 +159,7 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 raise
 
-def probe(client, browser=False, full=False):
+def probe(client, browser=False, full=False, left=False):
     with tempfile.TemporaryDirectory(prefix='sohub-test-') as name, ThreadingHTTPServer(('127.0.0.1',0),Handler) as server:
         root=Path(name)
         work=root/'test'
@@ -370,6 +370,54 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     print(command,file=adapter.stdin,flush=True)
                     result=adapter.stdout.readline().strip()
                     assert result==expected,(client,command,result,expected,screen()[-420:])
+                if left:
+                    # A text left in the terminal is put aside for the phone and comes back. A text being typed is not.
+                    server.release.set()
+                    editor=lambda: screen().split('❯')[-1]
+                    check('ready','yes')
+                    mux('send-keys','-t',target,'-l','--','Mon brouillon')
+                    time.sleep(.5)
+                    check('left-ready','no')
+                    check('left','deferred')
+                    time.sleep(6)
+                    mux('send-keys','-t',target,'-l','--',' suite')
+                    time.sleep(5)
+                    check('left-ready','no')
+                    time.sleep(10.5)
+                    check('left-later','no')
+                    check('left-ready','yes')
+                    assert 'Mon brouillon suite' in editor() and not server.receipts
+                    check('left','transmitted')
+                    time.sleep(1.5)
+                    check('answer','sent')
+                    until(lambda:'Mon brouillon suite' in editor(),'draft restored')
+                    # The next one of the series does not wait again.
+                    check('left-ready','yes')
+                    check('left','transmitted')
+                    time.sleep(1.5)
+                    check('answer','sent')
+                    until(lambda:'Mon brouillon suite' in editor(),'draft restored twice')
+                    assert server.receipts == [SAMPLE,SAMPLE], server.receipts
+                    # A second text would replace the one already put aside by the operator: leave both alone.
+                    mux('send-keys','-t',target,'C-s')
+                    until(lambda:'draft stashed' in screen(),'operator stash')
+                    mux('send-keys','-t',target,'-l','--','Autre texte')
+                    time.sleep(.5)
+                    check('left-ready','no')
+                    time.sleep(11)
+                    check('left-ready','no')
+                    assert 'Autre texte' in editor()
+                    mux('send-keys','-t',target,'C-u')
+                    time.sleep(.4)
+                    # A terminal left in its history returns to the live screen.
+                    mux('copy-mode','-t',target)
+                    check('left-ready','no')
+                    time.sleep(11)
+                    check('left-ready','no')
+                    assert mux('display-message','-p','-t',target,'#{pane_in_mode}') == '0'
+                    check('left-ready','yes')
+                    print(client,'PASS forgotten draft kept and restored, operator stash and typing respected, history left open')
+                    return
                 check('ready','yes')
                 check('state','idle')
                 for pause, resume in [
@@ -664,7 +712,7 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
             mux('kill-server',check=False)
             server.shutdown()
 if __name__ == '__main__':
-    if len(sys.argv) < 2 or not all(c in ('codex', 'claude', 'claude-full') for c in sys.argv[1:]):
+    if len(sys.argv) < 2 or not all(c in ('codex', 'claude', 'claude-full', 'claude-left') for c in sys.argv[1:]):
         sys.exit('Usage: python3 -IB tests/terminal.py codex [claude] [claude-full]')
     for client in sys.argv[1:]:
-        probe(client.removesuffix('-full'), full=client == 'claude-full')
+        probe(client.partition('-')[0], full=client in ('claude-full', 'claude-left'), left=client == 'claude-left')

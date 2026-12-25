@@ -187,10 +187,57 @@ final readonly class TmuxEditor
             && $this->client->matches(...[...$sample, null, true, [], $literal]) && $this->current();
     }
 
+    /** Text typed at the computer and not sent, with a certain screen only. */
+    public function draft(): ?string
+    {
+        $sample = $this->frame();
+        $text = $sample ? $this->client->draft(...$sample) : null;
+        return $text !== null && $this->current() ? $text : null;
+    }
+
+    /** Put this exact draft aside with Claude's own command. The next submission brings it back. */
+    public function stash(string $draft): bool
+    {
+        $sample = $this->frame($columns);
+        return $sample && $this->client->draft(...$sample) === $draft
+            && $this->write(null, false, [$sample[1], $sample[2], $columns], 'C-s') && $this->emptied();
+    }
+
+    /** Bring the draft back when nothing was submitted after all. */
+    public function unstash(): void
+    {
+        $sample = $this->frame($columns);
+        if ($sample && $this->emptied(1)) $this->write(null, false, [$sample[1], $sample[2], $columns], 'C-s');
+    }
+
+    private function emptied(int $tries = 20): bool
+    {
+        while ($tries-- > 0) {
+            if ($this->matches() || $this->matches(null, true)) return true;
+            if ($tries) usleep(50_000);
+        }
+        return false;
+    }
+
+    /** Someone left the terminal in its history. Return to the live screen only if it is still at the same place. */
+    public function scrolled(): ?string
+    {
+        $mode = trim(TmuxCommand::run($this->socket, ['display-message', '-p', '-t', $this->pane,
+            '#{pane_in_mode}|#{pane_mode}|#{scroll_position}|#{copy_cursor_x}|#{copy_cursor_y}|#{selection_present}']) ?? '');
+        return str_starts_with($mode, '1|copy-mode|') ? $mode : null;
+    }
+
+    public function unscroll(): void
+    {
+        if ($this->target->attached() && $this->scrolled() !== null) {
+            TmuxCommand::run($this->socket, ['send-keys', '-t', $this->pane, '-X', 'cancel']);
+        }
+    }
+
     // Recheck the process and pane modes inside tmux as well. Only a
     // generated buffer name and an already validated numeric target enter
     // these fixed tmux commands. Never interpolate a prompt or a shell.
-    private function write(?string $buffer, bool $followUp = false, ?array $clear = null): bool
+    private function write(?string $buffer, bool $followUp = false, ?array $clear = null, string $key = 'C-u'): bool
     {
         [, , $leader] = explode('/', $this->process);
         $guard = '#{==:#{pane_pid}|#{pane_dead}|#{pane_in_mode}|#{synchronize-panes}|#{pane_current_command},'
@@ -199,7 +246,7 @@ final readonly class TmuxEditor
             : 'paste-buffer -d -p -r -b '.$buffer.' -t '.$this->pane;
         if ($clear !== null) {
             $guard = '#{&&:'.$guard.',#{==:#{cursor_x}|#{cursor_y}|#{pane_width},'.implode('|',$clear).'}}';
-            $command = 'send-keys -t '.$this->pane.' C-u';
+            $command = 'send-keys -t '.$this->pane.' '.$key;
         }
         return TmuxCommand::run($this->socket, [
             'if-shell', '-F', '-t', $this->pane, $guard, $command, 'display-message -p blocked',

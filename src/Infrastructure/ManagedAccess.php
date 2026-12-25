@@ -161,6 +161,36 @@ final readonly class ManagedAccess implements Management
         $this->db->run("UPDATE delivery SET state = 'expired', revision = revision + 1, changed_at = clock_timestamp() WHERE id = ?", [$row['id']]);
     }
 
+    /** Hand a waiting message over now, during work if needed, together with every earlier one still waiting. */
+    public function force(Context $caller, string $message): void
+    {
+        $row = $this->db->run(<<<'SQL'
+            SELECT m.target_id, m.created_at FROM message m WHERE m.id = ? AND m.organization_id = ? AND m.source_id = ? AND m.actor_id = ?
+                AND m.channel IN ('web', 'phone')
+            SQL, [$message, $caller->organization, $caller->source, $caller->actor])->fetch(PDO::FETCH_ASSOC);
+        if (!$row || $caller->represented || $caller->delegation) {
+            throw Fault::hidden();
+        }
+        if (!CurrentAccess::canGuide($this->db, $caller, $row['target_id'])) {
+            throw Fault::denied();
+        }
+        // Same lock as a host dispatch, oldest first. A message a session may already have is never handed over again.
+        $series = $this->db->run(<<<'SQL'
+            SELECT m.id FROM delivery d JOIN message m ON m.id = d.message_id
+            WHERE m.organization_id = ? AND m.source_id = ? AND m.actor_id = ? AND m.target_id = ? AND m.channel IN ('web', 'phone')
+                AND (m.created_at, m.id) <= (?::timestamptz, ?::uuid)
+                AND d.state = 'recorded' AND m.withdrawn_at IS NULL AND m.expires_at > clock_timestamp()
+                AND NOT EXISTS (SELECT 1 FROM delivery_attempt a WHERE a.delivery_id = d.id AND a.outcome IS DISTINCT FROM 'deferred')
+            ORDER BY m.created_at, m.id FOR UPDATE OF d, m
+            SQL, [$caller->organization, $caller->source, $caller->actor, $row['target_id'], $row['created_at'], $message])->fetchAll(PDO::FETCH_COLUMN);
+        if (!in_array($message, $series, true)) {
+            throw new Fault('already_sent', 409, 'The session may already have this message.');
+        }
+        foreach ($series as $id) {
+            $this->db->run('UPDATE message SET forced_at = coalesce(forced_at, clock_timestamp()) WHERE id = ?', [$id]);
+        }
+    }
+
     public function quota(Context $caller): array
     {
         return (new Quota($this->db))->view($caller->actor);

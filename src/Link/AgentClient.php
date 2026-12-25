@@ -71,6 +71,31 @@ enum AgentClient: string
         return implode("\n", [...array_slice($rows, 0, $y), $found[1].$rest]);
     }
 
+    /**
+     * The text someone typed in Claude's editor and has not sent, or null when there is none or when the screen is
+     * not certain. Claude can put this text aside and restores it by itself after the next submission.
+     */
+    public function draft(string $screen, int $x, int $y): ?string
+    {
+        if ($this !== self::Claude) return null;
+        $raw = explode("\n", $this->unsuggested($screen, $x, $y));
+        $rows = preg_replace('/\x1b\[[0-9;:]*m/', '', $raw);
+        $rule = static fn (string $row): bool => (bool) preg_match('/^─{20,}$/uD', $row);
+        for ($end = $y + 1; isset($rows[$end]) && !$rule($rows[$end]); ++$end) {
+            if (!str_starts_with($rows[$end], '  ')) return null;
+        }
+        if (!isset($rows[$end])) return null;
+        for ($top = $y; $top > 0 && !self::opens($rows[$top - 1], $rows[$end]); --$top) {
+            if (!str_starts_with($rows[$top], '  ')) return null;
+        }
+        if ($top === 0 || !str_starts_with($rows[$top], "❯\u{00a0}")) return null;
+        $text = rtrim(implode("\n", array_slice($rows, $top, $end - $top)));
+        // Dim text is a hint of the client. An earlier text already put aside would be lost by a second one.
+        if (rtrim($text, "\u{00a0} ") === '❯' || preg_match('/❯\x{00a0}(?:\x1b\[7m.\x1b\[0m)?\x1b\[(?:0;)?2m/u', $raw[$top])
+            || str_contains(implode("\n", array_slice($rows, max(0, $top - 3), 2)), 'draft stashed')) return null;
+        return $text;
+    }
+
     // Read only the live editor between its rules. Ignore historic prompts.
     public function matches(string $screen, int $x, int $y, ?string $expected, bool $guiding = false,
         array $queue = [], ?string $guidance = null, ?int $columns = null): bool

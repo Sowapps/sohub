@@ -125,7 +125,7 @@ final readonly class Web
                 return new Response('', $error->status);
             }
         }
-        if ($request->getPathInfo() === '/app/withdraw' && $request->getRealMethod() === 'POST') {
+        if (in_array($request->getPathInfo(), ['/app/withdraw', '/app/force'], true) && $request->getRealMethod() === 'POST') {
             $id = $this->identity->authenticate($request, 'web');
             if (!$id || $request->headers->get('X-SoHub-View') !== $id) {
                 return new Response('', $id ? 403 : 401);
@@ -135,7 +135,8 @@ final readonly class Web
                     throw Fault::invalid();
                 }
                 $this->registry->admit($id);
-                $this->registry->withdraw($id, $message);
+                $request->getPathInfo() === '/app/force'
+                    ? $this->registry->force($id, $message) : $this->registry->withdraw($id, $message);
                 return new Response('', 204, ['Cache-Control' => 'no-store']);
             } catch (Fault $error) {
                 return new Response('', $error->status);

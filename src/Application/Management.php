@@ -14,6 +14,8 @@ interface Management
 
     public function withdraw(Context $caller, string $message): void;
 
+    public function force(Context $caller, string $message): void;
+
     /** @param string $action file, unfile or close */
     public function session(Context $caller, string $contact, string $action): void;
 

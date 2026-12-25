@@ -76,8 +76,9 @@ final readonly class HostLink implements Link
         $params = ['org' => $host->organization, 'context' => $host->id, 'size' => $cursor->limit + 1];
         $sql = <<<'SQL'
             SELECT d.id, d.revision, h.instance_id AS instance, p.id AS contact_point_id,
-                CASE WHEN m.content->>'timing' = 'steer'
-                    THEN to_char(m.created_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END AS guide_at,
+                -- A held guide joins the work running now, not only the one it was written for.
+                CASE WHEN m.content->>'timing' = 'steer' OR m.forced_at IS NOT NULL
+                    THEN to_char(clock_timestamp(), 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END AS guide_at,
                 to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS expires_at
             SQL;
         $sql .= ' '.self::ASSIGNMENT.' '.<<<'SQL'
@@ -184,8 +185,19 @@ final readonly class HostLink implements Link
             'message_id' => $row['message_id'], 'channel' => $row['channel'],
             'operation' => $row['operation'], 'version' => $row['major'],
             'submit_before' => $write->expires_at,
-            'content' => json_decode($row['content'], flags: JSON_THROW_ON_ERROR),
+            'content' => self::content($row),
         ] + $this->replyContext($host, $row), $write->request_id, true);
+    }
+
+    // The host reads a forced message as guidance. An answer to a form travels as its complete text.
+    private static function content(array $row): stdClass
+    {
+        $content = json_decode($row['content'], flags: JSON_THROW_ON_ERROR);
+        if ($row['forced_at'] !== null) {
+            unset($content->answers);
+            $content->timing = 'steer';
+        }
+        return $content;
     }
 
     private function replyContext(Context $host, array $row): array
@@ -263,7 +275,7 @@ final readonly class HostLink implements Link
         $this->db->run('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$host->id.$write->request_id]);
         $select = <<<'SQL'
             SELECT d.id, d.revision, d.state, d.message_id, m.source_id, m.target_id, m.channel, m.operation, m.major,
-                m.content, m.in_reply_to, m.conversation_id, m.actor_id, m.client_id, m.represented_id, audit.session_id, audit.delegation_id, m.created_at,
+                m.content, m.forced_at, m.in_reply_to, m.conversation_id, m.actor_id, m.client_id, m.represented_id, audit.session_id, audit.delegation_id, m.created_at,
                 h.instance_id, audit.context_id, to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline
             SQL;
         $row = $this->db->run($select.', '.self::first().' AS first_in_stream '.self::ASSIGNMENT.' AND d.id = :id FOR UPDATE OF d FOR SHARE OF h, p, member',

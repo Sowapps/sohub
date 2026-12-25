@@ -231,6 +231,7 @@ final readonly class DirectMessages implements Mailbox
                 to_char(proof.withheld_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS withheld_at,
                 to_char(proof.started_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS started_at,
                 to_char(m.withdrawn_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS withdrawn_at,
+                to_char(m.forced_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS forced_at,
                 (m.source_id=s.source AND m.observed_as IS NULL AND d.state IN ('received','read')
                     AND EXISTS (SELECT FROM message r JOIN delivery reply ON reply.message_id=r.id
                         WHERE r.in_reply_to=m.id AND reply.state IN ('received','read')
@@ -305,7 +306,7 @@ final readonly class DirectMessages implements Mailbox
                 $item['original_request_id'] = $row['original_request_id'];
             }
             if ($row['answered']) $item['answered'] = true;
-            foreach (['transmitted_at','queued_at','started_at','withheld_at','withdrawn_at','received_at'] as $timestamp) {
+            foreach (['transmitted_at','queued_at','started_at','withheld_at','withdrawn_at','forced_at','received_at'] as $timestamp) {
                 if (isset($row[$timestamp])) $item[$timestamp] = $row[$timestamp];
             }
             if ($row['unopened']) $item['unopened'] = true;

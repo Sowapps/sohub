@@ -63,6 +63,14 @@ final readonly class Registry
         });
     }
 
+    // Hand one's own waiting message over now, with every earlier one.
+    public function force(string $contextId, string $message): void
+    {
+        $this->transaction->transaction(function () use ($contextId, $message) {
+            $this->management->force($this->access->current($contextId), $message);
+        });
+    }
+
     // Provider capacity belongs to the signed-in person. No delegate or represented caller reads it.
     public function quota(string $contextId): array
     {
