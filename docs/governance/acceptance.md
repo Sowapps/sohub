@@ -278,3 +278,5 @@ The extra android, relay and provider labels require separate evidence on the ac
 | sync.solid | Refresh, delay, cut the network and fail | Every state of the refresh control is a solid circle, and offline it can still ask the server | access/guided.cjs | archive android |
 | feed.image | Read several screenshots in one turn, then answer | The reply after reading images reaches the phone, and input from another agent stays private | feed.php | archive |
 | request.busy | Hold the audit journal briefly, then for longer | A request refused only by a short lock succeeds, and a long outage is still reported | access/busy.php | archive |
+| sync.retry | Refuse the first on-demand refresh, then answer | One touch on the refresh control is enough when the first request is refused for a moment | access/session-sheet.cjs | archive |
+| link.shell | Resume Claude from Bash and exchange messages, guidance and drafts | A Claude opened from an interactive shell receives the phone and replies like one started directly | terminal.py links.py | terminal |

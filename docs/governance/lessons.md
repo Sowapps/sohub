@@ -220,4 +220,8 @@ Guidance was enabled on the server for a session whose relay had started without
 
 ## An arrow function copies its captured references
 
-A retry wrapped the main transaction in an arrow function, which copied the caller variable instead of keeping its reference. Refusals were no longer recorded in the audit journal. The audit exercise found it before delivery. Build the referenced closure first, then pass it to the retry.
+A retry wrapped the main transaction in an arrow function, which copied the caller variable instead of keeping its reference. Refusals were no longer recorded in the audit journal. The audit exercise found it before delivery. The retry now belongs to the database transaction itself, so no caller has to wrap it.
+
+## Parallel exercises can create their own failure
+
+Several real-terminal runs started beside the full matrix raised the load to twelve, and short database locks expired in two suites. The failures were real product weaknesses, since the app never asked again, but the runs could not be compared. Run one matrix at a time and nothing heavy beside it. Correct the weakness, then repeat the matrix alone.

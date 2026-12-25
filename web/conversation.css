@@ -102,6 +102,7 @@
 #messageOptions > .force { color: var(--accent); font-weight: 700; flex-wrap: wrap }
 #messageOptions > .force small { flex-basis: 100%; margin: -8px 0 0 36px; font-weight: 400 }
 #messageOptions .holdReason { margin: 10px 0 4px; padding: 9px 12px; border-radius: 10px; background: #fff6e2; color: #7a4c00; font-size: .875rem }
+#messageOptions .holdReason + .holdReason { margin-top: 4px }
 #messageOptions textarea { width: 100% }
 #history article blockquote { padding: 6px 9px; background: #ffffffa8; border-radius: 4px }
 @media (min-width:860px) {

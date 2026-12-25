@@ -33,7 +33,7 @@ Unknown or mistyped fields are refused. The checks are:
 
 - `client` is `codex` or `claude`.
 - `binary` is absolute, fully resolved, executable and not group or world writable. Its name is the client name. Claude may use a `MAJOR.MINOR.PATCH` version file name.
-- `bash_child` is optional and `true` only for a Codex process that is a direct foreground job of the pane's Bash leader (`SOHUB_CODEX_BASH_CHILD=1`). Otherwise the client must be the pane's own process.
+- `bash_child` is optional and `true` only for a client that is a direct foreground job of the pane's Bash leader, for example after the operator typed its launch command in a shell. Both clients accept it. The relay variable keeps its first name, `SOHUB_CODEX_BASH_CHILD=1`. A message is then quoted as a harmless Bash comment line, in case the shell gets the terminal back. Otherwise the client must be the pane's own process.
 - `socket` is an absolute, resolved Unix socket you own. `pane` looks like `%3`.
 - `log` is an absolute, resolved regular file you own. Codex uses `rollout-*-UUID.jsonl` and Claude `UUID.jsonl`.
 - `actor` and `org` are canonical lowercase UUIDs.

@@ -401,7 +401,9 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     time.sleep(1.5)
                     check('answer','sent')
                     until(lambda:'Mon brouillon suite' in editor(),'draft restored')
-                    # The next one of the series does not wait again.
+                    # The text came back: it is left alone again before the next one of the series.
+                    check('left-ready','no')
+                    time.sleep(11)
                     check('left-ready','yes')
                     check('left','transmitted')
                     time.sleep(1.5)
@@ -426,6 +428,13 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     check('left-ready','no')
                     assert mux('display-message','-p','-t',target,'#{pane_in_mode}') == '0'
                     check('left-ready','yes')
+                    # Opening the history again starts a new wait. It is not closed at once.
+                    mux('copy-mode','-t',target)
+                    check('left-ready','no')
+                    time.sleep(1)
+                    check('left-ready','no')
+                    assert mux('display-message','-p','-t',target,'#{pane_in_mode}') == '1'
+                    mux('send-keys','-t',target,'-X','cancel')
                     print(client,'PASS forgotten draft kept and restored, operator stash and typing respected, history left open')
                     return
                 check('ready','yes')

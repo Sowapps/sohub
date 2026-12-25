@@ -163,7 +163,7 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
             ? t.shareChecked+' · '+last.toLocaleString(document.documentElement.lang) : '');
     }
     const failed = () => notice(t.shareStale);
-    async function refresh(chat, sequence, demand, confirmed) {
+    async function refresh(chat, sequence, demand, confirmed, again = false) {
         if (!eligible(chat) || !navigator.onLine || blocked) return;
         try {
             let policy = confirmed ?? await read(chat);
@@ -189,10 +189,15 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
                 failed();
             }
         } catch (error) {
-            if (sequence === epoch && active === chat) {
-                denied(chat,error);
-                failed();
+            if (sequence !== epoch || active !== chat) return;
+            if (denied(chat,error)) return;
+            // One touch must be enough. Read again before the only other attempt: the first one may have been recorded.
+            if (demand && !again && navigator.onLine) {
+                await new Promise(resolve => setTimeout(resolve, Math.max(1200, retryAt - Date.now())));
+                if (sequence === epoch && active === chat && !blocked) return refresh(chat, sequence, true, undefined, true);
+                return;
             }
+            failed();
         }
     }
     document.addEventListener('sohub-contact', () => {

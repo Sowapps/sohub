@@ -55,6 +55,7 @@ module.exports = async function force(context, base) {
         await page.keyboard.press('Escape');
         options = await menu('Deuxième');
         assert.match(await options.locator('.force').innerText(),/Forcer l’envoi[^]*Le message avant part aussi/);
+        assert.deepEqual(await options.locator('.holdReason').allInnerTexts(),['En attente · Derrière un message précédent','En attente · Brouillon sur l’ordinateur']);
         assert.match(await options.locator(':scope > button').first().innerText(),/Forcer l’envoi/);
         assert((await options.locator('.force').boundingBox()).height >= 44);
         await shot('force');
@@ -64,7 +65,10 @@ module.exports = async function force(context, base) {
         refuse = false;
         options = await menu('Deuxième');
         await options.locator('.force').tap();
-        await page.waitForFunction(()=>[...document.querySelectorAll('#history article small')].filter(n=>n.textContent==='Envoi forcé').length===2);
+        await page.waitForFunction(()=>[...document.querySelectorAll('#history article small')].filter(n=>n.textContent==='Envoi forcé · En attente · Brouillon sur l’ordinateur').length===2);
+        // A state that no longer holds anything leaves the plain label.
+        point.activity.state = 'working';
+        await page.waitForFunction(()=>[...document.querySelectorAll('#history article small')].filter(n=>n.textContent==='Envoi forcé').length===2,null,{timeout:9000});
         assert.match(await bubble('Troisième').locator('small').innerText(),/Derrière un message précédent/);
         options = await menu('Deuxième');
         assert.equal(await options.locator('.force').count(),0);

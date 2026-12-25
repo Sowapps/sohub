@@ -49,6 +49,11 @@ function guideLabel(point) {
         ? queueLabel(point) : t.guidePending;
 }
 
+function forcedLabel(point) {
+    const hold = guideLabel(point);
+    return hold === t.guidePending ? t.forced : t.forced + ' · ' + hold;
+}
+
 function updateLabel(node, point) {
     const data = point.activity;
     const state = activityState(point);
@@ -73,7 +78,7 @@ function showActivity() {
         heading.textContent = note.textContent = summary.textContent = '';
         delete heading.dataset.state;
         delete summary.dataset.state;
-        for (const receipt of document.querySelectorAll('#history [data-queued]:not([data-queued=behind])')) receipt.textContent = t.recorded;
+        for (const receipt of document.querySelectorAll('#history [data-queued]:is([data-queued=true],[data-queued=guide])')) receipt.textContent = t.recorded;
         return;
     }
     updateLabel(heading, active.point);
@@ -88,8 +93,8 @@ function showActivity() {
     if (attention.textContent !== action) attention.textContent = action;
     const readiness = state === 'idle' ? t.inputRecheck : guiding ? t.inputGuide
         : ['unknown','offline'].includes(state) ? t.inputUnknown : t.inputWait;
-    for (const receipt of document.querySelectorAll('#history [data-queued=guide]')) {
-        const label = guideLabel(active.point);
+    for (const receipt of document.querySelectorAll('#history :is([data-queued=guide],[data-queued=forced])')) {
+        const label = receipt.dataset.queued === 'forced' ? forcedLabel(active.point) : guideLabel(active.point);
         if (receipt.textContent !== label) receipt.textContent = label;
     }
     for (const receipt of document.querySelectorAll('#history [data-queued=true]')) {

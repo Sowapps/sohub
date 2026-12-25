@@ -216,9 +216,11 @@ const messageView = (() => {
         };
         // What holds the message, and how to pass over it, come before everything else.
         if (sessions.waiting(item) && rights.includes('messages.send')) {
-            const kind = queuedKind(item, chat), before = chat.history.slice(0, chat.history.indexOf(item)).filter(sessions.waiting).length;
-            const reason = kind === 'forced' ? t.forced : freshActivity(chat.point) ? queueLabel(chat.point) : t.recorded;
-            dialog.append(element('p', reason, 'holdReason'));
+            const earlier = chat.history.slice(0, chat.history.indexOf(item)).filter(sessions.waiting), before = earlier.length;
+            const reasons = [deliveryLabel(item, chat)];
+            // Behind another one: also name what holds the first.
+            if (before && queuedKind(item, chat) === 'behind') reasons.push(deliveryLabel(earlier[0], chat));
+            for (const reason of reasons) dialog.append(element('p', reason, 'holdReason'));
             if (!item.forcedAt && chat.point.capabilities.includes('turn.steer.v1')) {
                 action(t.forceMessage, async () => {
                     const result = await sessions.force(chat,item);

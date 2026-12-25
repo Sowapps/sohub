@@ -241,6 +241,9 @@ Second delivery of the same plan. Migration 043 records a forced message.
 - **Force sending.** In the menu of a held message, with the reason. Every earlier message of the series leaves first. [Screens](../design/mobile-r5.html).
 - **Author and time** under each message, from the experiment shelved on 22 December.
 - **Refresh control.** Solid circles only. The dashed and dotted lines were never requested.
+- **Uncertain message.** It is never sent again. A forced message can pass over it.
+- **One touch.** A refresh refused for a moment is asked once more. Every whole transaction refused by a lock is repeated within 2.5 seconds, which replaces the retry of r4 limited to the interface.
+- **Claude started from a shell.** A second project can link the Claude that its operator opened from a shell, as Codex already could.
 - **Supervisor alert.** [held.sh](../../scripts/dev/held.sh) ends when a message is held for three minutes by something else than the current work.
 - **Direct delivery to Claude, studied and not adopted.** See the [lesson](lessons.md#a-message-pushed-to-the-client-loses-its-author).
 

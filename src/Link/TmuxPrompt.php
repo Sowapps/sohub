@@ -23,9 +23,9 @@ final class TmuxPrompt implements GuardedPrompt
     /** @var array<string,int> Files of an uncertain submission, with the time to remove them. */
     private array $kept = [];
     private ?int $quiet = null;
-    /** What someone left at the computer, by digest, and since when it has not changed. @var array{string,int}|null */
-    private ?array $left = null;
-    private ?string $aside = null;
+    /** What someone left at the computer, by digest, and since when. @var array{string,int}|null */
+    private ?array $draft = null;
+    private ?array $place = null;
     private int $sampled = 0;
     private ?TurnBuffer $buffer = null;
     private ?array $ack = null;
@@ -233,21 +233,24 @@ final class TmuxPrompt implements GuardedPrompt
     }
 
     // A text or a scroll position left at the computer must never hold the phone for ever. It counts as left once
-    // it has not changed for a minute, or ten seconds when the sender asked for an immediate delivery.
-    private function forgotten(string $what, int $seconds): bool
+    // nothing has changed there, the cursor included, for a minute, or ten seconds for an immediate delivery.
+    private function forgotten(?array &$left, ?string $what, int $seconds): bool
     {
+        if ($what === null) {
+            $left = null;
+            return false;
+        }
         $mark = hash('sha256', $what);
-        if (($this->left[0] ?? null) !== $mark) $this->left = [$mark, time()];
-        return $mark === $this->aside || time() - $this->left[1] >= $seconds;
+        if (($left[0] ?? null) !== $mark) $left = [$mark, time()];
+        return time() - $left[1] >= $seconds;
     }
 
     private function leftDraft(?int $guideAt): ?string
     {
         $draft = $this->log->editor->draft();
-        if ($draft === null) return null;
-        // Claude hides its busy hint while text is present. An ordinary message then follows the transcript.
-        $wait = $guideAt !== null ? 10 : ($this->log->running(time()+1) === null ? 60 : 300);
-        return $this->forgotten($draft, $wait) ? $draft : null;
+        // Claude hides its busy hint while text is present. An ordinary message then waits for the end of the turn.
+        return $this->forgotten($this->draft, $draft, $guideAt !== null ? 10 : 60)
+            && ($guideAt !== null || $this->log->running(time()+1) === null) ? $draft : null;
     }
 
     public function ready(?string $delivery = null, ?int $guideAt = null): bool
@@ -260,18 +263,24 @@ final class TmuxPrompt implements GuardedPrompt
         if ($this->uncertain || $this->intent || $this->session->pane !== $this->log->editor->target || !$this->session->active()) {
             return false;
         }
-        if ($delivery !== null && ($place = $this->log->editor->scrolled()) !== null) {
-            if ($this->forgotten($place, $guideAt !== null ? 10 : 60)) $this->log->editor->unscroll();
-            return false;
+        if ($delivery !== null) {
+            $place = $this->log->editor->scrolled();
+            if ($this->forgotten($this->place, $place, $guideAt !== null ? 10 : 60)) {
+                $this->log->editor->unscroll();
+                $this->place = null;
+            }
+            if ($place !== null) return false;
+            // Follow the text during a turn as well, so that a series does not start its wait again each time.
+            $draft = $this->leftDraft($guideAt);
         }
         // Do not scan the idle transcript window on every busy queue check.
         $root = $this->running($guideAt);
         if (!$root && !$this->pending && $this->log->idle()) {
-            return $this->log->editor->matches() || ($delivery !== null && $this->leftDraft($guideAt) !== null);
+            return $this->log->editor->matches() || isset($draft);
         }
         if ($delivery === null || $root === null) return false;
         $queue = $this->queue();
-        if (!$this->log->editor->matches(null, true, $queue)) return $this->leftDraft($guideAt) !== null;
+        if (!$this->log->editor->matches(null, true, $queue)) return isset($draft);
         // A narrow or changing frame can recover before the turn ends.
         // Recheck the size without fetching a second copy of any attachment.
         return $this->log->editor->client === AgentClient::Claude || !$this->crowded || $this->crowded[0] !== $delivery || $this->crowded[1] !== $root
@@ -283,15 +292,14 @@ final class TmuxPrompt implements GuardedPrompt
         $from = count($this->files);
         $draft = $this->late || $this->ack || $this->uncertain || $this->intent ? null : $this->leftDraft($request->guideAt);
         $aside = $draft !== null && $this->log->editor->stash($draft);
-        // The same text comes back after each submission. The rest of a waiting series does not wait for it again.
-        if ($aside) $this->aside = hash('sha256', $draft);
         try {
             return $result = $this->submitGuarded($request, $from);
         } finally {
             if (($result ?? null) === Submission::Deferred) {
                 $this->clearImages($from);
                 if ($aside) $this->log->editor->unstash();
-                if ($draft !== null) $this->left = $this->aside = null;
+                // Nothing left after all. Leave this text alone for a while instead of moving it again and again.
+                if ($draft !== null) $this->draft = [hash('sha256', $draft), time() + 240];
             }
         }
     }

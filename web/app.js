@@ -154,12 +154,13 @@ function queuedKind(item, chat) {
 function byline(item, chat) {
     const line = element('span','','byline'), mine = item.direction !== 'incoming' || item.observed === 'local';
     line.append(element('bdi', mine ? t.you : chat.point.name));
-    const at = item.acceptedAt && new Date(item.acceptedAt);
+    // A message recovered later keeps its place in the conversation, not the instant of its recovery.
+    const stamp = item.placedAt || item.acceptedAt, at = stamp && new Date(stamp);
     if (at) {
         const today = at.toDateString() === new Date().toDateString();
         const time = element('time', at.toLocaleString(document.documentElement.lang, {hour:'2-digit',minute:'2-digit',
             ...(today ? {} : {day:'2-digit',month:'2-digit'})}));
-        time.dateTime = item.acceptedAt;
+        time.dateTime = stamp;
         line.append(' · ', time);
     }
     return line;
@@ -174,7 +175,7 @@ function deliveryLabel(item, chat) {
     if (item.withdrawnAt) return t.withdrawn;
     if (item.state === 'recorded' && !item.earlier) {
         const kind = queuedKind(item, chat);
-        return kind === 'behind' ? t.guideBehind : kind === 'forced' ? t.forced : kind === 'guide' ? guideLabel(chat.point) : queueLabel(chat.point);
+        return kind === 'behind' ? t.guideBehind : kind === 'forced' ? forcedLabel(chat.point) : kind === 'guide' ? guideLabel(chat.point) : queueLabel(chat.point);
     }
     if (item.state !== 'transmitted') return fallback;
     if (item.startedAt) return guide ? t.guideStarted : t.clientStarted;
@@ -521,7 +522,7 @@ async function syncHistory(older = false, background = false) {
             && !(head && chat.sending && item.original_request_id === head.intent.request_id)).reverse().map(item => ({
             unopened:item.unopened ? item.deliveries[0] : undefined,
             earlier:item.contact_point_id === chat.point.id ? null : item.contact_point_id,
-            queuedAt:item.queued_at, startedAt:item.started_at, withheldAt:item.withheld_at, withdrawnAt:item.withdrawn_at, forcedAt:item.forced_at, answers:!!item.content?.answers, answered:item.answered,
+            queuedAt:item.queued_at, startedAt:item.started_at, withheldAt:item.withheld_at, withdrawnAt:item.withdrawn_at, forcedAt:item.forced_at, placedAt:item.placed_at, answers:!!item.content?.answers, answered:item.answered,
             acceptedAt:item.created_at, transmittedAt:item.transmitted_at, receivedAt:item.received_at,
             recovered: item.recovered, timing: item.content?.timing, images: item.content?.images,
             form: item.content?.form, questionUntil: item.question_until, answeredBy: item.answered_by,

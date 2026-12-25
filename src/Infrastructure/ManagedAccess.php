@@ -175,19 +175,26 @@ final readonly class ManagedAccess implements Management
             'SELECT 1 FROM contact_point WHERE id = ? AND ended_at IS NULL AND capabilities @> \'["turn.steer.v1"]\'::jsonb', [$row['target_id']])->fetchColumn()) {
             throw Fault::denied();
         }
-        // Same lock as a host dispatch, oldest first. A message a session may already have is never handed over again.
+        // Same lock as a host dispatch, oldest first. Read again under the lock: a dispatch may just have won.
         $series = $this->db->run(<<<'SQL'
             SELECT m.id FROM delivery d JOIN message m ON m.id = d.message_id
             WHERE m.organization_id = ? AND m.source_id = ? AND m.actor_id = ? AND m.target_id = ? AND m.channel IN ('web', 'phone')
                 AND (m.created_at, m.id) <= (?::timestamptz, ?::uuid)
                 AND d.state = 'recorded' AND m.withdrawn_at IS NULL AND m.expires_at > clock_timestamp()
-                AND NOT EXISTS (SELECT 1 FROM delivery_attempt a WHERE a.delivery_id = d.id AND a.outcome IS DISTINCT FROM 'deferred')
             ORDER BY m.created_at, m.id FOR UPDATE OF d, m
             SQL, [$caller->organization, $caller->source, $caller->actor, $row['target_id'], $row['created_at'], $message])->fetchAll(PDO::FETCH_COLUMN);
-        if (!in_array($message, $series, true)) {
+        $free = array_values(array_filter($series, fn (string $id): bool => (bool) $this->db->run(<<<'SQL'
+            SELECT 1 FROM delivery d WHERE d.message_id = ? AND d.state = 'recorded'
+                AND NOT EXISTS (SELECT 1 FROM delivery_attempt a WHERE a.delivery_id = d.id AND a.outcome IS DISTINCT FROM 'deferred')
+            SQL, [$id])->fetchColumn()));
+        // A message a session may already have is never handed over again.
+        if (!in_array($message, $free, true)) {
             throw new Fault('already_sent', 409, 'The session may already have this message.');
         }
-        foreach ($series as $id) {
+        foreach ($free as $id) {
+            // The new revision refuses a dispatch prepared before this decision. The host asks again.
+            $this->db->run('UPDATE delivery SET revision = revision + 1, changed_at = clock_timestamp() WHERE message_id = ?
+                AND EXISTS (SELECT 1 FROM message WHERE id = message_id AND forced_at IS NULL)', [$id]);
             $this->db->run('UPDATE message SET forced_at = coalesce(forced_at, clock_timestamp()) WHERE id = ?', [$id]);
         }
     }

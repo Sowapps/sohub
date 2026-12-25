@@ -110,11 +110,20 @@ $marked = $life->run('SELECT count(forced_at) FROM message WHERE id IN (?, ?, ?)
 $f->check($marked === 2 && !$life->run('SELECT forced_at FROM message WHERE id = ?', [$held[2]['id']])->fetchColumn(), 'Only the series up to this message is forced');
 $first = $mine($offered())[0];
 $f->check($first['id'] === $held[0]['deliveries'][0]['id'] && abs(strtotime($first['guide_at']) - time()) < 5, 'The oldest one leaves first, in the current work');
+// Forced after a poll: the host that prepared a dispatch before is refused and asks again.
+$third = $life->run('SELECT d.revision FROM delivery d WHERE d.message_id = ?', [$held[2]['id']])->fetchColumn();
+$f->check($first['revision'] === (int) $held[0]['deliveries'][0]['revision'] + 1 && $third === $held[2]['deliveries'][0]['revision'],
+    'Forcing changes the revision of the series only');
 $content = $f->registry->call($lifeHost, Operation::Dispatch, (object) ['request_id' => (string) Symfony\Component\Uid\Uuid::v4(),
     'expected_revision' => $first['revision'], 'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 30),
     'input' => (object) ['delivery_id' => $first['id'], 'instance' => $first['instance']]])->result['content'];
 $f->check($content->timing === 'steer' && $content->text === 'Held first', 'The session receives it as guidance');
 $f->check($force($held[0]['id'], $ctx) === 409, 'A message a session may already have is never handed over again');
+// An uncertain message is never sent again, but it does not hold the ones a person forces.
+$life->run("UPDATE delivery SET state = 'unknown' WHERE message_id = ?", [$held[0]['id']]);
+$f->check($mine($offered())[0]['id'] === $held[1]['deliveries'][0]['id'], 'A forced message passes over an uncertain one');
+$life->run("UPDATE delivery SET state = 'transmitted' WHERE message_id = ?", [$held[1]['id']]);
+$f->check($mine($offered()) === [], 'An ordinary one still waits behind it');
 $life->run("UPDATE message SET expires_at = clock_timestamp() - interval '1 minute' WHERE id IN (?, ?, ?)", array_column($held, 'id'));
 $life->run('UPDATE contact_point SET capabilities = ?::jsonb WHERE id = ?', [$capabilities, $contact]);
 

@@ -192,15 +192,16 @@ final readonly class TmuxEditor
     {
         $sample = $this->frame();
         $text = $sample ? $this->client->draft(...$sample) : null;
-        return $text !== null && $this->current() ? $text : null;
+        // A paste of ours that was never submitted is not the operator's. Its own withdrawal handles it.
+        return $text !== null && !str_contains($text, '[SoHub ') && $this->current() ? $sample[1].' '.$sample[2]."\n".$text : null;
     }
 
     /** Put this exact draft aside with Claude's own command. The next submission brings it back. */
     public function stash(string $draft): bool
     {
         $sample = $this->frame($columns);
-        return $sample && $this->client->draft(...$sample) === $draft
-            && $this->write(null, false, [$sample[1], $sample[2], $columns], 'C-s') && $this->emptied();
+        return $sample && $draft === $sample[1].' '.$sample[2]."\n".$this->client->draft(...$sample)
+            && $this->write(null, false, [$sample[1], $sample[2], $columns], 'C-s') === true && $this->emptied();
     }
 
     /** Bring the draft back when nothing was submitted after all. */
@@ -237,7 +238,7 @@ final readonly class TmuxEditor
     // Recheck the process and pane modes inside tmux as well. Only a
     // generated buffer name and an already validated numeric target enter
     // these fixed tmux commands. Never interpolate a prompt or a shell.
-    private function write(?string $buffer, bool $followUp = false, ?array $clear = null, string $key = 'C-u'): bool
+    private function write(?string $buffer, bool $followUp = false, ?array $clear = null, string $key = 'C-u'): ?bool
     {
         [, , $leader] = explode('/', $this->process);
         $guard = '#{==:#{pane_pid}|#{pane_dead}|#{pane_in_mode}|#{synchronize-panes}|#{pane_current_command},'
@@ -248,9 +249,10 @@ final readonly class TmuxEditor
             $guard = '#{&&:'.$guard.',#{==:#{cursor_x}|#{cursor_y}|#{pane_width},'.implode('|',$clear).'}}';
             $command = 'send-keys -t '.$this->pane.' '.$key;
         }
-        return TmuxCommand::run($this->socket, [
+        // True once sent, false when the terminal refused, null when nobody can tell.
+        return match (trim(TmuxCommand::run($this->socket, [
             'if-shell', '-F', '-t', $this->pane, $guard, $command, 'display-message -p blocked',
-        ]) === '';
+        ]) ?? '?')) { '' => true, 'blocked' => false, default => null };
     }
 
     // Only the owner of the recorded, unsubmitted paste may retract it.
@@ -322,8 +324,10 @@ final readonly class TmuxEditor
             if ($stage) $stage($literal);
             return Submission::Unknown;
         }
-        return $this->write(null, $guiding && !$request->guideAt)
-            ? Submission::Transmitted : Submission::Unknown;
+        $sent = $this->write(null, $guiding && !$request->guideAt);
+        // The terminal itself refused the key, for example because someone just opened its history. Withdraw the paste.
+        if ($sent === false && $stage) $stage($literal);
+        return $sent ? Submission::Transmitted : Submission::Unknown;
     }
 
     private function paste(?string $before, string $chunk, callable $valid, bool $guiding, array $queue, ?callable $stage): ?Submission

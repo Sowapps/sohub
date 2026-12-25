@@ -50,9 +50,8 @@ final readonly class SubmissionRequest
         }
         $content = (object) $result->content;
         Contract::text($content->text);
-        if (isset($content->timing) !== ($guideAt !== null)) {
-            return null;
-        }
+        // A person can force a message between the poll and this response. It is then guidance from now.
+        $guideAt = isset($content->timing) ? $guideAt ?? time() : null;
         $reference = (object) ($result->reply_context ?? []);
         if (isset($reference->excerpt)) {
             Contract::text($reference->excerpt);

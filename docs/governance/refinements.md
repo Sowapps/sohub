@@ -165,3 +165,5 @@ The [executable index](acceptance.md) carries the concrete procedure and test fo
 - `sync.solid` Every state of the refresh control is a solid circle, and offline it can still ask the server.
 - `feed.image` The reply after reading images reaches the phone, and input from another agent stays private.
 - `request.busy` A request refused only by a short lock succeeds, and a long outage is still reported.
+- `sync.retry` One touch on the refresh control is enough when the first request is refused for a moment.
+- `link.shell` A Claude opened from an interactive shell receives the phone and replies like one started directly.

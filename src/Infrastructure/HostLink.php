@@ -40,7 +40,8 @@ final readonly class HostLink implements Link
             WHERE earlier.organization_id = m.organization_id AND earlier.source_id = m.source_id
                 AND earlier.target_id = m.target_id AND earlier.target_instance_id = m.target_instance_id
                 AND (earlier.created_at, earlier.id) < (m.created_at, m.id)
-                AND prior.state IN ('recorded','unknown') AND earlier.expires_at > statement_timestamp()
+                -- An uncertain message is never sent again. A person can still pass over it for the next ones.
+                AND (prior.state = 'recorded' OR (prior.state = 'unknown' AND m.forced_at IS NULL)) AND earlier.expires_at > statement_timestamp()
                 AND (OWNER_ALIVE
                     OR EXISTS (SELECT 1 FROM delivery_attempt a WHERE a.delivery_id=prior.id
                         AND a.outcome IS NULL AND a.submit_before > statement_timestamp()))

@@ -18,7 +18,7 @@ module.exports = async function settings(context,base) {
         contact_point_id:contact.id,transmitted_at:'2026-12-24T11:12:08Z',received_at:'2026-12-24T11:12:17Z',
         deliveries:[{state:'received'}]}];
     let release, hold, writes=0, policy={id:contact.id,mode:'explicit',detail:'dialogue',catch_up:5,revision:1};
-    let loseResponse=false, revoked=false, holdWrite;
+    let refusals=0, loseResponse=false, revoked=false, holdWrite;
     const intercept = async route=>{
         const url=route.request().url();
         let result={items:[]};
@@ -31,6 +31,7 @@ module.exports = async function settings(context,base) {
         }
         if (url.includes('sessions.configure')) {
             ++writes;
+            if (refusals) { --refusals; return route.fulfill({status:503,json:{error:{code:'unavailable'}}}); }
             const data=route.request().postDataJSON();
             if (data.expected_revision!==policy.revision) {
                 errors.push('Unexpected write on obsolete policy');
@@ -196,6 +197,21 @@ module.exports = async function settings(context,base) {
         await page.waitForFunction(()=>active?.policy?.revision===8);
         assert.equal(policy.mode,'explicit');
         assert.equal(writes,4);
+
+        // One touch on the refresh control is enough, even if the first request is refused for a moment.
+        const kept = policy;
+        policy = {...policy,mode:'demand',checked_at:new Date(Date.now()-600000).toISOString()};
+        refusals = 1;
+        await page.locator('#sync').tap();
+        for (let i=0; i<60 && writes<6; ++i) await page.waitForTimeout(100);
+        assert.equal(writes,6,'A refused refresh is asked once more');
+        assert.equal(refusals,0);
+        await page.waitForTimeout(1600);
+        assert.equal(writes,6,'It is never asked for ever');
+        policy = kept; writes = 4;
+        await page.evaluate(()=>{ active.policy = null; });
+        await page.locator('#sync').tap();
+        await page.waitForFunction(()=>active?.policy?.mode==='explicit');
 
         await online(false);
         await save('continuous');

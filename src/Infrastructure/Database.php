@@ -35,7 +35,7 @@ final readonly class Database implements \Sowapps\SoHub\Application\Transaction
      * Repeat a whole operation that lost a lock race. Only for one that gives the same result when run
      * again, and never inside a wider transaction, which must fail as a whole.
      */
-    public function patient(callable $work, int $attempts = 5, float $seconds = 10): mixed
+    public function patient(callable $work, int $attempts = 5): mixed
     {
         $started = hrtime(true);
         for ($attempt = 1; ; ++$attempt) {
@@ -43,7 +43,7 @@ final readonly class Database implements \Sowapps\SoHub\Application\Transaction
                 return $work();
             } catch (Fault $fault) {
                 if ($fault->status !== 503 || $attempt >= $attempts || $this->pdo->inTransaction()
-                    || hrtime(true) - $started > $seconds * 1e9) {
+                    || hrtime(true) - $started > 10e9) {
                     throw $fault;
                 }
                 usleep(random_int(20_000, 80_000));
@@ -51,7 +51,29 @@ final readonly class Database implements \Sowapps\SoHub\Application\Transaction
         }
     }
 
+    /**
+     * Run the whole work or nothing. A slow disk can hold a shared row, such as the audit journal, for a moment. Nothing
+     * of an attempt refused by a lock remains, so try again within 2.5 seconds instead of showing an interruption.
+     */
     public function transaction(callable $work): mixed
+    {
+        $started = hrtime(true);
+        for ($attempt = 1; ; ++$attempt) {
+            try {
+                return $this->attempt($work);
+            } catch (PDOException $error) {
+                if (!in_array($error->getCode(), ['55P03', '40P01', '40001'], true)) {
+                    throw $error;
+                }
+                if ($attempt >= 3 || hrtime(true) - $started > 2.5e9) {
+                    throw Fault::unavailable();
+                }
+                usleep(random_int(20_000, 80_000));
+            }
+        }
+    }
+
+    private function attempt(callable $work): mixed
     {
         try {
             $this->pdo->beginTransaction();
@@ -65,7 +87,7 @@ final readonly class Database implements \Sowapps\SoHub\Application\Transaction
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
-            if ($e instanceof PDOException && in_array($e->getCode(), ['55P03', '57014', '40P01', '40001'], true)) {
+            if ($e instanceof PDOException && in_array($e->getCode(), ['57014'], true)) {
                 throw Fault::unavailable();
             }
             throw $e;
