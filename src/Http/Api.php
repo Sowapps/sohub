@@ -14,7 +14,8 @@ use Symfony\Component\HttpFoundation\Request;
 
 final readonly class Api
 {
-    public function __construct(private Registry $registry, private IdentityProvider $identity, private string $audience = 'api') {}
+    public function __construct(private Registry $registry, private IdentityProvider $identity, private string $audience = 'api',
+        private ?\Sowapps\SoHub\Infrastructure\TerminalImage $images = null) {}
 
     public function handle(Request $request): JsonResponse
     {
@@ -52,7 +53,19 @@ final readonly class Api
                 $input = $this->query($query);
             }
             $outcome = $this->registry->call($context, $op, $input, web: $this->audience === 'web');
-            if ($op === Operation::Poll) $headers['SoHub-Idle-Seconds'] = (string) $interval;
+            if ($op === Operation::Poll) {
+                $headers['SoHub-Idle-Seconds'] = (string) $interval;
+                $pane = $request->headers->get('SoHub-Capture');
+                if ($this->images && $pane && preg_match('/^([a-f0-9-]{36})\/([a-f0-9-]{36})$/D',$pane,$ids)
+                    && \Symfony\Component\Uid\Uuid::isValid($ids[1]) && \Symfony\Component\Uid\Uuid::isValid($ids[2])) {
+                    try {
+                        $ticket=$this->images->poll($context,$ids[1],$ids[2]);
+                        if ($ticket) $headers['SoHub-Capture']=$ticket;
+                    } catch (\Throwable) {
+                        // A late or revoked capture must never disrupt ordinary delivery.
+                    }
+                }
+            }
             return new JsonResponse($outcome->payload(), $outcome->created ? 202 : 200, $headers);
         } catch (Fault $fault) {
             if ($fault->retryAfter !== null) {

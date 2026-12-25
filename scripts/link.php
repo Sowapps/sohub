@@ -85,6 +85,9 @@ try {
         $session = TmuxSession::register($host, $pane, $name, $until, $accept, $sharing, $outbound, $images, $steering, $log->threadKey())
             ?? throw new RuntimeException();
     }
+    if ($sharing && getenv('SOHUB_SESSION_CAPTURE') === '1' && Sowapps\SoHub\Link\PaneImage::supported()) {
+        $host->enableImagesOf($session);
+    }
     $feed = $sharing ? $log->feed($host, $session) : null;
     $unavailable = false;
     $prompt = new TmuxPrompt($session, $log, $images ? $host : null, $steering, $recovered ?? null, $boundary ?? null);
@@ -172,6 +175,7 @@ try {
             $advanced = false;
             if (hrtime(true) >= $pollAt) {
                 $cursor = $link->poll($cursor, $retry, $advanced);
+                if (!$stop) $host->capture($log, $session);
                 $pollAt = $advanced || $cursor ? 0 : hrtime(true) + $host->idleSeconds() * 1_000_000_000;
             }
         } catch (LinkThrottled $refusal) {

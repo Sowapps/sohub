@@ -316,7 +316,7 @@ def serve(message=None, check=False, *, renewal=(), expected=None, package=None,
     host = dict(env, SOHUB_ORIGIN='https://sohub.forge.sowapps.com',
                 SOHUB_MCP_ORIGIN='https://sohub-mcp.forge.sowapps.com',
                 SOHUB_FORGE_LOOPBACK='1', SOHUB_CODEX_BASH_CHILD='1', SOHUB_SESSION_STEERING='1', SOHUB_SESSION_IMAGES='1',
-                 SOHUB_SESSION_SHARING='1', SOHUB_SESSION_OUTBOUND='1',
+                 SOHUB_SESSION_SHARING='1', SOHUB_SESSION_OUTBOUND='1', SOHUB_SESSION_CAPTURE='1',
                 SOHUB_AGENT_GUIDE=str(ROOT/'docs/agent.md'),
                 SOHUB_SESSION_ACTIVITY='1', SOHUB_SESSION_SERVER='Forge', SOHUB_SESSION_PROJECT='SoHub')
     if package:

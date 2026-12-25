@@ -1,0 +1,132 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+
+(() => {
+    const sheet = document.querySelector('#sessionDetails');
+    if (!sheet) return;
+    const element = (tag,id,text='') => {
+        const node = document.createElement(tag);
+        node.id = id;
+        node.textContent = text;
+        if (tag==='button') node.type = 'button';
+        return node;
+    };
+    const open = element('button','terminalCapture',t.terminalCapture);
+    open.hidden = true;
+    $('#technical').before(open);
+    const dialog = element('dialog','terminalViewer');
+    const title = element('h2','terminalTitle');
+    const status = element('p','terminalStatus');
+    status.setAttribute('role','status');
+    const viewport = element('div','terminalViewport');
+    const img = element('img','terminalImage');
+    img.alt = t.terminalCapture;
+    viewport.append(img);
+    const actions = element('div','terminalActions');
+    const zoom = element('button','terminalZoom',t.terminalZoom);
+    const download = element('a','terminalSave',t.terminalDownload);
+    download.download = 'terminal.png';
+    const refresh = element('button','terminalRefresh',t.terminalRefresh);
+    const close = element('button','terminalClose',t.close);
+    actions.append(zoom,download,refresh,close);
+    dialog.setAttribute('aria-labelledby',title.id);
+    dialog.append(title,status,viewport,actions);
+    document.body.append(dialog);
+
+    let controller, url, until, timer, selected;
+    function clear() {
+        controller?.abort();
+        controller = null;
+        clearInterval(timer);
+        img.removeAttribute('src');
+        download.removeAttribute('href');
+        if (url) URL.revokeObjectURL(url);
+        url = null;
+        viewport.hidden = zoom.hidden = download.hidden = true;
+        zoom.setAttribute('aria-pressed','false');
+        viewport.classList.remove('zoomed');
+        refresh.disabled = false;
+    }
+    function dismiss() {
+        selected = null;
+        clear();
+        dialog.close();
+    }
+    function remaining() {
+        const seconds = Math.ceil((until-Date.now())/1000);
+        if (seconds<=0) {
+            clear();
+            status.textContent = t.terminalExpired;
+        } else if (url) {
+            status.textContent = t.terminalTimeout+' '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+        }
+    }
+    async function capture() {
+        clear();
+        if (!selected || selected!==active || blocked || selected.point.archived_at) return dismiss();
+        const job = controller = new AbortController();
+        const limit = setTimeout(()=>job.abort(),30000);
+        const load = (id,method) => fetch('/app/terminal-image/'+id,{
+            method,headers:{'X-SoHub-View':scope},signal:job.signal,cache:'no-store',redirect:'error'
+        });
+        refresh.disabled = true;
+        status.textContent = t.terminalWaiting;
+        until = Date.now()+300000;
+        try {
+            const request = await load(selected.point.id,'POST');
+            if (request.status!==202) throw Error();
+            const {ticket} = await request.json();
+            if (!/^[\da-f-]{36}$/.test(ticket)) throw Error();
+            while (!job.signal.aborted) {
+                await new Promise(resolve=>setTimeout(resolve,1000));
+                const response = await load(ticket,'GET');
+                if (response.status===202) continue;
+                if (response.status!==200 || response.headers.get('Content-Type')!=='image/png') throw Error();
+                const blob = await response.blob();
+                if (controller!==job) return;
+                if (Date.now()>=until || blob.size>1048576) throw Error();
+                img.src = url = URL.createObjectURL(blob);
+                await img.decode();
+                if (controller!==job) return;
+                download.href = url;
+                viewport.hidden = download.hidden = zoom.hidden = refresh.disabled = false;
+                timer = setInterval(remaining,1000);
+                remaining();
+                return;
+            }
+            throw Error();
+        } catch {
+            if (controller!==job) return;
+            clear();
+            status.textContent = t.terminalFailed;
+        } finally { clearTimeout(limit); }
+    }
+    $('#details').addEventListener('click',async () => {
+        const chat = active;
+        const eligible = point => point?.capabilities.includes('terminal.capture.v1') && !point.archived_at;
+        open.hidden = !eligible(chat?.point);
+        if (!chat || blocked || !chat.point.capabilities.includes('sync.session.v1') || !navigator.onLine) return;
+        // The host may have joined or stopped since this conversation was opened.
+        try {
+            const page = await request('contacts.list.v1?'+new URLSearchParams({query:chat.point.name,limit:'25'}));
+            if (active===chat && sheet.open && !blocked)
+                open.hidden = !eligible(page.items.find(item=>item.id===chat.point.id));
+        } catch { /* The server rechecks the grant on every image operation. */ }
+    });
+    open.addEventListener('click',()=>{
+        if (blocked || !active) return;
+        selected = active;
+        title.textContent = t.terminalCapture+' · '+selected.point.name;
+        dialog.showModal();
+        void capture();
+    });
+    zoom.addEventListener('click',()=>zoom.setAttribute('aria-pressed',String(viewport.classList.toggle('zoomed'))));
+    refresh.addEventListener('click',capture);
+    close.addEventListener('click',dismiss);
+    dialog.addEventListener('close',()=>{ if (!dialog.open) dismiss(); });
+    sheet.addEventListener('close',()=>{ if (!sheet.open) dismiss(); });
+    document.addEventListener('visibilitychange',()=>{ if (url) remaining(); });
+    for (const event of ['sohub-contact','sohub-ended','sohub-suspending'])
+        document.addEventListener(event,dismiss);
+    window.addEventListener('pagehide',dismiss);
+})();

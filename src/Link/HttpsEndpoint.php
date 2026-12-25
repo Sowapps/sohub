@@ -32,7 +32,7 @@ final readonly class HttpsEndpoint
         return ['origin' => $this->origin];
     }
 
-    public function request(string $path, ?string $body, array $headers, bool $binary = false, ?int &$idle = null): string
+    public function request(string $path, ?string $body, array $headers, bool $binary = false, ?int &$idle = null, ?string &$capture = null, bool $png = false): string
     {
         // Explicit development-only transport behind the Forge sign-in.
         // The destination and port never come from the peer or a message.
@@ -52,7 +52,7 @@ final readonly class HttpsEndpoint
             'follow_location' => 0, 'max_redirects' => 0, 'timeout' => 4, 'ignore_errors' => true,
         ];
         if ($body !== null) {
-            $options['header'][] = 'Content-Type: application/json';
+            $options['header'][] = $png ? 'Content-Type: image/png' : 'Content-Type: application/json';
             $options['content'] = $body;
         }
         $context = stream_context_create([
@@ -81,6 +81,9 @@ final readonly class HttpsEndpoint
                     : '~^content-type:\s*application/json(?:;|$)~i', $headers)) {
                 throw new RuntimeException('Hub refused delivery exchange.');
             }
+            $picture = preg_grep('/^sohub-capture:/i', $headers);
+            $capture = count($picture)===1 && preg_match('/^sohub-capture:\s*([0-9a-f-]{36})$/iD',reset($picture),$match)
+                && \Symfony\Component\Uid\Uuid::isValid($match[1]) ? $match[1] : null;
             $hint = preg_grep('/^sohub-idle-seconds:/i', $headers);
             $idle = count($hint) === 1 && preg_match('/^sohub-idle-seconds:\s*([1246])$/iD', reset($hint), $match)
                 ? (int) $match[1] : 1;

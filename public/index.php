@@ -8,6 +8,7 @@ use Sowapps\SoHub\Http\HubSite;
 use Sowapps\SoHub\Http\Mcp\Transport;
 use Sowapps\SoHub\Http\Web;
 use Sowapps\SoHub\Http\Images;
+use Sowapps\SoHub\Http\TerminalImages;
 use Sowapps\SoHub\Identity\Browser;
 use Sowapps\SoHub\Identity\Issuer;
 use Sowapps\SoHub\Infrastructure\AuditKeys;
@@ -70,13 +71,19 @@ function handleRequest(Request $request): Response
         if (str_starts_with($path, '/api/v1/images/')) {
             return (new Images($db, new BearerIdentity($db), 'api'))->handle($request);
         }
-        return (new Api($registry, new BearerIdentity($db)))->handle($request);
+        if (str_starts_with($path, '/api/v1/terminal-image/')) {
+            return (new TerminalImages($db, new BearerIdentity($db), 'api'))->handle($request);
+        }
+        return (new Api($registry, new BearerIdentity($db), images: new Sowapps\SoHub\Infrastructure\TerminalImage($db)))->handle($request);
     }
     $client = $db->run("SELECT id FROM relying_party WHERE kind = 'hub' AND enabled AND redirect_uri = ?",
         [$hub.'/callback'])->fetchColumn();
     $browser = new Browser($db, $issuer, $hub, $client);
     if (str_starts_with($path, '/app/images/')) {
         return (new Images($db, $browser, 'web'))->handle($request);
+    }
+    if (str_starts_with($path, '/app/terminal-image/')) {
+        return (new TerminalImages($db, $browser, 'web'))->handle($request);
     }
     $web = new Web($registry, $browser, $hub, WebPush::configured($db), $account);
     return (new HubSite($web, $browser))->handle($request);

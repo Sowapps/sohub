@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class Web
 {
-    private const string VERSION = 'v1.0.0';
+    private const string VERSION = 'v1.1.0-r1';
     private const string ROOT = __DIR__.'/../../web/';
 
     public function __construct(
@@ -192,6 +192,8 @@ final readonly class Web
         }
         foreach (['offer.js' => 'text/javascript', 'install.js' => 'text/javascript', 'scope.js' => 'text/javascript', 'app.css' => 'text/css', 'app.js' => 'text/javascript',
             'preferences.js' => 'text/javascript', 'preferences.css' => 'text/css',
+            'personal.js' => 'text/javascript', 'inbox.js' => 'text/javascript', 'inbox.css' => 'text/css',
+            'capture.js' => 'text/javascript', 'capture.css' => 'text/css',
             'conversation.css' => 'text/css', 'conversation.js' => 'text/javascript', 'messages.js' => 'text/javascript',
             'questions.js' => 'text/javascript', 'questions.css' => 'text/css', 'live.js' => 'text/javascript', 'recovery.js' => 'text/javascript', 'outbox.js' => 'text/javascript', 'attachments.js' => 'text/javascript',
             'layout.css' => 'text/css', 'manage.css' => 'text/css', 'manage.js' => 'text/javascript'] as $name => $type) {

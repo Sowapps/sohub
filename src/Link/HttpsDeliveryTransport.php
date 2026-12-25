@@ -15,6 +15,29 @@ final class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport
 {
     private readonly HttpsEndpoint $endpoint;
     private int $idle = 1;
+    private ?string $capture = null;
+    private ?string $binding = null;
+
+    public function enableImagesOf(TmuxSession $session): void
+    {
+        $this->binding = $session->contact.'/'.$session->instance;
+    }
+
+    /** A capture failure is independent of the delivery currently being polled. */
+    public function capture(NativeTranscript $log, TmuxSession $session): void
+    {
+        $ticket = $this->capture;
+        $this->capture = null;
+        if (!$ticket || $this->binding !== $session->contact.'/'.$session->instance || !$session->active()) return;
+        try {
+            $png = PaneImage::snapshot($log);
+            if ($png && $session->active()) {
+                $this->endpoint->request('/api/v1/terminal-image/'.$ticket, $png, ['Accept: application/json'], png: true);
+            }
+        } catch (\Throwable) {
+            fwrite(STDERR,"Terminal image unavailable.\n");
+        }
+    }
 
     public function idleSeconds(): int
     {
@@ -60,7 +83,10 @@ final class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport
         if (!$operation->writes() && $parameters) {
             $path .= '?'.http_build_query($parameters, '', '&', PHP_QUERY_RFC3986);
         }
-        $raw = $this->endpoint->request($path, $operation->writes() ? $input : null, ['Accept: application/json'], idle: $idle);
+        $headers = ['Accept: application/json'];
+        if ($operation === Operation::Poll && $this->binding) $headers[]='SoHub-Capture: '.$this->binding;
+        $raw = $this->endpoint->request($path, $operation->writes() ? $input : null, $headers, idle: $idle, capture: $ticket);
+        if ($operation === Operation::Poll && $this->binding) $this->capture = $ticket;
         if ($operation === Operation::Poll) $this->idle = $idle;
         return $raw;
     }

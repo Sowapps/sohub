@@ -27,6 +27,14 @@ final readonly class DirectoryQuery implements Directory
                 $params['guide_actor'] = $caller->actor;
                 $capabilities = 'CASE WHEN r.id IN ('.CurrentAccess::GUIDANCE_TARGETS.') THEN r.capabilities'
                     ." ELSE r.capabilities - 'turn.steer.v1' END";
+                if (in_array(Operation::Configure,$caller->operations,true) && in_array(Operation::History,$caller->operations,true)) {
+                    $capabilities = "($capabilities) || CASE WHEN r.id IN (".CurrentAccess::GUIDANCE_TARGETS.")
+                        AND r.ended_at IS NULL AND EXISTS (SELECT FROM terminal_image i JOIN host_binding b
+                        ON b.target_id=i.contact_id AND b.context_id=i.host_id AND b.revoked_at IS NULL
+                        WHERE i.contact_id=r.id AND i.instance_id=r.instance_id
+                        AND i.announced_at>clock_timestamp()-interval '20 seconds')
+                        THEN '[\"terminal.capture.v1\"]'::jsonb ELSE '[]'::jsonb END";
+                }
             }
         }
         $sql = match ($operation) {

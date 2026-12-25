@@ -1,0 +1,11 @@
+/* @author Florent HAZARD <f.hazard@sowapps.com> */
+#terminalCapture { width:100%; min-height:44px; margin-block:8px; }
+#terminalViewer { width:min(94vw,64rem); max-width:94vw; max-height:92dvh; margin:auto; padding:16px; border:none; border-radius:16px; overflow:auto; }
+#terminalViewer h2 { font-size:1.05rem; overflow-wrap:anywhere; margin:0; }
+#terminalStatus { font-size:.88rem; margin:8px 0; }
+#terminalViewport { overflow:auto; max-height:56dvh; background:#16191f; border-radius:8px; }
+#terminalImage { display:block; width:100%; height:auto; }
+#terminalViewport.zoomed img { width:auto; max-width:none; }
+#terminalActions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+#terminalActions :is(a,button):not([hidden]) { display:grid; place-items:center; flex:1 1 7rem; min-height:44px; font-size:.9rem; }
+#terminalZoom[aria-pressed=true] { outline:2px solid currentColor; outline-offset:-2px; }

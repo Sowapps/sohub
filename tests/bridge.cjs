@@ -359,16 +359,16 @@ async function sharing(phone, lines) {
         assert.equal(await phone.evaluate(()=>window.uploaded),200);
         const before = await phone.evaluate(()=>active.queue[0].intent);
         const selected = await phone.evaluate(()=>active.point.id);
+        const submitted = phone.waitForRequest('**/messages.send.v1');
         await phone.reload();
         await phone.waitForFunction(id=>active?.point.id===id,selected);
         assert(await phone.locator('#directory').isHidden());
-        await phone.locator('.resumeSending').waitFor();
-        const after = await phone.evaluate(()=>active.queue[0].intent);
+        const after = (await submitted).postDataJSON();
         assert.equal(before.request_id,after.request_id);
         assert.equal(before.expires_at,after.expires_at);
         assert.equal(before.input.in_reply_to,after.input.in_reply_to);
         assert.equal(after.input.content.images.length,1);
-        await phone.locator('.resumeSending').click();
+        assert.equal(await phone.locator('.resumeSending').count(),0);
         console.log('Recovered quoted image after interrupted upload on a real Web login');
     } else await phone.locator('button.primary').click();
     await articles.filter({hasText:'Echo local 42'}).waitFor();
@@ -385,6 +385,7 @@ async function sharing(phone, lines) {
     assert.equal(send(),send());
     await articles.filter({hasText:'Independent notification'}).waitFor();
     assert.equal(await articles.count(), 11);
+    if (e.SOHUB_SESSION_CAPTURE) await require('./capture.cjs')(phone);
     if (e.SOHUB_SESSION_STEERING) {
         const interrupt = phone.locator('#interrupt');
         await interrupt.waitFor();

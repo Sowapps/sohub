@@ -32,6 +32,7 @@ def run(root, client):
     if os.getenv('SOHUB_TEST_SHARING') == '1':
         env.update(SOHUB_AGENT_GUIDE=str(Path('docs/agent.md').resolve()),SOHUB_SESSION_ACTIVITY='1', SOHUB_SESSION_SERVER='Orion', SOHUB_SESSION_PROJECT='Journal')
         env['SOHUB_SESSION_SHARING'] = '1'
+        env['SOHUB_SESSION_CAPTURE'] = '1'
         env['SOHUB_SESSION_OUTBOUND'] = '1'
         if client == 'codex':
             env['SOHUB_SESSION_STEERING'] = '1'

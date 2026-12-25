@@ -44,7 +44,7 @@ function createArchive(string $path, #[SensitiveParameter] string $key): void
     }
     try {
         $process = proc_open(['pg_dump', '--format=custom', '--no-owner', '--no-privileges', '--no-password',
-            '--exclude-table-data=public.recovery_state', $database],
+            '--exclude-table-data=public.recovery_state', '--exclude-table-data=public.terminal_image', $database],
             [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => STDERR], $pipes);
         if (!is_resource($process)) {
             throw new RuntimeException('Cannot start pg_dump.');
