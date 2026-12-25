@@ -120,7 +120,7 @@ def main(args):
         raise ValueError()
     command = ['bash','-ec','if [[ -f local/runtime/env.sh ]]; then source local/runtime/env.sh; fi; '
                'exec php scripts/publish.php "$@"','sohub-agent',str(ledger),contact,request,args[3]]
-    env = dict(PATH='/usr/local/bin:/usr/bin:/bin',HOME=str(Path.home()))
+    env = dict(SOHUB_MANAGED_POST='1',PATH='/usr/local/bin:/usr/bin:/bin',HOME=str(Path.home()))
     # One bounded retry only for the same authorized start or update. A lost
     # acknowledgement reuses the server key, deadline and exact payload.
     for attempt in range(2):
@@ -128,9 +128,15 @@ def main(args):
             status = sp.run(command, cwd=ROOT,env=env,input=body,timeout=18).returncode
         except sp.TimeoutExpired:
             status = 1
-        if status != 1 or attempt or expires.timestamp() <= time.time()+19:
+        delay = status-10 if 11 <= status <= 70 else .4 if status == 1 else None
+        if delay is None or attempt or expires.timestamp() <= time.time()+delay+18:
+            if 11 <= status <= 70:
+                print('Rate limited. Wait',status-10,'seconds and check the deadline.',file=sys.stderr)
+                return 3
             return status
-        time.sleep(.4)
+        time.sleep(delay)
+        if expires.timestamp() <= time.time():
+            raise ValueError('Publication expired while waiting')
         LINKS['owned'](check,stat.S_ISREG,0o600)
         if resolve() != (ledger,contact,client,pin) or json.loads(check.read_text()) != receipt:
             raise ValueError()

@@ -6,10 +6,19 @@ module.exports = async function capture(phone) {
     await phone.locator('#details').click();
     const button = phone.locator('#terminalCapture');
     await button.waitFor({timeout:6000});
-    const pending = phone.waitForResponse(r=>r.url().includes('/app/terminal-image/') && r.request().method()==='POST');
+    let refusedAt;
+    await phone.route('**/app/terminal-image/**',route=>{
+        assert.equal(route.request().method(),'POST');
+        refusedAt=Date.now();
+        return route.fulfill({status:429,headers:{'Retry-After':'1'},body:''});
+    },{times:1});
+    const pending = phone.waitForResponse(r=>r.url().includes('/app/terminal-image/')
+        && r.request().method()==='POST' && r.status()!==429,{timeout:31000});
     await button.click();
     const request = await pending;
     assert.equal(request.status(),202);
+    assert(Date.now()-refusedAt>=1000);
+    console.log('Terminal image respected the admission delay before creating its ticket');
     const {ticket} = await request.json();
     const image = phone.locator('#terminalImage');
     await image.waitFor({timeout:18000});

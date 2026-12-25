@@ -402,7 +402,7 @@ async function sharing(phone, lines) {
     const target = await phone.locator('#binding .identifier').getAttribute('title');
     const publish = ['scripts/publish.php',e.TEST_LEDGER,target,require('node:crypto').randomUUID(),
         new Date(Date.now()+120000).toISOString().slice(0,19)+'Z'];
-    const send = () => execFileSync('php',publish,{input:'Independent notification',encoding:'utf8',timeout:15000});
+    const send = () => execFileSync('php',publish,{input:'Independent notification',encoding:'utf8',timeout:92000});
     assert.equal(send(),send());
     await articles.filter({hasText:'Independent notification'}).waitFor();
     assert.equal(await articles.count(), 11);
@@ -622,7 +622,7 @@ async function exchange(phone, token, renewed=false) {
                     new Date(Date.now()+120000).toISOString().slice(0,19)+'Z','--question'];
                 const input = JSON.stringify({text:'Pick a priority',form:[
                     {id:'priority',kind:'single',label:'Priority',required:true,options:['Low','High']}]});
-                execFileSync('php',publish,{input,encoding:'utf8',timeout:15000});
+                execFileSync('php',publish,{input,encoding:'utf8',timeout:92000});
                 const card = phone.locator('.questionCard');
                 await card.locator('select').selectOption({label:'High'});
                 await phone.locator('#draft').fill('Unrelated draft');

@@ -140,3 +140,18 @@ for ($i=0; $i<6; ++$i) $deliver($i%2 ? $otherContact : $contact,'Burst '.$i);
 $f->check((int)$f->sql('SELECT used FROM request_budget WHERE id=?',[$shared])->fetchColumn()===$used+6,
     'All six sends consume the same budget');
 echo "Two connectors and browser used $used of 180 admissions before six additional sends.\n";
+
+$testBudget = $f->id('capture-window');
+$f->sql('INSERT INTO request_budget (id, capacity, window_seconds) VALUES (?,180,60)',[$testBudget]);
+$f->sql('UPDATE access_context SET budget_id=? WHERE id=?',[$testBudget,$host['id']]);
+foreach ([1=>1,90=>2,126=>6,180=>6] as $number=>$expected) {
+    $f->sql("UPDATE request_budget SET used=?, resets_at=now()+interval '60 seconds' WHERE id=?",[$number-1,$testBudget]);
+    $sample = $api->handle(Symfony\Component\HttpFoundation\Request::create(Operation::Poll->path(),
+        server:['HTTP_AUTHORIZATION'=>'Bearer '.$key]));
+    $f->check($sample->getStatusCode()===200 && (int)$sample->headers->get('SoHub-Idle-Seconds')===$expected,
+        'Only idle polls should back off as pressure rises');
+}
+$denied = $api->handle(Symfony\Component\HttpFoundation\Request::create(Operation::Poll->path(),
+    server:['HTTP_AUTHORIZATION'=>'Bearer '.$key]));
+$f->check($denied->getStatusCode()===429,'The original limit remains in effect');
+echo "Idle poll reserve and unchanged admission limit passed.\n";

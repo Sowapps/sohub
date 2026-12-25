@@ -36,15 +36,37 @@ try {
     }
     $wire = json_encode(compact('contact', 'request_id', 'expires_at', 'text')+$extra,
         JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n";
-    $client = @stream_socket_client('unix://'.$path, timeout: 3);
-    if (!$client || !stream_set_timeout($client, 12) || fwrite($client, $wire) !== strlen($wire)) {
-        throw new RuntimeException();
-    }
-    $id = trim((string) fgets($client, 64));
-    if ($id === 'stop' || preg_match('/^wait [0-9]+$/D',$id)) {
-        fwrite(STDERR,$id==='stop' ? "Publication not confirmed. Check the link before continuing.\n"
-            : "Publication rate limited. ".$id." seconds before another attempt.\n");
-        exit(3);
+    // A rate limit is an explicit pre-admission refusal. Wait outside the
+    // driver so that it can keep polling and delivering correlated replies.
+    $socket = lstat($path);
+    for ($attempt=0; ; ++$attempt) {
+        $client = @stream_socket_client('unix://'.$path, timeout: 3);
+        if (!$client || !stream_set_timeout($client, 12) || fwrite($client, $wire) !== strlen($wire)) {
+            throw new RuntimeException();
+        }
+        $id = trim((string) fgets($client, 64));
+        fclose($client);
+        if ($id === 'stop') {
+            fwrite(STDERR,"Publication not confirmed. Check the link before continuing.\n");
+            exit(3);
+        }
+        if (!preg_match('/^wait ([1-9][0-9]?)$/D',$id,$match)) break;
+        $seconds = (int)$match[1];
+        if ($seconds>60 || $attempt || time()+$seconds>=strtotime($expires_at)) {
+            fwrite(STDERR,"Publication rate limited. Wait ".$seconds." seconds before another attempt.\n");
+            exit(3);
+        }
+        // The development launcher rechecks the native caller and pairing too.
+        if (getenv('SOHUB_MANAGED_POST')==='1') exit(10+$seconds);
+        if (sleep($seconds)!==0) exit(3);
+        clearstatcache(true);
+        $current = @lstat($path);
+        if (!$socket || !$current || @filetype($path)!=='socket' || $current['dev']!==$socket['dev']
+            || $current['ino']!==$socket['ino'] || $current['ctime']!==$socket['ctime']
+            || (fileperms($ledger) & 077)!==0 || time()>=strtotime($expires_at)) {
+            fwrite(STDERR,"Publication stopped. Check the pairing and deadline.\n");
+            exit(3);
+        }
     }
     if (!Uuid::isValid($id)) {
         throw new RuntimeException();

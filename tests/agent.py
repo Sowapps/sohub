@@ -71,11 +71,48 @@ with tempfile.TemporaryDirectory() as root:
         publish.side_effect=[subprocess.CompletedProcess([],3)]
         assert post()==3
         print('Unconfirmed MCP update retried with same key and payload, explicit stop respected')
+        with patch.object(time,'sleep') as sleep:
+            publish.side_effect=[subprocess.CompletedProcess([],14),subprocess.CompletedProcess([],0)]
+            assert post()==0 and publish.call_args_list[-1]==publish.call_args_list[-2]
+            sleep.assert_called_once_with(4)
+            assert publish.call_args.kwargs['env']['SOHUB_MANAGED_POST']=='1'
+            publish.side_effect=[subprocess.CompletedProcess([],70)]
+            assert post()==3
+            sleep.assert_called_once_with(4)
+        print('MCP publisher respected Retry-After and stopped before the original deadline')
         changed=directory,contact,'codex',pin+(9,)
         with patch.dict(module,resolve=Mock(side_effect=[target,target,changed])):
             publish.side_effect=[subprocess.CompletedProcess([],1)]
             refused(lambda:announce(b'Checking recovery\n5 min, finish 10:42'))
         target = changed
         refused(post)
-        assert publish.call_count==9
+        assert publish.call_count==12
 print('Agent routing, wrong caller, wrong answer, changed binding and explicit post passed.')
+
+# Exercise the real PHP command against a local fixture that never admits the
+# first write. The driver's only job is to return an explicit delay or receipt.
+import json
+import socket
+import subprocess
+with tempfile.TemporaryDirectory(prefix='sh-') as tmp:
+    contact,request,accepted = (str(uuid.uuid4()) for _ in range(3))
+    command=['php','scripts/publish.php',tmp,contact,request,
+             time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(time.time()+60))]
+    with socket.socket(socket.AF_UNIX) as server:
+        server.settimeout(8)
+        server.bind(tmp+'/'+contact+'.sock')
+        server.listen()
+        with subprocess.Popen(command,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE) as sender:
+            sender.stdin.write(b'Private fixture')
+            sender.stdin.close()
+            with server.accept()[0] as first:
+                payload=first.makefile('rb').readline()
+                assert json.loads(payload)['request_id']==request
+                started=time.monotonic()
+                first.sendall(b'wait 1\n')
+            with server.accept()[0] as second:
+                assert time.monotonic()-started>=1
+                assert second.makefile('rb').readline()==payload
+                second.sendall((accepted+'\n').encode())
+            assert sender.wait(timeout=5)==0 and accepted.encode() in sender.stdout.read()
+print('Local publisher delayed the exact original bytes before reconnecting')

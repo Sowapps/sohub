@@ -46,7 +46,10 @@ final readonly class CurrentAccess implements Access
             JOIN contact_point p ON p.id=b.target_id AND p.ended_at IS NULL
             WHERE h.budget_id=? AND h.revoked_at IS NULL AND h.expires_at>statement_timestamp()
             SQL, [$window['id']])->fetchColumn();
-        if ($window['used'] * 5 >= $window['capacity'] * 4) return 6;
+        // Leave headroom for the attached browser, explicit publications and
+        // image transfers. Only empty polls back off. Active batches still drain.
+        if ($window['used'] * 10 >= $window['capacity'] * 7) return 6;
+        if ($hosts<=1 && $window['used'] * 2 >= $window['capacity']) return 2;
         return match (true) {
             $hosts <= 1 => 1,
             $hosts === 2 => 2,

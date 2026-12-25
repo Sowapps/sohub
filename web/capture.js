@@ -66,9 +66,19 @@
         if (!selected || selected!==active || blocked || selected.point.archived_at) return dismiss();
         const job = controller = new AbortController();
         const limit = setTimeout(()=>job.abort(),30000);
-        const load = (id,method) => fetch('/app/terminal-image/'+id,{
-            method,headers:{'X-SoHub-View':scope},signal:job.signal,cache:'no-store',redirect:'error'
-        });
+        const load = async (id,method) => {
+            const send = () => fetch('/app/terminal-image/'+id,{
+                method,headers:{'X-SoHub-View':scope},signal:job.signal,cache:'no-store',redirect:'error'
+            });
+            const response = await send();
+            // The server explicitly refused admission. A missing response
+            // never authorizes a second capture or second image download.
+            const pause = Number(response.headers.get('Retry-After'));
+            if (response.status!==429 || !Number.isInteger(pause) || pause<1 || pause>=30) return response;
+            await new Promise(resolve=>setTimeout(resolve,pause*1000));
+            if (controller!==job || job.signal.aborted || blocked || selected!==active) throw Error();
+            return send();
+        };
         refresh.disabled = true;
         status.textContent = t.terminalWaiting;
         until = Date.now()+300000;
@@ -106,12 +116,16 @@
         const eligible = point => point?.capabilities.includes('terminal.capture.v1') && !point.archived_at;
         open.hidden = !eligible(chat?.point);
         if (!chat || blocked || !chat.point.capabilities.includes('sync.session.v1') || !navigator.onLine) return;
+        if (eligible(chat.point) || Date.now()<(chat.captureProbeAt || 0)) return;
+        chat.captureProbeAt = Date.now()+10000;
         // The host may have joined or stopped since this conversation was opened.
         try {
             const page = await request('contacts.list.v1?'+new URLSearchParams({query:chat.point.name,limit:'25',sessions:'continuous'}));
             const current = page.items.find(item=>item.id===chat.point.id);
-            if (active===chat && sheet.open && !blocked && (current || !page.next_cursor))
-                open.hidden = !eligible(current);
+            if (active!==chat || blocked || (!current && page.next_cursor)) return;
+            if (eligible(current) && !eligible(chat.point))
+                chat.point = {...chat.point, capabilities:[...chat.point.capabilities,'terminal.capture.v1']};
+            if (sheet.open) open.hidden = !eligible(current);
         } catch { /* The server rechecks the grant on every image operation. */ }
     });
     open.addEventListener('click',()=>{
