@@ -57,9 +57,7 @@ const questionBoard = (() => {
         const plan = state.item.form?.[0]?.plan;
         if (!plan) return false;
         const rows = state.chat.history, place = rows.findIndex(row => row.id === state.id);
-        const answersAnother = row => row.replyTo && row.replyTo !== state.id && rows.some(asked => asked.id === row.replyTo && asked.form);
-        return place >= 0 && rows.slice(place + 1).some(row => row.direction === 'incoming'
-            ? row.form?.[0]?.plan?.key === plan.key : !row.observed && !answersAnother(row));
+        return place >= 0 && rows.slice(place + 1).some(row => row.direction === 'incoming' && row.form?.[0]?.plan?.key === plan.key);
     }
 
     function until(item) {

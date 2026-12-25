@@ -72,16 +72,17 @@ module.exports = async function guided(context, base) {
         assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
         await shot('plan');
 
-        // A text reply sets GO aside, and a new version brings a new button.
+        // A text after the card keeps GO available. Only a new version replaces it.
         items.unshift(text('Change le premier lot'));
         await reread();
-        await page.waitForFunction(()=>document.querySelector('.planCard')?.dataset.state==='aside');
-        assert(await go(cards.first()).isHidden());
-        assert.match(await cards.first().innerText(),/En révision/);
+        await page.waitForFunction(()=>document.querySelector('#history').innerText.includes('Change le premier lot'));
+        assert(await go(cards.first()).isVisible());
         items.unshift(proposal(2));
         await reread();
         await cards.nth(1).waitFor();
+        await page.waitForFunction(()=>document.querySelector('.planCard')?.dataset.state==='aside');
         assert(await go(cards.first()).isHidden());
+        assert.match(await cards.first().innerText(),/Remplacé/);
         assert.equal(sends.length,0);
         await go(cards.nth(1)).dblclick();
         await page.waitForFunction(()=>document.querySelectorAll('.planCard')[1]?.dataset.state==='answered');

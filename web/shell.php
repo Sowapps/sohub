@@ -53,6 +53,7 @@ $connection = static function () use ($offers, $escape, $label) {
     <?php if ($management): ?>
     <link rel="stylesheet" href="/app/manage.css">
     <?php endif ?>
+    <script defer src="/app/network.js"></script>
     <script defer src="/app/preferences.js"></script>
     <?php if (!$managing): ?><script defer src="/app/messages.js"></script>
     <script defer src="/app/live.js"></script>

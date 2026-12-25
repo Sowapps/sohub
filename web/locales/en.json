@@ -357,7 +357,7 @@
     "planProgress": "Progress",
     "planUntil": "Approve before %s",
     "planApproved": "GO sent",
-    "planAside": "Under review · A newer message set this GO aside.",
+    "planAside": "Replaced by a newer version of this plan.",
     "questionTitle": "Answer requested",
     "questionRequired": "required",
     "questionChoose": "Choose…",

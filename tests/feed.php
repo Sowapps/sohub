@@ -119,6 +119,17 @@ $two = ['type'=>'assistant','uuid'=>$uuid(),'parentUuid'=>$one['uuid'],'message'
     'stop_reason'=>'end_turn','content'=>[['type'=>'thinking','thinking'=>'hidden'],['type'=>'text','text'=>'Reply']]]] + $base;
 $check(!$reader->append($one, 0, 'final') && !$reader->append(['isSidechain'=>true]+$two, 1, 'final')
     && $reader->append($two, 2, 'final')['text'] === 'Reply', 'Only visible Claude reply');
+// Reading an image adds a client note inside the turn. The final reply still belongs to the same audience.
+$note = ['type'=>'user','uuid'=>$uuid(),'isMeta'=>true,'turnCompanion'=>true,'message'=>['role'=>'user','content'=>'[Image: original 780x5292]']] + $base;
+$read = static function (array $between) use ($thread, $one, $two): ?string {
+    $reader = new VisibleEvents(AgentClient::Claude, $thread);
+    $reader->append($one, 0, 'final');
+    $check = $reader->append($between + ['parentUuid'=>$one['uuid']], 1, 'final');
+    return $check ? 'published' : $reader->append(['parentUuid'=>$between['uuid']] + $two, 2, 'final')['text'] ?? null;
+};
+$check($read($note) === 'Reply', 'A note about an image never loses the reply');
+$check($read(['turnCompanion'=>false] + $note) === null, 'Input from another agent opens a private turn');
+$check($read(['parentUuid'=>$uuid()] + $note) === null, 'A note from another branch proves nothing');
 echo "Session sharing, catch-up, retry, origin and filters passed.\n";
 
 $host->policy['mode'] = 'demand';

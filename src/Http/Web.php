@@ -236,7 +236,7 @@ final readonly class Web
             return new JsonResponse(['connection'=>$state, 'contact'=>$contact ?? null, 'offers'=>$offers,
                 'offer'=>$offers[0] ?? null], 200, $headers);
         }
-        foreach (['offer.js' => 'text/javascript', 'install.js' => 'text/javascript', 'scope.js' => 'text/javascript', 'app.css' => 'text/css', 'app.js' => 'text/javascript',
+        foreach (['network.js' => 'text/javascript', 'offer.js' => 'text/javascript', 'install.js' => 'text/javascript', 'scope.js' => 'text/javascript', 'app.css' => 'text/css', 'app.js' => 'text/javascript',
             'preferences.js' => 'text/javascript', 'preferences.css' => 'text/css',
             'personal.js' => 'text/javascript', 'inbox.js' => 'text/javascript', 'inbox.css' => 'text/css',
             'capture.js' => 'text/javascript', 'capture.css' => 'text/css',

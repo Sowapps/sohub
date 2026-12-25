@@ -124,6 +124,12 @@ final class VisibleEvents
             $this->previous = $id;
             return [$id, 'local', $note['prompt']];
         }
+        if ($type === 'user' && ($entry['isMeta'] ?? false) && ($entry['turnCompanion'] ?? false) && $this->previous
+            && ($entry['parentUuid'] ?? '') === $this->previous) {
+            // A note added by the client inside this turn, for example the scale of an image. Same turn, same audience.
+            $this->previous = $id;
+            return null;
+        }
         if ($type === 'user' && is_string($body)) {
             $this->previous = $id;
             $this->local = $this->remote = false;

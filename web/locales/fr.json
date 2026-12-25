@@ -358,7 +358,7 @@
     "planProgress": "Avancement",
     "planUntil": "À valider avant le %s",
     "planApproved": "GO envoyé",
-    "planAside": "En révision · Un message plus récent a mis ce GO de côté.",
+    "planAside": "Remplacé par une version plus récente de ce plan.",
     "questionRequired": "obligatoire",
     "questionChoose": "Choisir…",
     "questionSend": "Envoyer la réponse",

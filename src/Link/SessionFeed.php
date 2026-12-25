@@ -12,7 +12,8 @@ use Symfony\Component\Uid\Uuid;
 final class SessionFeed
 {
     private const int WINDOW = 8388608;
-    private const int LINE = 2097152;
+    // A screenshot read by the agent makes one line of several megabytes. Losing it would lose the end of the turn.
+    private const int LINE = 8388608;
     private int $offset = 0;
     private ?VisibleEvents $reader = null;
     private array $recent = [];

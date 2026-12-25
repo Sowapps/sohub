@@ -45,10 +45,13 @@ $deliver();
 $later();
 $call(Operation::Send, ['target' => ['kind' => 'contact_point', 'id' => $room], 'content' => $text('Change the first lot')], 202,
     request: $f->id('plan.text'));
-$call(Operation::Send, $go($thirdPlan, 'CD', 1), 409, request: $f->id('plan.go.aside'));
 $later();
 $fourthPlan = $ask('plan.four', $decision($planOf('CD', 2)));
 $deliver();
+$call(Operation::Send, $go($thirdPlan, 'CD', 1), 409, request: $f->id('plan.go.aside'));
+$later();
+$call(Operation::Send, ['target' => ['kind' => 'contact_point', 'id' => $room], 'content' => $text('The button is missing')], 202,
+    request: $f->id('plan.text.after'));
 $call(Operation::Send, $go($fourthPlan, 'CD', 2), 404, 'other', request: $f->id('plan.go.other'));
 $call(Operation::Send, $go($fourthPlan, 'CD', 2), 202, request: $f->id('plan.go.revised'));
 // A GO given in time stays valid while the agent finishes its current task.
