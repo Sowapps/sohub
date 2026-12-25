@@ -219,7 +219,8 @@ const messageView = (() => {
             const earlier = chat.history.slice(0, chat.history.indexOf(item)).filter(sessions.waiting), before = earlier.length;
             const reasons = [deliveryLabel(item, chat)];
             // Behind another one: also name what holds the first.
-            if (before && queuedKind(item, chat) === 'behind') reasons.push(deliveryLabel(earlier[0], chat));
+            const first = !item.forcedAt && blocker(item, chat);
+            if (first) reasons.push(deliveryLabel(first, chat));
             for (const reason of reasons) dialog.append(element('p', reason, 'holdReason'));
             if (!item.forcedAt && chat.point.capabilities.includes('turn.steer.v1')) {
                 action(t.forceMessage, async () => {

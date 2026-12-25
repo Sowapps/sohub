@@ -70,7 +70,8 @@ const questionBoard = (() => {
         if (item.answeredBy || state.answeredId) return 'answered';
         if (state.intent) return 'unconfirmed';
         if (item.earlier || chat.point?.archived_at) return 'archived';
-        if (setAside(state)) return 'aside';
+        // The newer version can be on another device of the same person: only the server knows it.
+        if (state.replaced || setAside(state)) return 'aside';
         const limit = until(item);
         if (limit !== null && Date.now() >= limit) return 'expired';
         if (blocked || !canWrite(chat.point) || !ANSWERABLE.includes(item.state)) return 'unavailable';
@@ -367,7 +368,7 @@ const questionBoard = (() => {
             state.intent = null;
             state.answeredId = true;
             reread = true;
-        } else if (code === 'plan_set_aside') { state.notice = copy('planAside'); reread = true; }
+        } else if (code === 'plan_set_aside') { state.replaced = true; reread = true; }
         else if (code === 'offline') state.notice = copy('offlineMessage');
         else if (code === 'rate_limited') state.notice = copy('throttled');
         else if (code === 'invalid_input') { state.notice = copy('invalid'); reread = true; }

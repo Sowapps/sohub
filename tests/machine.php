@@ -16,6 +16,7 @@ $transport = new class($f) implements DeliveryTransport {
     public ?Operation $drop = null;
     public int $outage = 0;
     public bool $mismatch = false;
+    public bool $changed = false;
     public bool $delayed = false;
     public int $throttleAck = 0;
     public array $ack = [];
@@ -40,11 +41,20 @@ $transport = new class($f) implements DeliveryTransport {
             --$this->outage;
             throw new Sowapps\SoHub\Link\LinkUnavailable('Unavailable');
         }
+        if ($operation === Operation::Dispatch && $this->changed) {
+            // A person forces or withdraws the message between the poll and this request.
+            $this->f->sql('UPDATE delivery SET revision = revision + 1 WHERE id = ?', [$parameters['input']['delivery_id']]);
+            $this->changed = false;
+        }
         $send = $operation->writes();
         $request = Request::create($operation->path(), $send ? 'POST' : 'GET', $send ? [] : $parameters, server: [
             'HTTP_AUTHORIZATION' => 'Bearer test-api-host', 'CONTENT_TYPE' => 'application/json',
         ], content: $send ? json_encode($parameters, JSON_THROW_ON_ERROR) : null);
         $result = $this->f->api->handle($request);
+        // As the HTTPS transport does for a write prepared from an older state.
+        if ($result->getStatusCode() === 409 && $operation === Operation::Dispatch) {
+            throw new Sowapps\SoHub\Link\LinkOutdated('The state has changed.');
+        }
         if (!$result->isSuccessful()) {
             throw new LogicException('Unexpected host refusal: '.$result->getContent());
         }
@@ -119,6 +129,11 @@ try {
     $state = $f->api('phone', $get, 200)['result']['deliveries'][0];
     $f->check(!$prompt->writes && $state['state'] === 'recorded' && $state['revision'] === 5,
         'A busy client remains pending');
+    $transport->calls = [];
+    $transport->changed = true;
+    $link->poll();
+    $f->check($transport->calls === [Operation::Poll, Operation::Dispatch] && !$prompt->writes,
+        'A message changed since the poll is skipped without ending the link');
     $prompt->busy = false;
     $transport->throttleAck = 2;
     $link->poll();

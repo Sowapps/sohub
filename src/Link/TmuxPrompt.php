@@ -23,9 +23,11 @@ final class TmuxPrompt implements GuardedPrompt
     /** @var array<string,int> Files of an uncertain submission, with the time to remove them. */
     private array $kept = [];
     private ?int $quiet = null;
-    /** What someone left at the computer, by digest, and since when. @var array{string,int}|null */
+    /** What someone left at the computer, by digest, since when, and when last seen. @var array{string,int,int}|null */
     private ?array $draft = null;
     private ?array $place = null;
+    /** @var array{int,int}|null Size of the transcript and since when. */
+    private ?array $still = null;
     private int $sampled = 0;
     private ?TurnBuffer $buffer = null;
     private ?array $ack = null;
@@ -241,16 +243,22 @@ final class TmuxPrompt implements GuardedPrompt
             return false;
         }
         $mark = hash('sha256', $what);
-        if (($left[0] ?? null) !== $mark) $left = [$mark, time()];
+        // An observation interrupted for a while proves nothing about the time between.
+        if (($left[0] ?? null) !== $mark || time() - $left[2] > 30) $left = [$mark, time(), time()];
+        $left[2] = time();
         return time() - $left[1] >= $seconds;
     }
 
     private function leftDraft(?int $guideAt): ?string
     {
         $draft = $this->log->editor->draft();
+        $forgotten = $this->forgotten($this->draft, $draft, $guideAt !== null ? 10 : 60);
+        if ($draft === null || $guideAt !== null) return $forgotten ? $draft : null;
         // Claude hides its busy hint while text is present. An ordinary message then waits for the end of the turn.
-        return $this->forgotten($this->draft, $draft, $guideAt !== null ? 10 : 60)
-            && ($guideAt !== null || $this->log->running(time()+1) === null) ? $draft : null;
+        // A command such as /model can leave a turn without its end: three minutes without any record settle it.
+        $size = $this->log->size();
+        if (($this->still[0] ?? null) !== $size) $this->still = [$size, time()];
+        return $forgotten && ($this->log->running(time()+1) === null || time() - $this->still[1] >= 180) ? $draft : null;
     }
 
     public function ready(?string $delivery = null, ?int $guideAt = null): bool
@@ -299,7 +307,7 @@ final class TmuxPrompt implements GuardedPrompt
                 $this->clearImages($from);
                 if ($aside) $this->log->editor->unstash();
                 // Nothing left after all. Leave this text alone for a while instead of moving it again and again.
-                if ($draft !== null) $this->draft = [hash('sha256', $draft), time() + 240];
+                if ($draft !== null) $this->draft = [hash('sha256', $draft), time() + 240, time()];
             }
         }
     }

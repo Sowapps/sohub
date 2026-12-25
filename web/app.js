@@ -142,13 +142,17 @@ function shortQuote(item) {
     return preview;
 }
 
+// The first message that this one waits for. A forced message passes over an uncertain one.
+function blocker(item, chat) {
+    const guide = item.timing === 'steer';
+    return chat.history.slice(0,chat.history.indexOf(item)).find(row=>!row.earlier && row.direction==='outgoing' && !row.observed
+        && !row.answered && !row.withheldAt && !row.withdrawnAt
+        && (['recorded','unknown'].includes(row.state) || (guide && row.state==='transmitted' && row.queuedAt && !row.startedAt)));
+}
+
 // Why this message is still waiting: an earlier one, a person's decision, or the state of the session.
 function queuedKind(item, chat) {
-    if (item.forcedAt) return 'forced';
-    const guide = item.timing === 'steer', earlier = chat.history.slice(0,chat.history.indexOf(item));
-    if (earlier.some(row=>!row.earlier && row.direction==='outgoing' && !row.observed && !row.answered && !row.withheldAt && !row.withdrawnAt
-        && (row.state==='recorded' || (guide && (row.state==='unknown' || (row.state==='transmitted' && row.queuedAt && !row.startedAt)))))) return 'behind';
-    return guide ? 'guide' : 'true';
+    return item.forcedAt ? 'forced' : blocker(item, chat) ? 'behind' : item.timing === 'steer' ? 'guide' : 'true';
 }
 
 function byline(item, chat) {

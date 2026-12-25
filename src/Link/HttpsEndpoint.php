@@ -76,6 +76,9 @@ final readonly class HttpsEndpoint
             if (preg_match('~^HTTP/1\.[01] (502|503|504)(?: |$)~D', $headers[0] ?? '')) {
                 throw new LinkUnavailable('Temporary response failure.');
             }
+            if (preg_match('~^HTTP/1\.[01] 409(?: |$)~D', $headers[0] ?? '')) {
+                throw new LinkOutdated('The state has changed.');
+            }
             if (!preg_match('~^HTTP/1\.[01] (200|202)(?: |$)~D', $headers[0] ?? '')
                 || !preg_grep($binary ? '~^content-type:\s*application/octet-stream(?:;|$)~i'
                     : '~^content-type:\s*application/json(?:;|$)~i', $headers)) {
