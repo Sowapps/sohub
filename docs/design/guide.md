@@ -1,0 +1,44 @@
+# Interface guide
+
+Operator decision, 25 December 2026. Every new or changed screen follows this guide before it is delivered. The [visual system](system.md) gives colors, sizes and layouts. This page gives behavior. Add a rule here as soon as a use shows a new one, with the case that taught it.
+
+## What is on screen is true
+
+- **Never the former content in place of the new one.** A change of list, search or conversation shows at once the last known version of the right content, or an empty place that says it is loading.
+- **Not loaded yet is not missing.** Say missing only when the server says so. A quoted message that is older than the page is read on its own.
+- **One conversation is one session**, in every list, count and history. How the computer is connected is technical and never appears.
+- **A count belongs to what the person can open.** Opening it clears it.
+
+## The app does the work
+
+- **It tries again by itself**, further and further apart, and never asks the person to do it.
+- **The first failures stay silent.** Only a lasting one is worth a word, and it says that the app keeps trying.
+- **An error says its cause and what comes next.** An ended sign-in, an update in progress, a silent server and a removed access are four different texts.
+- **After an interruption everything resumes alone**: reads, drafts, waiting messages.
+- **Someone who uses the app stays signed in.**
+
+## Every action answers
+
+- **A visible result, always.** An action without one, such as a copy, shows a short confirmation.
+- **The result shows at once.** The network confirms it afterwards.
+- **One request at a time.** A second touch, a pull and the regular refresh join the one already running.
+- **What cannot be undone asks first.** Nothing else does.
+
+## Under the finger
+
+- **Nothing moves while a finger rests on it.** The new content waits until it leaves.
+- **A long press opens the useful actions of any item**: a session, a device, a picture, a message. Add the menu with the item.
+- **A gesture is a shortcut.** The same action stays in a visible menu.
+- **A gesture that stops halfway does nothing.**
+- **Reading comes first.** The editor and the keyboard step aside while the person scrolls the thread.
+
+## Words and marks
+
+- **Short, in the person's words**, without internal terms.
+- **An icon instead of a word** when it is known by everyone, with a name for assistive technology.
+- **Solid lines only.** No dash, dot or decoration that nobody asked for.
+- **Margins hold while the content scrolls.** No text is cut by an edge.
+
+## Before a delivery
+
+Look at the screen on a narrow phone. Scroll it once, touch it once, cut the network once, change list once. Each time, ask if what is shown is true and if the person has something to do that the app could do.

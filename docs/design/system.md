@@ -77,7 +77,7 @@ Open attachment choices and message actions as bottom sheets on touch screens an
 
 ## Gestures
 
-Operator decision, 25 December 2026. See the [screens](mobile-r8.html).
+Operator decision, 25 December 2026. See the [screens](mobile-r8.html) and the [behavior guide](guide.md).
 
 - **Long press is a habit of the whole app.** Every item of a list, every picture and every message offers its useful actions after half a second, with the right click and the menu key as equivalents. Add the menu with the item, never later.
 - **Swipe.** On a session, left files or unfiles it and right closes or opens it again. The action shows under the finger and runs only beyond a third of the width. A destructive one always asks first.
