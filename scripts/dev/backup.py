@@ -17,7 +17,7 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 PRIVATE = ROOT/'local/forge'
 CONTAINER = 'sohub-database-1'
-RUNTIME = 'if [[ -f local/runtime/env.sh ]]; then source local/runtime/env.sh; fi; export PATH="$SHIM:$PATH"; exec "$@"'
+RUNTIME = 'if [[ -f local/runtime/env.sh ]]; then source local/runtime/env.sh; fi; export PATH="$SHIM:$PATH" PGDATABASE="$DATABASE"; exec "$@"'
 READ = ('require "vendor/autoload.php"; Sowapps\\SoHub\\Infrastructure\\Backup::open(fopen($argv[1],"rb"),'
         'file_get_contents(getenv("SOHUB_BACKUP_KEY_FILE")),fopen("php://stdout","wb"));')
 
@@ -54,7 +54,8 @@ def main():
         dump = Path(shim)/'pg_dump'
         dump.write_text(f'#!/bin/sh\nexec docker exec -i {CONTAINER} pg_dump --username=sohub "$@"\n')
         dump.chmod(0o700)
-        env = dict(os.environ, SHIM=shim, PGDATABASE='sohub', SOHUB_BACKUP_KEY_FILE=str(key))
+        # The private runtime sets its own PGDATABASE. The name is applied after loading it.
+        env = dict(os.environ, SHIM=shim, DATABASE='sohub', SOHUB_BACKUP_KEY_FILE=str(key))
 
         def php(*args, **options):
             return sp.run(['bash', '-ec', RUNTIME, 'backup', 'php', *args], cwd=ROOT, env=env, timeout=120, check=True, **options)
@@ -63,7 +64,13 @@ def main():
         clear = php('-r', READ, '--', str(target), stdout=sp.PIPE).stdout
     listing = sp.run(['docker', 'exec', '-i', CONTAINER, 'pg_restore', '--list'], input=clear,
                      stdout=sp.PIPE, timeout=60, check=True).stdout.decode()
-    print(f'Verified backup {target.relative_to(ROOT)}, {target.stat().st_size//1024} KiB, {tables(listing)} tables.')
+    try:
+        count = tables(listing)
+    except ValueError:
+        # Created a moment ago by this command, and proven unusable.
+        target.unlink()
+        raise
+    print(f'Verified backup {target.relative_to(ROOT)}, {target.stat().st_size//1024} KiB, {count} tables.')
 
 
 if __name__ == '__main__':
