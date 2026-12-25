@@ -252,9 +252,9 @@ final readonly class HostLink implements Link
             throw Fault::hidden();
         }
         // Late terminal evidence from the original executor cannot authorize another dispatch.
-        $lateProof = in_array($input->evidence, ['transmitted','failed'], true) && $attempt['outcome'] === 'unknown';
-        if ($row['revision'] !== $write->expected_revision || ($attempt['outcome'] !== null && !$lateProof)
-            || (!$attempt['current'] && !in_array($input->evidence, ['transmitted', 'failed', 'unknown'], true))) {
+        $lateProof = in_array($input->evidence, ['transmitted','failed','deferred'], true) && $attempt['outcome'] === 'unknown';
+        $late = $input->evidence === 'deferred' && ($lateProof || !$attempt['current']);
+        if ($row['revision'] !== $write->expected_revision || ($attempt['outcome'] !== null && !$lateProof)) {
             throw self::stale();
         }
         $this->deadline($write);
@@ -262,13 +262,14 @@ final readonly class HostLink implements Link
             INSERT INTO delivery_evidence (context_id, request_id, attempt_id, expected_revision, expires_at, evidence)
             VALUES (?, ?, ?, ?, ?, ?)
             SQL, [$host->id, $write->request_id, $attempt['id'], $row['revision'], $write->expires_at, $input->evidence]);
-        // Proof that nothing was submitted is no reason to lose a message that is still expected. It returns to the
-        // queue, three times at most so that it can never hold the next ones for ever.
-        $again = $input->evidence === 'failed' && strtotime($row['deadline']) > time() && $this->db->run(<<<'SQL'
+        // A late deferral proves that the client never had the text. The message returns to its place in the queue
+        // while it is still expected, three times at most so that it can never hold the next ones for ever.
+        $again = $late && strtotime($row['deadline']) > time() && $this->db->run(<<<'SQL'
             SELECT count(*) FROM delivery_evidence e JOIN delivery_attempt a ON a.id = e.attempt_id
-            WHERE a.delivery_id = ? AND e.evidence = 'failed'
+            WHERE a.delivery_id = ? AND e.evidence = 'deferred' AND (e.observed_at > a.submit_before
+                OR EXISTS (SELECT 1 FROM delivery_evidence u WHERE u.attempt_id = a.id AND u.evidence = 'unknown'))
             SQL, [$row['id']])->fetchColumn() <= 3;
-        $outcome = $again ? 'deferred' : $input->evidence;
+        $outcome = $late && !$again ? 'failed' : $input->evidence;
         $this->db->run('UPDATE delivery_attempt SET outcome = ? WHERE id = ?', [$outcome, $attempt['id']]);
         $row['state'] = $outcome === 'deferred' ? 'recorded' : $outcome;
         $row['revision'] = $this->advance($row['id'], $row['state']);

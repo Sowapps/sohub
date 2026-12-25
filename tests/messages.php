@@ -118,7 +118,7 @@ $f->api('host',$ack,200,$proof);
 $f->check(!$f->api('host',$poll,200)['result']['items'],'Do not bypass an unresolved attempt');
 $f->sql("UPDATE delivery_attempt SET submit_before = now() - interval '1 second' WHERE id = ?",[$claim['attempt_id']]);
 $proof['request_id']=$f->id('withdrawal');
-$proof['input']['evidence']='failed';
+$proof['input']['evidence']='deferred';
 $f->api('host',$ack,409,$proof,'stale_revision');
 $proof['expected_revision']=3;
 $f->check($f->api('host',$ack,200,$proof)['result']['state']==='recorded','A proven withdrawal returns the message to the queue');
@@ -129,9 +129,11 @@ for ($i=1;$i<=3;$i++) {
     $revision = (int) $f->sql('SELECT revision FROM delivery WHERE id=?',[$staged])->fetchColumn();
     $claim = $f->api('host',$dispatch,202,['request_id'=>$f->id('again-'.$i),'expected_revision'=>$revision,
         'expires_at'=>gmdate('Y-m-d\TH:i:s\Z',time()+60),'input'=>['delivery_id'=>$staged,'instance'=>$f->id('agent.run')]])['result'];
+    // Too late for an ordinary deferral: this one is a proof.
+    $f->sql("UPDATE delivery_attempt SET submit_before = now() - interval '1 second' WHERE id = ?",[$claim['attempt_id']]);
     $state = $f->api('host',$ack,200,['request_id'=>$f->id('again-proof-'.$i),'expected_revision'=>$claim['revision'],
         'expires_at'=>gmdate('Y-m-d\TH:i:s\Z',time()+60),
-        'input'=>['delivery_id'=>$staged,'attempt_id'=>$claim['attempt_id'],'evidence'=>'failed']])['result']['state'];
+        'input'=>['delivery_id'=>$staged,'attempt_id'=>$claim['attempt_id'],'evidence'=>'deferred']])['result']['state'];
     $f->check($state === ($i < 3 ? 'recorded' : 'failed'), 'Bounded return to the queue');
 }
 $f->check(array_column($f->api('host',$poll,200)['result']['items'],'id')===[$nextId],'Then the following input is released');

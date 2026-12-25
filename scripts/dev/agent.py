@@ -49,7 +49,7 @@ def candidates():
 
 
 def listening():
-    rows = (row.split(None,7) for row in Path('/proc/net/unix').read_text().splitlines()[1:])
+    rows = (row.split(None,7) for row in Path('/proc/net/unix').read_text(errors='surrogateescape').splitlines()[1:])
     return {row[7] for row in rows if len(row) == 8 and int(row[3],16) & 0x10000}
 
 

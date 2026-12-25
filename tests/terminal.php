@@ -89,7 +89,7 @@ while ($line = fgets(STDIN)) {
         if ($replacement->milestones()) throw new LogicException('Unconfirmed queue receipt');
         $replacement->relay(static fn()=>throw new LogicException('Unexpected answer'));
         if ($ack = $replacement->acknowledgement()) {
-            if ($ack['input']['evidence'] !== 'failed' || $ack['expected_revision'] !== 2) throw new LogicException('Wrong evidence');
+            if ($ack['input']['evidence'] !== 'deferred' || $ack['expected_revision'] !== 2) throw new LogicException('Wrong evidence');
             $replacement->evidence(null,3);
         } elseif ($replacement->ready()) throw new LogicException('Missing failure report');
         echo ($replacement->ready() ? 'cleared' : 'retained')."\n";

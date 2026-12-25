@@ -133,10 +133,14 @@ final class SessionWindow
      */
     public static function succeeded(Database $db, string $contact): void
     {
-        // Every report comes here. The full check runs only when an earlier connection is still open.
+        // Every report comes here. The full check runs only when an earlier connection is open and silent.
         if (!$db->run(<<<'SQL'
             SELECT 1 FROM session_thread t JOIN session_thread same ON same.thread_key = t.thread_key AND same.contact_id < t.contact_id
-            JOIN contact_point p ON p.id = same.contact_id AND p.ended_at IS NULL WHERE t.contact_id = ? LIMIT 1
+            JOIN contact_point p ON p.id = same.contact_id AND p.ended_at IS NULL
+            JOIN host_binding b ON b.target_id = p.id AND b.instance_id = p.instance_id AND b.revoked_at IS NULL
+            JOIN access_context h ON h.id = b.context_id AND h.expires_at > clock_timestamp()
+            JOIN session_activity a ON a.contact_id = p.id AND a.observed_at < clock_timestamp() - interval '2 minutes'
+            WHERE t.contact_id = ? LIMIT 1
             SQL, [$contact])->fetchColumn()) {
             return;
         }

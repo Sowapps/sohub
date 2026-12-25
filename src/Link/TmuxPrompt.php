@@ -504,16 +504,16 @@ final class TmuxPrompt implements GuardedPrompt
                 unset($this->late['staged']);
                 $this->save();
             })) {
-            // The exact paste was withdrawn before Enter/Tab. Resolve this
-            // attempt as terminal failure and release only subsequent messages.
+            // The exact paste was withdrawn before Enter/Tab, and nothing else can submit it any more. The hub may
+            // hand the message over again. A paste merely left without Enter stays a failure: a person could send it.
             $this->ack = $this->late['proof'];
-            $this->ack['input']['evidence'] = 'failed';
+            $this->ack['input']['evidence'] = 'deferred';
             $this->ack['expires_at'] = gmdate('Y-m-d\TH:i:s\Z', time()+3600);
             $this->late = null;
             $this->pending = [];
             $this->clearImages();
             $this->save();
-            fwrite(STDERR,"Interrupted paste withdrawn before submission. No replay.\n");
+            fwrite(STDERR,"Interrupted paste withdrawn before submission. Returned to the queue.\n");
             return false;
         }
         // A crash can also precede the very first keystroke. Only retire

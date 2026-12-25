@@ -98,8 +98,9 @@ $f->check($f->api('phone',$get,200)['result']['deliveries'][0]['revision']===$ha
 $f->check($f->api('host', $poll, 200)['result']['items'] === [], 'An uncertain submission stays blocked');
 $report['request_id'] = $f->id('uncertain');
 $report['expected_revision'] = 4;
-$report['input']['attempt_id'] = $handoff['attempt_id'];
+// The proof of an earlier attempt says nothing about this one. A proof of this very attempt is in messages.php.
 $f->api('host', $ack, 409, $report, 'stale_revision');
+$report['input']['attempt_id'] = $handoff['attempt_id'];
 $report['input']['evidence'] = 'unknown';
 $f->api('host', $ack, 200, $report);
 $report['input']['evidence'] = 'transmitted';

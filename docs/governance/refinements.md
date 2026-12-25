@@ -180,6 +180,6 @@ The [executable index](acceptance.md) carries the concrete procedure and test fo
 
 - `reply.parallel` The final reply reaches the phone, and a private summary never does.
 - `reply.background` The answer reaches the phone that follows the conversation, its internal notice does not.
-- `queue.unsent` It returns to the queue at its place, three times at most, and an uncertain one never does.
+- `queue.unsent` It returns to its place in the queue, three times at most, and one that a person could still send never does.
 - `session.heal` The silent one ends by itself and one row remains with the whole history.
 - `post.live` The update goes to the listening one, and two listening ones are refused.

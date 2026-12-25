@@ -70,15 +70,11 @@ final readonly class MachineLink
                 throw new UnexpectedValueException('Unexpected dispatch response.');
             }
             $outcome = $binding->submit($submission);
-            // Slow preparation can exhaust the no-input deferral window.
-            // Close that attempt without requeue rather than sending invalid proof.
-            $proof = $outcome === Submission::Deferred && time() >= $submission->deadline
-                ? 'failed' : $outcome->value;
             $ack = [
                 'request_id' => (string) Uuid::v4(), 'expected_revision' => $submission->revision,
                 'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 3600),
                 'input' => ['delivery_id' => $submission->delivery,
-                    'attempt_id' => $submission->attempt, 'evidence' => $proof],
+                    'attempt_id' => $submission->attempt, 'evidence' => $outcome->value],
             ];
             $this->prompt?->evidence($ack);
             $this->acknowledge($ack);
@@ -94,9 +90,13 @@ final readonly class MachineLink
             $this->prompt?->evidence(null);
             return;
         }
-        if ($ack['input']['evidence'] === 'failed') {
-            // Before the hub may queue it again. Without this record the next attempt would stay uncertain.
-            foreach ($this->bindings as $binding) $binding->withdrawn($ack['input']['delivery_id'], $ack['input']['attempt_id']);
+        if ($ack['input']['evidence'] === 'deferred') {
+            // Before the hub queues it again. Without this local record the next attempt would stay uncertain.
+            $noted = false;
+            foreach ($this->bindings as $binding) {
+                $noted = $binding->withdrawn($ack['input']['delivery_id'], $ack['input']['attempt_id']) || $noted;
+            }
+            if (!$noted) $ack['input']['evidence'] = 'failed';
         }
         $evidence = $this->call(Operation::Acknowledge, $ack)['result'];
         if ($evidence['id'] !== $ack['input']['delivery_id'] || $evidence['attempt_id'] !== $ack['input']['attempt_id']
