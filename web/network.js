@@ -108,10 +108,13 @@ async function accessEnded(copy, scope) {
             const answer = await fetch('/app/',{headers:{'X-SoHub-View':scope,'X-SoHub-Check':'1'},cache:'no-store',redirect:'manual',signal:AbortSignal.timeout(6000)});
             // Signed in again in another tab: this page only has to be read again.
             if (answer.status === 403) {
-                // Once. A second refusal in a row is a real one.
+                // Another view was opened since, or this one was really withdrawn. Only go back when there is a page to show.
+                const page = await fetch('/app/',{cache:'no-store',redirect:'manual',signal:AbortSignal.timeout(6000)});
                 let last = 0;
                 try { last = Number(sessionStorage.getItem('sohub-reread')) || 0; sessionStorage.setItem('sohub-reread',String(Date.now())); } catch {}
-                return Date.now()-last > 20000 ? location.assign('/app/') : say(copy.denied,copy.returnToHub);
+                if (page.ok && Date.now()-last > 20000) return location.assign('/app/');
+                if (page.status >= 500) throw new Error('away');
+                return page.status === 401 ? say(copy.signedOut,copy.signInAgain) : say(copy.denied,copy.returnToHub);
             }
             if (answer.status === 401 || answer.type === 'opaqueredirect') return say(copy.signedOut,copy.signInAgain);
             if (answer.status < 500) return say(copy.denied,copy.returnToHub);
