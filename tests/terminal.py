@@ -700,6 +700,21 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     expected += added
                     print(client,'guidance taken back or interrupted never blocks the next message')
                 if client == 'claude':
+                    literal='[SoHub e65be464-0072-4f4a-9f48-1189c99c8b32] '+'Des mots '*30
+                    for start in range(0,len(literal),150):
+                        mux('set-buffer','-b','pending','--',literal[start:start+150])
+                        mux('paste-buffer','-b','pending','-p','-d','-t',target)
+                        time.sleep(.3)
+                    check('interrupted-space','cleared')
+                    check('ready','yes')
+                    assert 'Des mots' not in screen().split('❯')[-1]
+                    for command in ['spaced','spaced-next']:
+                        check(command,'transmitted')
+                        time.sleep(1.5)
+                        check('answer','sent')
+                        check('ready','yes')
+                    print(client,'parts ending with a space recognized, submitted once or withdrawn')
+                if client == 'claude':
                     check('older-relay','started')
                     check('ready','yes')
                     check('question','transmitted')

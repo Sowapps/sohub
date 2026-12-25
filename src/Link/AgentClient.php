@@ -164,8 +164,11 @@ enum AgentClient: string
             // position, checked below, then proves the end of the editor.
             if (preg_match('/\x1b\[7m(?:\x1b\[[0-9;:]*m)* \x1b\[0m$/D', $raw[$y])) {
                 $rows[$y] = substr($rows[$y], 0, -1);
-            } elseif (str_contains($raw[$y], "\033[7m") || $x !== mb_strwidth($rows[$y])) {
+            } elseif (str_contains($raw[$y], "\033[7m") || $x < mb_strwidth($rows[$y])) {
                 return false;
+            } else {
+                // tmux drops the blanks at the end of a row. The cursor alone still shows the spaces typed there.
+                $rows[$y] .= str_repeat(' ', $x - mb_strwidth($rows[$y]));
             }
             if ($expected === null) {
                 return $top === $y && $x === 2 && $rows[$y] === $prefix;
@@ -181,6 +184,8 @@ enum AgentClient: string
                 return false;
             }
             $part = mb_substr($rows[$i], 2);
+            // A space beyond the edge of a full row only leaves the cursor on the next, empty row.
+            if ($part === '' && $i === $last && $i > $top && $expected === '') break;
             if ($part === '' || !str_starts_with($expected, $part)) {
                 return false;
             }

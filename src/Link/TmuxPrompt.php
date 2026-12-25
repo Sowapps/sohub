@@ -497,7 +497,7 @@ final class TmuxPrompt implements GuardedPrompt
             $this->quiet = null;
         }
         if (isset($this->late['staged']) && !$turn->received() && $this->late['message'] === $turn->message
-            && count($this->pending) === 1 && $this->late['staged_at'] >= time()-90
+            && count($this->pending) === 1 && $this->late['staged_at'] >= time()-86400
             && str_contains($this->late['staged'], '[SoHub '.$turn->message.']')
             && str_starts_with($turn->literal, $this->late['staged'])
             && $this->log->editor->retract($this->late['staged'], $this->log, function (): void {

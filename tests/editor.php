@@ -35,6 +35,21 @@ use Sowapps\SoHub\Link\{Activity, AgentClient};
         $must($state($rule, $lead.$cursor, 2, null, $footer.' · esc to interrupt'), false, $name.' busy');
         $must($state($rule, $lead, 2, null, $footer.' · esc to interrupt'), false, $name.' busy without focus');
     }
+    // tmux drops the spaces at the end of a row. Without a drawn cursor, only its position shows them.
+    $must($state($titled, $lead.'Two words', 12, 'Two words '), true, 'typed space at the end of a row');
+    $must($state($titled, $lead.'Two words', 11, 'Two words '), false, 'missing space at the end of a row');
+    $must($state($titled, $lead.'Two words', 12, 'Two words'), false, 'unexpected space at the end of a row');
+    $full = $lead.str_repeat('x', 58);
+    $wrapped = static fn (string $last, int $x, string $expected): bool => AgentClient::Claude->matches(
+        implode("\n", ['', '', $titled, $full, $last, $plain, $footer, '']), $x, 4, $expected);
+    $must($wrapped('', 2, str_repeat('x', 58).' '), true, 'space beyond a full row');
+    $must($wrapped('', 2, str_repeat('x', 58).' y'), false, 'missing word after a full row');
+    $must($wrapped('  y', 3, str_repeat('x', 58).' '), false, 'unexpected word after a full row');
+    foreach ([str_repeat('a b ', 120).'end', 'c'.str_repeat('a b ', 120).'end', str_repeat('é', 400), 'Short'] as $text) {
+        $parts = Sowapps\SoHub\Link\TmuxEditor::chunks($text);
+        $must(implode('', $parts) === $text && !array_filter($parts, static fn ($part) => str_ends_with($part, ' ') || mb_strlen($part) > 160),
+            true, 'complete parts that never end with a space');
+    }
     // Recorded during work: dimmed prompt, color reset inside the cursor, hint hidden while typing.
     $busyLead = "\033[38;5;248m❯\u{00a0}";
     $busyCursor = "\033[7m\033[39m \033[0m";

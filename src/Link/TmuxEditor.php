@@ -279,10 +279,19 @@ final readonly class TmuxEditor
             // Claude cuts one displayed line at a time. Only continue on
             // the exact shorter prefix predicted from that line, cursor at end.
             if ($this->client !== AgentClient::Claude || $next === $first) return false;
-            $line = explode("\n",preg_replace('/\x1b\[[0-9;:]*m/', '', $first[0]))[$first[2]];
+            $raw = explode("\n",$first[0])[$first[2]];
+            $line = preg_replace('/\x1b\[[0-9;:]*m/', '', $raw);
+            if ($line === '' && $first[1] === 2 && $first[2] > 0 && str_ends_with($literal,' ')) {
+                // Only a space passed the edge of the row above. The key then removes this row above as well.
+                $literal = rtrim($literal,' ');
+                $line = rtrim(preg_replace('/\x1b\[[0-9;:]*m/', '', explode("\n",$first[0])[$first[2]-1]));
+                $raw = $line."\033[7m";
+                $line .= ' ';
+            }
             if (!str_starts_with($line,'  ')) return false;
             // The trailing cell is the drawn cursor, absent without focus.
-            $suffix = str_ends_with($line,' ') ? substr($line,2,-1) : substr($line,2);
+            // Without it, the cursor position alone shows the spaces that tmux drops at the end of the row.
+            $suffix = str_contains($raw,"\033[7m") ? substr($line,2,-1) : substr($line,2).str_repeat(' ',max(0,$first[1]-mb_strwidth($line)));
             if ($suffix === '' || !str_ends_with($literal,$suffix)) return false;
             $literal = substr($literal,0,-strlen($suffix));
             if (!$this->client->matches(...[...$next,$literal,false,[],null,$columns])) return false;
@@ -309,7 +318,7 @@ final readonly class TmuxEditor
         }
         // Claude hides a long paste behind a marker. Keep each paste
         // visible, verifying the entire accumulated draft between chunks.
-        $chunks = $this->client === AgentClient::Claude ? mb_str_split($literal, 160, 'UTF-8') : [$literal];
+        $chunks = $this->client === AgentClient::Claude ? self::chunks($literal) : [$literal];
         $draft = null;
         foreach ($chunks as $chunk) {
             $result = $this->paste($draft, $chunk, $valid, $guiding, $queue, $stage);
@@ -328,6 +337,24 @@ final readonly class TmuxEditor
         // The terminal itself refused the key, for example because someone just opened its history. Withdraw the paste.
         if ($sent === false && $stage) $stage($literal);
         return $sent ? Submission::Transmitted : Submission::Unknown;
+    }
+
+    /**
+     * Never end a part with a space: a space at the edge of a row leaves nothing to verify on the screen.
+     *
+     * @return list<string>
+     */
+    public static function chunks(string $literal): array
+    {
+        $chunks = [];
+        while ($literal !== '') {
+            $part = mb_substr($literal, 0, 160);
+            $kept = rtrim($part, ' ');
+            if ($kept !== '' && $part !== $literal) $part = $kept;
+            $chunks[] = $part;
+            $literal = substr($literal, strlen($part));
+        }
+        return $chunks;
     }
 
     private function paste(?string $before, string $chunk, callable $valid, bool $guiding, array $queue, ?callable $stage): ?Submission

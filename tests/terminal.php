@@ -73,10 +73,11 @@ while ($line = fgets(STDIN)) {
         echo $changed && !$cleared ? "preserved\n" : "unsafe\n";
         continue;
     }
-    if (trim($line) === 'interrupted') {
+    if (in_array(trim($line), ['interrupted', 'interrupted-space'], true)) {
         $log = new Sowapps\SoHub\Link\NativeTranscript($editor,$argv[6]);
         $id = 'e65be464-0072-4f4a-9f48-1189c99c8b32';
-        $literal = '[SoHub '.$id.'] '.str_repeat('x',72);
+        // The second case is a part of a long message that ends with a space, on several rows.
+        $literal = '[SoHub '.$id.'] '.(trim($line) === 'interrupted' ? str_repeat('x',72) : str_repeat('Des mots ', 30));
         $memory = fopen('php://temp','w+b');
         $buffer = new Sowapps\SoHub\Link\TurnBuffer($memory,[$session->instance]);
         $buffer->save(['ack'=>null,'files'=>[],'intent'=>null,
@@ -233,6 +234,9 @@ while ($line = fgets(STDIN)) {
         'left' => $driver->submit($last = $make($sample, time()))->value,
         'left-ready' => $driver->supports($session->contact, $session->instance, (string) Uuid::v7(), time()) ? 'yes' : 'no',
         'left-later' => $driver->supports($session->contact, $session->instance, (string) Uuid::v7()) ? 'yes' : 'no',
+        // Many short words: a cut every 160 characters falls on a space for at least one of these.
+        'spaced' => $driver->submit($last = $make(str_repeat('a b ', 120).'fin'))->value,
+        'spaced-next' => $driver->submit($last = $make('c'.str_repeat('a b ', 120).'fin'))->value,
         'question' => $driver->submit($last = $make('??? Is it broken', time()))->value,
         'send' => $driver->submit($last = $make($sample))->value,
         'replay' => $driver->submit($last)->value,
@@ -244,7 +248,7 @@ while ($line = fgets(STDIN)) {
         }
         $expected = match (trim($line)) {
             'photos', 'guide-photos' => 'Photos received', 'oversize', 'command' => 'Whole text received',
-            'question' => 'Fixture metadata',
+            'question', 'spaced', 'spaced-next' => 'Fixture metadata',
             'long' => "Second answer\nWith another line.", 'guide' => 'Guided result', default => 'Echo local 42',
         };
         $waiting[] = [$last->message, $expected];
