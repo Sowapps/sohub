@@ -256,4 +256,21 @@ Corrections found during the operator's trials. No migration.
 - **Long messages.** A pasted part that ends with a space is recognized, and an incomplete paste is withdrawn.
 - **Links.** An unreadable neighbour profile no longer ends a link that recovers.
 
+### AJ · v1.1.0-r7 · 25 December 2026
+
+Replies were missing on the operator's phone all day. No migration.
+
+- **Lost replies.** Tools run together, or a compaction of the context inside a turn, broke the reading of the turn. The final reply stayed at the computer. A replay of the real conversation recovers every one. See the [lesson](lessons.md#a-reply-is-not-delivered-until-the-phone-shows-it).
+- **Background work.** An answer that follows the agent's own background work reaches the phone. The internal notice stays private.
+- **Failed delivery.** A message proven unsent returns to the queue instead of ending as a failure, three times at most.
+- **Dead session.** The new connection of a conversation ends the silent earlier one without any gesture.
+- **Direct update.** The socket of a dead relay no longer blocks an explicit post or a plan card.
+
+### Requested for the next plan · 25 December 2026
+
+- **Long press on a session.** Archive or unarchive, close or reopen, from the list. Make a relevant long-press menu a habit across the app.
+- **Swipe on a session.** Left and right actions in the list.
+- **Pull to refresh** on every list.
+- **Resend.** Proposed by the supervisor: one touch on a failed or expired message.
+
 Retained: the native wrapper, local dictation and the distinct OS handover study.

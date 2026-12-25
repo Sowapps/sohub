@@ -175,3 +175,11 @@ The [executable index](acceptance.md) carries the concrete procedure and test fo
 - `unread.opened` The counter clears with the last message shown, never beyond it.
 - `paste.space` The whole text is submitted once, and an incomplete paste alone in the editor is withdrawn.
 - `link.neighbour` The link survives and every stop writes its reason.
+
+## No reply lost · v1.1.0-r7
+
+- `reply.parallel` The final reply reaches the phone, and a private summary never does.
+- `reply.background` The answer reaches the phone that follows the conversation, its internal notice does not.
+- `queue.unsent` It returns to the queue at its place, three times at most, and an uncertain one never does.
+- `session.heal` The silent one ends by itself and one row remains with the whole history.
+- `post.live` The update goes to the listening one, and two listening ones are refused.

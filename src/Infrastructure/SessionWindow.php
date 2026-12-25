@@ -133,11 +133,18 @@ final class SessionWindow
      */
     public static function succeeded(Database $db, string $contact): void
     {
+        // Every report comes here. The full check runs only when an earlier connection is still open.
+        if (!$db->run(<<<'SQL'
+            SELECT 1 FROM session_thread t JOIN session_thread same ON same.thread_key = t.thread_key AND same.contact_id < t.contact_id
+            JOIN contact_point p ON p.id = same.contact_id AND p.ended_at IS NULL WHERE t.contact_id = ? LIMIT 1
+            SQL, [$contact])->fetchColumn()) {
+            return;
+        }
         $db->run('WITH owned AS ('.self::OWNED.') '.<<<'SQL'
             UPDATE contact_point p SET ended_at = a.observed_at
             FROM owned mine JOIN session_thread t ON t.contact_id = mine.contact
             JOIN session_thread same ON same.thread_key = t.thread_key AND same.contact_id < mine.contact
-            JOIN owned o ON o.contact = same.contact AND o.closed IS NULL AND o.actor_id = mine.actor_id
+            JOIN owned o ON o.contact = same.contact_id AND o.closed IS NULL AND o.actor_id = mine.actor_id
                 AND o.source_id = mine.source_id AND o.organization_id = mine.organization_id
             JOIN session_activity a ON a.contact_id = o.contact AND a.instance_id = o.instance_id
                 AND a.observed_at < clock_timestamp() - interval '2 minutes'

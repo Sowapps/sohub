@@ -148,10 +148,10 @@ $second = $back($b['uuid']);
 $cut = ['type'=>'system','subtype'=>'compact_boundary','uuid'=>$uuid(),'parentUuid'=>null,'logicalParentUuid'=>$second['uuid']] + $base;
 $summary = ['type'=>'user','uuid'=>$uuid(),'parentUuid'=>$cut['uuid'],'isCompactSummary'=>true,
     'message'=>['role'=>'user','content'=>'Private summary']] + $base;
-$check($play([$one,$a,$b,$first,$second,['parentUuid'=>$second['uuid']]+$two]) === ['Local','Reply'], 'Parallel tools keep the reply');
-$check($play([$one,$a,$b,$first,$second,$cut,$summary,['parentUuid'=>$summary['uuid']]+$two]) === ['Local','Reply'],
+$check($play([$one,$a,$b,$first,$second,['parentUuid'=>$second['uuid']]+$two]) === ['Reply'], 'Parallel tools keep the reply');
+$check($play([$one,$a,$b,$first,$second,$cut,$summary,['parentUuid'=>$summary['uuid']]+$two]) === ['Reply'],
     'A compaction keeps the reply and never publishes its summary');
-$check($play([$one,$a,['logicalParentUuid'=>$uuid()]+$cut,$summary,['parentUuid'=>$summary['uuid']]+$two]) === ['Local'], 'Another conversation proves nothing');
+$check($play([$one,$a,['logicalParentUuid'=>$uuid()]+$cut,$summary,['parentUuid'=>$summary['uuid']]+$two]) === [], 'Another conversation proves nothing');
 $notice = ['message'=>['role'=>'user','content'=>"<task-notification>\nprivate"],'origin'=>['kind'=>'task-notification'],'promptSource'=>'system'] + $one;
 $check($play([$notice,$two]) === ['Reply'], 'The answer to background work is shown, its notice is not');
 $check($play([['origin'=>['kind'=>'peer'],'isMeta'=>true]+$notice,$two]) === [] && $play([array_diff_key($notice,['origin'=>1]),$two]) === [],

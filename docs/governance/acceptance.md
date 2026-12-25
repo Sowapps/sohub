@@ -285,3 +285,8 @@ The extra android, relay and provider labels require separate evidence on the ac
 | unread.opened | Open a conversation that holds earlier unopened messages | The counter clears with the last message shown, never beyond it | access/late.php access/force.cjs | archive android |
 | paste.space | Send a long text whose pasted part ends with a space | The whole text is submitted once, and an incomplete paste alone in the editor is withdrawn | terminal.py editor.php | terminal |
 | link.neighbour | Reload a link beside a profile that its supervisor cannot read | The link survives and every stop writes its reason | links.py | archive |
+| reply.parallel | Answer after two tools run together, then after a compaction inside the turn | The final reply reaches the phone, and a private summary never does | turn.php feed.php | archive |
+| reply.background | End a background work of the agent, then let it answer | The answer reaches the phone that follows the conversation, its internal notice does not | feed.php | archive android |
+| queue.unsent | Withdraw a message before its submission, with a proof | It returns to the queue at its place, three times at most, and an uncertain one never does | messages.php machine.php local_delivery.php | archive |
+| session.heal | Let a new connection report beside a silent one of the same conversation | The silent one ends by itself and one row remains with the whole history | access/filing.php | archive android |
+| post.live | Post an update beside the socket of a dead relay | The update goes to the listening one, and two listening ones are refused | agent.py | archive |

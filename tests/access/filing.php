@@ -107,7 +107,11 @@ $silent('after', 300);
 SessionWindow::succeeded($choices, $pair['before']);
 $f->check($open('after'), 'An earlier session never ends a later one');
 $silent('before', 300);
-$call(Operation::Activity, ['contact_point_id' => $pair['after'], 'instance' => $f->id('pair.after'), 'state' => 'idle', 'client' => 'claude',
-    'observed_at' => gmdate('Y-m-d\TH:i:s\Z')], bearer: $otherHost['credential']);
+$report = $api->handle(Symfony\Component\HttpFoundation\Request::create(Operation::Activity->path(), 'POST',
+    server: ['HTTP_AUTHORIZATION' => 'Bearer '.$otherHost['credential'], 'CONTENT_TYPE' => 'application/json'],
+    content: json_encode(['request_id' => $f->id('pair.report'), 'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 5),
+        'input' => ['contact_point_id' => $pair['after'], 'instance' => $f->id('pair.after'), 'state' => 'idle', 'client' => 'claude',
+            'observed_at' => gmdate('Y-m-d\TH:i:s\Z')]])));
+$f->check($report->getStatusCode() === 200, 'Report accepted');
 $f->check(!$open('before') && $open('after') && isset($list(false)[$pair['after']]) && !isset($list(false)[$pair['before']]),
     'One report leaves a single row for the conversation');

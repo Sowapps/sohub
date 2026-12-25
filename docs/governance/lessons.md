@@ -237,3 +237,7 @@ tmux drops the spaces at the end of a row. A message pasted in parts of 160 char
 ## A relay that dies leaves its session open
 
 A stopped supervisor could not close its session. The next approval of the same conversation then opened a second one with the same name and an empty history. The operator no longer knew where to write, and two messages went to the session that nobody served. A new offer now ends the silent connections of its own conversation and continues them. After any link that ends by itself, check the session list as the phone shows it, not only the state of the new link.
+
+## A reply is not delivered until the phone shows it
+
+Six replies of one day never reached the phone, including a correction of a wrong instruction, which the operator then followed. The log only said that the link had reconnected. Tests used one tool at a time, while the agent often runs several together. Replay a real conversation through the readers after any change of client or of reading rule. After a delivery, compare the last reply written at the computer with the last one received by the phone. Text written between two tools can be recorded by the client as private reasoning, so the important part belongs in the final reply.
