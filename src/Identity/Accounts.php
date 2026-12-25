@@ -194,10 +194,22 @@ final readonly class Accounts
         return $user['super_administrator'] ? $user['actor_id'] : throw Fault::denied();
     }
 
-    public function logout(string $login, ?string $id = null): void
+    private function sessionWriter(#[\SensitiveParameter] string $login): string
+    {
+        // Serialize before person() locks the caller's session for reading.
+        // Otherwise two devices can each block the other's revocation. This
+        // lookup grants no authority. Recheck the login after any wait.
+        $this->db->run("SELECT pg_advisory_xact_lock(hashtextextended(
+            'sohub:logout:' || current_schema() || ':' || actor_id::text, 0))
+            FROM login_session WHERE digest = ? AND revoked_at IS NULL AND deadline > clock_timestamp()",
+            [hash('sha256', $login)]);
+        return $this->person($login)['actor_id'];
+    }
+
+    public function logout(#[\SensitiveParameter] string $login, ?string $id = null): void
     {
         $this->db->within(function () use ($login, $id) {
-            $actor = $this->person($login)['actor_id'];
+            $actor = $this->sessionWriter($login);
             $this->db->run('UPDATE login_session SET revoked_at = now() WHERE actor_id = ? AND revoked_at IS NULL
                 AND id = coalesce(?::uuid, id)', [$actor, $id]);
             $this->event($actor, 'sign_out', $id);
@@ -240,7 +252,8 @@ final readonly class Accounts
     public function changePassword(string $login, string $old, #[\SensitiveParameter] string $password): void
     {
         $this->db->transaction(function () use ($login, $old, $password) {
-            $actor = $this->person($login)['actor_id'];
+            // This transaction also signs out all devices.
+            $actor = $this->sessionWriter($login);
             if (!password_verify($old, $this->db->run('SELECT password_hash FROM account WHERE actor_id = ? FOR UPDATE',
                 [$actor])->fetchColumn())) {
                 throw Fault::denied();

@@ -73,6 +73,7 @@ try {
     $switched = $accounts->signIn('sam@example.org', strrev($password), 'local', $login);
     $f->check($accounts->person($switched)['actor_id'] === $sam && !$browser->authenticate($request, 'web'),
         'Switch disables previous browser session');
+    require __DIR__.'/account/logout.php';
     $accounts->logout($switched);
     $deny(fn () => $accounts->person($switched));
     $f->check($browser->authenticate($secondRequest, 'web') === null, 'Switch closes other app views of this login');
