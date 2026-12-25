@@ -84,6 +84,11 @@ final class ClientTurn
             || !preg_match("~^(?:\x3a ')?\\[SoHub ~", $prompt)) {
             return false;
         }
+        if ($type === 'user' && $this->candidate !== null) {
+            // The earlier answer was complete, only its end of turn is missing. It keeps its own answer.
+            $this->finish($this->candidate);
+            return true;
+        }
         return $this->merged = $this->closed = true;
     }
 
@@ -316,7 +321,12 @@ final class ClientTurn
                     $this->candidate = implode("\n", $text);
                 }
             } elseif ($type === 'system' && ($entry['subtype'] ?? null) === 'turn_duration') {
-                $this->finish($this->candidate ?? '');
+                if ($this->superseded) $this->closed = true;
+                else $this->finish($this->candidate ?? '');
+            } elseif ($type === 'attachment' && ($entry['attachment']['type'] ?? null) === 'queued_command'
+                && ($entry['attachment']['commandMode'] ?? null) === 'prompt') {
+                // Somebody typed at the terminal during this turn. The answer is no longer for the phone alone.
+                $this->superseded = true;
             }
         }
         $this->turn = $entry['uuid'];

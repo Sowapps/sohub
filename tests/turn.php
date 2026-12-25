@@ -382,6 +382,13 @@ $both = $chain($say('both answered', 'end_turn'), $bound);
 $start = $play([$firstInput, $late], $firstInput['message']['content'], null);
 $must($start->merged() && !$start->superseded(), 'A message that joins at the very start settles the earlier one');
 $must($play([$late, $bound, $both, $chain($end, $both)], $guided, null)->answer() === 'both answered', 'The later message receives the single answer');
+$whole = $chain($say('first done', 'end_turn'), $firstInput);
+$must($play([$firstInput, $whole, $chain($prompt($guided), $whole)], $firstInput['message']['content'], null)->answer() === 'first done',
+    'A complete answer without its end of turn stays with its own message');
+$typed = $chain($note('typed at the terminal'), $late);
+$mixed = $chain($say('mixed', 'end_turn'), $typed);
+$own = $play([$late, $typed, $mixed, $chain($end, $mixed)], $guided, $root);
+$must($own->superseded() && $own->complete() && $own->answer() === null, 'Local input keeps the mixed answer private there too');
 // Without a tool boundary, the guidance starts the next turn and both messages are answered.
 $own = $prompt($guided);
 $reply = $chain($say('second answer', 'end_turn'), $own);
