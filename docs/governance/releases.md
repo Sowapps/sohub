@@ -280,6 +280,16 @@ One plan of twelve lots, approved from the phone. The operator's requests of the
 
 Assigned to v1.2 in the same plan: local dictation, the Android application and the OS handover study.
 
+### AK · v1.1.0-r9 · 25 December 2026
+
+Second delivery of the plan, from the remarks of the evening. No migration.
+
+- **Sign-in.** It ended after twelve hours in the middle of a use, with a text that explained nothing. It now lasts while the app is used, and ends after a week without use, a sign-out or the removal of the device.
+- **Errors.** The app says the cause, waits and comes back by itself. A message that fails to load is asked again without a word for the first failures.
+- **Quotes.** A message older than the page read so far was announced as missing. Its text is now read on its own.
+- **Lists.** The former list stayed on screen during a change. See the [interface guide](../design/guide.md), new and kept up to date.
+- **Tests.** Relevant ones only. See [changes](changes.md).
+
 ### Requested for a later plan · 25 December 2026
 
 - **Plan card.** Update a plan in its own card instead of sending another one at each change.

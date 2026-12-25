@@ -331,7 +331,7 @@ async function sharing(phone, lines) {
     // Inbox placeholders can appear before the authorized text is available.
     await articles.nth(4).filter({hasText:'Fixture metadata'}).waitFor();
     await phone.waitForFunction(() => !Array.from(document.querySelectorAll('#history article p'))
-        .some(node=>node.textContent===copy.recovering));
+        .some(node=>node.textContent===t.recovering));
     assert.deepEqual(await articles.locator('p').allTextContents(),[
         'Fixture metadata','Previous input 1','Fixture metadata','Previous input 2','Fixture metadata'
     ]);

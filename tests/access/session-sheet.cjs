@@ -76,7 +76,7 @@ module.exports = async function settings(context,base) {
         const size = await page.evaluate(()=>{
             const before=document.querySelector('#history').clientHeight;
             const source=document.querySelector('#sourceStatus');
-            source.textContent=copy.shareStale;
+            source.textContent=t.shareStale;
             source.hidden=false;
             const older=document.querySelector('#older');
             older.hidden=false;
