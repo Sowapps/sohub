@@ -149,7 +149,7 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 raise
 
-def probe(client, browser=False):
+def probe(client, browser=False, full=False):
     with tempfile.TemporaryDirectory(prefix='sohub-test-') as name, ThreadingHTTPServer(('127.0.0.1',0),Handler) as server:
         root=Path(name)
         work=root/'test'
@@ -200,6 +200,9 @@ trust_level = "trusted"
             cfg.mkdir()
             (cfg/'.claude.json').write_text(json.dumps({'hasCompletedOnboarding':True,'theme':'dark','lastOnboardingVersion':'2.1.347'}))
             args=[exe,'--model','sonnet','--tools','','--strict-mcp-config','--setting-sources','']
+            if full:
+                # The operator's interactive layout: alternate screen, native cursor and titled rule.
+                args += ['--settings',json.dumps({'tui':'fullscreen'}),'--name','Orion · Claude']
         if approval:
             if client == 'codex':
                 args += ['--ask-for-approval','on-request']
@@ -344,6 +347,10 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                 assert not mux('capture-pane','-p','-t',other)
                 print(client, len(expected), 'distinct model receipts, neighboring pane untouched')
                 return
+            if full:
+                # The operator has left this window for the phone. Claude then draws no cursor.
+                mux('send-keys','-t',target,'-H','1b','5b','4f')
+                time.sleep(.3)
             with sp.Popen(['php','-d','display_errors=stderr','tests/terminal.php',name,target,client,exe,SAMPLE,str(logs[0]),LONG],
                           stdin=sp.PIPE,stdout=sp.PIPE,text=True) as adapter:
                 def check(command,expected):
@@ -583,7 +590,7 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
             mux('kill-server',check=False)
             server.shutdown()
 if __name__ == '__main__':
-    if len(sys.argv) < 2 or not all(c in ('codex', 'claude') for c in sys.argv[1:]):
-        sys.exit('Usage: python3 -IB tests/terminal.py codex [claude]')
+    if len(sys.argv) < 2 or not all(c in ('codex', 'claude', 'claude-full') for c in sys.argv[1:]):
+        sys.exit('Usage: python3 -IB tests/terminal.py codex [claude] [claude-full]')
     for client in sys.argv[1:]:
-        probe(client)
+        probe(client.removesuffix('-full'), full=client == 'claude-full')

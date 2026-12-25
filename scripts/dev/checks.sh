@@ -104,9 +104,14 @@ case "$action" in
     restore) python3 -IBu tests/recovery.py; exit ;;
     outage) SOHUB_TEST_OFFER=1 python3 -IBu tests/bridge.py codex; exit ;;
     terminal)
-        SOHUB_CODEX_BASH_CHILD=1 python3 -IBu tests/terminal.py codex
-        python3 -IBu tests/terminal.py claude
-        exit ;;
+        php tests/editor.php
+        # Independent private sockets and models. Every exit status counts.
+        SOHUB_CODEX_BASH_CHILD=1 python3 -IBu tests/terminal.py codex & first=$!
+        python3 -IBu tests/terminal.py claude & second=$!
+        python3 -IBu tests/terminal.py claude-full & third=$!
+        failed=0
+        for job in "$first" "$second" "$third"; do wait "$job" || failed=1; done
+        exit "$failed" ;;
 esac
 export PGHOST="$work"
 cluster="$work/pgdata"

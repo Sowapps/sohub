@@ -231,8 +231,9 @@ final readonly class TmuxEditor
             // the exact shorter prefix predicted from that line, cursor at end.
             if ($this->client !== AgentClient::Claude || $next === $first) return false;
             $line = explode("\n",preg_replace('/\x1b\[[0-9;:]*m/', '', $first[0]))[$first[2]];
-            if (!str_starts_with($line,'  ') || !str_ends_with($line,' ')) return false;
-            $suffix = substr($line,2,-1);
+            if (!str_starts_with($line,'  ')) return false;
+            // The trailing cell is the drawn cursor, absent without focus.
+            $suffix = str_ends_with($line,' ') ? substr($line,2,-1) : substr($line,2);
             if ($suffix === '' || !str_ends_with($literal,$suffix)) return false;
             $literal = substr($literal,0,-strlen($suffix));
             if (!$this->client->matches(...[...$next,$literal,false,[],null,$columns])) return false;

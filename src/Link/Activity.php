@@ -62,7 +62,7 @@ final class Activity
             $top = $y;
             while ($top > 0 && str_starts_with($plain[$top],'  ')) --$top;
             if ($top > 0 && preg_match('/^❯\x{00a0}\S/u',$plain[$top])
-                && preg_match('/^─{20,}$/uD',$plain[$top-1])) return 'draft';
+                && AgentClient::opens($plain[$top-1],$plain[$y+1])) return 'draft';
         }
         // The last cursor row of a wrapped Codex draft can be blank.
         // Walk only continuation rows within the editor, never historic prompts.
@@ -79,7 +79,7 @@ final class Activity
         }
         if ($idle && !$busy && preg_match('/^(?:› |❯\x{00a0})\S/u',$cursor)) {
             // The cursor may be anywhere inside a draft, including at the first character.
-            $ruled = preg_match('/^─{20,}$/uD',$plain[$y+1]??'') && preg_match('/^─{20,}$/uD',$plain[$y-1]??'');
+            $ruled = preg_match('/^─{20,}$/uD',$plain[$y+1]??'') && AgentClient::opens($plain[$y-1]??'',$plain[$y+1]);
             $band = $client === AgentClient::Codex && ($plain[$y+1]??null)==='' && ($plain[$y-1]??null)===''
                 && preg_match('/\x1b\[48;2;\d{1,3};\d{1,3};\d{1,3}m/', $rows[$y-1], $paint)
                 && str_contains($rows[$y],$paint[0]) && str_contains($rows[$y+2]??'',"\033[49m");

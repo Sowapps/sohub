@@ -44,6 +44,14 @@ enum AgentClient: string
         return strlen($line) <= 1024 ? $line : null;
     }
 
+    // Claude can print the session name inside the upper rule. The plain
+    // lower rule gives the width, so prose or a partial line never qualifies.
+    public static function opens(string $row, string $below): bool
+    {
+        return preg_match('/^─{20,}$/uD', $row) || (preg_match('/^─{20,}$/uD', $below)
+            && preg_match('/^─+ \S(?:.*\S)? ─+$/uD', $row) && mb_strwidth($row) === mb_strwidth($below));
+    }
+
     // Read only the live editor between its rules. Ignore historic prompts.
     public function matches(string $screen, int $x, int $y, ?string $expected, bool $guiding = false,
         array $queue = [], ?string $guidance = null, ?int $columns = null): bool
@@ -61,7 +69,8 @@ enum AgentClient: string
         $last = $wrap ? $y-1 : $y;
         $top = $last;
         if ($rule($rows[$y + 1])) {
-            while ($top > 0 && !$rule($rows[$top - 1])) {
+            $opens = $this === self::Claude ? static fn ($row) => self::opens($row, $rows[$y + 1]) : $rule;
+            while ($top > 0 && !$opens($rows[$top - 1])) {
                 --$top;
             }
         } elseif ($this === self::Codex && $rows[$y + 1] === '') {
@@ -103,10 +112,13 @@ enum AgentClient: string
         }
         if ($this === self::Claude) {
             // The inverted space is the Claude cursor. Never trim typed spaces.
-            if (!str_ends_with($raw[$y], "\033[7m \033[0m")) {
+            // A terminal without focus draws none. Only the exact native cursor
+            // position, checked below, then proves the end of the editor.
+            if (str_ends_with($raw[$y], "\033[7m \033[0m")) {
+                $rows[$y] = substr($rows[$y], 0, -1);
+            } elseif (str_contains($raw[$y], "\033[7m") || $x !== mb_strwidth($rows[$y])) {
                 return false;
             }
-            $rows[$y] = substr($rows[$y], 0, -1);
             if ($expected === null) {
                 return $top === $y && $x === 2 && $rows[$y] === $prefix;
             }
