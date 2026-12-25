@@ -471,6 +471,59 @@ def start(name):
     return report(name)
 
 
+def relay(name):
+    """The single PHP link process of this profile, found by its exact ledger argument."""
+    ledger = str(profile_dir(name)/'ledger').encode()
+    found = []
+    for item in Path('/proc').glob('[0-9]*'):
+        try:
+            args = (item/'cmdline').read_bytes().split(b'\0')
+            if b'scripts/link.php' in args and ledger in args and item.stat().st_uid == os.getuid():
+                found.append(int(item.name))
+        except OSError:
+            continue
+    if len(found) != 1:
+        raise ValueError('Expected one relay')
+    return found[0]
+
+
+def outdated(started, root=ROOT):
+    """True when a file loaded by the relay changed after that process started."""
+    files = [root/'scripts/link.php', *(root/'src/Link').glob('*.php'), *(root/'src/Protocol').glob('*.php')]
+    return max(item.stat().st_mtime for item in files) > started
+
+
+def relay_age(pid):
+    ticks = int(Path('/proc', str(pid), 'stat').read_text().rpartition(')')[2].split()[19])
+    boot = next(int(line.split()[1]) for line in Path('/proc/stat').read_text().splitlines() if line.startswith('btime'))
+    return boot + ticks/os.sysconf('SC_CLK_TCK')
+
+
+def reload(name):
+    """Load the current relay code. The supervisor recovers the same pairing after an interruption.
+
+    A normal termination would close the pairing. Never send one here."""
+    sp.run([sys.executable, '-IB', 'scripts/dev/authority.py', 'mobile'], check=True)
+    if state(name) != 'registered':
+        raise ValueError('Expected a registered profile')
+    ledger = profile_dir(name)/'ledger'
+    if any(time.time()-item.lstat().st_mtime < 5 for item in ledger.iterdir() if not item.name.endswith('.sock')):
+        raise ValueError('A submission is recent. Try again in a few seconds')
+    original, = ledger.glob('*.sock')
+    before, old = original.stat().st_ctime_ns, relay(name)
+    os.kill(old, signal.SIGKILL)
+    for _ in range(120):
+        time.sleep(.5)
+        try:
+            if (relay(name) != old and list(ledger.glob('*.sock')) == [original]
+                    and original.stat().st_ctime_ns != before and state(name) == 'registered'):
+                print('Relay reloaded. Same contact and pairing.')
+                return 0
+        except (ValueError, OSError):
+            continue
+    raise ValueError('Relay not recovered. Inspect its log before any other action')
+
+
 def report(name):
     current = state(name)
     if current == 'stopped':
@@ -498,7 +551,10 @@ def listing():
     for name in sorted(os.listdir(BASE)):
         if NAME.fullmatch(name):
             try:
-                print(name, state(name), sep='\t')
+                note = ''
+                if state(name) == 'registered' and outdated(relay_age(relay(name))):
+                    note = 'older than the installed relay code, see reload'
+                print(name, state(name), *([note] if note else []), sep='\t')
             except (ValueError, OSError, sp.SubprocessError):
                 print(name, 'invalid', sep='\t')
     return 0
@@ -510,9 +566,11 @@ def main():
     args = sys.argv[1:]
     if args == ['list']:
         return listing()
-    if len(args) != 2 or args[0] not in ('start', 'stop', 'status', 'watch', '_watch', '_serve', 'check-upgrade', 'upgrade', '_upgrade', 'check-completed', 'upgrade-completed', '_completed'):
-        sys.exit('Usage: python3 -IB scripts/dev/links.py list|start NAME|status NAME|watch NAME|check-upgrade NAME|upgrade NAME|check-completed NAME|upgrade-completed NAME|stop NAME')
+    if len(args) != 2 or args[0] not in ('start', 'stop', 'status', 'watch', '_watch', '_serve', 'check-upgrade', 'upgrade', '_upgrade', 'check-completed', 'upgrade-completed', '_completed', 'reload'):
+        sys.exit('Usage: python3 -IB scripts/dev/links.py list|start NAME|status NAME|watch NAME|check-upgrade NAME|upgrade NAME|check-completed NAME|upgrade-completed NAME|reload NAME|stop NAME')
     command, name = args
+    if command == 'reload':
+        return reload(name)
     if command in ('check-upgrade','upgrade','_upgrade','check-completed','upgrade-completed','_completed'):
         return upgrade(name,command)
     if command == 'watch':

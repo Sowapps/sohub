@@ -330,3 +330,19 @@ with tempfile.TemporaryDirectory() as work:
         stream.write(event('turn_aborted'))
     refused(lambda:queued['boundary'](path),'aborted local turn')
 print('Long queue boundary, missing start and abort passed.')
+
+# A relay older than any file it loads is reported. Documentation and web changes are not relay code.
+with tempfile.TemporaryDirectory() as work:
+    root = Path(work)
+    for folder in ('scripts','src/Link','src/Protocol','web'):
+        (root/folder).mkdir(parents=True)
+    for name in ('scripts/link.php','src/Link/A.php','src/Protocol/B.php','web/app.js'):
+        (root/name).write_text('x')
+        os.utime(root/name,(1000,1000))
+    assert not links['outdated'](1001,root)
+    os.utime(root/'web/app.js',(2000,2000))
+    assert not links['outdated'](1001,root)
+    os.utime(root/'src/Protocol/B.php',(2000,2000))
+    assert links['outdated'](1001,root) and not links['outdated'](2001,root)
+refused(lambda: links['relay']('missing-profile'),'unknown profile')
+print('Outdated relay and unknown profile passed.')
