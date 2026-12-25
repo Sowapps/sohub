@@ -79,8 +79,12 @@ def binding(directory, client):
 
 
 def holder(directory):
-    client = private(directory / 'holder')
-    binding(directory, client)
+    value = private(directory / 'holder')
+    client, _, thread = value.partition(' ')
+    bound = binding(directory, client)
+    # The original Codex installation predates handover receipts.
+    if thread != bound and value != 'codex':
+        raise ValueError('The selected thread has changed')
     return client
 
 
@@ -234,7 +238,7 @@ def transfer(directory, old, new, plan):
         try:
             with tempfile.NamedTemporaryFile(dir=directory, mode='w', delete=False) as out:
                 pending = Path(out.name)
-                out.write(new+'\n')
+                out.write(new+' '+record['targetThread']+'\n')
                 out.flush()
                 os.fsync(out.fileno())
             if (holder(directory) != old or os.path.lexists(directory/'active.json')
