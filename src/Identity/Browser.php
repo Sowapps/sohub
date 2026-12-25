@@ -45,6 +45,14 @@ final readonly class Browser implements IdentityProvider
             [hash('sha256', $request->cookies->get(self::COOKIE)), $this->client])->fetchColumn() ?: null;
     }
 
+    /** The same view stays open while it is used, so that a conversation, a draft and a queue never change hands. */
+    public function prolong(Request $request, string $context): ?Cookie
+    {
+        $secret = $request->cookies->get(self::COOKIE, '');
+        $end = Accounts::prolong($this->db, $secret, $context);
+        return $end ? self::cookie(self::COOKIE, $secret)->withExpires($end) : null;
+    }
+
     public function start(): RedirectResponse
     {
         $secret = bin2hex(random_bytes(32));

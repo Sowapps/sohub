@@ -11,6 +11,9 @@ use Symfony\Component\Uid\Uuid;
 
 final readonly class Accounts
 {
+    /** Operator decision, 25 December 2026: only a week without any use ends a sign-in by itself. */
+    private const string LASTING = '7 days';
+
     public function __construct(private Database $db) {}
 
     public function event(?string $actor, string $event, ?string $reference = null): void
@@ -167,7 +170,7 @@ final readonly class Accounts
             }
             $secret = bin2hex(random_bytes(32));
             $session = $this->db->insert("INSERT INTO login_session (id, digest, actor_id, deadline)
-                VALUES (:id, :digest, :actor, now() + interval '12 hours')",
+                VALUES (:id, :digest, :actor, now() + interval '".self::LASTING."')",
                 ['actor' => $row['actor_id'], 'digest' => hash('sha256', $secret)]);
             if ($previous !== '') {
                 $old = $this->db->run('UPDATE login_session SET revoked_at = now()
@@ -180,6 +183,30 @@ final readonly class Accounts
             $this->event($row['actor_id'], 'signed_in', $session);
             return $secret;
         }));
+    }
+
+    /**
+     * A person who uses the service stays signed in. Each use, at most once an hour, moves the end further. A
+     * revoked or ended sign-in never comes back, and sign-out or removal of the device still act at once.
+     *
+     * @return int|null the new end, or null when nothing changed
+     */
+    public static function prolong(Database $db, #[\SensitiveParameter] string $login, ?string $context = null): ?int
+    {
+        // The browser view holds its own secret. It names the sign-in it came from.
+        $own = $context === null ? 'digest = :digest' : 'id = (SELECT w.login_id FROM web_login w WHERE w.digest = :digest AND w.context_id = :context)';
+        return $db->within(static function () use ($db, $login, $context, $own): ?int {
+            $end = $db->run("UPDATE login_session SET deadline = now() + interval '".self::LASTING."'
+                WHERE $own AND revoked_at IS NULL AND deadline > clock_timestamp()
+                    AND deadline < now() + interval '".self::LASTING."' - interval '1 hour' RETURNING id, deadline",
+                ['digest' => hash('sha256', $login)] + ($context === null ? [] : ['context' => $context]))->fetch(PDO::FETCH_ASSOC);
+            if (!$end) {
+                return null;
+            }
+            $db->run('UPDATE access_context SET expires_at = ? WHERE revoked_at IS NULL AND expires_at > clock_timestamp()
+                AND id IN (SELECT context_id FROM web_login WHERE login_id = ?)', [$end['deadline'], $end['id']]);
+            return strtotime($end['deadline']);
+        });
     }
 
     public function person(#[\SensitiveParameter] string $login): array

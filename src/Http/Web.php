@@ -103,6 +103,23 @@ final readonly class Web
 
     public function handle(Request $request): Response
     {
+        $response = $this->respond($request);
+        // Opening the app, then a quiet read every two minutes while it stays open: that is what using it means.
+        if ($request->getRealMethod() === 'GET' && $response->getStatusCode() === 200 && $this->identity instanceof \Sowapps\SoHub\Identity\Browser
+            && in_array($request->getPathInfo(), ['/app/', '/app/access', '/app/quota'], true)) {
+            try {
+                $context = $this->identity->authenticate($request, 'web');
+                $cookie = $context ? $this->identity->prolong($request, $context) : null;
+                if ($cookie) $response->headers->setCookie($cookie);
+            } catch (\Throwable) {
+                // The next use tries again. A page already prepared is never refused for this.
+            }
+        }
+        return $response;
+    }
+
+    private function respond(Request $request): Response
+    {
         if ($request->getRealMethod() !== 'GET' && $request->headers->get('Origin') !== $this->origin) {
             return new Response('', 403);
         }

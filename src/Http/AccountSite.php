@@ -220,7 +220,12 @@ final readonly class AccountSite
         $copy = json_decode(file_get_contents(self::ROOT.'locales/'.$language.'.json'), true, flags: JSON_THROW_ON_ERROR);
         ob_start();
         require self::ROOT.'account.php';
-        return new Response(ob_get_clean());
+        $response = new Response(ob_get_clean());
+        // Coming back to the account is a use as well.
+        if ($person && !$signIn && ($end = Accounts::prolong($this->db, $login))) {
+            $response->headers->setCookie(Browser::cookie(self::COOKIE, $login)->withExpires($end));
+        }
+        return $response;
     }
 
     private function update(string $login, string $actor, string $action, array $apps): void
