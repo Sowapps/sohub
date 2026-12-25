@@ -69,6 +69,14 @@ const touch = (() => {
         return true;
     }
 
+    // Resolved once no finger rests on a list, at most ten seconds later: a lost touch must not freeze a list.
+    let down = 0;
+    const waiting = new Set();
+    const lift = () => { down = 0; for (const go of waiting) go(); waiting.clear(); };
+    const still = () => down && performance.now()-down < 10000 ? new Promise(resolve => { waiting.add(resolve); setTimeout(lift,10000); }) : Promise.resolve();
+    document.addEventListener('touchstart', event => { if (event.target.closest?.('#rows')) down = performance.now(); },{capture:true,passive:true});
+    for (const name of ['touchend','touchcancel']) window.addEventListener(name,event => { if (!event.touches.length) setTimeout(lift,0); },{capture:true,passive:true});
+
     // Long press, right click or the menu key. The touch that opened the menu never activates the item itself.
     let held = false;
     function hold(area, selector, open) {
@@ -225,5 +233,5 @@ const touch = (() => {
         const chat = document.querySelector('#conversation');
         if (chat) hold(chat,'.imageRail button:first-child, #history .imageRail button',node => attachments.options(node));
     });
-    return {say,menu,hold,icon,copy};
+    return {say,menu,hold,icon,copy,still,held:() => !!down};
 })();

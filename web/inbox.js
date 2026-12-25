@@ -179,6 +179,7 @@ function watchInbox(managing, visible, stale) {
     // insert an entry which did not match the user's search.
     function update(point) {
         if (managing || view!=='contacts') return;
+        if (touch.held()) return;
         const old = [...document.querySelectorAll('#rows .row')].find(item=>item.point?.id===point.id);
         if (!old || old.point.preview?.id===point.preview?.id && old.point.unread===point.unread) return;
         const focused = document.activeElement===old, replacement = row(point);

@@ -654,8 +654,73 @@ function row(item) {
     return line;
 }
 
-async function load(append = false, background = false) {
-    if (blocked || !view || !navigator.onLine) return;
+function fill(items) {
+    for (const item of items) {
+        let group = $('#rows');
+        if (view === 'devices') {
+            const kind = item.owner_kind;
+            group = document.getElementById('devices-' + kind);
+            if (!group) {
+                group = element('section', '');
+                group.id = 'devices-' + kind;
+                group.append(element('h2', t[kind]));
+                if (kind === 'person') $('#rows').prepend(group);
+                else $('#rows').append(group);
+            }
+        }
+        if (view === 'contacts' && item.archived_at) {
+            group = $('#archives');
+            if (!group) {
+                group = element('section','');
+                group.id = 'archives';
+                group.append(element('h2',t.historyTitle));
+                $('#rows').append(group);
+            }
+        }
+        if (group.id === 'rows') group.insertBefore(row(item), $('#archives'));
+        else group.append(row(item));
+    }
+}
+// What a list shows: its page, its filter and its search. Two different lists never share a row.
+const listed = () => JSON.stringify([view, view === 'contacts' ? sessions.filed() : null, $('#search').value]);
+const knownLists = new Map();
+let shownList = null, reading = null;
+// Another list is on screen at once: its last known rows, or an empty place that says it is loading. Never the former one.
+function present() {
+    const name = listed();
+    if (shownList === name) return;
+    shownList = name;
+    directorySnapshot = null;
+    directoryExpanded = false;
+    directoryMissed = 0;
+    next = null;
+    $('#more').hidden = true;
+    $('#rows').replaceChildren();
+    const known = knownLists.get(name);
+    if (known) fill(known.items);
+    $('#feedback').textContent = known ? directoryNotice(known.items.some(item => !item.archived_at)) : connectionNotice() || t.loading;
+}
+// One read at a time for the same list. A touch, a pull or the regular refresh joins the one already running.
+function load(append = false, background = false) {
+    if (blocked || !view) return Promise.resolve();
+    present();
+    if (!navigator.onLine) {
+        if ($('#feedback').textContent === t.loading) $('#feedback').textContent = '';
+        return Promise.resolve();
+    }
+    const name = listed();
+    if (!append && reading?.name === name) return reading.work;
+    const work = readList(append, background, name).finally(() => { if (reading?.work === work) reading = null; });
+    if (!append) reading = {name, work};
+    return work;
+}
+// After a change made here, a read that began before it would bring the former list back.
+function reload() {
+    reading = null;
+    knownLists.clear();
+    return load(false, true);
+}
+async function readList(append, background, name) {
     const revision = ++generation;
     const params = new URLSearchParams({ query: $('#search').value, limit: '25' });
     if (view === 'contacts' && rights.includes('messages.list')) {
@@ -665,13 +730,17 @@ async function load(append = false, background = false) {
     if (append && next) params.set('cursor', next);
     loadingDirectory = true;
     const epoch = startRead();
-    if (!background) {
-        $('#more').hidden = true;
-        $('#feedback').textContent = connectionNotice() || t.loading;
-    }
+    if (!background && !$('#rows').childElementCount) $('#feedback').textContent = connectionNotice() || t.loading;
     try {
         const page = await request(view + '.list.v1?' + params);
-        if (revision !== generation) return;
+        // Nothing moves under a finger. The new rows wait until it leaves.
+        await touch.still();
+        if (revision !== generation || name !== listed()) return;
+        if (!append) {
+            knownLists.delete(name);
+            knownLists.set(name,{items:page.items});
+            if (knownLists.size > 8) knownLists.delete(knownLists.keys().next().value);
+        }
         directoryMissed = 0;
         const late = lateRead(epoch);
         if (late) for (const item of page.items) holdActivity(item.activity);
@@ -694,31 +763,7 @@ async function load(append = false, background = false) {
         } else {
             directoryExpanded = true;
         }
-        for (const item of page.items) {
-            let group = $('#rows');
-            if (view === 'devices') {
-                const kind = item.owner_kind;
-                group = document.getElementById('devices-' + kind);
-                if (!group) {
-                    group = element('section', '');
-                    group.id = 'devices-' + kind;
-                    group.append(element('h2', t[kind]));
-                    if (kind === 'person') $('#rows').prepend(group);
-                    else $('#rows').append(group);
-                }
-            }
-            if (view === 'contacts' && item.archived_at) {
-                group = $('#archives');
-                if (!group) {
-                    group = element('section','');
-                    group.id = 'archives';
-                    group.append(element('h2',t.historyTitle));
-                    $('#rows').append(group);
-                }
-            }
-            if (group.id === 'rows') group.insertBefore(row(item), $('#archives'));
-            else group.append(row(item));
-        }
+        fill(page.items);
         if (view === 'contacts') document.dispatchEvent(new Event('sohub-rows'));
         if (focusedId) {
             const target = [...document.querySelectorAll('#rows button.row')].find(row=>row.point.id===focusedId);
@@ -759,7 +804,6 @@ function directory(name) {
         directoryUpdate = null;
         directorySnapshot = null;
         $('#search').value = '';
-        $('#rows').replaceChildren();
     }
     network();
     // Returning to known rows is immediate, even when revalidation is slow.
@@ -835,8 +879,7 @@ $('#search').addEventListener('input', () => {
     directorySnapshot = null;
     loadingDirectory = false;
     ++generation;
-    $('#rows').replaceChildren();
-    $('#more').hidden = true;
+    present();
     typing = setTimeout(() => load(), 200);
 });
 $('#back')?.addEventListener('click', () => {

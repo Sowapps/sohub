@@ -40,7 +40,9 @@ module.exports = async function lists(context, base) {
         waiting.deliveries[0].state = 'expired';
         return route.fulfill({status:204});
     });
-    await page.route(base+'/app/v1/**', route => {
+    let gate = null, reads = 0;
+    await page.route(base+'/app/v1/**', async route => {
+        if (route.request().url().includes('contacts.list') && route.request().url().includes('limit=25')) { reads++; await gate; }
         const url = new URL(route.request().url()), body = route.request().postDataJSON();
         const filed = url.searchParams.get('filed'), query = url.searchParams.get('query');
         const result = url.pathname.includes('contacts.list') ? {items:points.filter(item=>(filed===null || String(!!item.filed)===filed)
@@ -70,6 +72,31 @@ module.exports = async function lists(context, base) {
         await page.locator('#search').fill('');
         await tab('Actives').tap();
         await page.waitForFunction(()=>document.querySelector('#rows .row strong')?.textContent==='Orion Claude');
+        // On a slow network the former list leaves at once. A known one comes back at once, an unknown one is empty.
+        let free;
+        const slow = () => { gate = new Promise(resolve => { free = () => { gate = null; resolve(); }; }); };
+        slow();
+        await tab('Archivées').tap();
+        assert.deepEqual(await names(),['Altair Codex','Deneb Claude'],'Known list at once');
+        await page.evaluate(()=>{ knownLists.clear(); });
+        await page.locator('#sessionFilter button').first().tap();
+        assert.deepEqual(await names(),[],'Never the former list');
+        assert.notEqual(await page.locator('#feedback').innerText(),'');
+        // Several requests for one list are one read, and nothing moves while a finger rests on it.
+        const before = reads;
+        await page.evaluate(()=>{ void load(); void load(); void load(false,true); });
+        await page.waitForTimeout(200);
+        assert.equal(reads,before,'The running read is shared');
+        free();
+        await page.waitForFunction(()=>document.querySelector('#rows .row strong')?.textContent==='Orion Claude');
+        const input = await page.context().newCDPSession(page), place = await page.locator('#rows .row').first().boundingBox();
+        await input.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:place.x+40,y:place.y+20}]});
+        await page.evaluate(()=>{ window.kept = document.querySelector('#rows .row'); void load(); });
+        await page.waitForTimeout(300);
+        assert(await page.evaluate(()=>window.kept.isConnected),'Still under the finger');
+        await input.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:place.x+40,y:place.y+50}]});
+        await input.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+        await page.waitForFunction(()=>!window.kept.isConnected);
 
         // The Codex notice belongs to the list. It never covers a Claude conversation.
         const notice = page.locator('#quotaNotice');

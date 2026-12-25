@@ -11,6 +11,8 @@ const sessions = (() => {
         const response = await fetch(path, {method: 'POST', headers: {'X-SoHub-View': scope, 'Content-Type': 'text/plain'},
             body, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(6000)});
         if (response.status !== 204) throw Object.assign(new Error('refused'), {status: response.status});
+        // Any list known so far can hold a row that has just moved.
+        if (path === '/app/session') { knownLists.clear(); reading = null; }
     }
     function show(value) {
         filed = value;
@@ -53,10 +55,14 @@ const sessions = (() => {
             for (const chat of [chats.get(point.id)]) if (chat) chat.point = {...chat.point,
                 ...(action === 'close' ? {capabilities: [], archived_at: new Date().toISOString()} : {filed: action === 'file' ? true : undefined})};
             touch.say(done);
+            // The row leaves its list at once. The read that follows only confirms it.
+            if (action !== 'close' && !find('#search').value.trim()) {
+                for (const row of document.querySelectorAll('#rows .row')) if (row.point?.id === point.id) row.remove();
+            }
         } catch (error) {
             touch.say(error.status === 404 ? t.missing : t.actionFailed);
         }
-        void load(false, true);
+        void reload();
         void count(true);
     }
     function entries(point) {
@@ -86,7 +92,7 @@ const sessions = (() => {
                 await fetch('/app/connect', {method: 'POST', cache: 'no-store', redirect: 'error', headers: {'X-SoHub-View': scope, 'Content-Type': 'text/plain'},
                     body: offer.id + ' default', signal: AbortSignal.timeout(6000)}).then(answer => { if (answer.status !== 204) throw new Error('refused'); });
                 touch.say(t.sessionReopened);
-                for (const pause of [1500, 3000, 6000]) setTimeout(() => void load(false, true), pause);
+                for (const pause of [1500, 3000, 6000]) setTimeout(() => void reload(), pause);
                 return;
             }
             touch.say(t.reopenFailed);
@@ -171,5 +177,5 @@ const sessions = (() => {
         chat.seen = last.id;
         return true;
     }
-    return {filter, withdraw, force, seen, waiting, entries};
+    return {filter, filed: () => !!bar && filed, withdraw, force, seen, waiting, entries};
 })();
