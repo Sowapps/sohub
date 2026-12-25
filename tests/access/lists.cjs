@@ -91,6 +91,7 @@ module.exports = async function lists(context, base) {
         await page.waitForFunction(()=>document.querySelector('#rows .row strong')?.textContent==='Orion Claude');
         const input = await page.context().newCDPSession(page), place = await page.locator('#rows .row').first().boundingBox();
         await input.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:place.x+40,y:place.y+20}]});
+        open.preview = {id:crypto.randomUUID(),text:'Du nouveau',direction:'incoming',created_at:new Date().toISOString()};
         await page.evaluate(()=>{ window.kept = document.querySelector('#rows .row'); void load(); });
         await page.waitForTimeout(300);
         assert(await page.evaluate(()=>window.kept.isConnected),'Still under the finger');

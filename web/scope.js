@@ -32,11 +32,14 @@ function distinguish(entries) {
     const stop = document.querySelector('#access') ? disconnect : endAccess;
     const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('sohub-view') : null;
     const messaging = !document.querySelector('#access');
-    let checking = false;
+    let checking = false, touched = performance.now();
+    for (const name of ['pointerdown','keydown']) document.addEventListener(name,()=>{ touched = performance.now(); },{capture:true,passive:true});
     function safeToReload() {
         if (!messaging || blocked || document.hidden || connectingOffer || loadingDirectory
             || document.querySelector('dialog[open], [aria-busy=true]') || $('#search')?.value
-            || document.activeElement?.matches('input,textarea,select,[contenteditable]')) return false;
+            || (document.activeElement?.matches('input,textarea,select,[contenteditable]')
+                // An empty editor that nobody has touched for a while holds nothing back.
+                && !(document.activeElement.id === 'draft' && !document.activeElement.value && !active?.files?.length && performance.now()-touched > 8000))) return false;
         if (!document.dispatchEvent(new Event('sohub-before-update',{cancelable:true}))) return false;
         for (const chat of chats.values()) {
             if (chat.sending || chat.queue.length || chat.files?.length || chat.selecting || chat.guide != null

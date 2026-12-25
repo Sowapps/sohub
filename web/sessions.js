@@ -57,7 +57,7 @@ const sessions = (() => {
             touch.say(done);
             // The row leaves its list at once. The read that follows only confirms it.
             if (action !== 'close' && !find('#search').value.trim()) {
-                for (const row of document.querySelectorAll('#rows .row')) if (row.point?.id === point.id) row.remove();
+                for (const row of document.querySelectorAll('#rows .row:not(.leaving)')) if (row.point?.id === point.id) row.remove();
             }
         } catch (error) {
             touch.say(error.status === 404 ? t.missing : t.actionFailed);
@@ -67,8 +67,8 @@ const sessions = (() => {
     }
     function entries(point) {
         if (!mine(point) || !rights.includes('messages.list')) return [];
-        const list = [point.filed ? {side: 'left', icon: 'open', label: t.unfileSession, run: () => act(point, 'unfile', t.sessionUnfiled)}
-            : {side: 'left', icon: 'file', label: t.fileSession, run: () => act(point, 'file', t.sessionFiled)}];
+        const list = [point.filed ? {side: 'left', leaves: true, icon: 'open', label: t.unfileSession, run: () => act(point, 'unfile', t.sessionUnfiled)}
+            : {side: 'left', leaves: true, icon: 'file', label: t.fileSession, run: () => act(point, 'file', t.sessionFiled)}];
         if (!point.archived_at) list.push({side: 'right', icon: 'close', danger: true, label: t.closeSession, run: () => touch.menu(t.closeQuestion, [
             {icon: 'close', danger: true, label: t.closeSession, run: () => act(point, 'close', t.sessionClosed)},
             {icon: 'dismiss', label: t.cancel}], t.closeHelp)});

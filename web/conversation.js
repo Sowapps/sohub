@@ -467,11 +467,14 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
         if (document.activeElement === field && event.target.closest('button')) event.preventDefault();
     });
     for (const event of ['focus','blur','input']) field.addEventListener(event, resize);
+    let place = null;
+    // One line is left: show the first one, and come back to the same place on the next touch.
+    field.addEventListener('blur', () => { place ||= [field.selectionStart,field.selectionEnd]; field.scrollTop = 0; });
 
     // Reading comes first while a person scrolls the thread. The editor folds to one line and gives the keyboard
     // back. A touch opens it again at the same place. A scroll made by the app itself never does this.
     const form = field.form, log = $('#history');
-    let from = null, moved = -Infinity, place = null;
+    let from = null, moved = -Infinity;
     const open = () => { from = null; form.classList.remove('reading'); resize(); };
     log.addEventListener('touchstart', () => { from = log.scrollTop; }, {passive:true});
     log.addEventListener('touchmove', () => { moved = performance.now(); }, {passive:true});
@@ -486,8 +489,11 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
         resize();
     }, {passive:true});
     field.addEventListener('focus', open);
+    let entered = -Infinity;
+    field.addEventListener('focus', () => { entered = performance.now(); });
     field.addEventListener('click', () => {
-        if (place) field.setSelectionRange(...place);
+        // Only the touch that opens the editor. The next ones move the caret as usual.
+        if (place && performance.now()-entered < 500) field.setSelectionRange(...place);
         place = null;
     });
     field.addEventListener('input', () => { place = null; });

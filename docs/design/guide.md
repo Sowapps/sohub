@@ -7,6 +7,8 @@ Operator decision, 25 December 2026. Every new or changed screen follows this gu
 - **Never the former content in place of the new one.** A change of list, search or conversation shows at once the last known version of the right content, or an empty place that says it is loading.
 - **Not loaded yet is not missing.** Say missing only when the server says so. A quoted message that is older than the page is read on its own.
 - **One conversation is one session**, in every list, count and history. How the computer is connected is technical and never appears.
+- **A known screen comes back as it was**: same rows, same place, no loading sign. Only what changed is drawn.
+- **The first screen shows at once** when the app opens, from the last known list, then updates.
 - **A count belongs to what the person can open.** Opening it clears it.
 
 ## The app does the work
@@ -29,8 +31,9 @@ Operator decision, 25 December 2026. Every new or changed screen follows this gu
 - **Nothing moves while a finger rests on it.** The new content waits until it leaves.
 - **A long press opens the useful actions of any item**: a session, a device, a picture, a message. Add the menu with the item.
 - **A gesture is a shortcut.** The same action stays in a visible menu.
-- **A gesture that stops halfway does nothing.**
-- **Reading comes first.** The editor and the keyboard step aside while the person scrolls the thread.
+- **A gesture that stops halfway does nothing.** One that goes through finishes its move: the item leaves completely and its place closes.
+- **A screen comes from somewhere**: a conversation from the right, the list from the left, in less than two tenths of a second.
+- **Reading comes first.** The editor and the keyboard step aside while the person scrolls the thread. Without the focus the editor keeps one line, with or without a text.
 
 ## Words and marks
 

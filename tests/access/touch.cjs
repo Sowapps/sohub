@@ -108,6 +108,7 @@ module.exports = async function gestures(context, base) {
         await finger('touchEnd');
         await toast('Session archivée');
         assert.deepEqual(posts,['file']);
+        await page.waitForFunction(() => !document.querySelector('.swipeUnder') && !document.querySelector('.leaving'),null,{timeout:1500});
         await row('Altair Codex').waitFor({state:'detached'});
         assert.equal(await page.locator('#conversation').isVisible(),false);
         // To the right: close, after a confirmation.
@@ -251,6 +252,21 @@ module.exports = async function gestures(context, base) {
         await page.locator('#history article').first().waitFor();
         await page.waitForTimeout(300);
         assert.equal(await figure.count(),0,'Removed when another person signed in');
+        // Coming back draws nothing again, and the editor keeps one line without the focus.
+        await field.fill('Une première ligne\nUne deuxième\nUne troisième');
+        await page.locator('#conversation h1').evaluate(node => node.focus());
+        assert.equal(Math.round((await field.boundingBox()).height),44);
+        await page.evaluate(() => { window.former = [...document.querySelectorAll('#rows .row')]; });
+        await page.locator('#back').tap();
+        await page.evaluate(() => load());
+        assert(await page.evaluate(() => window.former.length > 0 && window.former.every(node => node.isConnected)),'The same rows stay');
+        // The next opening shows the last list before any answer.
+        let release;
+        const gate = new Promise(resolve => { release = resolve; });
+        await page.route(base+'/app/v1/contacts.list.v1**', async route => { await gate; return route.fallback(); });
+        await page.reload();
+        await row('Orion Claude').waitFor();
+        release();
         assert.deepEqual(errors,[]);
         console.log('Long press, swipe, pull, folded editor, copy, selection, resend, plan card and kept pictures passed');
     } finally { await page.close(); }

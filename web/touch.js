@@ -107,6 +107,18 @@ const touch = (() => {
         },{passive:false});
     }
 
+    function depart(node, back, side) {
+        const quick = matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 170;
+        node.classList.remove('sliding');
+        node.classList.add('leaving');
+        node.style.height = node.offsetHeight+'px';
+        node.style.translate = side*105+'%';
+        setTimeout(() => {
+            for (const item of [node,back]) if (item) { item.style.height = item.style.paddingBlock = '0px'; item.style.opacity = '0'; }
+        },quick);
+        setTimeout(() => { back?.remove(); node.remove(); },quick*2);
+    }
+
     // Horizontal move on a row. The action runs only when the finger leaves far enough.
     function swipe(area, selector, sides) {
         let row, under, x, y, dx, moving = false, choice, width;
@@ -156,6 +168,16 @@ const touch = (() => {
         area.addEventListener('pointerup', () => {
             const run = moving && row?.isConnected && under?.classList.contains('ready') && choice?.run;
             if (moving) held = true;
+            if (run && choice.leaves) {
+                // The row goes all the way, then its place closes. The action starts at once.
+                const gone = row, back = under;
+                row = under = null;
+                moving = false;
+                navigator.vibrate?.(12);
+                depart(gone,back,dx < 0 ? -1 : 1);
+                void run();
+                return;
+            }
             clear();
             if (run) { navigator.vibrate?.(12); void run(); }
         });

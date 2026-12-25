@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class Web
 {
-    private const string VERSION = 'v1.2.0-r1';
+    private const string VERSION = 'v1.2.0-r2';
     private const string ROOT = __DIR__.'/../../web/';
 
     public function __construct(
@@ -283,7 +283,9 @@ final readonly class Web
             'questions.js' => 'text/javascript', 'questions.css' => 'text/css', 'live.js' => 'text/javascript', 'recovery.js' => 'text/javascript', 'outbox.js' => 'text/javascript', 'attachments.js' => 'text/javascript',
             'layout.css' => 'text/css', 'manage.css' => 'text/css', 'manage.js' => 'text/javascript'] as $name => $type) {
             if ($request->getPathInfo() === '/app/'.$name) {
-                return new Response(file_get_contents(self::ROOT.$name), 200, $headers + ['Content-Type' => $type]);
+                // The page names each file with its version. That exact file never changes, so the device keeps it.
+                $kept = $request->query->get('v') === self::VERSION ? ['Cache-Control' => 'private, max-age=31536000, immutable'] : [];
+                return new Response(file_get_contents(self::ROOT.$name), 200, $kept + $headers + ['Content-Type' => $type]);
             }
         }
         $management = (bool) array_filter($visible, static fn ($op) => $op->humanOnly());
@@ -319,6 +321,7 @@ final readonly class Web
         $offers = LocalEnrollment::offers($viewer);
         ob_start();
         require self::ROOT.'shell.php';
-        return new Response(ob_get_clean(), 200, $headers);
+        $page = preg_replace('~("/app/[a-z-]+\.(?:js|css))"~', '$1?v='.self::VERSION.'"', ob_get_clean());
+        return new Response($page, 200, $headers);
     }
 }

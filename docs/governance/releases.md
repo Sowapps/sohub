@@ -300,6 +300,16 @@ First delivery of v1.2. The stable v1.1.0 stays the tested revision of r10, tagg
 
 - **Local dictation.** Speak instead of typing, with a transcription made on this installation only. See [dictation](../dictation.md) and the [v1.2 register](v1.2.md).
 
+### AK · v1.2.0-r2 · 26 December 2026
+
+The operator found the app not fluid enough. No migration.
+
+- **Return to the list.** Every row was drawn again at each read, because the time of the last observation counted as a change. Only real changes are drawn now, and the place in the list is kept.
+- **Opening.** The device keeps the files of a version, and the last list shows before any answer. Both used to be read again each time.
+- **Moves.** A swiped session leaves completely and its place closes. Screens slide in from their side.
+- **Editor.** One line without the focus, with or without a text.
+- **Updates.** A new version loads by itself even when the empty editor has the focus.
+
 ### Requested for a later plan · 25 December 2026
 
 - **Plan card.** Update a plan in its own card instead of sending another one at each change.

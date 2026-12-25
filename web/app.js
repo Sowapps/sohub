@@ -60,6 +60,8 @@ function element(tag, text, className = '') {
 function endAccess(preserve = false) {
     if (blocked) return;
     recovery.close(preserve);
+    // Leaving the page is not signing out.
+    if (!preserve) try { localStorage.removeItem(listStore); } catch {}
     blocked = true;
     document.dispatchEvent(new Event('sohub-ended'));
     ++generation;
@@ -419,6 +421,14 @@ function renderChat() {
 }
 
 // Keep the contact out of URLs. History alone never authorizes a conversation.
+// One short move tells where the new screen comes from. Side by side on a large screen, nothing moves.
+let listScroll = 0;
+function enter(node, motion) {
+    if (!node || (motion === 'arriving' && !node.hidden) || matchMedia('(min-width:1100px)').matches) return;
+    node.classList.remove('arriving','returning');
+    node.classList.add(motion);
+    node.addEventListener('animationend', () => node.classList.remove(motion), {once:true});
+}
 function select(point, previous = null, touch = false) {
     cancelKeyboard();
     pendingDestination = null;
@@ -429,6 +439,8 @@ function select(point, previous = null, touch = false) {
     if (!chats.has(point.id)) {
         chats.set(point.id, { point, history: [], text: '', notice: '', sending: false, queue: [] });
     }
+    if (!active) listScroll = document.scrollingElement.scrollTop;
+    enter($('#conversation'), 'arriving');
     recovery.leave(active);
     active = chats.get(point.id);
     active.point = point;
@@ -655,40 +667,80 @@ function row(item) {
     }
     line.point = item;
     if (enabled) line.addEventListener('click', event =>
-        select(item,null,event.isTrusted && event.pointerType==='touch'));
+        select(line.point,null,event.isTrusted && event.pointerType==='touch'));
     return line;
 }
 
-function fill(items) {
-    for (const item of items) {
-        let group = $('#rows');
-        if (view === 'devices') {
-            const kind = item.owner_kind;
-            group = document.getElementById('devices-' + kind);
-            if (!group) {
-                group = element('section', '');
-                group.id = 'devices-' + kind;
-                group.append(element('h2', t[kind]));
-                if (kind === 'person') $('#rows').prepend(group);
-                else $('#rows').append(group);
-            }
+// What a row draws. The time of the last observation and the state change without a new row.
+const drawn = item => JSON.stringify({...item, activity: item.activity && {...item.activity, observed_at: 0, state: 0}});
+function section(item) {
+    const rows = $('#rows'), archives = $('#archives');
+    if (view === 'devices') {
+        const id = 'devices-' + item.owner_kind;
+        let group = document.getElementById(id);
+        if (!group) {
+            group = element('section', '');
+            group.id = id;
+            group.append(element('h2', t[item.owner_kind]));
+            if (item.owner_kind === 'person') rows.prepend(group); else rows.append(group);
         }
-        if (view === 'contacts' && item.archived_at) {
-            group = $('#archives');
-            if (!group) {
-                group = element('section','');
-                group.id = 'archives';
-                group.append(element('h2',t.historyTitle));
-                $('#rows').append(group);
-            }
-        }
-        if (group.id === 'rows') group.insertBefore(row(item), $('#archives'));
-        else group.append(row(item));
+        return group;
     }
+    if (!item.archived_at) return rows;
+    if (archives) return archives;
+    const group = element('section', '');
+    group.id = 'archives';
+    group.append(element('h2', t.historyTitle));
+    rows.append(group);
+    return group;
+}
+// Only what changed is drawn. A row that stays keeps its place, its focus and its touch, so nothing flickers.
+function fill(items, append = false) {
+    const former = new Map(append ? [] : [...document.querySelectorAll('#rows .row:not(.leaving)')].map(node => [node.point.id, node]));
+    const groups = new Map();
+    for (const item of items) {
+        let node = former.get(item.id);
+        former.delete(item.id);
+        if (node?.drawn === drawn(item)) {
+            node.point = item;
+            const label = node.querySelector('.sessionState');
+            if (label) { label.point = item; updateLabel(label, item); }
+        } else {
+            node?.remove();
+            node = row(item);
+            node.drawn = drawn(item);
+        }
+        const group = section(item);
+        if (!groups.has(group)) groups.set(group, []);
+        groups.get(group).push(node);
+    }
+    for (const node of former.values()) node.remove();
+    for (const [group, nodes] of groups) {
+        const place = node => node && !node.matches('.row') ? place(node.nextElementSibling) : node;
+        let at = append ? null : place(group.firstElementChild);
+        for (const node of nodes) {
+            if (node === at) at = place(at.nextElementSibling);
+            else group.insertBefore(node, at || (group.id === 'rows' ? $('#archives') : null));
+        }
+    }
+    for (const group of document.querySelectorAll('#rows section')) if (!group.querySelector('.row')) group.remove();
 }
 // What a list shows: its page, its filter and its search. Two different lists never share a row.
 const listed = () => JSON.stringify([view, view === 'contacts' ? sessions.filed() : null, $('#search').value]);
 const knownLists = new Map();
+// The first list comes back at once when the app opens. It stays on this device, for this sign-in only.
+const listStore = 'sohub.list.v1';
+function remember(name, items) {
+    if (name !== JSON.stringify(['contacts', false, ''])) return;
+    try { localStorage.setItem(listStore, JSON.stringify([scope, name, items.slice(0, 25)])); } catch { /* The list is read again. */ }
+}
+try {
+    const [owner, name, items] = JSON.parse(localStorage.getItem(listStore)) || [];
+    if (owner === scope && Array.isArray(items)) {
+        for (const item of items) holdActivity(item.activity);
+        knownLists.set(name, {items});
+    } else localStorage.removeItem(listStore);
+} catch { /* Unreadable: the list is read again. */ }
 let shownList = null, reading = null;
 // Another list is on screen at once: its last known rows, or an empty place that says it is loading. Never the former one.
 function present() {
@@ -764,11 +816,11 @@ async function readList(append, background, name) {
             // A pre-sleep response must not become the reference for later reads.
             directorySnapshot = late ? null : snapshot;
             directoryExpanded = false;
-            $('#rows').replaceChildren();
         } else {
             directoryExpanded = true;
         }
-        fill(page.items);
+        fill(page.items, append);
+        if (!append && !late) remember(name, page.items);
         if (view === 'contacts') document.dispatchEvent(new Event('sohub-rows'));
         if (focusedId) {
             const target = [...document.querySelectorAll('#rows button.row')].find(row=>row.point.id===focusedId);
@@ -798,8 +850,12 @@ function directory(name) {
     recovery.leave(active);
     active = null;
     view = name;
-    if ($('#conversation')) $('#conversation').hidden = true;
+    if ($('#conversation') && !$('#conversation').hidden) {
+        $('#conversation').hidden = true;
+        enter($('#directory'), 'returning');
+    }
     $('#directory').hidden = false;
+    if (!change) document.scrollingElement.scrollTop = listScroll;
     for (const button of document.querySelectorAll('nav button')) {
         if (button.dataset.view === view) button.setAttribute('aria-current', 'page');
         else button.removeAttribute('aria-current');

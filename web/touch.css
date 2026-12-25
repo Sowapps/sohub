@@ -51,3 +51,17 @@ html, body { overscroll-behavior-y: contain }
 #dictate[data-state=listening]::after { content: ''; position: absolute; inset: 3px; border: 2.5px solid white; border-radius: 50%; opacity: calc(.15 + var(--level, 0)*.85) }
 #dictate[data-state=writing]::after { content: ''; position: absolute; inset: 3px; border: 2.5px solid; border-color: var(--accent) transparent transparent; border-radius: 50%; animation: syncTurn 1s linear infinite }
 @media (prefers-reduced-motion:reduce) { #dictate[data-state=writing]::after { animation: none; border-color: var(--accent) } }
+
+#rows .row.leaving { z-index: 1; min-height: 0; overflow: hidden; background: white; pointer-events: none; transition: translate .17s ease-in, height .17s ease-out, opacity .17s ease-out }
+.swipeUnder { transition: height .17s ease-out, opacity .17s ease-out }
+
+/* Screens come from where they are: a conversation from the right, the list from the left. */
+@media (prefers-reduced-motion:no-preference) {
+    #conversation.arriving { animation: arrive .17s ease-out }
+    #directory.returning { animation: comeback .17s ease-out }
+}
+@keyframes arrive { from { transform: translateX(28px); opacity: .3 } }
+@keyframes comeback { from { transform: translateX(-28px); opacity: .3 } }
+
+/* Without the focus, the editor keeps one line, with or without a text. */
+@media (max-width:859px) { #conversation #draft:not(:focus) { field-sizing: fixed; height: 44px !important; min-height: 44px; max-height: 44px; overflow: hidden } }
