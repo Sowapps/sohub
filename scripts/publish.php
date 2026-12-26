@@ -23,11 +23,14 @@ try {
     $extra = [];
     if ($argc===6) {
         $question = \Sowapps\SoHub\Protocol\Json::object($text);
-        if (!isset($question->text,$question->form) || count((array)$question)!==2 || !is_array($question->form)) {
+        if (!isset($question->text,$question->form) || !is_array($question->form)
+            || array_diff(array_keys((array)$question), ['text','form','caption','reply','images'])
+            || (count((array)$question)!==2 && !is_bool($question->caption ?? null))) {
             throw new RuntimeException();
         }
         $text = $question->text;
-        $extra['form']=$question->form;
+        $extra = (array)$question;
+        unset($extra['text']);
     }
     if ($argc===7) $extra['reply']=$argv[6];
     Contract::text($text);

@@ -6,6 +6,7 @@ namespace Sowapps\SoHub\Link;
 
 use RuntimeException;
 use Sowapps\SoHub\Protocol\Json;
+use Symfony\Component\Uid\Uuid;
 
 // A private, per-contact socket. No selected target, credential or transcript on the wire.
 final class LocalPublisher
@@ -70,6 +71,39 @@ final class LocalPublisher
         }
     }
 
+    // Keep an empty receipt beside the delivery ledger. A resumed listener
+    // must remember the exact parent even after losing its local socket.
+    private function marker(string $parent): string
+    {
+        return dirname($this->path).'/'.hash('sha256', $this->session->contact.'/'.$parent).'.plan';
+    }
+
+    public function automatic(callable $send): \Closure
+    {
+        return function (array $intent) use ($send): void {
+            $parent = $intent['input']['in_reply_to'] ?? null;
+            if (is_string($parent) && !isset($intent['input']['target']) && is_file($this->marker($parent))) return;
+            $send($intent);
+        };
+    }
+
+    private function validatePlan(\stdClass $data): void
+    {
+        if (!is_bool($data->caption ?? null) || !isset($data->form[0]->plan) || count($data->form)!==1
+            || (property_exists($data,'reply') && !Uuid::isValid($data->reply))) {
+            throw new RuntimeException('Invalid linked plan.');
+        }
+        if (!property_exists($data,'images')) return;
+        if (!isset($data->reply) || !is_array($data->images) || !$data->images || count($data->images)>4) {
+            throw new RuntimeException('Images need a parent.');
+        }
+        $seen = [];
+        foreach ($data->images as $image) {
+            if (!Uuid::isValid($image) || isset($seen[$image])) throw new RuntimeException('Invalid image reference.');
+            $seen[$image] = true;
+        }
+    }
+
     public function tick(): void
     {
         if (!$client = @stream_socket_accept($this->listener, 0)) {
@@ -91,11 +125,22 @@ final class LocalPublisher
                 @fwrite($client, json_encode($result, JSON_THROW_ON_ERROR)."\n");
                 return;
             }
-            if (array_diff(array_keys((array) $data), ['contact', 'request_id', 'expires_at', 'text','form','reply'])
+            if (array_diff(array_keys((array) $data), ['contact', 'request_id', 'expires_at', 'text','form','reply','caption','images'])
                 || !isset($data->request_id, $data->expires_at, $data->text)) {
                 return;
             }
-            $id = $this->reply->publish($data->request_id, $data->expires_at, $data->text, $data->form ?? null, $data->reply ?? null);
+            if (property_exists($data,'caption') || property_exists($data,'images') || isset($data->form,$data->reply)) {
+                $this->validatePlan($data);
+            }
+            $id = $this->reply->publish($data->request_id, $data->expires_at, $data->text,
+                $data->form ?? null, $data->reply ?? null, $data->caption ?? null, $data->images ?? []);
+            if (isset($data->caption,$data->reply)) {
+                if (!Uuid::isValid($id)) throw new RuntimeException('Unconfirmed plan.');
+                $path = $this->marker($data->reply);
+                $file = @fopen($path,'xb');
+                if ($file) fclose($file);
+                elseif (!is_file($path)) throw new RuntimeException('Cannot record plan receipt.');
+            }
             @fwrite($client, $id."\n");
         } catch (LinkThrottled $limit) {
             @fwrite($client,"wait ".$limit->seconds."\n");

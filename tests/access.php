@@ -85,6 +85,11 @@ try {
         return;
     }
     require __DIR__.'/access/replies.php';
+    if (in_array('--batch', $argv, true)) {
+        require __DIR__.'/access/batch.php';
+        echo "Batch checks passed: $f->checks\n";
+        return;
+    }
     if (in_array('--pressure', $argv, true)) {
         require __DIR__.'/access/pressure.php';
         return;

@@ -1,5 +1,11 @@
 # Interface guide
 
+## One reply, one decision
+
+Use the [message study](message-at.html) for a reply with several sources, media and an interaction. Text stays independent, with Markdown and its original source. Show each source as a separate quote link before the body, then the image rail and one interactive card. The normal controls and time belong to the whole bubble. Hide only a generated legacy fallback, never the author's introduction. Keep the latest version of a pending plan reachable after subsequent text. A shortcut scrolls to the actual decision, it cannot approve it. A resolved or obsolete card has no active GO.
+
+See also [archive counts](archives-at.md) and [availability](quota-at.md). A count is a separate navigation target. A quota observation is distinct from a live session state.
+
 ## Follow the finger and show where a message waits
 
 An operator found that a panel which switches only on release feels abrupt. The [drawer motion study](drawer-ar.md) guides the transition. A visible page follows the finger and settles or returns on release. A canceled gesture selects nothing. Keep a tappable alternative, reserve system edges and allow vertical scroll, selection and reply gestures.

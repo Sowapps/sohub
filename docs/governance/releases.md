@@ -450,3 +450,16 @@ The operator approved continuity across database pressure, mobile suspension and
 | delivery.switch | Keep the website live through the background switch. Measure HTTP interruption separately, aiming below five seconds. Verify both relays and previous snapshot. | Reject stopped services or incorrect mounts. Inject failure and verify recovery order with `tests/release.py`. [Deployment](../install.md) |
 
 Retain the AR device, dictation and workstation checks. A synthetic browser clock cannot prove Android suspension or carrier network behavior.
+
+### AT · v1.2.0-r12 development candidate · 26 December
+
+The operator approved one message carrying text and a decision, ordered grouped input, archive reading and agent availability. The stable release, Android package and v1.1 validation remain unchanged.
+
+| Requirement | Acceptance scenario | Counterexample and evidence |
+| --- | --- | --- |
+| Message | Show a Markdown report, original picture and one plan in a bubble. Keep source view. Link later text back to the pending decision. | A jump never approves. Reject a mismatched version or unrelated picture. A request to revise cannot show approval. See `tests/access/{batch.php,guided.cjs}` and `tests/channel.php`. |
+| Ordered inputs | Deliver five ready messages including a picture in the third to one client turn. One response quotes the five sources. | Separate approvals, distinct recipients, quotes and legacy requests. Never replay an uncertain effect. Check the last lock with [the batch exercise](../protocol/batch.md). |
+| Archive | Keep the unread count in Archives only. Reach an older unread message and synchronize its receipt across windows. | A closed segment, interrupted read or concurrent arrival must not clear an unseen item. See `tests/access/{archives.cjs,window.php}`. |
+| Availability | Separate queue state from provider observations and identify a live native Claude question. | Stale readings do not establish exhaustion. No repeated alert in a second window. See `tests/editor.php` and `tests/access/{quota,guided}.cjs`. |
+
+Use the schema upgrade path with a verified backup. No direct rollback to code predating the batch columns and new form shape. Device and gateway checks carried over from AS remain open.

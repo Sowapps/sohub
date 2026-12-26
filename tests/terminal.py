@@ -37,7 +37,7 @@ class Handler(BaseHTTPRequestHandler):
                 if hint in raw:
                     self.server.introduced = True
                     raw = raw.replace(hint,'')
-            quoted_reply = re.search(r' \[Reply to [a-f0-9-]{36} · quoted text "(?:Fixture metadata|Pick a priority)"\](\x27?)$', raw)
+            quoted_reply = re.search(r' \[Reply to [a-f0-9-]{36} · quoted text "(?:Fixture metadata|Pick a priority|Guided result)"\](\x27?)$', raw)
             if quoted_reply:
                 raw = raw[:quoted_reply.start()]+quoted_reply[1]
             match = re.fullmatch(r'\[SoHub ([a-f0-9-]{36})\] (.*)', raw)
@@ -60,8 +60,30 @@ class Handler(BaseHTTPRequestHandler):
                 self.server.guided.set()
                 assert self.server.mixed.wait(24), 'Mixed task was never released'
             if match and re.fullmatch('queue [0-9]', match[2]):
+                if self.server.barrier and match[2] == 'queue 1':
+                    assert quoted_reply and 'Guided result' in quoted_reply[0]
                 self.server.references.append(match[1])
                 matched = match[2]
+                break
+            if match and match[2].startswith('Ordered mobile messages, reply once: '):
+                items = json.loads(match[2].partition(': ')[2])
+                assert len(items) == len({row['id'] for row in items}) == 5
+                assert items[0]['id'] == match[1]
+                for index, row in enumerate(items,1):
+                    text, _, path = row['text'].partition('\nAttached images:\n')
+                    if index == 3:
+                        text, _, image_id = text.partition('\nImage IDs: ')
+                        assert re.fullmatch('[a-f0-9-]{36}', image_id)
+                    assert text == 'Part '+str(index)
+                    if index == 3:
+                        assert re.fullmatch('/tmp/sohub-[a-f0-9]{32}.png', path)
+                        self.server.batch_image = Path(path)
+                        assert self.server.batch_image.stat().st_mode & 0o077 == 0
+                        assert self.server.batch_image.read_bytes() == Path('web/icon-192.png').read_bytes()
+                    else:
+                        assert not path
+                self.server.references.append(match[1])
+                matched = 'Ordered batch'
                 break
             if match and 'Full message from the phone' in match[2]:
                 # A text the line cannot carry. The model sees only a private file path.
@@ -83,7 +105,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.server.queued_images.append(Path(path))
                 self.server.guided.set()
                 self.server.references.append(match[1])
-                matched = content
+                matched = content.partition('\nImage IDs: ')[0]
                 break
             if match and os.getenv('TEST_RENEWAL') and match[2] == 'After renewal':
                 matched = match[2]
@@ -107,7 +129,7 @@ class Handler(BaseHTTPRequestHandler):
                 assert Path(image).stat().st_mode & 0o077 == 0
                 assert Path(image).read_bytes() == Path('web/icon-192.png').read_bytes()
                 self.server.image = Path(image)
-                match = (raw,match[1],content)
+                match = (raw,match[1],content.partition('\nImage IDs: ')[0])
             if match and match[2] in (SAMPLE, ENCODED):
                 matched = match[2]
                 self.server.references.append(match[1])
@@ -125,6 +147,8 @@ class Handler(BaseHTTPRequestHandler):
             if matched != 'Please review':
                 self.server.release.wait(20)
         text={SAMPLE:REPLY, 'Three images':'Photos received', ENCODED:SECOND, 'Please review':'Guided result', 'Text file':'Whole text received', 'After renewal':'Renewal confirmed', 'Priority: "High"':'Priority confirmed'}.get(matched, 'Fixture metadata')
+        if matched == 'Ordered batch':
+            text = 'Five messages received'
         if matched and matched.startswith('queue '):
             text = 'Reply to '+matched
         if self.path.startswith('/v1/responses'):
@@ -571,6 +595,17 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                 if client == 'claude': check('answer','sent')
                 check('answer','waiting')
                 check('ready','yes')
+                check('batch','transmitted')
+                check('replay','transmitted')
+                until(lambda:'Five messages received' in screen(),'one native batch')
+                time.sleep(.65)
+                check('drop','lost')
+                check('answer','sent')
+                check('answer','waiting')
+                check('ready','yes')
+                assert not server.batch_image.exists()
+                assert server.receipts == [SAMPLE,'Please review','Ordered batch']
+                print(client,'five ordered messages, third image, one answer after receipt recovery')
                 for command, text in [('oversize','a'*1024), ('command','/exit')]:
                     check(command,'transmitted')
                     until(lambda:len(server.texts)==1,'text file')
@@ -590,7 +625,7 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     check('answer','sent')
                     check('answer','waiting')
                     check('ready','yes')
-                expected = [SAMPLE,'Please review'] + ['Text file']*2 + [ENCODED,SAMPLE]
+                expected = [SAMPLE,'Please review','Ordered batch'] + ['Text file']*2 + [ENCODED,SAMPLE]
                 assert server.receipts == expected
                 assert len(set(server.references)) == len(expected)
                 if client == 'codex':

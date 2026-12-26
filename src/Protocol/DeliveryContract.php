@@ -28,7 +28,8 @@ final class DeliveryContract
         }
         return self::object([
             'request_id' => self::UUID, 'expires_at' => self::TIME,
-            'expected_revision' => self::REVISION, 'input' => self::object($input),
+            'expected_revision' => self::REVISION, 'input' => self::object($input + ($op===Operation::Dispatch
+                ? ['batch_limit'=>['type'=>'integer','minimum'=>1,'maximum'=>5]] : []),array_keys($input)),
         ]);
     }
 
@@ -38,7 +39,7 @@ final class DeliveryContract
         $routing = ['instance' => self::UUID, 'contact_point_id' => self::UUID];
         if ($op === Operation::Poll) {
             $summary = $delivery + $routing + ['expires_at' => self::TIME];
-            $item = self::object($summary + ['guide_at' => self::TIME], array_keys($summary));
+            $item = self::object($summary + ['guide_at' => self::TIME, 'batch_limit'=>['const'=>5]], array_keys($summary));
             return self::object(['result' => self::object([
                 'items' => ['type' => 'array', 'items' => $item, 'maxItems' => 100],
                 'next_cursor' => self::UUID,
@@ -54,7 +55,8 @@ final class DeliveryContract
                 'content' => Operation::Send->input()['properties']['input']['properties']['content'],
             ];
             $reply = self::object(['id'=>self::UUID, 'excerpt'=>['type'=>'string','maxLength'=>73]], ['id']);
-            $result = self::object($result + $fields + ['reply_context'=>$reply], array_keys($reference)) + [
+            $following = ['type'=>'array', 'minItems'=>1, 'maxItems'=>4, 'items'=>self::object($reference+$fields)];
+            $result = self::object($result + $fields + ['reply_context'=>$reply,'following'=>$following], array_keys($reference)) + [
                 'oneOf' => [['required' => ['state']], ['required' => array_keys($fields)]],
             ];
         } else {

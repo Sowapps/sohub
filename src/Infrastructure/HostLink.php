@@ -14,6 +14,7 @@ use Sowapps\SoHub\Application\Outcome;
 use Sowapps\SoHub\Protocol\Fault;
 use Sowapps\SoHub\Protocol\Operation;
 use stdClass;
+use Symfony\Component\Uid\Uuid;
 
 final readonly class HostLink implements Link
 {
@@ -124,6 +125,7 @@ final readonly class HostLink implements Link
         $items = $this->db->run($sql.' ORDER BY d.id LIMIT :size', $params)->fetchAll(PDO::FETCH_ASSOC);
         $next = $cursor->finish($items);
         foreach ($items as $index => $item) {
+            $items[$index]['batch_limit'] = 5;
             if ($item['guide_at'] === null) {
                 unset($items[$index]['guide_at']);
             }
@@ -165,29 +167,88 @@ final readonly class HostLink implements Link
             SQL, [$row['target_id'], $write->expires_at])->fetchColumn()) {
             throw Fault::denied();
         }
+        $following = $this->following($host, $write, $row);
+        $result = $this->claim($host, $write, $row);
+        foreach ($following as $index => $next) {
+            $result['following'][] = $this->claim($host, $write, $next, $result['attempt_id'], $index + 1);
+        }
+        return new Outcome($result, $write->request_id, true);
+    }
+
+    private const string FIELDS = <<<'SQL'
+            SELECT d.id, d.revision, d.state, d.message_id, m.source_id, m.target_id, m.channel, m.operation, m.major,
+                m.content, m.forced_at, m.in_reply_to, m.conversation_id, m.actor_id, m.client_id, m.represented_id, audit.session_id, audit.delegation_id, m.created_at,
+                h.instance_id, audit.context_id, to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline
+            SQL;
+
+    private function following(Context $host, stdClass $write, array $first): array
+    {
+        $limit = $write->input->batch_limit ?? 1;
+        if ($limit === 1 || !in_array($first['channel'], ['web','phone'], true)
+            || $this->db->run('SELECT 1 FROM delivery_attempt WHERE delivery_id=?', [$first['id']])->fetchColumn()) {
+            return [];
+        }
+        // Never skip an incompatible, unready, held or locked predecessor.
+        $rows = $this->db->run(self::FIELDS.',
+            EXISTS (SELECT 1 FROM delivery_work WHERE delivery_id=d.id) AS ready,
+            EXISTS (SELECT 1 FROM delivery_attempt WHERE delivery_id=d.id) AS attempted '
+            .self::ASSIGNMENT.<<<'SQL'
+
+                AND m.source_id=:source AND m.target_id=:target
+                AND (m.created_at,m.id) > (:created,:message)
+                AND d.state IN ('recorded','unknown')
+                ORDER BY m.created_at,m.id LIMIT :size FOR UPDATE OF d FOR SHARE OF m
+            SQL, ['org'=>$host->organization,'context'=>$host->id,'source'=>$first['source_id'],
+                'target'=>$first['target_id'],'created'=>$first['created_at'],'message'=>$first['message_id'],
+                'size'=>$limit-1])->fetchAll(PDO::FETCH_ASSOC);
+        $timing = self::content($first)->timing ?? null;
+        $images = $bytes = 0;
+        $following = [];
+        foreach ([$first, ...$rows] as $i => $item) {
+            $content = self::content($item);
+            $images += count($content->images ?? []);
+            $bytes += strlen($content->text);
+            if (($i && (!$item['ready'] || $item['attempted'])) || $item['state'] !== 'recorded'
+                || $item['context_id'] !== $first['context_id'] || $item['channel'] !== $first['channel']
+                || $item['deadline'] < $write->expires_at || ($content->timing ?? null) !== $timing
+                || $item['in_reply_to'] || isset($content->form) || isset($content->answers)
+                || preg_match('/\bgo\b/iu', $content->text) || $images > 4 || $bytes > 16384) {
+                break;
+            }
+            if ($i) {
+                CurrentAccess::checkSender($this->access, $item);
+                $following[] = $item;
+            }
+        }
+        return $following;
+    }
+
+    private function claim(Context $host, stdClass $write, array $row, ?string $head = null, ?int $position = null): array
+    {
         if (!$this->db->run('DELETE FROM delivery_work WHERE delivery_id = ? RETURNING delivery_id',
             [$row['id']])->fetchColumn()) {
             throw Fault::unavailable();
         }
         $attempt = $this->db->insert(<<<'SQL'
             INSERT INTO delivery_attempt (id, organization_id, context_id, delivery_id, instance_id, request_id,
-                request_expires_at, expected_revision, submit_before)
-            VALUES (:id, :org, :host, :delivery, :instance, :request, :expires, :revision, :deadline)
+                request_expires_at, expected_revision, submit_before, batch_head, batch_position, batch_limit)
+            VALUES (:id, :org, :host, :delivery, :instance, :request, :expires, :revision, :deadline, :head, :position, :batch)
             SQL, [
                 'org' => $host->organization, 'host' => $host->id, 'delivery' => $row['id'],
-                'instance' => $row['instance_id'], 'request' => $write->request_id,
+                'instance' => $row['instance_id'], 'request' => $head ? (string) Uuid::v7() : $write->request_id,
+                'head'=>$head,'position'=>$position,'batch'=>$head ? 1 : ($write->input->batch_limit ?? 1),
                 'expires' => $write->expires_at, 'revision' => $row['revision'], 'deadline' => $write->expires_at,
             ]);
         $revision = $this->advance($row['id'], 'recorded');
         // Only this first response may contain actionable content.
-        return new Outcome([
+        return [
             'id' => $row['id'], 'revision' => $revision, 'attempt_id' => $attempt,
             'instance' => $row['instance_id'], 'contact_point_id' => $row['target_id'],
             'message_id' => $row['message_id'], 'channel' => $row['channel'],
             'operation' => $row['operation'], 'version' => $row['major'],
             'submit_before' => $write->expires_at,
             'content' => self::content($row),
-        ] + $this->replyContext($host, $row), $write->request_id, true);
+        ] + $this->replyContext($host, $row);
     }
 
     // The host reads a forced message as guidance. An answer to a form travels as its complete text.
@@ -246,11 +307,31 @@ final readonly class HostLink implements Link
         $attempt = $this->db->run(<<<'SQL'
             SELECT id, outcome, submit_before > clock_timestamp() AS current
             FROM delivery_attempt
-            WHERE id = ? AND context_id = ? AND delivery_id = ? AND instance_id = ? FOR UPDATE
+            WHERE id = ? AND context_id = ? AND delivery_id = ? AND instance_id = ? AND batch_head IS NULL FOR UPDATE
             SQL, [$input->attempt_id, $host->id, $row['id'], $row['instance_id']])->fetch(PDO::FETCH_ASSOC);
         if (!$attempt) {
             throw Fault::hidden();
         }
+        $this->record($host, $write, $row, $attempt);
+        $children = $this->db->run(<<<'SQL'
+            SELECT d.id,d.revision,a.id AS attempt_id,a.outcome,a.submit_before > clock_timestamp() AS current,
+                to_char(m.expires_at,'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline
+            FROM delivery_attempt a JOIN delivery d ON d.id=a.delivery_id JOIN message m ON m.id=d.message_id
+            WHERE a.batch_head=? AND a.context_id=? AND a.instance_id=? AND a.organization_id=?
+            ORDER BY a.batch_position FOR UPDATE OF d,a
+            SQL, [$attempt['id'],$host->id,$row['instance_id'],$host->organization])->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($children as $child) {
+            $proof = clone $write;
+            $proof->request_id = (string) Uuid::v7();
+            $proof->expected_revision = $child['revision'];
+            $this->record($host, $proof, $child, ['id'=>$child['attempt_id']] + $child);
+        }
+        return $this->status($row, $attempt['id'], $write);
+    }
+
+    private function record(Context $host, stdClass $write, array &$row, array $attempt): void
+    {
+        $input = $write->input;
         // Late terminal evidence from the original executor cannot authorize another dispatch.
         $lateProof = in_array($input->evidence, ['transmitted','failed','deferred'], true) && $attempt['outcome'] === 'unknown';
         $late = $input->evidence === 'deferred' && ($lateProof || !$attempt['current']);
@@ -276,18 +357,13 @@ final readonly class HostLink implements Link
         if ($outcome === 'deferred') {
             $this->bus->dispatch(new Deliver($row['id']));
         }
-        return $this->status($row, $attempt['id'], $write);
     }
 
     private function lockDelivery(Context $host, stdClass $write): array
     {
         $this->db->run('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$host->id.$write->request_id]);
-        $select = <<<'SQL'
-            SELECT d.id, d.revision, d.state, d.message_id, m.source_id, m.target_id, m.channel, m.operation, m.major,
-                m.content, m.forced_at, m.in_reply_to, m.conversation_id, m.actor_id, m.client_id, m.represented_id, audit.session_id, audit.delegation_id, m.created_at,
-                h.instance_id, audit.context_id, to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline
-            SQL;
-        $row = $this->db->run($select.', '.self::first().' AS first_in_stream '.self::ASSIGNMENT.' AND d.id = :id FOR UPDATE OF d FOR SHARE OF h, p, member',
+        $select = self::FIELDS;
+        $row = $this->db->run($select.', '.self::first().' AS first_in_stream '.self::ASSIGNMENT.' AND d.id = :id FOR UPDATE OF d FOR SHARE OF h, p, member, m',
             ['org' => $host->organization, 'context' => $host->id, 'id' => $write->input->delivery_id])->fetch(PDO::FETCH_ASSOC);
         if (!$row) {
             throw Fault::hidden();
@@ -298,10 +374,10 @@ final readonly class HostLink implements Link
     private function existing(Context $host, stdClass $write, bool $dispatch): ?string
     {
         $seen = $this->db->run(<<<'SQL'
-            SELECT id, delivery_id, expected_revision, request_expires_at AS deadline, NULL AS evidence
+            SELECT id, delivery_id, expected_revision, request_expires_at AS deadline, NULL AS evidence, batch_limit
             FROM delivery_attempt WHERE context_id = ? AND request_id = ?
             UNION ALL
-            SELECT a.id, a.delivery_id, e.expected_revision, e.expires_at, e.evidence
+            SELECT a.id, a.delivery_id, e.expected_revision, e.expires_at, e.evidence, NULL
             FROM delivery_evidence e JOIN delivery_attempt a ON a.id = e.attempt_id
             WHERE e.context_id = ? AND e.request_id = ?
             SQL, [$host->id, $write->request_id, $host->id, $write->request_id])->fetch(PDO::FETCH_ASSOC);
@@ -309,6 +385,7 @@ final readonly class HostLink implements Link
             return null;
         }
         if ($dispatch !== ($seen['evidence'] === null) || $seen['delivery_id'] !== $write->input->delivery_id
+            || ($dispatch && $seen['batch_limit'] !== ($write->input->batch_limit ?? 1))
             || $seen['expected_revision'] !== $write->expected_revision
             || strtotime($seen['deadline']) !== strtotime($write->expires_at)
             || (!$dispatch && ($seen['evidence'] !== $write->input->evidence || $seen['id'] !== $write->input->attempt_id))) {

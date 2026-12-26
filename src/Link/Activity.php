@@ -50,6 +50,14 @@ final class Activity
             && str_ends_with($tail,'esc to cancel')) {
             return 'permission';
         }
+        // A native Claude question can remain open after the busy hint disappears.
+        // Require the live styled selection and both controls, never a quote in the transcript.
+        if ($client === AgentClient::Claude && $x === 2 && preg_match('/^  ❯ [1-9]\. /u', $cursor)
+            && str_contains($rows[$y], "\033[") && str_contains($tail, 'Submit')
+            && str_contains($tail, 'Type something')
+            && preg_match('/Enter to select.*Esc to cancel/i', implode("\n", array_slice($plain, $y+1)))) {
+            return 'question';
+        }
         if ($idle && $client->matches($frame,$x,$y,null)) return 'idle';
         $above = implode("\n",array_slice($plain,max(0,$y-5),5));
         $bottom = implode("\n",array_slice($plain,$y+1));

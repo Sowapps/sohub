@@ -25,11 +25,11 @@ module.exports = async function guided(context, base) {
         content:{text:'**Plan AB**',form:[{id:'decision',label:'Plan AB · version '+version,kind:'single',required:true,options:['GO','À revoir'],plan:plan(version)}]}});
     const text = (body,state='recorded') => ({id:crypto.randomUUID(),contact_point_id:point.id,direction:'outgoing',created_at:stamp(),
         content:{text:body},deliveries:[{state}]});
-    const items = [proposal(1)], sends = [];
+    const items = [proposal(1)], sends = [], otherWindows = [];
     let quota = {known:true,provider:'claude',account:'forge',minutes:10080,remaining:17,renews:Math.floor(Date.now()/1000)+90000,resets:null,
         observed:Math.floor(Date.now()/1000),threshold:20};
     await page.route(base+'/app/quota', route => route.fulfill({json:{readings:[quota,
-        {...quota,known:false,provider:'codex',remaining:2,threshold:null,resets:0}]}}));
+        {...quota,known:false,provider:'codex',remaining:2,threshold:null,resets:0}, ...otherWindows]}}));
     await page.route(base+'/app/v1/**', route => {
         const url = route.request().url(), body = route.request().postDataJSON();
         if (url.includes('messages.send')) {
@@ -77,6 +77,9 @@ module.exports = async function guided(context, base) {
         await reread();
         await page.waitForFunction(()=>document.querySelector('#history').innerText.includes('Change le premier lot'));
         assert(await go(cards.first()).isVisible());
+        await page.locator('#history .reviewPlan').click();
+        assert.equal(sends.length,0);
+        assert.equal(await go(cards.first()).evaluate(node=>node===document.activeElement),true);
         await go(cards.first()).focus();
         const revised = proposal(2);
         items.unshift(revised);
@@ -96,15 +99,45 @@ module.exports = async function guided(context, base) {
         assert.deepEqual(sends[0].content.answers,[{id:'decision',values:['GO']}]);
         assert.equal(sends[0].content.text,'Plan AB · version 2: "GO"');
         assert.match(await cards.first().innerText(),/GO envoyé/);
-        items.unshift(proposal(3));
+        const composite = proposal(3);
+        Object.assign(composite.content,{text:'**Bilan** terminé',caption:true,parts:['images','interaction'],images:[crypto.randomUUID()]});
+        composite.in_reply_to = items[0].id;
+        composite.reply_sources = [items[0].id, revised.id];
+        items.unshift(composite);
         await reread();
         await cards.nth(1).waitFor();
         assert.match(await cards.first().innerText(),/GO envoyé/);
         assert(await go(cards.nth(1)).isVisible());
+        const combined = page.locator('article.withCaption');
+        assert.equal(await combined.locator('.messageBody strong').innerText(),'Bilan');
+        assert.equal(await combined.locator('blockquote').count(),2);
+        assert.equal(await combined.locator('.imageRail button').count(),1);
+        assert.equal(await combined.locator('.questionSend:visible').count(),1);
+        await shot('composite');
+        const review = text('Plan AB · version 3: "À revoir"','received');
+        review.content.answers = [{id:'decision',values:['À revoir']}];
+        review.in_reply_to = composite.id;
+        composite.answered_by = review.id;
+        items.unshift(review);
+        await reread();
+        await combined.locator('[data-state=answered]').waitFor();
+        assert.doesNotMatch(await combined.innerText(),/GO envoyé/);
+        assert.equal(await combined.locator('.questionSend:visible').count(),0);
 
         // The reason for waiting follows the observed state.
         const receipt = page.locator('#history article small[data-queued]').first();
         assert.match(await receipt.innerText(),/L’agent travaille/);
+        // A provider reading does not overwrite activity or diagnose the wait.
+        activity('working');
+        otherWindows.push({...quota,minutes:300,remaining:0,threshold:1});
+        await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+        await warning.waitFor();
+        assert.match(await warning.innerText(),/Quota épuisé.*Se renouvelle/s);
+        assert.equal(await receipt.innerText(),require('../../web/locales/fr.json').waitWorking);
+        assert.equal(sends.length,1);
+        await warning.locator('button').click();
+        otherWindows.pop();
+        await page.waitForFunction(()=>!active.syncing);
         activity('unknown');
         await reread();
         await page.waitForFunction(()=>/non reconnu/.test(document.querySelector('#history article small[data-queued]').textContent));
@@ -131,6 +164,7 @@ module.exports = async function guided(context, base) {
             return [note.hidden ? '' : note.textContent, document.querySelector('#history article small[data-queued]').textContent];
         }, [state, age]);
         assert.deepEqual(await explain('permission'),[copy.explainPermission,copy.waitPermission]);
+        assert.deepEqual(await explain('question'),[copy.explainQuestion,copy.waitQuestion]);
         assert(await sheet.locator('#detailHold').isVisible());
         await shot('session-decision');
         assert.deepEqual(await explain('working'),[copy.explainWorkingQueued,copy.waitWorking]);
@@ -233,4 +267,5 @@ module.exports = async function guided(context, base) {
         assert.equal(await desk.locator('circle').evaluate(node=>getComputedStyle(node).animationName),'none');
     } finally { await desk.close(); }
     console.log('Notice ring, pause, visible client suffix and reduced motion passed.');
+    await require('./quota.cjs')(context.browser());
 };

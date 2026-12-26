@@ -123,6 +123,20 @@ def select(tree):
 def proposal(raw):
     """A versioned plan becomes one GO question. The text stays complete for clients without the card."""
     plan = json.loads(raw.decode('utf-8'))
+    extra = {}
+    if isinstance(plan,dict) and 'plan' in plan:
+        if set(plan)-{'plan','message','reply','images'}:
+            raise ValueError('Unexpected proposal fields')
+        extra, plan = plan, plan['plan']
+        if 'message' in extra and (not isinstance(extra['message'],str) or not extra['message'].strip()):
+            raise ValueError('Empty report')
+        if 'reply' in extra:
+            LINKS['uuid_of'](extra['reply'])
+        if 'images' in extra:
+            images = extra['images']
+            if ('reply' not in extra or not isinstance(images,list) or not 1 <= len(images) <= 4
+                    or len({LINKS['uuid_of'](image) for image in images}) != len(images)):
+                raise ValueError('Expected distinct image IDs from the original message')
     if (not isinstance(plan,dict) or not {'key','version','title','duration','progress','lots'} <= set(plan)
             or set(plan)-{'key','version','title','objective','duration','progress','lots'}
             or not isinstance(plan['lots'],list) or not plan['lots']):
@@ -133,7 +147,11 @@ def proposal(raw):
     lines.append('**%s · %s**' % (plan['duration'],plan['progress']))
     question = dict(id='decision',label='Plan %s · version %d' % (plan['key'],plan['version']),
                     kind='single',required=True,options=['GO','À revoir'],plan=plan)
-    return json.dumps(dict(text='\n\n'.join(lines),form=[question]),ensure_ascii=False).encode()
+    body = dict(text=extra.get('message','\n\n'.join(lines)),form=[question])
+    if extra:
+        body['caption'] = 'message' in extra
+        body.update({key:extra[key] for key in ('reply','images') if key in extra})
+    return json.dumps(body,ensure_ascii=False).encode()
 
 
 def dialogue(ledger, contact, data, request=None, expires=None):

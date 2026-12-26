@@ -32,7 +32,8 @@ final class Plan
                 continue;
             }
             $plan = $question->plan;
-            if (count($form) !== 1 || $question->id !== 'decision' || $question->kind !== 'single'
+            if ($question->label !== 'Plan '.$plan->key.' · version '.$plan->version
+                || count($form) !== 1 || $question->id !== 'decision' || $question->kind !== 'single'
                 || $question->required !== true || ($question->options[0] ?? null) !== 'GO') {
                 throw Fault::invalid();
             }

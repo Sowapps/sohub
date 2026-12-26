@@ -12,6 +12,26 @@ use Symfony\Component\Uid\Uuid;
 
 final class SessionActivity
 {
+    // Membership comes exclusively from the recorded native handoff. A failed
+    // batch followed by individual retries never shares evidence or replies.
+    public const string BATCH_MEMBERS = <<<'SQL'
+        SELECT h.id AS head_delivery, h.message_id AS head_message, d.id AS member_delivery,
+            d.message_id AS member_message, d.organization_id, a.batch_position, m.source_id, m.target_id
+        FROM delivery_attempt a
+        JOIN delivery_attempt root ON root.id=a.batch_head AND root.outcome='transmitted'
+            AND root.context_id=a.context_id AND root.instance_id=a.instance_id
+            AND root.organization_id=a.organization_id AND root.batch_head IS NULL
+        JOIN delivery h ON h.id=root.delivery_id AND h.organization_id=root.organization_id
+        JOIN delivery d ON d.id=a.delivery_id AND d.organization_id=a.organization_id
+        JOIN message first ON first.id=h.message_id AND first.organization_id=h.organization_id
+            AND first.target_instance_id=root.instance_id AND first.channel IN ('web','phone')
+        JOIN message m ON m.id=d.message_id AND m.organization_id=d.organization_id
+            AND m.source_id=first.source_id AND m.target_id=first.target_id AND m.target_instance_id=a.instance_id
+            AND m.actor_id=first.actor_id AND m.client_id=first.client_id AND m.channel=first.channel
+            AND m.represented_id IS NOT DISTINCT FROM first.represented_id
+        WHERE a.batch_head IS NOT NULL AND a.outcome='transmitted'
+        SQL;
+
     // An observation replaces the previous sample. A late retry cannot make it fresh.
     public static function record(Database $db, Context $host, stdClass $write): Outcome
     {
@@ -82,7 +102,8 @@ final class SessionActivity
             // Keep the first evidence only. A host cannot promote a different
             // session, a pending dispatch or a local observation. Requested
             // guidance may have entered the client's separate queue instead.
-            $count = $db->run(<<<'SQL'
+            $members = self::BATCH_MEMBERS;
+            $count = $db->run(<<<SQL
                 WITH eligible AS (
                     SELECT d.id, (m.id IS NOT DISTINCT FROM ?::uuid) AS started,
                         (m.id IS NOT DISTINCT FROM ?::uuid) AS withheld
@@ -90,15 +111,20 @@ final class SessionActivity
                     JOIN delivery_attempt a ON a.delivery_id=d.id AND a.outcome='transmitted'
                     WHERE m.target_id=? AND m.target_instance_id=? AND m.organization_id=?
                         AND m.id IN (SELECT value::uuid FROM jsonb_array_elements_text(?::jsonb))
-                        AND a.context_id=? AND a.instance_id=m.target_instance_id AND d.state='transmitted'
+                        AND a.context_id=? AND a.instance_id=m.target_instance_id AND a.batch_head IS NULL AND d.state='transmitted'
                         AND m.observed_as IS NULL
                     FOR UPDATE OF d
+                ), recipients AS (
+                    SELECT * FROM eligible
+                    UNION ALL
+                    SELECT b.member_delivery, e.started, e.withheld
+                    FROM eligible e JOIN ($members) b ON b.head_delivery=e.id
                 ), marked AS (
                     UPDATE delivery d SET
                         queued_at=CASE WHEN NOT e.started AND NOT e.withheld THEN clock_timestamp() ELSE d.queued_at END,
                         started_at=CASE WHEN e.started THEN clock_timestamp() ELSE d.started_at END,
                         withheld_at=CASE WHEN e.withheld THEN clock_timestamp() END
-                    FROM eligible e WHERE e.id=d.id AND d.withheld_at IS NULL
+                    FROM recipients e WHERE e.id=d.id AND d.state='transmitted' AND d.withheld_at IS NULL
                         AND (e.withheld OR (d.started_at IS NULL AND (e.started OR d.queued_at IS NULL)))
                 ) SELECT count(*) FROM eligible
                 SQL, [$started,$withheld,$id,$data->instance,$host->organization,json_encode($messages,JSON_THROW_ON_ERROR),

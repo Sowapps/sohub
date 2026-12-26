@@ -4,6 +4,10 @@
 
 For each change to working practices, update the affected instructions and scripts in the same lot. Add a dated entry here stating the source, prior behavior, new rule, reason, scope, verification and superseded instructions. Link the applicable rule or tool, its tests and any follow-up. Keep operator quotes, approvals, host details and raw evidence private. Revisit this log when resuming work. A suggested practice remains a proposal until authorized.
 
+## 26 December 2026 · AT · One mobile reply
+
+The operator requested a report and plan together. On a paired terminal, a [confirmed linked plan](../agent.md#proposing-a-plan) now serves as the mobile final for that input. Use the first ID of an ordered group. The previous automatic return remains available for other inputs and unconfirmed posts. A native question is a local decision, never permission to type. Verify restart and isolation with `tests/channel.php`, `tests/links.py` and the [group exercise](../protocol/batch.md).
+
 ## 26 December 2026 · AS · Concurrent reads and staged updates
 
 The operator approved a bounded load scenario after database interruptions and a shorter web switch after a 13-second outage. For changes to continuous reads, supplement the small fixtures with the [isolated pressure test](../../scripts/dev/README.md#repeatable-checks). For compatible code updates, replace the previous simultaneous switch with [two stages](../install.md), check the live revision at each boundary and record sampled HTTP outage. Verify failure and recovery with `tests/release.py`. Image and infrastructure changes retain their own paths.

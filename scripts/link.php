@@ -112,6 +112,7 @@ try {
     $driver = new LocalDelivery($ledger, $session->contact, $session->instance, $input);
     $publisher = $outbound && $session->recipient
         ? new Sowapps\SoHub\Link\LocalPublisher($ledger, $session, $reply) : null;
+    $automatic = $publisher?->automatic($reply) ?? $reply;
     // An experimental channel with steering cannot prove the audience of a joined turn.
     $notices = $publisher && !($channel && $steering) ? new Sowapps\SoHub\Link\PeerNotices(
         $reply, $driver, $session->contact, $session->instance) : null;
@@ -215,7 +216,7 @@ try {
         }
         for ($try = 1; ; ++$try) {
             try {
-                if (!$channel && $prompt->relay($reply)) {
+                if (!$channel && $prompt->relay($automatic)) {
                     $connectionChanged?->__invoke(true);
                     echo "Reply confirmed.\n";
                     $pollAt = 0;

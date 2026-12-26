@@ -133,4 +133,17 @@ with tempfile.TemporaryDirectory(prefix='sh-') as tmp:
                 assert second.makefile('rb').readline()==payload
                 second.sendall((accepted+'\n').encode())
             assert sender.wait(timeout=5)==0 and accepted.encode() in sender.stdout.read()
+        plan = dict(key='T',version=1,title='T',duration='1 h',progress='0',
+                    lots=[dict(name='A',result='B',duration='1 h')])
+        packed=module['proposal'](json.dumps(dict(plan=plan,reply=str(uuid.uuid4()),message='**Report**',
+                                                images=[str(uuid.uuid4())])).encode())
+        command[4]=str(uuid.uuid4())
+        with subprocess.Popen([*command,'--question'],stdin=subprocess.PIPE,stdout=subprocess.PIPE) as sender:
+            sender.stdin.write(packed)
+            sender.stdin.close()
+            with server.accept()[0] as linked:
+                body=json.loads(linked.makefile('rb').readline())
+                assert body==dict(json.loads(packed),contact=contact,request_id=command[4],expires_at=command[5])
+                linked.sendall((accepted+'\n').encode())
+            assert sender.wait(timeout=5)==0 and accepted.encode() in sender.stdout.read()
 print('Local publisher delayed the exact original bytes before reconnecting')

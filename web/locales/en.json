@@ -464,7 +464,7 @@
     "copyId": "Copy ID",
     "waitDraft": "Waiting for the local editor to clear",
     "waitPermission": "Waiting for a local permission decision",
-    "waitWorking": "Waiting · The agent is working, your message goes next",
+    "waitWorking": "Waiting in SoHub · The agent is working",
     "waitUnread": "Waiting · Agent screen not recognized, message kept",
     "waitPaused": "Waiting · Session paused",
     "waitQuestion": "Waiting for a local answer",
@@ -504,7 +504,7 @@
     "explainPaused": "Input is paused in the terminal. Messages stay queued meanwhile.",
     "explainError": "The session reports an error. Check the terminal. Messages stay queued meanwhile.",
     "explainWorking": "The agent is working. It is not waiting for a decision from you.",
-    "explainWorkingQueued": "The agent is working. It is not waiting for a decision from you. Your messages go next.",
+    "explainWorkingQueued": "The agent is working. SoHub keeps messages while delivery is pending.",
     "explainUnread": "The agent screen is not recognized. Check the terminal for a pending decision. Messages are kept.",
     "explainStale": "No recent news. The agent may be working or waiting for your decision.",
     "explainOffline": "This session has ended. Waiting messages may not be delivered.",
@@ -522,5 +522,8 @@
     "dictateFinishing": "Writing",
     "jumpLatest": "Latest message",
     "jumpNew": "New messages",
-    "between": "Load intervening messages"
+    "between": "Load intervening messages",
+    "firstUnread": "First unread message",
+    "quotaExhausted": "Quota exhausted · %s left",
+    "reviewPlan": "Review plan %s · v%s"
 }

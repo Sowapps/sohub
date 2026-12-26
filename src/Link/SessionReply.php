@@ -29,15 +29,23 @@ final readonly class SessionReply implements SessionPublisher
         $this->send($intent);
     }
 
-    public function publish(string $id, string $expires, string $text, ?array $form=null, ?string $reply=null): string
+    public function publish(string $id, string $expires, string $text, ?array $form=null, ?string $reply=null,
+        ?bool $caption=null, array $images=[]): string
     {
         if (!$this->recipient) {
             throw new UnexpectedValueException('No receiving device.');
         }
+        $content = ['type'=>'text', 'version'=>1, 'text'=>$text];
+        if ($form !== null) $content['form'] = $form;
+        if ($caption !== null) {
+            $content['caption'] = $caption;
+            $content['parts'] = $images ? ['images','interaction'] : ['interaction'];
+            if ($images) $content['images'] = $images;
+        }
         return $this->send(['request_id' => $id, 'expires_at' => $expires,
             // The hub decides where a reply goes. For a message of this session, the right to write first is checked again.
-            'input' => ($reply ? ['in_reply_to' => $reply] : ['target' => ['kind' => 'contact_point', 'id' => $this->recipient]]) + [
-                'content' => ['type' => 'text', 'version' => 1, 'text' => $text]+($form===null ? [] : ['form'=>$form])]]);
+            'input' => ($reply ? ['in_reply_to' => $reply] : ['target' => ['kind' => 'contact_point', 'id' => $this->recipient]])
+                + ['content' => $content]]);
     }
 
     private function send(array $intent): string

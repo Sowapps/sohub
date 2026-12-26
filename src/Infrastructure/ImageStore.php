@@ -92,6 +92,24 @@ final readonly class ImageStore
         }
     }
 
+    // Display an original attachment to its uploader. Never rebind or extend a ticket.
+    public function reference(Context $session, string $uploader, string $image, string $parent): void
+    {
+        $members = SessionActivity::BATCH_MEMBERS;
+        if (!$this->db->run(<<<SQL
+            SELECT 1 FROM message_image i JOIN message m ON m.id=i.message_id
+            JOIN contact_point p ON p.id=m.target_id AND p.instance_id=i.instance_id
+            WHERE i.id=? AND (i.message_id=? OR EXISTS (SELECT FROM ($members) b WHERE b.head_message=?
+                AND b.member_message=i.message_id AND b.organization_id=i.organization_id))
+                AND i.organization_id=? AND i.source_id=? AND i.target_id=?
+                AND m.organization_id=i.organization_id AND m.target_instance_id=i.instance_id
+                AND m.source_id=i.source_id AND m.target_id=i.target_id AND m.channel IN ('web','phone')
+                AND jsonb_exists(m.content->'images', i.id::text) AND i.media IS NOT NULL FOR SHARE OF i,m,p
+            SQL, [$image,$parent,$parent,$session->organization,$uploader,$session->source])->fetchColumn()) {
+            throw Fault::hidden();
+        }
+    }
+
     public function authorized(Context $caller, string $id, ?string $attempt): array
     {
         $row = $this->db->run("SELECT i.* FROM message_image i JOIN message m ON m.id = i.message_id

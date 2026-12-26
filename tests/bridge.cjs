@@ -472,6 +472,12 @@ async function sharing(phone, lines) {
                 const batch=['Three images','queue 1','queue 2'];
                 const tapped=[];
                 for (const text of batch) {
+                    // A reply in the middle must keep all three native turns separate.
+                    if (text==='queue 1') {
+                        await result.locator('.bubbleOptions').click();
+                        await click(phone, copy.reply);
+                        assert.match(await phone.locator('#quoteDraft').innerText(),/Guided result/);
+                    }
                     await draft.fill(text);
                     tapped.push(Date.now());
                     await phone.locator('button.primary').click();

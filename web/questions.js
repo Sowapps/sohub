@@ -47,6 +47,7 @@ const questionBoard = (() => {
         const { plan } = q, line = (value, max) => oneLine(value) && size(value) >= 1 && size(value) <= max;
         return q.id === 'decision' && q.kind === 'single' && q.required === true && q.options?.[0] === 'GO'
             && plan && typeof plan === 'object' && line(plan.key, 32) && Number.isSafeInteger(plan.version) && line(plan.title, 120)
+            && q.label === 'Plan '+plan.key+' · version '+plan.version
             && line(plan.duration, 40) && line(plan.progress, 60) && (plan.objective === undefined || line(plan.objective, 300))
             && Array.isArray(plan.lots) && plan.lots.length >= 1 && plan.lots.length <= 12
             && plan.lots.every(lot => lot && line(lot.name, 80) && line(lot.result, 240) && line(lot.duration, 40));
@@ -61,6 +62,11 @@ const questionBoard = (() => {
             if (!plan || row.direction !== 'incoming' || row.observed === 'local' || row.earlier
                 || !row.id || typeof row.text !== 'string' || !validForm(row.form)) continue;
             const state = cards?.get(row.id);
+            // A superseded caption or reference still belongs in the conversation.
+            if (row.parts) {
+                pending.delete(plan.key);
+                continue;
+            }
             const first = pending.get(plan.key);
             if (first) {
                 slots.set(first, row);
@@ -295,7 +301,12 @@ const questionBoard = (() => {
     }
 
     function text(state, m) {
-        if (m === 'answered') return copy(state.item.form[0].plan ? 'planApproved' : 'questionAnswered');
+        if (m === 'answered') {
+            const answer = state.item.answeredBy || state.answeredId;
+            const known = typeof answer === 'string' && (answer === state.answeredId
+                || state.chat.history.some(row => row.id === answer && row.replyTo === state.id && row.approval));
+            return copy(state.item.form[0].plan && known ? 'planApproved' : 'questionAnswered');
+        }
         if (m === 'archived') return copy('archived');
         if (m === 'aside') return copy('planAside');
         if (m === 'expired') return copy('questionExpired');
@@ -320,6 +331,7 @@ const questionBoard = (() => {
             for (const control of field.nodes) if (control.disabled !== locked) control.disabled = locked;
         }
         state.send.hidden = m !== 'open';
+        if (state.send.hidden) state.jump?.remove();
         set(state.send, 'aria-disabled', String(state.sending || !navigator.onLine));
         state.check.hidden = !(m === 'unconfirmed' && rights.includes('messages.get'));
         set(state.check, 'aria-disabled', String(state.checking || !navigator.onLine));
@@ -501,7 +513,29 @@ const questionBoard = (() => {
         });
     }
 
-    return { card, refresh, forget, revisions };
+    function shortcut(chat, history) {
+        const cards = registry.get(chat);
+        if (!cards) return;
+        for (let index = chat.history.length - 1; index >= 0; index--) {
+            const state = cards.get(chat.history[index].id);
+            const plan = state?.item.form[0].plan;
+            if (!plan || !history.contains(state.node) || mode(state) !== 'open') continue;
+            const article = state.node.closest('article');
+            if (!article.matches(':has(~ article:not([hidden]))')) return;
+            const jump = element('button',fill(copy('reviewPlan'),plan.key,plan.version),'reviewPlan');
+            jump.type = 'button';
+            jump.onclick = () => {
+                if (!history.contains(state.node) || mode(state) !== 'open') return;
+                state.send.scrollIntoView({block:'center'});
+                state.send.focus({preventScroll:true});
+            };
+            state.jump = jump;
+            history.append(jump);
+            return;
+        }
+    }
+
+    return { card, refresh, forget, revisions, shortcut };
 })();
 
 function questionCard(chat, item) { return questionBoard.card(chat, item); }

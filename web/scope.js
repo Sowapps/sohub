@@ -69,11 +69,16 @@ function distinguish(entries) {
     if (messaging) setInterval(()=>{ if (!document.hidden) void check(); }, 60000);
     if (channel) {
         channel.onmessage = event => {
+            if (event.data?.receipts === scope) {
+                document.dispatchEvent(new Event('sohub-other-read'));
+                return;
+            }
             // An older tab may finish loading after the current login. Only
             // the authenticated view check can determine which tab is stale.
             void check();
         };
         channel.postMessage({view: scope});
+        document.addEventListener('sohub-local-read', () => channel.postMessage({receipts: scope}));
     }
     window.addEventListener('focus', check);
     window.addEventListener('online', check);
@@ -172,23 +177,31 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
                 if (chat.syncing) chat.refreshAfterRead = true;
                 else await syncHistory(false, true);
             }
-            // Only clear entries in the rendered, authorized page. Do not clear
-            // older collapsed pages, suspended views or a newly selected peer.
-            if (chat && !chat.syncing && chat.authorized && !$('#recentInbox')) {
+            // Confirm visible receipts before advancing through the last rendered
+            // anchor. Never use a suspended view or a jump still being resolved.
+            if (chat && !chat.syncing && !chat.pendingJump && !chat.seeking && chat.authorized && !$('#recentInbox')) {
                 for (const item of chat.history) {
                     if (chat !== active || stale(epoch) || $('#conversation').hidden || document.querySelector('dialog[open]')) break;
                     if (!item.unopened || item.direction !== 'incoming'
                         || typeof item.text !== 'string' || !chat.history.includes(item)) continue;
-                    if (await acknowledge(item.unopened, 'opened')) {
+                    try {
+                        if (await acknowledge(item.unopened, 'opened')) {
+                            delete item.unopened;
+                            again = refresh = true;
+                        }
+                    } catch (error) {
+                        if (error.message !== 'not_found') throw error;
+                        // Another window may have won the exact receipt.
+                        // Never decrement a counter on the strength of a refusal.
                         delete item.unopened;
-                        again = refresh = true;
+                        refresh = true;
+                        if (chat === active && !stale(epoch)) await syncHistory(false, true);
+                        return;
                     }
                 }
-                if (result.unopened && chat === active && !stale(epoch) && !$('#conversation').hidden && !document.querySelector('dialog[open]')
+                if ((result.unopened || chat.point.first_unread_id) && chat === active && !stale(epoch) && !$('#conversation').hidden && !document.querySelector('dialog[open]')
                     && !chat.history.some(item => item.unopened) && await sessions.seen(chat)) again = refresh = true;
             }
-            if (refresh && !blocked && !$('#directory').hidden && view === 'contacts'
-                && !loadingDirectory && !directoryExpanded) void load(false,true);
         } catch {
             if (status && navigator.onLine && !document.hidden) status.hidden = false;
             // Nobody else brings this message: try again, further apart, until it is here.
@@ -200,13 +213,14 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
             }
         } finally {
             receiving = false;
+            if (refresh && !stale(epoch)) document.dispatchEvent(new Event('sohub-local-read'));
             if (again || missed) {
                 again = false;
                 if (visible() && !timer) timer = setTimeout(receive, missed ? Math.min(15000,250*2**missed) : 500);
             }
         }
     }
-    for (const event of ['visibilitychange','resume','sohub-contact','sohub-change','sohub-unopened']) {
+    for (const event of ['visibilitychange','resume','sohub-contact','sohub-change','sohub-unopened','sohub-other-read']) {
         document.addEventListener(event, wake);
     }
     window.addEventListener('online', wake);

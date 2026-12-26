@@ -7,7 +7,7 @@ namespace Sowapps\SoHub\Link;
 use RuntimeException;
 use Symfony\Component\Uid\Uuid;
 
-final class TmuxPrompt implements GuardedPrompt, DeliveryReadiness, DeliveryEvidence
+final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEvidence
 {
     /** @var list<array{turn: ClientTurn, files: int, queued: bool}> In exact native submission order. */
     private array $pending = [];
@@ -163,6 +163,7 @@ final class TmuxPrompt implements GuardedPrompt, DeliveryReadiness, DeliveryEvid
         $mask = umask(0077);
         try {
             foreach ($request->images as $image) {
+                if (time() >= $request->deadline) return null;
                 [$extension, $bytes] = $this->images->image($image, $request->attempt);
                 if (!$this->store($extension, $bytes)) {
                     return null;
@@ -322,6 +323,11 @@ final class TmuxPrompt implements GuardedPrompt, DeliveryReadiness, DeliveryEvid
             || $this->log->editor->room($this->crowded[2], $queue);
     }
 
+    public function acceptsBatch(): bool
+    {
+        return true;
+    }
+
     public function submitIfIdle(SubmissionRequest $request): Submission
     {
         if ($request->channel === 'peer') {
@@ -360,13 +366,23 @@ final class TmuxPrompt implements GuardedPrompt, DeliveryReadiness, DeliveryEvid
 
     private function submitGuarded(SubmissionRequest $request, int $from): Submission
     {
-        if ($request->images) {
-            $request = $this->download($request);
-            if (!$request) {
-                return Submission::Deferred;
+        $batch = (bool) $request->following;
+        $fileOnly = false;
+        if ($batch) {
+            $ordered = [];
+            foreach ([$request, ...$request->following] as $part) {
+                // A command-like part or a long text still takes the private file route.
+                if ($this->log->editor->literal($part) === null) $fileOnly = true;
+                if ($part->images) $part = $this->download($part);
+                if (!$part || time() >= $request->deadline) return Submission::Deferred;
+                $ordered[] = $part;
             }
+            $request = $request->combined($ordered);
+        } elseif ($request->images) {
+            $request = $this->download($request);
+            if (!$request) return Submission::Deferred;
         }
-        $literal = $this->log->editor->literal($request);
+        $literal = $fileOnly ? null : $this->log->editor->literal($request);
         if ($literal === null) {
             $file = $this->ready($request->delivery, $request->guideAt) ? $this->store('txt', $request->text) : null;
             if (!$file) {
@@ -380,7 +396,7 @@ final class TmuxPrompt implements GuardedPrompt, DeliveryReadiness, DeliveryEvid
             if (count($this->unsupported) >= 1024) {
                 array_shift($this->unsupported);
             }
-            $this->unsupported[$request->delivery] = true;
+            if (!$batch) $this->unsupported[$request->delivery] = true;
             return Submission::Deferred;
         }
         if (!$this->ready($request->delivery, $request->guideAt)) {
@@ -398,7 +414,8 @@ final class TmuxPrompt implements GuardedPrompt, DeliveryReadiness, DeliveryEvid
         if ($introduce) $literal = $intro;
         if ($running && $this->log->editor->client === AgentClient::Codex && !$this->log->editor->room(mb_strwidth($literal), $queue)) {
             // Do not download the same images repeatedly while the queue is full.
-            $this->crowded = [$request->delivery, $running, mb_strwidth($literal)];
+            // A deferred group may return as one smaller message.
+            if (!$batch) $this->crowded = [$request->delivery, $running, mb_strwidth($literal)];
             return Submission::Deferred;
         }
         $this->uncertain = true;

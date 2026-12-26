@@ -130,6 +130,8 @@ After a session is closed from the phone, `python3 -IB scripts/dev/links.py star
 
 ## Repeatable checks
 
+Exercise [ordered mobile messages](../../docs/protocol/batch.md) with `php tests/terminal-batch.php` and `php tests/access.php --batch` in the disposable database environment. The first checks native handoff and locking. The second covers server correlation, rejection and the combined image and plan. Both run in the release matrix. For the mobile scenarios use the `archives` and `guided` browser parts.
+
 For continuous directory, inbox or history changes run `bash scripts/dev/pressure.sh run` with the project PHP runtime, dependencies, psql and a locally available PostgreSQL 18 image on rootless Docker. It uses a disposable, networkless database on a private socket with one CPU and 512 MiB. Never run the load on an installed database. Two application processes each perform 50 openings. Reject missing or misordered messages, loss of a backend, recovery or a retained revoked segment. Compare peak cgroup bytes and per-reader times across runs on the same host.
 
 Use `bash scripts/dev/pressure.sh explain` separately to inspect planning memory, execution time and temporary blocks on one opening per reader. Instrumentation affects the workload. The application limits join reordering within each transaction, computes authorized session membership once and bounds recent candidates per direction before loading content. Recheck both the common page and filtered reads if these constraints change.

@@ -8,6 +8,14 @@ namespace Sowapps\SoHub\Infrastructure;
 // Both sides of the pair are contact IDs, never mutable names or accounts.
 final class ConversationDirectory
 {
+    // Both the directory and the inbox use the viewer's own filing, including
+    // a previous address of this same conversation. Only SQL aliases enter here.
+    public static function filed(string $point): string
+    {
+        return "EXISTS (SELECT 1 FROM session_filed f WHERE f.actor_id=:filer AND f.organization_id=$point.organization_id
+            AND f.thread=coalesce((SELECT t.thread_key FROM session_thread t WHERE t.contact_id=$point.id), $point.id::text))";
+    }
+
     public static function project(string $page, bool $continuous): string
     {
         $family = $continuous ? 'WITH family AS ('.SessionWindow::continuous().'), ' : 'WITH ';
@@ -24,7 +32,8 @@ final class ConversationDirectory
                 SELECT id AS head, id AS contact, archived_at IS NULL AS current_open FROM page
                 $ancestors
             ), waiting AS (
-                SELECT p.head AS source_id, count(*) AS unread
+                SELECT p.head AS source_id, count(*) AS unread,
+                    (array_agg(m.id ORDER BY m.created_at,m.id) FILTER (WHERE d.unopened))[1] AS first_unread_id
                 FROM viewer v
                 JOIN message m ON m.organization_id=v.org AND m.target_id=v.id AND NOT m.silent
                 JOIN peers p ON m.source_id=p.contact
@@ -50,7 +59,7 @@ final class ConversationDirectory
                 ) pick
                 ORDER BY p.head, pick.position_at DESC, pick.id DESC
             )
-            SELECT p.*, coalesce(w.unread, 0) AS unread,
+            SELECT p.*, coalesce(w.unread, 0) AS unread, w.first_unread_id,
                 CASE WHEN last.id IS NOT NULL THEN json_strip_nulls(json_build_object(
                     'id', last.id, 'created_at', to_char(last.created_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
                     'direction', CASE WHEN last.source_id=v.id OR

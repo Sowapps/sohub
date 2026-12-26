@@ -59,7 +59,16 @@ def post(args):
 
 
 def plan(args):
-    return routed('plan', args), json.dumps(args['plan'], ensure_ascii=False).encode()
+    proposed = arguments(PLAN,args['plan'])
+    if not proposed['lots'] or type(proposed['version']) is not int:
+        raise ValueError('Missing plan version or lots')
+    for lot in proposed['lots']:
+        arguments(PLAN['properties']['lots']['items'],lot)
+    extra = {key: args[key] for key in ('message', 'reply', 'images') if key in args}
+    if 'images' in extra and ('reply' not in extra or not 1 <= len(extra['images']) <= 4):
+        raise ValueError('Images require the source message and one to four image IDs')
+    body = dict(plan=args['plan'], **extra) if extra else args['plan']
+    return routed('plan', args), json.dumps(body, ensure_ascii=False).encode()
 
 
 def start(args):
@@ -124,13 +133,19 @@ TOOLS = {
     'sohub_post': tool(post, 'Send an authorized update or an explicit channel response. Never duplicate an automatic final.',
                        dict(ROUTE, message=text('Approved message.'),
                             reply=text('Message ID for a channel response or an earlier update to continue.')), optional=('reply',)),
-    'sohub_plan': tool(plan, 'Propose a versioned plan with a GO button.', dict(ROUTE, plan=PLAN)),
+    'sohub_plan': tool(plan, 'Propose a versioned plan with a GO button. A confirmed linked plan replaces the automatic '
+                       'final for that exact mobile message.', dict(ROUTE, plan=PLAN,
+                           message=text('Optional Markdown report above the plan.'),
+                           reply=text('Exact source mobile message UUID.'),
+                           images={'type':'array', 'minItems':1, 'maxItems':4, 'uniqueItems':True,
+                                   'items':text('Image UUID from the source mobile message. Never a file path.')}),
+                       optional=('message','reply','images')),
     'sohub_start': tool(start, 'Announce once the start of an approved long task.',
                         dict(ROUTE, title=text('Short objective, one line.'),
                              estimate=text('Duration, estimated finish and active assignments.'))),
     'sohub_status': tool(status, 'Read-only check of the foreground binding and routing confirmation.'),
 }
-KINDS = {'string': str, 'object': dict, 'array': list}
+KINDS = {'string': str, 'object': dict, 'array': list, 'integer': int}
 
 
 def arguments(schema, args):

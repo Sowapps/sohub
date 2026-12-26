@@ -130,7 +130,7 @@ case "$action" in
     activity) php tests/access.php --activity ;;
     offers) php tests/access.php --offers ;;
     sharing) php tests/feed.php && php tests/access.php --sharing ;;
-    window) php tests/access.php --window && php tests/access.php --refresh && python3 -IB tests/forge.py && python3 -IB tests/links.py && python3 -IB tests/driver.py ;;
+    window) php tests/access.php --batch && php tests/access.php --window && php tests/access.php --refresh && python3 -IB tests/forge.py && python3 -IB tests/links.py && python3 -IB tests/driver.py ;;
     archive) bash scripts/dev/acceptance.sh ;;
     archive-*) bash scripts/dev/acceptance.sh "${action#archive-}" ;;
     browser) php tests/access.php --browser ;;

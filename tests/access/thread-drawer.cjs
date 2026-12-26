@@ -12,7 +12,7 @@ module.exports = async function drawer(context,base) {
     const message = (text,form) => ({id:crypto.randomUUID(),contact_point_id:point.id,direction:'incoming',
         created_at:new Date().toISOString(),content:{text,form},deliveries:[{state:'received'}]});
     const plan = (version,title) => message(title,[{
-        id:'decision',kind:'single',required:true,label:'Review',options:['GO','Revise'],
+        id:'decision',kind:'single',required:true,label:'Plan Demo · version '+version,options:['GO','Revise'],
         plan:{key:'Demo',version,title,progress:'0–100%',duration:'10 min',lots:[{name:'Review',result:'Preview',duration:'10 min'}]}
     }]);
     const question = label => message(label,[{id:'one',kind:'text',required:true,label}]);

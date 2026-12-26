@@ -139,6 +139,8 @@ enum Operation: string
                         'version' => ['const' => 1],
                         'timing' => ['const' => 'steer'],
                         'images' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 4, 'items' => $uuid],
+                        'parts' => ['type'=>'array','minItems'=>1,'maxItems'=>2,'items'=>['enum'=>['images','interaction']]],
+                        'caption' => ['type'=>'boolean'],
                         'form' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 8, 'items' => self::object([
                             'id' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 32],
                             'label' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 200],
@@ -212,6 +214,7 @@ enum Operation: string
                     'text' => ['type' => 'string', 'maxLength' => 120],
                 ], ['id', 'created_at', 'direction']);
                 $fields['unread'] = ['type' => 'integer', 'minimum' => 0];
+                $fields['first_unread_id'] = $uuid;
                 $fields['observed_at'] = $time;
                 $fields['session_until'] = $fields['archived_at'] = $time;
                 // The caller's own filing. Unrelated to archived_at, which reports a closed session.
@@ -239,6 +242,7 @@ enum Operation: string
                 $fields['transmitted_at'] = $time;
                 $fields['queued_at'] = $fields['started_at'] = $fields['withheld_at'] = $fields['withdrawn_at'] = $fields['forced_at'] = $fields['placed_at'] = $time;
                 $fields['answered'] = ['const'=>true];
+                $fields['reply_sources'] = ['type'=>'array','minItems'=>2,'maxItems'=>5,'items'=>$uuid];
                 $fields['superseded'] = ['const'=>true];
                 $fields['received_at'] = $time;
                 $fields['recovered'] = $fields['unopened'] = ['const'=>true];

@@ -74,7 +74,14 @@ $prior = $journey()['items'][0]['deliveries'][0];
 $opened = ['delivery_id'=>$prior['id'],'presentation'=>'opened'];
 $f->check($rows()[$newContact]['unread']===1 && $call(Operation::Inbox,['scope'=>'all'])['unopened'],
     'An unopened received item stays visible on its renewed thread');
+$webRows = fn () => array_column($f->registry->call($ctx, Operation::Contacts, (object) $continuous, true)->result['items'], null, 'id');
+$f->sql('INSERT INTO session_filed (actor_id,organization_id,thread) SELECT actor_id,organization_id,? FROM access_context WHERE id=?',[$thread,$ctx]);
+$filedRow = $webRows()[$newContact];
+$f->check($filedRow['filed'] && $filedRow['unread']===1 && $filedRow['first_unread_id']===$answer['id']
+    && !$call(Operation::Inbox,['scope'=>'all'])['unopened'], 'Only the personal archive shows a filed unread, including the first earlier segment');
+$f->sql('DELETE FROM session_filed WHERE thread=? AND (actor_id,organization_id)=(SELECT actor_id,organization_id FROM access_context WHERE id=?)',[$thread,$ctx]);
 $f->sql('DELETE FROM allowed_contact WHERE context_id=? AND contact_id=?',[$ctx,$contact]);
+$f->check(!isset($webRows()[$newContact]['first_unread_id']), 'A withdrawn address supplies no first unread identifier');
 $f->check(!$journey($match)['items'], 'Withdrawal removes search results from the earlier contact');
 $f->check($rows()[$newContact]['unread']===0 && !$call(Operation::Inbox,['scope'=>'all'])['unopened'],
     'Revocation hides even the archive indicator');
@@ -176,6 +183,11 @@ $visible = $rows()[$newContact];
 $f->check($visible['unread']===1 && $visible['preview']['direction']==='incoming'
     && $visible['preview']['text']===$journey(['limit'=>1])['items'][0]['content']['text'],
     'The latest authorized incoming receipt wins once across both segments');
+$f->sql('UPDATE delivery SET unopened=true WHERE message_id=?',[$answer['id']]);
+$f->check($webRows()[$newContact]['first_unread_id']===$answer['id'], 'A later arrival leaves the earliest unopened target intact');
+$f->registry->opened($ctx,$newContact,$outgoing['id']);
+$f->check($webRows()[$newContact]['first_unread_id']===$batch[0] && $rows()[$newContact]['unread']===1,
+    'An outgoing anchor opens an older retired segment but preserves the later arrival');
 $store = new Database($db);
 $restore = fn ($to) => $store->transaction(fn () => SessionWindow::restore($store, $ctx, $to));
 $restore($f->id('other'));

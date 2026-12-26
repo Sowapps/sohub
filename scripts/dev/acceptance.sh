@@ -24,6 +24,7 @@ if in_part core; then
     step bash -c "find tests src scripts public web -name '*.php' -print0 | xargs -0 -n1 -P4 php -l >/dev/null"
     step php tests/run.php --http
     step php tests/editor.php
+    step php tests/terminal-batch.php
     step php tests/tmux.php
     step php tests/port-driver.php
     step php tests/channel.php
@@ -65,6 +66,7 @@ if in_part access2; then
     step php tests/access.php --offers
     step php tests/access.php --refresh
     step php tests/access.php --window
+    step php tests/access.php --batch
     step php tests/access.php --forms
     step php tests/access.php --alerts
 fi

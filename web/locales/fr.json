@@ -464,7 +464,7 @@
     "copyId": "Copier l’identifiant",
     "waitDraft": "En attente · Brouillon dans le terminal",
     "waitPermission": "En attente d’une autorisation dans le terminal",
-    "waitWorking": "En attente · L’agent travaille, ton message partira ensuite",
+    "waitWorking": "En attente dans SoHub · L’agent travaille",
     "waitUnread": "En attente · Écran de l’agent non reconnu, message conservé",
     "waitPaused": "En attente · Session en pause",
     "waitQuestion": "En attente d’une réponse dans le terminal",
@@ -504,7 +504,7 @@
     "explainPaused": "La saisie est suspendue dans le terminal. Les messages restent en file.",
     "explainError": "La session signale une erreur. Vérifie le terminal. Les messages restent en file.",
     "explainWorking": "L’agent travaille. Il n’attend pas de décision de ta part.",
-    "explainWorkingQueued": "L’agent travaille. Il n’attend pas de décision de ta part. Tes messages partiront ensuite.",
+    "explainWorkingQueued": "L’agent travaille. Tant que la remise est en attente, SoHub garde le message.",
     "explainUnread": "Écran de l’agent non reconnu. Vérifie dans le terminal si une décision attend. Les messages sont conservés.",
     "explainStale": "Aucune nouvelle récente. L’agent travaille peut-être, ou attend ta décision.",
     "explainOffline": "Cette session est terminée. Les messages en attente risquent de ne pas être remis.",
@@ -522,5 +522,8 @@
     "dictateFinishing": "Écriture",
     "jumpLatest": "Dernier message",
     "jumpNew": "Nouveaux messages",
-    "between": "Charger les messages intermédiaires"
+    "between": "Charger les messages intermédiaires",
+    "firstUnread": "Premier message non lu",
+    "quotaExhausted": "Quota épuisé · %s restant",
+    "reviewPlan": "Revoir le plan %s · v%s"
 }

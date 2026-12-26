@@ -80,6 +80,10 @@ use Sowapps\SoHub\Link\{Activity, AgentClient};
         $must(Activity::classify(AgentClient::Claude, implode("\n", ['', '', $rule, $row, $plain, $footer, '']), 2, 3, false, true) === 'idle',
             true, $name.' suggestion is not a draft');
     }
+    $question = $plain."\n  Submit\n  Choose one\n  \033[7m❯ 1. First\033[0m\n    2. Type something\n  Enter to select · Esc to cancel\n".$plain;
+    $must(Activity::classify(AgentClient::Claude,$question,2,3,false,true)==='question',true,'native selection waits for a person');
+    $must(Activity::classify(AgentClient::Claude,$question,2,2,false,true)==='question',false,'a past selection is not live');
+    $must(AgentClient::Claude->matches($question,2,3,null,true),false,'a question never accepts mobile text');
     $must($state($titled, $hint, 46), false, 'accepted suggestion becomes a draft');
     $must($state($titled, $lead."Mine \033[2mhint\033[0m", 2), false, 'typed text before dim text');
     $must($state($titled, $lead."\033[2mhint\033[0m mine", 2), false, 'typed text after dim text');

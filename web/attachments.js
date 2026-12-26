@@ -367,14 +367,15 @@ const attachments = (() => {
             const view = button(title,()=>inspect(chat,id));
             view.picture = {source:() => load(chat,id)};
             if (cache.has(id)) paint(view,cache.get(id));
-            else if (observer && item.direction==='outgoing' && !item.earlier && !chat.point.archived_at
+            else if (observer && (item.direction==='outgoing' || item.parts?.includes('images')) && !item.earlier && !chat.point.archived_at
                 && /^[a-f0-9-]{36}$/.test(id)) {
                 view.media = {chat,id};
                 observer.observe(view);
             }
             row.append(view);
         });
-        bubble.prepend(row);
+        if (item.parts && bubble.querySelector('.messageBody')) bubble.querySelector('.messageBody').after(row);
+        else bubble.prepend(row);
     }
 
     function queued(bubble,job) {

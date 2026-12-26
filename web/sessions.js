@@ -5,7 +5,7 @@
 const sessions = (() => {
     const find = selector => document.querySelector(selector);
     const bar = find('#sessionFilter');
-    let filed = false, checked = 0;
+    let filed = false, checked = 0, counting = 0;
 
     async function post(path, body) {
         const response = await fetch(path, {method: 'POST', headers: {'X-SoHub-View': scope, 'Content-Type': 'text/plain'},
@@ -23,15 +23,26 @@ const sessions = (() => {
     // Unopened messages of filed sessions, so that tidying never hides new activity.
     async function count(now = false) {
         if (!bar || blocked || document.hidden || !navigator.onLine || (!now && Date.now() - checked < 20000)) return;
+        const serial = ++counting, epoch = startRead();
         checked = Date.now();
         try {
-            const page = await request('contacts.list.v1?' + new URLSearchParams({sessions: 'continuous', filed: 'true', limit: '100'}));
-            const total = page.items.reduce((sum, item) => sum + (item.unread || 0), 0);
+            const query = new URLSearchParams({sessions: 'continuous', filed: 'true', limit: '100'});
+            const contacts = new Map(), cursors = new Set();
+            for (;;) {
+                const page = await request('contacts.list.v1?' + query);
+                if (serial !== counting || blocked || lateRead(epoch)) return;
+                for (const point of page.items) contacts.set(point.id, point.unread || 0);
+                if (!page.next_cursor) break;
+                if (cursors.has(page.next_cursor)) return;
+                cursors.add(page.next_cursor);
+                query.set('cursor',page.next_cursor);
+            }
+            const total = [...contacts.values()].reduce((sum, unread) => sum + unread, 0);
             const badge = bar.querySelector('.filedCount');
             badge.hidden = !total;
             if (badge.textContent !== String(total)) badge.textContent = String(total);
-            bar.hidden = !page.items.length && !filed;
-        } catch { /* The list itself reports an interruption. */ }
+            bar.hidden = !contacts.size && !filed;
+        } catch { if (serial === counting) checked = 0; }
     }
     // A search covers both lists. Otherwise the server returns the selected one, page by page.
     function filter(params) {
@@ -42,7 +53,17 @@ const sessions = (() => {
         for (const button of bar.querySelectorAll('button')) button.addEventListener('click', () => show(button.value === 'true'));
         document.addEventListener('DOMContentLoaded', () => void count(true));
         document.addEventListener('sohub-rows', () => void count());
-        document.addEventListener('visibilitychange', () => void count());
+        function recount() {
+            knownLists.clear();
+            if (blocked || document.hidden || !navigator.onLine) { checked = 0; return; }
+            void count(true);
+            if (view === 'contacts' && !directoryExpanded) void reload();
+        }
+        document.addEventListener('sohub-local-read', recount);
+        document.addEventListener('sohub-other-read', recount);
+        document.addEventListener('visibilitychange', () => void count(true));
+        window.addEventListener('online', () => void count(true));
+        window.setInterval(() => void count(), 20000);
         find('#search').addEventListener('input', () => { bar.classList.toggle('searching', !!find('#search').value.trim()); });
     }
 
@@ -68,14 +89,17 @@ const sessions = (() => {
         void count(true);
     }
     function entries(point) {
-        if (!mine(point) || !rights.includes('messages.list')) return [];
+        if (!rights.includes('messages.list')) return [];
+        const first = point.first_unread_id ? [{icon:'open', label:t.firstUnread,
+            run:()=>select(point,null,false,point.first_unread_id)}] : [];
+        if (!mine(point)) return first;
         const list = [point.filed ? {side: 'left', leaves: true, icon: 'open', label: t.unfileSession, run: () => act(point, 'unfile', t.sessionUnfiled)}
             : {side: 'left', leaves: true, icon: 'file', label: t.fileSession, run: () => act(point, 'file', t.sessionFiled)}];
         if (!point.archived_at) list.push({side: 'right', icon: 'close', danger: true, label: t.closeSession, run: () => touch.menu(t.closeQuestion, [
             {icon: 'close', danger: true, label: t.closeSession, run: () => act(point, 'close', t.sessionClosed)},
             {icon: 'dismiss', label: t.cancel}], t.closeHelp)});
         else if (rights.includes('services.enroll')) list.push({side: 'right', icon: 'open', label: t.reopenSession, run: () => reopen(point)});
-        return list;
+        return [...first, ...list];
     }
 
     // Asking for it is the approval: the person who owned this session opens the same one again, and nothing else.
@@ -173,10 +197,13 @@ const sessions = (() => {
         && !item.earlier && item.id && !item.answers;
     // The last message is on screen: earlier ones outside the loaded page are no longer new either. Once per last message.
     async function seen(chat) {
-        const last = chat.history.findLast(item => item.id && item.direction === 'incoming' && !item.earlier && typeof item.text === 'string');
-        if (!last || chat.seen === last.id) return false;
+        const last = chat.history.findLast(item => item.id && typeof item.text === 'string'
+            && (item.direction === 'incoming' || chat.point.first_unread_id));
+        if (!last || chat.seen === last.id || chat.pendingJump || chat.seeking || chat.syncing) return false;
+        const point = chat.point;
         await post('/app/opened', chat.point.id + ' ' + last.id);
         chat.seen = last.id;
+        if (point === chat.point) chat.point = {...point, first_unread_id:undefined};
         return true;
     }
     return {filter, filed: () => !!bar && filed, withdraw, force, seen, waiting, entries};

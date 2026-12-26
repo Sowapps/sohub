@@ -110,12 +110,28 @@ final readonly class WebInbox
             $sql .= ' AND d.id=:delivery AND d.revision=:revision FOR UPDATE OF d FOR SHARE OF g';
             $params += ['delivery'=>$delivery,'revision'=>$revision];
         } elseif ($through !== null) {
-            // The whole conversation up to one message that this person has just been shown.
-            $peer = $family === '' ? 'm.source_id=:peer' : '(m.source_id=:peer OR m.source_id IN (SELECT contact FROM family WHERE head=:peer))';
-            $sql .= " AND $peer AND (m.created_at,m.id) <= (SELECT shown.created_at, shown.id FROM message shown
-                WHERE shown.id=:shown AND shown.target_id=:source) ORDER BY d.id FOR UPDATE OF d FOR SHARE OF g";
+            // The newest displayed row may be outgoing or on a previous address.
+            // Require a visible anchor in the very same authorized conversation.
+            $peer = $family === '' ? '=:peer' : 'IN (SELECT :peer::uuid UNION ALL SELECT contact FROM family WHERE head=:peer)';
+            $sql .= <<<SQL
+                 AND m.source_id $peer AND (m.created_at,m.id) <= (
+                    SELECT coalesce(shown.history_at,shown.created_at), shown.id FROM message shown
+                    JOIN delivery proof ON proof.message_id=shown.id
+                    JOIN allowed_contact a ON a.context_id=:context AND a.contact_id=CASE
+                        WHEN shown.source_id=:source THEN shown.target_id ELSE shown.source_id END
+                    WHERE shown.id=:shown AND shown.organization_id=:organization AND a.contact_id $peer
+                        AND (shown.source_id=:source OR (shown.target_id=:source AND shown.target_instance_id=v.instance_id
+                            AND proof.state IN ('transmitted','received','read')))
+                 ) ORDER BY d.id FOR UPDATE OF d FOR SHARE OF g
+                SQL;
             $params += ['peer'=>$through[0],'shown'=>$through[1]];
         } else {
+            // Personal archives retain their own count and exact opening path.
+            // Only the global Messages indicator excludes them.
+            if ($family !== '') {
+                $sql .= ' AND NOT '.ConversationDirectory::filed('p');
+                $params['filer'] = $caller->actor;
+            }
             $sql .= ' LIMIT 1';
         }
         return $this->db->run($sql, $params)->fetchAll(PDO::FETCH_COLUMN);

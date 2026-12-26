@@ -19,7 +19,8 @@ $reader = new class implements SessionPublisher {
     public array $items = [];
     public int $calls = 0;
     public bool $fail = false;
-    public function publish(string $id, string $expires, string $text, ?array $form=null, ?string $reply=null): string
+    public function publish(string $id, string $expires, string $text, ?array $form=null, ?string $reply=null,
+        ?bool $caption=null, array $images=[]): string
     { throw new RuntimeException('Unexpected publication'); }
     public function peers(stdClass $args, bool $write): stdClass
     {

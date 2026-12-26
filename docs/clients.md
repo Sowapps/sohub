@@ -4,6 +4,8 @@ Last checked on 26 December 2026. Record the date, executable and launch mode, o
 
 ## What was exercised
 
+On 26 December the Claude Code terminal showed a numbered selection with “Type something”, “Submit”, “Enter to select” and “Esc to cancel” while no prompt could accept text. The linked process and a quota reading alone cannot identify that state. Require the current styled selection and controls to report a question. Never synthesize a selection. Check both the live cursor and a historical quotation in `tests/editor.php`. See [ordered input](protocol/batch.md) for the Codex and Claude loopback exercise and its interpretation.
+
 | Component | Evidence and scope |
 | --- | --- |
 | Codex CLI 0.179.0, tmux 3.6 | Real terminal, isolated home and loopback model. Direct launch and the foreground child of a Bash pane both passed the [terminal exercise](../tests/terminal.py). Earlier direct resume passed with both screen styles. A shared daemon that alone holds the transcript cannot establish ownership for this adapter. |

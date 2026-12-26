@@ -8,7 +8,7 @@ CORE = re.compile(r'\\(?:Infrastructure|Http|Link)\\|\b(?:PDO|Redis|Tmux\w*|Code
 SESSION = re.compile(r'\b(?:Tmux\w*|AgentClient|ChannelPrompt|NativeTranscript|Https\w+|SessionReply|Codex|Claude)\b', re.I)
 WEB = re.compile(r'\b(?:WebPush|Realtime|TerminalImage|LocalEnrollment)\b')
 PROTECTED = ('MachineLink LocalDelivery HostSession LocalPublisher PeerNotices SubmissionRequest GuardedPrompt '
-             'DeliveryReadiness DeliveryEvidence DeliveryTransport PublisherSession SessionPublisher SessionBinding').split()
+             'DeliveryReadiness DeliveryEvidence DeliveryTransport PublisherSession SessionPublisher SessionBinding BatchPrompt').split()
 
 
 def check():

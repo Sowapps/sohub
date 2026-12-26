@@ -320,6 +320,8 @@ function historyRows(chat,result,head) {
             queuedAt:item.queued_at, startedAt:item.started_at, withheldAt:item.withheld_at, withdrawnAt:item.withdrawn_at, forcedAt:item.forced_at, placedAt:item.placed_at, expiresAt:item.expires_at, answers:!!item.content?.answers, answered:item.answered,
             acceptedAt:item.created_at, transmittedAt:item.transmitted_at, receivedAt:item.received_at,
             recovered: item.recovered, timing: item.content?.timing, images: item.content?.images,
+            caption: item.content?.caption, parts: item.content?.parts, replySources: item.reply_sources,
+            approval: item.content?.answers?.[0]?.id === 'decision' && item.content.answers[0].values?.[0] === 'GO',
             form: item.content?.form, questionUntil: item.question_until, answeredBy: item.answered_by,
             observed: item.observed_as, superseded:item.superseded,
             id: item.id, replyTo: item.in_reply_to, text: item.content?.text, state: item.deliveries[0].state, direction: item.direction,
@@ -395,7 +397,10 @@ async function revealMessage(chat, id, direct = false) {
             chat.syncNotice = t.stillLoading;
             controls();
         }
-    } finally { chat.seeking = false; }
+    } finally {
+        chat.seeking = false;
+        if (current() && direct && chat.point.first_unread_id === id) document.dispatchEvent(new Event('sohub-unopened'));
+    }
 }
 
 function renderChat() {
@@ -449,16 +454,17 @@ function renderChat() {
         const bubble = element('article', '', item.direction || 'outgoing');
         if (item !== entry) plans.set(entry, bubble);
         bubble.setAttribute('aria-label', t[item.direction || 'outgoing']);
-        if (item.replyTo) {
-            const parent = visible.get(item.replyTo);
+        for (const replyId of item.replySources ?? (item.replyTo ? [item.replyTo] : [])) {
+            const parent = visible.get(replyId);
             const quote = element('blockquote', '');
             const jump = element('button','','jump');
             jump.type = 'button';
             const words = element('bdi', parent ? shortQuote(parent) : '');
             jump.append(element('span', t.inReplyTo + ' '),words);
-            if (!parent) void quoted(active,item.replyTo,words);
+            if (!parent && item.replySources) words.textContent = t.olderMessage+' · '+(item.replySources.indexOf(replyId)+1);
+            else if (!parent) void quoted(active,replyId,words);
             const current = active;
-            jump.onclick = () => revealMessage(current,item.replyTo);
+            jump.onclick = () => revealMessage(current,replyId,!!item.replySources);
             quote.append(jump);
             bubble.append(quote);
         }
@@ -484,6 +490,7 @@ function renderChat() {
         attachments.show(bubble, item, active);
         const question = questionCard(active, item);
         if (question) {
+            if (item.caption) bubble.classList.add('withCaption');
             bubble.questionChat = active;
             bubble.questionId = item.id;
             bubble.questionSnapshot = JSON.stringify(item);
@@ -523,6 +530,7 @@ function renderChat() {
     }
     outbox.render(active,history);
     pictures.place(active,history);
+    questionBoard.shortcut(active,history);
     showActivity();
     controls();
 }
@@ -536,7 +544,7 @@ function enter(node, motion) {
     node.classList.add(motion);
     node.addEventListener('animationend', () => node.classList.remove(motion), {once:true});
 }
-function select(point, previous = null, touch = false) {
+function select(point, previous = null, touch = false, firstUnread = null) {
     cancelKeyboard();
     pendingDestination = null;
     if (history.state?.scope !== scope || history.state?.contact !== point.id) {
@@ -551,7 +559,7 @@ function select(point, previous = null, touch = false) {
     recovery.leave(active);
     active = chats.get(point.id);
     active.visit = Symbol();
-    active.pendingJump = null;
+    active.pendingJump = firstUnread;
     active.highlight = null;
     active.syncing = false;
     active.refreshAfterRead = false;
@@ -873,13 +881,15 @@ function row(item) {
         if (item.filed && $('#search').value.trim()) body.append(element('small',t.filedMark,'filedMark'));
         if (item.unread > 0) {
             const badge = element('span', String(item.unread), 'unread');
-            badge.setAttribute('aria-label',t.unread+' '+item.unread);
+            if (item.first_unread_id) badge.title = t.firstUnread;
+            badge.setAttribute('aria-label',t.unread+' '+item.unread+(badge.title ? ' · '+badge.title : ''));
             line.append(badge);
         }
     }
     line.point = item;
     if (enabled) line.addEventListener('click', event =>
-        select(line.point,null,event.isTrusted && event.pointerType==='touch'));
+        select(line.point,null,event.isTrusted && event.pointerType==='touch',
+            event.target.closest('.unread') ? line.point.first_unread_id : null));
     return line;
 }
 

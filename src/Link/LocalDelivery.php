@@ -28,6 +28,15 @@ final readonly class LocalDelivery
             && (!$this->prompt instanceof DeliveryReadiness || $this->prompt->ready($delivery, $guideAt));
     }
 
+    // A previous attempt, including a clean deferral, falls back to one delivery.
+    public function acceptsBatch(string $delivery): bool
+    {
+        if (!$this->prompt instanceof BatchPrompt || !$this->prompt->acceptsBatch()) return false;
+        $path = $this->directory.'/'.$delivery;
+        clearstatcache(true, $path);
+        return @lstat($path) === false;
+    }
+
     public function submit(SubmissionRequest $request): Submission
     {
         if ($request->contact !== $this->contact || $request->instance !== $this->instance) {
@@ -36,6 +45,44 @@ final readonly class LocalDelivery
         if ($this->directoryIdentity() !== $this->identity) {
             return Submission::Unknown;
         }
+        $parts = [$request, ...$request->following];
+        $group = $request->following ? array_map(static fn ($part) => [$part->delivery, $part->attempt], $parts) : null;
+        $files = [];
+        try {
+            // Reserve every ID before a single external effect. A partial checkpoint,
+            // conflicting grouping or concurrent claimant can never authorize a replay.
+            foreach ($parts as $index => $part) {
+                $file = $this->lock($part);
+                if (!$file) return Submission::Unknown;
+                $files[] = $file;
+                $saved = $this->previous($file, $part, $group);
+                if (!$index) $prior = $saved;
+                if ($saved !== $prior || $saved === Submission::Unknown) return Submission::Unknown;
+            }
+            if ($prior !== null) return $prior;
+            $outcome = Submission::Deferred;
+            if ($request->deadline > time() && $this->prompt !== null
+                && (!$group || ($this->prompt instanceof BatchPrompt && $this->prompt->acceptsBatch()))) {
+                foreach ($parts as $index => $part) {
+                    $this->record($files[$index], $part, Submission::Unknown, $group);
+                }
+                try {
+                    $outcome = $this->prompt->submitIfIdle($request);
+                } catch (\Throwable) {
+                    return Submission::Unknown;
+                }
+            }
+            foreach ($parts as $index => $part) {
+                $this->record($files[$index], $part, $outcome, $group);
+            }
+            return $outcome;
+        } finally {
+            foreach ($files as $file) fclose($file);
+        }
+    }
+
+    private function lock(SubmissionRequest $request)
+    {
         $path = $this->directory.'/'.$request->delivery;
         $mask = umask(0077);
         try {
@@ -47,69 +94,58 @@ final readonly class LocalDelivery
             clearstatcache(true, $path);
             $stat = @lstat($path);
             if (!$stat || ($stat['mode'] & 0170000) !== 0100000 || $stat['nlink'] !== 1) {
-                return Submission::Unknown;
+                return null;
             }
             $file = @fopen($path, 'r+b');
         }
         if (!$file) {
-            return Submission::Unknown;
+            return null;
         }
-        try {
-            clearstatcache(true, $path);
-            $named = @lstat($path);
-            $opened = fstat($file);
-            if (!$named || !$opened || $named['dev'] !== $opened['dev'] || $named['ino'] !== $opened['ino']
-                || $opened['nlink'] !== 1 || $opened['uid'] !== $this->identity[2]
-                || ($opened['mode'] & 0170022) !== 0100000 || !flock($file, LOCK_EX | LOCK_NB)) {
-                return Submission::Unknown;
-            }
-            $size = fstat($file)['size'];
-            if ($size > 0) {
-                // A torn final record cannot be treated as a clean deferral.
-                if (fseek($file, max(0, $size - 1024)) !== 0) {
-                    return Submission::Unknown;
-                }
-                $tail = stream_get_contents($file);
-                if (!$tail || !str_ends_with($tail, "\n")) {
-                    return Submission::Unknown;
-                }
-                $lines = explode("\n", rtrim($tail, "\n"));
-                $saved = json_decode(end($lines), true);
-                if (!is_array($saved) || !is_string($saved['attempt'] ?? null)
-                    || !is_int($saved['revision'] ?? null) || !is_string($saved['state'] ?? null)) {
-                    return Submission::Unknown;
-                }
-                if (($saved['message'] ?? null) !== $request->message || ($saved['contact'] ?? null) !== $this->contact
-                    || ($saved['instance'] ?? null) !== $this->instance) {
-                    return Submission::Unknown;
-                }
-                if ($saved['attempt'] === $request->attempt) {
-                    if ($saved['revision'] !== $request->revision) {
-                        return Submission::Unknown;
-                    }
-                    return Submission::tryFrom($saved['state']) ?? Submission::Unknown;
-                }
-                if ($saved['state'] !== Submission::Deferred->value || $request->revision <= $saved['revision']) {
-                    return Submission::Unknown;
-                }
-            }
-            if ($request->deadline <= time() || $this->prompt === null) {
-                $this->record($file, $request, Submission::Deferred);
-                return Submission::Deferred;
-            }
-            // Until a conclusive outcome is durably saved, a crash here
-            // prohibits any automatic repeat, even for a new attempt.
-            $this->record($file, $request, Submission::Unknown);
-            try {
-                $outcome = $this->prompt->submitIfIdle($request);
-            } catch (\Throwable) {
-                return Submission::Unknown;
-            }
-            $this->record($file, $request, $outcome);
-            return $outcome;
-        } finally {
+        clearstatcache(true, $path);
+        $named = @lstat($path);
+        $opened = fstat($file);
+        if (!$named || !$opened || $named['dev'] !== $opened['dev'] || $named['ino'] !== $opened['ino']
+            || $opened['nlink'] !== 1 || $opened['uid'] !== $this->identity[2]
+            || ($opened['mode'] & 0170022) !== 0100000 || !flock($file, LOCK_EX | LOCK_NB)) {
             fclose($file);
+            return null;
         }
+        return $file;
+    }
+
+    private function previous($file, SubmissionRequest $request, ?array $group): ?Submission
+    {
+        $size = fstat($file)['size'];
+        if ($size > 0) {
+            // A torn final record cannot be treated as a clean deferral.
+            if (fseek($file, max(0, $size - 1024)) !== 0) {
+                return Submission::Unknown;
+            }
+            $tail = stream_get_contents($file);
+            if (!$tail || !str_ends_with($tail, "\n")) {
+                return Submission::Unknown;
+            }
+            $lines = explode("\n", rtrim($tail, "\n"));
+            $saved = json_decode(end($lines), true);
+            if (!is_array($saved) || !is_string($saved['attempt'] ?? null)
+                || !is_int($saved['revision'] ?? null) || !is_string($saved['state'] ?? null)) {
+                return Submission::Unknown;
+            }
+            if (($saved['message'] ?? null) !== $request->message || ($saved['contact'] ?? null) !== $this->contact
+                || ($saved['instance'] ?? null) !== $this->instance) {
+                return Submission::Unknown;
+            }
+            if ($saved['attempt'] === $request->attempt) {
+                if ($saved['revision'] !== $request->revision || ($saved['group'] ?? null) !== $group) {
+                    return Submission::Unknown;
+                }
+                return Submission::tryFrom($saved['state']) ?? Submission::Unknown;
+            }
+            if ($saved['state'] !== Submission::Deferred->value || $request->revision <= $saved['revision']) {
+                return Submission::Unknown;
+            }
+        }
+        return null;
     }
 
     /**
@@ -117,6 +153,23 @@ final readonly class LocalDelivery
      * message over again. Anything else keeps the record that forbids a repeat.
      */
     public function withdrawn(string $delivery, string $attempt): bool
+    {
+        $locked = [];
+        try {
+            // Validate and hold the entire handoff before changing even one record.
+            if (!$this->prepareWithdrawal($delivery, $attempt, null, $locked)) return false;
+            foreach (array_reverse($locked) as [$file, $saved]) {
+                if ($saved['state'] === Submission::Unknown->value) {
+                    $this->append($file, ['state' => Submission::Deferred->value] + $saved);
+                }
+            }
+            return true;
+        } finally {
+            foreach ($locked as [$file]) fclose($file);
+        }
+    }
+
+    private function prepareWithdrawal(string $delivery, string $attempt, ?array $group, array &$locked): bool
     {
         if (!preg_match('/^[0-9a-f-]{36}$/D', $delivery) || $this->directoryIdentity() !== $this->identity) {
             return false;
@@ -128,28 +181,30 @@ final readonly class LocalDelivery
         if (!$file) {
             return false;
         }
-        try {
-            $opened = fstat($file);
-            if ($opened['ino'] !== $named['ino'] || $opened['dev'] !== $named['dev'] || $opened['uid'] !== $this->identity[2]
-                || !flock($file, LOCK_EX | LOCK_NB) || fseek($file, max(0, $opened['size'] - 1024)) !== 0) {
-                return false;
-            }
-            $tail = (string) stream_get_contents($file);
-            $lines = explode("\n", rtrim($tail, "\n"));
-            $saved = str_ends_with($tail, "\n") ? json_decode(end($lines), true) : null;
-            if (!is_array($saved) || ($saved['attempt'] ?? null) !== $attempt || ($saved['contact'] ?? null) !== $this->contact
-                || ($saved['instance'] ?? null) !== $this->instance || !is_int($saved['revision'] ?? null)) {
-                return false;
-            }
-            // A confirmed submission is never undone, whatever is claimed later.
-            if (($saved['state'] ?? null) === Submission::Unknown->value) {
-                $this->append($file, ['state' => Submission::Deferred->value] + $saved);
-                return true;
-            }
-            return ($saved['state'] ?? null) === Submission::Deferred->value;
-        } finally {
-            fclose($file);
+        $locked[$delivery] = [$file];
+        if (!flock($file, LOCK_EX | LOCK_NB)) return false;
+        $opened = fstat($file);
+        if (!$opened || $opened['ino'] !== $named['ino'] || $opened['dev'] !== $named['dev'] || $opened['uid'] !== $this->identity[2]
+            || fseek($file, max(0, $opened['size'] - 1024)) !== 0) {
+            return false;
         }
+        $tail = (string) stream_get_contents($file);
+        $lines = explode("\n", rtrim($tail, "\n"));
+        $saved = str_ends_with($tail, "\n") ? json_decode(end($lines), true) : null;
+        if (!is_array($saved) || ($saved['attempt'] ?? null) !== $attempt || ($saved['contact'] ?? null) !== $this->contact
+            || ($saved['instance'] ?? null) !== $this->instance || !is_int($saved['revision'] ?? null)
+            || !in_array($saved['state'] ?? null, [Submission::Unknown->value, Submission::Deferred->value], true)) return false;
+        $locked[$delivery][] = $saved;
+        if ($group !== null) return ($saved['group'] ?? null) === $group;
+        if (!isset($saved['group'])) return true;
+        $members = $saved['group'];
+        if (!is_array($members) || !array_is_list($members) || count($members) < 2 || count($members) > 5
+            || $members[0] !== [$delivery, $attempt]) return false;
+        foreach (array_slice($members, 1) as $member) {
+            if (!is_array($member) || !is_string($member[0] ?? null) || !is_string($member[1] ?? null)
+                || isset($locked[$member[0]]) || !$this->prepareWithdrawal($member[0], $member[1], $members, $locked)) return false;
+        }
+        return true;
     }
 
     private function directoryIdentity(): array
@@ -162,12 +217,12 @@ final readonly class LocalDelivery
         return [$stat['dev'], $stat['ino'], $stat['uid']];
     }
 
-    private function record($file, SubmissionRequest $request, Submission $outcome): void
+    private function record($file, SubmissionRequest $request, Submission $outcome, ?array $group): void
     {
         $this->append($file, [
             'message' => $request->message, 'contact' => $this->contact, 'instance' => $this->instance,
             'revision' => $request->revision, 'attempt' => $request->attempt, 'state' => $outcome->value,
-        ]);
+        ] + ($group ? ['group'=>$group] : []));
     }
 
     private function append($file, array $record): void

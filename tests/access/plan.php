@@ -12,6 +12,7 @@ $decision = static fn (array $plan, array $more = []) => [$more + ['id' => 'deci
     'kind' => 'single', 'required' => true, 'options' => ['GO', 'Revise'], 'plan' => $plan]];
 
 foreach ([
+    'label from another version' => $decision($planOf('AB', 2), ['label'=>'Plan AB · version 1']),
     'plan without a GO option' => $decision($planOf('AB', 1), ['options' => ['Yes', 'No']]),
     'plan with another identifier' => $decision($planOf('AB', 1), ['id' => 'choice']),
     'optional plan' => $decision($planOf('AB', 1), ['required' => false]),

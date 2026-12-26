@@ -1,0 +1,62 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoHub · Availability and quota</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f1ed;color:#1d1d1f;font:15px/1.4 system-ui,sans-serif}
+main,header{max-width:860px;margin:0 auto;padding:18px}header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+select,button{font:inherit;min-height:44px;color:inherit;background:white;border-radius:10px;border:1px solid #605e5c;padding:0 12px}
+select{max-width:100%}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px;padding-top:0}
+article{border-top:4px solid #c2410c;border-radius:10px;background:white;padding:18px;overflow-wrap:anywhere}
+h1,h2,h3,p{margin:0}h1{font-size:22px}h2,h3{font-size:15px}small{display:block;color:#605e5c;font-size:13px}
+aside{display:flex;align-items:center;gap:10px;background:#fff8f2;padding:8px 10px;margin:12px 0;border-radius:10px}
+aside a{color:inherit;font-weight:600;text-decoration:none}aside button{border:0;background:transparent;margin-left:auto;min-width:44px;font-size:21px}
+p{padding:10px 14px;background:#ffe3cc;margin:24px 0 0 auto;max-width:94%;width:fit-content;border-radius:14px}p small{margin-top:5px}
+.row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;margin-top:12px}
+.bar{margin:6px 0 4px;background:#eceae7;border-radius:5px;height:10px;overflow:hidden}
+.bar i{display:block;background:#ad2727;height:100%}.unknown i{background:repeating-linear-gradient(135deg,#b9b2ab 0 5px,#eceae7 5px 10px)}
+.old{color:#885400}#caption{grid-column:1/-1;color:#605e5c}a:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid #c2410c}
+[hidden]{display:none}
+</style>
+<header><strong>SoHub · Availability study</strong>
+<label>Sample <select id="demo">
+<option>Exhausted</option><option>Low</option><option>Old reading</option><option>Renewal passed</option><option>No reading</option>
+</select></label></header>
+<main>
+<article><h2>Review assistant</h2><small>Working</small>
+<aside id="notice"><a href="#quota"></a><button type="button" aria-label="Close">×</button></aside>
+<p>Have you seen my notes?<small>Waiting in SoHub · The agent is working</small></p></article>
+<article id="quota"><h1>Quotas</h1>
+<div id="window">
+<div class="row"><h3>Claude · Example</h3><small id="read"></small></div>
+<small class="old" id="stale">What is left now is unknown. It updates by itself with the next reading from your computer.</small>
+<div class="row"><span>5 hours</span><strong id="value"></strong></div>
+<div class="bar" aria-hidden="true"><i></i></div><small id="details"></small><small>Resets available: unknown</small>
+</div><small id="empty">No reading yet.</small></article>
+<small id="caption">Two views of one sample. The conversation shows activity and the delivery receipt. The settings card describes a provider account. A quota reading does not identify the cause of a delay.</small>
+</main>
+<script>
+const find=s=>document.querySelector(s);
+function draw(){
+    const sample=find('#demo').selectedIndex, low=sample===1, old=sample===2, unknown=sample>1;
+    const read=old?'09:20':'10:12';
+    const renew=sample===3?'Renewed 10:15, waiting for a new reading':'Renews 12:00';
+    const left=unknown?'Unknown':low?'4% left':'Quota exhausted · 0% left';
+    find('#notice').hidden=sample===4;
+    find('#window').hidden=sample===4;
+    find('#empty').hidden=sample!==4;
+    find('#notice a').textContent=['Claude', 'Example', '5 hours', left, unknown?'Last known value: 0% left':'', (old?'Old reading · ':'Read ')+read, renew].filter(Boolean).join(' · ');
+    find('#read').textContent=(old?'Old reading · ':'Read ')+read;
+    find('#stale').hidden=!old;
+    find('#value').textContent=left;
+    find('.bar').classList.toggle('unknown',unknown);
+    find('i').style.width=unknown?'100%':low?'4%':'0%';
+    find('#details').textContent=(unknown?'Last known value: 0% left · ':'')+renew;
+}
+find('#demo').onchange=draw;
+find('aside button').onclick=()=>find('#notice').hidden=true;
+draw();
+</script>
+</html>

@@ -38,7 +38,11 @@
 .planLots p { grid-column: 1 / -1; color: #605e5c }
 article .planCard .questionSend { font-size: 1.0625rem; font-weight: 700 }
 /* The card repeats the plain text kept for other clients. */
-article:has(.planCard) > :is(p, .messageBody), article:has(.planCard) > * > .messageBody { display: none }
+article:not(.withCaption):has(.planCard) > :is(p, .messageBody),
+article:not(.withCaption):has(.planCard) > * > .messageBody { display: none }
+#history .reviewPlan { align-self: center; display: block; min-height: 44px; margin: 4px auto;
+    padding: 6px 12px; color: var(--accent); background: white; border: 0; border-left: 3px solid currentColor;
+    border-radius: 9px; font-size: .9375rem; overflow-wrap: anywhere }
 
 .questionFoot { display: grid; gap: 2px; min-height: 24px }
 .questionMeta { color: #605e5c; font-size: .8125rem }

@@ -410,6 +410,12 @@ print('Outdated relay and unknown profile passed.')
 # A submission can outlast the short delay. Its ledger says so until the outcome is known.
 with tempfile.TemporaryDirectory() as work:
     ledger = Path(work)/'entry'
+    receipt = Path(work)/('a'*64+'.plan')
+    receipt.touch()
+    ledger.touch()
+    assert not links['typing'](receipt) and links['typing'](ledger)
+    receipt.write_text('broken')
+    assert links['typing'](receipt)
     for state, age, busy in (('unknown',30,True),('transmitted',30,False),('transmitted',1,True),('unknown',600,False)):
         ledger.write_text(json.dumps(dict(state='deferred'))+'\n'+json.dumps(dict(state=state))+'\n')
         os.utime(ledger,(time.time()-age,)*2)

@@ -19,15 +19,23 @@ final class Form
         $content = $input->content;
         $form = $content->form ?? null;
         $answers = $content->answers ?? null;
+        // Parts refer to existing projections. A caption never becomes an interactive part.
+        $composite = isset($content->parts);
+        $images = $content->images ?? [];
+        if ($composite !== isset($content->caption)
+            || ($composite && (!$form || $content->parts !== ($images ? ['images','interaction'] : ['interaction'])
+                || ($images && !isset($input->in_reply_to)) || count(array_unique($images)) !== count($images)))) {
+            throw Fault::invalid();
+        }
         if ($form === null && $answers === null) {
             return;
         }
-        if (($form !== null && $answers !== null) || isset($content->timing) || isset($content->images)) {
+        if (($form !== null && $answers !== null) || isset($content->timing) || (!$composite && $images)) {
             throw Fault::invalid();
         }
         $ids = [];
         if ($form !== null) {
-            if (isset($input->in_reply_to)) {
+            if (isset($input->in_reply_to) && !$composite) {
                 throw Fault::invalid();
             }
             foreach ($form as $question) {

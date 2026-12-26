@@ -58,6 +58,8 @@ final readonly class DirectMessages implements Mailbox
                 || $input->content->version !== $existing['body']->version
                 || ($input->content->timing ?? null) !== ($existing['body']->timing ?? null)
                 || ($input->content->images ?? []) !== ($existing['body']->images ?? [])
+                || ($input->content->parts ?? null) !== ($existing['body']->parts ?? null)
+                || ($input->content->caption ?? null) !== ($existing['body']->caption ?? null)
                 || Form::canon($input->content->form ?? null) !== Form::canon($existing['body']->form ?? null)
                 || Form::canon($input->content->answers ?? null) !== Form::canon($existing['body']->answers ?? null)
                 || $input->content->text !== $existing['body']->text) {
@@ -88,6 +90,12 @@ final readonly class DirectMessages implements Mailbox
                 throw Fault::hidden();
             }
             $target = $own ? $parent['target_id'] : $parent['source_id'];
+            if (isset($input->content->parts) && ($own || !in_array($parent['channel'], ['web','phone'], true)
+                || $this->db->run('SELECT 1 FROM ('.SessionActivity::BATCH_MEMBERS.') b WHERE b.member_message=?',
+                    [$parent['id']])->fetchColumn())) {
+                // Only the native input's first ID correlates the automatic return.
+                throw Fault::hidden();
+            }
             if ($own && $session) {
                 $this->checkInitiative($caller, $target);
             }
@@ -136,7 +144,12 @@ final readonly class DirectMessages implements Mailbox
                 'content' => json_encode($input->content, JSON_THROW_ON_ERROR), 'expires' => $write->expires_at,
             ]);
         foreach ($input->content->images ?? [] as $image) {
-            $this->images->bind($caller, $point, $target, $image, $id);
+            if (isset($input->content->parts)) {
+                if (!$session || !$parent || $own) throw Fault::hidden();
+                $this->images->reference($caller, $target, $image, $parent['id']);
+            } else {
+                $this->images->bind($caller, $point, $target, $image, $id);
+            }
         }
         $delivery = $this->db->insert(
             'INSERT INTO delivery (id, organization_id, message_id) VALUES (:id, :org, :message)',
@@ -153,6 +166,15 @@ final readonly class DirectMessages implements Mailbox
                 UPDATE delivery SET state = 'received', revision = revision + 1, changed_at = clock_timestamp()
                 WHERE organization_id = ? AND message_id = ?
                 SQL, [$caller->organization, $parent['id']]);
+        }
+        if ($session && $parent && !$own) {
+            // The one native reply proves receipt of all inputs in the same handoff.
+            $members = SessionActivity::BATCH_MEMBERS;
+            $this->db->run(<<<SQL
+                UPDATE delivery d SET state='received', revision=d.revision+1, changed_at=clock_timestamp()
+                FROM ($members) b WHERE b.head_delivery=? AND b.organization_id=?
+                    AND b.member_delivery=d.id AND d.state='transmitted'
+                SQL, [$parent['delivery_id'], $caller->organization]);
         }
         return new Outcome($this->receipt($this->byId($caller, $id)), $request, true);
     }
@@ -195,6 +217,7 @@ final readonly class DirectMessages implements Mailbox
         // Only a newer card for the same plan replaces this approval. The person can keep writing meanwhile.
         $plan = $form[0]->plan ?? null;
         if ($plan) {
+            if ($form[0]->label !== 'Plan '.$plan->key.' · version '.$plan->version) throw Fault::invalid();
             $this->lockPlans($parent['source_id'], $parent['target_id']);
         }
         if ($plan && $this->db->run(<<<'SQL'
@@ -276,6 +299,7 @@ final readonly class DirectMessages implements Mailbox
                 SQL;
             $source = 'candidates k JOIN message m ON m.id=k.id';
         }
+        $members = SessionActivity::BATCH_MEMBERS;
         $sql = <<<SQL
             WITH {$family}scope AS (SELECT CAST(:source AS uuid) AS source) $candidates
             SELECT $stamp AS segments, m.id, m.revision, m.conversation_id, m.in_reply_to, coalesce(m.history_at,m.created_at) AS created_at,
@@ -293,6 +317,20 @@ final readonly class DirectMessages implements Mailbox
                     AND EXISTS (SELECT FROM message r JOIN delivery reply ON reply.message_id=r.id
                         WHERE r.in_reply_to=m.id AND reply.state IN ('received','read')
                         AND r.source_id=m.target_id AND r.target_id=s.source AND r.channel='session')) AS answered,
+                CASE WHEN m.source_id=s.source AND m.channel IN ('web','phone')
+                    AND d.state IN ('received','read') THEN EXISTS (
+                        SELECT FROM ($members) b
+                        JOIN message r ON r.in_reply_to=b.head_message AND r.organization_id=b.organization_id
+                            AND r.source_id=b.target_id AND r.target_id=b.source_id AND r.channel='session'
+                        JOIN delivery reply ON reply.message_id=r.id AND reply.state IN ('received','read')
+                        WHERE b.member_delivery=d.id
+                    ) END AS batch_answered,
+                CASE WHEN m.channel='session' AND m.in_reply_to IS NOT NULL
+                    AND (m.source_id=s.source OR d.state IN ('transmitted','received','read')) THEN (
+                        SELECT json_agg(b.member_message ORDER BY b.batch_position) FROM ($members) b
+                        WHERE b.head_message=m.in_reply_to AND b.organization_id=m.organization_id
+                            AND b.source_id=m.target_id AND b.target_id=m.source_id
+                    ) END AS followers,
                 (SELECT to_char(e.observed_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
                     FROM delivery_attempt a JOIN delivery_evidence e ON e.attempt_id=a.id
                     WHERE a.delivery_id=d.id AND e.evidence='transmitted' LIMIT 1) AS transmitted_at,
@@ -391,7 +429,7 @@ final readonly class DirectMessages implements Mailbox
             if ($caller->channel === 'web' && isset($row['original_request_id'])) {
                 $item['original_request_id'] = $row['original_request_id'];
             }
-            if ($row['answered']) $item['answered'] = true;
+            if ($row['answered'] || $row['batch_answered']) $item['answered'] = true;
             foreach (['transmitted_at','queued_at','started_at','withheld_at','withdrawn_at','forced_at','placed_at','received_at'] as $timestamp) {
                 if (isset($row[$timestamp])) $item[$timestamp] = $row[$timestamp];
             }
@@ -403,6 +441,9 @@ final readonly class DirectMessages implements Mailbox
                 $item['content'] = json_decode($row['body'], flags: JSON_THROW_ON_ERROR);
                 if ($row['superseded']) $item['superseded'] = true;
                 $item['channel'] = $row['channel'];
+                if (isset($row['followers'])) {
+                    $item['reply_sources'] = [$row['in_reply_to'], ...json_decode($row['followers'], true, flags: JSON_THROW_ON_ERROR)];
+                }
                 if ($row['observed_as']) {
                     $item['observed_as'] = $row['observed_as'];
                 }

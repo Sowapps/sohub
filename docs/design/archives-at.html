@@ -1,0 +1,111 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Archived conversations</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#1d1d1f;background:#f4f1ed;font:16px system-ui,sans-serif}
+[hidden]{display:none!important}
+:root{--accent:#c2410c;--muted:#605e5c;--line:#e6e2dd}
+main{width:min(100%,440px);margin:18px auto;background:#fff;border-top:4px solid #ff5f00;padding:12px 18px 0;display:flex;flex-direction:column;min-height:min(680px,95dvh);border-radius:8px;box-shadow:0 6px 26px #331e0c0b}
+header,nav,.list,.actions,.head{display:flex;align-items:center;gap:8px}
+header{justify-content:space-between;font-size:20px;border-bottom:1px solid var(--line);margin:0 -18px;padding:0 18px 12px;color:var(--muted)}
+header b{color:#ff5f00}
+.who,.avatar,.count{display:grid;place-items:center;flex:none;border-radius:99px;color:white;background:var(--accent)}
+.who{width:34px;height:34px}
+.avatar{width:40px;height:40px;background:#eeeae6;color:var(--muted);font-weight:700}
+.count{min-width:22px;height:22px;padding:0 6px;font-size:13px;font-weight:700}
+button{color:inherit;background:none;border:0;border-radius:10px;font:600 14px system-ui;cursor:pointer;min-height:44px;padding:8px 12px}
+button:hover{background:#fff8f2}button:focus-visible{outline:3px solid var(--accent)}
+h1{font-size:22px;margin:18px 0 12px}h2{font-size:14px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+small,.search,time{font-size:13px;color:var(--muted)}small{display:block;font-weight:400;margin:3px 0}
+.search{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:16px}
+.list{background:#f1eeea;border-radius:12px;padding:4px;margin:12px 0}
+.list button{flex:1;display:flex;gap:7px;align-items:center;justify-content:center}
+.list [aria-pressed=true]{color:var(--accent);background:white;box-shadow:0 1px 4px #20160a29}
+.row{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+.row>button:first-child{display:flex;gap:12px;align-items:center;text-align:left;flex:1;padding:12px 0;font-size:16px;min-width:0}
+.row>button:last-child{padding:0;min-width:44px;display:grid;justify-items:end;align-items:center}
+.row span span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:400}
+.detail{min-width:0}
+nav{border-top:1px solid var(--line);margin:auto -18px 0;justify-content:space-evenly;padding:12px;color:var(--muted);font-size:12px;font-weight:600}
+nav span{text-align:center}nav span:first-child,.head button,#gap{color:var(--accent)}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;display:block;margin:auto}
+.head button{padding:4px}
+.head strong{flex:1}
+article{margin:10px 0;border-radius:14px;background:#f1eeea;max-width:94%;padding:10px 12px;font-size:15px}
+.out{margin-left:auto;background:#ffe3cc}
+#first:target{outline:2px solid var(--accent);outline-offset:-2px}
+#gap{width:100%}
+aside{max-width:440px;margin:12px auto;padding:0 14px 18px;font-size:14px;color:var(--muted)}
+.actions{flex-wrap:wrap;gap:4px}.actions button{background:white}
+#offline{padding:8px 0;color:#885400}
+@media(max-width:480px){main{margin:0 auto;border-radius:0}}
+</style>
+<main>
+<header><span><b>So</b>Hub</span><span class="who"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span></header>
+<small id="offline" hidden>Offline · Last confirmed counts</small>
+<section id="directory">
+<h1>Messages</h1>
+<div class="search">Search</div>
+<div class="list"><button id="active" aria-pressed="false">Active</button>
+<button id="archived" aria-pressed="true">Archived <span class="count">4</span></button></div>
+<div id="filed">
+<h2>Closed sessions</h2>
+<div class="row"><button id="last"><span class="avatar">A</span><span class="detail">Atlas Claude<small>Closed · 27 Dec, 10:42</small><span>The files are ready.</span></span></button>
+<button id="unread" title="First unread message" aria-label="First unread message"><time>10:41</time><span class="count">4</span></button></div>
+</div>
+<div id="other" hidden><div class="row"><button><span class="avatar">A</span><span class="detail">Atlas Codex<small>Available</small><span>Review complete.</span></span></button></div></div>
+</section>
+<section id="thread" hidden>
+<div class="head"><button id="back" aria-label="Back to Messages"><svg viewBox="0 0 24 24"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></button><strong>Atlas Claude</strong><small>Closed</small></div>
+<article id="first">The first report is ready. I found two differences.<small>09:32</small></article>
+<button id="gap">Show messages in between</button>
+<div id="middle" hidden><article class="out">Please check the second revision.<small>09:35</small></article><article>Both revisions use the same source.<small>09:51</small></article></div>
+<article class="out">Which one should I use?<small>10:02</small></article>
+<article>The latest revision includes the correction.<small>10:15</small></article>
+<article class="out">Can you prepare the files?<small>10:34</small></article>
+<article id="latest">The files are ready.<small>10:41</small></article>
+</section>
+<nav><span><svg viewBox="0 0 24 24"><path d="M3 4h18v13H9l-6 4z"/></svg>Messages</span><span><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v3M7 20h10"/></svg>Devices</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Settings</span></nav>
+</main>
+<aside>
+<strong>Study controls</strong>
+<p>Choose the count to jump to the first unread. Choose the row to read the latest message. The main Messages tab stays quiet.</p>
+<div class="actions"><button id="add">New delivery</button><button id="network">Go offline</button><button id="seen">Read in another window</button><button id="reset">Reset</button></div>
+</aside>
+<script>
+const el=id=>document.getElementById(id);
+let count=4, online=true;
+function paint(){
+ for(const badge of document.querySelectorAll('.count')){badge.textContent=count; badge.hidden=count===0}
+ el('unread').disabled=!count;
+ el('offline').hidden=online;
+ el('network').textContent=online?'Go offline':'Reconnect';
+}
+function show(){
+ const opened=['#first','#latest'].includes(location.hash);
+ el('thread').hidden=!opened;
+ el('directory').hidden=opened;
+ el('first').hidden=el('gap').hidden=location.hash!=='#first';
+ el('middle').hidden=true;
+ if(opened&&online) count=0;
+ paint();
+}
+for(const id of ['active','archived']) el(id).onclick=()=>{
+ el('active').ariaPressed=String(id==='active');el('archived').ariaPressed=String(id==='archived');
+ el('filed').hidden=id==='active';el('other').hidden=id!=='active';
+};
+el('unread').onclick=()=>location.hash='first';
+el('last').onclick=()=>location.hash='latest';
+el('back').onclick=()=>location.hash='';
+el('gap').onclick=()=>{el('middle').hidden=false;el('gap').hidden=true};
+el('add').onclick=()=>{if(online)count++;location.hash='';paint()};
+el('seen').onclick=()=>{if(online)count=0;paint()};
+el('network').onclick=()=>{online=!online;show()};
+el('reset').onclick=()=>{count=4;online=true;location.hash='';el('archived').click();paint()};
+window.onhashchange=show;show();
+</script>
+</html>

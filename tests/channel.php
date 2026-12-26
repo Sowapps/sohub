@@ -31,15 +31,52 @@ $message = Closure::bind(static fn (bool $long = false) => new SubmissionRequest
 
 try {
     $out = new class implements SessionPublisher {
+        public string $receipt = 'unconfirmed';
+        public array $published = [];
         public function peers(stdClass $args, bool $write): stdClass { throw new RuntimeException(); }
-        public function publish(string $id, string $expires, string $text, ?array $form=null, ?string $reply=null): string
-        { throw new RuntimeException(); }
+        public function publish(string $id, string $expires, string $text, ?array $form=null, ?string $reply=null,
+            ?bool $caption=null, array $images=[]): string
+        {
+            $this->published[] = compact('text','reply','caption','images');
+            return $this->receipt;
+        }
     };
     $owner = new class($contact) implements PublisherSession {
         public function __construct(public readonly string $contact) {}
         public function observe(): bool { return true; }
     };
     $publisher = new LocalPublisher($folder, $owner, $out);
+    $parent = (string) Uuid::v7();
+    $other = (string) Uuid::v7();
+    $image = (string) Uuid::v7();
+    $report = ['text'=>'**Report**','reply'=>$parent,'caption'=>true,'images'=>[$image]];
+    $publish = static function (LocalPublisher $publisher, array $body) use ($folder,$contact): string {
+        $socket = stream_socket_client('unix://'.$folder.'/'.$contact.'.sock');
+        stream_set_timeout($socket,1);
+        fwrite($socket,json_encode($body + ['contact'=>$contact,'request_id'=>(string)Uuid::v4(),
+            'expires_at'=>gmdate('Y-m-d\TH:i:s\Z',time()+60)],JSON_THROW_ON_ERROR)."\n");
+        $publisher->tick();
+        $response = trim((string) fgets($socket));
+        fclose($socket);
+        return $response;
+    };
+    $automatic = [];
+    $forward = static function (array $intent) use (&$automatic) { $automatic[] = $intent['input']['in_reply_to']; };
+    $plan = ['form'=>[['id'=>'decision','plan'=>['key'=>'T']]]];
+    checkChannel($publish($publisher,$report+$plan)==='stop', 'Unconfirmed plan');
+    $publisher->automatic($forward)(['input'=>['in_reply_to'=>$parent]]);
+    checkChannel($automatic===[$parent], 'No suppression without a confirmed receipt');
+    $out->receipt = (string) Uuid::v7();
+    checkChannel($publish($publisher,$report+$plan)===$out->receipt && $out->published===[$report,$report], 'Linked report');
+    $bare = (string) Uuid::v7();
+    checkChannel($publish($publisher,['text'=>'Fallback','reply'=>$bare,'caption'=>false]+$plan)===$out->receipt,
+        'Linked plan with generated text');
+    checkChannel($publish($publisher,['text'=>'Update','reply'=>$other])===$out->receipt, 'Ordinary reply');
+    unset($publisher);
+    $publisher = new LocalPublisher($folder,$owner,$out);
+    foreach ([$parent,$bare,$other] as $source) $publisher->automatic($forward)(['input'=>['in_reply_to'=>$source]]);
+    checkChannel($automatic===[$parent,$other], 'Only the confirmed parent is suppressed across a restart');
+    echo "Linked publication, lost receipt, restart and independent final reply passed.\n";
     checkChannel(!$delivery->supports($contact, $instance), 'No receiver');
     foreach (['client'=>'claude','pin'=>'proof','caller'=>(string)getmypid()] as $path=>$value) {
         file_put_contents("$folder/$path", $value);

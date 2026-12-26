@@ -88,6 +88,31 @@ class Dispatch(unittest.TestCase):
         self.assertEqual(plan, json.loads(seen[3][1]))
         self.assertEqual((['status'], b''), seen[4])
 
+    def test_linked_plan(self):
+        source, image = str(uuid.uuid4()), str(uuid.uuid4())
+        plan = dict(key='K', version=1, title='T', duration='1 h', progress='0',
+                    lots=[dict(name='A', result='B', duration='1 h')])
+        seen = []
+        def capture(argv, raw):
+            self.assertEqual('plan',argv[0])
+            seen.append(json.loads(AGENT['proposal'](raw)))
+            return 0,'accepted'
+        with patch.dict(bridge, run=capture):
+            for extra in ({}, {'reply':source}, {'message':'**Report**'},
+                          {'reply':source,'message':'**Report**','images':[image]}):
+                self.assertFalse(invoke('sohub_plan',route(plan=plan,**extra))['isError'])
+            self.assertTrue(invoke('sohub_plan',route(plan=plan,images=[image]))['isError'])
+            self.assertTrue(invoke('sohub_plan',route(plan=dict(plan=plan,reply=source)))['isError'])
+        legacy, linked, spontaneous, complete = seen
+        self.assertNotIn('caption',legacy)
+        self.assertEqual(linked,dict(legacy,caption=False,reply=source))
+        self.assertEqual(spontaneous,dict(legacy,caption=True,text='**Report**'))
+        self.assertEqual(complete,dict(spontaneous,reply=source,images=[image]))
+        for extra in ({'reply':'bad'}, {'images':[image]}, {'reply':source,'images':[image,image]},
+                      {'reply':source,'images':['/tmp/example.png']}, {'message':' '}, {'target':source}):
+            with self.assertRaises(ValueError):
+                AGENT['proposal'](json.dumps(dict(plan=plan,**extra)).encode())
+
     def test_questions_and_dialogues(self):
         seen = []
         args = route()

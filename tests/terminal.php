@@ -35,8 +35,10 @@ $host = new class implements DeliveryTransport {
 $session = TmuxSession::register($host, $pane, 'Temporary agent', gmdate('Y-m-d\TH:i:s\Z', time() + 120),
     static function () {});
 $images = new class implements Sowapps\SoHub\Link\ImageTransport {
+    public array $downloads = [];
     public function image(string $id, string $attempt): array
     {
+        $this->downloads[] = [$id, $attempt];
         return ['png', file_get_contents(dirname(__DIR__).'/web/icon-192.png')];
     }
 };
@@ -243,6 +245,20 @@ while ($line = fgets(STDIN)) {
             usleep(250_000);
         }
         echo $sent <= 1 && $driver->supports($session->contact, $session->instance) ? "settled\n" : "blocked\n";
+        continue;
+    }
+    if (trim($line) === 'batch') {
+        require_once __DIR__.'/terminal-batch.php';
+        $payload = terminalBatch($session->contact, $session->instance);
+        $third = $payload['result']['following'][1];
+        $images->downloads = [];
+        $last = SubmissionRequest::fromDispatch($payload, $payload['request_id'], batch: true);
+        $result = $driver->submit($last);
+        if ($images->downloads !== [[$third['content']['images'][0],$third['attempt_id']]]) {
+            throw new LogicException('An image was fetched with the wrong attempt.');
+        }
+        if ($result->value === 'transmitted') $waiting[] = [$last->message, 'Five messages received'];
+        echo $result->value, "\n";
         continue;
     }
     $result = match (trim($line)) {

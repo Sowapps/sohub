@@ -43,8 +43,7 @@ final readonly class DirectoryQuery implements Directory
         // The stored name identifies a session during maintenance. Only the browser shows the client suffix.
         $name = $web && $retained ? "CASE WHEN a.client IN ('codex','claude') AND lower(r.name) !~ ('\\m' || a.client || '$')
             THEN r.name || ' ' || initcap(a.client) ELSE r.name END" : 'r.name';
-        $filed = $retained ? "(EXISTS (SELECT 1 FROM session_filed f WHERE f.actor_id = :filer AND f.organization_id = r.organization_id
-            AND f.thread = coalesce((SELECT t.thread_key FROM session_thread t WHERE t.contact_id = r.id), r.id::text)) OR NULL)" : 'NULL::boolean';
+        $filed = $retained ? '('.ConversationDirectory::filed('r').' OR NULL)' : 'NULL::boolean';
         $sql = match ($operation) {
             Operation::Devices => <<<'SQL'
                 SELECT r.id, r.revision, r.name,
@@ -132,6 +131,7 @@ final readonly class DirectoryQuery implements Directory
         foreach ($items as $index => $item) {
             if (isset($item['capabilities'])) {
                 $items[$index]['capabilities'] = json_decode($item['capabilities'], flags: JSON_THROW_ON_ERROR);
+                if (!$web || !isset($item['first_unread_id'])) unset($items[$index]['first_unread_id']);
                 foreach (['activity', 'preview'] as $name) {
                     if (isset($item[$name])) {
                         $items[$index][$name] = json_decode($item[$name], true, flags: JSON_THROW_ON_ERROR);

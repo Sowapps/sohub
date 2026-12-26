@@ -594,7 +594,11 @@ def relay(name):
 
 def typing(item):
     """A submission recorded a moment ago, or one still without its outcome."""
-    age = time.time()-item.lstat().st_mtime
+    info = item.lstat()
+    if (re.fullmatch(r'[0-9a-f]{64}\.plan', item.name) and stat.S_ISREG(info.st_mode)
+            and info.st_uid == os.getuid() and info.st_size == 0):
+        return False
+    age = time.time()-info.st_mtime
     if age < 5:
         return True
     try:
