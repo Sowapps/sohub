@@ -100,10 +100,10 @@ module.exports = async function dictate(context, base) {
                     constructor(context) {
                         super(context);
                         this.port = {};
-                        const audio = new Float32Array(4 * 16000);
+                        const audio = new Float32Array(5 * 16000);
                         if (window.speechSample) {
-                            audio.fill(.1,0,8000);
-                            audio.fill(.001,24000,32000);
+                            audio.fill(.1,16000,24000);
+                            audio.fill(.001,40000,48000);
                         }
                         queueMicrotask(() => this.port.onmessage({data:audio}));
                     }
@@ -121,7 +121,7 @@ module.exports = async function dictate(context, base) {
                     assert.equal(sizes.length,count,'No words and no request on silent input');
                 }
             }
-            assert.deepEqual(sizes.slice(count),[2*(32000+5600)],'Preserve the pause, quiet ending and 350 ms margin');
+            assert.deepEqual(sizes.slice(count),[2*(32000+2*5600)],'Preserve the pause, quiet ending and both 350 ms margins');
             assert.equal(await field.inputValue(),'Draft Le rapport est prêt. Ready to review.');
             assert.equal(sends,0);
             sample = false;
@@ -136,10 +136,30 @@ module.exports = async function dictate(context, base) {
             // The page comes back to its conversation.
             await mic.waitFor();
             await page.waitForFunction(() => active?.initialized);
+            // Provisional words depend on PCM length. Chrome's test mic beeps
+            // with variable silence. Step the live chunks at each assertion.
+            await page.evaluate(() => {
+                window.AudioWorkletNode = class extends GainNode {
+                    constructor(context) {
+                        super(context);
+                        this.port = {};
+                        window.feed = (seconds,level) => this.port.onmessage({data:new Float32Array(seconds*16000).fill(level)});
+                        queueMicrotask(() => window.feed(1,0));
+                    }
+                };
+            });
+            const feed = seconds => page.evaluate(length => window.feed(length,.1),seconds);
             await field.fill('Avant après');
             await field.evaluate(node => { node.setSelectionRange(5,5); node.blur(); });
+            const beforeLive = sizes.length;
             await mic.tap();
+            await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'listening');
+            await page.waitForTimeout(600);
+            assert.equal(sizes.length,beforeLive,'No provisional request on digital silence');
+            assert.equal(await field.inputValue(),'Avant après');
+            await feed(1);
             await page.waitForFunction(() => document.querySelector('#draft').value === 'Avant un deux après');
+            assert.equal(sizes.at(-1),2*(16000+5600),'First word keeps a margin after leading silence');
             assert(await page.locator('#attach').isVisible());
             assert(await page.locator('#interrupt').isVisible());
             assert(await page.evaluate(() => {
@@ -149,9 +169,11 @@ module.exports = async function dictate(context, base) {
                     && getComputedStyle(mic.querySelector('.voiceLevel i')).transform === 'none';
             }),'At 320 px the meter can stand still and the entire stop control remains visible');
             assert.equal(await field.evaluate(node => document.activeElement === node && node.inputMode),'none','Open without the keyboard');
+            await feed(2);
             await page.waitForFunction(() => /^Avant un deux trois SoHub( cinq)?( six)? après$/.test(document.querySelector('#draft').value));
             if (shots) await page.screenshot({path:shots+'/dictate-live.png'});
             await field.evaluate(node => { node.setRangeText('2',9,13,'end'); node.dispatchEvent(new Event('input',{bubbles:true})); });
+            await feed(1);
             await page.waitForFunction(() => /^Avant un 2 trois SoHub( cinq| six)* un deux.* après$/.test(document.querySelector('#draft').value));
             assert.equal(await field.evaluate(node => node.selectionStart),10,'The caret stays where the person corrects');
             await mic.tap();
@@ -165,10 +187,14 @@ module.exports = async function dictate(context, base) {
             await field.fill('');
             assert(await mic.evaluate(node => node.getBoundingClientRect().right <= innerWidth),'Dictate remains visible without image shortcuts');
             await mic.tap();
+            await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'listening');
+            await feed(1);
             await page.waitForFunction(() => document.querySelector('#draft').value === 'un deux');
             assert(await mic.evaluate(node => node.getBoundingClientRect().right <= innerWidth),'Stop remains visible without image shortcuts');
             down = true;
-            await page.waitForTimeout(1800);
+            const refusal = page.waitForResponse(r => r.url().endsWith('/app/dictation') && r.status()===400);
+            await feed(1);
+            await refusal;
             await mic.tap();
             await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
             assert.match(await field.inputValue(),/^un deux( trois)? \[…\]$/);
