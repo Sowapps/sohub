@@ -12,6 +12,8 @@ module.exports=async function recentWindow(context,base) {
         created_at:new Date().toISOString(),content:{text:'Row '+i+' '+('Line '.repeat(65))},deliveries:[{state:'received'}]});
     const rows=Array.from({length:500},(_,i)=>message(499-i));
     let scope='original', expired=false, jumps=0;
+    let release;
+    const opening=new Promise(resolve=>{release=resolve;});
     await page.route(base+'/app/v1/**',async route=>{
         const url=new URL(route.request().url()), params=url.searchParams;
         let result={items:[]}, recent;
@@ -27,6 +29,7 @@ module.exports=async function recentWindow(context,base) {
                 jumps++;
                 result.items=rows.filter(row=>row.id===params.get('message_id'));
             } else {
+                if (!start && limit===1) await opening;
                 result.items=rows.slice(start,start+limit);
                 result.next_cursor=String(start+limit);
             }
@@ -43,6 +46,17 @@ module.exports=async function recentWindow(context,base) {
     try {
         await page.goto(base+'/app/');
         await page.locator('#rows .row').first().click();
+        const early=rows[400].id;
+        await page.evaluate(id=>revealMessage(active,id,true),early);
+        assert.equal(jumps,0);
+        release();
+        await page.locator('#history article.highlight').filter({hasText:'Row 99 '}).waitFor();
+        await page.waitForFunction(()=>active.initialized && active.history.length===6 && !active.syncing);
+        assert.equal(jumps,1);
+        await page.locator('#jumpLatest').click();
+        await page.waitForFunction(()=>!active.reading);
+        scope='authorized';
+        await page.evaluate(()=>syncHistory(false,true));
         await page.waitForFunction(()=>active.initialized && active.history.length===5 && !active.syncing);
         const refresh=async()=>page.evaluate(async()=>{await syncHistory(false,true);await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))});
         const ids=async()=>page.evaluate(()=>active.history.map(row=>row.id));
@@ -60,10 +74,15 @@ module.exports=async function recentWindow(context,base) {
         }
         const target=rows[405].id;
         await page.evaluate(id=>revealMessage(active,id,true),target);
-        assert.equal(jumps,1);
+        assert.equal(jumps,2);
         assert.equal((await ids())[0],target);
         await page.locator('#jumpLatest').click();
         await page.waitForFunction(()=>!active.reading);
+        for (let i=0;i<30;i++) {
+            rows.unshift(message(524+i));
+            await refresh();
+            assert((await ids()).length<=25);
+        }
         scope='changed';
         await refresh();
         assert(!(await ids()).includes(target));
@@ -73,7 +92,7 @@ module.exports=async function recentWindow(context,base) {
         await page.locator('#history').evaluate(log=>log.scrollTop=180);
         await page.waitForFunction(()=>active.reading);
         const anchor=(await ids())[0];
-        for(let i=0;i<12;i++) rows.unshift(message(524+i));
+        for(let i=0;i<12;i++) rows.unshift(message(554+i));
         await refresh();
         const burst=await ids();
         await page.locator('#jumpLatest').filter({hasText:'Nouveaux messages'}).waitFor();
@@ -85,7 +104,7 @@ module.exports=async function recentWindow(context,base) {
         await page.waitForFunction(()=>!active.gap && !active.syncing);
         assert.deepEqual(await ids(),rows.slice(0,42).reverse().map(row=>row.id));
         await page.locator('#jumpLatest').click();
-        await page.locator('#history article.highlight').filter({hasText:'Row 524 '}).waitFor();
+        await page.locator('#history article.highlight').filter({hasText:'Row 554 '}).waitFor();
         await page.waitForFunction(()=>document.querySelector('#jumpLatest').textContent.includes('Dernier message'));
         await page.locator('#jumpLatest').click();
         await page.waitForFunction(()=>!active.reading);
@@ -93,6 +112,13 @@ module.exports=async function recentWindow(context,base) {
         await page.locator('#older').click();
         await page.waitForFunction(()=>active.history.length===30 && !active.syncing);
         assert(!expired);
+        await page.locator('#history').evaluate(log=>log.scrollTop=180);
+        await page.waitForFunction(()=>active.reading);
+        await page.locator('#jumpLatest').click();
+        await page.waitForFunction(()=>!active.reading);
+        rows.unshift(message(566));
+        await refresh();
+        assert((await ids()).length<=25);
         assert.deepEqual(errors,[]);
         console.log('Bounded deltas, changed receipt, direct jump, reduced access, burst, reader and expired cursor passed');
     } finally {await page.close();}

@@ -319,6 +319,13 @@ function historyRows(chat,result,head) {
 
 async function revealMessage(chat, id, direct = false) {
     if (active !== chat || chat.seeking || blocked) return;
+    if (direct && !chat.authorized) {
+        // The drawer can finish before the first authorized inbox read.
+        // Remember only the requested ID for this visit, never its body.
+        chat.pendingJump = id;
+        if (!chat.syncing) void syncHistory();
+        return;
+    }
     chat.seeking = true;
     const visit = chat.visit, epoch = startRead();
     const current = () => active === chat && chat.visit === visit && !blocked && !lateRead(epoch);
@@ -367,7 +374,12 @@ async function revealMessage(chat, id, direct = false) {
             - Math.max(0,(log.clientHeight-row.offsetHeight)/2);
         log.dispatchEvent(new Event('sohub-reveal'));
         row.classList.add('highlight');
-        setTimeout(()=>row.classList.remove('highlight'),1800);
+        const highlight = chat.highlight = {id, row};
+        setTimeout(()=>{
+            if (chat.highlight !== highlight) return;
+            highlight.row.classList.remove('highlight');
+            chat.highlight = null;
+        },1800);
     } catch {
         if (current()) {
             chat.syncNotice = t.stillLoading;
@@ -478,6 +490,15 @@ function renderChat() {
         }
         history.insertBefore(bubble, anchor);
     }
+    // A concurrent context page may redraw the message just reached.
+    if (active.highlight) {
+        const index = active.history.findIndex(row=>row.id === active.highlight.id);
+        const slot = history.querySelectorAll(':scope > article')[index];
+        if (slot) {
+            active.highlight.row = slot.planSlot ?? slot;
+            active.highlight.row.classList.add('highlight');
+        }
+    }
     if (active.gap) {
         const boundary = history.querySelectorAll(':scope > article')[active.gap-1];
         if (boundary) boundary.after(older);
@@ -520,6 +541,8 @@ function select(point, previous = null, touch = false) {
     recovery.leave(active);
     active = chats.get(point.id);
     active.visit = Symbol();
+    active.pendingJump = null;
+    active.highlight = null;
     active.syncing = false;
     active.refreshAfterRead = false;
     active.point = point;
@@ -675,7 +698,8 @@ async function syncHistory(older = false, background = false, supplement = false
             if (!lateRead(epoch)) chat.updated = Date.now();
             // Keep earlier pages only when they overlap the new, authorized page.
             const start = chat.history.findIndex(item => item.id === rows[0]?.id);
-            const preserve = chat.expanded || chat.reading || chat.reply || $('#history .questionCard:focus-within');
+            const sameTail = chat.history.at(-1)?.id === rows.at(-1)?.id;
+            const preserve = (chat.expanded && sameTail) || chat.reading || chat.reply || $('#history .questionCard:focus-within');
             const overlap = sameScope && cursor && !chat.resetWindow;
             // Keep the recent conversation already read in this tab. The
             // automatic window can roll over only at a server cursor and
@@ -709,10 +733,15 @@ async function syncHistory(older = false, background = false, supplement = false
         chat.missed = 0;
         chat.slowStart = false;
         chat.authorized = true;
+        if (chat.pendingJump) {
+            const id = chat.pendingJump;
+            chat.pendingJump = null;
+            queueMicrotask(()=>{ if (currentVisit() && !lateRead(epoch)) void revealMessage(chat,id,true); });
+        }
         if (first && cursor && rows.length === 1 && !chat.point.archived_at) {
             setTimeout(()=>{
                 if (currentVisit() && !chat.sending && !chat.syncing && !lateRead(epoch)
-                    && chat.cursor === cursor && !chat.expanded && Date.now() >= retryAt)
+                    && chat.cursor === cursor && (!chat.expanded || chat.gap) && Date.now() >= retryAt)
                     void syncHistory(true, true, true);
             },0);
         }

@@ -400,6 +400,15 @@ async function sharing(phone, lines) {
     } else await phone.locator('button.primary').click();
     await articles.filter({hasText:'Echo local 42'}).waitFor();
     assert.equal((await lines.next()).value, 'Reply confirmed.');
+    if (e.SOHUB_SESSION_IMAGES) {
+        // Reload starts with five messages, then the recovered send and reply.
+        // Request earlier rows explicitly and still verify the complete sequence.
+        assert((await articles.count()) <= 7);
+        await phone.locator('#older').click();
+        await articles.nth(9).waitFor();
+        assert.equal(await articles.nth(0).locator('p').textContent(),'Fixture metadata');
+        await phone.locator('#history').evaluate(log=>log.scrollTop=log.scrollHeight);
+    }
     await phone.waitForTimeout(3500);
     assert.equal(await articles.count(), 10);
     assert(await phone.locator('.retrySend').isHidden());

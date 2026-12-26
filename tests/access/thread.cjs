@@ -44,8 +44,9 @@ module.exports = async function thread(context, base) {
         if (url.pathname.endsWith('messages.list.v1')) {
             assert.equal(url.searchParams.get('contact_point_id'),current);
             const cursor=url.searchParams.has('cursor');
+            const first=granted && !cursor && url.searchParams.get('limit')==='1';
             result={session_until:until,history_scope:granted?'both':'current',
-                items:cursor?[older]:[latest],next_cursor:cursor?undefined:'page'};
+                items:!granted || first ? [latest] : cursor ? [older] : [latest,older],next_cursor:first?'page':undefined};
         }
         return r.fulfill({json:{result}});
     });
@@ -70,7 +71,7 @@ module.exports = async function thread(context, base) {
         assert.equal(await page.evaluate(()=>active.point.id),current);
         assert.equal(sent,1);
         assert(polls>=3);
-        await page.locator('#older').tap();
+        // The authorized supplement already covers this two-row conversation.
         await page.getByText('Past answer',{exact:true}).waitFor();
         const allowed = await page.evaluate(()=>active.history.map(item=>canReply(active,item)));
         assert.deepEqual(allowed,[false,true]);
