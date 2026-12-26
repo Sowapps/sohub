@@ -16,6 +16,17 @@ $start = $event('task_started', []);
 $input = $event('item_completed', ['thread_id' => $thread, 'item' => [
     'type' => 'UserMessage', 'content' => [['type' => 'text', 'text' => 'fixture']]]]);
 $end = $event('task_complete', ['last_agent_message' => 'final']);
+$idleTail = new ReflectionMethod(\Sowapps\SoHub\Link\NativeTranscript::class, 'idleTail');
+$interrupted = $event('turn_aborted', ['reason'=>'interrupted']);
+$idleAfter = static fn (...$events) => $idleTail->invoke(null,
+    implode("\n", array_map(json_encode(...), $events))."\n", false, $thread);
+if (!$idleAfter($start, $input, $interrupted) || !$idleAfter($end)) throw new RuntimeException('Ended root still busy');
+foreach ([$start, $input, $event('turn_aborted', []), $event('task_aborted', ['reason'=>'interrupted']),
+    $event('turn_aborted', ['reason'=>'interrupted', 'root_turn_id'=>(string) Uuid::v7()]),
+    $event('turn_aborted', ['reason'=>'interrupted', 'thread_id'=>(string) Uuid::v7()]),
+    $event('turn_aborted', ['reason'=>'replaced'])] as $unsafe) {
+    if ($idleAfter($interrupted, $unsafe)) throw new RuntimeException('Unproven idle state');
+}
 $other = $input;
 $other['payload']['thread_id'] = (string) Uuid::v7();
 $draft = $input;

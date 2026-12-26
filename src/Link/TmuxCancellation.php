@@ -69,12 +69,29 @@ final readonly class TmuxCancellation implements CancelTarget
     {
         if ($widget !== null) usleep(80_000);
         $before = $this->observe($position);
+        // A permission is never an auto-dismissible widget. Its presence is evidence
+        // for the result of an explicit press only, never a condition for that press.
+        $permission = false;
+        if ($widget === null && $this->current()) {
+            try {
+                $permission = Activity::sample($this->log) === 'permission';
+            } catch (\Throwable) {
+                // Unrecognized screens still support manual cancellation.
+            }
+        }
         if (($widget !== null && $widget !== $before) || !$this->current() || hrtime(true) >= $until) return 'failed';
         $sent = $this->log->editor->cancel($widget === null ? null : $position, $until);
         if ($sent !== true) return $sent === false ? 'failed' : 'unknown';
-        if ($before !== null) {
-            usleep(120_000);
-            if ($this->emptyEditor()) return 'dismissed';
+        if ($before !== null || $permission) {
+            // Read only. Never repeat Escape while waiting for the UI to settle.
+            try {
+                for ($i = 0; $i < 6 && hrtime(true) + 100_000_000 < $until; ++$i) {
+                    usleep(100_000);
+                    if ($this->emptyEditor()) return 'dismissed';
+                }
+            } catch (\Throwable) {
+                // The key was sent but observing the result failed.
+            }
         }
         return 'sent';
     }

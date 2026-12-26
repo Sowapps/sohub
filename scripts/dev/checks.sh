@@ -44,8 +44,8 @@ if [[ "$action" == log && $# == 2 && $2 =~ ^[a-zA-Z0-9-]+$ ]]; then
     exit 0
 fi
 case "$action" in
-    archive-core|archive-access[12]|archive-phone|archive-web[1-3]|restore|remote|endurance|inbox|activity|archive|offers|sharing|window|browser|account|codex|claude|outage|terminal|console) ;;
-    *) echo 'Usage: checks.sh status|review NAME|log RUN|archive[-core|-access1|-access2|-phone|-web1|-web2|-web3]|restore|remote|endurance|inbox|activity|offers|sharing|window|browser|account|codex|claude|outage|terminal|console' >&2; exit 2 ;;
+    archive-core|archive-access[12]|archive-phone|archive-web[1-3]|restore|remote|endurance|inbox|activity|archive|offers|sharing|window|browser|account|codex|claude|outage|permission|terminal|console) ;;
+    *) echo 'Usage: checks.sh status|review NAME|log RUN|archive[-core|-access1|-access2|-phone|-web1|-web2|-web3]|restore|remote|endurance|inbox|activity|offers|sharing|window|browser|account|codex|claude|outage|permission|terminal|console' >&2; exit 2 ;;
 esac
 [[ $# == 1 ]] || exit 2
 python3 -IB scripts/dev/authority.py --hook verify
@@ -84,7 +84,7 @@ if [[ -f local/runtime/env.sh ]]; then
     source local/runtime/env.sh
     export SOHUB_TEST_PREFIX="$ROOT"
 fi
-unset SOHUB_REMOTE_CYCLES SOHUB_TEST_OFFER SOHUB_TEST_NGINX SOHUB_TEST_SHARING SOHUB_TEST_RENEWAL SOHUB_TEST_DIALOG SOHUB_CODEX_BASH_CHILD SOHUB_TEST_DSN
+unset SOHUB_TEST_CANCEL SOHUB_REMOTE_CYCLES SOHUB_TEST_OFFER SOHUB_TEST_NGINX SOHUB_TEST_SHARING SOHUB_TEST_RENEWAL SOHUB_TEST_DIALOG SOHUB_CODEX_BASH_CHILD SOHUB_TEST_DSN
 export PW="$(dirname "$(realpath "$(command -v playwright)")")"
 export SOHUB_TEST_SHOTS=${record%.log}
 mkdir "$SOHUB_TEST_SHOTS"
@@ -93,7 +93,7 @@ case "$action" in
 esac
 work=$(mktemp -d /tmp/sohub-check-XXXXXXXX)
 case "$action" in
-    archive*|outage|terminal|restore|console)
+    archive*|outage|permission|terminal|restore|console)
         mkdir "$work/source"
         git archive "$revision" | tar -xf - -C "$work/source"
         cd "$work/source"
@@ -104,7 +104,9 @@ case "$action" in
     restore) python3 -IBu tests/recovery.py; exit ;;
     console) python3 -IBu tests/console.py; exit ;;
     outage) SOHUB_TEST_OFFER=1 python3 -IBu tests/bridge.py codex; exit ;;
-    terminal)
+    permission|terminal)
+        SOHUB_TEST_CANCEL=1 python3 -IBu tests/bridge.py codex
+        if [[ "$action" == permission ]]; then exit 0; fi
         python3 -IB tests/interrupt.py
         php tests/editor.php
         # Independent private sockets and models. Every exit status counts.

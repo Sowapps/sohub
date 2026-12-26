@@ -105,10 +105,24 @@ final readonly class TerminalCancel implements CancelRequests
         $live = (string) Uuid::v4();
         $this->db->run("UPDATE terminal_cancel SET challenge=?, challenger=?, valid_until=clock_timestamp()
             +interval '10 seconds' WHERE contact_id=?", [$live, $viewer->id, $row['contact_id']]);
+        return ['live'=>$live] + $this->settings($viewer, $row);
+    }
+
+    private function settings(Context $viewer, array $row): array
+    {
         $enabled = $row['auto_supported'] && $this->db->run('SELECT 1 FROM automatic_cancel
             WHERE organization_id=? AND actor_id=? AND client=?',
             [$viewer->organization, $viewer->actor, $row['client']])->fetchColumn();
-        return ['live'=>$live, 'client'=>$row['client'], 'automatic'=>$enabled, 'auto_supported'=>$row['auto_supported']];
+        return ['client'=>$row['client'], 'automatic'=>$enabled, 'auto_supported'=>$row['auto_supported']];
+    }
+
+    public function preferences(string $context, string $contact): array
+    {
+        // Opening session details cannot invalidate an action already in flight.
+        return $this->db->transaction(function () use ($context, $contact) {
+            $viewer = $this->access->current($context);
+            return $this->settings($viewer, $this->live($viewer, $contact));
+        });
     }
 
     public function inspect(string $context, string $contact): array

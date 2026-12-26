@@ -3,6 +3,8 @@
     "cancelPending": "Cancelling…",
     "cancelSent": "Sent. Effect not confirmed.",
     "cancelDismissed": "Prompt dismissed.",
+    "cancelOffline": "Offline. Nothing sent.",
+    "cancelUnavailable": "Session unavailable. Nothing sent.",
     "cancelFailed": "Not sent. Nothing queued.",
     "cancelUnknown": "Delivery uncertain. Check the terminal before trying again.",
     "cancelBusy": "Cancellation already requested.",

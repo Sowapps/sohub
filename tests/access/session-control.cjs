@@ -14,7 +14,7 @@ module.exports=async(context,base)=>{
         capabilities:['sync.session.v1','terminal.capture.v1','text.receive.v1']};
     const control={automatic:false,auto_supported:true,live,client:'Claude'};
     let delayed,unblock,lose=true;
-    let count=0,commands=0,down=false;
+    let count=0,commands=0,down=false,results=0,details=0,deny=false;
     await page.route(base+'/app/v1/**',async route=>{
         const url=route.request().url();
         let result={items:[]};
@@ -40,6 +40,12 @@ module.exports=async(context,base)=>{
             await new Promise(resolve=>{unblock=resolve;});
         }
         if (down) return route.abort();
+        if (req.url().includes('/preferences/')) {
+            details++;
+            return route.fulfill({json:{...control,live:undefined}});
+        }
+        if (deny) return route.fulfill({status:404});
+        if (req.url().endsWith(ticket) && !results++) return route.abort();
         if (req.method()==='GET') return route.fulfill({json:req.url().endsWith(ticket)?{state:'sent'}:control});
         const data=req.postDataJSON();
         assert.equal(data.live,live);
@@ -67,8 +73,15 @@ module.exports=async(context,base)=>{
         assert(await page.locator('#autoCancel').isChecked());
         assert(!await page.locator('#autoCancel').evaluate(el=>el.indeterminate));
         await page.evaluate(()=>{const el=document.querySelector('#terminalCancel'); el.click(); el.click();});
+        await page.evaluate(()=>document.querySelector('#sessionDetails').close());
+        await page.locator('#details').click();
         await page.getByText(t.cancelSent,{exact:true}).waitFor();
+        assert(details>=2 && results===2,'Opening Details does not issue a challenge. Retry only the lost read.');
         assert.equal(commands,1);
+        deny=true;
+        await page.locator('#terminalCancel').click();
+        await page.getByText(t.cancelUnavailable,{exact:true}).waitFor();
+        deny=false;
         down=true;
         await page.locator('#terminalCancel').click();
         await page.getByText(t.cancelFailed,{exact:true}).waitFor();

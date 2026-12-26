@@ -72,8 +72,13 @@ final class NativeTranscript
         if (!$tail || !str_ends_with($tail, "\n")) {
             return false;
         }
+        return self::idleTail($tail, $start !== 0, $this->thread) && fstat($this->stream)['size'] === $size;
+    }
+
+    private static function idleTail(string $tail, bool $partial, string $thread): bool
+    {
         $lines = explode("\n", $tail);
-        for ($i = count($lines) - 2; $i >= ($start ? 1 : 0); --$i) {
+        for ($i = count($lines) - 2; $i >= ($partial ? 1 : 0); --$i) {
             $entry = json_decode($lines[$i], true, 64);
             if (!is_array($entry)) {
                 return false;
@@ -83,12 +88,16 @@ final class NativeTranscript
             }
             $event = $entry['payload'] ?? [];
             $type = $event['type'] ?? null;
-            if ($type === 'task_complete') {
-                return Uuid::isValid($event['turn_id'] ?? '')
+            // Codex ends an explicitly interrupted root without task_complete.
+            // This settles availability only. It never completes a reply, and
+            // injection still requires an empty verified editor on this client.
+            if ($type === 'task_complete' || ($type === 'turn_aborted' && ($event['reason'] ?? '') === 'interrupted')) {
+                return is_string($event['turn_id'] ?? null) && Uuid::isValid($event['turn_id'])
                     && ($event['root_turn_id'] ?? null) === $event['turn_id']
-                    && ($event['thread_id'] ?? $this->thread) === $this->thread;
+                    && (!array_key_exists('thread_id', $event) || $event['thread_id'] === $thread);
             }
-            if (in_array($type, ['task_started', 'turn_aborted', 'task_aborted', 'user_message'], true)) {
+            if (in_array($type, ['task_started', 'turn_aborted', 'task_aborted', 'user_message'], true)
+                || ($type === 'item_completed' && ($event['item']['type'] ?? null) === 'UserMessage')) {
                 return false;
             }
         }

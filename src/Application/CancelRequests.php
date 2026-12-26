@@ -12,6 +12,7 @@ interface CancelRequests
         string $client, bool $automatic): ?string;
 
     public function inspect(string $context, string $contact): array;
+    public function preferences(string $context, string $contact): array;
     public function configure(string $context, string $contact, string $live, bool $automatic): array;
     public function request(string $context, string $contact, string $live): string;
     public function result(string $context, string $ticket): string;

@@ -6,6 +6,7 @@
 #sessionDetails #autoCancel { flex:none; width:22px; height:22px; accent-color:var(--accent) }
 #sessionDetails #cancelResult { font-size:.875rem; color:#885400 }
 #cancelResult:empty { display:none }
+#sessionDetails #cancelResult.confirmed { color:#176b3e; font-weight:600 }
 #sessionDetails #terminalCapture:not([hidden]) { display:flex; align-items:center; gap:12px; width:100%; min-height:56px; margin-block:12px; padding:10px 14px;
     text-align:left; background:white; border:1px solid var(--muted); border-radius:10px }
 #terminalCapture svg { flex:none; color:var(--accent) }

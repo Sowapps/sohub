@@ -156,7 +156,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.server.approval:
                 self.server.approval = False
                 msg=dict(id='fc_fixture',type='function_call',name='exec_command',call_id='call_demo',
-                    arguments=json.dumps({'cmd':'printf SoHubFixture','sandbox_permissions':'require_escalated',
+                    arguments=json.dumps({'cmd':'touch fixture.txt','sandbox_permissions':'require_escalated',
                                           'justification':'Show the local test dialog?'}))
             events=[
                 dict(type='response.created',response=dict(id='resp_1',object='response',status='in_progress',output=[])),
@@ -209,7 +209,8 @@ def probe(client, browser=False, full=False, left=False, shell=False):
         (root/'tmp').mkdir()
         url='http://127.0.0.1:'+str(server.server_port)
         approval = os.getenv('SOHUB_TEST_DIALOG') == '1' and not browser
-        server.approval = approval
+        mobile_cancel = browser and client == 'codex' and os.getenv('TEST_CANCEL') == '1'
+        server.approval = approval or mobile_cancel
         server.sample = str(work/'fixture.txt')
         server.barrier = root/"held" if browser else None
         server.receipts=[]
@@ -259,7 +260,7 @@ trust_level = "trusted"
             if full:
                 # The operator's interactive layout: alternate screen, native cursor and titled rule.
                 args += ['--settings',json.dumps({'tui':'fullscreen'}),'--name','Orion · Claude']
-        if approval:
+        if approval or mobile_cancel:
             if client == 'codex':
                 args += ['--ask-for-approval','on-request']
             else:
@@ -331,9 +332,9 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                 assert not Path(server.sample).exists() and not mux('capture-pane','-p','-t',other)
                 print(client,'verified an actual permission dialog, no key sent')
                 return
-            until(lambda:'Fixture metadata' in screen(),'prepare')
+            until(lambda:('esc to cancel' if mobile_cancel else 'Fixture metadata') in screen(),'prepare')
             time.sleep(.6)
-            if browser and os.getenv('SOHUB_SESSION_SHARING') == '1':
+            if browser and not mobile_cancel and os.getenv('SOHUB_SESSION_SHARING') == '1':
                 for index in (1,2):
                     mux('send-keys','-t',target,'-l','--',f'Previous input {index}')
                     time.sleep(.4)
@@ -386,6 +387,13 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                 # and the subsequent idle boundary (15 s). Preserve the earlier phone budget.
                 peer_session = settings.get('TEST_RENEWAL') and settings.get('SOHUB_SESSION_SHARING')
                 sp.run(['node', 'tests/bridge.cjs'], env=settings, timeout=203 if peer_session else 160, check=True)
+                if mobile_cancel:
+                    assert not mux('capture-pane','-p','-t',other)
+                    assert 'esc to cancel' not in screen()
+                    assert not Path(server.sample).exists(), 'The permission must never be granted'
+                    assert server.receipts == [SAMPLE] and len(server.references)==1
+                    print('Codex permission closed through the mobile control, neighboring pane untouched')
+                    return
                 if settings.get("SOHUB_AGENT_GUIDE"):
                     assert getattr(server,"introduced",False), "Missing SoHub channel instructions"
                 expected = [SAMPLE] if settings.get('SOHUB_SESSION_SHARING') else [SAMPLE, ENCODED, SAMPLE]

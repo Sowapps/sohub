@@ -37,6 +37,12 @@ final readonly class TerminalCancels
             $this->registry->admit($id);
             $base = $web ? '/app/terminal-cancel/' : '/api/v1/terminal-cancel/';
             $key = substr($request->getPathInfo(), strlen($base));
+            if ($web && $method === 'GET' && str_starts_with($key, 'preferences/')) {
+                $contact = substr($key, 12);
+                if (!self::uuid($contact) || $request->server->get('QUERY_STRING', '') !== ''
+                    || RequestBody::read($request) !== '') throw Fault::invalid();
+                return new JsonResponse($this->actions->preferences($id, $contact), 200, self::HEADERS);
+            }
             $result = $web && str_starts_with($key, 'result/');
             if ($result) $key = substr($key, 7);
             $automatic = !$web && str_starts_with($key, 'automatic/');

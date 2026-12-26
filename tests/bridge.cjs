@@ -655,6 +655,36 @@ async function exchange(phone, token, renewed=false) {
             });
         }
         if (!renewed) await phone.locator('button.row:not([data-archived])').filter({hasText:'Temporary agent'}).click();
+        if (e.TEST_CANCEL) {
+            const screen=()=>execFileSync('tmux',['-S',e.TEST_SOCKET,'capture-pane','-p','-t',e.TEST_PANE],{encoding:'utf8'});
+            const button=phone.locator('#terminalCancel');
+            await phone.locator('#activity[data-state=permission]').waitFor();
+            assert(screen().includes('esc to cancel'));
+            await phone.locator('#draft').fill(e.TEST_SAMPLE);
+            await phone.locator('button.primary').click();
+            await phone.locator('article.outgoing').filter({hasText:e.TEST_SAMPLE}).waitFor();
+            await phone.waitForTimeout(1200);
+            assert(screen().includes('esc to cancel'),'Queued chat must not answer a permission');
+            await phone.locator('#details').click();
+            const requests=[];
+            phone.on('response',resp=>{
+                if (resp.url().includes('/terminal-cancel/')) requests.push([resp.request().method(),resp.status()]);
+            });
+            await button.tap();
+            await phone.waitForFunction(()=>document.querySelector('#cancelResult').textContent && !document.querySelector('#terminalCancel').disabled);
+            const result=await phone.locator('#cancelResult').textContent();
+            console.log('After one Escape, prompt remains:',screen().includes('esc to cancel'));
+            console.log('Mobile cancellation',requests,result);
+            assert.equal(requests.filter(([method])=>method==='POST').length,1);
+            assert.equal(result,copy.cancelDismissed);
+            assert(!screen().includes('esc to cancel'));
+            await phone.locator('#sessionDetails').evaluate(node => node.close());
+            const resumed=phone.locator('article.incoming').filter({hasText:'Echo local 42'});
+            await resumed.waitFor();
+            assert.equal(await resumed.count(),1);
+            assert.equal((await lines.next()).value,'Reply confirmed.');
+            return phone;
+        }
         if (renewed) {
             await phone.locator('#history .sessionBoundary').first().waitFor();
             assert.equal(await phone.locator('#rows .row[data-archived]').count(),0);

@@ -8,6 +8,18 @@
     const status = $('#cancelResult');
     const valid = value=>typeof value==='string' && /^[a-f0-9-]{36}$/i.test(value);
     const busy = new Set();
+    // Keep only the last brief result for this view, never an action to retry.
+    let last;
+    function show(text='',confirmed=false) {
+        status.textContent=text;
+        status.classList.toggle('confirmed',confirmed);
+    }
+    function feedback(chat,text) {
+        const confirmed=text===t.cancelDismissed;
+        if (blocked) return;
+        last={chat,id:chat.point.id,text,confirmed,until:Date.now()+60000};
+        if (sheet.open && active===chat) show(text,confirmed);
+    }
     let visit=0;
     async function exchange(path,body) {
         const response = await fetch('/app/terminal-cancel/'+path,{
@@ -34,12 +46,13 @@
     $('#details').addEventListener('click',async ()=>{
         const token=++visit, chat=active;
         label.hidden=true;
-        status.textContent='';
+        show();
         if (!chat) return;
+        if (last?.chat===chat && last.id===chat.point.id && Date.now()<last.until) show(last.text,last.confirmed);
         reflect(chat.point.id);
         if (manual.disabled || blocked || !navigator.onLine || chat.point.archived_at) return;
         try {
-            const data=await exchange(chat.point.id);
+            const data=await exchange('preferences/'+chat.point.id);
             if (visit===token && active===chat && !blocked && sheet.open) preferences(data);
         } catch { /* The manual control stays available in every state. */ }
     });
@@ -51,12 +64,14 @@
         const enabled=toggle.checked;
         busy.add(id);
         reflect(id);
-        status.textContent=configure?'':t.cancelPending;
-        let submitted=false;
+        if (configure) show();
+        else feedback(chat,t.cancelPending);
+        let submitted=false,accepted=false;
         try {
             if (!here() || !navigator.onLine || chat.point.archived_at) throw Error();
             const {live,client,auto_supported}=await exchange(id);
-            if (!valid(live) || !here() || lateRead(epoch)) throw Error();
+            if (!valid(live) || blocked || active!==chat || chat.point.id!==id || chat.point.archived_at
+                || lateRead(epoch) || (configure && !here())) throw Error();
             if (configure) {
                 if (!auto_supported || toggle.dataset.client!==client) throw Error();
                 const data=await exchange(id,{live,action:'configure',automatic:enabled});
@@ -67,29 +82,42 @@
             submitted=true;
             const {ticket}=await exchange(id,{live,action:'cancel'});
             if (!valid(ticket)) throw Error();
+            accepted=true;
             const deadline=Date.now()+12000;
-            while (here() && Date.now()<deadline) {
+            // Only observe the accepted ticket. Closing the sheet must not lose
+            // its outcome or cause another key press.
+            while (!blocked && chat.point.id===id && Date.now()<deadline) {
                 await new Promise(resolve=>setTimeout(resolve,650));
-                if (!here()) return;
-                const {state}=await exchange('result/'+ticket);
+                if (blocked || !navigator.onLine || chat.point.id!==id) throw Error();
+                let state;
+                try { ({state}=await exchange('result/'+ticket)); }
+                catch (error) {
+                    if (!error.status || error.status>=500) continue;
+                    throw error;
+                }
                 if (state==='pending') continue;
-                if (here()) status.textContent={sent:t.cancelSent,dismissed:t.cancelDismissed,
-                    failed:t.cancelFailed}[state] || t.cancelUnknown;
+                if (chat.point.id!==id) return;
+                feedback(chat,{sent:t.cancelSent,dismissed:t.cancelDismissed,
+                    failed:t.cancelFailed}[state] || t.cancelUnknown);
                 if (here()) refreshVisible();
                 return;
             }
             throw Error();
         } catch (error) {
-            if (!here()) return;
+            if (blocked || chat.point.id!==id) return;
             if (configure) {
+                if (!here()) return;
                 toggle.indeterminate=true;
                 status.textContent=t.actionFailed;
                 try {
-                    const data=await exchange(id);
+                    const data=await exchange('preferences/'+id);
                     if (here() && !lateRead(epoch)) preferences(data);
                 } catch { /* Reopen the sheet to verify. Never retry a configuration write. */ }
             }
-            else status.textContent=error.status===429?t.cancelBusy:submitted?t.cancelUnknown:t.cancelFailed;
+            else feedback(chat,accepted ? t.cancelUnknown :
+                error.status===429 ? t.cancelBusy :
+                [401,403,404].includes(error.status) || chat.point.archived_at ? t.cancelUnavailable :
+                submitted ? t.cancelUnknown : !navigator.onLine ? t.cancelOffline : t.cancelFailed);
         } finally {
             busy.delete(id);
             if (active?.point.id===id) reflect(id);

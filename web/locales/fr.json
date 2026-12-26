@@ -3,6 +3,8 @@
     "cancelPending": "Annulation en cours…",
     "cancelSent": "Commande transmise. Effet non confirmé.",
     "cancelDismissed": "Invite fermée.",
+    "cancelOffline": "Hors connexion. Commande non envoyée.",
+    "cancelUnavailable": "Session inaccessible. Commande non envoyée.",
     "cancelFailed": "Commande non transmise. Aucun envoi différé.",
     "cancelUnknown": "Transmission incertaine. Vérifie le terminal avant de réessayer.",
     "cancelBusy": "Une annulation vient d’être demandée.",
