@@ -33,7 +33,7 @@ const messageView = (() => {
             if (!['open','download'].includes(kind) || !line(label,80) || !line(url,2048)
                 || !/^https:\/\/[^/\s?#]/i.test(url) || /\s/.test(url) || /^https:\/\/[^/?#]*@/i.test(url)
                 || (detail !== undefined && !line(detail,140))
-                || (icon !== undefined && !['link','download'].includes(icon))) return null;
+                || (icon !== undefined && icon !== (kind === 'download' ? 'download' : 'link'))) return null;
             const link = anchor(url,'');
             if (!link) return null;
             const download = kind === 'download';

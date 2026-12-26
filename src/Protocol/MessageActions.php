@@ -26,6 +26,9 @@ final class MessageActions
             throw Fault::invalid();
         }
         foreach ($group->items as $item) {
+            if (isset($item->icon) && $item->icon !== ($item->kind === 'download' ? 'download' : 'link')) {
+                throw Fault::invalid();
+            }
             $url=$item->url;
             if (!str_starts_with($url,'https://') || preg_match('/[\s\p{C}\\\\]/u',$url)
                 || !filter_var($url,FILTER_VALIDATE_URL) || parse_url($url, PHP_URL_USER)!==null) {

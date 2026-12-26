@@ -16,9 +16,10 @@ final class LaunchState {
         if (phase == Phase.WAITING) phase = Phase.STARTED;
     }
 
-    boolean recover() {
+    boolean recover(Runnable cancelPending) {
         if (phase == Phase.DONE || phase == Phase.RECOVERY) return false;
         phase = Phase.RECOVERY;
+        cancelPending.run();
         return true;
     }
 

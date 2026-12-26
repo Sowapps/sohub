@@ -20,7 +20,7 @@ module.exports = async function drawer(context,base) {
     const older=question('Old decision');
     const choices=Array.from({length:10},(_,i)=>question('Choice '+i));
     answered.answered_by=crypto.randomUUID();
-    expired.question_until='2021-01-01T10:00:00Z';
+    expired.question_until=new Date(Date.now()-30000).toISOString();
     const item=message('Picture');
     item.direction='outgoing';
     item.content.images=[crypto.randomUUID()];
@@ -67,6 +67,11 @@ module.exports = async function drawer(context,base) {
         const draft=page.locator('#draft');
         await draft.fill('Draft stays here');
         await draft.blur();
+        await page.evaluate(()=>{
+            window.realNow=Date.now;
+            Date.now=()=>window.realNow()-120000;
+            clockOffset=120000;
+        });
         await page.locator('#openDrawer').tap();
         const panel=page.locator('#threadDrawer');
         const latestRow=panel.locator('.drawerLatest');
@@ -86,6 +91,7 @@ module.exports = async function drawer(context,base) {
             assert(await detail.locator('.questionSend').isHidden());
             await back.tap();
         }
+        await page.evaluate(()=>{Date.now=window.realNow; clockOffset=0;});
         for (const width of [320,1280,393]) {
             await page.setViewportSize({width,height:760});
             assert(await panel.evaluate(n=>Math.abs(n.getBoundingClientRect().right-innerWidth)<1 &&
@@ -332,7 +338,7 @@ async function actions(context,base) {
         plan:{key:'M',version:1,title:'New mobile plan',progress:'0–100%',duration:'10 min',lots:[{name:'Review',result:'Preview',duration:'10 min'}]}}];
     const items=[apk,plan,...['inline','icon','full','row','stack'].map(layout=>message('**'+layout+'**',{
         layout,items:['row','stack'].includes(layout)?[open,{...open,label:'A'.repeat(80)}]:[open]
-    })),...['javascript:alert(1)','https://invalid@example.org','http://example.org','https://bad host'].map(url=>
+    })),message('Rejected destination',{layout:'icon',items:[{...open,icon:'download'}]}),...['javascript:alert(1)','https://invalid@example.org','http://example.org','https://bad host'].map(url=>
         message('Rejected destination',{layout:'row',items:[open,{...open,url}]}))];
     await page.route(base+'/app/v1/**',async route=>{
         const request=route.request(),url=new URL(request.url());
@@ -363,7 +369,7 @@ async function actions(context,base) {
         const groups=history.locator('.messageActions');
         await groups.first().waitFor();
         assert.equal(await groups.count(),6);
-        assert.equal(await history.getByText('Rejected destination').count(),4);
+        assert.equal(await history.getByText('Rejected destination').count(),5);
         assert.equal(await history.locator('.messageBody strong').count(),6);
         const card=history.locator('[data-layout=card] a');
         assert.equal(await card.getAttribute('download'),'');

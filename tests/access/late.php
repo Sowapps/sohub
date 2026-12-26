@@ -122,6 +122,11 @@ for ($i=0; $i<20; $i++) {
 $tail = $late('eligible-tail');
 $f->check(array_column($call(Operation::Inbox,$all)['items'],'message_id')===[$tail['id']],
     'A full rejected page cannot hide a valid later delivery');
+$backlog = [];
+foreach (range(1,23) as $i) $backlog[] = $late('backlog-'.$i)['id'];
+$f->check(array_column($call(Operation::Inbox,$all)['items'],'message_id')===array_slice($backlog,-20),
+    'The device sees the latest page in chronological order across a large backlog');
+$f->check($call(Operation::Inbox,$filter)['items'][0]['message_id']===$tail['id'], 'A peer queue retains FIFO order');
 $late('revoked');
 $f->sql('UPDATE access_context SET revoked_at=now() WHERE id=?', [$active['id']]);
 $f->check(!$call(Operation::Inbox, $filter)['items'], 'Revoked sender blocks late access');

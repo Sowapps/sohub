@@ -7,7 +7,6 @@ CREATE UNLOGGED TABLE terminal_cancel (
     link uuid NOT NULL,
     client text NOT NULL CHECK (client ~ '^[a-z][a-z0-9_-]{0,31}$'),
     auto_supported boolean NOT NULL,
-    automatic_delivery uuid,
     announced_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     challenge uuid,
     challenger uuid REFERENCES access_context ON DELETE CASCADE,
@@ -29,4 +28,9 @@ CREATE TABLE automatic_cancel (
     client text NOT NULL CHECK (client ~ '^[a-z][a-z0-9_-]{0,31}$'),
     PRIMARY KEY (organization_id, actor_id, client),
     FOREIGN KEY (organization_id, actor_id) REFERENCES membership ON DELETE CASCADE
+);
+
+-- This authorization is single-use even after a relay or database restart.
+CREATE TABLE automatic_cancel_used (
+    delivery_id uuid PRIMARY KEY REFERENCES delivery ON DELETE CASCADE
 );

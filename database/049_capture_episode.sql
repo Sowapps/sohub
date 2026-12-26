@@ -25,6 +25,9 @@ BEGIN
         IF NEW.episode_since IS NULL OR NEW.observed_at-OLD.observed_at>interval '15 seconds' THEN
             NEW.episode_since=NEW.observed_at;
         END IF;
+    ELSIF NEW.state='paused' THEN
+        NEW.episode_since=NULL;
+        NEW.known_since=NULL;
     ELSIF NEW.capture_episode IS NOT NULL THEN
         NEW.episode_since=NULL;
         IF NEW.known_since IS NULL OR NEW.observed_at-OLD.observed_at>interval '15 seconds' THEN

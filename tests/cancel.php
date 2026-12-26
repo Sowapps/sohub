@@ -18,6 +18,9 @@ foreach (['AgentClient','Activity','CancelChannel','Cancellation','CancelTarget'
     $question = $rule."\n  Submit\n  Choose one\n  \033[7m❯ 1. First\033[0m\n    2. Type something\n  Enter to select · Esc to cancel\n".$rule;
     $accept = static fn ($frame) => TmuxCancellation::dismissible(AgentClient::Claude, $frame, 2, 3);
     $check($accept($question), 'Complete native question');
+    $check(!$accept(str_replace("\033[7m", "\033[0m", $question))
+        && !$accept(str_replace('Choose one', 'Thinking… Esc to interrupt', $question))
+        && !$accept(str_replace('Choose one', '❯ local draft', $question)), 'Reject reset style, work and draft');
     foreach (['Do you want to proceed?', '1. Yes', 'SoHub [plan]', 'Allow once', 'Permission required'] as $title) {
         $check(!$accept(str_replace('Choose one', $title, $question)), 'Approval or linked form');
     }

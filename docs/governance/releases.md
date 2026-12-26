@@ -463,3 +463,21 @@ The operator approved one message carrying text and a decision, ordered grouped 
 | Availability | Separate queue state from provider observations and identify a live native Claude question. | Stale readings do not establish exhaustion. No repeated alert in a second window. See `tests/editor.php` and `tests/access/{quota,guided}.cjs`. |
 
 Use the schema upgrade path with a verified backup. No direct rollback to code predating the batch columns and new form shape. Device and gateway checks carried over from AS remain open.
+
+### AU · v1.2.0-r13 development candidate · 26 December
+
+The operator approved one review path from the list and the shortcut, device recovery after the reported r4 shutdown, remote cancellation and a common version. The v1.1 denominator and stable release remain unchanged. See [mobile behavior](../protocol/mobile-au.md), [Android checks](../android.md) and [operating changes](changes.md).
+
+| Requirement | Acceptance scenario | Counterexample and evidence |
+| --- | --- | --- |
+| Launch | Complete the handoff or show a recovery action. Reopen after leaving the browser. | Simulate the original helper error, missing provider, early return and a late callback in `tests/android-launch.py`. The specific device failure remains unconfirmed. |
+| Cancel | From session details send one priority action even on an unknown widget. Distinguish key sent from dismissal. | Double tap, stale connection or an offline interval never queues another key. See `tests/access/session-control.cjs` and [terminal tests](../protocol/cancel.md). |
+| Resume | Opt in per client to dismiss one recognized Claude selection for a waiting delivery. Resume in order on fresh editor evidence. | Refuse work, a draft, permission, unknown style or repeat after purge. Exercise manual Codex and Claude with local model fixtures. See `tests/cancel.php`, `tests/access/automatic-cancel.php` and `tests/terminal.py`. |
+| Image | After persistent uncertainty show one temporary image in the active authorized chat. Expire the view and export menu after ten minutes. | Competing views cannot claim twice. A pause cannot restore eligibility. Keep manual use independent. See `tests/access/capture.php` and `session-control.cjs`. |
+| Speed | On arrival or wake render the last authorized message before opening receipts. Read up to five at once. | Test an older server, stale fifth receipt, second window, pending draft and more than a page. See `tests/access/burst.cjs`, `wake-queue.cjs` and `late.php`. |
+| Detail | Both entries open the same card with the same actions. Back restores the list. Only an explicit jump locates the source. | Exercise skewed time, older answers and a changed thread with `tests/access/thread-drawer.cjs`. See [interaction design](../design/drawer-au.md). |
+| Actions | Offer six layouts and download a fixture after one tap. Find the original action in the drawer. | Refuse credentials, unsafe URLs and a misleading icon. See `tests/access/batch.php` and `thread-drawer.cjs`. Test the protected download separately on Android. |
+| Version | Match the served revision, both connector versions and the signed APK. Increase the installation code while keeping the signing identity. | Use `tests/version-manifest.py` to distinguish a version-only change from a component edit. Reject a different certificate or a lower code. |
+| Delivery | Rehearse migrations 048 and 049 with retained records. Run the release matrix, verify a backup and check both relay bindings after delivery. | Do not accept client tests on changed client inputs. Never recover a production database by just reverting code. |
+
+Keep the device update, cold and repeated launches, browser return, delayed image share, address bar and dictation trial open until observed. No new stable publication or gateway change.

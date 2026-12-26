@@ -39,6 +39,8 @@ use Symfony\Component\HttpFoundation\Request;
     $poll($link);
     $confirm($link, 200);
     $f->sql('UPDATE terminal_cancel SET next_press=NULL WHERE contact_id=?', [$contact]);
+    $f->sql("UPDATE terminal_cancel SET announced_at=now()-interval '2 minutes' WHERE contact_id=?", [$contact]);
+    $relay->purge();
     $replacement = $f->id('auto-replacement');
     $poll($replacement);
     $confirm($link, 404);

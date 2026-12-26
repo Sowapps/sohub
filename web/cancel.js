@@ -22,12 +22,14 @@
         label.hidden=!data.auto_supported;
         if (label.hidden) return;
         label.querySelector('strong').textContent=t.autoCancel.replace('{client}',data.client);
+        toggle.indeterminate=false;
         toggle.checked=data.automatic;
         toggle.dataset.client=data.client;
+        toggle.disabled=manual.disabled;
     }
     function reflect(id) {
         manual.disabled=busy.has(id);
-        toggle.disabled=manual.disabled;
+        toggle.disabled=manual.disabled || toggle.indeterminate;
     }
     $('#details').addEventListener('click',async ()=>{
         const token=++visit, chat=active;
@@ -44,7 +46,7 @@
     async function perform(configure) {
         const chat=active, id=chat?.point.id;
         if (!id || busy.has(id)) return;
-        const token=++visit;
+        const token=++visit, epoch=startRead();
         const here=()=>token===visit && active===chat && sheet.open && !blocked;
         const enabled=toggle.checked;
         busy.add(id);
@@ -54,7 +56,7 @@
         try {
             if (!here() || !navigator.onLine || chat.point.archived_at) throw Error();
             const {live,client,auto_supported}=await exchange(id);
-            if (!valid(live) || !here() || !navigator.onLine) throw Error();
+            if (!valid(live) || !here() || lateRead(epoch)) throw Error();
             if (configure) {
                 if (!auto_supported || toggle.dataset.client!==client) throw Error();
                 const data=await exchange(id,{live,action:'configure',automatic:enabled});
@@ -79,7 +81,14 @@
             throw Error();
         } catch (error) {
             if (!here()) return;
-            if (configure) { toggle.checked=!enabled; status.textContent=t.actionFailed; }
+            if (configure) {
+                toggle.indeterminate=true;
+                status.textContent=t.actionFailed;
+                try {
+                    const data=await exchange(id);
+                    if (here() && !lateRead(epoch)) preferences(data);
+                } catch { /* Reopen the sheet to verify. Never retry a configuration write. */ }
+            }
             else status.textContent=error.status===429?t.cancelBusy:submitted?t.cancelUnknown:t.cancelFailed;
         } finally {
             busy.delete(id);

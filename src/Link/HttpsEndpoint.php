@@ -167,8 +167,8 @@ final readonly class HttpsEndpoint
                 && \Symfony\Component\Uid\Uuid::isValid($parts[1])
                 && ($parts[2] === 'auto' || \Symfony\Component\Uid\Uuid::isValid($parts[2]))
                 ? $parts[1].'/'.$parts[2] : null;
-            $capture = count($picture)===1 && preg_match('/^sohub-capture:\s*([0-9a-f-]{36})$/iD',reset($picture),$match)
-                && \Symfony\Component\Uid\Uuid::isValid($match[1]) ? $match[1] : null;
+            $capture = count($picture)===1 && preg_match('~^sohub-capture:\s*((?:auto/)?([0-9a-f-]{36}))$~iD',reset($picture),$match)
+                && \Symfony\Component\Uid\Uuid::isValid($match[2]) ? strtolower($match[1]) : null;
             $hint = preg_grep('/^sohub-idle-seconds:/i', $headers);
             $idle = count($hint) === 1 && preg_match('/^sohub-idle-seconds:\s*([1246])$/iD', reset($hint), $match)
                 ? (int) $match[1] : 1;

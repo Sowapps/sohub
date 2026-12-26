@@ -15,7 +15,8 @@ final readonly class WebInbox
 
     // Reading the envelope alone does not establish receipt. The authenticated
     // browser acknowledges the exact version it decoded in a second request.
-    public function pending(Context $caller, ?string $peer = null, ?string $delivery = null, bool $alertsOnly = false): array
+    public function pending(Context $caller, ?string $peer = null, ?string $delivery = null, bool $alertsOnly = false,
+        bool $newest = false): array
     {
         if (!$caller->source || !in_array(Operation::History, $caller->operations, true)
             || !in_array(Operation::Inbox, $caller->operations, true)) {
@@ -24,11 +25,16 @@ final readonly class WebInbox
         $access = new CurrentAccess($this->db);
         // The page boundary applies after the final sender and target checks.
         // Skip a denied page using the last examined ID, without returning a cursor.
-        $after = null;
+        $after = $newest ? 'ffffffff-ffff-ffff-ffff-ffffffffffff' : '00000000-0000-0000-0000-000000000000';
+        $direction = $newest ? 'DESC' : 'ASC';
+        $comparison = $newest ? '<' : '>';
         $items = [];
         do {
-            $rows = $this->db->run(<<<'SQL'
-                SELECT m.*, a.context_id, a.delegation_id, a.session_id, d.id AS delivery_id, d.revision
+            // The shared inbox starts at its newest page. Lock a page in the
+            // same order as grouped receipts, even when reading backwards.
+            $rows = $this->db->run(<<<SQL
+                WITH page AS (
+                SELECT m.*, a.context_id, a.delegation_id, a.session_id, d.id AS delivery_id, d.revision AS delivery_revision
                 FROM delivery d JOIN message m ON m.id = d.message_id
                 JOIN message_audit a ON a.message_id = m.id
                 JOIN contact_point p ON p.id = m.target_id AND p.instance_id = m.target_instance_id
@@ -57,10 +63,15 @@ final readonly class WebInbox
                     )
                     AND NOT EXISTS (SELECT 1 FROM host_binding b WHERE b.target_id = p.id AND b.revoked_at IS NULL)
                     AND NOT EXISTS (SELECT 1 FROM delivery_attempt t WHERE t.delivery_id = d.id)
-                    AND d.id > coalesce(?::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
-                ORDER BY d.id LIMIT 20 FOR UPDATE OF d
+                    AND d.id {$comparison} ?::uuid
+                ORDER BY d.id {$direction} LIMIT 20
+                )
+                SELECT page.* FROM page JOIN delivery lock_row
+                    ON lock_row.id=page.delivery_id AND lock_row.revision=page.delivery_revision
+                ORDER BY lock_row.id FOR UPDATE OF lock_row
                 SQL, [$caller->id, $caller->organization, $caller->source, $peer, $delivery,
                     $alertsOnly ? 'false' : 'true', $alertsOnly ? 'false' : 'true', $after])->fetchAll(PDO::FETCH_ASSOC);
+            if ($newest) $rows = array_reverse($rows);
             foreach ($rows as $row) {
                 $after = $row['delivery_id'];
                 try {
@@ -72,13 +83,13 @@ final readonly class WebInbox
                     }
                     continue;
                 }
-                $items[] = ['id' => $row['delivery_id'], 'revision' => $row['revision'],
+                $items[] = ['id' => $row['delivery_id'], 'revision' => $row['delivery_revision'],
                     'contact_point_id' => $row['source_id'], 'message_id' => $row['id'],
                     'text' => json_decode($row['content'], flags: JSON_THROW_ON_ERROR)->text];
                 if (count($items) === 20) break 2;
             }
         } while (count($rows) === 20);
-        return ['items' => $items];
+        return ['items' => $newest ? array_reverse($items) : $items];
     }
 
     // Share exactly the same predicate between the indicator and its removal.

@@ -25,6 +25,7 @@ public final class LaunchActivity extends LauncherActivity {
     private final LaunchState state = new LaunchState();
     private final Handler timer = new Handler(Looper.getMainLooper());
     private boolean visible;
+    private TwaLauncher pending;
 
     @Override
     protected boolean shouldLaunchImmediately() {
@@ -53,7 +54,7 @@ public final class LaunchActivity extends LauncherActivity {
     @Override
     protected TwaLauncher createTwaLauncher() {
         // Keep the helper's provider selection, task identity and notification delegation.
-        return new TwaLauncher(this, getMetadata().launchingBrowser, SessionStore.makeSessionId(getTaskId()),
+        return pending = new TwaLauncher(this, getMetadata().launchingBrowser, SessionStore.makeSessionId(getTaskId()),
                 new SharedPreferencesTokenStore(this), getMetadata().launchingBrowserToken) {
             @Override
             public void launch(TrustedWebActivityIntentBuilder builder, CustomTabsCallback callback,
@@ -104,8 +105,11 @@ public final class LaunchActivity extends LauncherActivity {
     }
 
     private void recover(String reason) {
-        if (isFinishing() || isDestroyed() || !state.recover()) return;
-        timer.removeCallbacksAndMessages(null);
+        if (isFinishing() || isDestroyed() || !state.recover(() -> {
+            timer.removeCallbacksAndMessages(null);
+            // Stop delayed service and splash callbacks before they can grant access to shared URIs.
+            if (pending != null) pending.destroy();
+        })) return;
         Log.w("SoHubLaunch", reason);
         LaunchRecovery.show(this);
     }

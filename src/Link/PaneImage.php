@@ -12,12 +12,18 @@ final class PaneImage
         return self::render(null) === '';
     }
 
-    public static function snapshot(NativeTranscript $log): ?string
+    public static function snapshot(NativeTranscript $log, bool $automatic = false): ?string
     {
         $log->verify();
         if (!$log->editor->current()) return null;
         $frame = $log->editor->frame($columns);
         if (!$frame || !$columns) return null;
+        if ($automatic) {
+            $client = $log->editor->client;
+            $running = $client === AgentClient::Codex && $log->running(time()+1) !== null;
+            if (Activity::classify($client, $frame[0], $frame[1], $frame[2], $running,
+                    !$running && $log->idle()) !== 'unknown') return null;
+        }
         $png = self::render($columns."\n".$frame[0]);
         $log->verify();
         return $png && $log->editor->current() ? $png : null;

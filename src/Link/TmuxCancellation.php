@@ -32,17 +32,18 @@ final readonly class TmuxCancellation implements CancelTarget
         $rows = explode("\n", rtrim($frame, "\n"));
         $plain = preg_replace('/\x1b\[[0-9;:]*m/', '', $rows);
         $bottom = count($rows) - 1;
-        if ($bottom <= $y + 1 || $bottom - $y > 24 || !preg_match('/^─{20,}$/uD', $plain[$bottom])
-            || !preg_match('/^  Enter to select · Esc to cancel$/uD', $plain[$bottom-1])
-            || !preg_match('/\x1b\[[0-9;:]*m❯ [1-9]\. /u', $rows[$y])) return false;
-        $top = $y - 1;
-        while ($top >= 0 && $bottom - $top <= 32 && !preg_match('/^─{20,}$/uD', $plain[$top])) --$top;
-        if ($top < 0 || $bottom - $top > 32 || $plain[$top] !== $plain[$bottom]) return false;
-        $widget = implode("\n", array_slice($plain, $top+1, $bottom-$top-2));
-        if (preg_match('/sohub|\b(?:allow|approve|approval|permission|proceed|trust|execute|command|confirm|yes|no)\b/iu', $widget)) {
-            return false;
+        // Only the pinned single-choice layout. Reject unrecognized titles, editor
+        // text, activity indicators and extra rows instead of guessing intent.
+        if ($y !== 3 || $bottom < 6 || $bottom > 13 || !preg_match('/^─{20,}$/uD', $plain[0])
+            || $plain[0] !== $plain[$bottom] || $plain[1] !== '  Submit' || $plain[2] !== '  Choose one'
+            || $plain[$bottom-1] !== '  Enter to select · Esc to cancel'
+            || $plain[$bottom-2] !== '    '.($bottom-4).'. Type something'
+            || !preg_match('/^  \x1b\[7m❯ 1\. [^\x1b]+\x1b\[0m$/uD', $rows[$y])) return false;
+        for ($i = $y + 1; $i < $bottom - 2; $i++) {
+            if (!str_starts_with($plain[$i], '    '.($i - 2).'. ')) return false;
         }
-        return preg_match('/^  Submit\n/', $widget) && preg_match('/^    [1-9]\. Type something$/mD', $widget);
+        $options = implode("\n", array_slice($plain, $y, $bottom-$y-2));
+        return !preg_match('/sohub|interrupt|thinking|working|[›❯].*[›❯]|\b(?:allow|approve|approval|permission|proceed|trust|execute|command|confirm|yes|no)\b/iu', $options);
     }
 
     private function observe(?array &$position = null): ?string

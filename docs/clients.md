@@ -4,6 +4,10 @@ Last checked on 26 December 2026. Record the date, executable and launch mode, o
 
 ## What was exercised
 
+On 26 December 2026, Codex CLI 0.179.0 and Claude Code 2.1.358 were run in isolated tmux sessions with local model fixtures. Codex accepted Escape on an unknown menu. Claude received a manual interruption during work. The native terminal check also covers five ordered messages including an image. The [automatic rule](protocol/cancel.md) accepts only a pinned Claude selection fixture. Escape is client-specific, and delivery of a key alone proves no change of state. A reset color sequence, a typing cursor, a work indicator or a permission prompt must fail the automatic check. A local fixture cannot establish compatibility with every layout.
+
+On Android Browser Helper 2.8.0 with AndroidX Browser 1.10.0, a simulated quality error triggers the original callback exception on the JVM. A late splash callback could grant access before starting an activity. The recovery path now cancels the pending launcher first. Run the [Android checks](android.md) and record device evidence independently.
+
 On 26 December the Claude Code terminal showed a numbered selection with “Type something”, “Submit”, “Enter to select” and “Esc to cancel” while no prompt could accept text. The linked process and a quota reading alone cannot identify that state. Require the current styled selection and controls to report a question. Never synthesize a selection. Check both the live cursor and a historical quotation in `tests/editor.php`. See [ordered input](protocol/batch.md) for the Codex and Claude loopback exercise and its interpretation.
 
 | Component | Evidence and scope |

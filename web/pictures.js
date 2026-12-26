@@ -64,13 +64,21 @@ const pictures = (() => {
     document.addEventListener('visibilitychange',purge);
     window.addEventListener('pageshow',purge);
     const file = item => new File([item.blob],'ecran-'+new Date(item.at).toISOString().slice(0,16).replace(/[:T]/g,'-')+'.png',{type:'image/png'});
+    document.addEventListener('sohub-picture-expired', event=>{
+        const menu=document.querySelector('#itemMenu');
+        if (menu?.dataset.picture===event.detail) {
+            menu.close();
+            menu.replaceChildren();
+        }
+    });
     function options(item) {
+        if (expired(item)) return false;
         const image = file(item);
         return touch.menu(t.terminalCapture,[
-            {icon:'save',label:t.saveImage,run:() => attachments.save(image)},
-            ...(navigator.canShare?.({files:[image]}) ? [{icon:'share',label:t.shareImage,run:() => navigator.share({files:[image]}).catch(() => {})}] : []),
+            {icon:'save',label:t.saveImage,run:() => !expired(item) && attachments.save(image)},
+            ...(navigator.canShare?.({files:[image]}) ? [{icon:'share',label:t.shareImage,run:() => !expired(item) && navigator.share({files:[image]}).catch(() => {})}] : []),
             {icon:'remove',danger:true,label:t.removeItem,run:() => remove(item)},
-        ]);
+        ],'',item.id);
     }
 
     // A conversation keeps its pictures when its session is opened again: every earlier part of the thread counts.
@@ -133,5 +141,5 @@ const pictures = (() => {
         if (earlier) for (const row of chat.history) if (row.earlier) contacts.add(row.earlier);
         return list.filter(item=>contacts.has(item.contact) && !expired(item)).reverse();
     }
-    return {add,remove,place,source,file,album};
+    return {expired,add,remove,place,source,file,album};
 })();

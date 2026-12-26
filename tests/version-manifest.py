@@ -39,6 +39,8 @@ assert changed(inspect(version_only + [('fix', {b'web/a.js': None})])) == {'web'
 assert changed(inspect(version_only + [('fix', {b'src/Link/Shared.php': None})])) == {'server', 'connector'}
 assert changed(inspect(version_only + [('fix', {b'scripts/remote/link.php': (b'100755', b'blob')})])) == {'connector'}
 assert changed(inspect(version_only + [('fix', {b'database/001.sql': entry})])) == {'server'}
+for path in (b'scripts/dev/driver.py', b'scripts/dev/forge-link.py'):
+    assert changed(inspect(version_only + [('fix', {path: entry})])) == {'connector'}
 updated = inspect(version_only + [('fix', {b'android/Launcher.java': entry})])
 assert changed(updated) == {'android'} and updated['androidBaseline']['changed'] is True
 assert updated['components']['android']['lastChange'] == {'revision': 'fix', 'version': 'v1.2.0-r5'}

@@ -186,14 +186,14 @@
     });
     zoom.addEventListener('click',()=>zoom.setAttribute('aria-pressed',String(viewport.classList.toggle('zoomed'))));
     refresh.addEventListener('click',()=>capture());
-    download.addEventListener('click',()=>{ if (shown) attachments.save(pictures.file(shown)); });
+    download.addEventListener('click',()=>{ if (shown && !pictures.expired(shown)) attachments.save(pictures.file(shown)); });
     erase.addEventListener('click',()=>{
         const item = shown;
         dismiss();
         if (item) void pictures.remove(item);
     });
     document.addEventListener('sohub-picture',event=>{
-        if (blocked || dialog.open || !active) return;
+        if (blocked || dialog.open || !active || pictures.expired(event.detail)) return;
         clear();
         title.textContent = t.computerScreen;
         refresh.hidden = true;

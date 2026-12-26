@@ -159,6 +159,7 @@ $links=fn(array $link)=>$text('**Latest build**')+['actions'=>['layout'=>'card',
 foreach (['javascript:void(0)','http://example.test','https://user@example.test','https://a.test/ path'] as $i=>$url) {
     $f->check($publish($links(['url'=>$url]+$item),$ids[0],'invalid-url-'.$i)['isError'], 'Unsafe URL refused');
 }
+$f->check($publish($links(['icon'=>'link']+$item),$ids[0],'wrong-icon')['isError'], 'Misleading icon refused');
 $link=$publish($links($item),$ids[0],'card');
 $f->check(!($link['isError']??false),'Session publishes an HTTPS download');
 $f->check($publish($links(['label'=>'Changed']+$item),$ids[0],'card')['isError'], 'A changed label changes the request');

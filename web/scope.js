@@ -158,12 +158,13 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
             const remaining = pending.filter(row=>!priority.includes(row));
             const batches = priority.length ? [priority] : [];
             for (let i=0;i<remaining.length;i+=size) batches.push(remaining.slice(i,i+size));
-            let startedRead = false;
+            let startedRead = false, moreHere = false;
             for (const group of batches) {
                 if (stale(epoch)) return;
                 try {
                     if (await acknowledge(group, 'deferred') && !stale(epoch)) {
                         for (const item of group) inbox?.received(item);
+                        if (group!==priority && group.some(here)) moreHere = true;
                         if (current && current===active && group===priority && !current.sending) {
                             startedRead = true;
                             if (current.syncing) current.refreshAfterRead = true;
@@ -194,7 +195,7 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
                 chat.receiptFailed = false;
                 renderChat();
             }
-            if (refresh && chat && (!startedRead || current!==chat) && !chat.sending && result.items.some(item=>item.contact_point_id===chat.point.id)) {
+            if (refresh && chat && (!startedRead || moreHere || current!==chat) && !chat.sending && result.items.some(item=>item.contact_point_id===chat.point.id)) {
                 if (chat.syncing) chat.refreshAfterRead = true;
                 else await syncHistory(false, true);
             }
@@ -216,6 +217,19 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
                         // Another window may have won the exact receipt.
                         // Never decrement a counter on the strength of a refusal.
                         if (group.length===1) delete group[0].unopened;
+                        else for (const item of group) {
+                            if (chat !== active || stale(epoch) || !chat.authorized || chat.syncing || chat.pendingJump
+                                || chat.seeking || $('#conversation').hidden || document.querySelector('dialog[open]')) break;
+                            if (!chat.history.includes(item) || !item.unopened) continue;
+                            const receipt=item.unopened;
+                            try {
+                                if (!await acknowledge([receipt], 'opened')) break;
+                            } catch (individual) {
+                                if (individual.message !== 'not_found') throw individual;
+                            }
+                            if (item.unopened===receipt) delete item.unopened;
+                        }
+                        again = true;
                         refresh = true;
                         if (chat === active && !stale(epoch)) await syncHistory(false, true);
                         return;

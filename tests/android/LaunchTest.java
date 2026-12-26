@@ -12,7 +12,7 @@ public final class LaunchTest {
     private final LaunchState state = new LaunchState();
     private final List<String> reasons = new ArrayList<>();
     private final LaunchCallback callback = new LaunchCallback(state::completed, reason -> {
-        if (state.recover()) reasons.add(reason);
+        if (state.recover(() -> {})) reasons.add(reason);
     });
 
     public static void main(String[] args) {
@@ -48,12 +48,26 @@ public final class LaunchTest {
         assert warm.state.phase() == LaunchState.Phase.RECOVERY;
 
         LaunchTest missing = new LaunchTest();
-        assert missing.state.recover();
+        assert missing.state.recover(() -> {});
         missing.state.started();
         assert !missing.state.completed();
         assert missing.state.phase() == LaunchState.Phase.RECOVERY;
         missing.state.close();
-        assert !missing.state.recover();
+        assert !missing.state.recover(() -> {});
+
+        LaunchTest timeout = new LaunchTest();
+        List<String> grants = new ArrayList<>();
+        boolean[] connected = {true};
+        Runnable lateSplash = () -> {
+            if (connected[0]) {
+                grants.add("shared-image");
+                timeout.state.started();
+            }
+        };
+        assert timeout.state.recover(() -> connected[0] = false);
+        lateSplash.run();
+        assert grants.isEmpty() && timeout.state.phase() == LaunchState.Phase.RECOVERY;
+        assert !timeout.state.recover(() -> { throw new AssertionError("Cancelled twice"); });
 
         LaunchTest offline = new LaunchTest();
         offline.state.started();

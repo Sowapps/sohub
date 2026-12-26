@@ -4,6 +4,10 @@
 
 For each change to working practices, update the affected instructions and scripts in the same lot. Add a dated entry here stating the source, prior behavior, new rule, reason, scope, verification and superseded instructions. Link the applicable rule or tool, its tests and any follow-up. Keep operator quotes, approvals, host details and raw evidence private. Revisit this log when resuming work. A suggested practice remains a proposal until authorized.
 
+## 26 December 2026 · AU · Common version and remote controls
+
+The operator requested a single candidate number after the APK and service diverged. This supersedes referring to a previous package by the new service version. At every packaged delivery, record the [source manifest](../android.md#product-and-source-versions), actual APK digest, code and signer match. A version-only rebuild changes the file without requiring new component logic. Check the actual served files, both connector versions and the package. Keep installation evidence separate. Use the same [agent instructions](../agent.md) with both clients. Prefer an answerable card when a native menu would strand a mobile user. Test both a blocked menu and a refusal on the wrong screen.
+
 ## 26 December 2026 · AT · One mobile reply
 
 The operator requested a report and plan together. On a paired terminal, a [confirmed linked plan](../agent.md#proposing-a-plan) now serves as the mobile final for that input. Use the first ID of an ordered group. The previous automatic return remains available for other inputs and unconfirmed posts. A native question is a local decision, never permission to type. Verify restart and isolation with `tests/channel.php`, `tests/links.py` and the [group exercise](../protocol/batch.md).

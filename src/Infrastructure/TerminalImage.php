@@ -65,13 +65,14 @@ final readonly class TerminalImage implements CaptureRequests
                     AND deadline>clock_timestamp() AND (automatic_episode IS NULL OR EXISTS (
                         SELECT FROM session_activity a WHERE a.contact_id=terminal_image.contact_id
                             AND a.instance_id=terminal_image.instance_id AND a.capture_episode=automatic_episode
-                            AND a.state='unknown' AND a.observed_at>clock_timestamp()-interval '15 seconds'))
-                RETURNING ticket,viewer_id
+                            AND a.state='unknown' AND a.observed_at-a.episode_since>=interval '6 seconds'
+                            AND a.observed_at>clock_timestamp()-interval '15 seconds'))
+                RETURNING ticket,viewer_id,automatic_episode
                 SQL, [$contact,$instance,$context])->fetch(PDO::FETCH_ASSOC);
             if (!$row) return null;
             try {
                 $this->viewer($this->access->current($row['viewer_id']),$contact,$instance,$context);
-                return $row['ticket'];
+                return ($row['automatic_episode']===null ? '' : 'auto/').$row['ticket'];
             } catch (Fault $error) {
                 if (!in_array($error->status,[403,404],true)) throw $error;
                 $this->db->run('UPDATE terminal_image SET ticket=NULL,viewer_id=NULL,deadline=NULL,claimed=false,image=NULL

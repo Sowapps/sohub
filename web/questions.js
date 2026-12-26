@@ -5,6 +5,7 @@
 // No <form> element (the shell owns global form selectors), no HTML parsing, no imports.
 // Cards are cached per chat object and message id so drafts survive every renderChat().
 const questionBoard = (() => {
+    const serverNow = () => Date.now() + (typeof clockOffset === 'number' ? clockOffset : 0);
     const CAP = 850;                // Terminal payload cap, encoded bytes.
     const SHELL_QUOTE = '\\u0027'; // JSON_HEX_APOS on the terminal adapter.
     const FIELD_ID = /^[a-z][a-z0-9_]{0,31}$/;
@@ -102,7 +103,7 @@ const questionBoard = (() => {
         // The newer version can be on another device of the same person: only the server knows it.
         if (item.superseded || state.replaced || setAside(state)) return 'aside';
         const limit = until(item);
-        if (limit !== null && Date.now() >= limit) return 'expired';
+        if (limit !== null && serverNow() >= limit) return 'expired';
         if (blocked || !canWrite(chat.point) || !ANSWERABLE.includes(item.state)) return 'unavailable';
         return 'open';
     }
@@ -361,8 +362,8 @@ const questionBoard = (() => {
         const status = text(state, m);
         if (state.status.textContent !== status) state.status.textContent = status;
         if (m !== 'open' && state.alert.textContent) state.alert.textContent = '';
-        if (m === 'open' && limit !== null && !state.timer && limit > Date.now()) {
-            state.timer = setTimeout(() => { state.timer = 0; apply(state); }, Math.min(limit - Date.now() + 50, 2 ** 31 - 1));
+        if (m === 'open' && limit !== null && !state.timer && limit > serverNow()) {
+            state.timer = setTimeout(() => { state.timer = 0; apply(state); }, Math.min(limit - serverNow() + 50, 2 ** 31 - 1));
         } else if (m !== 'open' && state.timer) {
             clearTimeout(state.timer);
             state.timer = 0;
@@ -451,7 +452,7 @@ const questionBoard = (() => {
         if (!answer) return;
         const intent = {
             request_id: crypto.randomUUID(),
-            expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString().replace(/\.\d+Z$/, 'Z'),
+            expires_at: new Date(serverNow() + 15 * 60 * 1000).toISOString().replace(/\.\d+Z$/, 'Z'),
             input: {
                 in_reply_to: state.item.id,
                 content: { type: 'text', version: 1, text: answer.text, answers: answer.answers },

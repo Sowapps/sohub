@@ -127,12 +127,19 @@ public final class SpeechService extends Service {
             door = socket;
             if (workers.isShutdown()) return;
             model = Model.of(this);
-            while (!socket.isClosed()) {
-                Socket caller = socket.accept();
+            int failures = 0;
+            while (!socket.isClosed() && !workers.isShutdown()) {
                 try {
-                    workers.execute(() -> answer(caller));
-                } catch (java.util.concurrent.RejectedExecutionException full) {
-                    caller.close();
+                    Socket caller = socket.accept();
+                    failures = 0;
+                    try {
+                        workers.execute(() -> answer(caller));
+                    } catch (java.util.concurrent.RejectedExecutionException full) {
+                        caller.close();
+                    }
+                } catch (IOException transientError) {
+                    if (socket.isClosed() || ++failures > 3) throw transientError;
+                    android.os.SystemClock.sleep(50L * failures);
                 }
             }
         } catch (IOException | RuntimeException unavailable) {

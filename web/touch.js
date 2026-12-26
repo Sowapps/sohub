@@ -48,8 +48,9 @@ const touch = (() => {
         if (event.clientX<box.left || event.clientX>box.right || event.clientY<box.top || event.clientY>box.bottom) sheet.close();
     });
     for (const event of ['sohub-ended','sohub-suspending']) document.addEventListener(event,() => sheet.close());
-    function menu(title, entries, help = '') {
+    function menu(title, entries, help = '', picture = '') {
         if (!entries.length) return false;
+        sheet.dataset.picture = picture;
         const head = make('h2','',title);
         head.id = 'itemMenuTitle';
         head.tabIndex = -1;

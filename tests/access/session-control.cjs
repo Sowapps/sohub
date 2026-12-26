@@ -13,6 +13,7 @@ module.exports=async(context,base)=>{
     const point={id,name:'Sample session',activity,session_until:new Date(Date.now()+3600000).toISOString(),
         capabilities:['sync.session.v1','terminal.capture.v1','text.receive.v1']};
     const control={automatic:false,auto_supported:true,live,client:'Claude'};
+    let delayed,unblock,lose=true;
     let count=0,commands=0,down=false;
     await page.route(base+'/app/v1/**',async route=>{
         const url=route.request().url();
@@ -34,12 +35,17 @@ module.exports=async(context,base)=>{
     });
     await page.route(base+'/app/terminal-cancel/**',async route=>{
         const req=route.request();
+        if (delayed && req.method()==='GET') {
+            delayed=false;
+            await new Promise(resolve=>{unblock=resolve;});
+        }
         if (down) return route.abort();
         if (req.method()==='GET') return route.fulfill({json:req.url().endsWith(ticket)?{state:'sent'}:control});
         const data=req.postDataJSON();
         assert.equal(data.live,live);
         if(data.action==='configure') {
             control.automatic=data.automatic;
+            if (lose) {lose=false;return route.abort();}
             return route.fulfill({json:control});
         }
         assert.deepEqual(data,{live,action:'cancel'});
@@ -58,6 +64,8 @@ module.exports=async(context,base)=>{
         await page.locator('#autoCancel').check();
         await page.waitForFunction(()=>!document.querySelector('#autoCancel').disabled);
         assert(control.automatic);
+        assert(await page.locator('#autoCancel').isChecked());
+        assert(!await page.locator('#autoCancel').evaluate(el=>el.indeterminate));
         await page.evaluate(()=>{const el=document.querySelector('#terminalCancel'); el.click(); el.click();});
         await page.getByText(t.cancelSent,{exact:true}).waitFor();
         assert.equal(commands,1);
@@ -67,12 +75,27 @@ module.exports=async(context,base)=>{
         down=false;
         await page.evaluate(()=>{window.dispatchEvent(new Event('online'));});
         assert.equal(commands,1);
+        delayed=true;
+        await page.locator('#terminalCancel').click();
+        for (let i=0;i<40 && !unblock;i++) await page.waitForTimeout(25);
+        assert(unblock);
+        await context.setOffline(true);
+        await page.waitForFunction(()=>!navigator.onLine);
+        await context.setOffline(false);
+        await page.waitForFunction(()=>navigator.onLine);
+        unblock();
+        await page.getByText(t.cancelFailed,{exact:true}).waitFor();
+        assert.equal(commands,1,'Never replay a press across a network boundary');
+        await page.evaluate(()=>document.querySelector('#sessionDetails').close());
+        await page.locator('.screenShot .bubbleOptions').click();
+        await page.locator('#itemMenu[open]').waitFor();
         await page.evaluate(()=>{
-            document.querySelector('#sessionDetails').close();
             const then=Date.now();Date.now=()=>then+610000;
             document.dispatchEvent(new Event('visibilitychange'));
         });
         await page.locator('.screenShot').waitFor({state:'detached'});
+        await page.locator('#itemMenu[open]').waitFor({state:'detached'});
+        assert.equal(await page.locator('#itemMenu button').count(),0);
         assert.deepEqual(errors,[]);
         console.log('Single temporary capture, double press, sent status and no offline replay passed.');
     } finally {await page.close();}

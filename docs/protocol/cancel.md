@@ -36,7 +36,9 @@ Manual input takes priority on the next successful poll. A poll handling a cance
 
 ## Automatic mode
 
-The preference defaults to off and applies to one account and client within an organization. It grants only a local check for a waiting, unexpired message on that contact and instance. The adapter rechecks the exact same native frame twice, the cursor and terminal width at the write boundary, and waits for an empty editor before another automatic attempt. No screenshot, text or fingerprint leaves the terminal through this control.
+The preference defaults to off and applies to one account and client within an organization. A poll hint permits only a local check for a waiting, unexpired message on that contact and instance. After recognizing the widget the host posts the connection identifier as `link` to `/api/v1/terminal-cancel/automatic/{delivery}`. A single successful response grants one attempt. Recheck the preference, original phone sender, live grant, pending delivery, connection and absence of a competing press under lock. A phone request already waiting wins this race. A granted automatic attempt also starts the two-second cooldown. Relay replacement cannot reuse the same grant or claim it again for the same waiting message.
+
+The adapter compares the exact native frame before and after the check, verifies cursor and terminal width at the write boundary, and waits for an empty editor before another automatic attempt. No screenshot, text or fingerprint leaves the terminal through this control.
 
 The current allowlist covers a complete Claude native question matching the [recorded controls](../clients.md) and [fixture](../../tests/cancel.php). It requires a framed selection, live styled cursor, Submit, Type something and the exact selection and cancellation footer. A native permission request, SoHub form, partial or changed screen, draft, busy hint and unknown widget supply no permission. Codex remains manual until a distinct safe widget is established. Client versions and layouts outside the fixture require separate evidence.
 
@@ -44,5 +46,5 @@ The current allowlist covers a complete Claude native question matching the [rec
 
 - `php tests/cancel.php` checks substitution, stale actions, lost evidence and positive and negative widget frames.
 - `php tests/terminal-batch.php` checks both cancellation paths before dispatch and subsequent ordered delivery of five messages.
-- `php tests/access.php --window` in the disposable database checks access, configuration, stale links, receipts, cooldown and cleanup.
+- `php tests/access.php --window` in the disposable database checks access, configuration, stale links, competing manual input, opt-out before automatic action, relay replacement, receipts, cooldown and cleanup.
 - `bash scripts/dev/checks.sh terminal` exercises the pinned clients with local model fixtures. Codex closes an unknown menu and Claude receives a manual request during work. Copy mode and synchronized panes refuse the press. The [terminal harness](../../tests/terminal.py) also checks permission refusal in its dialog mode. These checks do not establish native support for every widget layout.

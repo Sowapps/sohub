@@ -162,7 +162,7 @@ final readonly class TerminalCancel implements CancelRequests
                 JOIN message_audit audit ON audit.message_id=m.id
                 JOIN automatic_cancel a ON a.organization_id=m.organization_id AND a.actor_id=m.actor_id AND a.client=t.client
                 WHERE t.host_id=? AND t.link=? AND t.auto_supported AND d.id=? AND d.state='recorded'
-                    AND t.automatic_delivery IS DISTINCT FROM d.id AND m.channel IN ('web','phone')
+                    AND m.channel IN ('web','phone')
                     AND m.expires_at>clock_timestamp() AND t.announced_at>clock_timestamp()-interval '3 seconds'
                     AND (t.next_press IS NULL OR t.next_press<=clock_timestamp())
                     AND (t.state IS NULL OR t.state NOT IN ('pending','claimed') OR t.deadline<=clock_timestamp())
@@ -173,8 +173,10 @@ final readonly class TerminalCancel implements CancelRequests
                 SQL, [$context, $link, $delivery])->fetch(PDO::FETCH_ASSOC);
             if (!$row) throw Fault::hidden();
             $this->viewer($this->access->current($row['sender']), $row);
-            $this->db->run("UPDATE terminal_cancel SET automatic_delivery=?, next_press=clock_timestamp()
-                +interval '2 seconds' WHERE contact_id=?", [$delivery, $row['contact_id']]);
+            if (!$this->db->run('INSERT INTO automatic_cancel_used (delivery_id) VALUES (?)
+                ON CONFLICT DO NOTHING RETURNING delivery_id', [$delivery])->fetchColumn()) throw Fault::hidden();
+            $this->db->run("UPDATE terminal_cancel SET next_press=clock_timestamp()
+                +interval '2 seconds' WHERE contact_id=?", [$row['contact_id']]);
         });
     }
 

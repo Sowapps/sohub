@@ -19,6 +19,7 @@ SOURCES = {
     'web': (b'web/', VERSION_FILE),
     'server': (b'src/', b'public/', b'database/', b'docker/', b'composer.json', b'composer.lock', b'scripts/'),
     'connector': SHARED + (b'scripts/remote/', b'scripts/link.php', b'scripts/publish.php', b'scripts/dev/links.py',
+                          b'scripts/dev/driver.py', b'scripts/dev/forge-link.py',
                           b'scripts/dev/agent.py', b'scripts/dev/sohub-mcp.py'),
 }
 # The signed package at handover. Record this only when the commit is in the selected history.

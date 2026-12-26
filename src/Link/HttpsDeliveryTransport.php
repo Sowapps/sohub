@@ -63,7 +63,9 @@ final class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport,
         $this->capture = null;
         if (!$ticket || $this->binding !== $session->contact.'/'.$session->instance || !$session->active()) return;
         try {
-            $png = PaneImage::snapshot($log);
+            $automatic = str_starts_with($ticket, 'auto/');
+            if ($automatic) $ticket = substr($ticket, 5);
+            $png = PaneImage::snapshot($log, $automatic);
             if ($png && $session->active()) {
                 $this->endpoint->request('/api/v1/terminal-image/'.$ticket, $png, ['Accept: application/json'], png: true);
             }

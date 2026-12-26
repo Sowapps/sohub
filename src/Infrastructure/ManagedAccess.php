@@ -31,7 +31,7 @@ final readonly class ManagedAccess implements Management
         }
         if ($operation === Operation::Inbox) {
             $inbox = new WebInbox($this->db);
-            $result = $inbox->pending($caller, $input->contact_point_id ?? null);
+            $result = $inbox->pending($caller, $input->contact_point_id ?? null, newest:isset($input->scope));
             if (isset($input->scope)) {
                 $result['unopened'] = $inbox->hasUnopened($caller);
                 $result['receipt_limit'] = 5;

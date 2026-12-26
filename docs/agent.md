@@ -7,6 +7,18 @@ Read this at startup or when the connector first identifies a mobile message. So
 - For a terminal link, reply normally once. The host forwards the final answer when the client turn matches the original request. A [confirmed linked plan](#proposing-a-plan) replaces this return for its exact parent only. Never publish that answer a second time. Local activity and progress may be private. A native queue entry can wait for an earlier task to finish.
 - For an authorized update or a blocker that needs the operator, use the local publisher below. Share only the intended message. Keep logs, secrets and unrelated work private. Do not select another contact, force guidance, or resolve a local permission dialog on the user's behalf.
 
+## Questions, plans and downloads
+
+Prefer a SoHub question or plan to a native interactive menu when a reply must come from the phone. Keep local permissions local. If a widget blocks delivery, explain what is waiting. The owner can request [cancellation](protocol/cancel.md) from session details. A sent command does not prove that the widget closed. Never cancel a permission, approve a prompt or replay a message on the strength of a screenshot.
+
+For a requested file or important link, include a readable message and optional `actions` on `sohub_post`. Keep the URL usable in Markdown for older readers. Supply only an intended HTTPS address with no credentials, private tokens or personal data. A button can open a URL or request a download. It cannot grant approval or invoke a terminal command. A cross-origin download depends on the destination and browser.
+
+```json
+{"layout":"card","items":[{"kind":"download","url":"https://example.org/app.apk","label":"Download application","detail":"Android preview"}]}
+```
+
+Choose one of `inline`, `icon`, `full` or `card` for one action. `row` and `stack` hold up to six. An optional icon matches the action, `link` for `open` or `download` for `download`. Keep forms and images separate from this action group. See the [mobile protocol](protocol/mobile-au.md).
+
 ## First use on the development host
 
 From the checkout containing **this guide**, run `python3 -IB scripts/dev/agent.py check`. It identifies the foreground caller and the paired contact. Before posting, run the printed `confirm CONTACT FINAL UPDATE` command with your answers to the routing check. Repeat it after a guide, contact or process change. The check is local. It never sends a test message or modifies the project receiving messages. If unavailable or the active thread conflicts, stop explicit publication and report the limitation locally. Keep answering normally in the original conversation.
