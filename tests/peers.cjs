@@ -1,0 +1,119 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+const assert = require('node:assert/strict');
+const {spawn, execFileSync} = require('node:child_process');
+const {randomUUID} = require('node:crypto');
+const {mkdirSync, readFileSync} = require('node:fs');
+const {createConnection} = require('node:net');
+const {createInterface} = require('node:readline');
+const e = process.env;
+
+function relay(contact, ledger=e.TEST_LEDGER) {
+    assert.match(contact, /^[0-9a-f-]{36}$/);
+    return (args={}) => new Promise((resolve,reject) => {
+        const upstream = createConnection(ledger+'/'+contact+'.sock');
+        let output = '';
+        upstream.setEncoding('utf8').setTimeout(10000,()=>upstream.destroy(new Error('Peer relay timeout')));
+        upstream.on('error',reject).on('data',chunk=>output+=chunk).on('end',()=>resolve(output));
+        const peer = args.input ? 'send' : 'list';
+        upstream.on('connect',()=>upstream.write(JSON.stringify({contact,peer,arguments:args})+'\n'));
+    }).then(raw=>raw==='stop\n' ? 'stop' : JSON.parse(raw));
+}
+
+// A separate private pane and relay for each simulated editor. Neither session
+// credential passes through this test driver. The host token goes only to stdin.
+async function startPeer(name, token, children) {
+    const ledger = e.TEST_LEDGER+'/'+name;
+    mkdirSync(ledger, {mode:0o700});
+    const pane = execFileSync('tmux', ['-S',e.TEST_SOCKET,'new-window','-d','-P','-F','#{pane_id}',
+        '-n',name,'exec sleep 180'], {encoding:'utf8',timeout:5000}).trim();
+    const env = Object.fromEntries(['PATH','PHPRC','PHP_INI_SCAN_DIR','LD_LIBRARY_PATH'].map(k=>[k,e[k]]));
+    const child = spawn('php', ['-d','openssl.cafile='+e.TEST_CERT,'tests/peer.php',
+        e.PORT,e.TEST_SOCKET,pane,ledger,name], {env, stdio:['pipe','pipe','inherit']});
+    const closed = new Promise(resolve=>child.once('close',resolve));
+    children.push(async ()=>{ child.stdin.end(); return closed; });
+    const output = createInterface({input:child.stdout})[Symbol.asyncIterator]();
+    child.stdin.write(token+'\n');
+    const id = (await output.next()).value;
+    return {id,call:relay(id,ledger)};
+}
+
+async function exchange(phone, token) {
+    const children = [];
+    const counts = () => execFileSync('psql',['-XAtq','-v','ON_ERROR_STOP=1','-c',
+        'SELECT (SELECT count(*) FROM message), (SELECT count(*) FROM delivery), '+
+        '(SELECT count(*) FROM agent_dialogue_message)'],{encoding:'utf8'}).trim().split('|').map(Number);
+    try {
+        const first = await phone.evaluate(()=>active.point.id);
+        const a = relay(first);
+        const {id:second,call:b} = await startPeer('Beta',token,children);
+        const {id:third,call:c} = await startPeer('Gamma',token,children);
+        assert.equal(new Set([first,second,third]).size,3);
+        const empty = {items:[],messages:[]};
+        assert.deepEqual(await Promise.all([a(),b(),c()]), [empty,empty,empty]);
+        const [messages, deliveries, privateRows] = counts();
+
+        await phone.locator('#details').click();
+        await phone.locator('#peerChoice').selectOption(second);
+        await phone.locator('#allowPeer').click();
+        await phone.locator('.peerRevoke').waitFor();
+        const [left,right] = await Promise.all([a(),b()]);
+        const id = left.items[0].id;
+        assert.deepEqual(left, {items:[{id,peer_id:second,name:'Beta'}],messages:[]});
+        assert.deepEqual(right, {items:[{id,peer_id:first,name:'Temporary agent'}],messages:[]});
+        const read = {dialogue_id:id};
+        const send = (text, parent) => ({request_id:randomUUID(),
+            expires_at:new Date(Date.now()+120000).toISOString().slice(0,19)+'Z',
+            input:{...read,text,in_reply_to:parent}});
+        const question = send('Private question: is the fixture ready?');
+        const receipt = await a(question);
+        assert.deepEqual(await a(question),receipt);
+        assert.deepEqual(await c(),empty);
+        assert.equal(await c(read),'stop');
+        assert.equal(await c(send('Intrusion',receipt.id)),'stop');
+
+        // Reading never replies. Only a separate, explicit write can supply the answer.
+        const seen = (await b(read)).messages;
+        assert.equal(seen.length,1);
+        assert.equal(seen[0].id,receipt.id);
+        assert.equal(seen[0].source_id,first);
+        assert.equal(seen[0].text,question.input.text);
+        assert.equal(seen[0].in_reply_to,undefined);
+        assert.deepEqual((await b(read)).messages,seen);
+        assert.deepEqual(counts(),[messages,deliveries,privateRows+1]);
+        const answer = send('Private answer: fixture ready.',seen[0].id);
+        const reply = await b(answer);
+        const history = (await a(read)).messages;
+        assert.deepEqual(history.slice(0,1),seen);
+        assert.equal(history.length,2);
+        assert.equal(history[1].id,reply.id);
+        assert.equal(history[1].source_id,second);
+        assert.equal(history[1].text,answer.input.text);
+        assert.equal(history[1].in_reply_to,receipt.id);
+
+        // Reopening the sheet requests the latest exchange immediately.
+        await phone.locator('#closeDetails').click();
+        await phone.locator('#details').click();
+        const bubbles = phone.locator('#peerList .peerMessage p');
+        await bubbles.nth(1).waitFor();
+        assert.deepEqual(await bubbles.allTextContents(),[question.input.text,answer.input.text]);
+        await phone.locator('.peerRevoke').click();
+        await phone.locator('.peerDialogue').waitFor({state:'detached'});
+        assert.deepEqual(await Promise.all([a(),b(),c()]),[empty,empty,empty]);
+        assert.equal(await b(read),'stop');
+        assert.equal(await b(send('Too late',receipt.id)),'stop');
+        assert.deepEqual(counts(),[messages,deliveries,privateRows+2]);
+        const log = readFileSync(e.TEST_LOG,'utf8');
+        for (const text of [question.input.text,answer.input.text]) {
+            assert(!log.includes(text));
+            assert.equal(await phone.locator('#history').getByText(text).count(),0);
+        }
+        await phone.locator('#closeDetails').click();
+        console.log('Private MCP exchange, exact retry, linked reply, excluded third session, withdrawal and no echo passed');
+    } finally {
+        const codes = await Promise.all(children.map(close=>close()));
+        assert(codes.every(code=>code===0),'Peer relay failed to close cleanly');
+    }
+}
+
+module.exports = {relay,exchange};

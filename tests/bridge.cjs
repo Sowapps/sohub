@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const copy = require('../web/locales/en.json');
 const {spawn, execFileSync} = require('node:child_process');
 const {createInterface} = require('node:readline');
+const peers = require('./peers.cjs');
 const e = process.env;
 const hub = e.SOHUB_ORIGIN, account = e.SOHUB_ACCOUNT_ORIGIN;
 const click = (p, name) => p.getByRole('button', {name, exact: true}).click();
@@ -406,14 +407,7 @@ async function sharing(phone, lines) {
     await mode('explicit');
     const target = await phone.locator('#binding .identifier').getAttribute('title');
     // The local peer reader uses this live registration. No owner grant means no visible pair.
-    const emptyPeers = await new Promise((resolve,reject) => {
-        const upstream = require('node:net').createConnection(e.TEST_LEDGER+'/'+target+'.sock');
-        let output = '';
-        upstream.setEncoding('utf8').setTimeout(20000,()=>upstream.destroy(new Error('Peer reader timeout')));
-        upstream.on('error',reject).on('data',chunk=>output+=chunk).on('end',()=>resolve(output));
-        upstream.on('connect',()=>upstream.write(JSON.stringify({contact:target,peer:'list',arguments:{}})+'\n'));
-    });
-    assert.deepEqual(JSON.parse(emptyPeers), {items:[],messages:[]});
+    assert.deepEqual(await peers.relay(target)(), {items:[],messages:[]});
     console.log('Private peer reader over a real relay returned no unapproved conversation.');
     const publish = ['scripts/publish.php',e.TEST_LEDGER,target,require('node:crypto').randomUUID(),
         new Date(Date.now()+120000).toISOString().slice(0,19)+'Z'];
@@ -551,7 +545,6 @@ async function renew(phone) {
         assert(/^sh_[a-f0-9]{64}$/.test(token));
         assert.equal(sql('SELECT count(*) FROM device'),before);
         await exchange(phone,token,true);
-        assert.equal(sql('SELECT count(DISTINCT instance_id) FROM host_binding'),'2');
         console.log('Re-authenticated same device, read-only archive, new authorized instance and reply passed');
     } finally { offer.kill(); }
 }
@@ -625,7 +618,11 @@ async function exchange(phone, token, renewed=false) {
             assert.equal((await lines.next()).value,'Reply confirmed.');
             assert.equal(await phone.evaluate(()=>active.history.filter(item=>!item.earlier).length),2);
             assert(await phone.evaluate(()=>active.history.some(item=>item.earlier)));
+            // Count the original and renewed instances before adding the independent peers.
+            assert.equal(execFileSync('psql',['-XAtc','SELECT count(DISTINCT instance_id) FROM host_binding'],
+                {encoding:'utf8'}).trim(),'2');
             if (e.SOHUB_SESSION_SHARING) {
+                await peers.exchange(phone,token);
                 await signInAgain(phone);
                 await phone.locator('button.row:not([data-archived])').filter({hasText:'Temporary agent'}).click();
                 await phone.locator('#activity[data-state=idle]').waitFor();
