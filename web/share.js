@@ -6,7 +6,7 @@
 (() => {
     if (location.hash === '#shared') history.replaceState(history.state,'',location.pathname);
     if (!window.caches || !document.querySelector('#rows')) return;
-    let text = '', files = [], bar, joining = false;
+    let text = '', files = [], bar, joining = false, since = '';
     const forget = () => { bar?.remove(); text = ''; files = []; return caches.delete('sohub-share'); };
     // A share belongs to the person who last used SoHub on this device, for an hour. Nobody else ever sees it.
     function mine() {
@@ -23,6 +23,7 @@
         const store = await caches.open('sohub-share'), words = await store.match('/app/share/text');
         if (!same || !words || Date.now()-Number(words.headers.get('X-At')) > 3600000) return forget();
         text = await words.text();
+        since = words.headers.get('X-At');
         for (const key of await store.keys()) {
             if (key.url.endsWith('/text')) continue;
             const blob = await (await store.match(key)).blob();
@@ -48,7 +49,7 @@
     async function remain() {
         if (!text && !files.length) return void await forget();
         const store = await caches.open('sohub-share');
-        await store.put('/app/share/text',new Response(text,{headers:{'X-At':String(Date.now())}}));
+        await store.put('/app/share/text',new Response(text,{headers:{'X-At':since}}));
         for (const key of await store.keys()) if (!key.url.endsWith('/text')) await store.delete(key);
         for (const [index,file] of files.entries()) await store.put('/app/share/'+index,new Response(file,{headers:{'Content-Type':file.type}}));
         name();

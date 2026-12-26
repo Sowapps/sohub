@@ -7,6 +7,8 @@ The application shows the same pages as the browser, full screen, with the brows
 - **Speech on the phone.** An option in the settings, only inside the application. The model of the [dictation](dictation.md), 670 MB, is downloaded once on Wi-Fi from its public source and its digests are checked. `SpeechService` then answers the page on the loopback address, to the exact origin of the site. Every exchange is encrypted with a secret that the application gave to the page, so another application listening there only sees noise. The sound is not written or kept. When the phone does not answer, the server takes over, and the setting says so.
 - **Notifications.** They come from the site, as in the browser. Once the address is verified, they show the name of the application.
 
+The choice belongs to one secret. A page can only be told who opened it by the browser, and this could be imitated: if another secret ever takes the place of the first one, the phone is no longer used until the person agrees again in the settings.
+
 ## Address verification
 
 Android hides the address bar only if the site publishes the certificate of the application at `/.well-known/assetlinks.json`, without a sign-in. The application serves this file from `SOHUB_ANDROID_CERT`. Behind the sign-in of the Forge, the phone cannot read it: the bar then stays visible and everything else works.

@@ -14,6 +14,9 @@ const phone = (() => {
         history.replaceState(history.state,'',location.pathname+location.search);
     }
     let rest = 0;
+    // The person agreed for this secret only. If another one ever takes its place, the sound goes to the installation until
+    // the person agrees again in the settings.
+    const wanted = () => !!read(secret) && read(choice) === read(secret);
     // Any application of the phone can listen on this address, or stand in between. Everything is therefore encrypted with the
     // secret, which never travels: another application only sees noise, and its answers are refused.
     const bytes = text => new TextEncoder().encode(text);
@@ -37,9 +40,9 @@ const phone = (() => {
     return {
         present: () => !!read(secret),
         // After a failure the installation takes over for a while.
-        chosen: () => !!read(secret) && read(choice) === '1' && Date.now() > rest,
-        choose: on => keep(choice,on ? '1' : null),
-        wanted: () => read(choice) === '1',
+        chosen: () => wanted() && Date.now() > rest,
+        choose: on => keep(choice,on ? read(secret) : null),
+        wanted,
         state: () => call(0),
         install: () => call(1),
         remove: () => call(2),

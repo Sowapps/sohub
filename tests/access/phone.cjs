@@ -112,6 +112,17 @@ module.exports = async function phone(context, base) {
         await page.locator('#draft').fill('');
         await say();
         assert.equal(await page.locator('#draft').inputValue(),'écrit par le serveur');
+        // Another secret in its place, even with the right referrer: the phone is no longer used until the person agrees again.
+        broken = false;
+        await enter('ef'.repeat(24),'android-app://com.sowapps.sohub');
+        const before = native;
+        await page.reload();
+        await page.waitForFunction(() => active?.initialized);
+        await page.locator('#draft').fill('');
+        await say();
+        assert.equal(await page.locator('#draft').inputValue(),'écrit par le serveur');
+        assert.equal(native,before);
+        await enter(secret,'android-app://com.sowapps.sohub');
         // Another application on the same address: it receives neither the sound nor the secret.
         impostor = true;
         await page.reload();
