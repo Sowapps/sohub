@@ -306,3 +306,15 @@ The extra android, relay and provider labels require separate evidence on the ac
 | paste.race | Withdraw an incomplete paste, then look for a submission during the next seconds | The message returns to the queue only when the client recorded nothing | terminal.py terminal.php | terminal |
 | picture.glyph | Draw a frame with characters absent from the main font | Another installed font draws each one instead of an empty box | snapshot.py | archive |
 | checks.shares | Compare the shares with the complete list, then make one fail, then pass on its own | Every exercise belongs to one share, and an unstable suite is named in the result | matrix.py review.py | archive |
+
+## Candidate v1.2.0-r4 · regression scenarios
+
+| Area | Scenario | Acceptance and counterexample | Checks |
+| --- | --- | --- | --- |
+| Chat width | Rotate the refresh indicator and shake on error | No horizontal scrolling at any sampled angle, including an error | access/touch.cjs |
+| Plan revision | Revise with a focused GO, reload and approve twice | One card in place, one reply to the current ID. An approved card survives a later proposal. A stale approval is refused. | access/guided.cjs access/plan.php |
+| Combined reply | The second terminal input has no immediate confirmation during compaction | Keep observing both inputs. Only the matching native record permits one answer. A local contribution keeps the answer private. | turn.php terminal.py |
+| Sessions | Use just the web app, sign out one device on the account site | Refresh its host cookie to the existing deadline. Refuse a different view, revoked access or foreign origin. Erase that device's last list. | account/renew.php account/site.cjs |
+| Dictation | Speak names live and through the phone path | Recognised names use project spelling. A domain, identifier and edited words survive. | access/dictate.cjs access/phone.cjs |
+| Terminal cleanup | Interrupt the client before it is ready | The owned process and directory disappear. Other sessions are outside the private socket. | interrupt.py |
+| Android | Compare a signed update with the distributed package | A higher build number, same identifier and certificate, and a public matching association. A different signer fails. Confirm the address bar on a real phone separately. | [Android checks](../android.md) |

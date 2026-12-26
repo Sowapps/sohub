@@ -85,6 +85,10 @@ module.exports = async function guided(context, base) {
         assert.equal(await cards.count(),1);
         assert.equal(await page.locator('#history article:visible').first().locator('.planCard').count(),1);
         assert.equal(sends.length,0);
+        await page.reload();
+        await page.waitForFunction(()=>/version 2/i.test(document.querySelector('.planCard')?.innerText));
+        assert.equal(await cards.count(),1);
+        assert.match(await page.locator('#history').innerText(),/Change le premier lot/);
         await go(cards.first()).dblclick();
         await page.waitForFunction(()=>document.querySelector('.planCard')?.dataset.state==='answered');
         assert.equal(sends.length,1);

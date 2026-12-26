@@ -189,7 +189,7 @@ Run `python3 -IB scripts/dev/authority.py version` on the committed candidate be
 ### Stopping a client exercise
 
 The terminal suite includes `python3 -IB tests/interrupt.py`. A private stand-in is stopped mid-run
-with each supported signal. Its process and private directory must disappear. The bridge shares the
+with each supported signal. Its process and private directory must disappear. The bridge and the renewal launcher share the
 same cleanup handler. The renewal launcher gives the bridge 30 seconds to close the terminal on timeout.
 A forced process kill cannot run this handler. Check the exact private socket, process, disconnected
 fixture server and ownership before intervening. Never stop a client by its executable name.

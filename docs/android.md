@@ -11,7 +11,7 @@ The choice belongs to one secret. A page can only be told who opened it by the b
 
 ## Address verification
 
-Android hides the address bar only if the site publishes the certificate of the application at `/.well-known/assetlinks.json`, without a sign-in. The application serves this file from `SOHUB_ANDROID_CERT`. Behind the sign-in of the Forge, the phone cannot read it: the bar then stays visible and everything else works.
+Android hides the address bar only if the site publishes the certificate of the application at `/.well-known/assetlinks.json`, without a sign-in. The application serves this file from `SOHUB_ANDROID_CERT`. The development host now makes only this exact path readable without signing in. Check GET and HEAD with and without a query string. Only the public association may be returned. Check the actual address bar after opening the signed application on Android, once back on the application origin. A successful JSON request alone cannot establish what the phone displays.
 
 ## Commands
 

@@ -383,10 +383,8 @@ final class TmuxPrompt implements GuardedPrompt
                 $this->late['staged_at'] = time();
                 $this->save();
             });
-        if ($result === Submission::Unknown && (isset($this->late['staged']) || ($claude && $previous))) {
-            // A staged paste may still be withdrawn. When Enter was attempted during another
-            // Claude turn, keep both readers: the first may yield its only answer to the second.
-            // Only the exact native input confirms it. Never send another key to find out.
+        if ($result->needsObservation(isset($this->late['staged']), $claude && $previous)) {
+            // Keep both readers. Only the exact native input confirms it. Never send another key.
             $this->uncertain = false;
             return $result;
         }

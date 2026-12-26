@@ -2,7 +2,7 @@
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
 declare(strict_types=1);
 
-use Sowapps\SoHub\Link\{AgentClient, ClientTurn, CodexQueue};
+use Sowapps\SoHub\Link\{AgentClient, ClientTurn, CodexQueue, Submission};
 use Symfony\Component\Uid\Uuid;
 
 require dirname(__DIR__).'/vendor/autoload.php';
@@ -376,6 +376,10 @@ $must($stopped->complete() && $stopped->superseded() && $stopped->worked(), 'An 
 $first = $play([$firstInput, $step, $chain($tool, $step), $note($guided)], $firstInput['message']['content'], null);
 $must($first->merged() && $first->complete() && $first->answer() === null && !$first->superseded(), 'The earlier message is settled without a second answer');
 // The second message arrives while the client compacts its context, before any answer: an ordinary input of the same turn.
+$must(Submission::Unknown->needsObservation(false, true), 'An uncertain Enter retains the second reader');
+$must(Submission::Unknown->needsObservation(true, false), 'A staged input is still observed');
+$must(!Submission::Deferred->needsObservation(false, true) && !Submission::Unknown->needsObservation(false, false)
+    && !Submission::Transmitted->needsObservation(false, true), 'No invented receipt or second observer');
 $late = $chain($prompt($guided), $firstInput);
 $bound = $record('system', ['subtype' => 'compact_boundary', 'parentUuid' => null, 'logicalParentUuid' => $late['uuid']]);
 $both = $chain($say('both answered', 'end_turn'), $bound);

@@ -4,6 +4,7 @@
 from pathlib import Path
 import os
 import shutil
+import runpy
 import subprocess as sp
 import sys
 import tempfile
@@ -13,6 +14,8 @@ def main():
     if len(sys.argv) != 2 or sys.argv[1] not in ('codex', 'claude'):
         sys.exit('Usage: python3 -IB scripts/dev/renewal.py codex|claude')
     root = Path(__file__).resolve().parents[2]
+    # Propagate supervisor stops through the same cleanup path as a timeout.
+    runpy.run_path(str(root/'tests/terminal.py'))['interruptible']()
     runtime = root/'local/runtime'
     env = {key: os.environ[key] for key in ('HOME','PATH','PLAYWRIGHT_BROWSERS_PATH') if key in os.environ}
     if (runtime/'env.sh').is_file():
