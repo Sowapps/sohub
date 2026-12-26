@@ -284,6 +284,12 @@ async function wake(context, view, contact) {
     await page.goto(hub+alert.target);
     await receipt;
     await page.locator('article.incoming').nth(2).waitFor();
+    // The cold notification view has five rows, including all three replies.
+    // Fetch the missing original before checking all three request/reply pairs.
+    assert.equal(await page.locator('#history article').count(),5);
+    await page.locator('#older').click();
+    await page.locator('#history article').nth(5).waitFor();
+    await page.locator('#history').evaluate(log=>log.scrollTop=log.scrollHeight);
     assert.equal(await page.locator('#binding .identifier').getAttribute('title'), contact);
     assert.equal(new URL(page.url()).hash, '');
     console.log('All app tabs closed, simulated push, private Chromium notification and correct conversation passed');
@@ -539,6 +545,11 @@ async function renew(phone) {
     const old = phone.locator('.row[data-archived]');
     await old.click();
     await phone.locator('#archive').waitFor();
+    // The original exchange predates the steering and interruption tests.
+    // Archived conversations also start at the newest message.
+    if (e.SOHUB_SESSION_SHARING) {
+        await phone.locator('#older').click();
+    }
     await phone.locator('#history').getByText('Echo local 42',{exact:true}).first().waitFor();
     assert(await phone.locator('#draft').isHidden());
     await click(phone,copy.backMessages);
