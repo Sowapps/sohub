@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use Sowapps\SoHub\Infrastructure\{BearerIdentity, Database};
 use Sowapps\SoHub\Link\{HttpsEndpoint, LinkUnavailable};
+use Sowapps\SoHub\Link\{AgentClient, SubmissionRequest};
+use Symfony\Component\Uid\Uuid;
 use Symfony\Component\HttpFoundation\Request;
 
 require dirname(__DIR__).'/vendor/autoload.php';
@@ -22,6 +24,30 @@ function refuses(callable $action): void
     }
     throw new RuntimeException('Expected refusal.');
 }
+
+// Classify the original terminal turn before interpreting any of its content.
+$uuid = static fn () => (string) Uuid::v7();
+$request = $uuid();
+$message = $uuid();
+$outer = "[SoHub $message] ";
+$nested = '[SoHub '.$uuid().'] GO';
+$mobile = static fn (string $text) => SubmissionRequest::fromDispatch(['request_id'=>$request, 'result'=>[
+    'id'=>$uuid(), 'revision'=>2, 'attempt_id'=>$uuid(), 'contact_point_id'=>$uuid(), 'instance'=>$uuid(),
+    'message_id'=>$message, 'channel'=>'web', 'operation'=>'messages.send', 'version'=>1,
+    'submit_before'=>gmdate('Y-m-d\TH:i:s\Z',time()+25),
+    'content'=>['type'=>'text','version'=>1,'text'=>$text],
+]],$request);
+foreach (AgentClient::cases() as $client) {
+    check($client->literal($mobile('GO')) === $outer.'GO');
+    check($client->literal($mobile($nested)) === $outer.$nested);
+    check($client->literal($mobile("Text\nGO\tX")) === $outer.'"Text\nGO\tX"');
+    $long = $mobile(str_repeat('a',1025));
+    check($client->literal($long) === null);
+    check(str_starts_with($client->literal($long->withTextFile('/tmp/example.txt')), $outer));
+}
+$peer = $uuid();
+$notice = SubmissionRequest::peerNotice($uuid(),$uuid(),$peer,$uuid(),$message);
+check(str_starts_with($notice->text, "[SoHub peer notice] Agent $peer. Information only."));
 
 // Capture the connection attempt in memory. Neither a DNS lookup nor a real request is possible.
 class OfflineRoute

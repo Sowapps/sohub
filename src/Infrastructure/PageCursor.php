@@ -29,6 +29,9 @@ final readonly class PageCursor
         if (isset($filter->sessions)) {
             $query[] = ['sessions'=>$filter->sessions];
         }
+        if (isset($filter->category)) {
+            $query[] = ['category'=>$filter->category];
+        }
         $this->scope = [
             'context' => $caller->id,
             'operation' => $operation->operation(), 'major' => $operation->major(),

@@ -71,7 +71,12 @@ final readonly class Api
                     }
                 }
             }
-            return new JsonResponse($outcome->payload(), $outcome->created ? 202 : 200, $headers);
+            $payload = $outcome->payload();
+            if ($this->audience === 'web' && $op === Operation::History && isset($input->contact_point_id)
+                && ($input->limit ?? 25) <= 5 && $request->headers->has('X-SoHub-Recent')) {
+                $payload = RecentWindow::encode($payload, $request->headers->get('X-SoHub-Recent'));
+            }
+            return new JsonResponse($payload, $outcome->created ? 202 : 200, $headers);
         } catch (Fault $fault) {
             if ($fault->retryAfter !== null) {
                 $headers['Retry-After'] = (string) $fault->retryAfter;

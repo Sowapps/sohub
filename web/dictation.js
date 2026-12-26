@@ -8,6 +8,16 @@
     if (!button || !field || !navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) return;
     const RATE = 16000, PART = 45*RATE, LONGEST = 58*RATE;
     let session = null, known = 0, live = false;
+    // Keep a single focusable control. Its name says what a tap does. The meter and seconds are visual only.
+    const details = document.createElement('span'), elapsed = document.createElement('span');
+    const meter = document.createElement('span'), finishing = document.createElement('span');
+    details.className = 'voiceDetails';
+    details.setAttribute('aria-hidden','true');
+    meter.className = 'voiceLevel';
+    for (let i = 0; i < 6; i++) meter.append(document.createElement('i'));
+    finishing.textContent = t.dictateFinishing;
+    details.append(elapsed,meter,finishing);
+    button.append(details);
 
     // The service can be absent. The button only shows when it answers.
     async function look() {
@@ -22,6 +32,7 @@
         // Red only once the microphone really hears. Words said before would be lost.
         const state = !session ? 'idle' : session.stopped || session.ending ? 'writing' : session.heard ? 'listening' : 'opening';
         button.dataset.state = state;
+        if (state === 'listening') elapsed.textContent = '0:00';
         button.setAttribute('aria-pressed',String(['opening','listening'].includes(state)));
         const label = {idle:t.dictate, opening:t.dictateStop, listening:t.dictateStop, writing:t.dictateWriting}[state];
         button.title = label;
@@ -36,11 +47,16 @@
         for (const chunk of chunks) for (const value of chunk) out[at++] = Math.max(-1,Math.min(1,value))*32767;
         return out;
     }
-    // The ring follows the voice without jumps: quick to rise, slow to fall.
+    // Quick to rise, slow to fall. Count samples across recognition segments, excluding permission and processing time.
     function follow(job) {
-        let level = 0;
+        let level = 0, seconds = 0;
         const step = () => {
             if (session !== job || job.stopped || job.ending) return;
+            const heard = Math.floor(job.samples / RATE);
+            if (heard !== seconds) {
+                seconds = heard;
+                elapsed.textContent = Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+            }
             level += ((job.level || 0)-level)*(job.level > level ? .35 : .1);
             button.style.setProperty('--level',level.toFixed(3));
             requestAnimationFrame(step);
@@ -218,19 +234,26 @@
     async function start() {
         const chat = active;
         if (session || blocked || !chat || !canWrite(chat.point) || recovery.pending(chat)) return;
-        const job = session = {chat, chunks:[], length:0, stopped:false, work:Promise.resolve(), lost:false,
+        const job = session = {chat, chunks:[], length:0, samples:0, stopped:false, work:Promise.resolve(), lost:false,
             segment:0, tried:0, covered:0, tail:'', after:'', at:0};
         room();
         draw();
         try {
             job.stream = await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:false,noiseSuppression:false,autoGainControl:true}});
-            if (session !== job || job.stopped) return finish(job);
+            if (session !== job || job.stopped) {
+                for (const track of job.stream.getTracks()) track.stop();
+                return;
+            }
+            for (const track of job.stream.getTracks()) track.addEventListener('ended',() => {
+                if (session === job && !job.stopped) void finish(job);
+            },{once:true});
             job.context = new AudioContext({sampleRate:RATE});
             await job.context.audioWorklet.addModule('/app/recorder.js');
             if (job.stopped) return;
             const source = job.context.createMediaStreamSource(job.stream), node = new AudioWorkletNode(job.context,'sohub-recorder');
             node.port.onmessage = ({data}) => {
                 if (job.stopped) return;
+                job.samples += data.length;
                 if (!job.heard) { job.heard = true; draw(); follow(job); if (live) void speak(job); }
                 job.chunks.push(data);
                 job.length += data.length;
@@ -258,6 +281,7 @@
     }
     async function finish(job) {
         job.stopped = true;
+        if (!job.heard) elapsed.textContent = '0:00';
         for (const track of job.stream?.getTracks() || []) track.stop();
         void job.context?.close().catch(() => {});
         draw();

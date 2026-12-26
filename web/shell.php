@@ -73,6 +73,8 @@ $connection = static function () use ($offers, $escape, $label) {
     <link rel="stylesheet" href="/app/questions.css">
     <script defer src="/app/conversation.js"></script>
     <script defer src="/app/peers.js"></script>
+    <link rel="stylesheet" href="/app/thread-drawer.css">
+    <script defer src="/app/thread-drawer.js"></script>
     <?php endif ?>
     <link rel="stylesheet" href="/app/layout.css">
     <link rel="stylesheet" href="/app/preferences.css">
@@ -245,6 +247,11 @@ $connection = static function () use ($offers, $escape, $label) {
                         stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
                 </button></h1>
                 <?php if ($can(Operation::History)): ?>
+                <button id="openDrawer" type="button" aria-haspopup="dialog" aria-label="<?= $label('threadDrawer') ?>" title="<?= $label('threadDrawer') ?>">
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/>
+                    </svg>
+                </button>
                 <button id="sync" title="<?= $label('refresh') ?>" aria-label="<?= $label('refresh') ?>">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <path d="M20 5v6h-6M20 11a8 8 0 1 0-2 7"/>
@@ -252,6 +259,7 @@ $connection = static function () use ($offers, $escape, $label) {
                 </button>
                 <?php endif ?>
             </div>
+            <dialog id="threadDrawer" aria-labelledby="threadDrawerTitle"></dialog>
             <dialog id="sessionDetails" aria-labelledby="detailTitle">
                 <div class="handle"></div>
                 <h2 id="detailTitle"></h2>
@@ -333,6 +341,7 @@ $connection = static function () use ($offers, $escape, $label) {
             <div id="history" tabindex="0" role="log" aria-label="<?= $label('messages') ?>">
                 <button id="older" type="button" hidden><?= $label('older') ?></button>
             </div>
+            <div class="jumpBar"><button type="button" id="jumpLatest" hidden></button></div>
             <?php if ($can(Operation::Send)): ?>
             <form>
                 <div class="draftContext">

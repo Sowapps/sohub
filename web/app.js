@@ -81,9 +81,10 @@ function throttle(response) {
     throw Object.assign(new Error('rate_limited'),{resumeAt:retryAt});
 }
 
-async function request(path, write) {
+async function request(path, write, recent) {
     if (blocked || !navigator.onLine) throw new Error('offline');
     const headers = { 'X-SoHub-View': scope };
+    if (recent) headers['X-SoHub-Recent'] = ['v1',...recent.keys()].join(',');
     if (write) headers['Content-Type'] = 'application/json';
     const started = Date.now();
     const response = await fetch('/app/v1/' + path, {
@@ -108,6 +109,16 @@ async function request(path, write) {
     catch { throw failure('unavailable'); }
     if (!response.ok || !payload?.result) throw failure(payload?.error?.code || 'unavailable');
     if (write && payload.request_id !== write.request_id) throw failure('unavailable');
+    if (recent && payload.recent) {
+        const order = payload.recent, changes = payload.result.items;
+        if (!Array.isArray(order) || order.length>5 || new Set(order).size!==order.length
+            || !order.every(key=>/^[a-f0-9]{64}$/.test(key))) throw failure('unavailable');
+        let index = 0;
+        const rows = order.map(key=>recent.get(key) || changes[index++]);
+        if (index!==changes.length || rows.some(item=>!item)) throw failure('unavailable');
+        payload.result.items = rows;
+        payload.result.recent = new Map(order.map((key,i)=>[key,rows[i]]));
+    }
     return payload.result;
 }
 
@@ -257,6 +268,8 @@ function controls() {
     const chat = active;
     if ($('#sync')) $('#sync').disabled = chat.syncing && navigator.onLine;
     $('#older').hidden = !chat.cursor;
+    const label = chat.gap ? t.between : t.older;
+    if ($('#older').textContent !== label) $('#older').textContent = label;
     $('#older').disabled = chat.syncing || !navigator.onLine;
     $('#syncStatus').toggleAttribute('data-interrupted', chat.syncNotice === t.staleInbox);
     $('#syncStatus').textContent = chat.syncNotice === t.staleInbox ? '' : chat.syncNotice || '';
@@ -290,16 +303,56 @@ function controls() {
         : chat.draftUnavailable ? t.draftUnavailable : chat.notice || (chat.draftFailed ? t.draftFailed : chat.memoryOnly ? t.memoryOnly : '');
 }
 
-async function revealMessage(chat, id) {
+function historyRows(chat,result,head) {
+    return result.items.filter(item => (item.contact_point_id === chat.point.id || result.history_scope)
+            && !(head && chat.sending && item.original_request_id === head.intent.request_id)).reverse().map(item => ({
+            unopened:item.unopened ? item.deliveries[0] : undefined,
+            earlier:item.contact_point_id === chat.point.id ? null : item.contact_point_id,
+            queuedAt:item.queued_at, startedAt:item.started_at, withheldAt:item.withheld_at, withdrawnAt:item.withdrawn_at, forcedAt:item.forced_at, placedAt:item.placed_at, expiresAt:item.expires_at, answers:!!item.content?.answers, answered:item.answered,
+            acceptedAt:item.created_at, transmittedAt:item.transmitted_at, receivedAt:item.received_at,
+            recovered: item.recovered, timing: item.content?.timing, images: item.content?.images,
+            form: item.content?.form, questionUntil: item.question_until, answeredBy: item.answered_by,
+            observed: item.observed_as,
+            id: item.id, replyTo: item.in_reply_to, text: item.content?.text, state: item.deliveries[0].state, direction: item.direction,
+        }));
+}
+
+async function revealMessage(chat, id, direct = false) {
     if (active !== chat || chat.seeking || blocked) return;
     chat.seeking = true;
-    const seen = new Set();
+    const visit = chat.visit, epoch = startRead();
+    const current = () => active === chat && chat.visit === visit && !blocked && !lateRead(epoch);
     try {
-        while (!chat.history.some(item=>item.id===id) && chat.cursor && !seen.has(chat.cursor)) {
-            if (chat.syncing || !navigator.onLine || Date.now()<retryAt) break;
-            seen.add(chat.cursor);
+        const missing = () => !chat.history.some(item=>item.id===id);
+        if (!direct && missing() && chat.cursor && !chat.syncing && navigator.onLine && Date.now()>=retryAt) {
             await syncHistory(true);
-            if (active !== chat || blocked || chat.syncNotice) return;
+            if (!current() || chat.syncNotice) return;
+        }
+        if ((direct || missing()) && current()) {
+            const query = new URLSearchParams({contact_point_id:chat.point.id,sessions:'continuous',message_id:id,limit:1});
+            const page = await request('messages.list.v1?'+query);
+            if (!current()) return;
+            const source = historyRows(chat,page,chat.queue[0]).find(item=>item.id===id && item.text !== undefined);
+            if (!source) {
+                chat.syncNotice = t.sourceMissing;
+                controls();
+                return;
+            }
+            if (chat.historyScope !== page.history_scope || !!page.archived_at !== !!chat.point.archived_at) {
+                void syncHistory();
+                return;
+            }
+            if (missing()) {
+                // A jump is an exact read. Leave a visible gap rather than
+                // automatically downloading an unbounded chain of cursors.
+                chat.history = [source,...chat.history.slice(chat.gap || 0)];
+                chat.gap = 1;
+                chat.gapCursor = null;
+                chat.expanded = true;
+            } else {
+                chat.history[chat.history.findIndex(row=>row.id === id)] = source;
+            }
+            renderChat();
         }
         const index = chat.history.findIndex(item=>item.id===id);
         const log = $('#history'), slot = log.querySelectorAll(':scope > article')[index];
@@ -315,6 +368,11 @@ async function revealMessage(chat, id) {
         log.dispatchEvent(new Event('sohub-reveal'));
         row.classList.add('highlight');
         setTimeout(()=>row.classList.remove('highlight'),1800);
+    } catch {
+        if (current()) {
+            chat.syncNotice = t.stillLoading;
+            controls();
+        }
     } finally { chat.seeking = false; }
 }
 
@@ -327,7 +385,7 @@ function renderChat() {
     $('#binding').replaceChildren(displayId(active.point.id));
     if ($('#draft') && $('#draft').value !== active.text) $('#draft').value = active.text;
     const history = $('#history');
-    attachments.resetPreviews();
+    if (!$('#threadDrawer')?.open) attachments.resetPreviews();
     const visible = new Map(active.history.map(item => [item.id, item]));
     const revisions = questionBoard.revisions(active), plans = new Map();
     // Removing a focused field dismisses the mobile keyboard even if focus is restored.
@@ -336,6 +394,7 @@ function renderChat() {
         && !revisions.has(visible.get(focused.questionId))
         && JSON.stringify(visible.get(focused.questionId)) === focused.questionSnapshot ? focused : null;
     const older = $('#older');
+    history.prepend(older);
     for (const node of [...history.children]) {
         if (node !== anchor && node !== older) node.remove();
     }
@@ -419,6 +478,10 @@ function renderChat() {
         }
         history.insertBefore(bubble, anchor);
     }
+    if (active.gap) {
+        const boundary = history.querySelectorAll(':scope > article')[active.gap-1];
+        if (boundary) boundary.after(older);
+    }
     const previous = active.point.archived_at ? active : active.previousDraft;
     if (previous && (previous.text || previous.files?.length || previous.reply)) {
         const card = element('article','','outgoing local retainedDraft');
@@ -501,7 +564,7 @@ async function replacement(id) {
     return result.archived_at && result.successor_id;
 }
 
-async function syncHistory(older = false, background = false, supplement = false) {
+async function syncHistory(older = false, background = false, supplement = false, retrying = false) {
     const chat = active;
     if (!chat || !rights.includes('messages.list') || chat.syncing || !navigator.onLine) return;
     chat.syncing = true;
@@ -525,10 +588,15 @@ async function syncHistory(older = false, background = false, supplement = false
         // must never hold a reply or replace a newer outgoing message.
         query.set('limit', first ? '1' : supplement ? '4' : older ? '25' : '5');
         if (older && chat.cursor) query.set('cursor', chat.cursor);
-        const result = await request('messages.list.v1?' + query);
+        const result = await request('messages.list.v1?' + query, undefined,
+            !older || supplement ? chat.recent || new Map() : undefined);
         // A pre-sleep page can describe a closed predecessor or superseded
         // outbox. The finally block schedules a current authorized read.
         if (!currentVisit() || lateRead(epoch) || generation !== (chat.change || 0)) return;
+        if (!older || supplement) {
+            chat.recent = supplement && result.history_scope === chat.historyScope && result.recent
+                ? new Map([...(chat.recent || []),...result.recent].slice(0,5)) : result.recent;
+        }
         if (result.archived_at || (chat.point.session_until && !result.session_until)) {
             const newlyClosed = !chat.point.archived_at;
             chat.point = {...chat.point, capabilities:[], archived_at:result.archived_at || chat.point.session_until};
@@ -563,15 +631,25 @@ async function syncHistory(older = false, background = false, supplement = false
             queueMicrotask(() => outbox.drain(chat));
         }
         // Never keep expanded pages after an archive grant changes.
-        if (older && result.history_scope !== chat.historyScope) {
+        const sameScope = chat.historyScope === result.history_scope;
+        if (!sameScope && chat.historyScope !== undefined) {
+            quotes.clear();
+            $('#threadDrawer')?.close();
+            $('#messageOptions')?.close();
+            $('#mediaDialog')?.close();
+            if (chat.reply && chat.history.some(row=>row.id === chat.reply && row.earlier)) chat.reply = null;
+        }
+        if (older && !sameScope) {
             chat.history = [];
+            chat.gap = 0;
             chat.cursor = null;
             chat.expanded = false;
             changed = true;
             setTimeout(()=>{ if (active === chat) void syncHistory(); },0);
             return;
         }
-        if (chat.historyScope !== result.history_scope) {
+        if (!sameScope) {
+            chat.gap = 0;
             chat.expanded = false;
             if (chat.previousDraft && chat.previousScope && result.history_scope!==chat.previousScope) {
                 chat.previousDraft = null;
@@ -580,32 +658,45 @@ async function syncHistory(older = false, background = false, supplement = false
         }
         if (chat.previousDraft) chat.previousScope = result.history_scope;
         chat.historyScope = result.history_scope;
-        const rows = result.items.filter(item => (item.contact_point_id === chat.point.id || result.history_scope)
-            && !(head && chat.sending && item.original_request_id === head.intent.request_id)).reverse().map(item => ({
-            unopened:item.unopened ? item.deliveries[0] : undefined,
-            earlier:item.contact_point_id === chat.point.id ? null : item.contact_point_id,
-            queuedAt:item.queued_at, startedAt:item.started_at, withheldAt:item.withheld_at, withdrawnAt:item.withdrawn_at, forcedAt:item.forced_at, placedAt:item.placed_at, expiresAt:item.expires_at, answers:!!item.content?.answers, answered:item.answered,
-            acceptedAt:item.created_at, transmittedAt:item.transmitted_at, receivedAt:item.received_at,
-            recovered: item.recovered, timing: item.content?.timing, images: item.content?.images,
-            form: item.content?.form, questionUntil: item.question_until, answeredBy: item.answered_by,
-            observed: item.observed_as,
-            id: item.id, replyTo: item.in_reply_to, text: item.content?.text, state: item.deliveries[0].state, direction: item.direction,
-        }));
+        const rows = historyRows(chat,result,head);
         let history = rows;
         let cursor = result.next_cursor;
         if (older) {
-            const known = new Set(chat.history.map(item => item.id));
-            history = [...rows.filter(item => !known.has(item.id)), ...chat.history];
-            chat.expanded = !supplement;
+            const gap = chat.gap || 0;
+            const tail = chat.history.slice(gap);
+            const known = new Set(tail.map(item => item.id));
+            const bridge = chat.history.slice(0,gap).findIndex(item=>rows.some(row=>row.id===item.id));
+            const prefix = chat.history.slice(0,bridge === -1 ? (cursor ? gap : 0) : bridge);
+            history = [...prefix,...rows.filter(item => !known.has(item.id)),...tail];
+            if (bridge > 0) cursor = chat.gapCursor;
+            if (bridge >= 0 || !cursor) chat.gap = 0;
+            chat.expanded = !supplement || !!chat.gap;
         } else {
             if (!lateRead(epoch)) chat.updated = Date.now();
             // Keep earlier pages only when they overlap the new, authorized page.
             const start = chat.history.findIndex(item => item.id === rows[0]?.id);
-            if (chat.expanded && cursor && start > 0) {
-                history = [...chat.history.slice(0, start), ...rows];
-                cursor = chat.cursor;
+            const keepReading = sameScope && cursor && !chat.resetWindow &&
+                (chat.expanded || chat.reading || chat.reply || $('#history .questionCard:focus-within'));
+            if (keepReading && start > 0 && start >= (chat.gap || 0)) {
+                const ids = new Set(rows.map(row=>row.id));
+                const prefix = chat.history.slice(0,start).filter(row=>!ids.has(row.id));
+                if (chat.gap && prefix.length !== start) chat.gap = 0;
+                history = [...prefix,...rows];
+                if (prefix.length) cursor = chat.cursor || undefined;
+            } else if (keepReading && start < 0 && chat.history.length && rows.length
+                && !rows.some(row=>chat.history.some(old=>old.id===row.id))) {
+                const keep = chat.gap || chat.history.length;
+                if (!chat.gap) chat.gapCursor = chat.cursor;
+                history = [...chat.history.slice(0,keep),...rows];
+                chat.gap = keep;
+                chat.expanded = true;
             } else {
+                chat.gap = 0;
                 chat.expanded = false;
+            }
+            if (chat.resetWindow) {
+                chat.resetWindow = false;
+                if (cursor) setTimeout(()=>{ if (currentVisit()) void syncHistory(true,false,false,true); },0);
             }
         }
         changed = changed || JSON.stringify(chat.history) !== JSON.stringify(history);
@@ -627,9 +718,13 @@ async function syncHistory(older = false, background = false, supplement = false
         }
         if (!chat.initialized && !chat.recovering && active === chat) void recovery.start(chat);
         else if (chat.initialized && active===chat) void recovery.revisit(chat);
-    } catch {
+    } catch (error) {
         // The next reads follow by themselves. Only a lasting failure is worth a word.
         if (!currentVisit()) return;
+        if (older && !retrying && error.status === 400 && chat.cursor) {
+            chat.resetWindow = !supplement;
+            chat.refreshAfterRead = true;
+        }
         chat.missed = (chat.missed || 0)+1;
         if (!lateRead(epoch)) chat.syncNotice = background && chat.updated ? t.staleInbox : chat.missed < 4 ? '' : t.stillLoading;
     } finally {
@@ -893,6 +988,7 @@ function directory(name) {
     if (change && !navigator.onLine) return;
     $('#messageOptions')?.close();
     recovery.leave(active);
+    $('#threadDrawer')?.close();
     active = null;
     view = name;
     if ($('#conversation') && !$('#conversation').hidden) {

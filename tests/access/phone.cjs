@@ -40,7 +40,7 @@ module.exports = async function phone(context, base) {
         if (order === 2) state = {state:'absent',percent:0};
         if (order !== 3) return route.fulfill({headers,body:seal(state,mark)});
         native++;
-        return broken ? route.abort() : route.fulfill({headers,body:seal({text:'so hub pour claude'},mark)});
+        return broken ? route.abort() : route.fulfill({headers,body:seal({text:'so hub pour claude. Ready to review.'},mark)});
     });
     await view.route(url => /^\/app\/dictation(\/live)?$/.test(url.pathname), route => {
         if (route.request().url().endsWith('/live')) return route.fulfill({json:{live:false}});
@@ -99,6 +99,8 @@ module.exports = async function phone(context, base) {
             await page.locator('#dictate').tap();
             await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'listening');
             await page.waitForTimeout(800);
+            assert(await page.locator('#dictate .voiceLevel').isVisible());
+            assert((await page.locator('#dictate').boundingBox()).width > 100,'Phone and installation offer the same stop control');
             await page.locator('#dictate').tap();
             await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
         };
@@ -106,7 +108,7 @@ module.exports = async function phone(context, base) {
         await page.locator('#rows .row').tap();
         await page.waitForFunction(() => active?.initialized);
         await say();
-        assert.equal(await page.locator('#draft').inputValue(),'SoHub pour Claude');
+        assert.equal(await page.locator('#draft').inputValue(),'SoHub pour Claude. Ready to review.','Keep both languages in the recognized text');
         assert.deepEqual([native,server],[1,0]);
         broken = true;
         await page.locator('#draft').fill('');

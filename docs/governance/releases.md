@@ -405,3 +405,19 @@ The operator approved revision 2 with nine lots. Deliver the availability correc
 
 - **v1.2.0-r8** opens with one authorized message before the other four. During a slow first read, show the directory excerpt and let a person compose without overwriting an older encrypted draft. A read from a previous visit cannot authorize a send. Exercise a 500-message history, a held page, a new send and a changed visit in `tests/access/recent.cjs`. Verify settings previews and access withdrawal separately in `tests/access/inbox.cjs`.
 - Continue with incremental refresh, scroll navigation, interactions, media, message search and expanded dictation. [Reviewed designs](../design/guide.md#recent-conversation-and-tools) precede these controls. Verify the proposed workstation handoff without activating the gateway. Retain integration and independent review throughout.
+
+#### AQ · v1.2.0-r9 development candidate
+
+| ID | Scenario and measurable outcome | Counterexample and evidence |
+| --- | --- | --- |
+| recent.open | Open 500 messages and hold both reads separately. One usable reply before the four earlier rows. | A previous visit cannot unlock the editor. `recent.cjs`, `account/site.cjs` |
+| recent.delta | Refresh a known five, then change a receipt. Transfer zero then one item. | Reject a different viewer and purge a revoked segment. `http/client.ts`, `recent-window.cjs` |
+| recent.jump | Read higher up during twelve arrivals. Jump to the new rows, then to the end. | No duplicate on joining the pages or permanent dead end on cursor expiry. `recent-window.cjs`, `conversation.cjs` |
+| drawer.interactions | Open the latest interaction and inspect earlier decisions. | Preserve answered plans, suppress obsolete pending copies and never submit from the drawer. `thread-drawer.cjs`, `forms.php`, `plan.php` |
+| drawer.media | Open authorized attached images and stored local captures. | Never revive a deleted capture, issue an automatic new capture or expose withdrawn images. `images.php`, `thread-drawer.cjs` |
+| drawer.search | Search the active conversation and open a distant result in one exact lookup. | A slow prior query cannot replace new results. `thread-drawer.cjs`, `recent-window.cjs` |
+| voice.meter | Speak on a narrow phone. The listening control expands, displays duration and level and returns to idle. | No narrower drafting area or automatic send. Verify bilingual output and denied access. `dictate.cjs`, `phone.cjs` |
+| remote.prefix | Send a multiline body, nested mobile marker and file pointer through the local formatter. | None authorizes a protected action. Test the workstation route with synthetic credentials. `remote-auth.php`, `test_remote.py` |
+| integration.aq | Run the release matrix and check the served revision against main. | Reject a release when a suite fails. Physical Android remains a separate observation. |
+
+Image files are the supported message attachments. Arbitrary file transfers require the file service and its access rules. The operator asked about horizontal navigation. The [swipe prototype](../design/drawer-gestures-aq.html) awaits a decision and a check of Android Back, reply gestures and scrolling. Keep the report of a stray English fragment open until reproduced against a known recording and recognizer. Never drop genuine bilingual words. Revisit these items at the next mobile increment. Continue the workstation and Android field checks separately.

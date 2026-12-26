@@ -309,10 +309,32 @@ final readonly class DirectMessages implements Mailbox
             $params['conversation'] = $filter->conversation_id;
             $sql .= ' AND m.conversation_id = :conversation';
         }
+        // Filtering on private fields must not reveal that a hidden body matched.
+        if (isset($filter->message_id)) {
+            $params['message'] = $filter->message_id;
+            $sql .= ' AND m.id = :message';
+        }
+        if (isset($filter->category) || ($filter->query ?? '') !== '') {
+            $sql .= " AND (m.source_id = s.source OR d.state IN ('transmitted','received','read'))";
+        }
         if (($filter->query ?? '') !== '') {
             $params['query'] = $filter->query;
-            $sql .= " AND (m.source_id = s.source OR d.state IN ('transmitted','received','read'))"
-                ." AND strpos(lower(m.content->>'text'), lower(:query)) > 0";
+            $sql .= " AND strpos(lower(m.content->>'text'), lower(:query)) > 0";
+        }
+        if (isset($filter->category)) {
+            $sql .= match ($filter->category) {
+                // Answers link back via answered_by. Keep the question, even after its decision deadline.
+                'interactions' => " AND jsonb_exists(m.content, 'form')",
+                // Match ImageStore::authorized. An archived transcript grants no ticket for its images.
+                'media' => <<<'SQL'
+                     AND m.source_id=s.source AND p.ended_at IS NULL
+                     AND NOT EXISTS (SELECT 1 FROM unavailable_session WHERE contact_id=p.id)
+                     AND jsonb_exists(m.content, 'images')
+                     AND EXISTS (SELECT 1 FROM message_image i
+                         WHERE i.message_id=m.id AND i.organization_id=m.organization_id
+                         AND i.source_id=s.source AND i.target_id=p.id AND jsonb_exists(m.content->'images', i.id::text))
+                    SQL,
+            };
         }
         if ($last = $cursor->after()) {
             $params['time'] = $last['last_at'];

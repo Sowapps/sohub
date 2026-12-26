@@ -62,3 +62,17 @@ $f->check($f->sql("SELECT expires_at > clock_timestamp() + interval '10 minutes'
     'A waiting GO is renewed');
 $f->check((int) $f->sql("SELECT count(*) FROM message WHERE jsonb_exists(content, 'answers') AND content->>'text' LIKE 'Plan %GO\"'")->fetchColumn() === 2,
     'Only the two current versions were approved');
+
+// Several later messages surround the plans. Filter before taking the page.
+$recent = $call(Operation::History, ['limit'=>1] + $interactions);
+$f->check(array_column($recent['items'], 'id') === [$fourthPlan['id']]
+    && $recent['items'][0]['answered_by'] === $waitingGo, 'Last interaction points to the exact answered plan');
+$cursor = ['cursor'=>$recent['next_cursor']];
+$older = $call(Operation::History, $cursor + $interactions)['items'];
+$f->check(array_slice(array_column($older, 'id'), 0, 3) === [$thirdPlan['id'], $secondPlan['id'], $firstPlan['id']]
+    && $older[1]['content']['form'][0]['plan']['version'] === 2 && $older[1]['answered_by'] === $approved['id'],
+    'Earlier revisions keep their decision and order across pages');
+$call(Operation::History, $cursor + ['category'=>'media'] + $interactions, 400);
+$call(Operation::History, $cursor + array_diff_key($interactions, ['category'=>true]), 400);
+$call(Operation::History, $cursor + ['query'=>'name'] + $interactions, 400);
+$f->check(!$call(Operation::History, $interactions, actor:'other')['items'], 'A different browser sees no plan');

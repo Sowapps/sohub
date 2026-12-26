@@ -146,7 +146,9 @@ module.exports = async function inbox(context,base) {
         await silent;
         assert.equal(unopened().length,0);
         assert.equal(await notice.count(),0);
-        const incoming = page.waitForResponse(r=>r.url().includes('messages.list.v1?') && r.url().includes('limit=5'));
+        const previewRead = r=>r.url().includes('messages.list.v1?') && r.url().includes('limit=5')
+            && new URL(r.url()).searchParams.get('contact_point_id')===b;
+        const incoming = page.waitForResponse(previewRead);
         foreign=true;
         add('Foreign result');
         await wake();
@@ -210,7 +212,6 @@ module.exports = async function inbox(context,base) {
         missing=false;
         prefetchGate=pause();
         add('Across sleep');
-        const previewRead = r=>r.url().includes('messages.list.v1?') && r.url().includes('limit=5');
         const asleep = page.waitForRequest(previewRead);
         await wake();
         await asleep;
@@ -237,13 +238,13 @@ module.exports = async function inbox(context,base) {
         missing=false;
         prefetchGate=pause();
         add('Late result');
-        const fetching=page.waitForRequest(r=>r.url().includes('messages.list.v1?') && r.url().includes('limit=5'));
+        const fetching=page.waitForRequest(previewRead);
         await wake();
         await fetching;
         revoked=true;
         await wake();
         await page.locator('.accessEnded').waitFor();
-        const completed=page.waitForResponse(r=>r.url().includes('messages.list.v1?') && r.url().includes('limit=5'));
+        const completed=page.waitForResponse(previewRead);
         prefetchGate.resume();
         await completed;
         await page.waitForTimeout(100);

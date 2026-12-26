@@ -1,4 +1,5 @@
 {
+    "localScreen": "Screen on this device",
     "terminalCapture": "See the terminal",
     "terminalHelp": "Takes a picture of the terminal and keeps it in the conversation",
     "computerScreen": "Terminal",
@@ -507,5 +508,18 @@
     "explainStale": "No recent news. The agent may be working or waiting for your decision.",
     "explainOffline": "This session has ended. Waiting messages may not be delivered.",
     "checkAgain": "Checking again",
-    "quotaStale": "What is left now is unknown. It updates by itself with the next reading from your computer."
+    "quotaStale": "What is left now is unknown. It updates by itself with the next reading from your computer.",
+    "threadDrawer": "Interactions, media and search",
+    "threadSearch": "Search this conversation",
+    "drawerInteractions": "Interactions",
+    "drawerMedia": "Media",
+    "drawerLatest": "Latest interaction",
+    "drawerPending": "Awaiting reply",
+    "drawerSource": "Show message",
+    "drawerNoMedia": "No media available",
+    "drawerNoInteractions": "No interactions",
+    "dictateFinishing": "Writing",
+    "jumpLatest": "Latest message",
+    "jumpNew": "New messages",
+    "between": "Load intervening messages"
 }

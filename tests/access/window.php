@@ -66,6 +66,8 @@ $f->check(($past()['successor_id'] ?? null)===$newContact,'The old address resol
 $f->check(!isset($rows()[$contact]) && $rows()[$newContact]['preview']===$before['preview'],
     'One row with last preview before first new message');
 $f->check(isset($list()[$contact]) && count($journey()['items'])===2, 'Explicit contact view stays separate');
+$match = ['query'=>'SYNTHETIC REPLY', 'limit'=>1];
+$f->check(array_column($journey($match)['items'], 'id') === [$answer['id']], 'Search includes permitted earlier messages');
 // Simulate a receipt immediately before expiry, still unopened on this device.
 $f->sql("UPDATE delivery SET unopened=true WHERE message_id=?",[$answer['id']]);
 $prior = $journey()['items'][0]['deliveries'][0];
@@ -73,6 +75,7 @@ $opened = ['delivery_id'=>$prior['id'],'presentation'=>'opened'];
 $f->check($rows()[$newContact]['unread']===1 && $call(Operation::Inbox,['scope'=>'all'])['unopened'],
     'An unopened received item stays visible on its renewed thread');
 $f->sql('DELETE FROM allowed_contact WHERE context_id=? AND contact_id=?',[$ctx,$contact]);
+$f->check(!$journey($match)['items'], 'Withdrawal removes search results from the earlier contact');
 $f->check($rows()[$newContact]['unread']===0 && !$call(Operation::Inbox,['scope'=>'all'])['unopened'],
     'Revocation hides even the archive indicator');
 $call(Operation::Receive,$opened,404,revision:$prior['revision']);

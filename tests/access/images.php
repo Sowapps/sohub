@@ -57,6 +57,15 @@ try {
     $call(Operation::Send, $intent, 404);
     $put(substr($photo, 40), 200, ['HTTP_X_SOHUB_OFFSET' => 40]);
     $message = $call(Operation::Send, $intent, 202, request:$f->id('image.send'));
+    $media = ['contact_point_id'=>$target, 'category'=>'media', 'sessions'=>'continuous'];
+    $gallery = $call(Operation::History, ['query'=>'LOOK AT'] + $media);
+    $f->check(array_column($gallery['items'], 'id') === [$message['id']]
+        && $gallery['items'][0]['content']['images'] === [$image] && !isset($gallery['next_cursor']),
+        'Gallery links only the matching image to its source message');
+    $f->check(!$call(Operation::History, ['query'=>'%'] + $media)['items']
+        && !$call(Operation::History, ['category'=>'interactions'] + $media)['items']
+        && !$call(Operation::History, ['contact_point_id'=>$active['contact_point_id']] + $media)['items'],
+        'No wildcard, category crossover or gallery from another contact with the same name');
     $call(Operation::Send, $intent, 200, request:$f->id('image.send'));
     $call(Operation::Send, $intent, 404);
     unset($intent['content']['images']);
@@ -88,6 +97,7 @@ try {
     (new ImageStore($store, $files))->purge();
     $f->check(count(glob($dir.'/*')) === 2, 'Only bound image and test key remain');
     $f->sql("UPDATE message SET content = content - 'images' WHERE id = ?", [$message['id']]);
+    $f->check(!$call(Operation::History, $media)['items'], 'Erased image leaves the gallery before storage cleanup');
     $get($phone, 404, $ticket);
     (new ImageStore($store, $files))->purge();
     $f->check(count(glob($dir.'/*')) === 1, 'Erased attachment purged');

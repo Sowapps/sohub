@@ -292,7 +292,7 @@ const attachments = (() => {
                 || !/^\d{10}\.[a-f0-9]{64}$/.test(meta.ticket)) throw new Error();
             const data = await (await exchange(id,{},'?ticket='+meta.ticket)).blob();
             if (data.size > 8388608 || await digest(data) !== meta.digest || chat!==active || blocked
-                || !chat.history.some(item=>item.images?.includes(id))) throw new Error();
+                || !(chat.history.some(item=>item.images?.includes(id)) || chat.drawerImages?.has(id))) throw new Error();
             retain(id,{url:URL.createObjectURL(data.slice(0,data.size,meta.type))});
             return cache.get(id);
         })().finally(()=>flights.delete(id));

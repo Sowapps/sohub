@@ -49,14 +49,27 @@ module.exports = async function dictate(context, base) {
         await mic.waitFor();
         await field.fill('Avant après');
         await field.evaluate(node => node.setSelectionRange(5,5));
+        const writingWidth = await field.evaluate(node => node.offsetWidth);
+        const compact = await mic.evaluate(node => node.offsetWidth);
         await mic.tap();
         await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'listening');
         await page.waitForTimeout(sound ? 6500 : 1500);
+        assert((await mic.boundingBox()).width > 2*compact);
+        assert.equal(await field.evaluate(node => node.offsetWidth),writingWidth,'The microphone never takes space from the text');
+        assert.equal(await mic.getAttribute('aria-label'),require('../../web/locales/fr.json').dictateStop);
+        assert(await mic.locator('.voiceLevel').isVisible());
+        assert(await mic.evaluate(node => node.style.getPropertyValue('--level').length > 0));
+        await page.waitForFunction(() => document.querySelector('.voiceDetails span').textContent !== '0:00');
+        assert.match(await mic.locator('.voiceDetails span').first().textContent(),/^\d+:\d\d$/);
         if (shots) await page.screenshot({path:shots+'/dictate.png'});
         // A delivery during a dictation never reloads the page.
         assert.equal(await page.evaluate(() => document.dispatchEvent(new Event('sohub-before-update',{cancelable:true}))),false);
         await mic.tap();
+        await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'writing');
+        assert(await mic.isDisabled());
+        assert(await page.locator('.primary').isDisabled());
         await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
+        await page.waitForFunction(width => document.querySelector('#dictate').offsetWidth === width,compact);
         const text = await field.inputValue();
         if (!sizes.length) console.log('Nothing recorded');
         if (real) console.log('Heard:',text);
@@ -79,6 +92,9 @@ module.exports = async function dictate(context, base) {
         for (const word of draft.split(/\s+/)) assert((await field.inputValue()).includes(word),'The draft is still there');
         // Live: the words appear while the person speaks, replace themselves, and respect a correction.
         if (!real) {
+            await page.setViewportSize({width:320,height:680});
+            await page.emulateMedia({reducedMotion:'reduce'});
+            point.capabilities.push('image.receive.v1','turn.steer.v1');
             live = true;
             await page.reload();
             // The page comes back to its conversation.
@@ -88,6 +104,14 @@ module.exports = async function dictate(context, base) {
             await field.evaluate(node => { node.setSelectionRange(5,5); node.blur(); });
             await mic.tap();
             await page.waitForFunction(() => document.querySelector('#draft').value === 'Avant un deux après');
+            assert(await page.locator('#attach').isVisible());
+            assert(await page.locator('#interrupt').isVisible());
+            assert(await page.evaluate(() => {
+                const mic = document.querySelector('#dictate'), bar = document.querySelector('.compose');
+                return mic.getBoundingClientRect().right <= innerWidth && bar.clientWidth === bar.scrollWidth
+                    && document.querySelector('#draft').offsetWidth === bar.clientWidth
+                    && getComputedStyle(mic.querySelector('.voiceLevel i')).transform === 'none';
+            }),'At 320 px the meter can stand still and the entire stop control remains visible');
             assert.equal(await field.evaluate(node => document.activeElement === node && node.inputMode),'none','Open without the keyboard');
             await page.waitForFunction(() => /^Avant un deux trois SoHub( cinq)?( six)? après$/.test(document.querySelector('#draft').value));
             if (shots) await page.screenshot({path:shots+'/dictate-live.png'});
@@ -98,15 +122,33 @@ module.exports = async function dictate(context, base) {
             await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
             assert.match(await field.inputValue(),/^Avant un 2 trois SoHub( cinq| six)* un( deux| trois| SoHub| cinq| six)* après$/);
             // The service stops: the words already written stay, and what is missing is marked.
+            await page.evaluate(() => {
+                active.point.capabilities = active.point.capabilities.filter(value => value !== 'image.receive.v1');
+                controls();
+            });
             await field.fill('');
+            assert(await mic.evaluate(node => node.getBoundingClientRect().right <= innerWidth),'Dictate remains visible without image shortcuts');
             await mic.tap();
             await page.waitForFunction(() => document.querySelector('#draft').value === 'un deux');
+            assert(await mic.evaluate(node => node.getBoundingClientRect().right <= innerWidth),'Stop remains visible without image shortcuts');
             down = true;
             await page.waitForTimeout(1800);
             await mic.tap();
             await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
             assert.match(await field.inputValue(),/^un deux( trois)? \[…\]$/);
             down = false;
+            // Permission still pending or revoked: do not pulse red or leave the control stuck.
+            await page.evaluate(() => {
+                navigator.mediaDevices.getUserMedia = () => new Promise((resolve,reject) => {
+                    window.denyMic = () => reject(new DOMException('Denied','NotAllowedError'));
+                });
+            });
+            await mic.tap();
+            await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'opening');
+            assert(!(await mic.locator('.voiceLevel').isVisible()));
+            await page.evaluate(() => window.denyMic());
+            await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
+            assert.equal(await mic.evaluate(node => node.offsetWidth),compact);
             await field.fill('Avant après');
             live = false;
             await page.reload();
@@ -116,9 +158,12 @@ module.exports = async function dictate(context, base) {
         }
         // The session opens again during a dictation: its new editor receives the words.
         if (!real) {
+            await page.setViewportSize({width:1280,height:800});
             await field.fill('');
+            const desktopWidth = (await field.boundingBox()).width;
             await mic.tap();
             await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'listening');
+            assert((await field.boundingBox()).width >= desktopWidth,'Desktop editor can use the space beneath the tools');
             await page.waitForTimeout(900);
             await page.evaluate(() => {
                 const former = active;

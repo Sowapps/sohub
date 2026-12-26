@@ -73,6 +73,12 @@ $canonical = "Your name: \"Ada\"\nColor: \"blue\"\nTags: \"a\", \"c\"";
 $reply = fn (string $parent, array $answers, ?string $body = null, array $more = []) => [
     'in_reply_to' => $parent, 'content' => $more + $text($body ?? $canonical) + ['answers' => $answers]];
 $call(Operation::Send, $reply($one['id'], $good), 404, request: $f->id('answer.early'));
+$interactions = ['contact_point_id'=>$room, 'sessions'=>'continuous', 'category'=>'interactions'];
+$call(Operation::History, ['category'=>'interactions'], 400);
+$call(Operation::History, ['category'=>'other'] + $interactions, 400);
+$f->check(!$call(Operation::History, $interactions)['items']
+    && !$call(Operation::History, ['query'=>'Please answer'] + $interactions)['items'],
+    'No form or search matches before receipt');
 $deliver();
 
 $find = fn (string $id) => array_values(array_filter(
@@ -152,6 +158,14 @@ $f->sql("UPDATE message SET content = '{\"type\":\"text\",\"version\":1,\"text\"
 $call(Operation::Send, $reply($gone['id'], $good), 404, request: $f->id('answer.gone'));
 $f->check(!$f->sql('SELECT 1 FROM message WHERE in_reply_to = ? OR in_reply_to = ?', [$late['id'], $gone['id']])->fetchColumn(),
     'No answer to a late or deleted question');
+$forms = array_column($call(Operation::History, $interactions)['items'], null, 'id');
+$call(Operation::History, ['message_id'=>$one['id']], 400);
+$f->check(array_column($call(Operation::History, ['message_id'=>$one['id']] + $interactions)['items'],'id') === [$one['id']]
+    && !$call(Operation::History, ['message_id'=>$gone['id']] + $interactions)['items'],
+    'Open one authorized result directly without fetching unrelated history');
+$f->check(count($forms) === 3 && isset($forms[$late['id']]['question_until'])
+    && $forms[$one['id']]['answered_by'] === $sent['id'] && $forms[$two['id']]['answered_by'] === $partial['id'],
+    'Show closed and answered forms, without erased questions or standalone answer rows');
 $f->check((bool) $f->sql("SELECT 1 FROM pg_indexes WHERE schemaname = current_schema() AND indexname = 'message_one_answer'")
     ->fetchColumn(), 'One answer per question is a database rule');
 try {

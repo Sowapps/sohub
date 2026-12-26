@@ -1,4 +1,5 @@
 {
+    "localScreen": "Écran sur cet appareil",
     "terminalCapture": "Voir le terminal",
     "terminalHelp": "Prend une image du terminal et la garde dans la conversation",
     "computerScreen": "Terminal",
@@ -507,5 +508,18 @@
     "explainStale": "Aucune nouvelle récente. L’agent travaille peut-être, ou attend ta décision.",
     "explainOffline": "Cette session est terminée. Les messages en attente risquent de ne pas être remis.",
     "checkAgain": "Nouvelle vérification",
-    "quotaStale": "Le reste actuel est inconnu. Il s’actualisera seul au prochain relevé de ton ordinateur."
+    "quotaStale": "Le reste actuel est inconnu. Il s’actualisera seul au prochain relevé de ton ordinateur.",
+    "threadDrawer": "Interactions, médias et recherche",
+    "threadSearch": "Rechercher un message",
+    "drawerInteractions": "Interactions",
+    "drawerMedia": "Médias",
+    "drawerLatest": "Dernière interaction",
+    "drawerPending": "En attente de réponse",
+    "drawerSource": "Voir le message",
+    "drawerNoMedia": "Aucun média disponible",
+    "drawerNoInteractions": "Aucune interaction",
+    "dictateFinishing": "Écriture",
+    "jumpLatest": "Dernier message",
+    "jumpNew": "Nouveaux messages",
+    "between": "Charger les messages intermédiaires"
 }

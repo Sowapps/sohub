@@ -153,4 +153,15 @@ assert.equal(visible[0].direction, 'incoming');
 assert.equal(visible[0].content.text, 'Ready.');
 assert.equal(visible[0].deliveries[0].state, 'transmitted');
 assert.equal(visible[0].in_reply_to, visible[1].id);
+const recent = async (stamps: string[], viewId = view[1]) =>
+    fetch(history.url+'&limit=5', {headers:{...browser,'X-SoHub-View':viewId,'X-SoHub-Recent':['v1',...stamps].join(',')}});
+const firstWindow = await (await recent([])).json();
+assert.deepEqual(firstWindow.result.items,visible);
+assert.equal(firstWindow.recent.length,2);
+const unchanged = await (await recent(firstWindow.recent)).json();
+assert.deepEqual(unchanged.result.items,[]);
+assert.deepEqual(unchanged.recent,firstWindow.recent);
+assert.deepEqual((await (await recent([firstWindow.recent[1]])).json()).result.items,[visible[0]]);
+assert.equal((await recent(firstWindow.recent,randomUUID())).status,403);
+assert.deepEqual((await (await recent(['invalid'])).json()).result.items,visible);
 console.log('HTTP passed for JSON, both MCP revisions, two simulated drivers and web reply.');

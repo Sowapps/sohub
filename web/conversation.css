@@ -45,6 +45,15 @@
     max-width:100%; width:auto; padding:6px; margin:4px auto;
     font-size:.8125rem; text-align:center; color:var(--muted); background:none;
 }
+#conversation .jumpBar {
+    height:0; position:relative; z-index:2; align-self:center;
+    display:flex; justify-content:center; pointer-events:none;
+}
+#conversation #jumpLatest {
+    pointer-events:auto; position:absolute; bottom:4px; white-space:nowrap; padding:8px 14px;
+    min-height:44px; margin:0; border-radius:24px; box-shadow:0 2px 8px #0002;
+    background:var(--card); color:var(--accent); font-size:.875rem;
+}
 /* Announced to assistive technology. The refresh control shows the state. */
 #conversation .heading #sourceStatus { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
 #sessionDetails p { font-size: .875rem; line-height: 1.4; color: var(--muted) }

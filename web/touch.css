@@ -45,13 +45,48 @@ html, body { overscroll-behavior-y: contain }
 #serviceState { position: fixed; inset: calc(6px + env(safe-area-inset-top)) auto auto 50%; translate: -50% 0; width: max-content; max-width: 92vw; padding: 8px 16px; border-radius: 20px;
     background: #fff6e2; color: #7a4c00; border: 1px solid #e8c98a; font-size: .875rem; font-weight: 600; z-index: 40; pointer-events: none }
 
-/* Dictation: pale while the microphone opens, then a solid ring grows with the voice, then turns while the text is written. It stays inside the button. */
-#conversation #dictate { position: relative; color: var(--accent); background: #fff1e8; opacity: 1 }
+/* The whole pill stops dictation. It expands only once the microphone delivers audio. */
+#conversation #dictate { color: var(--accent); background: #fff1e8; opacity: 1; border-radius: 22px; overflow: hidden }
 #conversation #dictate[data-state=listening] { color: white; background: #ad2727 }
 #conversation #dictate[data-state=opening] { opacity: .5 }
-#dictate[data-state=listening]::after { content: ''; position: absolute; inset: 3px; border: 2.5px solid white; border-radius: 50%; opacity: calc(.3 + var(--level, 0)*.7); transform: scale(calc(.82 + var(--level, 0)*.18)) }
-#dictate[data-state=writing]::after { content: ''; position: absolute; inset: 3px; border: 2.5px solid; border-color: var(--accent) transparent transparent; border-radius: 50%; animation: syncTurn 1s linear infinite }
-@media (prefers-reduced-motion:reduce) { #dictate[data-state=writing]::after { animation: none; border-color: var(--accent) } }
+#conversation #dictate:is([data-state=listening],[data-state=writing]) { width: 156px }
+#dictate:is([data-state=listening],[data-state=writing]) svg, #dictate:is([data-state=idle],[data-state=opening]) .voiceDetails,
+#dictate[data-state=listening] .voiceDetails > :last-child, #dictate[data-state=writing] .voiceLevel { display: none }
+.voiceDetails { display: flex; align-items: center; gap: 10px; white-space: nowrap; font: 600 15px system-ui; font-variant-numeric: tabular-nums }
+.voiceDetails > :last-child { font-size: 12px }
+.voiceDetails::before { content: ''; width: 14px; height: 14px; border-radius: 3px; background: currentColor }
+#dictate[data-state=writing] .voiceDetails::before { background: none; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50% }
+.voiceLevel { display: flex; align-items: center; gap: 3px; height: 22px }
+.voiceLevel i { border-radius: 2px; width: 3px; height: 5px; background: currentColor; transform: scaleY(calc(1 + var(--level, 0)*var(--peak, 1))) }
+.voiceLevel i:nth-child(2), .voiceLevel i:nth-child(5) { --peak: 2 }
+.voiceLevel i:nth-child(3) { --peak: 3 }
+@media (prefers-reduced-motion:no-preference) {
+    #conversation #dictate { transition: width .14s ease-out }
+    #dictate[data-state=writing] .voiceDetails::before { animation: syncTurn 1s linear infinite }
+}
+@media (prefers-reduced-motion:reduce) {
+    .voiceLevel i { transform: none; height: 13px; opacity: calc(.35 + .65*var(--level, 0)) }
+}
+/* Keep the editor at its writing width even after it loses focus to Stop. The plus still offers both image actions. */
+#conversation .compose:has(#dictate:is([data-state=listening],[data-state=writing])) {
+    display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px;
+}
+#conversation .composeTools:has(#dictate:is([data-state=listening],[data-state=writing])) { grid-column: 1/-1 }
+@media (max-width:859px) {
+    #conversation .compose:has(#dictate:is([data-state=listening],[data-state=writing])) { grid-template-columns: minmax(0,1fr) }
+    #conversation .compose:has(#dictate:is([data-state=listening],[data-state=writing])) .primary {
+        display: flex; justify-content: center; align-items: center; gap: 8px; width: 100%; border-radius: 14px;
+    }
+    #conversation .compose:has(#dictate:is([data-state=listening],[data-state=writing])) .primary span { display: inline }
+    #conversation .composeTools:has(#dictate:not([hidden])) #shortcuts { min-width: 0; overflow-x: auto; scrollbar-width: none }
+    /* A steerable text-only contact hides shortcuts. Keep its extra actions from taking the stop button's space. */
+    #conversation .compose:has(#draft:focus) .composeTools:has(#shortcuts[hidden]):has(#dictate:not([hidden])) #attach {
+        width: 44px; border-radius: 50%;
+    }
+}
+@media (max-width:470px) {
+    #conversation .compose:has(#dictate:is([data-state=listening],[data-state=writing])) #shortcuts { display: none }
+}
 
 #rows .row.leaving { z-index: 1; min-height: 0; overflow: hidden; background: white; pointer-events: none; transition: translate .17s ease-in, height .17s ease-out, opacity .17s ease-out }
 .swipeUnder { transition: height .17s ease-out, opacity .17s ease-out }

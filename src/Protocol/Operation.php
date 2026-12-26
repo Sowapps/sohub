@@ -117,7 +117,12 @@ enum Operation: string
                 'cursor' => $uuid,
             ] + ($this !== self::Devices ? ['sessions'=>['enum'=>['retained','continuous']]] : [])
                 + ($this === self::Contacts ? ['filed' => ['type' => 'boolean']] : [])
-                + ($this === self::History ? ['conversation_id' => $uuid, 'contact_point_id' => $uuid] : [])),
+                + ($this === self::History ? [
+                    'conversation_id' => $uuid, 'contact_point_id' => $uuid,
+                    'message_id' => $uuid,
+                    'category' => ['enum' => ['interactions', 'media'],
+                        'description' => 'Filter one contact by visible forms and plans, or by attached images available to the sender.'],
+                ] : [])),
             self::Message => self::object(['message_id' => $uuid, 'original_request_id' => $uuid])
                 + ['oneOf' => [['required' => ['message_id']], ['required' => ['original_request_id']]]],
             self::Send => self::object([
