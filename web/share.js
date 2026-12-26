@@ -34,9 +34,15 @@
         const cancel = element('button',t.cancel);
         cancel.type = 'button';
         cancel.addEventListener('click',() => void forget());
-        bar.append(element('span',t.sharedReady),cancel);
+        bar.append(element('span'),cancel);
+        name();
         document.querySelector('#rows').before(bar);
         if (active) directory('contacts');
+    }
+    // Always say what is shared: a page of the web could also have prepared it.
+    function name() {
+        const words = [text && '« '+(text.length > 60 ? text.slice(0,60)+'…' : text)+' »',files.length && files.length+' '+t.image.toLowerCase()].filter(Boolean);
+        if (bar) bar.firstChild.textContent = t.sharedReady+' '+words.join(' · ');
     }
     // The draft saved in this conversation comes back first, however long it takes. What the conversation refuses stays
     // shared, for another one.
@@ -56,9 +62,14 @@
                 const before = chat.files?.length || 0;
                 await attachments.add(chat,files);
                 files = files.slice((chat.files?.length || 0)-before);
-                if (active !== chat) return;
             }
-            if (!text && !files.length) await forget();
+            // Only what remains is kept: nothing joins twice.
+            if (!text && !files.length) return void await forget();
+            const store = await caches.open('sohub-share'), at = {headers:{'X-At':String(Date.now())}};
+            for (const key of await store.keys()) await store.delete(key);
+            await store.put('/app/share/text',new Response(text,at));
+            for (const [index,file] of files.entries()) await store.put('/app/share/'+index,new Response(file,{headers:{'Content-Type':file.type}}));
+            name();
         } finally { joining = false; }
     }
     document.addEventListener('sohub-contact',() => { if (active && (text || files.length)) void join(active); });

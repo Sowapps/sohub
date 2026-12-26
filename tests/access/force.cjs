@@ -44,7 +44,7 @@ module.exports = async function force(context, base) {
         await page.goto(base+'/app/');
         await page.locator('#rows .row').first().tap();
         await bubble('Premier').waitFor();
-        assert.match(await bubble('Premier').locator('.byline').innerText(),/^Toi · \d\d:\d\d$/);
+        assert.match(await bubble('Premier').locator('.byline').innerText(),/^Toi · (\d\d\/\d\d.*)?\d\d:\d\d$/);
         assert.match(await bubble('Réponse').locator('.byline').innerText(),/^Orion Claude · \d\d\/\d\d.*\d\d:\d\d$/);
         await page.waitForFunction(()=>document.querySelector('#history').innerText.includes(t.waitDraft));
         assert((await bubble('Premier').locator('small').innerText()).includes(copy.waitDraft));

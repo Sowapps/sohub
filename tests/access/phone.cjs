@@ -1,7 +1,7 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 const assert = require('node:assert/strict');
-const {createHmac} = require('node:crypto');
+const {createCipheriv,createDecipheriv,createHash,randomBytes} = require('node:crypto');
 const copy = require('../../web/locales/fr.json');
 
 // Inside the Android application: speech on the phone itself, with the installation as a fallback, a share from another
@@ -15,19 +15,32 @@ module.exports = async function phone(context, base) {
     page.setDefaultTimeout(15000);
     page.on('pageerror', e => { errors.push(e.message); console.error(e.message); });
     let state = {state:'absent',percent:0}, broken = false, impostor = false, native = 0, server = 0;
-    const nonce = 'cd'.repeat(16), proof = words => createHmac('sha256',secret).update(words).digest('hex');
+    // The protocol of SpeechService: order, instant and mark, then the sound, all sealed with the secret.
+    const key = createHash('sha256').update(secret).digest();
+    const open = sealed => {
+        const box = createDecipheriv('aes-256-gcm',key,sealed.subarray(0,12));
+        box.setAAD(Buffer.from('page')).setAuthTag(sealed.subarray(-16));
+        return Buffer.concat([box.update(sealed.subarray(12,-16)),box.final()]);
+    };
+    const seal = (value, mark) => {
+        const iv = randomBytes(12), box = createCipheriv('aes-256-gcm',key,iv);
+        box.setAAD(Buffer.concat([Buffer.from('phone'),mark]));
+        return Buffer.concat([iv,box.update(JSON.stringify(value)),box.final(),box.getAuthTag()]);
+    };
     await view.route('http://127.0.0.1:47821/**', async route => {
-        const request = route.request(), headers = {'Access-Control-Allow-Origin':base,'Access-Control-Allow-Headers':'x-sohub-phone, content-type','Access-Control-Allow-Methods':'GET, POST, DELETE'};
+        const request = route.request(), headers = {'Access-Control-Allow-Origin':base,'Access-Control-Allow-Headers':'content-type','Access-Control-Allow-Methods':'POST'};
         if (request.method() === 'OPTIONS') return route.fulfill({status:204,headers});
-        assert(!JSON.stringify([request.url(),request.headers()]).includes(secret),'The secret never travels');
-        const hello = request.url().split('/hello?')[1];
-        if (hello) return route.fulfill({headers,json:{proof:impostor ? 'ab'.repeat(32) : proof('phone '+hello),nonce}});
-        assert(!impostor,'Nothing is asked from an application that cannot prove itself');
-        assert.equal(request.headers()['x-sohub-phone'],proof('page '+nonce));
-        if (request.url().endsWith('/model')) state = request.method() === 'POST' ? {state:'loading',percent:12} : {state:'absent',percent:0};
-        if (!request.url().endsWith('/text')) return route.fulfill({headers,json:state});
+        const body = request.postDataBuffer();
+        assert(!JSON.stringify([request.url(),request.headers(),body.toString('latin1')]).includes(secret),'The secret never travels');
+        const plain = open(body), order = plain[0], mark = plain.subarray(9,25);
+        assert(Math.abs(Date.now()-Number(plain.readBigInt64BE(1))) < 60000);
+        // Another application answers what it can: anything but the right seal.
+        if (impostor) return route.fulfill({headers,body:randomBytes(80)});
+        if (order === 1) state = {state:'loading',percent:12};
+        if (order === 2) state = {state:'absent',percent:0};
+        if (order !== 3) return route.fulfill({headers,body:seal(state,mark)});
         native++;
-        return broken ? route.abort() : route.fulfill({headers,json:{text:'écrit par le téléphone'}});
+        return broken ? route.abort() : route.fulfill({headers,body:seal({text:'écrit par le téléphone'},mark)});
     });
     await view.route(url => /^\/app\/dictation(\/live)?$/.test(url.pathname), route => {
         if (route.request().url().endsWith('/live')) return route.fulfill({json:{live:false}});
@@ -56,10 +69,20 @@ module.exports = async function phone(context, base) {
         await page.locator('#liveDictation').waitFor();
         assert(await page.locator('#phoneSpeech').isHidden());
         // The application introduces itself, and its secret leaves the address at once.
-        await page.goto('about:blank');
-        await page.goto(base+'/app/#phone='+secret);
+        const enter = async (value, from) => {
+            const door = await view.newPage();
+            await door.addInitScript(from => Object.defineProperty(document,'referrer',{value:from}),from);
+            await door.goto(base+'/app/#phone='+value);
+            await door.locator('#rows .row').waitFor();
+            assert.equal(new URL(door.url()).hash,'');
+            await door.close();
+            return page.evaluate(() => localStorage.getItem('sohub.phone.v1'));
+        };
+        assert.equal(await enter('ef'.repeat(24),''),null,'A link gives no secret');
+        assert.equal(await enter(secret,'android-app://com.sowapps.sohub/'),secret);
+        assert.equal(await enter('ef'.repeat(24),'android-app://com.example.other/'),secret,'Another application cannot replace it');
+        await page.goto(base+'/app/');
         await page.locator('#rows .row').waitFor();
-        assert.equal(new URL(page.url()).hash,'');
         await page.goto(base+'/app/access');
         const card = page.locator('#phoneSpeech'), act = page.locator('#phoneModel'), pick = page.locator('#phoneSwitch');
         await card.waitFor();

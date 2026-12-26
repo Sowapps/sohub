@@ -4,7 +4,7 @@ The application shows the same pages as the browser, full screen, with the brows
 
 - **First screen.** The sign alone. When the start lasts, a thin line counts what is loaded. See `web/launch.js`.
 - **Sharing.** Another application shares a text or pictures. They wait on the phone until the person chooses a conversation, then join its draft. See `web/share.js`.
-- **Speech on the phone.** An option in the settings, only inside the application. The model of the [dictation](dictation.md), 670 MB, is downloaded once on Wi-Fi from its public source and its digests are checked. `SpeechService` then answers the page on the loopback address, to the exact origin of the site and with a secret that the application gave to the page. The sound is not written or kept. When the phone does not answer, the server takes over, and the setting says so.
+- **Speech on the phone.** An option in the settings, only inside the application. The model of the [dictation](dictation.md), 670 MB, is downloaded once on Wi-Fi from its public source and its digests are checked. `SpeechService` then answers the page on the loopback address, to the exact origin of the site. Every exchange is encrypted with a secret that the application gave to the page, so another application listening there only sees noise. The sound is not written or kept. When the phone does not answer, the server takes over, and the setting says so.
 - **Notifications.** They come from the site, as in the browser. Once the address is verified, they show the name of the application.
 
 ## Address verification

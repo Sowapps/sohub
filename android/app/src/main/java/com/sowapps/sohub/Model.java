@@ -31,7 +31,15 @@ final class Model {
     private boolean checking;
     private int round;
 
-    Model(Context context) {
+    private static Model only;
+
+    // One for the whole process: the service can start again while files are being checked.
+    static synchronized Model of(Context context) {
+        if (only == null) only = new Model(context.getApplicationContext());
+        return only;
+    }
+
+    private Model(Context context) {
         this.context = context;
         downloads = context.getSystemService(DownloadManager.class);
         memory = context.getSharedPreferences("speech", Context.MODE_PRIVATE);

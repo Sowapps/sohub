@@ -16,7 +16,9 @@ public final class LaunchActivity extends LauncherActivity {
     protected Uri getLaunchingUrl() {
         Uri page = super.getLaunchingUrl();
         // A notification or a link already says where to go. Only a plain start introduces the phone to the page.
-        if (page.getFragment() != null || !BuildConfig.ORIGIN.equals(page.getScheme() + "://" + page.getHost())) return page;
+        // What another application writes there about the phone is never passed on.
+        String place = page.getFragment();
+        if ((place != null && !place.contains("phone")) || !BuildConfig.ORIGIN.equals(page.getScheme() + "://" + page.getHost())) return page;
         return page.buildUpon().encodedFragment("phone=" + SpeechService.token(this)).build();
     }
 

@@ -26,6 +26,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -33,18 +34,22 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
-import javax.crypto.Mac;
+import javax.crypto.Cipher;
+import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
  * Speech to text on the phone itself, for the SoHub page only. It answers on the loopback address, to the exact origin of the
- * site and with a secret that only the application gave to the page. The sound is never written, kept or sent elsewhere.
+ * site, and every exchange is encrypted with a secret that only the application gave to the page. The sound is never written,
+ * kept or sent elsewhere.
  */
 public final class SpeechService extends Service {
     static final int PORT = 47821;
     private static final int RATE = 16000, LIMIT = RATE * 2 * 62;
+    // Order, instant and mark of a request, then the sound.
+    private static final int HEAD = 1 + 8 + 16, IV = 12, TAG = 16;
     private static final long REST = 5 * 60_000;
-    private final String nonce = random(16);
+    private static final byte[] NONE = {};
     private Model model;
     private ServerSocket door;
     private ExecutorService workers;
@@ -63,14 +68,18 @@ public final class SpeechService extends Service {
         return text.toString();
     }
 
-    private String proof(String words) {
-        try {
-            Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(token(this).getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-            return hex(mac.doFinal(words.getBytes(StandardCharsets.UTF_8)));
-        } catch (GeneralSecurityException error) {
-            throw new IllegalStateException(error);
-        }
+    // The page and the service share one secret. Whoever does not know it reads nothing and is not understood.
+    private Cipher cipher(int mode, byte[] iv, int at, byte[] bound) throws GeneralSecurityException {
+        byte[] key = MessageDigest.getInstance("SHA-256").digest(token(this).getBytes(StandardCharsets.UTF_8));
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(mode, new SecretKeySpec(key, "AES"), new GCMParameterSpec(TAG * 8, iv, at, IV));
+        cipher.updateAAD(bound);
+        return cipher;
+    }
+
+    private String state() {
+        String[] state = model.state().split(" ");
+        return "{\"state\":\"" + state[0] + "\",\"percent\":" + state[1] + "}";
     }
 
     static synchronized String token(Context context) {
@@ -91,7 +100,7 @@ public final class SpeechService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
-        model = new Model(this);
+        model = Model.of(this);
         workers = new ThreadPoolExecutor(1, 24, 30, TimeUnit.SECONDS, new SynchronousQueue<>());
         try {
             door = new ServerSocket(PORT, 8, InetAddress.getByName("127.0.0.1"));
@@ -139,63 +148,75 @@ public final class SpeechService extends Service {
                 headers.put(row.substring(0, colon).trim().toLowerCase(Locale.ROOT), row.substring(colon + 1).trim());
             }
             if (first.length != 3 || !BuildConfig.ORIGIN.equals(headers.get("origin"))) {
-                reply(socket, 403, "");
+                reply(socket, 403, NONE);
                 return;
             }
             if (first[0].equals("OPTIONS")) {
-                reply(socket, 204, "");
+                reply(socket, 204, NONE);
                 return;
             }
-            // Proves to the page that this is the application, and gives it what its own proof must answer to.
-            if (first[0].equals("GET") && first[1].matches("/hello\\?[0-9a-f]{32}")) {
-                reply(socket, 200, "{\"proof\":\"" + proof("phone " + first[1].substring(7)) + "\",\"nonce\":\"" + nonce + "\"}");
+            int size = Integer.parseInt(headers.getOrDefault("content-length", "0"));
+            if (!first[0].equals("POST") || size < IV + HEAD + TAG || size > IV + HEAD + TAG + LIMIT) {
+                reply(socket, 400, NONE);
                 return;
             }
-            String given = headers.getOrDefault("x-sohub-phone", "");
-            if (!MessageDigest.isEqual(given.getBytes(StandardCharsets.UTF_8), proof("page " + nonce).getBytes(StandardCharsets.UTF_8))) {
-                reply(socket, 403, "");
+            socket.setSoTimeout(10_000);
+            byte[] sealed = new byte[size];
+            in.readFully(sealed);
+            byte[] plain;
+            try {
+                plain = cipher(Cipher.DECRYPT_MODE, sealed, 0, "page".getBytes(StandardCharsets.UTF_8)).doFinal(sealed, IV, size - IV);
+            } catch (GeneralSecurityException stranger) {
+                reply(socket, 403, NONE);
                 return;
             }
-            switch (first[0] + " " + first[1]) {
-                case "GET /state":
+            // An old request heard by another application is never played again.
+            if (Math.abs(System.currentTimeMillis() - ByteBuffer.wrap(plain, 1, 8).getLong()) > 60_000) {
+                reply(socket, 403, NONE);
+                return;
+            }
+            String text;
+            switch (plain[0]) {
+                case 0:
+                    text = state();
                     break;
-                case "POST /model":
+                case 1:
                     model.fetch();
+                    text = state();
                     break;
-                case "DELETE /model":
+                case 2:
                     rest(true);
                     model.remove();
+                    text = state();
                     break;
-                case "POST /text":
-                    int size = Integer.parseInt(headers.getOrDefault("content-length", "0"));
-                    if (size <= 0 || size > LIMIT || size % 2 != 0) {
-                        reply(socket, 400, "");
+                case 3:
+                    if ((plain.length - HEAD) % 2 != 0 || !model.state().startsWith("ready")) {
+                        reply(socket, 409, NONE);
                         return;
                     }
-                    socket.setSoTimeout(10_000);
-                    byte[] sound = new byte[size];
-                    in.readFully(sound);
-                    if (!model.state().startsWith("ready")) {
-                        reply(socket, 409, "");
-                        return;
-                    }
-                    reply(socket, 200, "{\"text\":" + quote(write(sound)) + "}");
-                    return;
+                    text = "{\"text\":" + org.json.JSONObject.quote(write(plain)) + "}";
+                    break;
                 default:
-                    reply(socket, 404, "");
+                    reply(socket, 404, NONE);
                     return;
             }
-            String[] state = model.state().split(" ");
-            reply(socket, 200, "{\"state\":\"" + state[0] + "\",\"percent\":" + state[1] + "}");
-        } catch (IOException | RuntimeException error) {
+            byte[] iv = new byte[IV], mark = new byte[5 + 16];
+            new SecureRandom().nextBytes(iv);
+            System.arraycopy("phone".getBytes(StandardCharsets.UTF_8), 0, mark, 0, 5);
+            System.arraycopy(plain, 9, mark, 5, 16);
+            byte[] answer = cipher(Cipher.ENCRYPT_MODE, iv, 0, mark).doFinal(text.getBytes(StandardCharsets.UTF_8));
+            byte[] whole = Arrays.copyOf(iv, IV + answer.length);
+            System.arraycopy(answer, 0, whole, IV, answer.length);
+            reply(socket, 200, whole);
+        } catch (IOException | RuntimeException | GeneralSecurityException error) {
             // The caller left or sent something else. The next request starts afresh.
         }
     }
 
     // One recording at a time. The model stays loaded while the person keeps speaking, then leaves the memory.
     private synchronized String write(byte[] sound) {
-        float[] samples = new float[sound.length / 2];
-        ByteBuffer raw = ByteBuffer.wrap(sound).order(ByteOrder.LITTLE_ENDIAN);
+        float[] samples = new float[(sound.length - HEAD) / 2];
+        ByteBuffer raw = ByteBuffer.wrap(sound, HEAD, sound.length - HEAD).order(ByteOrder.LITTLE_ENDIAN);
         double power = 0;
         for (int i = 0; i < samples.length; i++) {
             samples[i] = raw.getShort() / 32768f;
@@ -237,12 +258,11 @@ public final class SpeechService extends Service {
         recognizer = null;
     }
 
-    private static void reply(Socket socket, int status, String body) throws IOException {
-        byte[] content = body.getBytes(StandardCharsets.UTF_8);
+    private static void reply(Socket socket, int status, byte[] content) throws IOException {
         String head = "HTTP/1.1 " + status + " SoHub\r\nAccess-Control-Allow-Origin: " + BuildConfig.ORIGIN + "\r\nVary: Origin\r\n"
-            + "Access-Control-Allow-Methods: GET, POST, DELETE\r\nAccess-Control-Allow-Headers: x-sohub-phone, content-type\r\n"
+            + "Access-Control-Allow-Methods: POST\r\nAccess-Control-Allow-Headers: content-type\r\n"
             + "Access-Control-Allow-Private-Network: true\r\nAccess-Control-Max-Age: 600\r\nCache-Control: no-store\r\n"
-            + "Content-Type: application/json\r\nContent-Length: " + content.length + "\r\nConnection: close\r\n\r\n";
+            + "Content-Type: application/octet-stream\r\nContent-Length: " + content.length + "\r\nConnection: close\r\n\r\n";
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         out.write(head.getBytes(StandardCharsets.US_ASCII));
         out.write(content);
@@ -257,9 +277,5 @@ public final class SpeechService extends Service {
             if (value != '\r') text.append((char) value);
         }
         return text.toString();
-    }
-
-    private static String quote(String text) {
-        return org.json.JSONObject.quote(text);
     }
 }
