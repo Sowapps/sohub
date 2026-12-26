@@ -2,6 +2,7 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Read the plan's local usage evidence. No network, message text or identifiers in the report."""
 import argparse
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 import json
 import os
@@ -96,7 +97,7 @@ def codex(path, thread, start, end, issues):
             issues.add('missing Codex counter')
     if not actual and snapshots:
         issues.add('legacy snapshot estimate')
-    if actual and len(snapshots) > len(actual):
+    if actual and Counter(snapshots.values()) - Counter(actual.values()):
         issues.add('unmatched snapshots')
     if not actual and not snapshots:
         issues.add('no Codex responses')
@@ -175,10 +176,21 @@ def claude(path, session, start, end, issues):
     return report
 
 
-def assignment(job, issues):
+def assignment(job, issues, plan, start, end):
     # The non-persistent Claude helper exposes totals and turns, not per-call events.
     try:
         status = json.loads(private(job / 'status.json').read_text())
+        if status.get('client','claude') != 'claude' or status.get('plan',plan) != plan:
+            raise ValueError()
+        # Older private summaries have no clock fields. Use their file time
+        # and elapsed duration only when the entire interval fits.
+        finished = status.get('finished', (job/'status.json').stat().st_mtime)
+        began = status.get('started', finished-status.get('seconds',0))
+        if not start <= began <= finished <= end:
+            issues.add('assignment outside measurement window')
+            return total([])
+        if 'started' not in status and 'seconds' not in status:
+            issues.add('unknown assignment start')
         if status.get('state') != 'review':
             issues.add('unfinished assignment')
         item = total([tokens(status['usage'], True)])
@@ -232,7 +244,7 @@ def collect(root, record, start, end, *, home=None):
         except (OSError, KeyError, TypeError, ValueError, AttributeError):
             continue
     for name in sorted(names):
-        reports.append(assignment(root / 'local/assignments' / name, issues))
+        reports.append(assignment(root / 'local/assignments' / name, issues, record['plan'], start, end))
     if record['review'].get('missions', len(reports)-1) != len(reports)-1:
         issues.add('declared mission count mismatch')
     def aggregate(items):

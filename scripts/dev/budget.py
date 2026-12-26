@@ -3,6 +3,7 @@
 """Check at a plan boundary. Only explicit alert/report modes can post to the confirmed mobile conversation."""
 import argparse
 from datetime import datetime, timezone, timedelta
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -111,10 +112,16 @@ def publish(root, record, text, kind, call, gate=authorize):
         json.dump({'request':request,'until':until},stream)
         stream.flush()
         os.fsync(stream.fileno())
-    answer = call('sohub_post',dict(contact=contact,request=request,expires_at=until,message=text))
-    ok = not answer['isError']
-    with (directory/(name+'.result')).open('x') as out:
-        out.write('accepted' if ok else 'unconfirmed')
+    # Closure and handover use the same lock. Recheck after the reservation
+    # is durable and hold the lock through the bounded local MCP dispatch.
+    lock = root/'local/supervisor/handover.lock'
+    with os.fdopen(os.open(lock, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600),'r+b') as handle:
+        fcntl.flock(handle,fcntl.LOCK_EX)
+        gate(root, record)
+        answer = call('sohub_post',dict(contact=contact,request=request,expires_at=until,message=text))
+        ok = not answer['isError']
+        with (directory/(name+'.result')).open('x') as out:
+            out.write('accepted' if ok else 'unconfirmed')
     if not ok:
         raise ValueError()
     return 'Accepted by SoHub. Phone receipt is separate.'

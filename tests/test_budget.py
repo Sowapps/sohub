@@ -5,6 +5,7 @@ from pathlib import Path
 import runpy
 import tempfile
 import unittest
+from unittest.mock import patch
 import uuid
 
 api = runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/dev/budget.py'))
@@ -87,6 +88,15 @@ class Budget(unittest.TestCase):
         self.contact = str(uuid.uuid4())
         with self.assertRaises(ValueError):
             self.send()
+        self.assertFalse(self.posts)
+
+    def test_authority_lost_after_reservation(self):
+        def gate(root,record):
+            if record['approval'] != 'GO':
+                raise ValueError()
+        with patch('os.fsync', side_effect=lambda fd:self.record.update(approval='closed')):
+            with self.assertRaises(ValueError):
+                api['publish'](self.root,self.record,'notice','alert',self.call,gate=gate)
         self.assertFalse(self.posts)
 
     def test_symlink(self):

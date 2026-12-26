@@ -95,6 +95,14 @@ with tempfile.TemporaryDirectory(dir='/tmp') as raw:
     (private / 'links').mkdir(mode=0o700)
     base = private / 'links'
     patch.dict(glob, PRIVATE=private, BASE=base, MAIN=private / 'link.conf').start()
+    # Keep the mock driver away from live recovery slots, including
+    # when the host directory exists but the sandbox cannot write there.
+    def vault(name):
+        folder = private / 'recovery' / name
+        folder.mkdir(parents=True, mode=0o700, exist_ok=True)
+        return folder
+
+    patch.dict(glob['driver'],vault=vault).start()
     directory, cfg = fixture(private, 'alpha')
     assert links['load']('alpha') == dict(cfg, bash_child=False)
     print('Valid private profile accepted.')

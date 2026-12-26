@@ -82,6 +82,10 @@ class Matrix(unittest.TestCase):
         self.assertIsNone(summary(self.runlog.replace('End terminal','End codex'),0))
         self.assertIsNone(summary(self.runlog.split('Finished')[0],0))
 
+    def test_invalid_extra_record(self):
+        for line in ('without a record for this revision','95s exit 0'):
+            self.assertIsNone(summary(self.runlog.replace('Finished','11:42:00 End terminal '+line+'\nFinished'),0))
+
     def test_failure_and_retry(self):
         failed=self.runlog.replace('88s exit 0','88s exit 2').replace('failed none','failed terminal')
         self.assertEqual(summary(failed,1)['failed'],['terminal'])

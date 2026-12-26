@@ -103,13 +103,16 @@ def summary(text, code):
         return None
     done = {}
     repeats = set()
-    for line in lines[1:]:
+    for line in lines[1:-1]:
         found = re.fullmatch(r'\d\d:\d\d:\d\d End ([a-z0-9-]+) (\d+)s exit (-?\d+)', line)
-        if found:
-            key, seconds, result = found.groups()
-            if key in done:
-                repeats.add(key)
-            done[key] = (int(seconds),int(result))
+        if not found:
+            return None
+        key, seconds, result = found.groups()
+        if key in done:
+            if key in repeats or not done[key][1] or set(done)!=set(names):
+                return None
+            repeats.add(key)
+        done[key] = (int(seconds),int(result))
     finish = re.fullmatch(r'Finished in (\d+) s · failed (.+) · passed only alone (.+)',lines[-1])
     if not finish or set(names) != set(done):
         return None
@@ -135,11 +138,14 @@ def run(root, record, mode):
     cmd = [sys.executable,'-IB','scripts/dev/matrix.py',mode]
     if mode=='work':
         cmd.append(record['base'])
+    expected = sp.check_output([*cmd[:3], 'plan', *cmd[3:]],cwd=root,stdin=sp.DEVNULL,
+                               stderr=sp.PIPE,text=True,timeout=60).strip()
     with tempfile.NamedTemporaryFile(mode='w+',dir=checks,prefix=revision[:10]+'-matrix-',suffix='.txt',
                                      delete=False) as out:
         status = sp.run(cmd,cwd=root,stdin=sp.DEVNULL,stdout=out,stderr=sp.STDOUT).returncode
         out.seek(0)
-        data = summary(out.read(), status)
+        trace = out.read()
+        data = summary(trace, status) if trace.startswith(expected+'\n') else None
         log = Path(out.name)
     if not data or not pinned(root,revision) or METER['record_for'](root)!=record:
         raise SystemExit('Incomplete, stale or empty run. Inspect local/checks/'+log.name)

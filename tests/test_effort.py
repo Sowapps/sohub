@@ -86,6 +86,15 @@ class Accounting(unittest.TestCase):
                                         response_id='summary',usage=metric))
         self.assertEqual(self.report()['total']['total'],90)
 
+    def test_equal_counts_different_coverage(self):
+        self.append(record('event_msg',type='token_count',info=dict(
+            total_token_usage={'total_tokens':45},last_token_usage=metric)))
+        self.append(record('token_usage_record',thread_id=self.owner,response_id='two',
+                           usage={**metric,'output_tokens':16}))
+        result = self.report()
+        self.assertIn('unmatched snapshots',result['gaps'])
+        self.assertEqual(result['total']['total'],58)
+
     def test_wrong_owner(self):
         with patch.dict(os.environ,CODEX_THREAD_ID=str(uuid.uuid4())):
             with self.assertRaises(ValueError):
@@ -105,12 +114,15 @@ class Accounting(unittest.TestCase):
         self.append(self.reply)
         path = self.root/'local/assignments/reader/status.json'
         path.parent.mkdir(parents=True)
-        path.write_text(json.dumps(dict(plan='M',client='claude',started=start,state='review',usage=claude)))
+        path.write_text(json.dumps(dict(plan='M',client='claude',started=start,finished=start+5,state='review',usage=claude)))
         self.assertEqual(self.report()['missions'],1)
         self.meta['review']['claude_jobs']=['reader','reader']
         result = self.report()
         self.assertEqual(result['total']['total'],84)
         self.assertIn('Claude helper call count unavailable',result['gaps'])
+        early = tool['collect'](self.root,self.meta,start,start+4,home=self.root)
+        self.assertEqual(early['total']['total'],45)
+        self.assertIn('assignment outside measurement window',early['gaps'])
         path.unlink()
         self.assertIn('missing assignment counters',self.report()['gaps'])
 

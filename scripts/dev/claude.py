@@ -198,7 +198,7 @@ def main():
     finally:
         if report['state']=='running':
             report.update(state='interrupted')
-        report.update(seconds=round(time.monotonic()-started,1))
+        report.update(seconds=round(time.monotonic()-started,1),finished=time.time())
         save()
         print(report['state'],args.assignment,report['seconds'])
 
