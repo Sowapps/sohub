@@ -6,22 +6,14 @@ namespace Sowapps\SoHub\Infrastructure;
 
 use PDO;
 use Sowapps\SoHub\Application\Context;
+use Sowapps\SoHub\Application\ImageStorage;
 use Sowapps\SoHub\Protocol\Fault;
 use Sowapps\SoHub\Protocol\Operation;
 use Symfony\Component\Uid\Uuid;
 
 final readonly class ImageStore
 {
-    public function __construct(private Database $db) {}
-
-    private function path(string $storage): string
-    {
-        $root = getenv('SOHUB_IMAGE_DIR');
-        if (!$root || !is_dir($root)) {
-            throw Fault::unavailable();
-        }
-        return $root.'/'.$storage;
-    }
+    public function __construct(private Database $db, private ImageStorage $files) {}
 
     public function append(Context $caller, string $id, string $target, string $hash, int $size,
         int $offset, string $chunk): int
@@ -63,36 +55,25 @@ final readonly class ImageStore
             }
             $storage = $row['storage_id'];
         }
-        $path = $this->path($storage);
         $end = $offset + strlen($chunk);
+        $this->files->write($storage, $offset, $chunk, !$row);
         try {
-            $file = fopen($path, $row ? 'c+b' : 'x+b');
-            if (!$file) {
-                throw Fault::unavailable();
-            }
-            try {
-                if (!ftruncate($file, $offset) || fseek($file, $offset) !== 0
-                    || fwrite($file, $chunk) !== strlen($chunk) || !fsync($file)) {
-                    throw Fault::unavailable();
-                }
-            } finally {
-                fclose($file);
-            }
             $media = null;
             if ($end === $size) {
-                $info = @getimagesize($path);
+                $bytes = $this->files->read($storage);
+                $info = @getimagesizefromstring($bytes);
                 if (!$info || $info[0] * $info[1] > 20000000
                     || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)
-                    || hash_file('sha256', $path) !== $hash
-                    || (function_exists('imagecreatefromstring') && !@imagecreatefromstring(file_get_contents($path)))) {
+                    || hash('sha256', $bytes) !== $hash
+                    || (function_exists('imagecreatefromstring') && !@imagecreatefromstring($bytes))) {
                     throw Fault::invalid();
                 }
                 $media = $info['mime'];
             }
             $this->db->run('UPDATE message_image SET received = ?, media = ? WHERE id = ?', [$end, $media, $id]);
         } catch (\Throwable $error) {
-            if (!$row && isset($file)) {
-                @unlink($path);
+            if (!$row) {
+                $this->files->delete($storage);
             }
             throw $error;
         }
@@ -132,7 +113,7 @@ final readonly class ImageStore
 
     public function purge(): void
     {
-        if (!getenv('SOHUB_IMAGE_DIR')) {
+        if (!$this->files->enabled()) {
             return;
         }
         $this->db->transaction(function () {
@@ -142,8 +123,7 @@ final readonly class ImageStore
                     WHERE m.id = i.message_id AND jsonb_exists(m.content->'images', i.id::text)))
                 LIMIT 100 FOR UPDATE SKIP LOCKED");
             foreach ($rows as $row) {
-                $path = $this->path($row['storage_id']);
-                if (!file_exists($path) || @unlink($path)) {
+                if ($this->files->delete($row['storage_id'])) {
                     $this->db->run('DELETE FROM message_image WHERE id = ?', [$row['id']]);
                 }
             }

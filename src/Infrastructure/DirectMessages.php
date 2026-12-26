@@ -19,7 +19,8 @@ use stdClass;
 // All calls run inside the same transaction as the authorization check.
 final readonly class DirectMessages implements Mailbox
 {
-    public function __construct(private Database $db, private Access $access, private MessageBusInterface $bus) {}
+    public function __construct(private Database $db, private Access $access, private MessageBusInterface $bus,
+        private ImageStore $images) {}
 
     public function send(Context $caller, stdClass $write): Outcome
     {
@@ -135,7 +136,7 @@ final readonly class DirectMessages implements Mailbox
                 'content' => json_encode($input->content, JSON_THROW_ON_ERROR), 'expires' => $write->expires_at,
             ]);
         foreach ($input->content->images ?? [] as $image) {
-            (new ImageStore($this->db))->bind($caller, $point, $target, $image, $id);
+            $this->images->bind($caller, $point, $target, $image, $id);
         }
         $delivery = $this->db->insert(
             'INSERT INTO delivery (id, organization_id, message_id) VALUES (:id, :org, :message)',

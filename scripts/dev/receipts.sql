@@ -123,6 +123,51 @@ SELECT 'Queue order (24h, messages, earlier waiting/deferred/in flight/unknown, 
        class, CASE WHEN entries = 0 THEN 'Head' ELSE 'Blocked' END AS position, count(*),
        sum(waiting), sum(deferred), sum(in_flight), sum(unknown), sum(entry_deferrals), round(max(oldest), 0)
 FROM blocked GROUP BY class, position ORDER BY class, position;
+-- C: breakdown of "Transmitted, no correlated reply" (same population as A). First matching class wins.
+-- Later evidence is strictly after the recorded transmission. None of these classes proves receipt or handling,
+-- including handling in a batch, and none of them permits a replay. See docs/receipts.md.
+WITH unanswered AS (
+    SELECT m.organization_id, m.source_id, m.target_id, m.target_instance_id, m.created_at, m.id, t.sent, d.withheld_at, d.started_at
+    FROM message m JOIN delivery d ON d.organization_id = m.organization_id AND d.message_id = m.id
+    CROSS JOIN LATERAL (
+        SELECT min(e.observed_at) AS sent
+        FROM delivery_attempt a JOIN delivery_evidence e ON e.attempt_id = a.id
+        WHERE a.delivery_id = d.id AND e.evidence = 'transmitted'
+    ) t
+    WHERE m.channel = 'web' AND m.created_at >= now() - interval '24 hours' AND d.state = 'transmitted'
+    AND EXISTS (SELECT 1 FROM host_binding b WHERE b.organization_id = m.organization_id
+        AND b.target_id = m.target_id AND b.instance_id = m.target_instance_id AND b.revoked_at IS NULL)
+    AND NOT EXISTS (SELECT 1 FROM message r WHERE r.organization_id = m.organization_id AND r.in_reply_to = m.id
+        AND r.source_id = m.target_id AND r.target_id = m.source_id)
+), evidence AS (
+    SELECT u.created_at, u.started_at,
+        CASE
+            WHEN u.withheld_at IS NOT NULL THEN 'Reply withheld'
+            WHEN u.sent IS NULL THEN 'No transmission time'
+            WHEN EXISTS (SELECT 1 FROM message r
+                    JOIN message n ON n.organization_id = r.organization_id AND n.id = r.in_reply_to
+                    WHERE r.organization_id = u.organization_id AND r.source_id = u.target_id
+                        AND r.target_id = u.source_id AND r.created_at > u.sent
+                        AND n.channel = 'web' AND n.source_id = u.source_id AND n.target_id = u.target_id
+                        AND n.target_instance_id = u.target_instance_id
+                        AND (n.created_at, n.id) > (u.created_at, u.id))
+                THEN 'Reply to a later input'
+            -- Silent observations may be imported history, so they are not dated evidence.
+            WHEN EXISTS (SELECT 1 FROM message o WHERE o.organization_id = u.organization_id
+                    AND o.source_id = u.target_id AND o.target_id = u.source_id
+                    AND o.created_at > u.sent AND NOT o.silent)
+                OR EXISTS (SELECT 1 FROM session_activity s WHERE s.contact_id = u.target_id
+                    AND s.instance_id = u.target_instance_id AND s.observed_at > u.sent
+                    AND s.state IN ('working','thinking','permission','question'))
+                THEN 'Uncorrelated session activity'
+            ELSE 'No later evidence'
+        END AS class
+    FROM unanswered u
+)
+SELECT 'Transmitted without direct reply (24h, messages, client starts, median age s, max age s)', class, count(*), count(started_at),
+       round(percentile_disc(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM statement_timestamp()-created_at)), 0),
+       round(max(extract(epoch FROM statement_timestamp()-created_at)), 0)
+FROM evidence GROUP BY class ORDER BY class;
 -- These server timestamps do not measure the tap, browser scheduling or gateway sign-in.
 SELECT 'Login sessions (24h)', count(*) FILTER (WHERE revoked_at IS NOT NULL) AS withdrawn,
     count(*) FILTER (WHERE revoked_at IS NULL AND deadline<=now()) AS expired,

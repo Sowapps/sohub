@@ -84,6 +84,7 @@ final class ManagementContract
         if ($op === Operation::Register) {
             $request['input'] = self::object($fields, [
                 'thread_key' => ['type'=>'string','pattern'=>'^[0-9a-f]{64}$','maxLength'=>64],
+                'queue_status'=>['const'=>true], 'withheld_status'=>['const'=>true],
                 'steering' => ['const' => true], 'images' => ['const' => true], 'sharing' => ['const' => true], 'outbound' => ['const' => true]]);
         }
         if ($op === Operation::Enroll) {

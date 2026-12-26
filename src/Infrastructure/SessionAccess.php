@@ -15,7 +15,7 @@ final readonly class SessionAccess
 {
     public function __construct(private Database $db) {}
 
-    public function register(Context $host, stdClass $data): array
+    public function register(Context $host, stdClass $data, bool $imagesEnabled): array
     {
         $scope = $this->db->run(<<<'SQL'
             SELECT p.device_id, owner.id, owner.source_id
@@ -58,11 +58,18 @@ final readonly class SessionAccess
                     AND f.organization_id = ? AND f.thread = ? AND f.filed_at <= k.created_at
                 SQL, [$host->id, Operation::Enroll->value, $org, $data->thread_key]);
         }
+        // Advisory capabilities grant neither access nor permission to send or replay.
+        foreach (['queue_status'=>'queue.report.v1','withheld_status'=>'withheld.report.v1'] as $field=>$capability) {
+            if ($data->$field ?? false) {
+                $this->db->run('UPDATE contact_point SET capabilities = capabilities || ?::jsonb WHERE id = ?',
+                    [json_encode([$capability], JSON_THROW_ON_ERROR), $contact]);
+            }
+        }
         if ($data->steering ?? false) {
             $this->db->run("UPDATE contact_point SET capabilities = capabilities || '[\"turn.steer.v1\"]'::jsonb
                 WHERE id = ?", [$contact]);
         }
-        if (($data->images ?? false) && getenv('SOHUB_IMAGE_DIR')) {
+        if (($data->images ?? false) && $imagesEnabled) {
             $this->db->run("UPDATE contact_point SET capabilities = capabilities || '[\"image.receive.v1\"]'::jsonb
                 WHERE id = ?", [$contact]);
         }

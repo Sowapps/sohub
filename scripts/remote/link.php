@@ -1,0 +1,110 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+use Sowapps\SoHub\Link\{AgentClient, HttpsEndpoint, NativeTranscript, TmuxPane};
+
+function blocked(string $reason): never
+{
+    fwrite(STDERR, "Blocked. $reason\n");
+    exit(2);
+}
+
+function inspectPane(array $args): void
+{
+    [$client, $binary, $socket, $target, $file, $ledger, $name, $until] = $args;
+    if (!AgentClient::tryFrom($client)) blocked('Choose codex or claude.');
+    if (trim($name) === '' || !mb_check_encoding($name, 'UTF-8') || mb_strlen($name) > 100 || preg_match('/[[:cntrl:]]/u', $name)) {
+        blocked('Use a display name of 1 to 100 characters without control characters.');
+    }
+    $deadline = strtotime($until);
+    if (!$deadline || $deadline <= time() || gmdate('Y-m-d\TH:i:s\Z', $deadline) !== $until) {
+        blocked('Supply a future UTC expiry in YYYY-MM-DDTHH:MM:SSZ format.');
+    }
+    foreach ([$ledger, dirname($socket)] as $dir) {
+        if (realpath($dir) !== $dir || !is_dir($dir) || fileowner($dir) !== posix_geteuid() || (fileperms($dir) & 0777) !== 0700) {
+            blocked('Use absolute, owned 0700 directories for the ledger and tmux socket.');
+        }
+    }
+    if (!is_writable($ledger)) blocked('The private ledger must be writable.');
+    if (getenv('SOHUB_CLAUDE_CHANNEL') === '1'
+        && ($client !== 'claude' || getenv('SOHUB_SESSION_OUTBOUND') !== '1')) {
+        blocked('Only a standalone Claude session with an explicit publisher can receive channel events.');
+    }
+    if (getenv('SOHUB_SESSION_OUTBOUND') === '1') {
+        if (getenv('SOHUB_SESSION_SHARING') !== '1') blocked('Outbound publication requires explicit session sharing.');
+        if (strlen($ledger) + 42 >= 108) blocked('Use a shorter ledger path for the publisher socket.');
+    }
+    if (realpath($socket) !== $socket || @fileowner($socket) !== posix_geteuid()
+        || !($pane = TmuxPane::pin($socket, $target))) {
+        blocked('Check tmux, the private socket, exact pane ID, copy mode and synchronized input.');
+    }
+    try {
+        $editor = $pane->editor(AgentClient::from($client), $binary);
+    } catch (Throwable) {
+        blocked('Check the direct foreground agent, executable and competing links.');
+    }
+    try {
+        new NativeTranscript($editor, $file);
+    } catch (Throwable) {
+        blocked('Select the existing absolute JSONL transcript owned by this process.');
+    }
+}
+
+if (PHP_SAPI !== 'cli' || $argc !== 11 || !in_array($argv[1], ['check', 'start'], true)
+    || !in_array($argv[2], ['https', 'forge'], true)) {
+    blocked('Usage: php scripts/remote/link.php check|start https|forge CLIENT BINARY SOCKET %PANE LOG LEDGER NAME UNTIL');
+}
+if (PHP_OS_FAMILY !== 'Linux' || PHP_VERSION_ID < 80500 || !is_readable('/proc/self/stat')
+    || !function_exists('posix_geteuid') || posix_geteuid() === 0 || !function_exists('pcntl_async_signals')
+    || !function_exists('proc_open') || !ini_get('allow_url_fopen') || !extension_loaded('openssl')) {
+    blocked('Use non-root Linux PHP CLI 8.5 with /proc, POSIX, PCNTL, proc_open, URL streams and OpenSSL.');
+}
+$autoload = dirname(__DIR__, 2).'/vendor/autoload.php';
+if (!is_readable($autoload)) blocked('Install the locked Composer dependencies first.');
+require $autoload;
+$forge = $argv[2] === 'forge';
+$hub = $forge ? HttpsEndpoint::FORGE_HUB : (string) getenv('SOHUB_ORIGIN');
+$mcp = $forge ? HttpsEndpoint::FORGE_MCP : (string) getenv('SOHUB_MCP_ORIGIN');
+if ($forge && !getenv('SOHUB_FORGE_AUTH_FILE')) blocked('Set SOHUB_FORGE_AUTH_FILE for Forge.');
+if (!$forge && (getenv('SOHUB_FORGE_AUTH_FILE') !== false || HttpsEndpoint::isForge($hub) || HttpsEndpoint::isForge($mcp))) {
+    blocked('Use forge mode with the approved private Forge authorization file.');
+}
+try {
+    $api = new HttpsEndpoint($hub, 'probe');
+    $reply = new HttpsEndpoint($mcp, 'probe');
+    if (strtolower($hub) === strtolower($mcp)) throw new InvalidArgumentException();
+} catch (InvalidArgumentException) {
+    blocked($forge ? 'Check the private Forge authorization file, permissions and format.'
+        : 'Set distinct trusted SOHUB_ORIGIN and SOHUB_MCP_ORIGIN HTTPS origins without a path.');
+}
+$start = $argv[1] === 'start';
+if ($start) {
+    $source = fstat(STDIN);
+    if (!$source || ($source['mode'] & 0170077) !== 0100000 || $source['uid'] !== posix_geteuid()
+        || $source['nlink'] !== 1 || !preg_match('/^sh_[0-9a-f]{64}\r?\n?$/D', (string) fread(STDIN, 70)) || !rewind(STDIN)) {
+        blocked('Redirect a private, owned host credential file on standard input.');
+    }
+}
+inspectPane(array_slice($argv, 3));
+if (!$api->probe(false)) blocked('Hub challenge missing. Check TLS, routing, gateway credentials and redirects.');
+if (!$reply->probe(true)) blocked('MCP challenge missing. Check TLS, routing, gateway credentials and redirects.');
+unset($api, $reply);
+if (!$start) {
+    echo "Pane, transcript and HTTPS challenges verified. SoHub authorization untested. No registration attempted.\n";
+    exit(0);
+}
+
+// Only these host opt-ins carry over. Never inherit a supervisor or its credential channels.
+$options = ['SOHUB_CLAUDE_CHANNEL', 'SOHUB_SESSION_STEERING', 'SOHUB_SESSION_SHARING', 'SOHUB_SESSION_OUTBOUND', 'SOHUB_SESSION_ACTIVITY'];
+foreach (array_keys(getenv()) as $key) {
+    if ($forge && $key === 'SOHUB_FORGE_AUTH_FILE') continue;
+    if (in_array($key, $options, true) && getenv($key) === '1') continue;
+    if (str_starts_with($key, 'SOHUB_')) putenv($key);
+}
+putenv("SOHUB_ORIGIN=$hub");
+putenv("SOHUB_MCP_ORIGIN=$mcp");
+$argv = [dirname(__DIR__).'/link.php', ...array_slice($argv, 3)];
+$argc = count($argv);
+putenv('SOHUB_REMOTE_PUBLISHER=1');
+require $argv[0];

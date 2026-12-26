@@ -137,6 +137,13 @@ final class ClientTurn
         if (array_key_exists('thread_id', $event) && $event['thread_id'] !== $this->thread) {
             throw new UnexpectedValueException('Conflicting conversation.');
         }
+        // An abort naming exactly the received root settles this input alone, without any answer.
+        // Every other abort stays ambiguous and is refused below.
+        if ($this->received && in_array($type, ['turn_aborted', 'task_aborted'], true)
+            && ($event['turn_id'] ?? null) === $this->turn && ($event['root_turn_id'] ?? null) === $this->turn) {
+            $this->abandon();
+            return;
+        }
         // A follow-up can have been queued during an unrelated local task.
         // Consume its terminal boundary without ever relaying that task's answer.
         if ($this->after !== null || $this->superseded) {

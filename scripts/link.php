@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Sowapps\SoHub\Link\{AgentClient, HttpsDeliveryTransport, LinkThrottled, LinkUnavailable, LocalDelivery, MachineLink, NativeTranscript,
-    SessionReply, TmuxPane, TmuxPrompt, TmuxSession};
+    SessionReply, TmuxPane, TmuxPrompt, HostSession};
 
 require dirname(__DIR__).'/vendor/autoload.php';
 
@@ -72,28 +72,43 @@ try {
     $steering = getenv('SOHUB_SESSION_STEERING') === '1';
     $images = getenv('SOHUB_SESSION_IMAGES') === '1';
     $outbound = $sharing && getenv('SOHUB_SESSION_OUTBOUND') === '1';
+    $channel = getenv('SOHUB_CLAUDE_CHANNEL') === '1';
+    if ($channel && ($client !== 'claude' || !$outbound || $managed || $pin !== null || $images)) {
+        throw new RuntimeException('An explicit text channel needs its own paired publisher.');
+    }
     $accept = static function ($secret, $recipient) use (&$reply, &$sessionKey, $forge) {
         $sessionKey = $secret;
         $reply = new SessionReply(getenv('SOHUB_MCP_ORIGIN'), $secret, $forge, $recipient);
     };
     $resuming = isset($pin['resume_thread']);
     if ($pin !== null) {
-        $session = TmuxSession::resume($host, $pane, $pin, $until);
+        $session = HostSession::resume($host, $pane, $pin, $until);
         $accept($pin['session'], $session->recipient);
         unset($pin);
     } else {
-        $session = TmuxSession::register($host, $pane, $name, $until, $accept, $sharing, $outbound, $images, $steering, $log->threadKey())
+        $session = HostSession::register($host, $pane, $name, $until, $accept, $sharing, $outbound, $images, $steering, $log->threadKey())
             ?? throw new RuntimeException();
     }
     if ($sharing && getenv('SOHUB_SESSION_CAPTURE') === '1' && Sowapps\SoHub\Link\PaneImage::supported()) {
         $host->enableImagesOf($session);
     }
-    $feed = $sharing ? $log->feed($host, $session) : null;
+    $feed = $sharing && !$channel ? $log->feed($host, $session) : null;
     $unavailable = false;
     $prompt = new TmuxPrompt($session, $log, $images ? $host : null, $steering, $recovered ?? null, $boundary ?? null);
-    $driver = new LocalDelivery($ledger, $session->contact, $session->instance, $prompt);
+    // A channel has no terminal writes and no automatic final reply. Select only once per registration.
+    $input = $channel ? new Sowapps\SoHub\Link\ChannelPrompt($ledger, $session->contact, $session->instance,
+        static function (?int $guideAt) use ($session, $log, $steering): bool {
+            if (!$session->active()) return false;
+            $state = Sowapps\SoHub\Link\Activity::sample($log);
+            return $state === 'idle' || ($steering && $guideAt && in_array($state, ['working','thinking'], true));
+        }) : $prompt;
+    $driver = new LocalDelivery($ledger, $session->contact, $session->instance, $input);
     $publisher = $outbound && $session->recipient
         ? new Sowapps\SoHub\Link\LocalPublisher($ledger, $session, $reply) : null;
+    if ($channel && !$publisher) throw new RuntimeException('Publisher unavailable.');
+    if ($publisher && getenv('SOHUB_REMOTE_PUBLISHER') === '1') {
+        $publisher->bindClient($editor->publisherProcess(), $client, $file, $channel);
+    }
     if ($managed && $outbound && $sharing && $publisher) {
         // A single atomic frame through a private, inherited pipe. Only the
         // live controller holds this after the driver exits. No transcript or
@@ -131,7 +146,7 @@ try {
             throw $unrelated;
         }
     }
-    $link = new MachineLink($host, [$session->contact => $driver], $prompt);
+    $link = new MachineLink($host, [$session->contact => $driver], $channel ? null : $prompt);
     // Only discovery and an identical, unconfirmed reply can use this policy.
     $retry = static function (int $attempt) use (&$stop, $session, $log): bool {
         $delays = [300000, 750000, 1500000, 3000000, ...array_fill(0, 17, 5000000)];
@@ -186,7 +201,7 @@ try {
         }
         for ($try = 1; ; ++$try) {
             try {
-                if ($prompt->relay($reply)) {
+                if (!$channel && $prompt->relay($reply)) {
                     echo "Reply confirmed.\n";
                     $pollAt = 0;
                 }

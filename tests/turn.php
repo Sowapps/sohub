@@ -26,8 +26,24 @@ $foreignEnd = $end;
 $foreignEnd['payload']['thread_id'] = (string) Uuid::v7();
 $foreignInput = $input;
 $foreignInput['payload']['root_turn_id'] = (string) Uuid::v7();
+// An abort settles an input only when it names exactly the received root.
+$abortConflicts = [];
+foreach (['turn_aborted', 'task_aborted'] as $type) {
+    $abort = $event($type, []);
+    $unnamed = $rootless = $foreignAbort = $abort;
+    unset($unnamed['payload']['turn_id'], $rootless['payload']['root_turn_id']);
+    $foreignAbort['payload']['thread_id'] = (string) Uuid::v7();
+    foreach ([$unnamed, $rootless, $foreignAbort, $event($type, ['turn_id' => (string) Uuid::v7()]),
+        $event($type, ['root_turn_id' => (string) Uuid::v7()])] as $conflict) {
+        $abortConflicts[] = [$start, $input, $conflict];
+        $abortConflicts[] = [$start, $input, $draft, $conflict];
+    }
+    // Without a receipt, even an exact root proves nothing about this input.
+    $abortConflicts[] = [$abort];
+    $abortConflicts[] = [$start, $abort];
+}
 foreach ([[$start, $input, $foreignEnd], [$start, $foreignInput], [$end], [$start, $other], [$start, $draft], [$start, $input, $input],
-    [$start, $input, $start], [$start, $input, $wrong], [$start, $input, $event('turn_aborted', [])]] as $events) {
+    [$start, $input, $start], [$start, $input, $wrong], ...$abortConflicts] as $events) {
     $reader = clone $turn;
     try {
         foreach ($events as $entry) {
@@ -40,9 +56,41 @@ foreach ([[$start, $input, $foreignEnd], [$start, $foreignInput], [$end], [$star
         }
     }
 }
-$mixed = clone $turn;
 $local = $draft;
 $local['payload']['item']['content'][] = ['type'=>'image'];
+// The exact abort ends the wait without an answer, also after local input. A later record changes nothing.
+foreach (['turn_aborted', 'task_aborted'] as $type) {
+    foreach ([[$start, $input], [$start, $input, $local]] as $events) {
+        $reader = clone $turn;
+        foreach ([...$events, $event($type, []), $end] as $entry) {
+            $reader->append($entry);
+        }
+        if (!$reader->complete() || !$reader->superseded() || $reader->answer() !== null || $reader->acceptsGuidance($id)
+            || $reader->waitingAfter($id)) {
+            throw new LogicException('Matched abort did not settle its input silently');
+        }
+    }
+}
+// The queued successor reads its own receipt and answer on the next root.
+$aborted = clone $turn;
+foreach ([$start, $input, $event('turn_aborted', [])] as $entry) {
+    $aborted->append($entry);
+}
+$successor = new ClientTurn((string) Uuid::v7(), AgentClient::Codex, $thread, 'queued');
+$nextRoot = (string) Uuid::v7();
+$ids = ['turn_id' => $nextRoot, 'root_turn_id' => $nextRoot];
+$successor->append($event('task_started', $ids));
+$successor->append($event('item_completed', $ids + ['thread_id' => $thread, 'item' => [
+    'type' => 'UserMessage', 'content' => [['type' => 'text', 'text' => 'queued']]]]));
+if (!$successor->received() || $successor->complete() || !$successor->acceptsGuidance($nextRoot)
+    || CodexQueue::remaining([$aborted, $successor], $id) !== null) {
+    throw new LogicException('Queued successor not followed after an interruption');
+}
+$successor->append($event('task_complete', $ids + ['last_agent_message' => 'next']));
+if ($successor->answer() !== 'next' || $aborted->answer() !== null) {
+    throw new LogicException('Answer misdirected after an interruption');
+}
+$mixed = clone $turn;
 $private = clone $turn;
 foreach ([$start,$input,$local] as $entry) $private->append($entry);
 $next = new ClientTurn((string) Uuid::v7(), AgentClient::Codex, $thread, 'queued');
@@ -133,7 +181,8 @@ echo "Parallel tools and compaction inside a turn passed.\n";
 $prior = (string) Uuid::v7();
 $waiting = new ClientTurn((string) Uuid::v7(), AgentClient::Codex, $thread, 'fixture', after: $prior);
 $priorEnd = $event('task_complete', ['turn_id' => $prior, 'root_turn_id' => $prior, 'last_agent_message' => 'private']);
-foreach ([[$end], [$start], [$priorEnd, $start, $draft]] as $events) {
+$priorAbort = $event('turn_aborted', ['turn_id' => $prior, 'root_turn_id' => $prior]);
+foreach ([[$end], [$start], [$priorAbort], [$priorEnd, $start, $draft]] as $events) {
     $reader = clone $waiting;
     try {
         foreach ($events as $entry) {
@@ -326,6 +375,39 @@ try {
 } catch (RuntimeException) {}
 fclose($memory);
 echo "Turn buffer interrupted update and changed owner passed.\n";
+
+// A withheld notice survives a driver replacement until the hub has received it.
+$memory = fopen('php://temp', 'w+b');
+$buffer = new Sowapps\SoHub\Link\TurnBuffer($memory, $binding);
+$state = ['ack'=>null, 'late'=>null, 'pending'=>[], 'files'=>[], 'intent'=>null, 'kept'=>[]];
+$replace = static function () use ($buffer): Sowapps\SoHub\Link\TmuxPrompt {
+    $prompt = (new ReflectionClass(Sowapps\SoHub\Link\TmuxPrompt::class))->newInstanceWithoutConstructor();
+    $prompt->attach($buffer);
+    return $prompt;
+};
+// A checkpoint of the previous version has no notice.
+$buffer->save($state);
+$prompt = $replace();
+if ($prompt->milestones() !== []) throw new LogicException('Invented withheld notice');
+$held = (string) Uuid::v7();
+(function (string $held): void {
+    $this->withheld = [$held => time() + 60];
+})->bindTo($prompt, $prompt::class)($held);
+$prompt->evidence(null);
+$notice = ['withheld_message' => $held];
+$prompt = $replace();
+if ($prompt->milestones() !== $notice) throw new LogicException('Unsent withheld notice lost');
+$prompt->reported([]);
+$prompt->reported(['withheld_message' => (string) Uuid::v7()]);
+if ($replace()->milestones() !== $notice) throw new LogicException('Unacknowledged withheld notice cleared');
+$prompt->reported($notice);
+if ($prompt->milestones() !== [] || $replace()->milestones() !== []) {
+    throw new LogicException('Acknowledged withheld notice replayed');
+}
+$buffer->save(['withheld' => [$held => time() - 1]] + $state);
+if ($replace()->milestones() !== []) throw new LogicException('Expired withheld notice restored');
+fclose($memory);
+echo "Withheld notice recovery and acknowledgement passed.\n";
 
 // Guidance during a running turn. Record shapes come from Claude Code 2.1.358.
 $guided = '[SoHub '.Uuid::v7().'] Check the version too';

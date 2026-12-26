@@ -6,7 +6,7 @@ namespace Sowapps\SoHub\Link;
 
 // Host side only. A matching snapshot is a local observation, never a
 // GuardedPrompt. This class deliberately has no terminal input operation.
-final readonly class TmuxPane
+final readonly class TmuxPane implements SessionBinding
 {
     private const string FORMAT = '#{pid}|#{session_id}|#{pane_id}|#{pane_pid}|#{pane_dead}|#{pane_in_mode}|#{synchronize-panes}|#{pane_current_command}';
 
@@ -43,6 +43,11 @@ final readonly class TmuxPane
 
     // A user reading scrollback or temporarily synchronizing panes still
     // owns the same session. Neither state grants a writable prompt.
+    public function canRegister(): bool
+    {
+        return $this->snapshot() !== null;
+    }
+
     public function attached(): bool
     {
         return $this->binding === self::identity($this->socket, $this->pane, true);

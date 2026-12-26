@@ -34,12 +34,14 @@ Activity never authorizes delivery. The host checks the exact process, transcrip
 
 ## Optional per-message observations
 
+At registration, declare `queue_status: true` for queue observations and `withheld_status: true` for withheld observations. Historical registrations retain their original capabilities. New drivers can declare either capability independently of their display name.
+
 A host can attach up to 32 ordered `queued_messages` UUIDs and one `started_message` UUID to `sessions.activity.v1`. Omit absent evidence. The lists cannot overlap or contain duplicates. Only published delivery attempts for that host, instance and organization qualify. The Codex queue excludes guidance. An observation can never submit input, complete a delivery or change its deadline. Exact retries are idempotent. Activity never exposes these IDs to the directory.
 
 History may include the server's first `queued_at` and `started_at` observation times. Sampling may miss a short stage. Older clients omit these fields. A native user event is the start of client processing, without claiming a particular model invocation. A session's general activity is insufficient. The optional `answered` flag requires a correlated reply received by the original device. These fields do not extend the delivery state enumeration.
 
 ### Local intervention during a mobile turn
 
-A Codex connector may report one optional `withheld_message` after completion when another input superseded the exact mobile request. It identifies a transmitted message for the same host, organization, contact and instance. It cannot also appear among that report’s queued or started IDs. The server records the first observation as `withheld_at`. An accepted reply takes precedence in the display.
+A capable connector may report one optional `withheld_message` after completion when another input superseded the exact mobile request. It identifies a transmitted message for the same host, organization, contact and instance. It cannot also appear among that report’s queued or started IDs. The server records the first observation as `withheld_at`. An accepted reply takes precedence in the display.
 
 The client can explain why a response stayed local without learning the other input or the output. Continuous sharing must also suppress the mixed exchange. This notice never authorizes another delivery. Absence of the notice is inconclusive, including on old connectors and when sampling is interrupted.

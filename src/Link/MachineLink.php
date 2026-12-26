@@ -15,7 +15,7 @@ final readonly class MachineLink
 {
     /** @param array<string, LocalDelivery> $bindings Indexed by the approved contact ID. */
     public function __construct(private DeliveryTransport $transport, private array $bindings,
-        private ?TmuxPrompt $prompt = null) {}
+        private ?DeliveryEvidence $prompt = null) {}
 
     /** One bounded page. The caller schedules further polls and owns the cursor. */
     public function poll(?string $cursor = null, ?callable $retryRead = null, ?bool &$advanced = null): ?string
@@ -45,7 +45,7 @@ final readonly class MachineLink
             $guideAt = isset($entry['guide_at']) ? strtotime($entry['guide_at']) : null;
             $binding = $this->bindings[$entry['contact_point_id']] ?? null;
             if (!$binding || !$binding->supports($entry['contact_point_id'], $entry['instance'], $entry['id'], $guideAt)) {
-                // In particular, tmux observation alone cannot request the body.
+                // In particular, an observation alone cannot request the body.
                 continue;
             }
             $deadline = min(time() + 30, strtotime($entry['expires_at']));

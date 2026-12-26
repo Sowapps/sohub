@@ -7,7 +7,7 @@ namespace Sowapps\SoHub\Link;
 use RuntimeException;
 use Symfony\Component\Uid\Uuid;
 
-final class TmuxPrompt implements GuardedPrompt
+final class TmuxPrompt implements GuardedPrompt, DeliveryReadiness, DeliveryEvidence
 {
     /** @var list<array{turn: ClientTurn, files: int, queued: bool}> In exact native submission order. */
     private array $pending = [];
@@ -51,6 +51,7 @@ final class TmuxPrompt implements GuardedPrompt
         $this->files = $state['files'];
         // Absent from a checkpoint written by the previous version.
         $this->kept = $state['kept'] ?? [];
+        $this->withheld = $state['withheld'] ?? [];
         foreach ($state['pending'] as $entry) {
             $entry['turn'] = $this->log->restore($entry, !$this->pending);
             $this->pending[] = $entry;
@@ -86,7 +87,7 @@ final class TmuxPrompt implements GuardedPrompt
             $pending[] = $entry;
         }
         $this->buffer->save(['ack'=>$this->ack,'late'=>$this->late,'pending'=>$pending,
-            'files'=>$this->files,'intent'=>$this->intent,'kept'=>$this->kept]);
+            'files'=>$this->files,'intent'=>$this->intent,'kept'=>$this->kept,'withheld'=>$this->withheld]);
     }
 
     // When the pane failed to show the input, only the matching native event
@@ -100,7 +101,7 @@ final class TmuxPrompt implements GuardedPrompt
         $this->save();
     }
 
-    public function __construct(private readonly TmuxSession $session, private readonly NativeTranscript $log,
+    public function __construct(private readonly HostSession $session, private readonly NativeTranscript $log,
         private readonly ?ImageTransport $images = null,
         private readonly bool $steering = false, ?ClientTurn $recovered = null, ?array $boundary = null)
     {
@@ -196,7 +197,11 @@ final class TmuxPrompt implements GuardedPrompt
 
     public function reported(array $milestones): void
     {
-        if (isset($milestones['withheld_message'])) unset($this->withheld[$milestones['withheld_message']]);
+        $message = $milestones['withheld_message'] ?? null;
+        if ($message === null || !isset($this->withheld[$message])) return;
+        unset($this->withheld[$message]);
+        // A replacement driver must not report an acknowledged notice again.
+        $this->save();
     }
 
     // Never infer an individual receipt from the activity of the session.
@@ -268,7 +273,7 @@ final class TmuxPrompt implements GuardedPrompt
             return false;
         }
         $this->log->verify();
-        if ($this->uncertain || $this->intent || $this->session->pane !== $this->log->editor->target || !$this->session->active()) {
+        if ($this->uncertain || $this->intent || $this->session->binding !== $this->log->editor->target || !$this->session->active()) {
             return false;
         }
         if ($delivery !== null) {

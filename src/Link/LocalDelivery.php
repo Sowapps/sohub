@@ -25,7 +25,7 @@ final readonly class LocalDelivery
     {
         return $this->prompt !== null && $this->contact === $contact && $this->instance === $instance
             && $this->identity === $this->directoryIdentity()
-            && (!$this->prompt instanceof TmuxPrompt || $this->prompt->ready($delivery, $guideAt));
+            && (!$this->prompt instanceof DeliveryReadiness || $this->prompt->ready($delivery, $guideAt));
     }
 
     public function submit(SubmissionRequest $request): Submission

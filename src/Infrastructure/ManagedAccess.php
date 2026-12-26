@@ -6,6 +6,7 @@ namespace Sowapps\SoHub\Infrastructure;
 
 use PDO;
 use Sowapps\SoHub\Application\Context;
+use Sowapps\SoHub\Application\ImageStorage;
 use Sowapps\SoHub\Application\Management;
 use Sowapps\SoHub\Application\Outcome;
 use Sowapps\SoHub\Protocol\Fault;
@@ -16,7 +17,7 @@ final readonly class ManagedAccess implements Management
 {
     private Credentials $credentials;
 
-    public function __construct(private Database $db, private DirectMessages $messages)
+    public function __construct(private Database $db, private DirectMessages $messages, private ImageStorage $images)
     {
         $this->credentials = new Credentials($db);
     }
@@ -82,7 +83,7 @@ final readonly class ManagedAccess implements Management
             Operation::Membership, Operation::Role, Operation::SetLocks =>
                 (new Administration($this->db))->update($caller, $operation, $input),
             Operation::RemoveDevice => $this->removeDevice($caller, $input),
-            Operation::Register => (new SessionAccess($this->db))->register($caller, $input->input),
+            Operation::Register => (new SessionAccess($this->db))->register($caller, $input->input, $this->images->enabled()),
             Operation::End => (new SessionAccess($this->db))->end($caller, $input->input),
             Operation::Enroll => $this->enroll($caller, $input->input),
         };

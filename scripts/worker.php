@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Sowapps\SoHub\Infrastructure\Database;
+use Sowapps\SoHub\Infrastructure\FilesystemImages;
+use Sowapps\SoHub\Infrastructure\ImageStore;
 use Sowapps\SoHub\Infrastructure\Queue\ScheduledWorker;
 
 if (PHP_SAPI !== 'cli') {
@@ -24,7 +26,7 @@ try {
     $held = new Sowapps\SoHub\Infrastructure\Queue\HeldMessages($db);
     $held->tick();
     $worker->reconcile();
-    $images = new Sowapps\SoHub\Infrastructure\ImageStore($db);
+    $images = new ImageStore($db, new FilesystemImages());
     $images->purge();
     $nextPurge = time() + 60;
     $captures = new Sowapps\SoHub\Infrastructure\TerminalImage($db);

@@ -143,6 +143,101 @@ class Dispatch(unittest.TestCase):
         self.assertIn("['--mcp', 'status']", after['content'][0]['text'])
 
 
+class OneShot(unittest.TestCase):
+    """The real server runs as a child process, beside a recording stand-in for agent.py."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        self.server = self.folder/'sohub-mcp.py'
+        self.server.write_bytes((DEV/'sohub-mcp.py').read_bytes())
+        self.log = self.folder/'calls'
+        (self.folder/'agent.py').write_text(
+            'import json, sys\nfrom pathlib import Path\n'
+            'body = sys.stdin.buffer.read().decode()\n'
+            'with Path(__file__).with_name("calls").open("a") as out:\n'
+            '    out.write(json.dumps([sys.argv[1:], body])+"\\n")\n'
+            'if "deny" in body: sys.exit("Channel unconfirmed.")\n'
+            'print("Accepted é.")\n')
+
+    def input(self, data, mode=0o600):
+        path = self.folder/(str(uuid.uuid4())+'.json')
+        path.write_text(data if isinstance(data, str) else json.dumps(data))
+        path.chmod(mode)
+        return path
+
+    def run_call(self, path):
+        return BRIDGE['oneshot'](str(path), self.server)
+
+    def calls(self):
+        return [json.loads(line) for line in self.log.read_text().splitlines()] if self.log.exists() else []
+
+    def test_success_for_each_tool_kind(self):
+        args = route()
+        contact, grant = args['contact'], str(uuid.uuid4())
+        plan = dict(key='K', version=1, title='T', duration='1 h', progress='0',
+                    lots=[dict(name='A', result='B', duration='1 h')])
+        field = dict(id='where', label='Where?', kind='text', required=True)
+        requests = (('sohub_status', {}), ('sohub_post', dict(args, message='Été')), ('sohub_plan', dict(args, plan=plan)),
+                    ('sohub_question', dict(args, message='Choose', form=[field])),
+                    ('sohub_peers', dict(contact=contact)),
+                    ('sohub_peer_send', dict(args, dialogue_id=grant, text='One')))
+        for name, arguments in requests:
+            self.assertEqual((0, 'Accepted é.'), self.run_call(self.input(dict(tool=name, arguments=arguments))), name)
+        self.assertEqual(['status', 'post', 'plan', 'question', 'peers', 'peer-send'],
+                         [argv[1] for argv, _ in self.calls()])
+        self.assertEqual(['--mcp', 'post', contact, args['request'], args['expires_at']], self.calls()[1][0])
+        self.assertEqual('Été', self.calls()[1][1])
+
+    def test_server_denial_is_not_retried(self):
+        code, output = self.run_call(self.input(dict(tool='sohub_post', arguments=route(message='deny'))))
+        self.assertEqual((1, 'Channel unconfirmed.'), (code, output))
+        self.assertEqual(1, len(self.calls()))
+
+    def test_refused_without_adapter_call(self):
+        valid = dict(tool='sohub_status', arguments={})
+        link, hard = self.folder/'link.json', self.folder/'hard.json'
+        link.symlink_to(self.input(valid))
+        os.link(self.input(valid), hard)
+        fifo = self.folder/'fifo.json'
+        os.mkfifo(fifo, 0o600)
+        for path in (self.input(valid, 0o644), self.input(valid, 0o620), link, hard, fifo, self.folder,
+                     self.folder/'missing.json', self.input('secret-value'), self.input([]),
+                     self.input(dict(valid, extra=1)), self.input(dict(valid, tool='sohub_confirm')),
+                     self.input(' '*BRIDGE['LINE'])):
+            code, output = self.run_call(path)
+            self.assertEqual(2, code, path)
+            self.assertNotIn('secret-value', output)
+        self.assertEqual(1, self.run_call(self.input(dict(valid, arguments={'extra': 'x'})))[0])
+        shared = self.input(valid)
+        self.folder.chmod(0o777)
+        self.assertEqual(2, self.run_call(shared)[0])
+        self.folder.chmod(0o700)
+        self.assertEqual([], self.calls())
+
+    def test_server_failure(self):
+        path = self.input(dict(tool='sohub_status', arguments={}))
+        self.server.write_text('')
+        self.assertEqual((3, 'MCP server unavailable, nothing sent.'), self.run_call(path))
+
+    def test_lost_answer_is_unknown(self):
+        # The server leaves after discovery, while the call is pending.
+        source = self.server.read_text().replace("answer = call(name, params.get('arguments', {}))", 'os._exit(1)')
+        self.server.write_text(source)
+        code, output = self.run_call(self.input(dict(tool='sohub_status', arguments={})))
+        self.assertEqual(3, code)
+        self.assertIn('Outcome unknown', output)
+
+    def test_command_line(self):
+        path = self.input(dict(tool='sohub_status', arguments={}))
+        done = sp.run([sys.executable, '-IB', str(self.server), 'call', str(path)], capture_output=True,
+                      stdin=sp.DEVNULL, timeout=30)
+        self.assertEqual((0, 'Accepted é.\n'.encode(), b''), (done.returncode, done.stdout, done.stderr))
+        done = sp.run([sys.executable, '-IB', str(self.server), 'other'], capture_output=True, timeout=30)
+        self.assertEqual(2, done.returncode)
+
+
 class PeerSocket(unittest.TestCase):
     def test_scoped_wire(self):
         contact, grant, request_id, message = [str(uuid.uuid4()) for _ in range(4)]

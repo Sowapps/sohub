@@ -3,16 +3,27 @@
 """Native stdio MCP tools for the running enrolled session.
 
 Each call runs agent.py, which resolves the paired foreground client again and publishes through the existing private
-adapter. This bridge holds no token, contact or binding, so it starts unpaired and works once a link exists."""
+adapter. This bridge holds no token, contact or binding, so it starts unpaired and works once a link exists.
+
+Without arguments it serves MCP on stdio. "call FILE" instead makes one tool call for a session that has no native
+tools: it starts this same server, runs initialize, tools/list and tools/call once, then stops it. No retry."""
 import json
+import os
 from pathlib import Path
+import stat
 import subprocess as sp
 import sys
+from threading import Timer
 
+SERVER = Path(__file__).resolve()
 AGENT = Path(__file__).resolve().with_name('agent.py')
 # Above the slowest agent.py publication: two attempts and one server delay.
 TIMEOUT = 150
 LINE = 262144
+# A peer history can grow past LINE once escaped in a response.
+ANSWER = 2097152
+# Backstop above the server's own limit, for the one-shot client.
+WAIT = TIMEOUT + 20
 VERSIONS = ('2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05')
 
 
@@ -94,7 +105,7 @@ FORM = {'type': 'array', 'minItems': 1, 'maxItems': 8, 'items': {
                    'options': {'type': 'array', 'items': {'type': 'string'}, 'minItems': 2, 'maxItems': 20}}}}
 
 TOOLS = {
-    'sohub_route': tool(routing, 'After reading the guide, acknowledge automatic final replies and explicit separate '
+    'sohub_route': tool(routing, 'After reading the guide, acknowledge the indicated final reply mode and explicit separate '
                         'updates for this exact paired contact. Sends nothing and creates no access.',
                         {'contact': ROUTE['contact']}),
     'sohub_question': tool(question, 'Send an explicitly authorized form to the paired person.',
@@ -108,7 +119,7 @@ TOOLS = {
                                  in_reply_to=text('Message of this dialogue.')), optional=('in_reply_to',)),
     'sohub_post': tool(post, 'Send one authorized separate update to the paired device. Never for the final answer.',
                        dict(ROUTE, message=text('Approved message.'),
-                            reply=text('Identifier of an earlier update to continue.')), optional=('reply',)),
+                            reply=text('Message ID for a channel response or an earlier update to continue.')), optional=('reply',)),
     'sohub_plan': tool(plan, 'Propose a versioned plan with a GO button.', dict(ROUTE, plan=PLAN)),
     'sohub_start': tool(start, 'Announce once the start of an approved long task.',
                         dict(ROUTE, title=text('Short objective, one line.'),
@@ -213,8 +224,102 @@ def serve(source, sink):
             sink.flush()
 
 
+def private_input(path):
+    """Read {"tool", "arguments"} from a file that only this user can read or replace."""
+    folder = os.stat(os.path.dirname(os.path.abspath(path)))
+    if folder.st_uid != os.getuid() or folder.st_mode & 0o022:
+        raise PermissionError
+    # No link is followed and a pipe cannot block. The checks apply to the opened file.
+    with open(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as source:
+        info = os.fstat(source.fileno())
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_nlink != 1
+                or stat.S_IMODE(info.st_mode) not in (0o600, 0o400)):
+            raise PermissionError
+        raw = source.read(LINE)
+    data = json.loads(raw.decode('utf-8'))
+    if (len(raw) >= LINE or not isinstance(data, dict) or set(data) != {'tool', 'arguments'}
+            or not isinstance(data['tool'], str) or not isinstance(data['arguments'], dict)):
+        raise ValueError
+    return data['tool'], data['arguments']
+
+
+def encode(method, params, identifier=None):
+    message = {'jsonrpc': '2.0', 'method': method, 'params': params}
+    if identifier is not None:
+        message['id'] = identifier
+    line = json.dumps(message, ensure_ascii=False).encode() + b'\n'
+    if len(line) >= LINE:
+        raise ValueError
+    return line
+
+
+def send(process, line):
+    process.stdin.write(line)
+    process.stdin.flush()
+
+
+def receive(process, identifier):
+    answer = json.loads(process.stdout.readline(ANSWER))
+    if not isinstance(answer, dict) or answer.get('id') != identifier or not isinstance(answer.get('result'), dict):
+        raise ValueError
+    return answer['result']
+
+
+def oneshot(path, server=SERVER):
+    """Return the exit status and the text to print. The input is never echoed."""
+    try:
+        name, args = private_input(path)
+        request = encode('tools/call', {'name': name, 'arguments': args}, 3)
+    except (OSError, ValueError, RecursionError):
+        return 2, ('Refused, nothing sent. Use a JSON object with "tool" and "arguments" in your own file '
+                   '(mode 0600, no link) inside a directory others cannot write.')
+    sent = False
+    try:
+        with sp.Popen([sys.executable, '-IB', str(server)], stdin=sp.PIPE, stdout=sp.PIPE,
+                      stderr=sp.DEVNULL) as process:
+            timer = Timer(WAIT, process.kill)
+            timer.start()
+            try:
+                send(process, encode('initialize', {'protocolVersion': VERSIONS[0], 'capabilities': {},
+                                     'clientInfo': {'name': 'sohub-oneshot', 'version': '1'}}, 1))
+                if receive(process, 1).get('protocolVersion') not in VERSIONS:
+                    raise ValueError
+                send(process, encode('notifications/initialized', {}))
+                send(process, encode('tools/list', {}, 2))
+                if name not in [entry['name'] for entry in receive(process, 2)['tools']]:
+                    return 2, 'Refused, nothing sent. Unknown tool.'
+                # From here the server may have acted, even if no answer comes back.
+                sent = True
+                send(process, request)
+                answer = receive(process, 3)
+                output = '\n'.join(item['text'] for item in answer['content'])
+                return int(bool(answer['isError'])), output
+            finally:
+                timer.cancel()
+    except (OSError, ValueError, KeyError, TypeError, RecursionError, sp.SubprocessError):
+        if sent:
+            return 3, 'Outcome unknown. Do not resubmit blindly. Check sohub_status and keep the exact same request.'
+        return 3, 'MCP server unavailable, nothing sent.'
+
+
+def main(argv):
+    if not argv:
+        serve(sys.stdin.buffer, sys.stdout.buffer)
+        return 0
+    if len(argv) != 2 or argv[0] != 'call':
+        print('Usage: sohub-mcp.py [call PRIVATE_JSON_FILE]', file=sys.stderr)
+        return 2
+    code, output = oneshot(argv[1])
+    sink = sys.stderr if code else sys.stdout
+    sink.buffer.write(output.encode('utf-8', 'replace') + b'\n')
+    return code
+
+
 if __name__ == '__main__':
     try:
-        serve(sys.stdin.buffer, sys.stdout.buffer)
-    except (BrokenPipeError, KeyboardInterrupt):
-        pass
+        sys.exit(main(sys.argv[1:]))
+    except BrokenPipeError:
+        sys.exit(3 if sys.argv[1:] else 0)
+    except KeyboardInterrupt:
+        # An interrupted one-shot call has an unknown outcome and must not report success.
+        sys.exit(130 if sys.argv[1:] else 0)

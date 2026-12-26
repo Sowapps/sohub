@@ -30,15 +30,14 @@ final class SessionActivity
         $queue = $data->queued_messages ?? [];
         $started = $data->started_message ?? null;
         $withheld = $data->withheld_message ?? null;
-        if ($withheld && !in_array($data->client, ['codex', 'claude'], true)) throw Fault::invalid();
         $messages = $started ? [...$queue,$started] : $queue;
         if ($withheld) $messages[] = $withheld;
-        if (($queue && $data->client !== 'codex') || count($messages) !== count(array_unique(array_map('strtolower',$messages)))) {
+        if (count($messages) !== count(array_unique(array_map('strtolower',$messages)))) {
             throw Fault::invalid();
         }
         $fingerprint = $messages ? hash('sha256',json_encode($withheld ? [$queue,$started,$withheld] : [$queue,$started], JSON_THROW_ON_ERROR)) : null;
         $point = $db->run(<<<'SQL'
-            SELECT b.target_id FROM host_binding b
+            SELECT p.capabilities FROM host_binding b
             JOIN contact_point p ON p.id=b.target_id AND p.instance_id=b.instance_id
             WHERE b.target_id=? AND b.instance_id=? AND b.context_id=? AND b.organization_id=?
                 AND b.revoked_at IS NULL AND p.ended_at IS NULL
@@ -46,6 +45,14 @@ final class SessionActivity
             FOR UPDATE OF b
             SQL, [$id,$data->instance,$host->id,$host->organization])->fetchColumn();
         if (!$point) throw Fault::hidden();
+        if ($queue || $withheld) {
+            $capabilities = json_decode($point, true, flags: JSON_THROW_ON_ERROR);
+            $legacy = LegacyMilestones::for($data->client);
+            if (($queue && !in_array('queue.report.v1', [...$capabilities, ...$legacy], true))
+                || ($withheld && !in_array('withheld.report.v1', [...$capabilities, ...$legacy], true))) {
+                throw Fault::invalid();
+            }
+        }
         $row = $db->run(<<<'SQL'
             INSERT INTO session_activity AS a (contact_id, instance_id, request_id, state, client, server_name,
                 project, observed_at, intervention, milestone_key) VALUES (?,?,?,?,?,?,?,?::timestamptz,?,?)

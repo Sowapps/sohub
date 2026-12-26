@@ -1,0 +1,11 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Link;
+
+interface SessionPublisher
+{
+    public function publish(string $id, string $expires, string $text, ?array $form=null, ?string $reply=null): string;
+    public function peers(\stdClass $args, bool $write): \stdClass;
+}

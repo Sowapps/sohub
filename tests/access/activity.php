@@ -51,9 +51,9 @@ $f->check(!isset($call(Operation::History,$filter)['activity']),'No unrequested 
 $f->sql("UPDATE session_activity SET observed_at=now()-interval '16 seconds'");
 $f->check($see()['state']==='unknown','Stale observation');
 
-$otherSession = $call(Operation::Register, ['instance'=>$f->id('another.run')]+$registration,bearer:$otherHost['credential']);
+$otherSession = $call(Operation::Register, ['instance'=>$f->id('another.run'),'queue_status'=>true,'withheld_status'=>true]+$registration,bearer:$otherHost['credential']);
 $otherContact = $otherSession['contact_point_id'];
-$report('idle',1,200,['contact_point_id'=>$otherContact,'instance'=>$f->id('another.run'),
+$report('idle',9,200,['contact_point_id'=>$otherContact,'instance'=>$f->id('another.run'),
     'client'=>'Claude','project'=>'Journal','server'=>'Orion'],$otherHost['credential']);
 $found = $call(Operation::Contacts, $keep+['query'=>'journal'])['items'];
 $f->check(count($found)===1 && $found[0]['id']===$otherContact,'Two same-name sessions have separate metadata');
@@ -93,6 +93,13 @@ $f->check(isset($held['withheld_at']) && !isset($held['answered']) && $held['sta
     && $held['deliveries'][0]['state']==='transmitted','Mixed input keeps the reply on the host');
 $report('idle',3,200,$withheld);
 $f->check($latest()['withheld_at']===$held['withheld_at'], 'The first local intervention time is stable');
+// An independent client reports only evidence on its own registered instance.
+$alternate = ['contact_point_id'=>$otherContact,'instance'=>$f->id('another.run'),'client'=>'External runner'];
+$simulate($right,$alternate['instance'],$otherHost['credential']);
+$report('working',6,200,$alternate+['queued_messages'=>[$right['id']]],$otherHost['credential']);
+$report('working',5,404,$alternate+['withheld_message'=>$left['id']],$otherHost['credential']);
+$report('idle',4,200,$alternate+['withheld_message'=>$right['id']],$otherHost['credential']);
+$report('idle',2,400,['client'=>'External runner','withheld_message'=>$left['id']]);
 $headers = ['HTTP_AUTHORIZATION'=>'Bearer test-web-phone','HTTP_X_SOHUB_VIEW'=>$ctx];
 $live = fn ($h) => $web->handle(Symfony\Component\HttpFoundation\Request::create($origin.'/app/live','GET',server:$h));
 $f->check($live($headers)->getStatusCode()===204,'Polling when no hub is configured');

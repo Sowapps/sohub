@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Sowapps\SoHub\Infrastructure;
 
 use Sowapps\SoHub\Application\Context;
+use Sowapps\SoHub\Application\EnrollmentOffers;
 use Sowapps\SoHub\Application\Registry;
 use Sowapps\SoHub\Protocol\Fault;
 use Sowapps\SoHub\Protocol\Operation;
@@ -12,8 +13,20 @@ use Symfony\Component\Uid\Uuid;
 
 // Development-only local recipient for the existing host enrollment operation.
 // No socket path, command, credential or terminal selector is accepted from a browser.
-final class LocalEnrollment
+final class LocalEnrollment implements EnrollmentOffers
 {
+    public function __construct(private readonly Registry $registry) {}
+
+    public function pendingOffers(Context $viewer): array
+    {
+        return self::offers($viewer);
+    }
+
+    public function acceptOffer(Context $viewer, string $id, ?string $sharing): void
+    {
+        self::approve($this->registry, $viewer, $id, $sharing);
+    }
+
     private static function path(string $actor, string $organization): ?string
     {
         $dir = getenv('SOHUB_ENROLLMENT_DIR');

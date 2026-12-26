@@ -14,6 +14,22 @@ final readonly class BearerIdentity implements IdentityProvider
     public function authenticate(Request $request, string $audience): ?string
     {
         $headers = $request->headers->all('authorization');
+        if ($request->headers->has('x-sohub-authorization')) {
+            // Only the configured Forge gateway may consume the outer authorization.
+            // Never choose between bearer tokens or fall back on a malformed inner header.
+            $inner = $request->headers->all('x-sohub-authorization');
+            $origin = $request->getSchemeAndHttpHost();
+            $path = $request->getPathInfo();
+            if (getenv('SOHUB_FORGE_EDGE_AUTH') !== '1'
+                || !(($audience === 'api' && $origin === 'https://sohub.forge.sowapps.com' && str_starts_with($path, '/api/v1/'))
+                    || ($audience === 'mcp' && $origin === 'https://sohub-mcp.forge.sowapps.com' && $path === '/mcp'))
+                || ($headers && (count($headers) !== 1 || !preg_match('/^Basic ([A-Za-z0-9+\/]+=*)$/D', $headers[0], $basic)
+                    || !str_contains((string) base64_decode($basic[1], true), ':')))
+                || count($inner) !== 1 || !preg_match('/^Bearer sh_[a-f0-9]{64}$/D', $inner[0])) {
+                return null;
+            }
+            $headers = $inner;
+        }
         if ($this->resource && $audience === 'mcp' && count($headers) === 1
             && preg_match('/^Bearer ([a-zA-Z0-9_-]{43})$/D', $headers[0], $token)) {
             return $this->db->run("UPDATE assistant_consent a SET last_used_at = clock_timestamp()

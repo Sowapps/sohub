@@ -7,7 +7,7 @@ namespace Sowapps\SoHub\Http;
 use Sowapps\SoHub\Application\LiveSubscriptions;
 use Sowapps\SoHub\Application\PushSubscriptions;
 use Sowapps\SoHub\Application\Registry;
-use Sowapps\SoHub\Infrastructure\LocalEnrollment;
+use Sowapps\SoHub\Application\EnrollmentOffers;
 use Sowapps\SoHub\Protocol\Fault;
 use Sowapps\SoHub\Protocol\Json;
 use Symfony\Component\Uid\Uuid;
@@ -28,6 +28,7 @@ final readonly class Web
         private ?PushSubscriptions $push = null,
         private ?string $accountOrigin = null,
         private ?LiveSubscriptions $live = null,
+        private ?EnrollmentOffers $enrollment = null,
     ) {}
 
     /** Removes the last list kept on this device, then goes on. */
@@ -225,7 +226,7 @@ final readonly class Web
             try {
                 $this->registry->admit($id);
                 [$offer, $sharing] = explode(' ', $request->getContent(), 2) + [1 => null];
-                LocalEnrollment::approve($this->registry, $this->registry->view($id), $offer, $sharing);
+                ($this->enrollment ?? throw Fault::hidden())->acceptOffer($this->registry->view($id), $offer, $sharing);
                 return new Response('', 204, ['Cache-Control' => 'no-store']);
             } catch (Fault $error) {
                 return new Response('', $error->status);
@@ -292,7 +293,7 @@ final readonly class Web
             $offers = array_map(static fn ($offer) => [
                 'id'=>$offer['id'], 'name'=>$offer['name'], 'until'=>gmdate('c',$offer['until']),
                 'renewal'=>isset($offer['prior']), 'contact'=>$offer['prior']['contact'] ?? null,
-            ], LocalEnrollment::offers($viewer));
+            ], $this->enrollment?->pendingOffers($viewer) ?? []);
             $checking = $request->headers->get('X-SoHub-Offer');
             $state = is_string($checking) && $this->identity instanceof \Sowapps\SoHub\Identity\Browser
                 && in_array(Operation::Contacts, $visible, true) && in_array(Operation::Enroll, $visible, true)
@@ -344,7 +345,7 @@ final readonly class Web
         $workspace = $this->identity instanceof \Sowapps\SoHub\Identity\Browser
             ? $this->identity->workspace($context) : [];
         $setup = $can(Operation::PairOffer);
-        $offers = LocalEnrollment::offers($viewer);
+        $offers = $this->enrollment?->pendingOffers($viewer) ?? [];
         ob_start();
         require self::ROOT.'shell.php';
         $page = preg_replace('~("/app/[a-z-]+\.(?:js|css))"~', '$1?v='.self::VERSION.'"', ob_get_clean());

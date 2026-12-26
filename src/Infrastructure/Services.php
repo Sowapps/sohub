@@ -8,11 +8,11 @@ use PDO;
 use Sowapps\SoHub\Infrastructure\Queue\PostgresQueue;
 use Symfony\Component\Messenger\MessageBus;
 use Symfony\Component\Messenger\Middleware\SendMessageMiddleware;
-use Sowapps\SoHub\Application\Registry;
+use Sowapps\SoHub\Application\{ImageStorage, Registry};
 
 final class Services
 {
-    public static function registry(PDO $pdo, AuditKeys $auditKeys): Registry
+    public static function registry(PDO $pdo, AuditKeys $auditKeys, ImageStorage $images): Registry
     {
         $db = new Database($pdo);
         $access = new CurrentAccess($db);
@@ -20,11 +20,11 @@ final class Services
         return new Registry(
             $access,
             new DirectoryQuery($db),
-            $messages = new DirectMessages($db, $access, $bus),
+            $messages = new DirectMessages($db, $access, $bus, new ImageStore($db, $images)),
             new HostLink($db, $access, $bus),
             $db,
             new OrganizationAudit($db, $auditKeys),
-            new ManagedAccess($db, $messages),
+            new ManagedAccess($db, $messages, $images),
             new AgentDialogues($db, $access),
         );
     }

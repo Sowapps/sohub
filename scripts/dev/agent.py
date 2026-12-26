@@ -68,8 +68,36 @@ def candidates():
             continue
 
 
+def workstation(folder, tree):
+    """No Forge profile or credentials. The selected owner-only directory must have one live relay."""
+    ledger = Path(folder)
+    if not ledger.is_absolute() or ledger.resolve() != ledger:
+        raise ValueError('Direct ledger required')
+    LINKS['owned'](ledger, stat.S_ISDIR, 0o700)
+    listening = LINKS['listening']()
+    endpoint, = [item for item in ledger.glob('*.sock') if str(item) in listening]
+    info = LINKS['owned'](endpoint, stat.S_ISSOCK)
+    route = endpoint.with_suffix('.sock.route')
+    metadata = LINKS['owned'](route, stat.S_ISREG, 0o600)
+    if metadata.st_nlink != 1 or metadata.st_size > 1024:
+        raise ValueError()
+    record = json.loads(route.read_text())
+    pid, client = record['pid'], record['client']
+    contact = LINKS['uuid_of'](endpoint.stem)
+    thread = LINKS['uuid_of'](record['thread'])
+    if (client not in ('codex', 'claude') or type(pid) is not int or pid not in tree
+            or pid != nearest_client() or record['start'] != LINKS['proc'](pid)[21]
+            or record['contact'] != contact or record['socket'] != [info.st_dev, info.st_ino]
+            or (client == 'codex' and os.getenv('CODEX_THREAD_ID', thread) != thread)):
+        raise ValueError('Different workstation session')
+    pin = (info.st_dev, info.st_ino, thread, record['start'], record['channel'], pid)
+    return ledger, contact, client, pin
+
+
 def resolve():
     tree = parents()
+    if 'SOHUB_REMOTE_LEDGER' in os.environ:
+        return workstation(os.environ['SOHUB_REMOTE_LEDGER'], tree)
     pin, ledger, log, client = select(tree)
     if MCP and int(pin[5]) != nearest_client():
         raise ValueError('Another client hosts this bridge')
@@ -158,7 +186,8 @@ def main(args):
         print('Respond normally. The connector returns the matching final answer automatically.')
         return 0
     ledger, contact, client, pin = resolve()
-    check = ledger.parent / ('agent-'+contact+'.json')
+    directory = ledger if 'SOHUB_REMOTE_LEDGER' in os.environ else ledger.parent
+    check = directory / ('agent-'+contact+'.json')
     receipt = {'client':client,'contact':contact,'process':list(pin),'guide':GUIDE.stat().st_mtime_ns}
     if args == ['status']:
         confirmed = False
@@ -169,7 +198,9 @@ def main(args):
         # Only the process-verified MCP client needs its own contact to confirm the route.
         if MCP:
             print('Paired contact:', contact)
-        print('Final reply automatic on a matching turn. Separate update routing',
+        channel = 'SOHUB_REMOTE_LEDGER' in os.environ and pin[4] is True
+        print('Channel requests require an explicit linked reply. Separate update routing' if channel
+              else 'Final reply automatic on a matching turn. Separate update routing',
               'confirmed.' if confirmed else 'requires the local check.')
         return 0
     if args == ['check']:
@@ -194,7 +225,7 @@ def main(args):
     question = len(args)==4 and args[:2]==['question',contact]
     starting = len(args)==4 and args[:2]==['start',contact]
     planning = len(args)==4 and args[:2]==['plan',contact]
-    # A fifth argument continues one of the messages already sent by this session.
+    # A fifth argument identifies an incoming channel message or continues our own update.
     reply = LINKS['uuid_of'](args[4]) if len(args)==5 and args[0]=='post' else None
     if len(args)!=(5 if reply else 4) or (not any((starting, planning, writing, question)) and args[:2]!=['post',contact]) or sys.stdin.isatty():
         raise ValueError()

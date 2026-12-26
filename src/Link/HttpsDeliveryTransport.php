@@ -18,13 +18,13 @@ final class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport
     private ?string $capture = null;
     private ?string $binding = null;
 
-    public function enableImagesOf(TmuxSession $session): void
+    public function enableImagesOf(HostSession $session): void
     {
         $this->binding = $session->contact.'/'.$session->instance;
     }
 
     /** A capture failure is independent of the delivery currently being polled. */
-    public function capture(NativeTranscript $log, TmuxSession $session): void
+    public function capture(NativeTranscript $log, HostSession $session): void
     {
         $ticket = $this->capture;
         $this->capture = null;

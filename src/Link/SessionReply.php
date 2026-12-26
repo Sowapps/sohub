@@ -10,7 +10,7 @@ use Sowapps\SoHub\Protocol\Operation;
 use UnexpectedValueException;
 
 // Keep the session credential inside the adapter. Never accept a caller-selected device.
-final readonly class SessionReply
+final readonly class SessionReply implements SessionPublisher
 {
     private const VERSION = '2026-07-28';
     private HttpsEndpoint $endpoint;

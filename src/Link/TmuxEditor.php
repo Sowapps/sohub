@@ -107,6 +107,14 @@ final readonly class TmuxEditor
         return $this->target->current($this->socket, $this->pane) && $this->foreground() === $this->process;
     }
 
+    /** Only for a local, private publisher. The identifier must include the process start time. */
+    public function publisherProcess(): array
+    {
+        if (!$this->current()) throw new InvalidArgumentException('No foreground client.');
+        [$pid, $started] = explode('/', $this->process);
+        return [(int)$pid, $started];
+    }
+
     public function owns(string $file, string $thread): bool
     {
         if (!$this->target->attached() || $this->foreground() !== $this->process) {
@@ -300,7 +308,7 @@ final readonly class TmuxEditor
         return false;
     }
 
-    public function submit(TmuxSession $session, SubmissionRequest $request, NativeTranscript $transcript,
+    public function submit(HostSession $session, SubmissionRequest $request, NativeTranscript $transcript,
         ?string $running = null, array $queue = [], bool $introduce = false, ?callable $stage = null): Submission
     {
         $guiding = $running !== null;
@@ -308,7 +316,7 @@ final readonly class TmuxEditor
             $transcript->verify();
             return $transcript->editor === $this && ($running === null
                 ? $transcript->idle() : $transcript->running($request->guideAt ?? (time()+1)) === $running)
-                && $session->active() && $session->pane === $this->target
+                && $session->active() && $session->binding === $this->target
                 && $request->contact === $session->contact && $request->instance === $session->instance
                 && time() < $request->deadline;
         };

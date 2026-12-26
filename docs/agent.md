@@ -16,7 +16,29 @@ Prefer the session MCP server when the client lists it. The launcher configures 
 
 1. Call `sohub_status` to get your paired contact. After reading this guide, acknowledge automatic final replies and explicit separate updates with `sohub_route` on that contact. This local routing check neither sends a message nor grants access. Repeat after any process, guide or contact change.
 2. Use `sohub_start` once for approved long work, `sohub_post` for authorized updates, `sohub_plan` for a plan and `sohub_question` for a form. Supply the confirmed `contact`, a unique `request` UUID and UTC `expires_at`. Only retry the same intent with identical fields before expiry. A timeout alone cannot prove a failure. Never replay a final response.
-3. Without the native server, use the commands in this guide in the paired environment. Client permissions still apply. Use a short script to supply structured input instead of a multiline shell command.
+3. Without the native server, use the [one-shot call](#one-shot-call-without-native-tools) below, or the commands in this guide in the paired environment. Client permissions still apply.
+
+### One-shot call without native tools
+
+A paired supervising session without the tools can call them through the same stdio server. It needs no shell redirection or terminal input. Each run starts the server, performs `initialize`, `tools/list` and one `tools/call`, then stops it.
+
+1. Create a private directory once, for example `mkdir -m 700 local/mcp-input` in the SoHub checkout (`local/` is not versioned).
+2. With the client's file editing tool, write one JSON object containing exactly `tool` and `arguments`, then run `chmod 600 FILE`. The tool names and fields are those of the native tools. Never put credentials in the file.
+3. Run `python3 -IB scripts/dev/sohub-mcp.py call FILE` as a direct command of the paired client, with a command timeout of at least 180 seconds.
+
+```json
+{"tool": "sohub_status", "arguments": {}}
+```
+
+```json
+{"tool": "sohub_post", "arguments": {"contact": "CONTACT", "request": "NEW-UUID", "expires_at": "YYYY-MM-DDTHH:MM:SSZ", "message": "Approved message."}}
+```
+
+Start with `sohub_status`, then `sohub_route` on the returned contact, as with native tools. The client never calls `sohub_route` by itself.
+
+Exit status 0 is success. 1 is a refusal or unconfirmed result reported by the tool. 2 means the input was refused and nothing was sent. 3 is a server failure: the message says whether nothing was sent or the outcome is unknown. An interrupted or killed command also has an unknown outcome. The client never retries. The publisher keeps its own single bounded retry for a start or update. For an uncertain result, check the status and keep the same file, unchanged, for any authorized retry before expiry. Delete it afterwards.
+
+The file must be a regular file you own, mode 0600 or 0400, without symbolic or hard links, in a directory you own that group and others cannot write. The same caller check as the native tools applies: a nested client or background daemon is refused. A client sandbox can block the process inspection or the local socket. Request the normal permission for that command and do not work around a refusal.
 
 ### Exchanging messages with another agent
 

@@ -34,13 +34,14 @@ if (getenv('TEST_PEM')) {
     $door = $request->headers->get('X-Test-Site') === $issuer->origin
         ? new \Sowapps\SoHub\Http\AccountSite($store, $issuer)
         : new \Sowapps\SoHub\Http\HubSite(new \Sowapps\SoHub\Http\Web($fixture->registry, $browser, $browser->origin,
-            accountOrigin: $issuer->origin), $browser);
+            accountOrigin: $issuer->origin, enrollment: new \Sowapps\SoHub\Infrastructure\LocalEnrollment($fixture->registry)), $browser);
     $door->handle($request)->send();
     exit;
 }
 if (str_starts_with($request->getPathInfo(), "/app/")) {
     $request->cookies->set(\Sowapps\SoHub\Identity\Browser::COOKIE, hash('sha256', $secret));
-    $web = new \Sowapps\SoHub\Http\Web($fixture->registry, $fixture, "http://127.0.0.1:".$_SERVER["SERVER_PORT"]);
+    $web = new \Sowapps\SoHub\Http\Web($fixture->registry, $fixture, "http://127.0.0.1:".$_SERVER["SERVER_PORT"],
+        enrollment: new \Sowapps\SoHub\Infrastructure\LocalEnrollment($fixture->registry));
     $web->handle($request)->send();
     exit;
 }

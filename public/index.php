@@ -14,10 +14,12 @@ use Sowapps\SoHub\Identity\Issuer;
 use Sowapps\SoHub\Infrastructure\AuditKeys;
 use Sowapps\SoHub\Infrastructure\BearerIdentity;
 use Sowapps\SoHub\Infrastructure\Database;
+use Sowapps\SoHub\Infrastructure\FilesystemImages;
 use Sowapps\SoHub\Infrastructure\McpSessions;
 use Sowapps\SoHub\Infrastructure\Realtime;
 use Sowapps\SoHub\Infrastructure\Services;
 use Sowapps\SoHub\Infrastructure\TerminalImage;
+use Sowapps\SoHub\Infrastructure\LocalEnrollment;
 use Sowapps\SoHub\Infrastructure\WebPush;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -51,6 +53,7 @@ function handleRequest(Request $request): Response
             return (new AccountSite($db, $issuer))->handle($request);
         }
     }
+    $images = new FilesystemImages();
     $registry = Services::registry($pdo, new class implements AuditKeys {
         public function forOrganization(string $organization): string
         {
@@ -60,7 +63,7 @@ function handleRequest(Request $request): Response
             }
             return hash_hkdf('sha256', $key, 32, 'sohub.audit.v1.'.$organization);
         }
-    });
+    }, $images);
     if ($origin === $mcp) {
         $metadata = '/.well-known/oauth-protected-resource/mcp';
         if ($path === $metadata) {
@@ -79,7 +82,7 @@ function handleRequest(Request $request): Response
     }
     if (str_starts_with($path, '/api/')) {
         if (str_starts_with($path, '/api/v1/images/')) {
-            return (new Images($db, new BearerIdentity($db), 'api'))->handle($request);
+            return (new Images($db, new BearerIdentity($db), 'api', $images))->handle($request);
         }
         if (str_starts_with($path, '/api/v1/terminal-image/')) {
             return (new TerminalImages($db, new BearerIdentity($db), 'api'))->handle($request);
@@ -90,12 +93,13 @@ function handleRequest(Request $request): Response
         [$hub.'/callback'])->fetchColumn();
     $browser = new Browser($db, $issuer, $hub, $client);
     if (str_starts_with($path, '/app/images/')) {
-        return (new Images($db, $browser, 'web'))->handle($request);
+        return (new Images($db, $browser, 'web', $images))->handle($request);
     }
     if (str_starts_with($path, '/app/terminal-image/')) {
         return (new TerminalImages($db, $browser, 'web'))->handle($request);
     }
-    $web = new Web($registry, $browser, $hub, WebPush::configured($db), $account, Realtime::subscriptions());
+    $web = new Web($registry, $browser, $hub, WebPush::configured($db), $account, Realtime::subscriptions(),
+        new LocalEnrollment($registry));
     return (new HubSite($web, $browser))->handle($request);
 }
 

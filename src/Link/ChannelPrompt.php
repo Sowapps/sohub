@@ -1,0 +1,61 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Link;
+
+use Closure;
+
+/**
+ * An explicitly selected, text-only MCP channel on this host. The owning client checks
+ * the publisher process again. A lost acknowledgement must never fall back to another writer.
+ */
+final readonly class ChannelPrompt implements GuardedPrompt, DeliveryReadiness
+{
+    private string $path;
+
+    public function __construct(string $ledger, private string $contact, private string $instance,
+        private Closure $eligible)
+    {
+        $this->path = $ledger.'/'.$contact.'.chan';
+    }
+
+    private function listener(): ?array
+    {
+        clearstatcache(true, $this->path);
+        $stat = @lstat($this->path);
+        if (!$stat || ($stat['mode'] & 0170077) !== 0140000 || $stat['uid'] !== posix_geteuid()) return null;
+        return [$stat['dev'], $stat['ino']];
+    }
+
+    public function ready(?string $delivery = null, ?int $guideAt = null): bool
+    {
+        return $this->listener() !== null && ($this->eligible)($guideAt);
+    }
+
+    public function submitIfIdle(SubmissionRequest $request): Submission
+    {
+        if ($request->contact !== $this->contact || $request->instance !== $this->instance || $request->images
+            || !in_array($request->channel, ['web', 'phone'], true) || !$socket = $this->listener()) {
+            return Submission::Deferred;
+        }
+        $text = $request->text;
+        if ($request->parent) {
+            $text .= "\n".json_encode(['quoted_message'=>$request->parent, 'excerpt'=>$request->excerpt],
+                JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        }
+        if (strlen($text)>16384 || time() >= $request->deadline) return Submission::Deferred;
+        $wire = json_encode(['contact'=>$this->contact, 'message'=>$request->message,
+            'text'=>$text, 'deadline'=>$request->deadline], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)."\n";
+        $peer = @stream_socket_client('unix://'.$this->path, timeout: 1);
+        if (!$peer) return Submission::Deferred;
+        try {
+            if (!stream_set_timeout($peer, 2) || !($this->eligible)($request->guideAt)
+                || $socket !== $this->listener() || time() >= $request->deadline) return Submission::Deferred;
+            return @fwrite($peer, $wire) === strlen($wire) && @fgets($peer, 8) === "ok\n"
+                ? Submission::Transmitted : Submission::Unknown;
+        } finally {
+            fclose($peer);
+        }
+    }
+}

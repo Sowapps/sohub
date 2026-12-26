@@ -27,6 +27,24 @@ The launcher (`adp.py`) passes the [stdio bridge](sohub-mcp.py) to the clients i
 
 The bridge needs the paired foreground client as its closest client ancestor. A Codex daemon hosting MCP servers is refused. Use the direct mode described above. Run `python3 -IB tests/test_mcp_client.py` for the offline checks. A new Codex conversation opened inside the same process is not detected by the bridge: keep the paired conversation selected.
 
+### One-shot call and native checks
+
+A session without the native tools uses `python3 -IB scripts/dev/sohub-mcp.py call FILE`, described in [the agent guide](../../docs/agent.md#one-shot-call-without-native-tools). The checks below are still to be run on the installed Codex and Claude versions. Offline tests replace the publisher and do not prove them. Record the version, date and result of each.
+
+For a configured supervisor binding, the operator launches from an interactive terminal with `python3 -IB scripts/dev/adp.py codex` or `python3 -IB scripts/dev/adp.py claude` (see [the development helpers](README.md)). Codex needs direct mode, not the daemon. An already running pane keeps its configuration. Opening the standby client does not transfer authority.
+
+| Check | Codex | Claude |
+| --- | --- | --- |
+| Native server listed | `/mcp` shows `sohub_session` | `/mcp` shows `sohub-session` |
+| Native read | `sohub_status` names the paired contact | same |
+| One-shot read | `call` with `sohub_status` run by the session's command tool, exit 0 | same, from the Bash tool |
+| Routing and update | authorized `sohub_route`, then one `sohub_post` received once on the phone | same |
+| Denial: input | the file at mode 0644 exits 2 | same |
+| Denial: caller | the call from a nested `codex` or `claude` process is refused, exit 1 | same |
+| Denial: permission | a declined command or sandbox refusal sends nothing and is not worked around | same |
+
+For Codex, also confirm that the command tool runs under the foreground process and keeps `CODEX_THREAD_ID`, and note whether the sandbox needs an approval for `/proc` or the local socket. Use a disposable session for denial checks, never a live operator pane. Do not send test messages without authorization.
+
 ## Terminal guidance
 
 On the isolated 0.179.0 client, Enter during work can display a pending message before the native log records it. Tab offers ordinary queueing. Never send Escape to force an interruption or clear a draft. The phone guidance fixture compares both native turn identifiers and checks the quoted reply. A rendered queue entry alone cannot authorize exporting the final answer. Check both direct tmux and Bash child layouts after a client upgrade.

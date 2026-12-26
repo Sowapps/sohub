@@ -37,7 +37,7 @@ final class NativeTranscript
         return hash('sha256', 'sohub.thread.v1/'.$this->editor->client->value.'/'.strtolower($this->thread));
     }
 
-    public function feed(DeliveryTransport $host, TmuxSession $session): SessionFeed
+    public function feed(DeliveryTransport $host, HostSession $session): SessionFeed
     {
         $this->verify();
         return new SessionFeed($host, $session->contact, $session->instance, $this->editor->client,
@@ -323,7 +323,7 @@ final class NativeTranscript
     private int $started = 0;
     private bool $seen = false;
 
-    public function turnBuffer(int $fd, TmuxSession $session): TurnBuffer
+    public function turnBuffer(int $fd, HostSession $session): TurnBuffer
     {
         $this->verify();
         $stat = fstat($this->stream);

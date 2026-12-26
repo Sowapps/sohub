@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Sowapps\SoHub\Http\Images;
-use Sowapps\SoHub\Infrastructure\{Database, ImageStore};
+use Sowapps\SoHub\Infrastructure\{Database, FilesystemImages, ImageStore};
 use Sowapps\SoHub\Protocol\Operation;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -29,8 +29,9 @@ try {
     $simulate($guidance, $run, $key);
     $image = $f->id('photo');
     $store = new Database($db);
-    $images = new Images($store, $f, 'web');
-    $reader = new Images($store, $identity, 'api');
+    $files = new FilesystemImages();
+    $images = new Images($store, $f, 'web', $files);
+    $reader = new Images($store, $identity, 'api', $files);
     $photo = file_get_contents(__DIR__.'/../../web/icon-192.png');
     $phone = ['HTTP_X_SOHUB_VIEW' => $f->id('phone'), 'HTTP_AUTHORIZATION' => 'Bearer test-web-phone'];
     $headers = ['HTTP_ORIGIN' => $origin, 'CONTENT_TYPE' => 'application/octet-stream',
@@ -76,19 +77,23 @@ try {
     $get(['HTTP_AUTHORIZATION' => 'Bearer '.$otherHost['credential']] + $hostHeaders, 404, '', true);
     $link = '?ticket='.json_decode($get($hostHeaders, 200, '', true)->getContent())->ticket;
     $response = $get($hostHeaders, 200, $link, true);
-    $file = basename($response->headers->get('X-Accel-Redirect'));
-    $f->check($response->getContent() === '' && file_get_contents($dir.'/'.$file) === $photo, 'Private image intact');
+    $uri = $response->headers->get('X-Accel-Redirect');
+    $f->check($response->getContent() === '' && dirname($uri) === '/_sohub_images'
+        && file_get_contents($dir.'/'.basename($uri)) === $photo, 'Private image intact');
     $effect(Operation::Acknowledge, ['delivery_id' => $delivery['id'], 'attempt_id' => $dispatch['attempt_id'],
         'evidence' => 'transmitted'], $dispatch['revision'], $key);
     $get($hostHeaders, 404, $link, true);
     $put($firstBytes, 200, [], $f->id('unfinished'));
     $f->sql("UPDATE message_image SET created_at = now() - interval '25 hours'");
-    (new ImageStore($store))->purge();
+    (new ImageStore($store, $files))->purge();
     $f->check(count(glob($dir.'/*')) === 2, 'Only bound image and test key remain');
     $f->sql("UPDATE message SET content = content - 'images' WHERE id = ?", [$message['id']]);
     $get($phone, 404, $ticket);
-    (new ImageStore($store))->purge();
+    (new ImageStore($store, $files))->purge();
     $f->check(count(glob($dir.'/*')) === 1, 'Erased attachment purged');
+    putenv('SOHUB_IMAGE_DIR');
+    $put($photo, 403);
+    require __DIR__.'/image-memory.php';
 } finally {
     foreach (glob($dir.'/*') as $path) unlink($path);
     rmdir($dir);

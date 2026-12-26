@@ -25,6 +25,13 @@ if in_part core; then
     step php tests/run.php --http
     step php tests/editor.php
     step php tests/tmux.php
+    step php tests/port-driver.php
+    step php tests/channel.php
+    step python3 -IB tests/architecture.py
+    step python3 -IB tests/test_policy.py
+    step python3 -IB tests/test_assignments.py
+    step python3 -IB tests/test_channel.py
+    step python3 -IB tests/test_remote.py
     step php tests/turn.php
     step php tests/feed.php
     step python3 -IB tests/authority.py
@@ -43,6 +50,7 @@ fi
 if in_part access1; then
     step php tests/access.php
     step php tests/access.php --agents
+    step php tests/access/receipt-report.php
     step php tests/access.php --late
     step php tests/access.php --sharing
     step php tests/access.php --activity

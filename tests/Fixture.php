@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Sowapps\SoHub\Application\Registry;
 use Sowapps\SoHub\Http\Api;
 use Sowapps\SoHub\Http\IdentityProvider;
+use Sowapps\SoHub\Infrastructure\FilesystemImages;
 use Sowapps\SoHub\Infrastructure\Services;
 use Sowapps\SoHub\Protocol\Operation;
 use Symfony\Component\HttpFoundation\Request;
@@ -19,7 +20,7 @@ final class Fixture implements IdentityProvider, \Sowapps\SoHub\Infrastructure\A
 
     public function __construct(public readonly PDO $db)
     {
-        $this->registry = Services::registry($db, $this);
+        $this->registry = Services::registry($db, $this, new FilesystemImages());
         $this->api = new Api($this->registry, $this);
     }
 
