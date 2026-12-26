@@ -24,7 +24,7 @@ module.exports = async function dictate(context, base) {
         sizes.push(raw.length);
         if (down) return route.fulfill({status:400});
         if (refuse) { refuse = false; return route.fulfill({status:503}); }
-        if (!real) return route.fulfill({json:{text:live ? 'un deux trois quatre cinq six'.split(' ').slice(0,1+Math.floor(raw.length/32000)).join(' ') : 'trois mots dictés'}});
+        if (!real) return route.fulfill({json:{text:live ? 'un deux trois sohub cinq six'.split(' ').slice(0,1+Math.floor(raw.length/32000)).join(' ') : 'so hub, sowapps, codex, omniscenda. moncodex et codex.fr'}});
         const answer = await fetch(real+'/text',{method:'POST',body:raw});
         return route.fulfill({status:answer.status,contentType:'application/json',body:await answer.text()});
     });
@@ -60,7 +60,7 @@ module.exports = async function dictate(context, base) {
         const text = await field.inputValue();
         if (!sizes.length) console.log('Nothing recorded');
         if (real) console.log('Heard:',text);
-        else assert.equal(text,'Avant trois mots dictés après');
+        else assert.equal(text,'Avant SoHub, Sowapps, Codex, Omniscenda. moncodex et codex.fr après');
         assert.equal(sizes.length,2,'One recording, asked again after a refusal');
         assert(sizes[0] === sizes[1] && sizes[0] > 16000 && sizes[0] < 32000*12);
         assert.equal(sends,0,'The person sends, never the dictation');
@@ -75,7 +75,7 @@ module.exports = async function dictate(context, base) {
         await page.waitForFunction(() => window.released);
         await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
         await page.locator('#rows .row').first().tap();
-        if (!real) await page.waitForFunction(() => document.querySelector('#draft').value.split('trois mots dictés').length === 3);
+        if (!real) await page.waitForFunction(() => document.querySelector('#draft').value.split('SoHub, Sowapps, Codex, Omniscenda. moncodex et codex.fr').length === 3);
         for (const word of draft.split(/\s+/)) assert((await field.inputValue()).includes(word),'The draft is still there');
         // Live: the words appear while the person speaks, replace themselves, and respect a correction.
         if (!real) {
@@ -89,14 +89,14 @@ module.exports = async function dictate(context, base) {
             await mic.tap();
             await page.waitForFunction(() => document.querySelector('#draft').value === 'Avant un deux après');
             assert.equal(await field.evaluate(node => document.activeElement === node && node.inputMode),'none','Open without the keyboard');
-            await page.waitForFunction(() => /^Avant un deux trois quatre( cinq)?( six)? après$/.test(document.querySelector('#draft').value));
+            await page.waitForFunction(() => /^Avant un deux trois SoHub( cinq)?( six)? après$/.test(document.querySelector('#draft').value));
             if (shots) await page.screenshot({path:shots+'/dictate-live.png'});
             await field.evaluate(node => { node.setRangeText('2',9,13,'end'); node.dispatchEvent(new Event('input',{bubbles:true})); });
-            await page.waitForFunction(() => /^Avant un 2 trois quatre( cinq| six)* un deux.* après$/.test(document.querySelector('#draft').value));
+            await page.waitForFunction(() => /^Avant un 2 trois SoHub( cinq| six)* un deux.* après$/.test(document.querySelector('#draft').value));
             assert.equal(await field.evaluate(node => node.selectionStart),10,'The caret stays where the person corrects');
             await mic.tap();
             await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
-            assert.match(await field.inputValue(),/^Avant un 2 trois quatre( cinq| six)* un( deux| trois| quatre| cinq| six)* après$/);
+            assert.match(await field.inputValue(),/^Avant un 2 trois SoHub( cinq| six)* un( deux| trois| SoHub| cinq| six)* après$/);
             // The service stops: the words already written stay, and what is missing is marked.
             await field.fill('');
             await mic.tap();
@@ -125,7 +125,7 @@ module.exports = async function dictate(context, base) {
                 former.point = {...former.point,archived_at:new Date().toISOString(),capabilities:[]};
                 select({...former.point,id:crypto.randomUUID(),archived_at:undefined,capabilities:['text.receive.v1','sync.session.v1']},former);
             });
-            await page.waitForFunction(() => document.querySelector('#draft').value.trim() === 'trois mots dictés');
+            await page.waitForFunction(() => document.querySelector('#draft').value.trim() === 'SoHub, Sowapps, Codex, Omniscenda. moncodex et codex.fr');
         }
         assert.deepEqual(errors,[]);
         console.log('Dictation written at the caret and left to the person');

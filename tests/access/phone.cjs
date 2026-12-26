@@ -40,7 +40,7 @@ module.exports = async function phone(context, base) {
         if (order === 2) state = {state:'absent',percent:0};
         if (order !== 3) return route.fulfill({headers,body:seal(state,mark)});
         native++;
-        return broken ? route.abort() : route.fulfill({headers,body:seal({text:'écrit par le téléphone'},mark)});
+        return broken ? route.abort() : route.fulfill({headers,body:seal({text:'so hub pour claude'},mark)});
     });
     await view.route(url => /^\/app\/dictation(\/live)?$/.test(url.pathname), route => {
         if (route.request().url().endsWith('/live')) return route.fulfill({json:{live:false}});
@@ -106,7 +106,7 @@ module.exports = async function phone(context, base) {
         await page.locator('#rows .row').tap();
         await page.waitForFunction(() => active?.initialized);
         await say();
-        assert.equal(await page.locator('#draft').inputValue(),'écrit par le téléphone');
+        assert.equal(await page.locator('#draft').inputValue(),'SoHub pour Claude');
         assert.deepEqual([native,server],[1,0]);
         broken = true;
         await page.locator('#draft').fill('');

@@ -168,12 +168,18 @@
             } else if (text === null) await wait(1500);
         }
     }
+    // Only the recognizer's new output, never a draft. Leave paths, identifiers and addresses alone.
+    function names(text) {
+        const spellings = {sohub:'SoHub', sowapps:'Sowapps', codex:'Codex', claude:'Claude', omniscenda:'Omniscenda'};
+        return text.replace(/(?<![\p{L}\p{M}\p{N}_@./-])(?:so[ -]?hub|sow[ -]?apps|codex|claude|omniscenda)(?![\p{L}\p{M}\p{N}_@/-]|\.[\p{L}\p{N}])/giu,
+            name => spellings[name.toLowerCase().replace(/[ -]/g,'')]);
+    }
     async function ask(sound) {
         // The phone first when the person chose it. Otherwise, or if it does not answer, the installation.
-        if (phone.chosen()) try { return await phone.write(sound); } catch {}
+        if (phone.chosen()) try { return names(await phone.write(sound)); } catch {}
         const answer = await fetch('/app/dictation',{method:'POST',headers:{'X-SoHub-View':scope,'Content-Type':'audio/l16'},body:sound,
             cache:'no-store',redirect:'error',signal:AbortSignal.timeout(30000)}).catch(() => null);
-        if (answer?.ok) return (await answer.json()).text;
+        if (answer?.ok) return names((await answer.json()).text);
         throw Object.assign(new Error('unavailable'),{again:!answer || answer.status >= 500 || answer.status === 429});
     }
     async function write(sound) {

@@ -18,3 +18,10 @@ A person speaks, the text appears in the editor at the caret, and the person sen
 | `bash scripts/dev/speech.sh build` | Build the service image |
 | `bash scripts/dev/speech.sh start` | Start it beside the application, without touching a message |
 | `bash scripts/dev/speech.sh status` and `stop` | State and stop. Without the service, the button does not show |
+
+## Project names in the draft
+
+The web editor applies the same spelling pass to provisional and final recognition from both sources.
+It recognises the names SoHub (including “so hub”), Sowapps, Codex, Claude and Omniscenda.
+It leaves manual input alone and skips names embedded in an identifier or domain. This is a conservative
+spelling aid. It cannot infer arbitrary names from a different word. Test with the mobile dictation and phone suites.
