@@ -25,3 +25,32 @@ The web editor applies the same spelling pass to provisional and final recogniti
 It recognises the names SoHub (including “so hub”), Sowapps, Codex, Claude and Omniscenda.
 It leaves manual input alone and skips names embedded in an identifier or domain. This is a conservative
 spelling aid. It cannot infer arbitrary names from a different word. Test with the mobile dictation and phone suites.
+
+## Quiet endings and mixed languages
+
+The operator reported an unexpected English sentence after a French question. There is no recording to replay.
+The phone and installation both check the average sound level over a whole passage. A long pause at either end
+can dilute a quiet voice below that threshold. Neither recognizer checks the user's intended language.
+
+Before each live or final recognition, the editor skips digital silence at the two edges. In signed 16-bit audio
+even one sample with absolute value above 8 stops the scan. Keep up to 350 ms of margin on each side and
+every pause inside the passage. A fully silent passage makes no request. The original timing, caret and
+correction boundaries stay unchanged. These checks do not remove words or select a language. Room noise
+can still reach the recognizer and a model can still return unexpected words.
+
+Run `python3 -IB tests/test_speech.py` with Node available. The test uses synthetic samples in memory.
+A one-second quiet tone above the recognizers' .0015 RMS threshold falls below it with four silent seconds
+on each side and clears it again after preparation. This demonstrates the level effect, not speech accuracy.
+The browser `dictate` fixture checks a saved draft, silent input and a French and English response.
+The `phone` fixture covers the Android adapter and fallback. Both simulate model responses.
+
+For an optional local model comparison, `probe(transcribe)` in the same Python test uses FFmpeg's flite
+filter to synthesize an English sentence. Supply a trusted local callable accepting mono 16 kHz PCM16
+bytes and returning text. Compare the output before and after preparation with eight seconds of added
+silence. This optional probe needs no real voice data or saved recordings.
+
+During AR the local Parakeet TDT 0.6B v3 int8 model returned no words for four seconds of silence.
+The synthetic phrase was unchanged with eight added seconds, with and without preparation. French and
+English samples from the model bundle were also evaluated separately and together with a half-second
+pause between them and eight seconds of trailing silence. The comparisons preserved the words, with
+some changes in initial capitalization and punctuation. The extra English sentence was not reproduced.

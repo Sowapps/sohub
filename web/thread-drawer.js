@@ -19,7 +19,7 @@
     const top = element('div','','drawerHeading');
     const title = element('h2','');
     title.id = 'threadDrawerTitle';
-    const close = button('×',()=>panel.close());
+    const close = button('×',dismiss);
     close.setAttribute('aria-label',t.close);
     top.append(title,close);
     const search = element('input','');
@@ -31,9 +31,10 @@
     const tabs = element('div','','drawerTabs');
     for (const section of ['interactions','media']) {
         const tab = button(section === 'media' ? t.drawerMedia : t.drawerInteractions,()=>{
-            if (!current || (current.section === section && !search.value)) return;
+            if (closing || !panel.open || !active || (current?.section === section && !search.value)) return;
+            const animate = !search.value;
             search.value = '';
-            select(section);
+            select(section,0,animate);
         });
         tab.dataset.section = section;
         tabs.append(tab);
@@ -44,7 +45,171 @@
     status.setAttribute('role','status');
     const more = button(t.more,()=>{ if (current?.cursor) void load(current); },'drawerMore');
     body.append(rows,status,more);
-    panel.append(top,search,tabs,body);
+    // Each side can be visible during the drag. The neighboring shell uses
+    // CSS placeholders only, so a tentative swipe cannot trigger a media read.
+    const viewport = element('div','','drawerViewport');
+    const strip = element('div','','drawerStrip');
+    const sections = ['interactions','media'];
+    const pages = sections.map(section=>{
+        const page = element('div','','drawerPage');
+        page.dataset.section = section;
+        page.inert = true;
+        strip.append(page);
+        return page;
+    });
+    viewport.append(strip);
+    panel.append(top,search,tabs,viewport);
+
+    const reduced = matchMedia('(prefers-reduced-motion:reduce)');
+    const history = $('#history');
+    let gesture, closing, retire;
+    const duration = 250;
+    function position(fraction, moving = false) {
+        panel.classList.toggle('drawerDrag',moving);
+        panel.style.setProperty('--drawer-shade',String(1-fraction));
+        panel.style.transform = 'translateX('+fraction*100+'%)';
+    }
+    function slide(fraction, moving = false) {
+        const offset = (getComputedStyle(strip).direction === 'rtl' ? -1 : 1)*fraction*100;
+        strip.classList.toggle('drawerDrag',moving);
+        tabs.classList.toggle('drawerDrag',moving);
+        strip.style.transform = 'translateX('+(-offset)+'%)';
+        tabs.style.setProperty('--drawer-offset',offset+'%');
+    }
+    function discard() {
+        clearTimeout(retire);
+        strip.querySelector('[data-exiting]')?.remove();
+    }
+    function showPage(section, animate) {
+        const index = sections.indexOf(section);
+        discard();
+        if (animate && !reduced.matches && body.parentElement && !pages[index].contains(body)) {
+            // Freeze the departing view. Discard its controls with the transition.
+            // Never reuse this as an authorized response.
+            const leaving = body.cloneNode(true);
+            leaving.dataset.exiting = '';
+            leaving.inert = true;
+            body.before(leaving);
+            leaving.scrollTop = body.scrollTop;
+            retire = setTimeout(discard,duration);
+        }
+        pages.forEach((page,i)=>{page.inert = i !== index;});
+        if (!pages[index].contains(body)) pages[index].append(body);
+        slide(index);
+    }
+    function open(dragging = false) {
+        if (!active || blocked || panel.open || document.querySelector('dialog[open]')) return;
+        stopMotion();
+        title.textContent = active.point.name;
+        search.value = '';
+        position(1,true);
+        panel.showModal();
+        select('interactions');
+        if (!dragging) {
+            panel.getBoundingClientRect();
+            position(0);
+        }
+    }
+    function dismiss() {
+        if (!panel.open || closing) return;
+        if (reduced.matches) return panel.close();
+        position(1);
+        closing = setTimeout(()=>{closing = null; panel.close();},duration);
+    }
+    function stopMotion() {
+        clearTimeout(closing);
+        closing = null;
+        gesture = null;
+        discard();
+        position(0);
+        slide(0);
+    }
+
+    // Only claim a horizontal stroke after its direction is clear. Leave
+    // the two system edges, vertical scrolling, text selection and links alone.
+    function begin(event) {
+        if (gesture) return finish(event,true);
+        if (!active || blocked || closing || !event.isPrimary || event.button !== 0
+            || event.clientX < 24 || event.clientX > innerWidth-24) return;
+        const target = event.target;
+        let area;
+        if (history.contains(target)) {
+            const gap = history.getBoundingClientRect().right-event.clientX;
+            if (event.pointerType==='mouse' || gap < 24 || gap > 84 || document.querySelector('dialog[open]')
+                || target.closest('a,button,input,textarea,select,summary,pre,table,.tableWrap,img,.questionCard,.imageRail')) return;
+            area = 'open';
+        } else if (panel.open && target.closest('.drawerHeading') === top && !target.closest('button')) {
+            area = 'close';
+        } else if (panel.open && current && !search.value.trim() && (tabs.contains(target) || body.contains(target))
+            && !target.closest('a,input,select,textarea,.drawerTile,.drawerMore')) {
+            area = 'switch';
+        } else return;
+        gesture = {area, id:event.pointerId, chat:active, x:event.clientX, y:event.clientY,
+            last:event.clientX, time:event.timeStamp, velocity:0};
+    }
+    function move(event) {
+        const g = gesture;
+        if (!g || g.id !== event.pointerId) return;
+        const dx = event.clientX-g.x, dy = Math.abs(event.clientY-g.y);
+        if (!g.mode) {
+            if (Math.max(Math.abs(dx),dy)<9) return;
+            if (Math.abs(dx)<1.6*dy || (g.area==='open' && dx>0) || (g.area==='close' && dx<0)
+                || active !== g.chat || blocked || document.querySelector('dialog[open]:not(#threadDrawer)')) {
+                releaseGesture();
+                return;
+            }
+            g.mode = g.area;
+            g.sign = Math.sign(dx);
+            if (g.mode === 'switch') {
+                if (!current || search.value.trim()) return releaseGesture();
+                g.from = sections.indexOf(current.section);
+                g.to = g.from-g.sign*(getComputedStyle(strip).direction === 'rtl' ? -1 : 1);
+                if (!pages[g.to]) {
+                    if (dx<0) return releaseGesture();
+                    g.mode = 'close';
+                }
+            }
+            if (g.mode==='open') {
+                open(true);
+                gesture = g;
+            }
+            if (!panel.open) return releaseGesture();
+            panel.setPointerCapture(g.id);
+            g.width = (g.mode==='switch' ? strip : panel).offsetWidth;
+        }
+        const elapsed = event.timeStamp-g.time;
+        if (elapsed>0) g.velocity = (event.clientX-g.last)*g.sign/elapsed;
+        g.last = event.clientX;
+        g.time = event.timeStamp;
+        g.progress = Math.min(1,Math.max(0,dx*g.sign/g.width));
+        if (g.mode==='switch') slide(g.from+(g.to-g.from)*g.progress,true);
+        else position(g.mode==='open' ? 1-g.progress : g.progress,true);
+    }
+    function releaseGesture() {
+        const pending = gesture?.refresh;
+        gesture = null;
+        // A tab change issues its own read. Resume only the unchanged view.
+        if (pending) queueMicrotask(()=>{ if (pending===current) refresh(); });
+    }
+    function finish(event, cancel = false) {
+        const g = gesture;
+        if (!g || (!cancel && event.pointerId!==g.id)) return;
+        releaseGesture();
+        if (!g.mode || !panel.open) return;
+        const speed = event.timeStamp-g.time<90 ? g.velocity : 0;
+        const commit = !cancel && event.type==='pointerup' && speed>-.45
+            && (g.progress>=.4 || (g.progress*g.width>=30 && speed>.5));
+        if (g.mode==='switch') {
+            if (commit && current && valid(current) && !search.value.trim()) select(sections[g.to],0,true);
+            else slide(g.from);
+        } else if ((g.mode==='open')===commit) position(0);
+        else dismiss();
+    }
+    document.addEventListener('pointerdown',begin);
+    document.addEventListener('pointermove',move);
+    for (const event of ['pointerup','pointercancel']) document.addEventListener(event,e=>finish(e));
+    panel.addEventListener('lostpointercapture',event=>{ if (event.target===panel) finish(event); });
+    window.addEventListener('blur',event=>finish(event,true));
 
     function clear() {
         clearTimeout(timer);
@@ -57,7 +222,8 @@
         more.disabled = false;
     }
 
-    function select(section, delay = 0) {
+    function select(section, delay = 0, animate = false) {
+        showPage(section,animate);
         clear();
         body.scrollTop = 0;
         const query = search.value.trim();
@@ -232,18 +398,13 @@
         }
     }
 
-    opener.onclick = () => {
-        if (!active || blocked || panel.open) return;
-        title.textContent = active.point.name;
-        search.value = '';
-        panel.showModal();
-        select('interactions');
-    };
+    opener.onclick = () => open();
     search.oninput = () => { if (panel.open && active) select(current?.section || 'interactions',220); };
     panel.onclick = event => {
-        if (event.target === panel && event.clientX < panel.getBoundingClientRect().left) panel.close();
+        if (event.target === panel && event.clientX < panel.getBoundingClientRect().left) dismiss();
     };
     function reset() {
+        stopMotion();
         panel.close();
         clear();
         title.textContent = search.value = '';
@@ -251,7 +412,10 @@
     panel.addEventListener('close',()=>{ if (!panel.open) reset(); });
     for (const event of ['sohub-contact','sohub-ended','sohub-suspending']) document.addEventListener(event,reset);
     function refresh() {
-        if (current && valid(current) && !document.hidden && navigator.onLine) select(current.section);
+        if (document.hidden && gesture) finish({type:'cancel'},true);
+        if (!current || !valid(current) || document.hidden || closing || !navigator.onLine) return;
+        if (gesture) gesture.refresh = current;
+        else select(current.section);
     }
     document.addEventListener('visibilitychange',refresh);
     window.addEventListener('online',refresh);

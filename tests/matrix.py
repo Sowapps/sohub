@@ -14,6 +14,17 @@ SHARES, CLIENTS = set(matrix['SHARES']), set(matrix['CLIENTS'])
 same = dict(claude='1', codex='2')
 proof = dict(revision='a'*40, versions=same)
 
+with tempfile.TemporaryDirectory() as shared:
+    lock = matrix['exclusive_release']
+    with lock(shared):
+        try:
+            with lock(shared):
+                raise AssertionError('Two full runs entered the same project')
+        except SystemExit as error:
+            assert 'already active' in str(error)
+    with lock(shared):
+        pass
+
 
 def choice(mode, files=(), proof=proof, current=same, ancestor=0):
     done = type('Done', (), dict(returncode=ancestor))

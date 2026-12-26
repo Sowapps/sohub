@@ -51,7 +51,8 @@ $f->check(!isset($call(Operation::History,$filter)['activity']),'No unrequested 
 $f->sql("UPDATE session_activity SET observed_at=now()-interval '16 seconds'");
 $f->check($see()['state']==='unknown','Stale observation');
 
-$otherSession = $call(Operation::Register, ['instance'=>$f->id('another.run'),'queue_status'=>true,'withheld_status'=>true]+$registration,bearer:$otherHost['credential']);
+$otherSession = $call(Operation::Register, ['instance'=>$f->id('another.run'),'queue_status'=>true,
+    'steering'=>true,'withheld_status'=>true]+$registration,bearer:$otherHost['credential']);
 $otherContact = $otherSession['contact_point_id'];
 $report('idle',9,200,['contact_point_id'=>$otherContact,'instance'=>$f->id('another.run'),
     'client'=>'Claude','project'=>'Journal','server'=>'Orion'],$otherHost['credential']);
@@ -100,6 +101,25 @@ $report('working',6,200,$alternate+['queued_messages'=>[$right['id']]],$otherHos
 $report('working',5,404,$alternate+['withheld_message'=>$left['id']],$otherHost['credential']);
 $report('idle',4,200,$alternate+['withheld_message'=>$right['id']],$otherHost['credential']);
 $report('idle',2,400,['client'=>'External runner','withheld_message'=>$left['id']]);
+// A request to steer can become a separate client input. Only its host can attest the queue.
+$queuedIds = [];
+foreach (['First follow-up','Second follow-up'] as $body) {
+    $sent = $deliver($otherContact,$body,'steer');
+    $queuedIds[] = $sent['id'];
+    $report('working',3,404,$alternate+['queued_messages'=>$queuedIds],$otherHost['credential']);
+    $call(Operation::Poll, [], bearer:$otherHost['credential']);
+    $simulate($sent,$alternate['instance'],$otherHost['credential']);
+}
+$batch = ['queued_messages'=>$queuedIds];
+$report('working',2,404,['client'=>'codex']+$batch);
+$report('working',2,400,['client'=>'External runner']+$batch);
+$report('working',2,200,$alternate+$batch,$otherHost['credential']);
+$followUpHistory = array_column($call(Operation::History,['contact_point_id'=>$otherContact])['items'],null,'id');
+foreach ($queuedIds as $queuedId) {
+    $item = $followUpHistory[$queuedId];
+    $f->check(isset($item['queued_at']) && !isset($item['started_at']) && $item['content']['timing']==='steer',
+        'The receipt records actual queuing independently of requested timing');
+}
 $headers = ['HTTP_AUTHORIZATION'=>'Bearer test-web-phone','HTTP_X_SOHUB_VIEW'=>$ctx];
 $live = fn ($h) => $web->handle(Symfony\Component\HttpFoundation\Request::create($origin.'/app/live','GET',server:$h));
 $f->check($live($headers)->getStatusCode()===204,'Polling when no hub is configured');

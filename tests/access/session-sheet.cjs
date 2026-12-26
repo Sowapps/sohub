@@ -65,7 +65,14 @@ module.exports = async function settings(context,base) {
             return [show({}),show({queuedAt:1}),show({queuedAt:1,startedAt:2}),show({timing:'steer'}),
                 show({startedAt:2,timing:'steer'}),show({direction:'incoming'}),show({startedAt:1,withheldAt:2})];
         }),[copy.submittedOnly,copy.clientQueue,copy.clientStarted,copy.guideSent,
-            copy.guideStarted,copy.transmitted,copy.replyWithheld]);
+            copy.clientStarted,copy.transmitted,copy.replyWithheld]);
+        assert.deepEqual(await page.evaluate(()=>{
+            const sent={direction:'outgoing',state:'transmitted',timing:'steer',queuedAt:1};
+            const show=patch=>deliveryLabel({...sent,...patch},active);
+            return [show({}),show({startedAt:2}),show({answered:true}),show({withdrawnAt:2}),
+                show({timing:null,forcedAt:1}),show({queuedAt:null}),show({withheldAt:3})];
+        }),[copy.separateQueued,copy.clientStarted,copy.replyReceived,copy.withdrawn,
+            copy.separateQueued,copy.guideSent,copy.replyWithheld]);
         // A busy status alone never enables steering. Normal queueing consumes no row.
         await page.evaluate(()=>{
             active.point.activity.state='working';
@@ -114,6 +121,19 @@ module.exports = async function settings(context,base) {
         assert(evidence.includes(contact.preview.id) && /:12:08/.test(evidence) && /:12:17/.test(evidence));
         await shot('evidence');
         await page.locator('.messageTitle button').tap();
+        assert(!evidence.includes(copy.separateExplanation));
+        const saved=history[0];
+        history[0]={...saved,answered:false,content:{...saved.content,timing:'steer'},
+            started_at:null,received_at:null,deliveries:[{state:'transmitted'}]};
+        await page.evaluate(()=>syncHistory());
+        await page.getByText(copy.separateQueued,{exact:true}).waitFor();
+        await page.locator('.bubbleOptions').tap();
+        await page.getByText(copy.messageInfo,{exact:true}).tap();
+        await page.getByText(copy.separateExplanation,{exact:true}).waitFor();
+        await shot('separate');
+        await page.locator('.messageTitle button').tap();
+        history[0]=saved;
+        await page.evaluate(()=>syncHistory());
         hold=new Promise(resolve=>{release=resolve});
         await page.locator('#details').tap();
         assert(await page.locator('#sharing').isVisible());

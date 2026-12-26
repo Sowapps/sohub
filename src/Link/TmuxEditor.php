@@ -324,7 +324,8 @@ final readonly class TmuxEditor
     }
 
     public function submit(HostSession $session, SubmissionRequest $request, NativeTranscript $transcript,
-        ?string $running = null, array $queue = [], bool $introduce = false, ?callable $stage = null): Submission
+        ?string $running = null, array $queue = [], bool $introduce = false, ?callable $stage = null,
+        bool $followUp = false): Submission
     {
         $guiding = $running !== null;
         $valid = function () use ($session, $request, $transcript, $running): bool {
@@ -356,7 +357,8 @@ final readonly class TmuxEditor
             if ($stage) $stage($literal);
             return Submission::Unknown;
         }
-        $sent = $this->write(null, $guiding && !$request->guideAt);
+        // A mixed Codex turn keeps the original acceptance check but requires Tab even for a steer request.
+        $sent = $this->write(null, $guiding && ($followUp || $request->guideAt === null));
         // The terminal itself refused the key, for example because someone just opened its history. Withdraw the paste.
         if ($sent === false && $stage) $stage($literal);
         return $sent ? Submission::Transmitted : Submission::Unknown;

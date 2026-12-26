@@ -199,8 +199,21 @@ final class TmuxPrompt implements GuardedPrompt, DeliveryReadiness, DeliveryEvid
         if (!$root || ($head && !$head->acceptsGuidance($root) && !$head->waitingAfter($root))) {
             return null;
         }
+        // On this exact mixed root, every later input must go to the end of
+        // the verified queue. It cannot change the current private answer.
+        if ($head?->requiresFollowUp()) return $root;
+        if ($guideAt !== null && $head && !$claude && !$this->log->settled()) return null;
         // Never allow guidance to overtake a previously queued message.
         return $guideAt && ($head?->superseded() || $this->queue()) ? null : $root;
+    }
+
+    // Never move a local draft or scroll position for a mixed turn. When
+    // guidance could replace a reader, let it catch up on local input first.
+    private function protectEditor(?int $guideAt): bool
+    {
+        $head = $this->pending[0]['turn'] ?? null;
+        return $head && $this->log->editor->client === AgentClient::Codex
+            && ($head->requiresFollowUp() || ($guideAt !== null && !$this->log->settled()));
     }
 
     public function reported(array $milestones): void
@@ -286,13 +299,14 @@ final class TmuxPrompt implements GuardedPrompt, DeliveryReadiness, DeliveryEvid
         }
         if ($delivery !== null) {
             $place = $this->log->editor->scrolled();
-            if ($this->forgotten($this->place, $place, $guideAt !== null ? 10 : 60)) {
+            $protected = $this->protectEditor($guideAt);
+            if (!$protected && $this->forgotten($this->place, $place, $guideAt !== null ? 10 : 60)) {
                 $this->log->editor->unscroll();
                 $this->place = null;
             }
             if ($place !== null) return false;
             // Follow the text during a turn as well, so that a series does not start its wait again each time.
-            $draft = $this->leftDraft($guideAt);
+            if (!$protected) $draft = $this->leftDraft($guideAt);
         }
         // Do not scan the idle transcript window on every busy queue check.
         $root = $this->running($guideAt);
@@ -329,7 +343,8 @@ final class TmuxPrompt implements GuardedPrompt, DeliveryReadiness, DeliveryEvid
         }
         if ($this->peer) return Submission::Deferred;
         $from = count($this->files);
-        $draft = $this->late || $this->ack || $this->uncertain || $this->intent ? null : $this->leftDraft($request->guideAt);
+        $draft = $this->late || $this->ack || $this->uncertain || $this->intent || $this->protectEditor($request->guideAt)
+            ? null : $this->leftDraft($request->guideAt);
         $aside = $draft !== null && $this->log->editor->stash($draft);
         try {
             return $result = $this->submitGuarded($request, $from);
@@ -375,7 +390,7 @@ final class TmuxPrompt implements GuardedPrompt, DeliveryReadiness, DeliveryEvid
         if ($this->pending && !$running) {
             return Submission::Deferred;
         }
-        $followUp = $running && !$request->guideAt;
+        $followUp = $running && ($request->guideAt === null || ($this->pending[0]['turn'] ?? null)?->requiresFollowUp());
         $queue = $this->queue();
         $intro = !$this->introduced ? $this->log->editor->literal($request, true) : $literal;
         $introduce = $intro !== $literal && (!$running || ($this->log->editor->client === AgentClient::Codex
@@ -390,8 +405,11 @@ final class TmuxPrompt implements GuardedPrompt, DeliveryReadiness, DeliveryEvid
         $claude = $this->log->editor->client === AgentClient::Claude;
         $since = $this->log->size();
         $cursor = $this->log->position();
-        $turn = $claude && $running ? $this->log->join($request, $literal, $running, (bool) $this->pending) : ($followUp ? $this->log->followUp($request, $literal, $this->pending ? null : $running)
-            : $this->log->begin($request, $literal, $running));
+        $turn = match (true) {
+            $followUp => $this->log->followUp($request, $literal, $this->pending ? null : $running),
+            $running !== null => $this->log->join($request, $literal, $running, (bool) $this->pending),
+            default => $this->log->begin($request, $literal),
+        };
         $offset = $this->log->position();
         $previous = $this->pending;
         $files = count($this->files) - $from;
@@ -413,7 +431,7 @@ final class TmuxPrompt implements GuardedPrompt, DeliveryReadiness, DeliveryEvid
                 $this->late['staged'] = $value;
                 $this->late['staged_at'] = time();
                 $this->save();
-            });
+            }, followUp: $followUp);
         if ($result->needsObservation(isset($this->late['staged']), $claude && $previous)) {
             // Keep both readers. Only the exact native input confirms it. Never send another key.
             $this->uncertain = false;

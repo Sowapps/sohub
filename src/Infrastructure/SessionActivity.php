@@ -80,7 +80,8 @@ final class SessionActivity
         if ($row) SessionWindow::succeeded($db, $id);
         if ($row && $messages) {
             // Keep the first evidence only. A host cannot promote a different
-            // session, a pending dispatch, a local observation or a guided queue.
+            // session, a pending dispatch or a local observation. Requested
+            // guidance may have entered the client's separate queue instead.
             $count = $db->run(<<<'SQL'
                 WITH eligible AS (
                     SELECT d.id, (m.id IS NOT DISTINCT FROM ?::uuid) AS started,
@@ -90,7 +91,7 @@ final class SessionActivity
                     WHERE m.target_id=? AND m.target_instance_id=? AND m.organization_id=?
                         AND m.id IN (SELECT value::uuid FROM jsonb_array_elements_text(?::jsonb))
                         AND a.context_id=? AND a.instance_id=m.target_instance_id AND d.state='transmitted'
-                        AND m.observed_as IS NULL AND (m.id=?::uuid OR m.id=?::uuid OR NOT jsonb_exists(m.content,'timing'))
+                        AND m.observed_as IS NULL
                     FOR UPDATE OF d
                 ), marked AS (
                     UPDATE delivery d SET
@@ -101,7 +102,7 @@ final class SessionActivity
                         AND (e.withheld OR (d.started_at IS NULL AND (e.started OR d.queued_at IS NULL)))
                 ) SELECT count(*) FROM eligible
                 SQL, [$started,$withheld,$id,$data->instance,$host->organization,json_encode($messages,JSON_THROW_ON_ERROR),
-                    $host->id,$started,$withheld])->fetchColumn();
+                    $host->id])->fetchColumn();
             if ((int)$count !== count($messages)) throw Fault::hidden();
         }
         return new Outcome(['id'=>$id],$write->request_id);

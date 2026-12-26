@@ -130,7 +130,9 @@ After a session is closed from the phone, `python3 -IB scripts/dev/links.py star
 
 ## Repeatable checks
 
-Before a delivery, run `python3 -IB scripts/dev/matrix.py release` on the committed revision. It runs every suite in independent shares, in about five minutes. Rerun real clients for changes to the relay, connection method, peer adapter, client version or the terminal, peer and channel scenarios themselves. `matrix.py work` runs only what the changes touch, during the work and never as proof of a delivery. `matrix.py stable` adds the long endurance. `matrix.py plan MODE` prints the choice without running it. A suite that fails runs once more alone and is named in the result. Correct an unstable case, never ignore it.
+Before a delivery, run `python3 -IB scripts/dev/matrix.py release` on the committed revision. Run one full matrix at a time. Release and stable runs share an advisory lock on the supervisor checkout, identified by `sohub.supervisorRoot` in isolated clones. A competing full run stops before any suite starts. Wait for the first result.
+
+The matrix runs suites in independent shares, in about five minutes. Rerun real clients for changes to the relay, connection method, peer adapter, client version or the terminal, peer and channel scenarios themselves. `matrix.py work` runs only what the changes touch, during the work and never as proof of a delivery. `matrix.py stable` adds the long endurance. `matrix.py plan MODE` prints the choice without running it. A suite that fails runs once more alone and is named in the result. Correct an unstable case, never ignore it.
 
 From the checkout under test, use `bash scripts/dev/checks.sh ACTION`. The runner loads the optional private runtime, resolves Playwright once, creates isolated PostgreSQL clusters when needed and retains private exit records and screenshots under `local/checks/`. It requires the existing local tools and a populated Composer cache. No Forge services or real model endpoints are used.
 

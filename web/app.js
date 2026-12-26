@@ -196,11 +196,18 @@ function byline(item, chat) {
     return line;
 }
 
+// A request to interrupt does not prove that the current turn took it.
+// Only a client queue receipt confirms a separate follow-up.
+function separateFollowUp(item) {
+    return !!item.queuedAt && (item.timing === 'steer' || !!item.forcedAt);
+}
+
 function deliveryLabel(item, chat) {
     const fallback = t[item.state] || t.unknown;
     if (item.observed || item.direction === 'incoming') return fallback;
-    const guide = item.timing === 'steer';
-    if (item.answered) return guide ? t.guideAnswered : t.replyReceived;
+    const separate = separateFollowUp(item);
+    const guide = item.timing === 'steer' && !separate;
+    if (item.answered) return t.replyReceived;
     if (item.withheldAt) return t.replyWithheld;
     if (item.withdrawnAt) return t.withdrawn;
     if (item.state === 'recorded' && !item.earlier) {
@@ -208,7 +215,8 @@ function deliveryLabel(item, chat) {
         return kind === 'behind' ? t.guideBehind : kind === 'forced' ? forcedLabel(chat.point) : kind === 'guide' ? guideLabel(chat.point) : queueLabel(chat.point);
     }
     if (item.state !== 'transmitted') return fallback;
-    if (item.startedAt) return guide ? t.guideStarted : t.clientStarted;
+    if (item.startedAt) return t.clientStarted;
+    if (separate) return t.separateQueued;
     if (guide) return t.guideSent;
     if (item.queuedAt) return t.clientQueue;
     return chat.point.session_until ? t.submittedOnly : fallback;

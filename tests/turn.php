@@ -75,7 +75,7 @@ foreach (['turn_aborted', 'task_aborted'] as $type) {
             $reader->append($entry);
         }
         if (!$reader->complete() || !$reader->superseded() || $reader->answer() !== null || $reader->acceptsGuidance($id)
-            || $reader->waitingAfter($id)) {
+            || $reader->waitingAfter($id) || $reader->requiresFollowUp()) {
             throw new LogicException('Matched abort did not settle its input silently');
         }
     }
@@ -103,20 +103,23 @@ $mixed = clone $turn;
 $private = clone $turn;
 foreach ([$start,$input,$local] as $entry) $private->append($entry);
 $next = new ClientTurn((string) Uuid::v7(), AgentClient::Codex, $thread, 'queued');
-if ($private->acceptsGuidance($id) || CodexQueue::remaining([$private,$next],$id) !== ['queued']
-    || CodexQueue::remaining([$private,$next],(string) Uuid::v7()) !== null) {
+$photos = new ClientTurn((string) Uuid::v7(), AgentClient::Codex, $thread, 'photos');
+if (!$private->requiresFollowUp() || $private->acceptsGuidance($id) || $next->requiresFollowUp()
+    || CodexQueue::remaining([$private,$next],$id) !== ['queued']
+    || CodexQueue::remaining([$private,$next,$photos],$id) !== ['queued','photos']
+    || CodexQueue::remaining([$private,$next,$photos],(string) Uuid::v7()) !== null) {
     throw new LogicException('Private root cannot accept guidance or block its independent queue');
 }
 foreach ([$start,$input,$local,$end] as $entry) {
     $mixed->append($entry);
 }
-if (!$mixed->superseded() || $mixed->answer() !== null || $mixed->acceptsGuidance($id)) {
+if (!$mixed->superseded() || $mixed->answer() !== null || $mixed->acceptsGuidance($id) || $mixed->requiresFollowUp()) {
     throw new LogicException('Local input changed the audience of a phone reply');
 }
 foreach ([$start, $input, $event('agent_message', ['message' => 'intermediate'])] as $entry) {
     $turn->append($entry);
 }
-if (!$turn->received() || $turn->answer() !== null) {
+if (!$turn->received() || $turn->answer() !== null || $turn->requiresFollowUp()) {
     throw new LogicException('Incorrect receipt');
 }
 $turn->append($end);

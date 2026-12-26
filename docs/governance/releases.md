@@ -421,3 +421,17 @@ The operator approved revision 2 with nine lots. Deliver the availability correc
 | integration.aq | Run the release matrix and check the served revision against main. | Reject a release when a suite fails. Physical Android remains a separate observation. |
 
 Image files are the supported message attachments. Arbitrary file transfers require the file service and its access rules. The operator asked about horizontal navigation. The [swipe prototype](../design/drawer-gestures-aq.html) awaits a decision and a check of Android Back, reply gestures and scrolling. Keep the report of a stray English fragment open until reproduced against a known recording and recognizer. Never drop genuine bilingual words. Revisit these items at the next mobile increment. Continue the workstation and Android field checks separately.
+
+### AR · v1.2.0-r10 development candidate · 26 December
+
+The operator approved [direct manipulation](../design/drawer-ar.md) after the AQ prototype switched too abruptly. Mobile messages delayed by local input and unexpected English in dictation were also reported. Keep v1.1 validation open. The Android package stays at r4.
+
+| ID | Scenario and measurable outcome | Counterexample and evidence |
+| --- | --- | --- |
+| drawer.motion | Drag from inside the right edge, swipe between sections and dismiss. Observe intermediate positions, a continuous indicator and an intact draft. | Cancel, scroll vertically, touch a control, regain connectivity mid-drag or request reduced motion. A swipe on a result must never open it. `thread-drawer.cjs` |
+| delivery.mixed | Add local input to active phone work. Submit two mobile requests including images before completion. Observe two queue receipts and two ordered replies. | No local answer, duplicate input, draft displacement or expired submission. `terminal.py`, `turn.php` |
+| delivery.evidence | Show [separate follow-up](../design/delivery-ar.html) only with a queue receipt. Treat requested timing separately from processing. | Refuse premature and foreign evidence. Missing observations cannot prove an interruption. `access/activity.php`, `session-sheet.cjs` |
+| voice.silence | Skip digital silence at the edges while retaining quiet endings, interior pauses and intentional English. | Silence alone produces no text. Preserve bilingual words and the original recording for retries. `dictate.cjs`, `test_speech.py`, [model observations](../dictation.md) |
+| integration.ar | Run one full release matrix and compare the served revision with main. | Reject concurrent full runs and any failed suite. `matrix.py` |
+
+Keep the unexpected English fragment open until reproducible. Check Android system gestures, soft keyboard and real microphone on a physical device. Browser touch emulation covers the web component only. Keep the earlier workstation and device checks open.

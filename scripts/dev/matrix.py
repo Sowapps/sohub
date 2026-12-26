@@ -12,6 +12,8 @@ The model behind the real clients is simulated on this host. No provider quota i
 A failed suite runs once more, alone. The summary names it, so that an unstable case is never hidden.
 """
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager, nullcontext
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -111,6 +113,20 @@ def execute(suites, env, head, lanes=4):
     return [name for name in failed if name not in unstable], unstable
 
 
+@contextmanager
+def exclusive_release(root):
+    """Share one advisory lock between the supervisor and its isolated checkouts."""
+    directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        try:
+            fcntl.flock(directory, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise SystemExit('A full acceptance run is already active. Wait for its result.')
+        yield
+    finally:
+        os.close(directory)
+
+
 def main(args):
     dry = args[:1] == ['plan']
     args = args[1:] if dry else args
@@ -125,8 +141,19 @@ def main(args):
     print(len(suites), 'suites ·', reason, '·', ' '.join(suites), flush=True)
     if dry or not suites:
         return 0
+    lock = nullcontext()
+    if args[0] != 'work':
+        source = sp.run(['git','config','--local','--get','sohub.supervisorRoot'], cwd=ROOT, capture_output=True, text=True)
+        if source.returncode not in (0, 1):
+            raise SystemExit('Cannot locate the supervisor checkout.')
+        lock = exclusive_release(source.stdout.strip() or ROOT)
+    with lock:
+        return verify(args[0], suites, current)
+
+
+def verify(mode, suites, current):
     head = git('rev-parse', 'HEAD')
-    env = dict(os.environ, SOHUB_ENDURANCE='180' if args[0] == 'stable' else '20')
+    env = dict(os.environ, SOHUB_ENDURANCE='180' if mode == 'stable' else '20')
     began = time.time()
     failed, unstable = execute(suites, env, head)
     if git('rev-parse', 'HEAD') != head:

@@ -30,6 +30,13 @@ final class ClientTurn
     {
         return $this->superseded;
     }
+
+    /** A local input joined this acknowledged Codex turn. Its answer stays private. */
+    public function requiresFollowUp(): bool
+    {
+        return $this->client === AgentClient::Codex && $this->received && $this->superseded && !$this->complete();
+    }
+
     private ?string $candidate = null;
 
     public function __construct(

@@ -13,7 +13,7 @@ module.exports = async function dictate(context, base) {
         extraHTTPHeaders:{'X-Fixture-Key':process.env.SOHUB_FIXTURE_KEY, Authorization:'Bearer test-web-phone'}});
     page.setDefaultTimeout(20000);
     const errors = [], sizes = [], shots = process.env.SOHUB_TEST_SHOTS;
-    let sends = 0, refuse = true, live = !!process.env.SOHUB_SPEECH_LIVE, down = false;
+    let sends = 0, refuse = true, live = !!process.env.SOHUB_SPEECH_LIVE, down = false, sample = false;
     page.on('pageerror', e => { errors.push(e.message); console.error(e.message); });
     const later = new Date(Date.now()+3600000).toISOString();
     const point = {name:'Orion Claude',id:crypto.randomUUID(),capabilities:['text.receive.v1','sync.session.v1'],session_until:later,
@@ -22,6 +22,7 @@ module.exports = async function dictate(context, base) {
         if (route.request().method() === 'GET') return route.fulfill({status:204,headers:{'X-SoHub-Live':live ? '1' : '0'}});
         const raw = route.request().postDataBuffer();
         sizes.push(raw.length);
+        if (sample) return route.fulfill({json:{text:'Le rapport est prêt. Ready to review.'}});
         if (down) return route.fulfill({status:400});
         if (refuse) { refuse = false; return route.fulfill({status:503}); }
         if (!real) return route.fulfill({json:{text:live ? 'un deux trois sohub cinq six'.split(' ').slice(0,1+Math.floor(raw.length/32000)).join(' ') : 'so hub, sowapps, codex, omniscenda. moncodex et codex.fr'}});
@@ -90,6 +91,41 @@ module.exports = async function dictate(context, base) {
         await page.locator('#rows .row').first().tap();
         if (!real) await page.waitForFunction(() => document.querySelector('#draft').value.split('SoHub, Sowapps, Codex, Omniscenda. moncodex et codex.fr').length === 3);
         for (const word of draft.split(/\s+/)) assert((await field.inputValue()).includes(word),'The draft is still there');
+        // Feed known samples into the editor. Silence must not elicit even a provisional response.
+        if (!real && !live) {
+            sample = true;
+            const count = sizes.length;
+            await page.evaluate(() => {
+                window.AudioWorkletNode = class extends GainNode {
+                    constructor(context) {
+                        super(context);
+                        this.port = {};
+                        const audio = new Float32Array(4 * 16000);
+                        if (window.speechSample) {
+                            audio.fill(.1,0,8000);
+                            audio.fill(.001,24000,32000);
+                        }
+                        queueMicrotask(() => this.port.onmessage({data:audio}));
+                    }
+                };
+            });
+            await field.fill('Draft');
+            for (const speech of [false,true]) {
+                await page.evaluate(value => { window.speechSample = value; },speech);
+                await mic.tap();
+                await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'listening');
+                await mic.tap();
+                await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
+                if (!speech) {
+                    assert.equal(await field.inputValue(),'Draft');
+                    assert.equal(sizes.length,count,'No words and no request on silent input');
+                }
+            }
+            assert.deepEqual(sizes.slice(count),[2*(32000+5600)],'Preserve the pause, quiet ending and 350 ms margin');
+            assert.equal(await field.inputValue(),'Draft Le rapport est prêt. Ready to review.');
+            assert.equal(sends,0);
+            sample = false;
+        }
         // Live: the words appear while the person speaks, replace themselves, and respect a correction.
         if (!real) {
             await page.setViewportSize({width:320,height:680});

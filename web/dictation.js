@@ -1,6 +1,20 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 
+// Keep the full recording for segmentation, live edits and retries. Only
+// the recognizer's input can skip long stretches of digital silence at
+// the edges. Interior pauses and a margin around every utterance remain.
+function dictationAudio(sound, rate) {
+    const pad = Math.round(.35 * rate);
+    let start = 0, end = sound.length;
+    // Both recognizers use a whole-clip RMS floor near 49 in PCM16.
+    // Stop at even one sample above 8. Quiet speech must not be gated.
+    while (start < end && Math.abs(sound[start]) <= 8) start++;
+    if (start === end) return sound.subarray(0,0);
+    while (Math.abs(sound[end-1]) <= 8) end--;
+    return sound.subarray(Math.max(0,start-pad),Math.min(sound.length,end+pad));
+}
+
 // Speak instead of typing. The sound goes to the local service of this installation, comes back as text in the editor,
 // and is forgotten. Nothing is sent to the conversation: the person reads, corrects and sends.
 (() => {
@@ -191,6 +205,8 @@
             name => spellings[name.toLowerCase().replace(/[ -]/g,'')]);
     }
     async function ask(sound) {
+        sound = dictationAudio(sound,RATE);
+        if (!sound.length) return '';
         // The phone first when the person chose it. Otherwise, or if it does not answer, the installation.
         if (phone.chosen()) try { return names(await phone.write(sound)); } catch {}
         const answer = await fetch('/app/dictation',{method:'POST',headers:{'X-SoHub-View':scope,'Content-Type':'audio/l16'},body:sound,

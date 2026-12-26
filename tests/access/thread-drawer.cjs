@@ -125,6 +125,140 @@ module.exports = async function drawer(context,base) {
         await panel.locator('.drawerTile img').waitFor();
         assert.equal(await panel.locator('.savedPicture').count(),0);
         await page.keyboard.press('Escape');
+        // Real touch dispatch exercises implicit capture, cancellation and synthetic click suppression.
+        const touch = await context.newCDPSession(page);
+        const finger = (type,x,y) => touch.send('Input.dispatchTouchEvent',{
+            type, touchPoints:type==='touchEnd'||type==='touchCancel' ? [] : [{x,y}]
+        });
+        const start = (x,y)=>finger('touchStart',x,y);
+        const move = (x,y)=>finger('touchMove',x,y);
+        const end = ()=>finger('touchEnd');
+        const settle = async node=>node.evaluate(async el=>{
+            await new Promise(resolve=>requestAnimationFrame(resolve));
+            await Promise.allSettled(el.getAnimations().map(anim=>anim.finished));
+        });
+        const strip=panel.locator('.drawerStrip');
+        const mediaTab=panel.locator('[data-section=media]').and(panel.locator('button'));
+        const currentTab=()=>panel.locator('.drawerTabs [aria-pressed=true]').getAttribute('data-section');
+        const history=await page.locator('#history').boundingBox();
+        const right=history.x+history.width;
+        const startY=()=>page.locator('#history').evaluate(log=>{
+            log.scrollTop=0;
+            const box=log.getBoundingClientRect();
+            for(let y=box.bottom-40;y>box.top+12;y-=8) {
+                const target=document.elementFromPoint(box.right-50,y);
+                if(log.contains(target) && !target.closest('a,button,input,textarea,select,summary,pre,table,.tableWrap,img,.questionCard,.imageRail')) return Math.round(y);
+            }
+            throw Error('No safe drag position in thread');
+        });
+        let y=await startY();
+        // Keep the system edge, vertical gestures and controls out of the drawer.
+        for (const [x,dx,dy] of [[right-10,-190,0],[right-50,-35,118],[right-120,-130,0]]) {
+            await start(x,y);
+            await move(x+dx,y+dy);
+            await end();
+            assert(!await panel.isVisible());
+        }
+        y=await startY();
+        await start(right-50,y);
+        await move(right-90,y);
+        await move(right-130,y);
+        await page.waitForFunction(()=>document.querySelector('#threadDrawer[open]')?.getBoundingClientRect().left>innerWidth/2,null,{timeout:1500});
+        await finger('touchCancel');
+        await panel.waitFor({state:'hidden'});
+        y=await startY();
+        await start(right-50,y);
+        await move(right-145,y);
+        await move(right-255,y);
+        await end();
+        await panel.waitFor({state:'visible'});
+        await settle(panel);
+        await latestRow.waitFor();
+        const box=await panel.locator('.drawerTabs').boundingBox();
+        const mid=box.y+box.height/2;
+        const x=box.x+box.width*.8;
+        const drag=box.width*.6;
+        const fromMedia=()=>start(x-drag,mid);
+        const transfers=metrics.length;
+        await start(x,mid);
+        await move(x-drag/4,mid);
+        await move(x-drag/2,mid);
+        assert(await strip.evaluate(el=>{
+            const [a,b]=[...el.children].map(c=>c.getBoundingClientRect());
+            const bounds=el.parentElement.getBoundingClientRect();
+            return a.right>bounds.left && b.left<bounds.right && Math.abs(a.right-b.left)<1;
+        }));
+        await page.waitForTimeout(125);
+        await end();
+        await settle(strip);
+        assert.equal(await currentTab(),'interactions');
+        assert.equal(metrics.length,transfers);
+        // Recover connectivity mid-drag. No read while moving and no lost refresh on cancel.
+        await start(x,mid);
+        await move(x-40,mid);
+        await move(x-80,mid);
+        await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+        await page.waitForTimeout(70);
+        assert.equal(metrics.length,transfers);
+        const resumed=page.waitForRequest(req=>req.url().includes('category=interactions'));
+        await finger('touchCancel');
+        await resumed;
+        await settle(strip);
+        await latestRow.waitFor();
+        assert.equal(metrics.length,transfers+1);
+        // A horizontal stroke on a result must not also open its message.
+        const rowBox=await latestRow.boundingBox();
+        const ry=rowBox.y+rowBox.height/2;
+        await start(x,ry);
+        await move(x-drag/2,ry);
+        await move(x-drag,ry);
+        await end();
+        await settle(strip);
+        assert.equal(await currentTab(),'media');
+        assert(await panel.isVisible());
+        await fromMedia();
+        await move(x-drag/2,mid);
+        await move(x,mid);
+        await end();
+        await settle(strip);
+        await latestRow.waitFor();
+        // A fast, short sweep commits without passing the distance threshold.
+        await start(x,mid);
+        await move(x-30,mid);
+        await move(x-112,mid);
+        await end();
+        await settle(strip);
+        await panel.locator('.drawerPage:not([inert]) .drawerTile img').waitFor();
+        assert.equal(await currentTab(),'media');
+        await fromMedia();
+        await move(x-drag/2,mid);
+        await move(x,mid);
+        await end();
+        await settle(strip);
+        assert.equal(await currentTab(),'interactions');
+        // A keyboard choice uses the same indicator, without motion when requested.
+        await page.emulateMedia({reducedMotion:'reduce'});
+        await mediaTab.focus();
+        await page.keyboard.press('Enter');
+        assert.equal(await currentTab(),'media');
+        assert.equal(await strip.evaluate(el=>el.getAnimations().length),0);
+        const heading=await panel.locator('.drawerHeading').boundingBox();
+        const line=heading.y+heading.height/2;
+        await start(heading.x+28,line);
+        await move(heading.x+138,line);
+        await move(heading.x+238,line);
+        await end();
+        await panel.waitFor({state:'hidden'});
+        assert.equal(await draft.inputValue(),'Draft stays here');
+        await page.locator('#openDrawer').tap();
+        await latestRow.waitFor();
+        await start(x,mid);
+        await move(x-drag/2,mid);
+        await page.evaluate(()=>document.dispatchEvent(new Event('sohub-contact')));
+        await end();
+        await panel.waitFor({state:'hidden'});
+        assert.equal(await panel.locator('.drawerMessage,[data-exiting]').count(),0);
+        await touch.detach();
         assert.deepEqual(writes,[]);
         assert.deepEqual(errors,[]);
         assert(metrics.length>=6);

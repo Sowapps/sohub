@@ -1,5 +1,11 @@
 # Interface guide
 
+## Follow the finger and show where a message waits
+
+An operator found that a panel which switches only on release feels abrupt. The [drawer motion study](drawer-ar.md) guides the transition. A visible page follows the finger and settles or returns on release. A canceled gesture selects nothing. Keep a tappable alternative, reserve system edges and allow vertical scroll, selection and reply gestures.
+
+An interruption requested from a phone can reach a client as a separate follow-up when local input joins the same turn. In the [delivery study](delivery-ar.html), the receipt names the last confirmed step. Explain a separate queue in message details only after the client confirms it. Never conclude from a busy indicator that the client accepted, interrupted or processed anything. Never show a local contribution to explain a wait.
+
 ## Recent conversation and tools
 
 Follow [conversation continuity](recent-aq.md), [drawer navigation](drawer-aq.md) and [listening](voice-aq.md). A person can answer the latest authorized message while older rows load. Keep previews distinct from read receipts. A results panel never approves anything. Listening must leave the writing width intact.

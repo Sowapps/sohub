@@ -375,13 +375,13 @@ final class NativeTranscript
         return new ClientTurn($request->message, $this->editor->client, $this->thread, $literal, $running);
     }
 
-    /** Claude guidance. An earlier phone message keeps the shared cursor until its own turn is settled. */
+    /** Keep the existing cursor on guidance. Never seek past concurrent local input on a phone turn. */
     public function join(SubmissionRequest $request, string $literal, string $running, bool $behind): ClientTurn
     {
         if (!$behind) {
             $this->seekEnd();
         }
-        return new ClientTurn($request->message, AgentClient::Claude, $this->thread, $literal, $running);
+        return new ClientTurn($request->message, $this->editor->client, $this->thread, $literal, $running);
     }
 
     public function size(): int

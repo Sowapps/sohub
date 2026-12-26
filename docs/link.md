@@ -122,7 +122,9 @@ The dedicated Codex controller has two entry points.
 
 In Messages on the original device, sign in again if required and inspect the proposal. Opening the directory or returning online discovers offers. Confirm to create a fresh session with its own deadline. The original conversation remains read-only while authorized. A new authorization never retries an earlier submission. The proposal expires within a day and needs a new explicit decision each time.
 
-If another local user input joins an acknowledged Codex turn, its final answer no longer has a unique phone audience. Suppress that reply and refuse guidance on the mixed turn. Independent follow-ups can still enter the verified native queue. A crowded editor is measured again during that same turn before downloading attachments again. A changed conversation or an ambiguous first receipt still stops the driver.
+If keyboard input joins an acknowledged Codex turn, its final answer stays private. While that exact turn is still running, the adapter submits later phone messages, including explicit guidance, as separate follow-ups with Tab. It checks the original acceptance time and the full ordered native queue before each submission. A local draft, scroll position, permission prompt, foreign queue or private peer notice prevents this fallback. Each queued message keeps its own reference and attachments until its own reply is acknowledged. A crowded editor is measured again during that same turn before downloading attachments again. A changed conversation or an ambiguous first receipt still stops the driver.
+
+Run `python3 -IB tests/terminal.py codex` to hold a mixed turn open on the local model, refuse a stale request and a draft, queue two guides including three images, then verify both independent replies and the withheld mixed answer. The ordinary queue case also checks that guidance cannot jump ahead of a pending message.
 
 ### Shared-window pacing
 

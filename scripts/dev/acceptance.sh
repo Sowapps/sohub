@@ -46,6 +46,7 @@ if in_part core; then
     step python3 -IB tests/links.py
     step python3 -IB tests/agent.py
     step python3 -IB tests/test_mcp_client.py
+    step python3 -IB tests/test_speech.py
     step python3 -IB tests/transfer.py
     step python3 -IB tests/android-check.py
     step python3 -IB tests/snapshot.py

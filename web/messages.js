@@ -309,6 +309,11 @@ const messageView = (() => {
             if (item.withdrawnAt) add(t.withdrawn,date(item.withdrawnAt));
             if (item.receivedAt) add(t.confirmedAt,date(item.receivedAt));
             add(t.deliveryState,deliveryLabel(item, chat));
+            if (!incoming && !item.observed && !item.withdrawnAt && !item.withheldAt) {
+                if (separateFollowUp(item)) add(t.guide,t.separateExplanation);
+                else if (item.state==='recorded' && item.timing==='steer'
+                    && chat.point.activity?.client?.toLowerCase()==='codex') add(t.guide,t.interruptionPending);
+            }
             add(t.messageId,item.id);
             dialog.replaceChildren(heading,info);
             action(t.copyId,async()=>{

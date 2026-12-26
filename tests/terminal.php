@@ -256,6 +256,7 @@ while ($line = fgets(STDIN)) {
         // Its answer never comes: the exercise takes it back or stops the turn.
         'guide-lost' => $driver->submit($make('Please review', time()))->value,
         'milestone' => isset($prompt->milestones()['withheld_message']) ? 'withheld' : 'none',
+        'queue-count' => (string) count($prompt->milestones()['queued_messages'] ?? []),
         'guide-photos' => $driver->submit($last = $make('Three images', time(), 3))->value,
         'photos' => $driver->submit($last = $make('Three images', null, 3))->value,
         'left' => $driver->submit($last = $make($sample, time()))->value,

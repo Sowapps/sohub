@@ -56,6 +56,9 @@ class Handler(BaseHTTPRequestHandler):
             if raw == 'Hold a private local turn':
                 self.server.accepted.set()
                 self.server.release.wait(24)
+            if raw == 'Local contribution to the phone task':
+                self.server.guided.set()
+                assert self.server.mixed.wait(24), 'Mixed task was never released'
             if match and re.fullmatch('queue [0-9]', match[2]):
                 self.server.references.append(match[1])
                 matched = match[2]
@@ -190,6 +193,7 @@ def probe(client, browser=False, full=False, left=False, shell=False):
         server.queued_images=[]
         server.texts=[]
         server.guided=threading.Event()
+        server.mixed=threading.Event()
         server.accepted=threading.Event()
         server.release=threading.Event()
         threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -683,6 +687,53 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     check('ready','yes')
                     assert len(set(server.references)) == len(expected)
                     print(client,'queued ten messages before local completion, local answer excluded')
+                    # The phone started the turn. Keyboard guidance makes its answer private.
+                    # Hold the model there while two more explicit guides arrive from the phone.
+                    server.release.clear()
+                    server.accepted.clear()
+                    server.guided.clear()
+                    check('send','transmitted')
+                    assert server.accepted.wait(5)
+                    expected += [SAMPLE]
+                    time.sleep(.45)
+                    mux('send-keys','-t',target,'-l','--','Local contribution to the phone task')
+                    time.sleep(.35)
+                    mux('send-keys','-t',target,'Enter')
+                    time.sleep(.5)
+                    server.release.set()
+                    assert server.guided.wait(5), screen()[-800:]
+                    time.sleep(.5)
+                    check('answer','waiting')
+                    check('milestone','none')
+                    check('stale','deferred')
+                    mux('send-keys','-t',target,'-l','--','DRAFT')
+                    until(lambda:'DRAFT' in screen(),'mixed draft')
+                    check('guide','deferred')
+                    assert 'DRAFT' in screen()
+                    mux('send-keys','-t',target,*(['BSpace']*5))
+                    until(lambda:'DRAFT' not in screen(),'clear mixed draft')
+                    time.sleep(.35)
+                    for command in ['guide','guide-photos']:
+                        check(command,'transmitted')
+                        check('replay','transmitted')
+                        check('answer','waiting')
+                        assert 'Queued follow-up inputs' in screen()
+                    check('queue-count','2')
+                    assert server.receipts == expected
+                    server.mixed.set()
+                    expected += ['Please review','Three images']
+                    until(lambda:server.receipts == expected,'mixed follow-up order')
+                    time.sleep(.7)
+                    check('answer','waiting')
+                    check('milestone','withheld')
+                    check('answer','sent')
+                    assert all(p.exists() for p in server.queued_images[-3:])
+                    check('answer','sent')
+                    check('answer','waiting')
+                    check('ready','yes')
+                    assert not any(p.exists() for p in server.queued_images)
+                    assert len(set(server.references)) == len(expected)
+                    print(client,'mixed answer withheld, two guides queued and answered independently with images')
                 if client == 'claude':
                     def hold():
                         server.release.clear()
@@ -774,6 +825,7 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
         finally:
 
             server.release.set()
+            server.mixed.set()
             mux('kill-server',check=False)
             server.shutdown()
 if __name__ == '__main__':

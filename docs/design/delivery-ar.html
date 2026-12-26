@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoHub · Separate phone follow-up</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f3f1;color:#21242d;font:16px/1.45 system-ui}
+main{max-width:680px;background:white;min-height:100dvh;margin:auto;border-top:4px solid #ff6500}
+header,section,nav{padding:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{border-bottom:1px solid #e6e2dd}header b{flex:1}
+small{display:block;color:#65626a}section{align-items:flex-end;flex-direction:column;padding:16px 8px}
+article{background:#ffeddf;border-radius:16px;padding:12px;max-width:94%}
+button{font:inherit;min-height:44px;background:white;border:1px solid #c6bbb1;color:#9a3706;border-radius:20px;cursor:pointer;padding:6px 12px}
+article button{border:0;background:none;min-width:44px}button[aria-pressed=true]{background:#aa3b00;color:white}
+nav{margin-top:24px;border-top:1px solid #ddd}dialog{border:none;border-radius:18px;padding:18px;width:min(380px,94%);color:inherit}dialog::backdrop{background:#17162560}
+</style>
+<main><header><b>Studio · Codex</b><small>Working</small></header>
+<section><article>Check the phone layout, too.<small>You · 10:28 <button aria-label="Message details">•••</button></small><small id="state"></small></article></section>
+<nav aria-label="Preview states"><small>Preview</small></nav></main>
+<dialog><b>Message details</b><p id="receipt"></p><p id="reason"></p><form method="dialog"><button>Close</button></form></dialog>
+<script>
+const examples=[
+ ['Request','Waiting for an interruption','If the current work cannot be interrupted, Codex can queue the message separately.'],
+ ['Queue','In Codex · Separate message','The agent will handle this message separately to keep the current exchange private.'],
+ ['Start','Processing started','The client confirmed the start of this message.'],
+ ['Reply','Reply received','The reply belongs to this message.']
+];
+const buttons=examples.map(([label,status,note])=>{
+ const button=document.createElement('button');
+ button.textContent=label;
+ button.onclick=()=>{
+  buttons.forEach(other=>other.setAttribute('aria-pressed',String(other===button)));
+  document.querySelector('#receipt').textContent=document.querySelector('#state').textContent=status;
+  document.querySelector('#reason').textContent=note;
+ };
+ document.querySelector('nav').append(button);
+ return button;
+});
+document.querySelector('article button').onclick=()=>document.querySelector('dialog').showModal();
+buttons[1].click();
+</script></html>

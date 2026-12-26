@@ -12,15 +12,36 @@
     max-width:100%;
     height:100dvh;
     max-height:100dvh;
-    overflow:auto;
+    overflow:hidden auto;
     overscroll-behavior:contain;
 }
 #threadDrawer[open] { display:flex; flex-direction:column }
-#threadDrawer::backdrop { background:rgb(20 13 10 / 35%) }
-@media (prefers-reduced-motion:no-preference) {
-    #threadDrawer[open] { animation:threadEnter .16s ease-out }
+#threadDrawer::backdrop { background:rgb(20 13 10 / 35%); opacity:var(--drawer-shade,1) }
+#history, .drawerHeading, .drawerTabs, .drawerBody { touch-action:pan-y pinch-zoom }
+.drawerHeading, .drawerTabs, .drawerMessage { user-select:none }
+.drawerTabs { position:relative }
+.drawerTabs::after {
+    content:''; position:absolute; inset-inline-start:0; bottom:0; width:50%; height:3px;
+    background:var(--accent); transform:translateX(var(--drawer-offset,0%)); pointer-events:none;
 }
-@keyframes threadEnter { from { transform:translateX(100%) } }
+.drawerTabs:not(:has([aria-pressed=true]))::after { opacity:0 }
+.drawerViewport { flex:auto; min-height:70px; overflow:clip }
+.drawerStrip { display:flex; height:100% }
+.drawerPage { flex:none; width:100%; min-width:0; display:flex; flex-direction:column }
+.drawerPage:empty::before {
+    content:''; margin:12px 6px; height:200px;
+    background:linear-gradient(to bottom,var(--line) 0 12px,transparent 12px 25px,var(--bg) 25px 35px,transparent 35px) 0 0/85% 65px repeat-y;
+}
+.drawerPage[data-section=media]:empty::before {
+    background:linear-gradient(to right,var(--bg) 49%,transparent 49% 51%,var(--bg) 51%);
+    height:96px; border-radius:10px;
+}
+@media (prefers-reduced-motion:no-preference) {
+    #threadDrawer:not(.drawerDrag),.drawerStrip:not(.drawerDrag),.drawerTabs:not(.drawerDrag)::after {
+        transition:transform .25s cubic-bezier(.18,.75,.22,1);
+    }
+    #threadDrawer:not(.drawerDrag)::backdrop { transition:opacity .25s cubic-bezier(.18,.75,.22,1) }
+}
 .drawerHeading, .drawerTabs { display:flex; align-items:center; gap:6px; border-bottom:1px solid var(--line); flex:none }
 .drawerHeading { min-height:56px }
 #threadDrawerTitle {
@@ -30,7 +51,7 @@
 .drawerHeading button { font-size:1.5rem; font-weight:400; padding:0; width:44px }
 #threadDrawer input { flex:none; margin:10px 2px; padding:0 12px; min-height:44px; border:1px solid var(--muted); border-radius:10px }
 .drawerTabs button { flex:1; padding-inline:4px; border-radius:0; border-bottom:3px solid transparent; overflow-wrap:anywhere }
-.drawerTabs [aria-pressed=true] { border-color:currentColor; color:var(--accent) }
+.drawerTabs [aria-pressed=true] { color:var(--accent) }
 .drawerBody { flex:auto; min-height:70px; padding:6px 4px 18px; overflow:auto; overscroll-behavior:contain }
 .drawerBody button:focus-visible { outline-offset:-3px }
 .drawerBody p { text-align:center; color:var(--muted); font-size:.875rem; padding:14px 0 }

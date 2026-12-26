@@ -233,3 +233,9 @@ Use the existing session sheet and a collapsed disclosure, labeled native picker
 ## Agent dialogue notice
 
 Use the existing explanatory text under the dialogue heading, with the same contrast and natural wrapping. Avoid a second warning color or a new control.
+
+## Drawer motion and delivery receipts
+
+Use the [drawer motion reference](drawer-ar.html) for the right panel. Preserve the 420 px cap, 44 px controls and the conversation's full reading width. Keep the scrim, section indicator and moving content in step. Settle within 250 ms. Reduced motion skips the automatic slide. Keep keyboard, pointer and button access equivalent.
+
+Reuse the [single receipt line and detail list](delivery-ar.html) for an interruption requested, a separate client queue and a started turn. Use the existing muted ink and natural wrapping. Do not add a banner, second inline status or new color. A phone-originated task that later includes local input taught this distinction.
