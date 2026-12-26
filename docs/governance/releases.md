@@ -367,3 +367,19 @@ The operator approved seven lots, including direct access to the infrastructure 
 | Compare the distributed APK and site association, then open the installed app | `tests/android-check.py` covers the verifier. A matching APK and anonymous GET/HEAD cannot prove the address bar is absent. Keep device evidence separate. |
 
 Open until observed directly: use of the infrastructure supervisor from the phone and acknowledgement of the agent guide by that supervisor. A private endpoint and an enrolled session are prerequisites. No live peer grant or project handover is inferred from this plan.
+
+### AO · v1.2.0-r6 development snapshot · 26 December
+
+The operator approved seven outcomes. v1.1 remains implemented and awaiting separate release validation. No tag or stable release is authorized. The infrastructure supervisor runs on a separate workstation. An outbound-only link is required. This supersedes any assumption of a local infrastructure session or a supplied Android emulator.
+
+| Scenario | Acceptance and refusal |
+| --- | --- |
+| Apply a rule across clients | Compare the [blind cases](authoring.md) and stop an unapproved edit. Keep role and proof private. |
+| Add a driver without terminal dependencies | [Architecture](../architecture.md) checks replace the driver, suspend eligibility and reject a different instance. |
+| Publish directly and receive with an optional adapter | [Channel](../channel.md) and one-shot MCP tests require matching local processes. Reject wrong senders and never duplicate uncertain input. Keep terminal delivery as the default. |
+| Start the workstation link | [Remote tests](../remote.md) use two TLS sites. Reject unexpected hosts, redirects and ambiguous credentials. Real edge activation remains conditional on infrastructure confirmation. |
+| Review a phone approval | [Design only](../remote-approval.md). Reject any assumption that text, including peer input, or server-rendered content can authorize a protected action. |
+| Reconcile a missing answer | [Delivery evidence](../receipts.md) distinguishes interrupted and later activity from a correlated answer. Exercise two clients, renewal and a denied peer. |
+| Deliver to development | Run the release matrix, review independently and verify the revision served and published. Preserve fallback and secret boundaries. |
+
+Retain real workstation pairing, independent approval verification and an on-device check of the signed Android application's address bar. No external deployment, phone result or provider support follows from local substitutes.

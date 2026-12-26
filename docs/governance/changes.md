@@ -4,6 +4,12 @@
 
 For each change to working practices, update the affected instructions and scripts in the same lot. Add a dated entry here stating the source, prior behavior, new rule, reason, scope, verification and superseded instructions. Link the applicable rule or tool, its tests and any follow-up. Keep operator quotes, approvals, host details and raw evidence private. Revisit this log when resuming work. A suggested practice remains a proposal until authorized.
 
+## 26 December 2026 · AO · Shared instructions, checks and handover
+
+Operator decisions apply to both clients and future handovers. Earlier reviews verified outcomes while missing a concrete terminal dependency. Enforce the original hexagonal boundaries with [substitution tests](../architecture.md). Review architectural changes with a second client. Apply the [writing guide](authoring.md) even to the rules that govern documentation. Independent answers distinguished an unauthorized edit from a genuine decision. Use [the cases](../../tests/test_policy.py) every time the guide changes.
+
+Replace long operator reports with one outcome per lot and a short next step in every message. The holder summarizes evidence and owns tracking. Use [the private assignment inventory](assignments.md) for both clients and keep blind reviews separate. Verify with [the inventory checks](../../tests/test_assignments.py). Prefer native MCP and a [noninteractive fallback](../agent.md) over manually driving a terminal. The operator's approval and client permissions remain independent.
+
 ## 24 December 2026 · S1 · One plan, independent lots
 
 Operator decision. A series of short plans required the operator to stay available between unrelated tasks. One approval can cover multiple topics, deliveries and independent workstreams. [Planning](planning.md) now distinguishes the approval boundary from the work breakdown. A blocked phone confirmation leaves other lots running. A new request outside the approved outcomes is retained for review. The previous direction to defer every correction until another proposal is superseded for defects inside the approved scope.

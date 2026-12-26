@@ -1,0 +1,25 @@
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+# Ports and adapters
+
+The original E10 requirement applies to every feature. Dependencies point inward. The application defines the capability it needs, adapters implement that capability and entry points assemble them. A new provider does not get its own case in a use case or a new message format.
+
+| Boundary | Port | Example adapters and evidence |
+| --- | --- | --- |
+| Operations and access | Application registry and protocol contracts | HTTP and MCP dispatch the same operations. Run `tests/run.php --http`. |
+| Delivery and local eligibility | DeliveryTransport, GuardedPrompt, optional DeliveryReadiness and DeliveryEvidence | HTTPS, pinned tmux editor and optional [Claude channel](channel.md). Exercise lost evidence with `tests/channel.php`. |
+| Instance and publication | SessionBinding, PublisherSession and SessionPublisher | HostSession owns the lease. A local socket carries explicit replies. `tests/port-driver.php` replaces both session binding and transport without a terminal. |
+| Browser | EnrollmentOffers, PushSubscriptions, LiveSubscriptions and CaptureRequests | The web entry point injects enrollment, push, live subscription and capture services. Test stale views and revoked access in `tests/ports.php` and `tests/offers.php`. |
+| Attachments | ImageStorage and optional HTTP ImageGateway | Filesystem and memory implementations share the same access checks. Run `tests/access.php --images`. |
+
+## Add a connector
+
+1. Decide separately how to pin the instance, submit input, observe acceptance and publish replies. Support only capabilities for which the driver has evidence. See [activity](protocol/activity.md).
+2. Supply a binding and an input adapter. Never infer identity from a title. Recheck the target before submission. A missing receipt after a possible write leaves an uncertain result. Never replay it through a second transport.
+3. Compose adapters at the edge, such as [the foreground launcher](../scripts/link.php). Keep the [outgoing HTTPS connection](remote.md) independent of local input. A client making MCP calls has no implied inbound handler.
+4. Prove successful substitution and refusal on lost identity or authority. Exercise the real client before claiming compatibility. A synthetic driver cannot establish vendor support.
+
+## Review
+
+Run `python3 -IB tests/architecture.py` and the core acceptance suite. The lexical checks catch direct references on the listed boundaries. Review indirect calls and assembly separately. A new boundary needs both a rule and a substitution case.
+
+The current terminal selection and transcript adapters know two clients. Additional clients still need their own integration and evidence. Existing account and binary HTTP adapters use database access. They are outside the protected application and session core. Do not copy their persistence dependencies into a use case. [Remote approval](remote-approval.md) remains a separate design.

@@ -36,6 +36,15 @@ Record the operator's remarks received during work in the plan's private state f
 
 Use the [four review stages](docs/governance/planning.md#systematic-review) on every plan. Challenge the workflow as well as the implementation. Read the prior measurements and open improvements before proposing work. Record a simpler alternative, an observation, an independent counter-review and a tested failure case before publishing. Revisit unresolved findings at closure. A finding never authorizes extra scope.
 
+## Architecture and rule changes
+
+Apply the original [hexagonal design](docs/architecture.md) to every change. Business policies belong behind stable ports. A new endpoint, client or transport must prove substitution and refusal without edits to the common delivery path. Run the boundary checks before delivery. Record exceptions and the exact missing evidence.
+
+Use the [rule writing guide](docs/governance/authoring.md) whenever you write, revise or audit instructions, including the guide itself. Give independent readers using both clients the same cases without answers. Resolve disagreements and retest. A prose rule is not an enforced check.
+
 ## Operator communication
+
+Every operator message includes a final **Suite —** line naming who acts next and what they do, even if the answer is that nothing remains. Keep plans short. Show one outcome per lot and its duration in a single table. Keep the scenarios, internal process and evidence in the repository. During execution, state the remaining quota when observed and flag stale readings.
+
 
 During a handover the supervisor owns the internal transfer, tracking files, checks and sequencing. In French, explain what the operator can use, what remains blocked and any decision only the operator can make. Give a concrete action only when needed. Keep internal identifiers, role bookkeeping and implementation details in the recovery guide unless explicitly requested or needed to resolve a blocker. Do not request advance approval for a later plan or ask the operator to certify an internal state. Once ready, present the proposed outcome, scope, evidence, duration and progress for one decision.

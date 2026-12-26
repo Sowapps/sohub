@@ -51,7 +51,7 @@ The operator approves one presented plan at a time. Before starting or resuming 
 
 ## Systematic review
 
-Run `python3 -IB scripts/dev/review.py STAGE` in the relevant checkout. Follow [the private record format](../../scripts/dev/README.md#review-evidence). Keep the operator report short.
+Run `python3 -IB scripts/dev/review.py STAGE` in the relevant checkout. Follow [the private record format](../../scripts/dev/README.md#review-evidence). Keep the operator report short. Include a clear next step even when waiting. Read [the writing rules](authoring.md) for process changes and [the architecture checks](../architecture.md) for product changes.
 
 | Stage | Decision and evidence |
 | --- | --- |
