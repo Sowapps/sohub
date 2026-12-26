@@ -148,8 +148,13 @@ function watchInbox(managing, visible, stale) {
 
     function showPreview() {
         if (managing || !visible() || !active?.syncing || active.queue.length || active.expanded || panel) return;
-        const chat = active, point = chat.point, record = recent.get(point.id);
-        if (!record || !point.unread || record.until<=Date.now() || point.archived_at || point.preview?.id!==record.latest ||
+        const chat = active, point = chat.point, preview = point.preview;
+        const cached = recent.get(point.id);
+        const record = cached?.until>Date.now() && cached.latest===preview?.id && point.unread ? cached
+            : preview?.text && !chat.history.length && {
+                latest:preview.id,lines:[{text:preview.text,date:preview.created_at,direction:preview.direction}]
+            };
+        if (!record || point.archived_at || point.preview?.id!==record.latest ||
             chat.history.some(item=>item.id===record.latest)) return;
         const log = $('#history');
         panel = element('section','');
@@ -167,7 +172,7 @@ function watchInbox(managing, visible, stale) {
         // A background read can leave an empty status unchanged. Observe the
         // real rows and the disabled state of the refresh control as well.
         observer = new MutationObserver(()=>{
-            if (active!==chat || !chat.syncing || chat.queue.length || $('#conversation').hidden) clearPanel();
+            if (active!==chat || !chat.syncing || chat.authorized || chat.queue.length || $('#conversation').hidden) clearPanel();
         });
         observer.observe(log,{childList:true});
         observer.observe($('#syncStatus'),{childList:true});

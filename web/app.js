@@ -272,9 +272,9 @@ function controls() {
     const restoring = recovery.pending(chat);
     const attached = attachments.controls(chat, restoring);
     $('#draft').disabled = false;
-    // While offline before first sync, allow only a local text draft.
+    // A stalled history must not prevent composing in a separate draft slot.
     // Saved content and all sends still require an authorized read.
-    const waiting = restoring && (navigator.onLine || chat.authorized || chat.release);
+    const waiting = restoring && ((navigator.onLine && !chat.missed && !chat.slowStart) || chat.authorized || chat.release);
     $('#draft').placeholder = waiting ? t.restoringDraft : t.placeholder;
     $('#draft').required = !attached;
     $('#draft').readOnly = Boolean(waiting);
@@ -456,6 +456,9 @@ function select(point, previous = null, touch = false) {
     enter($('#conversation'), 'arriving');
     recovery.leave(active);
     active = chats.get(point.id);
+    active.visit = Symbol();
+    active.syncing = false;
+    active.refreshAfterRead = false;
     active.point = point;
     active.previousScope = null;
     active.previousDraft = previous?.point?.archived_at ? previous : null;
@@ -498,23 +501,34 @@ async function replacement(id) {
     return result.archived_at && result.successor_id;
 }
 
-async function syncHistory(older = false, background = false) {
+async function syncHistory(older = false, background = false, supplement = false) {
     const chat = active;
     if (!chat || !rights.includes('messages.list') || chat.syncing || !navigator.onLine) return;
     chat.syncing = true;
     const epoch = startRead();
     const generation = chat.change || 0;
+    const visit = chat.visit;
+    const currentVisit = () => active === chat && chat.visit === visit && !blocked;
+    const first = !older && !chat.updated && !chat.history.length;
+    const waiting = !older && recovery.pending(chat) && setTimeout(()=>{
+        if (!currentVisit() || chat.authorized || lateRead(epoch)) return;
+        chat.slowStart = true;
+        controls();
+    }, 750);
     if (!background) chat.syncNotice = t.loading;
     let changed = false;
     controls();
     try {
         const query = new URLSearchParams({ contact_point_id: chat.point.id });
         query.set('sessions','continuous');
+        // Unlock the editor on a single authorized row. A slow second page
+        // must never hold a reply or replace a newer outgoing message.
+        query.set('limit', first ? '1' : supplement ? '4' : older ? '25' : '5');
         if (older && chat.cursor) query.set('cursor', chat.cursor);
         const result = await request('messages.list.v1?' + query);
         // A pre-sleep page can describe a closed predecessor or superseded
         // outbox. The finally block schedules a current authorized read.
-        if (lateRead(epoch) || blocked || generation !== (chat.change || 0)) return;
+        if (!currentVisit() || lateRead(epoch) || generation !== (chat.change || 0)) return;
         if (result.archived_at || (chat.point.session_until && !result.session_until)) {
             const newlyClosed = !chat.point.archived_at;
             chat.point = {...chat.point, capabilities:[], archived_at:result.archived_at || chat.point.session_until};
@@ -526,7 +540,7 @@ async function syncHistory(older = false, background = false) {
                 document.dispatchEvent(new Event('sohub-contact'));
             }
             changed = newlyClosed;
-            const current = ()=>active===chat && !blocked && !document.hidden && !lateRead(epoch)
+            const current = ()=>currentVisit() && !document.hidden && !lateRead(epoch)
                 && !chat.queue.length && !chat.sending && !chat.draftSaving && !chat.selecting;
             if (result.successor_id && current()) {
                 const live = await successor(chat.point.id,result.successor_id,current);
@@ -582,7 +596,7 @@ async function syncHistory(older = false, background = false) {
         if (older) {
             const known = new Set(chat.history.map(item => item.id));
             history = [...rows.filter(item => !known.has(item.id)), ...chat.history];
-            chat.expanded = true;
+            chat.expanded = !supplement;
         } else {
             if (!lateRead(epoch)) chat.updated = Date.now();
             // Keep earlier pages only when they overlap the new, authorized page.
@@ -599,7 +613,15 @@ async function syncHistory(older = false, background = false) {
         chat.cursor = cursor;
         chat.syncNotice = '';
         chat.missed = 0;
+        chat.slowStart = false;
         chat.authorized = true;
+        if (first && cursor && rows.length === 1 && !chat.point.archived_at) {
+            setTimeout(()=>{
+                if (currentVisit() && !chat.sending && !chat.syncing && !lateRead(epoch)
+                    && chat.cursor === cursor && !chat.expanded && Date.now() >= retryAt)
+                    void syncHistory(true, true, true);
+            },0);
+        }
         if (active === chat && !lateRead(epoch) && rows.some(item => item.unopened)) {
             document.dispatchEvent(new Event('sohub-unopened'));
         }
@@ -607,9 +629,12 @@ async function syncHistory(older = false, background = false) {
         else if (chat.initialized && active===chat) void recovery.revisit(chat);
     } catch {
         // The next reads follow by themselves. Only a lasting failure is worth a word.
+        if (!currentVisit()) return;
         chat.missed = (chat.missed || 0)+1;
         if (!lateRead(epoch)) chat.syncNotice = background && chat.updated ? t.staleInbox : chat.missed < 4 ? '' : t.stillLoading;
     } finally {
+        if (waiting) clearTimeout(waiting);
+        if (chat.visit !== visit) return;
         if (chat.syncNotice === t.loading) chat.syncNotice = '';
         chat.syncing = false;
         if (active === chat) {
@@ -617,7 +642,10 @@ async function syncHistory(older = false, background = false) {
             else controls();
         }
         // The resume refresh was skipped while this read was pending: run it once now.
-        if (epoch !== readEpoch) setTimeout(refreshVisible, 0);
+        if (chat.refreshAfterRead || epoch !== readEpoch) {
+            chat.refreshAfterRead = false;
+            if (currentVisit()) setTimeout(refreshVisible, 0);
+        }
     }
 }
 

@@ -49,7 +49,8 @@ module.exports = async function inbox(context,base) {
             result={items:pending(),unopened:!!unopened().length};
         } else if (op==='messages.list.v1') {
             const target = url.searchParams.get('contact_point_id');
-            const preview = url.searchParams.get('limit')==='5';
+            const preview = target===b && url.searchParams.get('limit')==='5'
+                && !(await page.evaluate(id=>typeof active !== 'undefined' && active?.point.id===id,b).catch(()=>false));
             if (preview) reads.push(target);
             if (preview && prefetchGate) await prefetchGate.wait;
             if (!preview && target===b && gate) await gate.wait;

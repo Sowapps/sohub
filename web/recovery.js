@@ -114,7 +114,7 @@ const recovery = (() => {
     }
     function draft(chat) {
         if (blocked || !canWrite(chat.point)) return;
-        if (!navigator.onLine && !chat.initialized && !chat.authorized && !chat.release) {
+        if (!chat.initialized && !chat.authorized && !chat.release) {
             // No current history means an older encrypted draft may exist.
             // Treat this composer as another window until access is restored.
             if (!chat.offlineWriter) {
@@ -472,13 +472,12 @@ const recovery = (() => {
         controls();
         try {
             await ready();
-            if (blocked) return;
+            if (blocked || !chat.authorized) return;
             if (!db) {
                 chat.memoryOnly = true;
                 chat.initialized = true;
                 return;
             }
-            if (!chat.authorized) return;
             await claim(chat);
             // A fresh history is required before displaying saved content.
             if (blocked || !chat.authorized || !chat.release || !canWrite(chat.point)) {

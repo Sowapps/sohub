@@ -398,3 +398,10 @@ The operator approved relay updates, private proactive agent exchanges, workstat
 | Deliver | Compare the reviewed preview with the readable workshop page. Exercise both clients, review independently, verify the published and served revision and keep a rollback copy. |
 
 Carry forward real gateway confirmation and workstation installation, grants for actual participants, the independent trusted viewer and local verification, and the Android device observation. No test fixture establishes those results.
+
+### AQ · development work · 26 December
+
+The operator approved revision 2 with nine lots. Deliver the availability correction first. Keep v1.1 at 59 implemented criteria, with release validation separate. No tag or new Android package.
+
+- **v1.2.0-r8** opens with one authorized message before the other four. During a slow first read, show the directory excerpt and let a person compose without overwriting an older encrypted draft. A read from a previous visit cannot authorize a send. Exercise a 500-message history, a held page, a new send and a changed visit in `tests/access/recent.cjs`. Verify settings previews and access withdrawal separately in `tests/access/inbox.cjs`.
+- Continue with incremental refresh, scroll navigation, interactions, media, message search and expanded dictation. [Reviewed designs](../design/guide.md#recent-conversation-and-tools) precede these controls. Verify the proposed workstation handoff without activating the gateway. Retain integration and independent review throughout.

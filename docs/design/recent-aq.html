@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoHub · Conversation continuity</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#21242d;background:#f4f3f1;font:16px/1.45 system-ui}main{max-width:680px;background:white;margin:auto;display:flex;flex-direction:column;height:100dvh;border-top:4px solid #ff6500}
+header,footer{padding:10px 14px;display:flex;align-items:center;gap:12px}header{border-bottom:1px solid #ddd}header span{flex:1}
+small{display:block;color:#65626a}section{flex:1;overflow:auto;padding:8px;display:flex;flex-direction:column;gap:12px}article{padding:10px 14px;background:#f3f2ef;border-radius:16px;width:fit-content;max-width:94%}article:nth-child(even){align-self:flex-end;background:#ffeddf}button,input{font:inherit;border:0;border-radius:20px;min-height:44px;padding:8px 12px;color:#a43400}button{cursor:pointer;background:#fff2e8}input{min-width:0;flex:1;border:1px solid #bbb;color:#222}footer button{background:#b13700;color:#fff}#jump{margin:auto;box-shadow:0 2px 6px #0001}#older{margin:0 auto}section{overflow-anchor:none}
+</style>
+<main><header>‹ <span><b>Studio Codex</b><small>Available</small></span> ↻</header>
+<section><button id="older">Previous messages</button><article>Are the checks finished?</article><article>Yes. The results are ready to review.<small>11:57</small></article></section>
+<button id="jump" hidden>↓ Latest message</button>
+<footer><input placeholder="Message" aria-label="Message"><button>Send</button></footer></main>
+<script>
+const log=document.querySelector('section'), jump=document.querySelector('#jump'), input=document.querySelector('input');
+function add(text,earlier=false){const row=document.createElement('article');row.textContent=text;if(earlier) log.firstElementChild.after(row);else log.append(row)}
+document.querySelector('#older').onclick=()=>{const anchor=log.children[1],before=anchor.offsetTop;for(let i=0;i<15;i++)add('Earlier update '+(15-i),true);log.scrollTop+=anchor.offsetTop-before;jump.hidden=false};
+jump.onclick=()=>{jump.hidden=true;log.scrollTop=log.scrollHeight};
+log.onscroll=()=>{jump.hidden=log.scrollTop+log.clientHeight>=log.scrollHeight-4};
+document.querySelector('footer button').onclick=()=>{if(input.value.trim()){add(input.value);input.value='';jump.click()}};
+</script></html>

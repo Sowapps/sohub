@@ -1,5 +1,7 @@
 # Visual system · proposal
 
+Use the [recent conversation](recent-aq.md), [right drawer](drawer-aq.md) and [voice control](voice-aq.md) specifications for thread reading, retrieval and dictation. Keep the current chat colors, a stable typing width and a single compact return control above the composer.
+
 [Screen reference](index.html?p=0) · [Conversation](index.html?p=2) · [Form](index.html?p=12) · [Component sheet](index.html?p=16)
 
 Keep the supplied design's white canvas, burnt-orange top rule, two-tone wordmark, compact rows, question cards and four mobile tabs. Use sample organization data only. The dark review bar belongs to the mockup. Production navigation contains only released, permitted destinations.

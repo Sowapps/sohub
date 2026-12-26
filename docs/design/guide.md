@@ -1,5 +1,9 @@
 # Interface guide
 
+## Recent conversation and tools
+
+Follow [conversation continuity](recent-aq.md), [drawer navigation](drawer-aq.md) and [listening](voice-aq.md). A person can answer the latest authorized message while older rows load. Keep previews distinct from read receipts. A results panel never approves anything. Listening must leave the writing width intact.
+
 Operator decision, 25 December 2026. Every new or changed screen follows this guide before it is delivered. The [visual system](system.md) gives colors, sizes and layouts. This page gives behavior. Add a rule here as soon as a use shows a new one, with the case that taught it.
 
 ## What is on screen is true

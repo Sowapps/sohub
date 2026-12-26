@@ -169,7 +169,7 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
                 renderChat();
             }
             if (refresh && chat && !chat.sending && result.items.some(item=>item.contact_point_id===chat.point.id)) {
-                if (chat.syncing) again = true;
+                if (chat.syncing) chat.refreshAfterRead = true;
                 else await syncHistory(false, true);
             }
             // Only clear entries in the rendered, authorized page. Do not clear
