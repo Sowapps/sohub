@@ -46,7 +46,7 @@ Exit code 0 means `consistent` or `rehearsed`, 1 means blocked, rolled back or f
 
 ### Simulation
 
-It builds a disposable project with invented records, runs the same preflight, then rehearses one message and a simulated destination answer. The fixture holder is switched provisionally and restored in every case. Scenarios: `ok`, `unapproved`, `conflict`, `stale-revision`, `journal-gap`, `quota-low`, `quota-depleted`, `duplicate`, `concurrent`, `no-answer`, `wrong-answer`.
+It builds a disposable project with invented records, runs the same preflight, then rehearses one message and a simulated destination answer. The real transfer routine checks a temporary project and a local fixture remote, with the native caller simulated. The fixture holder is restored in every case. Scenarios: `ok`, `unapproved`, `conflict`, `stale-revision`, `journal-gap`, `quota-low`, `quota-depleted`, `duplicate`, `concurrent`, `no-answer`, `wrong-answer`.
 
 ### Read-only preflight
 

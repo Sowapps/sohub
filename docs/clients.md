@@ -1,6 +1,6 @@
 # Client and host compatibility
 
-Last checked on 24 December 2026. Record the date, executable and launch mode, observed behavior, failure case, workaround, proof and limits for each change. Match the executable of the running process before transferring results to an installed upgrade. Keep real session references, screenshots and measurements private.
+Last checked on 26 December 2026. Record the date, executable and launch mode, observed behavior, failure case, workaround, proof and limits for each change. Match the executable of the running process before transferring results to an installed upgrade. Keep real session references, screenshots and measurements private.
 
 ## What was exercised
 
@@ -119,3 +119,9 @@ With tmux 3.6, `display-message -p -t '=adp-sohub-claude'` returned an empty pan
 Claude Code 2.1.347 launched via its resolved numeric path presented a numeric foreground name. The local terminal adapter correctly refused to claim it. The CLI symlink moved to 2.1.358 during first use. Launching the named Claude command retained the expected foreground name. Verify the installed version, actual process, model and reasoning setting separately. The dedicated lead uses the operator's selected interactive settings. Review worker defaults do not select a supervisor. A UI setting change does not replace a running executable.
 
 For a moved symlink, check the original versioned installation, session record owner, process ID and start time, project, thread and arguments. Check the first completed response in the pinned transcript before creating the development profile. Never repurpose an existing grant. See [launcher](../scripts/dev/README.md#supervisor-handover) and [fixture](../tests/claude-profile.py).
+
+### 26 December 2026 · Native publication
+
+Codex CLI 0.179.0 accepted per-launch MCP settings through `-c`. Keep the resume thread last for process identification. Claude Code 2.1.358 advertises `--mcp-config`. Its argument is followed by `--resume` so it cannot consume a trailing thread. The local server reads no bearer credential. A separately launched daemon without the enrolled client as its nearest native ancestor cannot borrow a pairing. This is a startup configuration, so attaching to an existing terminal cannot add tools. Discovery in a client and a successful live tool call are separate observations.
+
+The real-client exercises use a local simulated model. They verify the terminal and the relay, including an empty private peer list without a grant. They do not prove that a provider selected an MCP tool or that the phone displayed its result.

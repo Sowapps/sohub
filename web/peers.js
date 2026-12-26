@@ -16,7 +16,8 @@
 
     const session = point => !!point && !point.archived_at && !!point.capabilities?.includes('sync.session.v1')
         && Date.parse(point.session_until) > Date.now();
-    const reachable = point => session(point) && point.capabilities.includes('text.receive.v1');
+    const reachable = point => session(point) && point.capabilities.includes('text.receive.v1')
+        && point.capabilities.includes('send.device.v1');
     const current = n => n === epoch && !blocked && dialog.open && !!chat && active === chat;
     const involves = (item, id) => item.first === id || item.second === id;
 
@@ -132,7 +133,7 @@
 
         form.hidden = !creatable || !items || !named;
         const others = [...points.values()].filter(point => point.id !== chat.point.id && reachable(point)
-            && !items?.some(item => involves(item, point.id)));
+            && !items?.some(item => involves(item, chat.point.id) && involves(item, point.id)));
         const options = JSON.stringify(others.map(point => [point.id, point.name]));
         if (options !== offered) {
             offered = options;
@@ -188,7 +189,8 @@
             const result = await call();
             await touch.still();
             if (!current(n)) return;
-            items = result.items.filter(item => involves(item, chat.point.id));
+            items = result.items.filter(item => involves(item, chat.point.id)
+                || item.first_head === chat.point.id || item.second_head === chat.point.id);
             if (!items.some(item => item.id === opened)) {
                 opened = items.length === 1 && !folded ? items[0].id : null;
                 messages = null;

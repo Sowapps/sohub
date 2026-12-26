@@ -58,6 +58,6 @@ Use a test account and invented content only. Note the date, the phone model, th
 | Speech offline engine | Dictate a known invented sentence, keeping the site reachable | The text arrives in the draft and the setting still says the phone |
 | Speech fallback | Disable speech on the phone, then dictate again | The server answers and the setting says so |
 
-## What only the operator can prove
+## Device evidence
 
-This host has no phone and no emulator. Offline tests (`python3 tests/android-check.py`) use fixtures: they do not show that the commands of a real phone give those formats. A real phone is needed for the start, the address bar, sharing, notifications, the speed and download of speech and the update. SIW is needed for every case that signs in, including signed-out sharing, the test account and its messages. No check here signs in or proves that SIW works.
+A development host may have neither a connected phone nor an emulator. Offline tests (`python3 tests/android-check.py`) use fixtures: they do not show that the commands of a real phone give those formats. A real phone is needed for the start, the address bar, sharing, notifications, the speed and download of speech and the update. The infrastructure owner provisions test resources. The device checks do not sign in or read private messages.

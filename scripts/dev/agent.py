@@ -136,6 +136,12 @@ def dialogue(ledger, contact, data, request=None, expires=None):
             line = reply.readline(131073)
     if not line.endswith(b'\n') or len(line)>131072:
         raise ValueError()
+    if line == b'stop\n':
+        print('Dialogue unavailable or refused. Check the grant with sohub_peers before retrying.',file=sys.stderr)
+        return 3
+    if line.startswith(b'wait ') and line[5:-1].isdigit():
+        print('Rate limited. Wait',int(line[5:-1]),'seconds and check the original deadline.',file=sys.stderr)
+        return 3
     answer = json.loads(line)
     if not isinstance(answer,dict) or set(answer)!=({'id'} if writing else {'items','messages'}):
         raise ValueError()
@@ -148,7 +154,7 @@ def dialogue(ledger, contact, data, request=None, expires=None):
 def main(args):
     if args == ['startup']:
         print('When a [SoHub UUID] request arrives, read',GUIDE)
-        print('For approved long mobile tasks, check routing and announce the start once with agent.py start.')
+        print('Check sohub_status then sohub_route. For approved long mobile tasks use sohub_start once.')
         print('Respond normally. The connector returns the matching final answer automatically.')
         return 0
     ledger, contact, client, pin = resolve()

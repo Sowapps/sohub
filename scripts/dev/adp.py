@@ -295,16 +295,43 @@ def transfer(directory, old, new, plan):
         print('Holder:', holder(directory))
 
 
+def paired_terminal(links, client, thread):
+    """Use only the already verified live relay for this native conversation."""
+    matches = []
+    if links['BASE'].is_dir():
+        for name in links['profiles']():
+            try:
+                cfg = links['load'](name, expiry=False)
+            except (OSError, ValueError):
+                continue
+            if cfg['client'] != client or Path(cfg['log']).stem[-36:] != thread:
+                continue
+            if links['active'](name):
+                pin = links['identity'](cfg)
+                matches.append((name, cfg['socket'], pin))
+    if len(matches) > 1:
+        raise ValueError('Multiple linked terminals')
+    return matches[0] if matches else None
+
+
 def attach(client, directory, thread):
+    links = runpy.run_path(str(ROOT/'scripts/dev/links.py')) if (ROOT/'local/forge').is_dir() else None
+    paired = paired_terminal(links, client, thread) if links else None
+    profile = pin = None
     # Reuse a live pane instead of resuming the same transcript twice.
-    if client == 'codex':
+    if paired:
+        profile, socket, pin = paired
+        target = pin[1]
+    elif client == 'codex':
         probe = runpy.run_path(str(ROOT/'scripts/dev/diagnose.py'))
         if not probe['SETTINGS'].exists():
             return
         socket = probe['SETTINGS'].read_text().splitlines()[1]
         if not Path(socket).exists():
             return
-        target = probe['check_target'](allow_paused=True)[1]
+        # Local attachment cannot renew a phone credential. Verify process and transcript even after expiry.
+        pin = probe['check_target'](allow_paused=True, local_attachment=True)
+        target = pin[1]
     else:
         socket = claude_socket(directory)
         if not os.path.lexists(socket):
@@ -318,6 +345,14 @@ def attach(client, directory, thread):
                     k in (b'--session-id', b'--resume') and v == thread.encode()
                     for k,v in zip(args,args[1:]))):
             raise ValueError('Changed pane')
+    if pin and links and holder(directory) == client:
+        try:
+            if links['resume'](profile, pin):
+                raise ValueError('Binding unavailable')
+        except (ValueError, OSError, sp.SubprocessError):
+            print('Local terminal available. Mobile resume unconfirmed.', file=sys.stderr, flush=True)
+        if paired and links['identity'](links['load'](profile, expiry=False)) != pin:
+            raise ValueError('Terminal changed')
     os.execvp('tmux', ['tmux','-S',socket,'attach-session','-t',target])
 
 

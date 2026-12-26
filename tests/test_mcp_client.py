@@ -1,6 +1,9 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Offline exercises of the stdio MCP bridge, its caller check and launch options. No client or credentials."""
 import io
+from contextlib import redirect_stdout, redirect_stderr
+import socket
+from threading import Thread
 import json
 import os
 from pathlib import Path
@@ -140,6 +143,46 @@ class Dispatch(unittest.TestCase):
         self.assertIn("['--mcp', 'status']", after['content'][0]['text'])
 
 
+class PeerSocket(unittest.TestCase):
+    def test_scoped_wire(self):
+        contact, grant, request_id, message = [str(uuid.uuid4()) for _ in range(4)]
+        expires = '2030-01-01T12:00:00Z'
+        payload = {'dialogue_id':grant, 'text':'Explicit question'}
+        with tempfile.TemporaryDirectory(prefix='sh-') as name, socket.socket(socket.AF_UNIX) as server:
+            folder = Path(name)
+            server.bind(str(folder/(contact+'.sock')))
+            server.settimeout(4)
+            server.listen()
+            calls = []
+            def relay():
+                for line in (b'{"items":[],"messages":[]}\n', json.dumps({'id':message}).encode()+b'\n',
+                             b'wait 5\n',b'stop\n'):
+                    with server.accept()[0] as channel:
+                        channel.settimeout(4)
+                        with channel.makefile('rb') as conn:
+                            calls.append(json.loads(conn.readline()))
+                        channel.sendall(line)
+            worker = Thread(target=relay)
+            worker.start()
+            call = AGENT['dialogue']
+            output, errors = io.StringIO(), io.StringIO()
+            with redirect_stdout(output), redirect_stderr(errors):
+                self.assertEqual(call(folder,contact,{}),0)
+                self.assertEqual(call(folder,contact,payload,request_id,expires),0)
+                self.assertEqual(call(folder,contact,{}),3)
+                self.assertEqual(call(folder,contact,{}),3)
+                with self.assertRaises(ValueError):
+                    call(folder,contact,dict(payload, target=contact),request_id,expires)
+            worker.join(timeout=5)
+            self.assertEqual(calls[0],dict(contact=contact, peer='list', arguments={}))
+            self.assertEqual(calls[1],dict(contact=contact, peer='send',
+                arguments=dict(request_id=request_id,expires_at=expires,input=payload)))
+            self.assertEqual(len(calls),4)
+            self.assertIn(message,output.getvalue())
+            self.assertIn('Wait 5',errors.getvalue())
+            self.assertIn('refused',errors.getvalue())
+
+
 class Caller(unittest.TestCase):
     def nearest(self, chain):
         """chain lists (pid, executable) from the direct parent upward."""
@@ -171,6 +214,19 @@ class Caller(unittest.TestCase):
 
 
 class Launch(unittest.TestCase):
+    def test_exact_paired_terminal(self):
+        thread = str(uuid.uuid4())
+        cfg = {'log':'rollout-date-'+thread+'.jsonl','client':'codex','socket':'/tmp/unused'}
+        links = dict(BASE=DEV, profiles=lambda:['profile'], load=lambda *a, **k:cfg,
+                     identity=lambda _:('server','session'), active=lambda _:True)
+        paired = ADP['paired_terminal']
+        self.assertIsNone(paired(links,'claude',thread))
+        self.assertIsNone(paired(links,'codex',str(uuid.uuid4())))
+        self.assertEqual(paired(links,'codex',thread), ('profile','/tmp/unused',('server','session')))
+        with self.assertRaises(ValueError):
+            paired(dict(links,profiles=lambda:['one','two']),'codex',thread)
+
+
     def test_codex_keeps_thread_last_and_approvals(self):
         thread = str(uuid.uuid4())
         command = ADP['codex_command'](thread)

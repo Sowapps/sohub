@@ -12,6 +12,7 @@ use Symfony\Component\HttpFoundation\Request;
 // Included from tests/access.php (--agents) after sessions.php.
 $peerHost = $call(Operation::Enroll, $enroll)['credential'];
 $session = fn (string $name) => $call(Operation::Register, ['name' => $name, 'valid_until' => $until,
+    'sharing' => true, 'outbound' => true, 'thread_key' => hash('sha256', $name),
     'instance' => $f->id('peer.'.$name)], bearer: $peerHost);
 [$a, $b, $c] = [$session('alpha'), $session('beta'), $session('gamma')];
 [$one, $two, $three] = [$a['contact_point_id'], $b['contact_point_id'], $c['contact_point_id']];
@@ -46,6 +47,9 @@ foreach (['phone', 'agent', 'other'] as $name) {
 }
 $refused(fn () => $f->registry->dialogues($a['id']), 'forbidden');
 $refused(fn () => $f->registry->dialogues($f->id('agent')), 'forbidden');
+$noWriter = $call(Operation::Register, ['name' => 'reader', 'valid_until' => $until,
+    'instance' => $f->id('peer.reader'), 'sharing' => true], bearer: $peerHost);
+$refused(fn () => $owner(['action' => 'allow', 'first' => $one, 'second' => $noWriter['contact_point_id']]), 'not_found');
 $allow = ['action' => 'allow', 'first' => $one, 'second' => $two];
 $refused(fn () => $owner($allow, 'other'), 'not_found');
 $refused(fn () => $owner($allow, 'outsider'), 'not_found');
@@ -149,6 +153,12 @@ $call(Operation::End, ['instance' => $f->id('peer.beta'), 'contact_point_id' => 
 $f->check($list($a)['items'] === [], 'Closed peer hidden');
 $refused(fn () => $send($a, $next, 'Gone', 'peer.gone'), 'not_found');
 $refused(fn () => $owner($allow), 'not_found');
+$replacement = $call(Operation::Register, ['name' => 'beta', 'valid_until' => $until, 'sharing' => true,
+    'outbound' => true, 'thread_key' => hash('sha256', 'beta'), 'instance' => $f->id('peer.fresh')], bearer: $peerHost);
+$historic = $owner()['items'][0];
+$f->check($historic['second_head'] === $replacement['contact_point_id'] && $historic['second'] === $two,
+    'Only the owner can follow the old grant to the newer conversation');
+$refused(fn () => $list($replacement, $next), 'not_found');
 $f->check($owner(['action' => 'revoke', 'dialogue_id' => $next])['items'] === [], 'Closed pair still revocable');
 $f->check($owner(['action' => 'allow', 'first' => $one, 'second' => $three])['items'] !== [], 'Another exact pair');
 

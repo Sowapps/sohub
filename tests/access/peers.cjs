@@ -11,13 +11,14 @@ module.exports = async function peers(context,base) {
     page.on('pageerror',e=>errors.push(e.message));
     const until = new Date(Date.now()+3600000).toISOString();
     const point = (name,extra={}) => ({name,id:crypto.randomUUID(),session_until:until,
-        capabilities:['sync.session.v1','text.receive.v1'],...extra});
+        capabilities:['sync.session.v1','text.receive.v1','send.device.v1'],...extra});
     const atlas = point('Atlas · Codex');
     const hostile = point('<img src=x onerror="window.injected=1">');
     const studio = point('Studio · Claude');
     const expired = point('Expired · Codex',{session_until:'2020-01-01T00:00:00Z'});
     const ended = point('Ended · Claude',{capabilities:[],archived_at:'2026-12-24T11:12:07Z'});
-    const contacts = [atlas,hostile,studio,expired,ended];
+    const reader = point('Read only', {capabilities:['sync.session.v1','text.receive.v1']});
+    const contacts = [atlas,hostile,studio,expired,ended,reader];
     const text = '<b onclick="window.injected=1">Is there a test device?</b>';
     let grants = [], fault = 0, lose = false, hold = null;
     const writes = [];
@@ -149,6 +150,14 @@ module.exports = async function peers(context,base) {
         assert.equal(await cards.count(),0);
         assert(await allow.isHidden());
         fault = 0;
+        await close();
+
+        // A replaced participant can find an old grant without inheriting it.
+        grants = [{id:crypto.randomUUID(),first:crypto.randomUUID(),first_head:atlas.id,second:studio.id}];
+        await open(atlas);
+        await cards.locator('.peerRevoke').waitFor();
+        await cards.locator('.peerRevoke').tap();
+        await said(copy.peerRevoked);
         await close();
 
         // An ended session starts nothing and can still withdraw.

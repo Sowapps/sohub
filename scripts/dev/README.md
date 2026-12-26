@@ -193,3 +193,11 @@ with each supported signal. Its process and private directory must disappear. Th
 same cleanup handler. The renewal launcher gives the bridge 30 seconds to close the terminal on timeout.
 A forced process kill cannot run this handler. Check the exact private socket, process, disconnected
 fixture server and ownership before intervening. Never stop a client by its executable name.
+
+### AN checks
+
+- The [agent guide](../../docs/agent.md) covers the stdio server started by `adp.sh` for new clients. Test with `python3 -IB tests/test_mcp_client.py` and run the complete archive to cover the local socket, the session credential and MCP. A client already open keeps its existing tools. Avoid relaunching it while handling a turn.
+- `python3 -IB scripts/dev/links.py resume NAME` is an explicit request to return an already registered, uniquely bound thread to Messages. It requires the exact foreground client, live private socket, phone, owner, organization and thread. It never grants access. Start, guard recovery and relay replacement keep the filing. A fresh approval from the phone or attaching to the exact active supervisor through the launcher also requests return.
+- `python3 -IB scripts/dev/transfer.py --simulate` exercises the real transfer checks with a fixture caller, local Git remote and simulated reply. See [handover](../../docs/design/handover.md) for stale records, rollback and quota limits. `python3 -IB tests/handover.py` separately exercises the hooks and native identity fixtures.
+- [Android checks](../../docs/android.md) separate local file, anonymous web and device observations. `python3 -IB tests/android-check.py` exercises the parser without a device.
+- Watch available space before long suites. Delete only authorized, verified regenerable products. Preserve private credentials, user data, field evidence, signing material and backups. An empty dependency cache requires a network-enabled build before the next offline build.

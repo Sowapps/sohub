@@ -12,6 +12,8 @@
 A passing result authorizes nothing. See docs/design/handover.md for the limits.
 """
 import argparse
+import contextlib
+import io
 import hashlib
 import json
 import os
@@ -207,6 +209,7 @@ def sandbox(base, old='codex', new='claude', extra=None):
     run('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false',
         '-c', 'core.hooksPath='+os.devnull, 'commit', '-qm', 'Fixture')
     revision = run('rev-parse', 'HEAD').strip()
+    run('remote', 'add', 'origin', str(root))
     run('update-ref', 'refs/remotes/origin/main', revision)
     run('config', 'sohub.supervisorRoot', str(root))
 
@@ -290,7 +293,19 @@ def simulate(scenario):
 
         # Provisional switch of the FIXTURE holder, undone whatever happens next.
         try:
-            write(holder, request['to']+' '+target)
+            # Exercise the actual transfer and one-use receipt with a local-only fixture remote.
+            # Only the native process identity is simulated. Never change the live module's globals.
+            transfer = runpy.run_path(str(DEV/'adp.py'))['transfer']
+            def fixture_caller(folder, client):
+                if (folder != directory or folder.resolve() != root/'local/supervisor'
+                        or root.parent != Path(base).resolve() or client != request['from']
+                        or git(root, 'remote', 'get-url', 'origin').strip() != str(root)):
+                    raise ValueError('Unexpected fixture scope.')
+            transfer.__globals__.update(ROOT=root, caller=fixture_caller)
+            with contextlib.redirect_stdout(io.StringIO()):
+                transfer(directory, request['from'], request['to'], request['plan'])
+            if ADP['holder'](directory) != request['to'] or not (directory/'AF.transferred').is_file():
+                raise ValueError('No verified fixture handover.')
             expected = [dict(replyTo=message['id'], thread=target, revision=request['revision'],
                              name=request['session_name'])]
             accepted = answer(scenario, message, target) == expected
@@ -340,6 +355,7 @@ def main(argv):
         except FAILURES:
             problems, warnings = ['Run from the commissioned primary checkout.'], []
         outcome = 'blocked' if problems else 'consistent'
+        print('Quota inputs are unverified observations. Check fresh client readings before a real handover.')
     for text in warnings:
         print('WARNING:', text)
     for text in problems:

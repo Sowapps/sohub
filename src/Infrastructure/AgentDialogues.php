@@ -90,10 +90,18 @@ final readonly class AgentDialogues implements Peers
     // Grants stay listed after an endpoint closes, so that the operator can still read and revoke them.
     private function granted(Context $owner): array
     {
-        $items = $this->db->run(<<<'SQL'
-            SELECT id, first_id AS first, second_id AS second FROM agent_dialogue
-            WHERE organization_id = ? AND owner_id = ? AND phone_id = ? AND revoked_at IS NULL ORDER BY id
-            SQL, [$owner->organization, $owner->actor, $owner->source])->fetchAll(PDO::FETCH_ASSOC);
+        // The owner may review an old grant from its replacement conversation.
+        // The actual participants never change. A replacement needs its own grant.
+        $items = $this->db->run('WITH family AS ('.SessionWindow::continuous().') '.<<<'SQL'
+            SELECT d.id, d.first_id AS first, d.second_id AS second,
+                a.head AS first_head, b.head AS second_head
+            FROM agent_dialogue d
+            LEFT JOIN family a ON a.contact = d.first_id
+            LEFT JOIN family b ON b.contact = d.second_id
+            WHERE d.organization_id = :organization AND owner_id = :actor AND phone_id = :source
+                AND revoked_at IS NULL ORDER BY d.id
+            SQL, ['context' => $owner->id, 'actor' => $owner->actor, 'organization' => $owner->organization,
+                'source' => $owner->source])->fetchAll(PDO::FETCH_ASSOC);
         return ['items' => $items, 'messages' => []];
     }
 
@@ -176,6 +184,8 @@ final readonly class AgentDialogues implements Peers
         $this->db->run('SELECT 1 FROM contact_point WHERE id IN (?, ?) ORDER BY id FOR SHARE', $pair);
         return (int) $this->db->run('WITH owned AS ('.SessionWindow::OWNED.') '.<<<'SQL'
             SELECT count(DISTINCT o.contact) FROM owned o
+            JOIN contact_point endpoint ON endpoint.id = o.contact
+                AND endpoint.capabilities @> '["send.device.v1"]'::jsonb
             JOIN membership om ON om.organization_id = o.organization_id AND om.actor_id = o.actor_id AND om.enabled
             JOIN contact_point phone ON phone.id = o.source_id AND phone.ended_at IS NULL
             WHERE o.organization_id = ? AND o.actor_id = ? AND o.source_id = ? AND o.contact IN (?, ?)

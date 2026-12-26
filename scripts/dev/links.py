@@ -520,20 +520,35 @@ def schedule(name):
     raise ValueError('Renewal unavailable')
 
 
-def resume(name):
-    """Only an explicit start or resume may bring a filed thread back into Messages."""
-    cfg = load(name)
-    pinned = identity(cfg)
-    if state(name) != 'registered':
-        raise ValueError('No live registration')
-    ledger = profile_dir(name)/'ledger'
+def resume(name, expected=None):
+    """Unfile a registered session on explicit resume, never on a background restart."""
+    if name is None:
+        main = runpy.run_path(str(ROOT/'scripts/dev/forge-link.py'))
+        probe = main['CHECKS']
+        def current():
+            if not main['active']():
+                raise ValueError('No live registration')
+            pin = probe['check_target'](allow_paused=True)
+            _, _, _, log, actor, org, _, until = probe['binding']()
+            return pin, dict(client='codex', log=log, actor=actor, org=org, until=until)
+        ledger = PRIVATE/'ledger'
+    else:
+        def current():
+            config = load(name)
+            if state(name) != 'registered':
+                raise ValueError('No live registration')
+            return identity(config), config
+        ledger = profile_dir(name)/'ledger'
+    pinned, cfg = current()
+    if expected is not None and pinned != expected:
+        raise ValueError('Client replaced')
     owned(ledger, stat.S_ISDIR)
     heard = listening()
     endpoint, = [p for p in ledger.glob('*.sock') if str(p) in heard]
     owned(endpoint, stat.S_ISSOCK)
     contact = uuid_of(endpoint.stem)
     compose, env, _ = runtime(cfg['until'])
-    if identity(cfg) != pinned or load(name) != cfg or str(endpoint) not in listening():
+    if current() != (pinned, cfg) or str(endpoint) not in listening():
         raise ValueError('Session changed')
     return sp.run([*compose, 'php', 'scripts/resume.php', cfg['actor'], cfg['org'], contact, thread_key(cfg)],
                   env=env, stdin=sp.DEVNULL, timeout=15).returncode
@@ -654,7 +669,7 @@ def profiles():
 
 
 def launch(name):
-    return sp.run([sys.executable, '-IB', str(Path(__file__).resolve()), '_recover', name], stdin=sp.DEVNULL,
+    return sp.run([sys.executable, '-IB', str(Path(__file__).resolve()), 'start', name], stdin=sp.DEVNULL,
                   stdout=sp.DEVNULL, stderr=sp.DEVNULL, timeout=60).returncode == 0
 
 
@@ -771,7 +786,7 @@ def main():
         return listing()
     if len(args) == 2 and args[0] == 'guard' and args[1] in ('start', 'stop', 'status', '_run'):
         return guard(args[1])
-    if len(args) != 2 or args[0] not in ('start', 'resume', '_recover', 'stop', 'status', 'watch', '_watch', '_serve', 'check-upgrade', 'upgrade', '_upgrade', 'check-completed', 'upgrade-completed', '_completed', 'reload'):
+    if len(args) != 2 or args[0] not in ('start', 'resume', 'stop', 'status', 'watch', '_watch', '_serve', 'check-upgrade', 'upgrade', '_upgrade', 'check-completed', 'upgrade-completed', '_completed', 'reload'):
         sys.exit('Usage: python3 -IB scripts/dev/links.py list|start NAME|resume NAME|status NAME|watch NAME|check-upgrade NAME|upgrade NAME|check-completed NAME|upgrade-completed NAME|reload NAME|stop NAME|guard start|stop|status')
     command, name = args
     if command == 'reload':
@@ -784,12 +799,10 @@ def main():
         return watch(name)
     if command == 'resume':
         return resume(name)
-    if command in ('start','_recover'):
+    if command == 'start':
         code = start(name)
         if not guarding():
             guard('start')
-        if command == 'start' and code == 0 and state(name) == 'registered':
-            return resume(name)
         return code
     if command == 'stop':
         return stop(name)

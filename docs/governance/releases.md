@@ -356,3 +356,14 @@ The operator approved seven lots, including direct access to the infrastructure 
 - Verify Android where a device is available. The infrastructure owner provisions any missing resources. Preserve the existing release gate.
 - Maintain scenario evidence, review independently and publish verified code to main and the development host.
 
+
+| AN scenario | Required evidence |
+| --- | --- |
+| Open a paired client, then try the same tools from a different client | The native stdio server selects only the verified caller. A form, a plan and a separate post have separate routes. See `tests/test_mcp_client.py`, `tests/agent.py` and `tests/bridge.cjs`. |
+| Resume a filed conversation, then file it again and restart the controller | The first action restores the same live thread. The restart preserves the later filing. The owner’s history policy is respected. See `tests/access/filing.php`, `offer.cjs` and the two client runs. |
+| Two agents exchange a question and an answer | The owner can read and revoke. A third agent, replacement, revoked or non-publishing contact cannot participate. Check `tests/access/agents.php` and `peers.cjs`. |
+| Open details while a client waits for approval, then lose the quota observation | The app distinguishes an action needed locally from normal work. Old readings stay identified as such. See `guided.cjs` and `retry.cjs`. |
+| Rehearse a transfer with a silent destination | Exactly one fixture holder remains. No real holder or link changes. See `tests/transfer.py` and `tests/handover.py`. |
+| Compare the distributed APK and site association, then open the installed app | `tests/android-check.py` covers the verifier. A matching APK and anonymous GET/HEAD cannot prove the address bar is absent. Keep device evidence separate. |
+
+Open until observed directly: use of the infrastructure supervisor from the phone and acknowledgement of the agent guide by that supervisor. A private endpoint and an enrolled session are prerequisites. No live peer grant or project handover is inferred from this plan.

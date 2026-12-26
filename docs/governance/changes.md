@@ -121,3 +121,9 @@ The operator approved correcting stranded test clients in AM. The renewal launch
 a timed-out bridge immediately. It now requests orderly shutdown first. Both client runners unwind
 their existing cleanup on a stop signal. The [terminal check](../../scripts/dev/README.md#stopping-a-client-exercise)
 exercises an interrupted run and fails on a surviving client or private directory.
+
+### 26 December · Explicit resume and native agent tools
+
+The operator approved AN after a shell request for a mobile plan stopped work. The native session tools in [the guide](../agent.md) replace multiline shell input for structured calls. They preserve application authentication, local routing and the client’s own approvals. An existing terminal is reused without starting a second conversation just to change settings.
+
+A deliberate resume restores the same authorized thread without a new phone prompt. A restart of the controller alone preserves filing. Verify both with `tests/access/filing.php`. Read the [handover exercise](../design/handover.md) before considering any real change of supervisor. The exercise only uses temporary state.

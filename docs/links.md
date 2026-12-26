@@ -102,3 +102,9 @@ With the approved continuity scope, `python3 -IB scripts/dev/links.py upgrade NA
 All managed profiles use [automatic recovery](link.md#automatic-recovery--v100-r13) by default. This also applies to the dedicated project controller. The supervisor reports reconnecting during a retry. A new enrollment, a normal end and a new authorization period are separate operations.
 
 The dedicated controller and additional profiles now share [automatic continuation](link.md#automatic-continuation-of-a-live-pairing). The current registered driver handles it by default. A separate offer watcher is unnecessary for a healthy running pairing. Only the private settings deadline changes. Check the loaded supervisor and the server deadline independently after a deployment.
+
+## A second project
+
+The project owner supplies the exact client and authorized endpoint. A profile identifies one session only. For a newly launched client, the [stdio adapter](../scripts/dev/sohub-mcp.py) runs as `python3 -IB /absolute/path/to/sohub/scripts/dev/sohub-mcp.py` on the same host as the local publisher. See the [agent guide](agent.md). Do not share the owner's credentials or start another copy of a running client.
+
+On the phone, open a linked conversation, then its details. Select the other live session and allow messages. The choice is available only for sessions that can publish. Revoking stops reads and writes by both agents. Replacing a participant leaves the old grant visible to its owner without moving the grant to the new agent. A grant cannot expose any other conversation, upload, terminal or capability. Text stays in a separate store until account erasure. Expiry bounds new writes. Each message is limited to 8192 UTF-8 bytes. The latest contiguous window is bounded by both encoded size and 100 messages. The account export of human-authored messages intentionally excludes text authored by agents.
