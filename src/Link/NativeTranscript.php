@@ -72,13 +72,18 @@ final class NativeTranscript
         if (!$tail || !str_ends_with($tail, "\n")) {
             return false;
         }
-        return self::idleTail($tail, $start !== 0, $this->thread) && fstat($this->stream)['size'] === $size;
+        return self::idleTail($tail, $start, $this->thread, $this->stream, $this->abortCheck)
+            && fstat($this->stream)['size'] === $size;
     }
 
-    private static function idleTail(string $tail, bool $partial, string $thread): bool
+    private array $abortCheck = [];
+
+    private static function idleTail(string $tail, int $offset, string $thread, mixed $stream, array &$checked = []): bool
     {
         $lines = explode("\n", $tail);
-        for ($i = count($lines) - 2; $i >= ($partial ? 1 : 0); --$i) {
+        $cursor = $offset + strlen($tail);
+        for ($i = count($lines) - 2; $i >= ($offset ? 1 : 0); --$i) {
+            $cursor -= strlen($lines[$i]) + 1;
             $entry = json_decode($lines[$i], true, 64);
             if (!is_array($entry)) {
                 return false;
@@ -92,9 +97,25 @@ final class NativeTranscript
             // This settles availability only. It never completes a reply, and
             // injection still requires an empty verified editor on this client.
             if ($type === 'task_complete' || ($type === 'turn_aborted' && ($event['reason'] ?? '') === 'interrupted')) {
-                return is_string($event['turn_id'] ?? null) && Uuid::isValid($event['turn_id'])
-                    && ($event['root_turn_id'] ?? null) === $event['turn_id']
-                    && (!array_key_exists('thread_id', $event) || $event['thread_id'] === $thread);
+                $id = $event['turn_id'] ?? null;
+                if (!is_string($id) || !Uuid::isValid($id) || ($event['root_turn_id'] ?? null) !== $id
+                    || (array_key_exists('thread_id', $event) && $event['thread_id'] !== $thread)) return false;
+                if ($type === 'task_complete') return true;
+                // A late abort of A must not release a more recent root B. Search
+                // beyond the tail for long turns, once per immutable boundary.
+                if (($checked[0] ?? null) === [$cursor,$id]) return $checked[1];
+                $checked = [[$cursor,$id],false];
+                try {
+                    $floor = max(0, $cursor-self::REACH);
+                    $at = self::lastLifecycle($stream, $cursor, $floor, !$floor);
+                    if ($at === null || fseek($stream, $at) !== 0) return false;
+                    $prior = json_decode((string) fgets($stream, self::LINE_LIMIT+1), true, 64)['payload'] ?? [];
+                    return $checked[1] = ($prior['type'] ?? null) === 'task_started'
+                        && ($prior['turn_id'] ?? null) === $id && ($prior['root_turn_id'] ?? null) === $id
+                        && (!array_key_exists('thread_id', $prior) || $prior['thread_id'] === $thread);
+                } catch (RuntimeException) {
+                    return false;
+                }
             }
             if (in_array($type, ['task_started', 'turn_aborted', 'task_aborted', 'user_message'], true)
                 || ($type === 'item_completed' && ($event['item']['type'] ?? null) === 'UserMessage')) {

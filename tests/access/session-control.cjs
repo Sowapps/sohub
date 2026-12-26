@@ -13,12 +13,14 @@ module.exports=async(context,base)=>{
     const point={id,name:'Sample session',activity,session_until:new Date(Date.now()+3600000).toISOString(),
         capabilities:['sync.session.v1','terminal.capture.v1','text.receive.v1']};
     const control={automatic:false,auto_supported:true,live,client:'Claude'};
+    const second={...point,id:key(),name:'Other conversation',activity:{...activity,capture_hint:undefined}};
+    let another=false,holdFirst=false,releaseFirst;
     let delayed,unblock,lose=true;
     let count=0,commands=0,down=false,results=0,details=0,deny=false;
     await page.route(base+'/app/v1/**',async route=>{
         const url=route.request().url();
         let result={items:[]};
-        if (url.includes('contacts.list') && !url.includes('filed=true')) result={items:[point]};
+        if (url.includes('contacts.list') && !url.includes('filed=true')) result={items:another?[point,second]:[point]};
         if (url.includes('messages.list')) result={items:[],session_until:point.session_until,activity};
         if (url.includes('sessions.preferences')) result={id,mode:'explicit',detail:'dialogue',catch_up:5,revision:1};
         return route.fulfill({json:{result}});
@@ -46,6 +48,10 @@ module.exports=async(context,base)=>{
         }
         if (deny) return route.fulfill({status:404});
         if (req.url().endsWith(ticket) && !results++) return route.abort();
+        if (holdFirst && req.url().endsWith(ticket)) {
+            holdFirst=false;
+            await new Promise(resolve=>{releaseFirst=resolve;});
+        }
         if (req.method()==='GET') return route.fulfill({json:req.url().endsWith(ticket)?{state:'sent'}:control});
         const data=req.postDataJSON();
         assert.equal(data.live,live);
@@ -56,6 +62,10 @@ module.exports=async(context,base)=>{
         }
         assert.deepEqual(data,{live,action:'cancel'});
         commands++;
+        if (req.url().endsWith(second.id)) {
+            await page.evaluate(()=>active.point.archived_at=new Date().toISOString());
+            return route.abort();
+        }
         return route.fulfill({status:202,json:{ticket,state:'pending'}});
     });
     try {
@@ -109,6 +119,25 @@ module.exports=async(context,base)=>{
         await page.locator('.screenShot').waitFor({state:'detached'});
         await page.locator('#itemMenu[open]').waitFor({state:'detached'});
         assert.equal(await page.locator('#itemMenu button').count(),0);
+        // A delayed result must not replace another chat's uncertain receipt.
+        another=true;
+        holdFirst=true;
+        await page.locator('#details').click();
+        await page.locator('#terminalCancel').click();
+        for(let i=0;!releaseFirst && i<100;i++) await page.waitForTimeout(25);
+        assert(releaseFirst);
+        await page.evaluate(()=>document.querySelector('#sessionDetails').close());
+        await page.locator('#back').click();
+        await page.getByText(second.name,{exact:true}).first().click();
+        await page.locator('#details').click();
+        await page.locator('#terminalCancel').click();
+        await page.getByText(t.cancelUnknown,{exact:true}).waitFor();
+        releaseFirst();
+        await page.waitForTimeout(200);
+        await page.evaluate(()=>{delete active.point.archived_at;document.querySelector('#sessionDetails').close();});
+        await page.locator('#details').click();
+        await page.getByText(t.cancelUnknown,{exact:true}).waitFor();
+        assert.equal(commands,3);
         assert.deepEqual(errors,[]);
         console.log('Single temporary capture, double press, sent status and no offline replay passed.');
     } finally {await page.close();}

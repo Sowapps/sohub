@@ -18,8 +18,19 @@ $input = $event('item_completed', ['thread_id' => $thread, 'item' => [
 $end = $event('task_complete', ['last_agent_message' => 'final']);
 $idleTail = new ReflectionMethod(\Sowapps\SoHub\Link\NativeTranscript::class, 'idleTail');
 $interrupted = $event('turn_aborted', ['reason'=>'interrupted']);
-$idleAfter = static fn (...$events) => $idleTail->invoke(null,
-    implode("\n", array_map(json_encode(...), $events))."\n", false, $thread);
+$idleAfter = static function (...$events) use ($idleTail, $thread) {
+    $stream = fopen('php://temp','w+b');
+    $text = implode("\n", array_map(json_encode(...), $events))."\n";
+    fwrite($stream,$text);
+    $offset = max(0,strlen($text)-2097152);
+    return $idleTail->invoke(null,substr($text,$offset),$offset,$thread,$stream);
+};
+$newer = (string) Uuid::v7();
+$nextRoot = $event('task_started', ['turn_id'=>$newer,'root_turn_id'=>$newer]);
+if ($idleAfter($start, $input, $nextRoot, $interrupted) || $idleAfter($interrupted)
+    || $idleAfter($start, $end, $interrupted)) throw new RuntimeException('Stale interruption');
+$large = ['type'=>'response_item','payload'=>str_repeat('a',1100000)];
+if (!$idleAfter($start, $large, $large, $interrupted)) throw new RuntimeException('Long interruption');
 if (!$idleAfter($start, $input, $interrupted) || !$idleAfter($end)) throw new RuntimeException('Ended root still busy');
 foreach ([$start, $input, $event('turn_aborted', []), $event('task_aborted', ['reason'=>'interrupted']),
     $event('turn_aborted', ['reason'=>'interrupted', 'root_turn_id'=>(string) Uuid::v7()]),

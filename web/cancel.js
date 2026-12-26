@@ -9,7 +9,7 @@
     const valid = value=>typeof value==='string' && /^[a-f0-9-]{36}$/i.test(value);
     const busy = new Set();
     // Keep only the last brief result for this view, never an action to retry.
-    let last;
+    const results=new WeakMap();
     function show(text='',confirmed=false) {
         status.textContent=text;
         status.classList.toggle('confirmed',confirmed);
@@ -17,7 +17,7 @@
     function feedback(chat,text) {
         const confirmed=text===t.cancelDismissed;
         if (blocked) return;
-        last={chat,id:chat.point.id,text,confirmed,until:Date.now()+60000};
+        results.set(chat,{id:chat.point.id,text,confirmed,until:Date.now()+60000});
         if (sheet.open && active===chat) show(text,confirmed);
     }
     let visit=0;
@@ -48,7 +48,8 @@
         label.hidden=true;
         show();
         if (!chat) return;
-        if (last?.chat===chat && last.id===chat.point.id && Date.now()<last.until) show(last.text,last.confirmed);
+        const last=results.get(chat);
+        if (last?.id===chat.point.id && Date.now()<last.until) show(last.text,last.confirmed);
         reflect(chat.point.id);
         if (manual.disabled || blocked || !navigator.onLine || chat.point.archived_at) return;
         try {
@@ -116,7 +117,7 @@
             }
             else feedback(chat,accepted ? t.cancelUnknown :
                 error.status===429 ? t.cancelBusy :
-                [401,403,404].includes(error.status) || chat.point.archived_at ? t.cancelUnavailable :
+                [401,403,404].includes(error.status) || (!submitted && chat.point.archived_at) ? t.cancelUnavailable :
                 submitted ? t.cancelUnknown : !navigator.onLine ? t.cancelOffline : t.cancelFailed);
         } finally {
             busy.delete(id);
