@@ -4,6 +4,10 @@
 
 For each change to working practices, update the affected instructions and scripts in the same lot. Add a dated entry here stating the source, prior behavior, new rule, reason, scope, verification and superseded instructions. Link the applicable rule or tool, its tests and any follow-up. Keep operator quotes, approvals, host details and raw evidence private. Revisit this log when resuming work. A suggested practice remains a proposal until authorized.
 
+## 26 December 2026 · AW · Preserve managed sessions
+
+The operator requires automatic recovery when an authorized agent is still running. Previously an interrupted relay could report an intentional end. [Profile recovery](../links.md#driver-failures) now checks the pinned client and pending state before continuing. Use the explicit stop command for retirement. Exercise the failure and refusal cases in [the release register](releases.md#aw--v120-r14-development-candidate--26-december). A deliberate closure or access withdrawal still wins.
+
 ## 26 December 2026 · AV · Measure delegated work and bound repeated reads
 
 The operator requested a measurable reduction after expensive supervision. Replace holder-only totals and repeated progress reads with [consolidated observations and checkpoint alerts](effort.md) and a [single matrix summary](../../scripts/dev/README.md#repeatable-checks). Keep quota observations separate. Test missing counters, duplicate dispatch, incomplete logs and both clients' decisions. Compare identical evidence before attributing a gain. This changes neither acceptance scope nor product versions. Recheck the target on comparable product work.

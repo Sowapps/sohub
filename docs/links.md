@@ -99,6 +99,13 @@ With the approved continuity scope, `python3 -IB scripts/dev/links.py upgrade NA
 
 ### Driver failures
 
+From v1.2.0-r14 the local profile controller distinguishes an interrupted transport from an intentional end. TERM and HUP on a managed relay with a recovery checkpoint preserve the current turn. Use `links.py stop NAME` for intentional retirement. The guard checks the exact process, pane, transcript, endpoint, owner and thread before starting a replacement. A missing or mismatched proof never falls back to a new enrollment during guard recovery. The same guard works with Codex and Claude.
+
+Private memory holds the current frame and pending reply. A failed launch leaves them available for another check. If a scheduled continuation crosses the technical deadline, the local controller can rotate both keys over a private pipe. The server requires the matching pair, original instance, current grants and a valid view on the original device. It checks withdrawals and competing sessions in the transaction. An interrupted rotation reuses the pending request. Resolve which pair was committed before replacing an expired request. Neither credentials nor raw recovery data belong in logs, backups or Git.
+
+An expired browser login can require signing in again. Deliberate closure, a replaced terminal, revocation and loss of all volatile proof remain distinct from a network interruption. A machine reboot that lost the original client and its memory cannot prove the same live session. Inspect `relay-check.py NAME` before any intervention. Never retype an uncertain delivery.
+
+
 All managed profiles use [automatic recovery](link.md#automatic-recovery--v100-r13) by default. This also applies to the dedicated project controller. The supervisor reports reconnecting during a retry. A new enrollment, a normal end and a new authorization period are separate operations.
 
 The dedicated controller and additional profiles now share [automatic continuation](link.md#automatic-continuation-of-a-live-pairing). The current registered driver handles it by default. A separate offer watcher is unnecessary for a healthy running pairing. Only the private settings deadline changes. Check the loaded supervisor and the server deadline independently after a deployment.

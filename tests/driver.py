@@ -260,6 +260,17 @@ driver['supervise']([sys.executable,'-c','print("first")'],os.environ,link,os.en
     with patch('time.sleep',lambda seconds:real_sleep(.015)):
         assert start([],os.environ,link,dict(os.environ,SOHUB_DRIVER_HANDOVER='1'),output,lambda:None,lambda:None,deadline,package,folder=folder)==0
     assert (root/'resumed').exists() and not list(folder.iterdir()), 'Nothing remains after a normal end'
+    # A supervisor interruption keeps the same volatile state, unlike
+    # a deliberate stop. The child receives TERM and a normal stop uses INT.
+    (folder/'frame').write_bytes(b'paired')
+    (folder/'turns').write_bytes(b'answer')
+    with patch.dict(start.__globals__, _drive=Mock(side_effect=driver['Interrupted'](0))):
+        try:
+            start([],os.environ,link,os.environ,output,lambda:None,lambda:None,deadline,package,folder=folder)
+        except driver['Interrupted']:
+            pass
+    assert (folder/'turns').read_bytes()==b'answer' and (folder/'frame').read_bytes()==b'paired'
+    driver['forget'](folder)
     if Path('/run/user',str(os.getuid())).is_dir():
         place = driver['vault']('test-'+uuid.uuid4().hex[:8])
         assert place.stat().st_mode & 0o777 == 0o700

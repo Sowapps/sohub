@@ -16,6 +16,7 @@ final class HostSession implements PublisherSession
 {
     private ?array $closing = null;
     private bool $ended = false;
+    private bool $supervised = false;
 
     private function __construct(
         private readonly DeliveryTransport $host,
@@ -82,6 +83,13 @@ final class HostSession implements PublisherSession
         return !$this->ended && !$this->closing && time() < $this->until;
     }
 
+    // After recovery is armed an inconclusive probe must not retire the
+    // remote contact. The supervisor independently checks the exact process.
+    public function supervised(): void
+    {
+        $this->supervised = true;
+    }
+
     public function observe(): bool
     {
         if (time() >= $this->until) {
@@ -91,6 +99,7 @@ final class HostSession implements PublisherSession
             return false;
         }
         if ($this->closing || !$this->binding->attached()) {
+            if (!$this->closing && $this->supervised) throw new LinkUnavailable('Local binding unavailable.');
             $this->end();
             return false;
         }

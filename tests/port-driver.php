@@ -53,6 +53,20 @@ $binding->live = true;
 if ($session->observe() || count($remote->calls) !== 2) throw new LogicException('A replacement inherited a lease.');
 echo "External session driver, capabilities, pause and retirement passed.\n";
 
+$binding->ready = true;
+$managed = $start();
+$managed->supervised();
+$binding->live = false;
+try {
+    $managed->observe();
+    throw new LogicException('A failed check did not stop the driver.');
+} catch (Sowapps\SoHub\Link\LinkUnavailable) {
+    if (count($remote->calls)!==3) throw new LogicException('A temporary failure retired the contact.');
+}
+$managed->end();
+if ($managed->active() || count($remote->calls)!==4) throw new LogicException('Explicit end ignored.');
+echo "An inconclusive managed probe stops delivery without closing the contact.\n";
+
 $evidence = new class implements DeliveryEvidence {
     public ?array $value = null;
     public function acknowledgement(): ?array { return $this->value; }

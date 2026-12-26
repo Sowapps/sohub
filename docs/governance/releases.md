@@ -485,3 +485,18 @@ The operator approved one review path from the list and the shortcut, device rec
 | Delivery | Rehearse migrations 048 and 049 with retained records. Run the release matrix, verify a backup and check both relay bindings after delivery. | Do not accept client tests on changed client inputs. Never recover a production database by just reverting code. |
 
 Keep the device update, cold and repeated launches, browser return, delayed image share, address bar and dictation trial open until observed. No new stable publication or gateway change.
+
+## AW · v1.2.0-r14 development candidate · 26 December
+
+The operator approved automatic recovery of the same authorized session in AW v1. The service, local and remote connector version labels and APK use the common revision. No change to stable status or the v1.1 denominator. [Managed recovery](../links.md#driver-failures) applies to both local client adapters.
+
+| Requirement | Acceptance | Refusal or limit |
+| --- | --- | --- |
+| Preserve the conversation | Interrupt the relay repeatedly on Codex and Claude, including a pending turn in the disposable bridge. Expect one registration and one correlated reply. | An unverified process, owner, log or device cannot resume. An inconclusive observation cannot authorize a write. |
+| Continue across downtime | Check a delayed rotation, a lost response and the same pending queue in the access fixture. Keep the archived state during technical recovery. | Deny withdrawn access, obsolete keys and a competing registration. Do not treat an unavailable viewer as approval. |
+| Keep the phone independent | In the outage scenario close the browser page. Recover history, pending receipt and reply when the page returns. | This simulates absence. Physical Android locking and reception on the device require separate evidence. |
+| Respect a deliberate stop | A session ended by the owner stays closed. Verify the intentional stop in local link tests. | A lost transport alone cannot establish that the agent or the conversation has ended. |
+
+### Retained after the AW v1 proposal
+
+Operator decision on 26 December, consistent with the earlier request on 25 December. The only decision button on a plan must be **GO**. Keep the usual composer and its options for comments and change requests. A text response does not approve any revision. Existing secondary plan choices in the AU design and tests must be reconciled in the next approved plan UI work. Update the design and workshop first. Retain the source of each decision separately from implementation choices. A full historical evidence audit remains a proposal.

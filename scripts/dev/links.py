@@ -281,7 +281,7 @@ def remember(folder, cfg, pinned, recovering):
     os.replace(pending,target)
 
 
-def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume_turns=None):
+def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume_turns=None, enrollment=None):
     cfg = load(name)
     if profile is not None and cfg != profile:
         raise ValueError("Renewal profile changed")
@@ -315,6 +315,13 @@ def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume
     # A new offer names its conversation, so that the phone continues the same thread after a close.
     offer_cmd = [*compose, 'php', 'scripts/offer.php', cfg['actor'], cfg['org'], cfg['label'], deadline,
                  *(renewal or ('--thread', thread_key(cfg)))]
+    if enrollment is not None:
+        # A local migration can supply a one-time registration pipe. It may
+        # only address its exact, still running client and never an active link.
+        if (profile is None or expected is None or package or renewal or folder is None
+                or resume_turns is not None or identity(cfg)!=expected):
+            raise ValueError('Not a new registration on the selected client')
+        offer_cmd = enrollment(cfg,pinned)
     host = dict(env, SOHUB_ORIGIN='https://sohub.forge.sowapps.com',
                 SOHUB_MCP_ORIGIN='https://sohub-mcp.forge.sowapps.com', SOHUB_FORGE_LOOPBACK='1',
                 SOHUB_SESSION_IMAGES='1', SOHUB_SESSION_SHARING='1', SOHUB_SESSION_OUTBOUND='1', SOHUB_SESSION_CAPTURE='1',

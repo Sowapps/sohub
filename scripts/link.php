@@ -149,6 +149,7 @@ try {
         fclose($pipe);
         unset($packet);
         $checkpoint = true;
+        if (getenv('SOHUB_RECOVER_SIGNALS') === '1') $session->supervised();
     }
     unset($sessionKey,$credential);
     if ($resuming) {
@@ -268,7 +269,11 @@ try {
         usleep(max(50000, min(500000, intdiv($pollAt - hrtime(true), 1000))));
     }
 } catch (Throwable $failure) {
-    if ($checkpoint && (!$stop || $interrupted) && $session?->active()
+    if (!$checkpoint && ($resuming ?? false) && $managed && getenv('SOHUB_RECOVER_SIGNALS') === '1'
+        && ($failure instanceof LinkUnavailable || $failure instanceof LinkThrottled)) {
+        // Discovery can fail before the replacement publisher exists.
+        $status = 76;
+    } elseif ($checkpoint && (!$stop || $interrupted) && $session?->active()
         && (!($resuming ?? false) || ($connected ?? false)
             || $failure instanceof LinkUnavailable || $failure instanceof LinkThrottled)) {
         fwrite(STDERR, "Reconnecting the same session.\n");
