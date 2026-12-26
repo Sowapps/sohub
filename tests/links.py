@@ -211,7 +211,10 @@ with tempfile.TemporaryDirectory(dir='/tmp') as raw:
     def record(args, *a, **k):
         calls.append(list(args))
         return Mock(returncode=1)
-    with patch('subprocess.run', record):
+    def mapped(*parts):
+        return private/'run' if parts == ('/run/user',) else Path(*parts)
+
+    with patch('subprocess.run', record), patch.dict(glob, Path=mapped):
         links['stop']('alpha')
         links['listing']()
     assert calls and all(call[0] == 'tmux' for call in calls)
