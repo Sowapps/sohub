@@ -178,6 +178,9 @@ def main():
     args_cli = options(args.write)+['--output-format','json','--model','sonnet','--effort','medium','--max-turns','95']
     started = time.monotonic()
     report = dict(state='running',revision=sp.check_output(['git','rev-parse','HEAD'],cwd=work,text=True).strip())
+    scope = ROOT/'local/supervisor/active.json'
+    if scope.exists():
+        report.update(client='claude',plan=json.loads(scope.read_text())['plan'],started=time.time())
     def save():
         write_atomic(job/'status.json',json.dumps(report,indent=2)+'\n')
     if not record_runner(job):

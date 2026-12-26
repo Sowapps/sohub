@@ -1,0 +1,128 @@
+# @author Florent HAZARD <f.hazard@sowapps.com>
+"""Replay synthetic counters without reading a real conversation or launching a client."""
+import json
+import os
+from pathlib import Path
+import runpy
+import tempfile
+import unittest
+from unittest.mock import patch
+import uuid
+
+tool = runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/dev/effort.py'))
+stamp = '2026-01-02T10:00:00Z'
+start = tool['instant'](stamp)
+metric = dict(input_tokens=42, cached_input_tokens=40, output_tokens=3)
+claude = dict(input_tokens=2, cache_creation_input_tokens=6, cache_read_input_tokens=23, output_tokens=8)
+
+
+def record(kind, **data):
+    return json.dumps(dict(timestamp=stamp, type=kind, payload=data)) + '\n'
+
+
+class Accounting(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.scope = self.root/'local/supervisor'
+        self.scope.mkdir(parents=True)
+        self.meta = dict(plan='M', holder='codex', approval='GO', review={})
+        self.owner = str(uuid.uuid4())
+        (self.scope/'thread').write_text(self.owner)
+        self.logs = self.root/'.codex/sessions/2026/01/02'
+        self.logs.mkdir(parents=True)
+        env = patch.dict(os.environ, {'CODEX_THREAD_ID':self.owner,'CODEX_HOME':str(self.root/'.codex')})
+        env.start()
+        self.addCleanup(env.stop)
+        self.log = self.session(self.owner)
+        self.reply = record('token_usage_record',thread_id=self.owner,response_id='one',usage=metric)
+
+    def session(self, key, parent=None):
+        path = self.logs/('rollout-2026-'+key+'.jsonl')
+        path.write_text(record('session_meta',id=key,timestamp=stamp,parent_thread_id=parent))
+        return path
+
+    def append(self, text):
+        with self.log.open('a') as out:
+            out.write(text)
+
+    def report(self):
+        return tool['collect'](self.root,self.meta,start,start+20,home=self.root)
+
+    def test_isolation_and_mirrors(self):
+        spawn = record('response_item',type='function_call',name='spawn_agent',call_id='child')
+        self.append(self.reply*2 + spawn + record('event_msg',type='token_count',
+                    info=dict(total_token_usage={'total_tokens':45},last_token_usage=metric)))
+        for parent in (self.owner, str(uuid.uuid4())):
+            child = str(uuid.uuid4())
+            with self.session(child,parent).open('a') as out:
+                out.write(self.reply)
+                out.write(record('token_usage_record',thread_id=child,response_id='two',usage=metric))
+        report = self.report()
+        self.assertEqual(report['gaps'],[])
+        self.assertEqual(report['missions'],1)
+        self.assertEqual(report['total'],dict(calls=2,input=84,fresh=4,cached=80,output=6,total=90))
+
+    def test_missing_and_invalid(self):
+        self.append(record('response_item',type='function_call',name='spawn_agent',call_id='absent'))
+        self.append(record('token_usage_record',thread_id=self.owner,response_id='two',
+                           usage={**metric,'cached_input_tokens':43}))
+        self.append(self.reply.replace(stamp,'2026-01-02T09:59:59Z'))
+        self.assertIn('mission count mismatch',self.report()['gaps'])
+        self.assertIn('missing Codex counter',self.report()['gaps'])
+        self.assertEqual(self.report()['total']['calls'],0)
+
+    def test_partial_and_legacy(self):
+        self.append(record('event_msg',type='token_count',info=dict(
+            total_token_usage={'total_tokens':45},last_token_usage=metric))*2 + self.reply[:-2])
+        result = self.report()
+        self.assertEqual(result['total']['calls'],1)
+        self.assertIn('partial line',result['gaps'])
+        self.assertIn('legacy snapshot estimate',result['gaps'])
+
+    def test_counter_only_compaction(self):
+        self.append(self.reply + record('token_usage_record',thread_id=self.owner,
+                                        response_id='summary',usage=metric))
+        self.assertEqual(self.report()['total']['total'],90)
+
+    def test_wrong_owner(self):
+        with patch.dict(os.environ,CODEX_THREAD_ID=str(uuid.uuid4())):
+            with self.assertRaises(ValueError):
+                self.report()
+
+    def test_claude_stream_blocks(self):
+        self.meta['holder']='claude'
+        (self.scope/'claude-thread').write_text(self.owner)
+        path = self.root/'.claude/projects/project'/(self.owner+'.jsonl')
+        path.parent.mkdir(parents=True)
+        item=dict(type='assistant',sessionId=self.owner,requestId='one',timestamp=stamp)
+        path.write_text(''.join(json.dumps(dict(item,message=dict(usage={**claude,'output_tokens':n})))+'\n'
+                                for n in (1,8)))
+        self.assertEqual(self.report()['total'],dict(calls=1,fresh=8,cached=23,input=31,output=8,total=39))
+
+    def test_helper(self):
+        self.append(self.reply)
+        path = self.root/'local/assignments/reader/status.json'
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps(dict(plan='M',client='claude',started=start,state='review',usage=claude)))
+        self.assertEqual(self.report()['missions'],1)
+        self.meta['review']['claude_jobs']=['reader','reader']
+        result = self.report()
+        self.assertEqual(result['total']['total'],84)
+        self.assertIn('Claude helper call count unavailable',result['gaps'])
+        path.unlink()
+        self.assertIn('missing assignment counters',self.report()['gaps'])
+
+    def test_no_follow_and_no_content(self):
+        self.append(self.reply)
+        self.append(record('event_msg',type='user_message',message='private text'))
+        self.assertNotIn('private text',json.dumps(self.report()))
+        self.log.rename(self.root/'foreign')
+        self.log.symlink_to(self.root/'foreign')
+        with self.assertRaises(ValueError):
+            self.report()
+
+
+if __name__ == '__main__':
+    unittest.main()

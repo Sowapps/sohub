@@ -2,6 +2,10 @@
 
 The project lead maintains this register across plans and sessions. Record each retained need when it is agreed, even if its release is unknown. Link to the detailed criteria instead of duplicating them. Keep the original source and dated interpretation in the private record. Only an approved plan authorizes implementation.
 
+## AV · Supervision only · 26 December 2026
+
+[Usage and review tools](effort.md) keep the v1.2.0-r13 development artifacts and the v1.1 acceptance decision unchanged. No product increment or release.
+
 ## Delivery numbering
 
 Operator decision, 24 December 2026. Every delivery report includes a version and the verified revision. Use `vX.Y.Z-rN` for unpublished candidates and `vX.Y.Z` for stable releases. Publishing a commit on the default branch does not make it stable.

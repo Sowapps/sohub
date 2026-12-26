@@ -39,6 +39,8 @@ Review earlier measurements before estimating. Separate reusable work, newly add
 
 ## During execution and at closure
 
+Apply [the model use rules](effort.md) to both clients. Choose a comparable baseline, budget the holder and missions together, check at lot boundaries and reconcile usage at closure.
+
 Record the initial clock time, forecast, active assignments, session counters and available shared quotas. During execution, include active assignments and the estimated finish in each update. Use Paris time implicitly. Keep revised forecasts separate.
 
 Check each feature immediately with a successful journey and a meaningful counterexample. Record the evidence, fix failures and repeat the affected checks. Keep incomplete work open and continue independent work. Reserve the final review for interactions between features, regression risk and the actual change against the approved scope.

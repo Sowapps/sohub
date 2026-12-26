@@ -130,6 +130,16 @@ After a session is closed from the phone, `python3 -IB scripts/dev/links.py star
 
 ## Repeatable checks
 
+After GO, run one command per step. See [model use](../../docs/governance/effort.md) for private settings, authorized mobile alerts and reconciliation.
+
+| Command | Result |
+| --- | --- |
+| `python3 -IB scripts/dev/work.py prepare` | From a clean approved baseline, create the private work checkout once. Stop if it already exists. |
+| `python3 -IB scripts/dev/work.py audit` | In the work checkout, check changed paths and headers since the approved base. Review removals and content separately. |
+| `python3 -IB scripts/dev/work.py work` | After committing, wait for the selected suites. Inspect the private summary under `local/checks/`. Use `release` or `stable` for the corresponding matrix. This command never publishes. |
+| `python3 -IB scripts/dev/effort.py` | In the primary checkout, show observed totals and gaps without reading message content into the report. |
+| `python3 -IB scripts/dev/budget.py preview` | Compare with the approved plan budget locally. |
+
 Exercise [ordered mobile messages](../../docs/protocol/batch.md) with `php tests/terminal-batch.php` and `php tests/access.php --batch` in the disposable database environment. The first checks native handoff and locking. The second covers server correlation, rejection and the combined image and plan. Both run in the release matrix. For the mobile scenarios use the `archives` and `guided` browser parts.
 
 For continuous directory, inbox or history changes run `bash scripts/dev/pressure.sh run` with the project PHP runtime, dependencies, psql and a locally available PostgreSQL 18 image on rootless Docker. It uses a disposable, networkless database on a private socket with one CPU and 512 MiB. Never run the load on an installed database. Two application processes each perform 50 openings. Reject missing or misordered messages, loss of a backend, recovery or a retained revoked segment. Compare peak cgroup bytes and per-reader times across runs on the same host.

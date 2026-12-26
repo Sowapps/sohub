@@ -32,6 +32,10 @@ End every supervisor session name with its client, Codex or Claude, and keep tha
 
 Record the operator's remarks received during work in the plan's private state file, answer each in one sentence and continue. Keep that file current so that a context compaction loses nothing. Resolve unexplained files or state yourself, without losing data, and keep the checkout clean between plans.
 
+## Model usage
+
+Apply [the shared operating practice](docs/governance/effort.md) to both clients. Read only the files and intervals needed for the decision. Prefer a single bounded result over repeated log reads. Specify the deliverable, paths, acceptance and budget of each independent assignment. At lot boundaries and closure check the consolidated counters and name any gaps. Never trade away an acceptance case, review or approval for a budget target.
+
 ## Systematic challenge
 
 Use the [four review stages](docs/governance/planning.md#systematic-review) on every plan. Challenge the workflow as well as the implementation. Read the prior measurements and open improvements before proposing work. Record a simpler alternative, an observation, an independent counter-review and a tested failure case before publishing. Revisit unresolved findings at closure. A finding never authorizes extra scope.

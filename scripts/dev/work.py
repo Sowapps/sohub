@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+# @author Florent HAZARD <f.hazard@sowapps.com>
+"""Prepare, audit or check one approved plan. Never integrate or publish."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import stat
+import subprocess as sp
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+DEV = ROOT / 'scripts/dev'
+METER = runpy.run_path(str(DEV/'effort.py'))
+HEADER = b'@author Florent HAZARD <f.hazard@sowapps.com>'
+DENIED = {'.git', '.codex', 'local', 'share', 'vendor', 'node_modules', '.gradle'}
+SUITE = re.compile(r'[a-z][a-z0-9-]*')
+
+
+def git(root, *args):
+    return sp.check_output(['git', *args], cwd=root, stderr=sp.PIPE, timeout=90)
+
+
+def pinned(root, revision):
+    return (git(root, 'rev-parse', 'HEAD').decode().strip() == revision
+            and not git(root, 'status', '--porcelain'))
+
+
+def prepare(root, record):
+    """Use only the active scope. Never copy other supervisor or service data."""
+    base, key = record['base'], record['plan'].lower()
+    if not METER['KEY'].fullmatch(record['plan']):
+        raise ValueError()
+    target = root/'local'/('plan-'+key)/'work'
+    if (not pinned(root, base) or target.resolve() != target or os.path.lexists(target)):
+        raise ValueError('Unsafe destination or changed baseline')
+    target.parent.mkdir(exist_ok=True, mode=0o700)
+    target.mkdir(mode=0o700)
+    git(root, 'clone', '--quiet', '--no-local', '--single-branch', str(root), str(target))
+    for name in ('user.name', 'user.email', 'core.hooksPath'):
+        value = git(root, 'config', '--get', name).decode().strip()
+        if name == 'core.hooksPath' and value != 'scripts/dev/hooks':
+            raise ValueError('Wrong hooks')
+        git(target, 'config', '--local', name, value)
+    git(target, 'config', '--local', 'sohub.supervisorRoot', str(root))
+    git(target, 'switch', '-qc', 'dev/'+key)
+    if not pinned(target, base) or not pinned(root, base):
+        raise ValueError('Baseline changed')
+    for path in ('supervisor', 'assignments', 'checks'):
+        (target/'local'/path).mkdir(mode=0o700, parents=True)
+    source = METER['private'](root/'local/supervisor/active.json')
+    if json.loads(source.read_text()) != record:
+        raise ValueError('Changed scope')
+    with (target/'local/supervisor/active.json').open('x') as out:
+        json.dump(record, out)
+    runtime = root/'local/runtime'
+    if runtime.is_dir() and runtime.resolve() == runtime:
+        (target/'local/runtime').symlink_to(runtime)
+    return 'Isolated checkout ready at '+str(target.relative_to(root))
+
+
+def audit(root, base):
+    """Check committed, staged and unstaged paths. Leave deletions for review."""
+    if not re.fullmatch('[a-f0-9]{40}', base):
+        raise ValueError()
+    git(root, 'merge-base', '--is-ancestor', base, 'HEAD')
+    git(root, 'diff', '--check', base)
+    names = set()
+    for args in [('diff','--name-only','-z',base), ('diff','--cached','--name-only','-z',base),
+                 ('ls-files','--others','--exclude-standard','-z')]:
+        names.update(os.fsdecode(path) for path in git(root, *args).split(b'\0') if path)
+    deleted = 0
+    for name in sorted(names):
+        path = root/name
+        if (path.resolve()!=path or not path.is_relative_to(root) or DENIED.intersection(Path(name).parts)
+                or path.name.startswith('.env') or path.suffix.lower() in {'.apk','.p12','.pfx','.jks','.key','.pem','.enc','.log'}):
+            raise ValueError('Unsafe path')
+        if not path.exists():
+            deleted += 1
+            continue
+        if not stat.S_ISREG(path.stat().st_mode):
+            raise ValueError('Unexpected file type')
+        if path.suffix in {'.php','.py','.sh','.java','.kt','.gradle','.sql','.js','.mjs','.tsx','.jsx','.cjs','.ts','.css','.html'}:
+            with path.open('rb') as stream:
+                if HEADER not in stream.read(600):
+                    raise ValueError('Missing source header')
+    return f'{len(names)} paths checked, {deleted} removals to review'
+
+
+def summary(text, code):
+    """Parse only the fixed matrix vocabulary. Never relay arbitrary tool output."""
+    lines = text.splitlines()
+    if not lines:
+        return None
+    parts = lines[0].split(' · ')
+    names = parts[-1].split()
+    if len(parts) != 3 or parts[0] != f'{len(names)} suites' or len(names) != len(set(names)):
+        return None
+    if not names or not all(SUITE.fullmatch(name) for name in names):
+        return None
+    done = {}
+    repeats = set()
+    for line in lines[1:]:
+        found = re.fullmatch(r'\d\d:\d\d:\d\d End ([a-z0-9-]+) (\d+)s exit (-?\d+)', line)
+        if found:
+            key, seconds, result = found.groups()
+            if key in done:
+                repeats.add(key)
+            done[key] = (int(seconds),int(result))
+    finish = re.fullmatch(r'Finished in (\d+) s · failed (.+) · passed only alone (.+)',lines[-1])
+    if not finish or set(names) != set(done):
+        return None
+    failed = sorted(name for name, row in done.items() if row[1])
+    unstable = sorted(repeats.difference(failed))
+    for group, actual in ((2,failed),(3,unstable)):
+        if sorted(finish[group].split()) != (actual or ['none']):
+            return None
+    if bool(code) != bool(failed):
+        return None
+    return dict(seconds=int(finish[1]), failed=failed, retried=unstable,
+                checks={name: row[0] for name,row in done.items()})
+
+
+def run(root, record, mode):
+    revision = git(root,'rev-parse','HEAD').decode().strip()
+    if not pinned(root,revision):
+        raise ValueError('Commit before acceptance')
+    checks = root/'local/checks'
+    if checks.resolve()!=checks:
+        raise ValueError()
+    checks.mkdir(mode=0o700,parents=True,exist_ok=True)
+    cmd = [sys.executable,'-IB','scripts/dev/matrix.py',mode]
+    if mode=='work':
+        cmd.append(record['base'])
+    with tempfile.NamedTemporaryFile(mode='w+',dir=checks,prefix=revision[:10]+'-matrix-',suffix='.txt',
+                                     delete=False) as out:
+        status = sp.run(cmd,cwd=root,stdin=sp.DEVNULL,stdout=out,stderr=sp.STDOUT).returncode
+        out.seek(0)
+        data = summary(out.read(), status)
+        log = Path(out.name)
+    if not data or not pinned(root,revision) or METER['record_for'](root)!=record:
+        raise SystemExit('Incomplete, stale or empty run. Inspect local/checks/'+log.name)
+    data.update(revision=revision,mode=mode)
+    with log.with_suffix('.json').open('x') as receipt:
+        json.dump(data,receipt)
+    print(revision[:10], mode, len(data['checks']), 'suites', data['seconds'], 's',
+          'failed', ','.join(data['failed']) or 'none', 'retried', ','.join(data['retried']) or 'none',
+          'evidence',log.name)
+    return status
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('action',choices=['prepare','audit','work','release','stable'])
+    args = parser.parse_args()
+    action = args.action
+    os.umask(0o077)
+    sp.run([sys.executable,'-IB',DEV/'authority.py','edit' if action=='prepare' else 'verify'],
+           cwd=ROOT,check=True,stdout=sp.DEVNULL)
+    record = METER['record_for'](ROOT)
+    if action=='prepare':
+        print(prepare(ROOT, record))
+    else:
+        print(audit(ROOT, record['base']),flush=True)
+        if action!='audit':
+            return run(ROOT, record, action)
+    return 0
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except (OSError, KeyError, TypeError, ValueError, sp.SubprocessError) as error:
+        raise SystemExit('Work check refused. '+(str(error) if type(error) is ValueError else 'Check scope, Git and evidence.'))

@@ -4,6 +4,10 @@
 
 For each change to working practices, update the affected instructions and scripts in the same lot. Add a dated entry here stating the source, prior behavior, new rule, reason, scope, verification and superseded instructions. Link the applicable rule or tool, its tests and any follow-up. Keep operator quotes, approvals, host details and raw evidence private. Revisit this log when resuming work. A suggested practice remains a proposal until authorized.
 
+## 26 December 2026 · AV · Measure delegated work and bound repeated reads
+
+The operator requested a measurable reduction after expensive supervision. Replace holder-only totals and repeated progress reads with [consolidated observations and checkpoint alerts](effort.md) and a [single matrix summary](../../scripts/dev/README.md#repeatable-checks). Keep quota observations separate. Test missing counters, duplicate dispatch, incomplete logs and both clients' decisions. Compare identical evidence before attributing a gain. This changes neither acceptance scope nor product versions. Recheck the target on comparable product work.
+
 ## 26 December 2026 · AU · Common version and remote controls
 
 The operator requested a single candidate number after the APK and service diverged. This supersedes referring to a previous package by the new service version. At every packaged delivery, record the [source manifest](../android.md#product-and-source-versions), actual APK digest, code and signer match. A version-only rebuild changes the file without requiring new component logic. Check the actual served files, both connector versions and the package. Keep installation evidence separate. Use the same [agent instructions](../agent.md) with both clients. Prefer an answerable card when a native menu would strand a mobile user. Test both a blocked menu and a refusal on the wrong screen.

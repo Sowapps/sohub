@@ -13,3 +13,7 @@ Never resolve a discrepancy by deleting a file, resetting a tree, dropping data,
 The operator reaffirmed hexagonal architecture as an original requirement. Apply the [boundary checks](../../docs/architecture.md) to new adapters. The operator requires a concrete next step in every report. Keep the report short and own the follow-up.
 
 The operator requested common interpretations across clients, including the rules for writing rules. Follow the [authoring guide](../../docs/governance/authoring.md) and run a blind comparison before changing an ambiguous instruction. Refuse an unapproved edit. Ask only for a decision that remains genuinely unresolved. The first comparison found two differences between stopping and asking. After clarification both clients matched the 18 expected outcomes. This records a tested sample and does not guarantee future client behavior.
+
+## 26 December 2026 · Cost and verification
+
+The operator requested a lower cost per outcome. Plan AV replaces lead-only totals with an [accounting procedure](../../docs/governance/effort.md) for the lead and its assignments. Keep token classes separate and use quota changes only as context. Use the same evidence requirements across clients. This decision does not change model selection, product scope or the publication boundary.
