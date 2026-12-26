@@ -15,7 +15,9 @@ use Sowapps\SoHub\Infrastructure\AuditKeys;
 use Sowapps\SoHub\Infrastructure\BearerIdentity;
 use Sowapps\SoHub\Infrastructure\Database;
 use Sowapps\SoHub\Infrastructure\McpSessions;
+use Sowapps\SoHub\Infrastructure\Realtime;
 use Sowapps\SoHub\Infrastructure\Services;
+use Sowapps\SoHub\Infrastructure\TerminalImage;
 use Sowapps\SoHub\Infrastructure\WebPush;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -82,7 +84,7 @@ function handleRequest(Request $request): Response
         if (str_starts_with($path, '/api/v1/terminal-image/')) {
             return (new TerminalImages($db, new BearerIdentity($db), 'api'))->handle($request);
         }
-        return (new Api($registry, new BearerIdentity($db), images: new Sowapps\SoHub\Infrastructure\TerminalImage($db)))->handle($request);
+        return (new Api($registry, new BearerIdentity($db), images: new TerminalImage($db)))->handle($request);
     }
     $client = $db->run("SELECT id FROM relying_party WHERE kind = 'hub' AND enabled AND redirect_uri = ?",
         [$hub.'/callback'])->fetchColumn();
@@ -93,7 +95,7 @@ function handleRequest(Request $request): Response
     if (str_starts_with($path, '/app/terminal-image/')) {
         return (new TerminalImages($db, $browser, 'web'))->handle($request);
     }
-    $web = new Web($registry, $browser, $hub, WebPush::configured($db), $account);
+    $web = new Web($registry, $browser, $hub, WebPush::configured($db), $account, Realtime::subscriptions());
     return (new HubSite($web, $browser))->handle($request);
 }
 

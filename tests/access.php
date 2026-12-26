@@ -7,6 +7,7 @@ use Sowapps\SoHub\Http\Web;
 use Sowapps\SoHub\Infrastructure\BearerIdentity;
 use Sowapps\SoHub\Infrastructure\Database;
 use Sowapps\SoHub\Infrastructure\Migrations;
+use Sowapps\SoHub\Infrastructure\Realtime;
 use Sowapps\SoHub\Protocol\Operation;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Uid\Uuid;
@@ -27,7 +28,7 @@ try {
     $f = new Fixture($db);
     $f->seed();
     $origin = 'https://hub.test';
-    $web = new Web($f->registry, $f, $origin);
+    $web = new Web($f->registry, $f, $origin, live: Realtime::subscriptions());
     $identity = new BearerIdentity(new Database($db));
     $api = new Api($f->registry, $identity);
     $call = function (Operation $op, array $data, int $status = 200, string $actor = 'phone',

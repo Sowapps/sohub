@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace Sowapps\SoHub\Infrastructure;
 
 use PDO;
+use Sowapps\SoHub\Application\CaptureRequests;
 use Sowapps\SoHub\Application\Context;
 use Sowapps\SoHub\Protocol\{Fault, Operation};
 use Symfony\Component\Uid\Uuid;
 
 /** A single short-lived request for a specific host instance and authenticated view. */
-final readonly class TerminalImage
+final readonly class TerminalImage implements CaptureRequests
 {
     private CurrentAccess $access;
 

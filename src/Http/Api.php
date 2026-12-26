@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Sowapps\SoHub\Http;
 
+use Sowapps\SoHub\Application\CaptureRequests;
 use Sowapps\SoHub\Application\Registry;
 use Sowapps\SoHub\Protocol\Fault;
 use Sowapps\SoHub\Protocol\Json;
@@ -14,8 +15,12 @@ use Symfony\Component\HttpFoundation\Request;
 
 final readonly class Api
 {
-    public function __construct(private Registry $registry, private IdentityProvider $identity, private string $audience = 'api',
-        private ?\Sowapps\SoHub\Infrastructure\TerminalImage $images = null) {}
+    public function __construct(
+        private Registry $registry,
+        private IdentityProvider $identity,
+        private string $audience = 'api',
+        private ?CaptureRequests $images = null,
+    ) {}
 
     public function handle(Request $request): JsonResponse
     {

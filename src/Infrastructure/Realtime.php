@@ -6,6 +6,7 @@ namespace Sowapps\SoHub\Infrastructure;
 
 use PDO;
 use Sowapps\SoHub\Application\Context;
+use Sowapps\SoHub\Application\LiveSubscriptions;
 use Sowapps\SoHub\Protocol\Operation;
 
 /**
@@ -62,6 +63,17 @@ final readonly class Realtime
     public static function topic(string $organization, string $point): string
     {
         return 'urn:sohub:live:'.$organization.':'.$point;
+    }
+
+    /** Read the optional relay configuration only after the browser view has been checked. */
+    public static function subscriptions(): LiveSubscriptions
+    {
+        return new class implements LiveSubscriptions {
+            public function grant(Context $caller): ?array
+            {
+                return Realtime::subscription($caller);
+            }
+        };
     }
 
     /** Subscription grant for /app/live, only for the caller's own source point. */

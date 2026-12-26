@@ -6,10 +6,11 @@ namespace Sowapps\SoHub\Infrastructure;
 
 use PDO;
 use Sowapps\SoHub\Application\Context;
+use Sowapps\SoHub\Application\PushSubscriptions;
 use Sowapps\SoHub\Protocol\Fault;
 use Sowapps\SoHub\Protocol\Operation;
 
-final readonly class WebPush
+final readonly class WebPush implements PushSubscriptions
 {
     public function __construct(private Database $db, private PushSender $sender, private string $secret)
     {

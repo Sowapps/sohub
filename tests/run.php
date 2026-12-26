@@ -21,6 +21,7 @@ try {
     $run(__DIR__.'/migrations.php');
     $run(__DIR__.'/backup.php');
     $f->seed();
+    $run(__DIR__.'/ports.php');
     $run(__DIR__.'/versioning.php');
     $run(__DIR__.'/directory.php');
     $run(__DIR__.'/mcp.php');

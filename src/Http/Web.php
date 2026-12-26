@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace Sowapps\SoHub\Http;
 
+use Sowapps\SoHub\Application\LiveSubscriptions;
+use Sowapps\SoHub\Application\PushSubscriptions;
 use Sowapps\SoHub\Application\Registry;
-use Sowapps\SoHub\Infrastructure\WebPush;
 use Sowapps\SoHub\Infrastructure\LocalEnrollment;
 use Sowapps\SoHub\Protocol\Fault;
 use Sowapps\SoHub\Protocol\Json;
@@ -24,8 +25,9 @@ final readonly class Web
         private Registry $registry,
         private IdentityProvider $identity,
         private string $origin,
-        private ?WebPush $push = null,
+        private ?PushSubscriptions $push = null,
         private ?string $accountOrigin = null,
+        private ?LiveSubscriptions $live = null,
     ) {}
 
     /** Removes the last list kept on this device, then goes on. */
@@ -280,7 +282,7 @@ final readonly class Web
             if ($request->headers->get('X-SoHub-View') !== $context) {
                 return new Response('', 403, $headers);
             }
-            $grant = \Sowapps\SoHub\Infrastructure\Realtime::subscription($viewer);
+            $grant = $this->live?->grant($viewer);
             return $grant ? new JsonResponse($grant, 200, $headers) : new Response('', 204, $headers);
         }
         if ($request->getPathInfo() === '/app/connect') {
