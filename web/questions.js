@@ -93,7 +93,7 @@ const questionBoard = (() => {
         if (state.intent) return 'unconfirmed';
         if (item.earlier || chat.point?.archived_at) return 'archived';
         // The newer version can be on another device of the same person: only the server knows it.
-        if (state.replaced || setAside(state)) return 'aside';
+        if (item.superseded || state.replaced || setAside(state)) return 'aside';
         const limit = until(item);
         if (limit !== null && Date.now() >= limit) return 'expired';
         if (blocked || !canWrite(chat.point) || !ANSWERABLE.includes(item.state)) return 'unavailable';

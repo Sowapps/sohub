@@ -24,7 +24,7 @@ module.exports = async function drawer(context,base) {
     item.content.images=[crypto.randomUUID()];
     const png = require('node:fs').readFileSync(__dirname+'/../../web/icon-192.png');
     const cursor = crypto.randomUUID();
-    let release, parked;
+    let release, parked, media = true;
     const delayed = new Promise(resolve=>{ release=resolve; });
     const waiting = new Promise(resolve=>{ parked=resolve; });
     const metrics=[];
@@ -39,13 +39,15 @@ module.exports = async function drawer(context,base) {
             }
             if (p.get('category')==='interactions') {
                 result = p.get('cursor')===cursor ? {items:[old,expired]} : {items:[latest,answered],next_cursor:cursor};
-            } else if (p.get('category')==='media') result.items=[item];
+            } else if (p.get('category')==='media') result.items=media ? [item] : [];
             else if (p.get('query')==='slow') {
                 parked();
                 await delayed;
                 result.items=[message('Late result')];
             } else if (p.has('query')) result.items=p.get('query')==='New plan' ? [latest] : [];
             else result.items=[latest];
+            if (result.items.length) result.history_scope='current-grant';
+            if (!p.has('category') && !p.has('query') && !p.has('message_id')) result.next_cursor=cursor;
         }
         return route.fulfill({json:{result}});
     });
@@ -103,16 +105,21 @@ module.exports = async function drawer(context,base) {
         await latestRow.waitFor();
         await page.keyboard.press('Escape');
         await panel.waitFor({state:'hidden'});
+        media = false;
         await page.evaluate(async data=>{
-            await pictures.add(active,new Blob([new Uint8Array(data)],{type:'image/png'}));
+            const item = await pictures.add(active,new Blob([new Uint8Array(data)],{type:'image/png'}));
+            item.at -= 3600000;
+            renderChat();
         },[...png]);
+        assert.equal(await page.locator('#history .screenShot').count(),0);
         await page.locator('#openDrawer').tap();
         await panel.getByRole('button',{name:copy.drawerMedia,exact:true}).tap();
         await panel.locator('.savedPicture button').tap();
         await page.locator('#terminalViewer').waitFor();
         assert(await page.locator('#terminalRefresh').isHidden());
         await page.locator('#terminalDelete').click();
-        await page.locator('#history .screenShot').waitFor({state:'detached'});
+        await page.waitForFunction(async()=>!(await pictures.album(active,false)).length);
+        media = true;
         await page.locator('#openDrawer').tap();
         await panel.getByRole('button',{name:copy.drawerMedia,exact:true}).tap();
         await panel.locator('.drawerTile img').waitFor();

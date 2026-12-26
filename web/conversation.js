@@ -6,17 +6,17 @@
     if (!log) return;
     const positions = new WeakMap();
     const jump = document.querySelector('#jumpLatest');
-    let tail, firstNew;
+    let tail, firstNew, beforeBurst;
     function showJump() {
         if (!jump) return;
         jump.hidden = pinned || !active;
-        if (jump.hidden) firstNew = null;
+        if (jump.hidden) firstNew = beforeBurst = null;
         jump.textContent = '↓ ' + (firstNew ? t.jumpNew : t.jumpLatest);
     }
     if (jump) jump.onclick = () => {
         if (firstNew && active?.history.some(row=>row.id===firstNew)) {
             const target = firstNew;
-            firstNew = null;
+            firstNew = beforeBurst = null;
             void revealMessage(active,target);
         } else {
             log.scrollTop = log.scrollHeight;
@@ -52,13 +52,16 @@
     function position() {
         if (!active || !log.clientHeight) return;
         if (contact !== active.point.id) {
-            firstNew = null;
+            firstNew = beforeBurst = null;
             anchor = positions.get(active);
             pinned = !anchor;
         } else if (sent !== active.last?.request_id) pinned = true;
-        else if (!pinned && tail && !firstNew) {
-            const previous = active.history.findIndex(row=>row.id===tail);
-            if (previous>=0) firstNew = active.history.slice(previous+1).find(row=>row.direction==='incoming')?.id;
+        else if (!pinned && tail) {
+            const previous = active.history.findIndex(row=>row.id===(beforeBurst || tail));
+            if (previous>=0) {
+                firstNew = active.history.slice(previous+1).find(row=>row.direction==='incoming')?.id;
+                if (firstNew) beforeBurst = active.history[previous].id;
+            } else firstNew = beforeBurst = null;
         }
         tail = active.history.at(-1)?.id;
         contact = active.point.id;

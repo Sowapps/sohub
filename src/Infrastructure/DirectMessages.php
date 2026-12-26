@@ -272,6 +272,13 @@ final readonly class DirectMessages implements Mailbox
                 CASE WHEN m.source_id=s.source AND m.channel='web' THEN m.request_id END AS original_request_id,
                 CASE WHEN jsonb_exists(m.content, 'form') THEN to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END AS question_until,
                 (SELECT a.id FROM message a WHERE a.in_reply_to = m.id AND jsonb_exists(a.content, 'answers')) AS answered_by,
+                CASE WHEN m.content #>> '{form,0,plan,key}' IS NOT NULL THEN EXISTS (
+                    SELECT 1 FROM message newer JOIN delivery known ON known.message_id=newer.id
+                    WHERE newer.organization_id=m.organization_id AND newer.source_id=m.source_id
+                        AND newer.target_id=m.target_id AND newer.created_at>m.created_at
+                        AND known.state IN ('transmitted','received','read')
+                        AND newer.content #>> '{form,0,plan,key}'=m.content #>> '{form,0,plan,key}'
+                ) END AS superseded,
                 (m.target_id=s.source AND m.channel='session' AND d.state='received'
                     AND EXISTS (SELECT 1 FROM delivery actual WHERE actual.id=d.id
                         AND actual.changed_at>=m.expires_at)) AS recovered,
@@ -365,6 +372,7 @@ final readonly class DirectMessages implements Mailbox
             }
             if ($row['body'] !== null) {
                 $item['content'] = json_decode($row['body'], flags: JSON_THROW_ON_ERROR);
+                if ($row['superseded']) $item['superseded'] = true;
                 $item['channel'] = $row['channel'];
                 if ($row['observed_as']) {
                     $item['observed_as'] = $row['observed_as'];

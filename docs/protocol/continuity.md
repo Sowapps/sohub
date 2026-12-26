@@ -129,6 +129,10 @@ A web conversation opens with a scoped `messages.list.v1` read of one, then four
 - `category=media` selects active sent messages with available image records for the caller. Viewing still needs a current image ticket. Screen pictures stored on the device use the existing viewer separately.
 - A category requires `contact_point_id` and is bound into pagination. `query` searches visible message text by literal, case-insensitive substring, at most 256 characters. Combine it with a category or omit the category to search the whole conversation. A rejected or expired cursor must not widen a read.
 
+An interaction with a newer delivered revision of the same plan may carry `superseded: true`, including when the replacement is outside the visible page. An existing answer remains visible. Superseded plans have no actionable controls.
+
 ### Browser transfer
+
+The default initial window contains five rows. When following the latest message, the browser may retain up to 25 already viewed contiguous rows as new rows arrive. Reading earlier messages preserves the current position. Missing intermediate pages are fetched on demand.
 
 Only the web adapter opts in. For scoped reads of up to five, the browser sends `X-SoHub-Recent: v1` followed by up to five comma-separated lowercase SHA-256 stamps of rows it still holds. The adapter first performs an ordinary authorized read. It hashes the complete serialized representation, including receipt and answer data. The optional top-level `recent` array lists stamps in newest-first order. Consume one item from `result.items` for each stamp not supplied by the browser. Always replace order and metadata from this response. A changed receipt changes its stamp. A malformed hint returns a full page. Discard incomplete reconstructions and never combine different conversations. The cache is in memory only, scoped per conversation and view. No request or response contains a capability to read other data. API and MCP clients retain normal complete pages.

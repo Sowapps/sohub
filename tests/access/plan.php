@@ -34,6 +34,8 @@ $f->check($view['content']['form'][0]['plan']['version'] === 1 && $view['content
 $later();
 $secondPlan = $ask('plan.two', $decision($planOf('AB', 2)));
 $deliver();
+$f->check(!empty($find($firstPlan['id'])['superseded']) && !isset($find($secondPlan['id'])['superseded']),
+    'An older card is inactive even if the current version is outside the visible window');
 $call(Operation::Send, $go($firstPlan, 'AB', 1), 409, request: $f->id('plan.go.old'));
 $approved = $call(Operation::Send, $go($secondPlan, 'AB', 2), 202, request: $f->id('plan.go'));
 $f->check($call(Operation::Send, $go($secondPlan, 'AB', 2), 200, request: $f->id('plan.go')) === $approved, 'A lost confirmation returns the same GO');

@@ -52,10 +52,11 @@ module.exports=async function recentWindow(context,base) {
         await refresh();
         assert.equal(transfers.at(-1),1);
         assert.equal(await page.evaluate(()=>active.history.at(-1).state),'read');
-        for (let i=0;i<8;i++) {
+        for (let i=0;i<24;i++) {
             rows.unshift(message(500+i));
             await refresh();
-            assert.equal((await ids()).length,5);
+            assert((await ids()).length<=25);
+            if (!i) assert.equal((await ids()).length,6);
         }
         const target=rows[405].id;
         await page.evaluate(id=>revealMessage(active,id,true),target);
@@ -72,7 +73,7 @@ module.exports=async function recentWindow(context,base) {
         await page.locator('#history').evaluate(log=>log.scrollTop=180);
         await page.waitForFunction(()=>active.reading);
         const anchor=(await ids())[0];
-        for(let i=0;i<12;i++) rows.unshift(message(508+i));
+        for(let i=0;i<12;i++) rows.unshift(message(524+i));
         await refresh();
         const burst=await ids();
         await page.locator('#jumpLatest').filter({hasText:'Nouveaux messages'}).waitFor();
@@ -84,6 +85,7 @@ module.exports=async function recentWindow(context,base) {
         await page.waitForFunction(()=>!active.gap && !active.syncing);
         assert.deepEqual(await ids(),rows.slice(0,42).reverse().map(row=>row.id));
         await page.locator('#jumpLatest').click();
+        await page.locator('#history article.highlight').filter({hasText:'Row 524 '}).waitFor();
         await page.waitForFunction(()=>document.querySelector('#jumpLatest').textContent.includes('Dernier message'));
         await page.locator('#jumpLatest').click();
         await page.waitForFunction(()=>!active.reading);

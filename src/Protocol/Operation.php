@@ -239,6 +239,7 @@ enum Operation: string
                 $fields['transmitted_at'] = $time;
                 $fields['queued_at'] = $fields['started_at'] = $fields['withheld_at'] = $fields['withdrawn_at'] = $fields['forced_at'] = $fields['placed_at'] = $time;
                 $fields['answered'] = ['const'=>true];
+                $fields['superseded'] = ['const'=>true];
                 $fields['received_at'] = $time;
                 $fields['recovered'] = $fields['unopened'] = ['const'=>true];
                 array_push($required, 'contact_point_id', 'direction', 'created_at');

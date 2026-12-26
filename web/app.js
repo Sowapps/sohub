@@ -312,7 +312,7 @@ function historyRows(chat,result,head) {
             acceptedAt:item.created_at, transmittedAt:item.transmitted_at, receivedAt:item.received_at,
             recovered: item.recovered, timing: item.content?.timing, images: item.content?.images,
             form: item.content?.form, questionUntil: item.question_until, answeredBy: item.answered_by,
-            observed: item.observed_as,
+            observed: item.observed_as, superseded:item.superseded,
             id: item.id, replyTo: item.in_reply_to, text: item.content?.text, state: item.deliveries[0].state, direction: item.direction,
         }));
 }
@@ -632,7 +632,7 @@ async function syncHistory(older = false, background = false, supplement = false
         }
         // Never keep expanded pages after an archive grant changes.
         const sameScope = chat.historyScope === result.history_scope;
-        if (!sameScope && chat.historyScope !== undefined) {
+        if ((!sameScope && chat.historyScope !== undefined) || (!older && !result.items.length && chat.history.length)) {
             quotes.clear();
             $('#threadDrawer')?.close();
             $('#messageOptions')?.close();
@@ -675,15 +675,18 @@ async function syncHistory(older = false, background = false, supplement = false
             if (!lateRead(epoch)) chat.updated = Date.now();
             // Keep earlier pages only when they overlap the new, authorized page.
             const start = chat.history.findIndex(item => item.id === rows[0]?.id);
-            const keepReading = sameScope && cursor && !chat.resetWindow &&
-                (chat.expanded || chat.reading || chat.reply || $('#history .questionCard:focus-within'));
-            if (keepReading && start > 0 && start >= (chat.gap || 0)) {
+            const preserve = chat.expanded || chat.reading || chat.reply || $('#history .questionCard:focus-within');
+            const overlap = sameScope && cursor && !chat.resetWindow;
+            // Keep the recent conversation already read in this tab. The
+            // automatic window can roll over only at a server cursor and
+            // never while the person is reading or answering an older row.
+            if (overlap && start > 0 && start >= (chat.gap || 0) && (preserve || start + rows.length <= 25)) {
                 const ids = new Set(rows.map(row=>row.id));
                 const prefix = chat.history.slice(0,start).filter(row=>!ids.has(row.id));
                 if (chat.gap && prefix.length !== start) chat.gap = 0;
                 history = [...prefix,...rows];
                 if (prefix.length) cursor = chat.cursor || undefined;
-            } else if (keepReading && start < 0 && chat.history.length && rows.length
+            } else if (overlap && preserve && start < 0 && chat.history.length && rows.length
                 && !rows.some(row=>chat.history.some(old=>old.id===row.id))) {
                 const keep = chat.gap || chat.history.length;
                 if (!chat.gap) chat.gapCursor = chat.cursor;

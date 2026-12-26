@@ -110,5 +110,14 @@ const pictures = (() => {
         const log = document.querySelector('#history');
         if (log) touch.hold(log,'.screenShot',node => options(node.item));
     });
-    return {add,remove,place,source,file};
+    // The local album is independent of the loaded message page. Never
+    // infer a grant to an older segment from an empty media result.
+    async function album(chat, earlier) {
+        await open().catch(()=>{});
+        if (blocked || active !== chat || !chat.authorized) return [];
+        const contacts = new Set([chat.point.id]);
+        if (earlier) for (const row of chat.history) if (row.earlier) contacts.add(row.earlier);
+        return list.filter(item=>contacts.has(item.contact)).reverse();
+    }
+    return {add,remove,place,source,file,album};
 })();

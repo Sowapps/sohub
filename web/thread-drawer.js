@@ -82,20 +82,19 @@
         return Number.isFinite(time) ? date.format(time) : '';
     }
 
-    function savedPictures(state) {
-        // The authorized thread already placed this device's figures. Reuse
-        // only those figures, without a new ticket or a request for a capture.
-        for (const figure of [...$('#history').querySelectorAll(':scope > .screenShot')].reverse()) {
-            const picture = figure.item;
+    async function savedPictures(state) {
+        const album = () => pictures.album(state.chat,!!state.scope && state.scope===state.chat.historyScope);
+        const stored = await album();
+        if (!valid(state)) return;
+        for (const picture of stored) {
             if (!picture || state.seen.has(picture.id)) continue;
             state.seen.add(picture.id);
             const tile = element('div','','drawerTile savedPicture');
-            const open = button(t.localScreen+' · '+date.format(picture.at),()=>{
+            const open = button(t.localScreen+' · '+date.format(picture.at),async ()=>{
+                if (!(await album()).includes(picture)) return tile.remove();
                 if (!valid(state)) return;
-                const source = document.getElementById('picture-'+picture.id);
-                if (source?.item !== picture) return tile.remove();
                 panel.close();
-                source.querySelector('button').click();
+                document.dispatchEvent(new CustomEvent('sohub-picture',{detail:picture}));
             });
             const image = new Image();
             image.alt = '';
@@ -206,7 +205,8 @@
             }
             if (state.cursor && state.scope !== page.history_scope) return select(state.section);
             state.scope = page.history_scope;
-            if (!state.cursor && state.kind === 'media' && state.scope === state.chat.historyScope) savedPictures(state);
+            if (!state.cursor && state.kind === 'media') await savedPictures(state);
+            if (!valid(state)) return;
             for (const item of page.items) {
                 if (item.contact_point_id === state.chat.point.id || page.history_scope) result(state,item);
             }
