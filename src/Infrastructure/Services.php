@@ -25,6 +25,7 @@ final class Services
             $db,
             new OrganizationAudit($db, $auditKeys),
             new ManagedAccess($db, $messages),
+            new AgentDialogues($db, $access),
         );
     }
 }

@@ -21,6 +21,12 @@ Inspect the installed protocol with `codex app-server generate-json-schema --exp
 
 On 23 December 2026 the isolated 0.179.0 exercise passed with a direct foreground executable and an already opened rollout file. It also passed after `codex resume --no-daemon --sandbox read-only --no-alt-screen <id>` on a disposable thread. Direct resume also works with the default alternate screen. A disposable default daemon failed inside the sandbox and started successfully outside it. In this mode the interactive process did not hold the rollout file. A file in the correct home directory cannot establish which of several terminals owns it. Use direct mode for a new dedicated connection or an explicitly authorized resume. The link deliberately requires a verifiable process and transcript. Do not silently switch a working client, relaunch it or write to an unrelated shell. Recheck the [terminal and browser exercises](../../docs/link.md) after an upgrade.
 
+## Session tools
+
+The launcher (`adp.py`) passes the [stdio bridge](sohub-mcp.py) to the clients it starts: `-c mcp_servers.sohub_session.*` for Codex and `--mcp-config` for Claude. No saved client setting or approval rule changes. A live pane is attached as it is, so it gains the tools only at its next authorized launch. These options still need verification on the installed versions.
+
+The bridge needs the paired foreground client as its closest client ancestor. A Codex daemon hosting MCP servers is refused. Use the direct mode described above. Run `python3 -IB tests/test_mcp_client.py` for the offline checks. A new Codex conversation opened inside the same process is not detected by the bridge: keep the paired conversation selected.
+
 ## Terminal guidance
 
 On the isolated 0.179.0 client, Enter during work can display a pending message before the native log records it. Tab offers ordinary queueing. Never send Escape to force an interruption or clear a draft. The phone guidance fixture compares both native turn identifiers and checks the quoted reply. A rendered queue entry alone cannot authorize exporting the final answer. Check both direct tmux and Bash child layouts after a client upgrade.

@@ -520,6 +520,25 @@ def schedule(name):
     raise ValueError('Renewal unavailable')
 
 
+def resume(name):
+    """Only an explicit start or resume may bring a filed thread back into Messages."""
+    cfg = load(name)
+    pinned = identity(cfg)
+    if state(name) != 'registered':
+        raise ValueError('No live registration')
+    ledger = profile_dir(name)/'ledger'
+    owned(ledger, stat.S_ISDIR)
+    heard = listening()
+    endpoint, = [p for p in ledger.glob('*.sock') if str(p) in heard]
+    owned(endpoint, stat.S_ISSOCK)
+    contact = uuid_of(endpoint.stem)
+    compose, env, _ = runtime(cfg['until'])
+    if identity(cfg) != pinned or load(name) != cfg or str(endpoint) not in listening():
+        raise ValueError('Session changed')
+    return sp.run([*compose, 'php', 'scripts/resume.php', cfg['actor'], cfg['org'], contact, thread_key(cfg)],
+                  env=env, stdin=sp.DEVNULL, timeout=15).returncode
+
+
 def start(name):
     cfg = load(name)
     fd = os.open(BASE / '.lock', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
@@ -635,7 +654,7 @@ def profiles():
 
 
 def launch(name):
-    return sp.run([sys.executable, '-IB', str(Path(__file__).resolve()), 'start', name], stdin=sp.DEVNULL,
+    return sp.run([sys.executable, '-IB', str(Path(__file__).resolve()), '_recover', name], stdin=sp.DEVNULL,
                   stdout=sp.DEVNULL, stderr=sp.DEVNULL, timeout=60).returncode == 0
 
 
@@ -752,8 +771,8 @@ def main():
         return listing()
     if len(args) == 2 and args[0] == 'guard' and args[1] in ('start', 'stop', 'status', '_run'):
         return guard(args[1])
-    if len(args) != 2 or args[0] not in ('start', 'stop', 'status', 'watch', '_watch', '_serve', 'check-upgrade', 'upgrade', '_upgrade', 'check-completed', 'upgrade-completed', '_completed', 'reload'):
-        sys.exit('Usage: python3 -IB scripts/dev/links.py list|start NAME|status NAME|watch NAME|check-upgrade NAME|upgrade NAME|check-completed NAME|upgrade-completed NAME|reload NAME|stop NAME|guard start|stop|status')
+    if len(args) != 2 or args[0] not in ('start', 'resume', '_recover', 'stop', 'status', 'watch', '_watch', '_serve', 'check-upgrade', 'upgrade', '_upgrade', 'check-completed', 'upgrade-completed', '_completed', 'reload'):
+        sys.exit('Usage: python3 -IB scripts/dev/links.py list|start NAME|resume NAME|status NAME|watch NAME|check-upgrade NAME|upgrade NAME|check-completed NAME|upgrade-completed NAME|reload NAME|stop NAME|guard start|stop|status')
     command, name = args
     if command == 'reload':
         return reload(name)
@@ -763,10 +782,14 @@ def main():
         return schedule(name)
     if command == '_watch':
         return watch(name)
-    if command == 'start':
+    if command == 'resume':
+        return resume(name)
+    if command in ('start','_recover'):
         code = start(name)
         if not guarding():
             guard('start')
+        if command == 'start' and code == 0 and state(name) == 'registered':
+            return resume(name)
         return code
     if command == 'stop':
         return stop(name)

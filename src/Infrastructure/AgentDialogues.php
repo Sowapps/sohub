@@ -1,0 +1,217 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Infrastructure;
+
+use PDO;
+use Sowapps\SoHub\Application\Access;
+use Sowapps\SoHub\Application\Context;
+use Sowapps\SoHub\Application\Outcome;
+use Sowapps\SoHub\Application\Peers;
+use Sowapps\SoHub\Protocol\Fault;
+use stdClass;
+
+// All calls run inside the same transaction as the authorization check.
+// Nothing here creates a message or a delivery, so no text reaches a terminal or a phone conversation.
+final readonly class AgentDialogues implements Peers
+{
+    public function __construct(private Database $db, private Access $access) {}
+
+    public function peers(Context $session, stdClass $filter): array
+    {
+        if (isset($filter->dialogue_id)) {
+            $dialogue = $this->joined($session, $filter->dialogue_id);
+            return ['items' => [$this->item($session, $dialogue)], 'messages' => $this->messages($dialogue['id'])];
+        }
+        $rows = $this->db->run(<<<'SQL'
+            SELECT * FROM agent_dialogue WHERE organization_id = ? AND (first_id = ? OR second_id = ?)
+                AND revoked_at IS NULL ORDER BY id FOR SHARE
+            SQL, [$session->organization, $session->source, $session->source])->fetchAll(PDO::FETCH_ASSOC);
+        $items = [];
+        foreach ($rows as $row) {
+            if ($this->live($row)) {
+                $items[] = $this->item($session, $row);
+            }
+        }
+        return ['items' => array_slice($items, 0, 100), 'messages' => []];
+    }
+
+    public function send(Context $session, stdClass $write): Outcome
+    {
+        $input = $write->input;
+        // Authorization precedes the retry key: a revoked pair learns nothing from an earlier request.
+        $dialogue = $this->joined($session, $input->dialogue_id);
+        $request = $write->request_id;
+        $this->db->run('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$session->source.$request]);
+        $old = $this->db->run(<<<'SQL'
+            SELECT id, dialogue_id = ? AND text = ? AND in_reply_to IS NOT DISTINCT FROM ?::uuid
+                AND expires_at = ?::timestamptz AS identical
+            FROM agent_dialogue_message WHERE source_id = ? AND request_id = ?
+            SQL, [$dialogue['id'], $input->text, $input->in_reply_to ?? null, $write->expires_at,
+                $session->source, $request])->fetch(PDO::FETCH_ASSOC);
+        if ($old) {
+            if (!$old['identical']) {
+                throw new Fault('request_conflict', 409, 'This request already has a different intent.');
+            }
+            return new Outcome(['id' => $old['id']], $request);
+        }
+        $seconds = $this->db->run('SELECT EXTRACT(epoch FROM (?::timestamptz - clock_timestamp()))',
+            [$write->expires_at])->fetchColumn();
+        if ($seconds <= 0) {
+            throw new Fault('expired', 410, 'The request has expired.');
+        }
+        if ($seconds > 86400) {
+            throw Fault::invalid();
+        }
+        if (isset($input->in_reply_to) && !$this->db->run(
+            'SELECT 1 FROM agent_dialogue_message WHERE dialogue_id = ? AND id = ?',
+            [$dialogue['id'], $input->in_reply_to])->fetchColumn()) {
+            throw Fault::hidden();
+        }
+        $id = $this->db->insert(<<<'SQL'
+            INSERT INTO agent_dialogue_message (id, dialogue_id, source_id, request_id, text, in_reply_to, expires_at)
+            VALUES (:id, :dialogue, :source, :request, :text, :parent, :expires)
+            SQL, ['dialogue' => $dialogue['id'], 'source' => $session->source, 'request' => $request,
+                'text' => $input->text, 'parent' => $input->in_reply_to ?? null, 'expires' => $write->expires_at]);
+        return new Outcome(['id' => $id], $request, true);
+    }
+
+    public function manage(Context $owner, ?stdClass $input): array
+    {
+        return match ($input?->action) {
+            null => $this->granted($owner),
+            'allow' => $this->allow($owner, $input->first, $input->second),
+            'revoke' => $this->revoke($owner, $input->dialogue_id),
+            'read' => $this->read($owner, $input->dialogue_id),
+        };
+    }
+
+    // Grants stay listed after an endpoint closes, so that the operator can still read and revoke them.
+    private function granted(Context $owner): array
+    {
+        $items = $this->db->run(<<<'SQL'
+            SELECT id, first_id AS first, second_id AS second FROM agent_dialogue
+            WHERE organization_id = ? AND owner_id = ? AND phone_id = ? AND revoked_at IS NULL ORDER BY id
+            SQL, [$owner->organization, $owner->actor, $owner->source])->fetchAll(PDO::FETCH_ASSOC);
+        return ['items' => $items, 'messages' => []];
+    }
+
+    private function allow(Context $owner, string $first, string $second): array
+    {
+        if ($first === $second) {
+            throw Fault::invalid();
+        }
+        $pair = [$first, $second];
+        sort($pair, SORT_STRING);
+        $this->db->run('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [implode('', $pair)]);
+        foreach ($pair as $contact) {
+            $this->access->target($owner, $contact);
+        }
+        $grant = [
+            'organization_id' => $owner->organization, 'owner_id' => $owner->actor, 'phone_id' => $owner->source,
+            'first_id' => $first, 'second_id' => $second,
+        ];
+        if (!$this->live($grant)) {
+            throw Fault::hidden();
+        }
+        // An active grant of this exact pair is kept. A revoked one is left closed.
+        if (!$this->db->run(<<<'SQL'
+            SELECT 1 FROM agent_dialogue WHERE least(first_id, second_id) = ? AND greatest(first_id, second_id) = ?
+                AND revoked_at IS NULL
+            SQL, $pair)->fetchColumn()) {
+            $this->db->insert(<<<'SQL'
+                INSERT INTO agent_dialogue (id, organization_id, owner_id, phone_id, first_id, second_id)
+                VALUES (:id, :organization_id, :owner_id, :phone_id, :first_id, :second_id)
+                SQL, $grant);
+        }
+        return $this->granted($owner);
+    }
+
+    // Closing access needs no live endpoint.
+    private function revoke(Context $owner, string $id): array
+    {
+        $this->owned($owner, $id, 'FOR UPDATE');
+        $this->db->run('UPDATE agent_dialogue SET revoked_at = clock_timestamp() WHERE id = ? AND revoked_at IS NULL', [$id]);
+        return $this->granted($owner);
+    }
+
+    // The history stays the operator's own, after a revocation or the end of a session.
+    private function read(Context $owner, string $id): array
+    {
+        $row = $this->owned($owner, $id, 'FOR SHARE');
+        return [
+            'items' => [['id' => $row['id'], 'first' => $row['first_id'], 'second' => $row['second_id']]],
+            'messages' => $this->messages($row['id']),
+        ];
+    }
+
+    private function owned(Context $owner, string $id, string $lock): array
+    {
+        $row = $this->db->run(
+            "SELECT * FROM agent_dialogue WHERE id = ? AND organization_id = ? AND owner_id = ? AND phone_id = ? $lock",
+            [$id, $owner->organization, $owner->actor, $owner->source],
+        )->fetch(PDO::FETCH_ASSOC);
+        return $row ?: throw Fault::hidden();
+    }
+
+    // The active grant of the calling session, with both ends still live.
+    private function joined(Context $session, string $id): array
+    {
+        $row = $this->db->run(<<<'SQL'
+            SELECT * FROM agent_dialogue WHERE id = ? AND organization_id = ? AND (first_id = ? OR second_id = ?)
+                AND revoked_at IS NULL FOR SHARE
+            SQL, [$id, $session->organization, $session->source, $session->source])->fetch(PDO::FETCH_ASSOC);
+        if (!$row || !$this->live($row)) {
+            throw Fault::hidden();
+        }
+        return $row;
+    }
+
+    // Both endpoints are open sessions of this operator, started from this phone, and nothing about them is suspended.
+    private function live(array $grant): bool
+    {
+        $pair = [$grant['first_id'], $grant['second_id']];
+        // A session cannot end between this check and the commit.
+        $this->db->run('SELECT 1 FROM contact_point WHERE id IN (?, ?) ORDER BY id FOR SHARE', $pair);
+        return (int) $this->db->run('WITH owned AS ('.SessionWindow::OWNED.') '.<<<'SQL'
+            SELECT count(DISTINCT o.contact) FROM owned o
+            JOIN membership om ON om.organization_id = o.organization_id AND om.actor_id = o.actor_id AND om.enabled
+            JOIN contact_point phone ON phone.id = o.source_id AND phone.ended_at IS NULL
+            WHERE o.organization_id = ? AND o.actor_id = ? AND o.source_id = ? AND o.contact IN (?, ?)
+                AND o.closed IS NULL
+                AND NOT EXISTS (SELECT 1 FROM unavailable_session u WHERE u.contact_id = o.contact)
+                AND NOT EXISTS (SELECT 1 FROM person_access p WHERE p.actor_id = o.actor_id AND NOT p.usable)
+            SQL, [$grant['organization_id'], $grant['owner_id'], $grant['phone_id'], ...$pair])->fetchColumn() === 2;
+    }
+
+    private function item(Context $session, array $row): array
+    {
+        $peer = $row['first_id'] === $session->source ? $row['second_id'] : $row['first_id'];
+        $name = $this->db->run('SELECT name FROM contact_point WHERE id = ?', [$peer])->fetchColumn();
+        return ['id' => $row['id'], 'peer_id' => $peer, 'name' => $name];
+    }
+
+    // A reply carries both JSON text and structuredContent. Bound the encoded window for the relay.
+    // Always return a contiguous suffix, oldest first, and never split one message.
+    private function messages(string $dialogue): array
+    {
+        $rows = $this->db->run(<<<'SQL'
+            SELECT id, source_id, text, to_char(created_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS created_at, in_reply_to
+            FROM (SELECT * FROM agent_dialogue_message WHERE dialogue_id = ?
+                ORDER BY agent_dialogue_message.created_at DESC, id DESC LIMIT 100) recent
+            ORDER BY recent.created_at, id
+            SQL, [$dialogue])->fetchAll(PDO::FETCH_ASSOC);
+        $messages = [];
+        $remaining = 39000;
+        foreach (array_reverse($rows) as $row) {
+            $entry = array_filter($row, static fn ($value) => $value !== null);
+            $remaining -= 1 + strlen(json_encode($entry, JSON_THROW_ON_ERROR));
+            if ($remaining < 0) {
+                break;
+            }
+            $messages[] = $entry;
+        }
+        return array_reverse($messages);
+    }
+}

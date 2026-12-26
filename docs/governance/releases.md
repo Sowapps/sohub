@@ -296,7 +296,7 @@ Second delivery of the plan, from the remarks of the evening. No migration.
 
 ### AK · v1.2.0-r1 · 25 December 2026
 
-First delivery of v1.2. The stable v1.1.0 stays the tested revision of r10, tagged after the operator's trials.
+First build for the v1.2 target. The operator clarified on 26 December that v1.1.0 has not been approved for publication. The release tag was never created.
 
 - **Local dictation.** Speak instead of typing, with a transcription made on this installation only. See [dictation](../dictation.md) and the [v1.2 register](v1.2.md).
 

@@ -45,8 +45,16 @@ final class LocalPublisher
                 return;
             }
             $data = Json::object($line);
-            if (($data->contact ?? null) !== $this->session->contact
-                || array_diff(array_keys((array) $data), ['contact', 'request_id', 'expires_at', 'text','form','reply'])
+            if (($data->contact ?? null) !== $this->session->contact) {
+                return;
+            }
+            if (isset($data->peer, $data->arguments) && count((array) $data) === 3
+                && in_array($data->peer, ['list', 'send'], true)) {
+                $result = $this->reply->peers($data->arguments, $data->peer === 'send');
+                @fwrite($client, json_encode($result, JSON_THROW_ON_ERROR)."\n");
+                return;
+            }
+            if (array_diff(array_keys((array) $data), ['contact', 'request_id', 'expires_at', 'text','form','reply'])
                 || !isset($data->request_id, $data->expires_at, $data->text)) {
                 return;
             }

@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class Web
 {
-    private const string VERSION = 'v1.2.0-r4';
+    private const string VERSION = 'v1.2.0-r5';
     private const string ROOT = __DIR__.'/../../web/';
 
     public function __construct(
@@ -67,7 +67,7 @@ final readonly class Web
         }
     }
 
-    private function preferences(Request $request): Response
+    private function settings(Request $request, bool $dialogues): Response
     {
         $headers = ['Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff'];
         try {
@@ -81,7 +81,7 @@ final readonly class Web
             $query = $request->server->get('QUERY_STRING', '');
             $contact = null;
             if ($query !== '') {
-                if (!preg_match('/^contact_point_id=([a-f0-9-]{36})$/D', $query, $match) || !Uuid::isValid($match[1])) {
+                if ($dialogues || !preg_match('/^contact_point_id=([a-f0-9-]{36})$/D', $query, $match) || !Uuid::isValid($match[1])) {
                     throw Fault::invalid();
                 }
                 $contact = $match[1];
@@ -93,15 +93,18 @@ final readonly class Web
                     throw Fault::invalid();
                 }
                 $change = Json::object(RequestBody::read($request));
-                if (count((array) $change) !== 2 || !is_int($change->expected_revision ?? null)
+                if (!$dialogues && (count((array) $change) !== 2 || !is_int($change->expected_revision ?? null)
                     || $change->expected_revision < 0 || $change->expected_revision > 9007199254740991
-                    || !in_array($change->mode ?? null, $contact ? ['queue','steer','inherit'] : ['queue','steer'], true)) {
+                    || !in_array($change->mode ?? null, $contact ? ['queue','steer','inherit'] : ['queue','steer'], true))) {
                     throw Fault::invalid();
                 }
             } elseif ($request->getRealMethod() !== 'GET') {
                 return new Response('', 405, $headers);
             } elseif (RequestBody::read($request) !== '') {
                 throw Fault::invalid();
+            }
+            if ($dialogues) {
+                return new JsonResponse($this->registry->dialogues($context, $change), 200, $headers);
             }
             return new JsonResponse($this->registry->timing($context, $contact, $change), 200, $headers);
         } catch (Fault $error) {
@@ -138,8 +141,8 @@ final readonly class Web
         if ($request->getRealMethod() !== 'GET' && $request->headers->get('Origin') !== $this->origin) {
             return new Response('', 403);
         }
-        if ($request->getPathInfo() === '/app/preferences') {
-            return $this->preferences($request);
+        if (in_array($request->getPathInfo(), ['/app/preferences', '/app/dialogues'], true)) {
+            return $this->settings($request, $request->getPathInfo() === '/app/dialogues');
         }
         if ($request->getPathInfo() === '/app/session' && $request->getRealMethod() === 'POST') {
             $id = $this->identity->authenticate($request, 'web');
@@ -296,7 +299,7 @@ final readonly class Web
                 'offer'=>$offers[0] ?? null], 200, $headers);
         }
         foreach (['network.js' => 'text/javascript', 'offer.js' => 'text/javascript', 'install.js' => 'text/javascript', 'scope.js' => 'text/javascript', 'app.css' => 'text/css', 'app.js' => 'text/javascript',
-            'phone.js' => 'text/javascript', 'launch.js' => 'text/javascript', 'share.js' => 'text/javascript', 'spoken.js' => 'text/javascript', 'preferences.js' => 'text/javascript', 'preferences.css' => 'text/css',
+            'phone.js' => 'text/javascript', 'launch.js' => 'text/javascript', 'share.js' => 'text/javascript', 'spoken.js' => 'text/javascript', 'peers.js' => 'text/javascript', 'preferences.js' => 'text/javascript', 'preferences.css' => 'text/css',
             'personal.js' => 'text/javascript', 'inbox.js' => 'text/javascript', 'inbox.css' => 'text/css',
             'capture.js' => 'text/javascript', 'capture.css' => 'text/css',
             'quota.js' => 'text/javascript', 'quota.css' => 'text/css', 'sessions.js' => 'text/javascript', 'sessions.css' => 'text/css', 'touch.js' => 'text/javascript', 'touch.css' => 'text/css', 'pictures.js' => 'text/javascript', 'dictation.js' => 'text/javascript', 'recorder.js' => 'text/javascript',

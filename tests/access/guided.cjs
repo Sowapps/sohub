@@ -121,6 +121,24 @@ module.exports = async function guided(context, base) {
             return [getComputedStyle(handle).paddingTop, Math.round(title.getBoundingClientRect().top-node.getBoundingClientRect().top)];
         }),['8px',20]);
         await shot('session');
+
+        // The sheet separates a local decision from work in progress, and admits an old sample.
+        const copy = require('../../web/locales/fr.json');
+        const explain = (state, age = 0) => page.evaluate(([state, age]) => {
+            active.point.activity = {...active.point.activity, state, observed_at:new Date(Date.now()+clockOffset-age).toISOString()};
+            showActivity();
+            const note = document.querySelector('#detailHold');
+            return [note.hidden ? '' : note.textContent, document.querySelector('#history article small[data-queued]').textContent];
+        }, [state, age]);
+        assert.deepEqual(await explain('permission'),[copy.explainPermission,copy.waitPermission]);
+        assert(await sheet.locator('#detailHold').isVisible());
+        await shot('session-decision');
+        assert.deepEqual(await explain('working'),[copy.explainWorkingQueued,copy.waitWorking]);
+        assert.deepEqual(await explain('error'),[copy.explainError,copy.waitError]);
+        assert.deepEqual(await explain('unknown'),[copy.explainUnread,copy.waitUnread]);
+        assert.deepEqual(await explain('permission',60000),[copy.explainStale,copy.recorded]);
+        assert.equal((await explain('idle'))[0],'');
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
         await page.keyboard.press('Escape');
 
         // Identical data writes nothing in the option list. A real change still applies.
@@ -176,7 +194,24 @@ module.exports = async function guided(context, base) {
         quota = {...quota,remaining:4,threshold:5};
         await page.reload();
         await warning.waitFor();
-        assert.match(await warning.innerText(),/reste 4/);
+        assert.match(await warning.innerText(),/reste 4.*forge.*Relevé/s);
+
+        // An open warning and the card stop presenting an old value as current.
+        const claude = card.locator('section').first(), stale = require('../../web/locales/fr.json').quotaStale;
+        quota = {...quota,observed:Math.floor(Date.now()/1000)-3600};
+        await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+        await page.waitForFunction(()=>/Reste inconnu/.test(document.querySelector('#quotaNotice')?.textContent));
+        assert.match(await warning.innerText(),/Dernière valeur connue : 4/);
+        assert.match(await claude.innerText(),/Relevé ancien/);
+        assert((await claude.innerText()).includes(stale));
+        await shot('quota-old');
+
+        // A recent reading of a renewed window is unknown without being called old.
+        quota = {...quota,known:false,observed:Math.floor(Date.now()/1000),renews:Math.floor(Date.now()/1000)-60};
+        await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+        await page.waitForFunction(()=>/Renouvelé/.test(document.querySelector('#quota section')?.textContent));
+        assert.doesNotMatch(await claude.innerText(),/Relevé ancien/);
+        assert.match(await claude.innerText(),/Reste inconnu/);
         assert.deepEqual(errors,[]);
         console.log('Plan approval, waiting reasons, session options, quotas and sync state passed.');
     } finally { await page.close(); }

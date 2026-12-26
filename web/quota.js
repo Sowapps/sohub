@@ -11,7 +11,9 @@
     const seen = 'sohub.quota.v1/' + scope;
     const names = {claude: 'Claude', codex: 'Codex'};
     const lang = document.documentElement.lang;
-    let ended = false, leaving = false, last = '';
+    // Same age as the server's Quota::FRESH.
+    const fresh = 1500;
+    let ended = false, leaving = false, last = '', readings = [], offset = 0;
     const node = (tag, text = '', className = '') => {
         const item = document.createElement(tag);
         item.textContent = text;
@@ -22,6 +24,19 @@
     const time = seconds => new Date(seconds * 1000).toLocaleString(lang, {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
     const percent = value => new Intl.NumberFormat(lang, {style: 'percent', maximumFractionDigits: 1}).format(value / 100);
     const period = minutes => minutes >= 1440 ? fill(copy.quotaDays, Math.round(minutes / 1440)) : fill(copy.quotaHours, Math.round(minutes / 60));
+    const now = () => (Date.now() + offset) / 1000;
+    const renewed = row => Boolean(row.renews) && row.renews <= now();
+    // A reading kept on screen grows old even when no new answer arrives.
+    const aged = () => readings.map(row => ({...row, known: row.known && now() - row.observed <= fresh && !renewed(row)}));
+    // A recent reading can be unknown only because its window has renewed since.
+    const old = row => !row.known && (now() - row.observed > fresh || !renewed(row));
+    const windowKey = row => [row.provider, row.account, row.minutes].join('/');
+    const warningText = row => {
+        const name = (names[row.provider] || row.provider), read = fill(copy.quotaRead, time(row.observed));
+        if (row.known) return [fill(copy.quotaAlert, name, percent(row.remaining), period(row.minutes)), row.account, read].join(' · ');
+        return [name, row.account, period(row.minutes), copy.quotaUnknown, fill(copy.quotaLast, percent(row.remaining)), read,
+            old(row) ? '' : fill(copy.quotaRenewed, time(row.renews))].filter(Boolean).join(' · ');
+    };
 
     function draw(rows) {
         if (!card) return;
@@ -32,11 +47,12 @@
         const groups = Map.groupBy(rows, row => row.provider + '\u0000' + row.account);
         list.replaceChildren(...[...groups.values()].map(group => {
             const [first] = group, box = node('section');
-            const known = group.every(row => row.known);
+            const stale = group.some(old);
             const head = node('div', '', 'quotaRow');
             head.append(node('h3', (names[first.provider] || first.provider) + ' · ' + first.account),
-                node('small', fill(known ? copy.quotaRead : copy.quotaOld, time(first.observed)), known ? '' : 'quotaOld'));
+                node('small', fill(stale ? copy.quotaOld : copy.quotaRead, time(first.observed)), stale ? 'quotaOld' : ''));
             box.append(head);
+            if (stale) box.append(node('small', copy.quotaStale, 'quotaOld'));
             for (const row of group) {
                 const line = node('div', '', 'quotaRow');
                 line.append(node('span', period(row.minutes)),
@@ -48,7 +64,7 @@
                 if (row.known && row.remaining <= 20) bar.dataset.level = row.remaining <= 5 ? 'low' : 'short';
                 bar.append(level);
                 const detail = [row.known ? '' : fill(copy.quotaLast, percent(row.remaining)),
-                    row.renews ? fill(row.renews * 1000 > Date.now() ? copy.quotaRenews : copy.quotaRenewed, time(row.renews)) : copy.quotaNoRenewal];
+                    row.renews ? fill(renewed(row) ? copy.quotaRenewed : copy.quotaRenews, time(row.renews)) : copy.quotaNoRenewal];
                 box.append(line, bar, node('small', detail.filter(Boolean).join(' · ')));
             }
             box.append(node('small', fill(copy.quotaResets, first.resets ?? copy.quotaUnknownCount)));
@@ -97,11 +113,11 @@
         if (!urgent || document.querySelector('dialog[open]')) return;
         try { localStorage.setItem(seen, JSON.stringify(current)); } catch { /* The next page can repeat it. */ }
         document.querySelector('#quotaNotice')?.remove();
-        const notice = node('aside', '', 'quotaNotice'), text = node('a', fill(copy.quotaAlert,
-            names[urgent.provider] || urgent.provider, percent(urgent.remaining), period(urgent.minutes)));
+        const notice = node('aside', '', 'quotaNotice'), text = node('a', warningText(urgent));
         const close = node('button', '×');
         notice.id = 'quotaNotice';
         notice.dataset.provider = urgent.provider;
+        notice.dataset.window = windowKey(urgent);
         notice.setAttribute('role', 'status');
         text.href = '/app/access#quota';
         close.type = 'button';
@@ -114,16 +130,34 @@
         else document.body.append(notice);
     }
 
+    // The card and an open warning follow the reading: never a former value presented as current.
+    function show() {
+        const rows = aged();
+        draw(rows);
+        const notice = document.querySelector('#quotaNotice');
+        if (!notice) return rows;
+        const row = rows.find(item => windowKey(item) === notice.dataset.window);
+        if (!row || (row.known && !row.threshold)) notice.remove();
+        else {
+            const link = notice.querySelector('a'), text = warningText(row);
+            if (link.textContent !== text) link.textContent = text;
+        }
+        return rows;
+    }
+
     async function read() {
-        if (ended || document.hidden || !navigator.onLine) return;
+        if (ended || document.hidden) return;
+        if (readings.length) show();
+        if (!navigator.onLine) return;
         try {
             const response = await fetch('/app/quota', {headers: {'X-SoHub-View': scope}, cache: 'no-store',
                 redirect: 'error', signal: AbortSignal.timeout(6000)});
             if (ended || response.status !== 200) return;
-            const {readings} = await response.json();
-            draw(readings);
-            announce(readings);
-        } catch { /* The displayed observation time already tells how old the value is. */ }
+            const date = Date.parse(response.headers.get('Date'));
+            offset = Number.isFinite(date) && Math.abs(date - Date.now()) > 2000 ? date - Date.now() : 0;
+            ({readings} = await response.json());
+            announce(show());
+        } catch { /* The last reading stays, and ages above. */ }
     }
     document.addEventListener('sohub-ended', () => {
         ended = true;

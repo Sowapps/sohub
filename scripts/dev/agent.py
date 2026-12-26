@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+import socket
 import stat
 import subprocess as sp
 import sys
@@ -17,6 +18,12 @@ ROOT = HERE.parents[1]
 MAIN = runpy.run_path(str(HERE/'forge-link.py'))
 LINKS = runpy.run_path(str(HERE/'links.py'))
 GUIDE = ROOT/'docs/agent.md'
+# Set for calls from the MCP bridge, which a client or its daemon launches on its own.
+MCP = False
+
+
+def parent_of(pid):
+    return int(Path('/proc',str(pid),'stat').read_text().rpartition(')')[2].split()[1])
 
 
 def parents():
@@ -25,10 +32,23 @@ def parents():
     while pid > 1 and pid not in found and len(found) < 64:
         found.add(pid)
         try:
-            pid = int(Path('/proc',str(pid),'stat').read_text().rpartition(')')[2].split()[1])
+            pid = parent_of(pid)
         except FileNotFoundError:
             break
     return found
+
+
+def nearest_client():
+    """The closest client above this process. A nested client or a daemon must not borrow an outer pairing."""
+    pid = os.getppid()
+    for _ in range(64):
+        if pid <= 1:
+            break
+        binary = Path(os.readlink('/proc/%d/exe' % pid).removesuffix(' (deleted)'))
+        if binary.name in ('codex','claude') or binary.parent == Path.home()/'.local/share/claude/versions':
+            return pid
+        pid = parent_of(pid)
+    raise ValueError('No client ancestor')
 
 
 def candidates():
@@ -51,6 +71,8 @@ def candidates():
 def resolve():
     tree = parents()
     pin, ledger, log, client = select(tree)
+    if MCP and int(pin[5]) != nearest_client():
+        raise ValueError('Another client hosts this bridge')
     if client == 'codex':
         thread = Path(log).stem[-36:]
         if os.getenv('CODEX_THREAD_ID',thread) != thread:
@@ -85,6 +107,44 @@ def proposal(raw):
     return json.dumps(dict(text='\n\n'.join(lines),form=[question]),ensure_ascii=False).encode()
 
 
+def dialogue(ledger, contact, data, request=None, expires=None):
+    if not isinstance(data, dict):
+        raise ValueError()
+    writing = request is not None
+    if writing:
+        if not {'dialogue_id','text'} <= set(data) <= {'dialogue_id','text','in_reply_to'}:
+            raise ValueError()
+        if not isinstance(data['text'],str) or not data['text'].strip():
+            raise ValueError()
+    elif set(data)-{'dialogue_id'}:
+        raise ValueError()
+    for key in ('dialogue_id','in_reply_to'):
+        if key in data:
+            if not isinstance(data[key],str):
+                raise ValueError()
+            LINKS['uuid_of'](data[key])
+    arguments = dict(request_id=request, expires_at=expires, input=data) if writing else data
+    wire = json.dumps(dict(contact=contact, peer='send' if writing else 'list', arguments=arguments),
+                      ensure_ascii=False).encode()+b'\n'
+    if len(wire) >= 65535:
+        raise ValueError()
+    with socket.socket(socket.AF_UNIX) as channel:
+        channel.settimeout(15)
+        channel.connect(str(ledger/(contact+'.sock')))
+        channel.sendall(wire)
+        with channel.makefile('rb') as reply:
+            line = reply.readline(131073)
+    if not line.endswith(b'\n') or len(line)>131072:
+        raise ValueError()
+    answer = json.loads(line)
+    if not isinstance(answer,dict) or set(answer)!=({'id'} if writing else {'items','messages'}):
+        raise ValueError()
+    if writing:
+        LINKS['uuid_of'](answer['id'])
+    print(json.dumps(answer,ensure_ascii=False))
+    return 0
+
+
 def main(args):
     if args == ['startup']:
         print('When a [SoHub UUID] request arrives, read',GUIDE)
@@ -99,7 +159,7 @@ def main(args):
         if check.exists():
             LINKS['owned'](check,stat.S_ISREG,0o600)
             confirmed = json.loads(check.read_text()) == receipt
-        print(client, 'foreground binding and local publisher found.')
+        print(client, 'foreground binding and local publisher found.', contact)
         print('Final reply automatic on a matching turn. Separate update routing',
               'confirmed.' if confirmed else 'requires the local check.')
         return 0
@@ -116,11 +176,18 @@ def main(args):
         os.replace(tmp,check)
         print('Routing confirmed for this process and contact. No message sent.')
         return 0
+    if args == ['peers',contact]:
+        LINKS['owned'](check,stat.S_ISREG,0o600)
+        if json.loads(check.read_text()) != receipt or resolve() != (ledger,contact,client,pin):
+            raise ValueError()
+        return dialogue(ledger,contact,json.loads(sys.stdin.buffer.read(512)))
+    writing = len(args)==4 and args[:2]==['peer-send',contact]
+    question = len(args)==4 and args[:2]==['question',contact]
     starting = len(args)==4 and args[:2]==['start',contact]
     planning = len(args)==4 and args[:2]==['plan',contact]
     # A fifth argument continues one of the messages already sent by this session.
     reply = LINKS['uuid_of'](args[4]) if len(args)==5 and args[0]=='post' else None
-    if len(args)!=(5 if reply else 4) or (not starting and not planning and args[:2]!=['post',contact]) or sys.stdin.isatty():
+    if len(args)!=(5 if reply else 4) or (not any((starting, planning, writing, question)) and args[:2]!=['post',contact]) or sys.stdin.isatty():
         raise ValueError()
     request = LINKS['uuid_of'](args[2])
     expires = datetime.datetime.strptime(args[3],'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
@@ -142,9 +209,15 @@ def main(args):
         body = proposal(body)
     if not body.strip() or len(body)>16384 or resolve() != (ledger,contact,client,pin):
         raise ValueError()
+    if writing:
+        return dialogue(ledger,contact,json.loads(body),request,args[3])
+    if question:
+        fields = json.loads(body)['form']
+        if not isinstance(fields,list) or any(not isinstance(item,dict) or 'plan' in item for item in fields):
+            raise ValueError()
     command = ['bash','-ec','if [[ -f local/runtime/env.sh ]]; then source local/runtime/env.sh; fi; '
                'exec php scripts/publish.php "$@"','sohub-agent',str(ledger),contact,request,args[3],
-               *(['--question'] if planning else ['--reply',reply] if reply else [])]
+               *(['--question'] if planning or question else ['--reply',reply] if reply else [])]
     env = dict(SOHUB_MANAGED_POST='1',PATH='/usr/local/bin:/usr/bin:/bin',HOME=str(Path.home()))
     # One bounded retry only for the same authorized start or update. A lost
     # acknowledgement reuses the server key, deadline and exact payload.
@@ -169,7 +242,10 @@ def main(args):
 
 if __name__ == '__main__':
     os.umask(0o077)
+    arguments = sys.argv[1:]
+    if arguments[:1] == ['--mcp']:
+        MCP, arguments = True, arguments[1:]
     try:
-        sys.exit(main(sys.argv[1:]))
-    except (OSError,ValueError,KeyError,sp.SubprocessError):
+        sys.exit(main(arguments))
+    except (OSError,ValueError,KeyError,TypeError,RecursionError,sp.SubprocessError):
         sys.exit('Channel unconfirmed. Verify the paired process and routing check. Never resubmit blindly.')

@@ -65,8 +65,31 @@ function updateLabel(node, point) {
     if (node.dataset.state !== state) node.dataset.state = state;
 }
 
+// Tells the person whether the session waits for them or only works, and never guesses without a fresh sample.
+function explainHold(point) {
+    let node = $('#detailHold');
+    const after = $('#detailExpiry');
+    if (!node && after) {
+        node = element('p','');
+        node.id = 'detailHold';
+        after.after(node);
+    }
+    if (!node) return;
+    let text = '';
+    if (point.activity) {
+        const state = activityState(point);
+        const working = queueLabel(point) === t.waitWorking ? t.explainWorkingQueued : t.explainWorking;
+        text = {permission:t.explainPermission, question:t.explainQuestion, draft:t.explainDraft, paused:t.explainPaused,
+            error:t.explainError, working, thinking:working, offline:t.explainOffline,
+            unknown:freshActivity(point) ? t.explainUnread : t.explainStale}[state] || '';
+    }
+    node.hidden = !text;
+    if (node.textContent !== text) node.textContent = text;
+}
+
 function showActivity() {
     if (!active || blocked) return;
+    explainHold(active.point);
     const data = active.point.activity;
     const heading = $('#activity');
     const note = $('#observation');

@@ -13,5 +13,17 @@
 #closeConfirm div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
 #sessionStatus { grid-column: 1 / -1; margin: 0; font-size: .875rem }
 #sessionStatus:empty { display: none }
+#peers { margin: 16px 0; padding-top: 12px; border-top: 1px solid var(--line); overflow-wrap: anywhere }
+#peers h3 { margin: 0 0 4px; font-size: 1rem }
+#peerStatus:empty { display: none }
+.peerDialogue { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 10px 0; padding: 12px; border: 1px solid var(--line); border-radius: 14px }
+#sessionDetails .peerDialogue button, #sessionDetails #allowPeer { min-height: 44px; background: white; border: 1px solid var(--line); border-radius: 10px }
+#sessionDetails .peerDialogue .peerRevoke { color: #ad2727; border-color: #ad2727 }
+#sessionDetails #allowPeer { background: var(--accent); border-color: var(--accent); color: white }
+.peerExchange { display: flex; flex-direction: column; gap: 8px; max-height: 40dvh; overflow: hidden auto; overscroll-behavior: contain; padding-block: 4px }
+.peerMessage { align-self: flex-start; max-width: 94%; padding: 8px 12px; border-radius: 14px; background: #f1eeea }
+.peerMessage.other { align-self: flex-end; background: #ffe3cc }
+.peerMessage small { display: block; color: #58585d }
+#sessionDetails .peerMessage p { margin: 0; color: var(--ink); white-space: pre-wrap }
 article.withdrawn { opacity: .7 }
 article.withdrawn .messageBody { text-decoration: line-through }

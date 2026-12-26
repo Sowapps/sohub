@@ -14,7 +14,8 @@ $f->check(!isset($retry['credential']) && $retry['id'] === $first['id'], 'Regist
 $call(Operation::Register, $registration, 409, bearer: $key);
 $sessionRequest = Request::create('/', server: ['HTTP_AUTHORIZATION' => 'Bearer '.$first['credential']]);
 $f->check($identity->authenticate($sessionRequest, 'mcp') === $first['id']
-    && $f->registry->visible($first['id']) === [Operation::Send], 'Session may only reply');
+    && $f->registry->visible($first['id']) === [Operation::Send, Operation::Peers, Operation::PeerSend],
+    'Session may only reply and use its allowed dialogues');
 $next = $call(Operation::Register, ['instance' => $f->id('second.run')] + $registration, bearer: $key);
 $contacts = fn () => array_column($call(Operation::Contacts, [])['items'], 'id');
 $one = $first['contact_point_id'];

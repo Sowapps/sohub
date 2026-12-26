@@ -41,6 +41,9 @@ enum Operation: string
     case Dispatch = 'deliveries.dispatch.v1';
     case Acknowledge = 'deliveries.ack.v1';
 
+    case Peers = 'agents.list.v1';
+    case PeerSend = 'agents.send.v1';
+
     public const int PROTOCOL = 1;
 
     public function operation(): string
@@ -61,6 +64,12 @@ enum Operation: string
     public function hostOnly(): bool
     {
         return in_array($this, [self::Activity, self::Observe, self::Publish, self::Register, self::End, self::Poll, self::Dispatch, self::Acknowledge], true);
+    }
+
+    // Reachable only with the MCP credential of a registered session, never granted or delegated.
+    public function sessionOnly(): bool
+    {
+        return in_array($this, [self::Peers, self::PeerSend], true);
     }
 
     public function path(): string
@@ -89,7 +98,7 @@ enum Operation: string
     public function writes(): bool
     {
         return ($this->managed() && !in_array($this, [self::Preferences, self::Observe, self::Inbox, self::PairReview, self::Tokens, self::Members, self::Locks], true))
-            || in_array($this, [self::Send, self::Dispatch, self::Acknowledge], true);
+            || in_array($this, [self::Send, self::Dispatch, self::Acknowledge, self::PeerSend], true);
     }
 
     public function input(): array
@@ -144,6 +153,17 @@ enum Operation: string
                     ], ['type', 'version', 'text']),
                 ], ['content']) + ['oneOf' => [['required' => ['target']], ['required' => ['in_reply_to']]]],
             ], ['request_id', 'expires_at', 'input']),
+            self::Peers => self::object(['dialogue_id' => $uuid]),
+            self::PeerSend => self::object([
+                'request_id' => $uuid,
+                'expires_at' => ['type' => 'string', 'format' => 'date-time', 'pattern' => 'Z$'],
+                'input' => self::object([
+                    'dialogue_id' => $uuid,
+                    'text' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 8192,
+                        'description' => 'Nonblank plain text, at most 8192 UTF-8 bytes.'],
+                    'in_reply_to' => $uuid,
+                ], ['dialogue_id', 'text']),
+            ], ['request_id', 'expires_at', 'input']),
         };
     }
 
@@ -162,7 +182,15 @@ enum Operation: string
         $activity = self::object(['state'=>$string,'observed_at'=>$time,'client'=>$string,'server'=>$string,
             'project'=>$string], ['state','observed_at','client']);
         $object = ['id' => $uuid, 'revision' => $revision];
-        if ($this === self::Devices || $this === self::Contacts) {
+        if ($this->sessionOnly()) {
+            $result = $this === self::PeerSend ? self::object(['id' => $uuid], ['id']) : self::object([
+                'items' => ['type' => 'array', 'maxItems' => 100, 'items' => self::object(
+                    ['id' => $uuid, 'peer_id' => $uuid, 'name' => $string], ['id', 'peer_id', 'name'])],
+                'messages' => ['type' => 'array', 'maxItems' => 100, 'items' => self::object(
+                    ['id' => $uuid, 'source_id' => $uuid, 'text' => $string, 'created_at' => $time, 'in_reply_to' => $uuid],
+                    ['id', 'source_id', 'text', 'created_at'])],
+            ], ['items', 'messages']);
+        } elseif ($this === self::Devices || $this === self::Contacts) {
             $fields = $object + ['name' => $string];
             if ($this === self::Devices) {
                 $fields['owner_kind'] = ['enum' => ['person', 'organization']];

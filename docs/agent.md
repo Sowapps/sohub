@@ -10,6 +10,12 @@ Read this at startup or when the connector first identifies a mobile message. So
 
 From the checkout containing **this guide**, run `python3 -IB scripts/dev/agent.py check`. It identifies the foreground caller and the paired contact. Before posting, run the printed `confirm CONTACT FINAL UPDATE` command with your answers to the routing check. Repeat it after a guide, contact or process change. The check is local. It never sends a test message or modifies the project receiving messages. If unavailable or the active thread conflicts, stop explicit publication and report the limitation locally. Keep answering normally in the original conversation.
 
+## Session tools
+
+A session opened by the project launcher also has the `sohub_post`, `sohub_plan`, `sohub_start` and `sohub_status` MCP tools. They run the same publisher as the commands below, with the same rules, expiry limits and client approval prompts. The routing check and its `confirm` command still come first. Pass the confirmed `contact`, a `request` UUID and `expires_at` to every publishing tool. For an uncertain result, repeat the call with identical values.
+
+The tools are listed even without a link. A call then fails without sending anything, and works once the link exists, without a restart. They refuse a caller whose closest client process is not the paired one, such as a nested client or a background daemon. Use the commands below when the tools are absent.
+
 ## Starting approved work
 
 For an approved long task from a phone, send one explicit start message through MCP immediately after the routing check. Use `python3 -IB scripts/dev/agent.py start CONTACT REQUEST EXPIRES_AT` with the same arguments as a separate update. On standard input give the short operator-facing objective on the first line and the duration, local estimated finish and active assignments below it. Use the operator’s language. The launcher retries an unconfirmed start once while the same process, routing check and deadline remain valid. Keep the same request ID, deadline and input on any later uncertain retry. A status sample cannot identify the intended task. Do not send a second start if one has already been accepted. A question, a draft or an unapproved proposal alone does not start work.

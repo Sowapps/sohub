@@ -47,6 +47,16 @@ final readonly class SessionAccess
             [$org, $scope['id'], $contact, $org, $result['id'], $scope['source_id']]);
         if (isset($data->thread_key)) {
             $this->db->run('INSERT INTO session_thread (contact_id, thread_key) VALUES (?, ?)', [$contact, $data->thread_key]);
+            // A person who approves this host from their phone wants the conversation back in Messages.
+            // A technical restart reuses the same approval, so a filing made since then stays.
+            $this->db->run(<<<'SQL'
+                DELETE FROM session_filed f
+                USING managed_credential k
+                JOIN access_context owner ON owner.id = k.issuer_id AND owner.channel IN ('web', 'phone')
+                JOIN management_receipt r ON r.context_id = owner.id AND r.result->>'id' = k.context_id::text
+                WHERE k.context_id = ? AND k.kind = 'host' AND r.operation = ? AND f.actor_id = owner.actor_id
+                    AND f.organization_id = ? AND f.thread = ? AND f.filed_at <= k.created_at
+                SQL, [$host->id, Operation::Enroll->value, $org, $data->thread_key]);
         }
         if ($data->steering ?? false) {
             $this->db->run("UPDATE contact_point SET capabilities = capabilities || '[\"turn.steer.v1\"]'::jsonb

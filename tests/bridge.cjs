@@ -405,6 +405,16 @@ async function sharing(phone, lines) {
     await checkViewport(phone, 360, 420);
     await mode('explicit');
     const target = await phone.locator('#binding .identifier').getAttribute('title');
+    // The local peer reader uses this live registration. No owner grant means no visible pair.
+    const emptyPeers = await new Promise((resolve,reject) => {
+        const upstream = require('node:net').createConnection(e.TEST_LEDGER+'/'+target+'.sock');
+        let output = '';
+        upstream.setEncoding('utf8').setTimeout(20000,()=>upstream.destroy(new Error('Peer reader timeout')));
+        upstream.on('error',reject).on('data',chunk=>output+=chunk).on('end',()=>resolve(output));
+        upstream.on('connect',()=>upstream.write(JSON.stringify({contact:target,peer:'list',arguments:{}})+'\n'));
+    });
+    assert.deepEqual(JSON.parse(emptyPeers), {items:[],messages:[]});
+    console.log('Private peer reader over a real relay returned no unapproved conversation.');
     const publish = ['scripts/publish.php',e.TEST_LEDGER,target,require('node:crypto').randomUUID(),
         new Date(Date.now()+120000).toISOString().slice(0,19)+'Z'];
     const send = () => execFileSync('php',publish,{input:'Independent notification',encoding:'utf8',timeout:92000});

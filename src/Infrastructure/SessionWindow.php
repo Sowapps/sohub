@@ -38,6 +38,30 @@ final class SessionWindow
             AND b.revoked_at IS NOT DISTINCT FROM p.ended_at
         SQL;
 
+    // Explicit resume of an already authenticated local client. A restart is not this action.
+    public static function resume(Database $db, string $actor, string $org, string $contact, string $thread): bool
+    {
+        $target = 'WITH owned AS ('.self::OWNED.') '.<<<'SQL'
+            , live AS (
+                SELECT o.contact, o.source_id FROM owned o
+                JOIN session_thread t ON t.contact_id = o.contact
+                JOIN membership m ON m.actor_id = o.actor_id AND m.organization_id = o.organization_id AND m.enabled
+                JOIN contact_point phone ON phone.id = o.source_id AND phone.ended_at IS NULL
+                JOIN device d ON d.id = phone.device_id AND d.revoked_at IS NULL
+                WHERE o.actor_id = ? AND o.organization_id = ? AND t.thread_key = ? AND o.closed IS NULL
+                  AND NOT EXISTS (SELECT 1 FROM unavailable_session u WHERE u.contact_id = o.contact)
+                  AND NOT EXISTS (SELECT 1 FROM person_access p WHERE p.actor_id = o.actor_id AND NOT p.usable)
+            ), eligible AS (
+                SELECT contact FROM live WHERE contact = ? AND (SELECT count(*) FROM live) = 1
+            ), restored AS (
+                DELETE FROM session_filed WHERE actor_id = ? AND organization_id = ? AND thread = ?
+                    AND EXISTS (SELECT 1 FROM eligible)
+            )
+            SELECT 1 FROM eligible
+            SQL;
+        return (bool) $db->run($target, [$actor, $org, $thread, $contact, $actor, $org, $thread])->fetchColumn();
+    }
+
     // One conversation is one row, also when a lost connection was approved again as another host device.
     // Rebuild the projection under the current viewer on every page. An
     // ambiguous live pair cannot absorb either session or its archives.

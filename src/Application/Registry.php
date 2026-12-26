@@ -19,7 +19,26 @@ final readonly class Registry
         private Transaction $transaction,
         private AuditLog $audit,
         private Management $management,
+        private Peers $peers,
     ) {}
+
+    // Only the person, on their own browser or phone, grants a dialogue between two of their sessions.
+    public function dialogues(string $contextId, ?stdClass $input = null): array
+    {
+        return $this->transaction->transaction(function () use ($contextId, $input) {
+            $caller = $this->access->current($contextId);
+            if (!$caller->canChooseTiming()) {
+                throw Fault::denied();
+            }
+            if ($input !== null) {
+                Contract::dialogue($input);
+            }
+            $result = $this->peers->manage($caller, $input);
+            // Do not return or commit a result if the context expired during the call.
+            $this->access->current($contextId);
+            return $result;
+        });
+    }
 
     // Called once per authenticated HTTP request, independently of any
     // transaction that may subsequently fail validation or be rolled back.
@@ -150,6 +169,8 @@ final readonly class Registry
                     Operation::Send => $this->mailbox->send($caller, $input),
                     Operation::History => new Outcome($this->mailbox->history($caller, $input)),
                     Operation::Message => new Outcome($this->mailbox->get($caller, $input)),
+                    Operation::Peers => new Outcome($this->peers->peers($caller, $input)),
+                    Operation::PeerSend => $this->peers->send($caller, $input),
                 };
                 Contract::output($operation, $result->payload());
                 // Do not return or commit a result if the context expired during the call.

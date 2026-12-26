@@ -34,7 +34,7 @@ final readonly class Api
                 $path = str_starts_with($path, '/app/v1/') ? '/api'.substr($path, 4) : '';
             }
             $op = $this->route($path);
-            if (($op->hostOnly() && $this->audience !== 'api') || ($op->humanOnly() && $this->audience !== 'web')) {
+            if ($op->sessionOnly() || ($op->hostOnly() && $this->audience !== 'api') || ($op->humanOnly() && $this->audience !== 'web')) {
                 throw Fault::hidden();
             }
             if ($request->getRealMethod() !== ($op->writes() ? 'POST' : 'GET')) {

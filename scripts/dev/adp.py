@@ -67,6 +67,29 @@ def claude_options(directory, thread):
 WINDOW = ['--autocompact','1000000']
 
 
+def mcp_server():
+    """The session tools for one launch. No client setting or approval rule is changed."""
+    return sys.executable, ['-IB', str(ROOT/'scripts/dev/sohub-mcp.py')]
+
+
+def claude_mcp():
+    command, args = mcp_server()
+    # The option takes several values: another option must follow it.
+    return ['--mcp-config', json.dumps({'mcpServers':{'sohub-session':{'type':'stdio','command':command,'args':args}}})]
+
+
+def codex_command(thread):
+    command, args = mcp_server()
+    # JSON strings and string lists are also valid TOML values. The thread stays last for caller().
+    return ['codex','resume','--sandbox','workspace-write','--no-alt-screen',
+        '-c','model_reasoning_effort="high"','-c','tui.fullscreen_transcript=false',
+        '-c','tui.status_line=["current-dir","git-branch","model-with-reasoning","context-used","five-hour-limit","weekly-limit"]',
+        '-c','tui.status_line_use_colors=true',
+        '-c','mcp_servers.sohub_session.command='+json.dumps(command),
+        '-c','mcp_servers.sohub_session.args='+json.dumps(args),
+        '-c','mcp_servers.sohub_session.tool_timeout_sec=180',thread]
+
+
 def claude_terminal(directory, thread):
     """Open the conversation in its dedicated terminal, the one the phone link is prepared for."""
     dev = ROOT/'scripts/dev'
@@ -74,7 +97,7 @@ def claude_terminal(directory, thread):
     return ['tmux','-S',claude_socket(directory),'-f',str(dev/'console.conf'),'new-session','-s','adp-sohub-claude','-c',str(ROOT),
             '-e','CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1','-e','SOHUB_CONSOLE_COPY='+str(dev/'console.py'),
             '-e','SOHUB_CONSOLE_THREAD='+thread,
-            shutil.which('claude'),'--resume',thread,'--name','ADP SoHub Claude',*claude_options(directory,thread),*WINDOW]
+            shutil.which('claude'),*claude_mcp(),'--resume',thread,'--name','ADP SoHub Claude',*claude_options(directory,thread),*WINDOW]
 
 
 def claude_socket(directory):
@@ -322,10 +345,7 @@ def main(args):
     attach(client, directory, thread)
     if client == 'claude':
         os.execvp('tmux',claude_terminal(directory,thread))
-    os.execvp('codex',['codex','resume','--sandbox','workspace-write','--no-alt-screen',
-        '-c','model_reasoning_effort="high"','-c','tui.fullscreen_transcript=false',
-        '-c','tui.status_line=["current-dir","git-branch","model-with-reasoning","context-used","five-hour-limit","weekly-limit"]',
-        '-c','tui.status_line_use_colors=true',thread])
+    os.execvp('codex',codex_command(thread))
 
 
 if __name__ == '__main__':

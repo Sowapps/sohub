@@ -77,6 +77,11 @@ try {
     $f->check(!$identity->authenticate($request, 'mcp') && !$identity->authenticate($request, 'web'), 'Audience enforced');
     $f->check(!$f->sql("SELECT 1 FROM audit_event WHERE metadata::text LIKE ?", ['%'.$key.'%'])->fetchColumn(), 'No raw credential');
     require __DIR__.'/access/sessions.php';
+    if (in_array('--agents', $argv, true)) {
+        require __DIR__.'/access/agents.php';
+        echo "Agent dialogue checks passed: $f->checks\n";
+        return;
+    }
     require __DIR__.'/access/replies.php';
     if (in_array('--offers', $argv, true)) {
         require __DIR__.'/offers.php';

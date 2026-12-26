@@ -1,0 +1,159 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+use Sowapps\SoHub\Http\Mcp\Transport;
+use Sowapps\SoHub\Infrastructure\Database;
+use Sowapps\SoHub\Infrastructure\McpSessions;
+use Sowapps\SoHub\Protocol\Fault;
+use Sowapps\SoHub\Protocol\Operation;
+use Symfony\Component\HttpFoundation\Request;
+
+// Included from tests/access.php (--agents) after sessions.php.
+$peerHost = $call(Operation::Enroll, $enroll)['credential'];
+$session = fn (string $name) => $call(Operation::Register, ['name' => $name, 'valid_until' => $until,
+    'instance' => $f->id('peer.'.$name)], bearer: $peerHost);
+[$a, $b, $c] = [$session('alpha'), $session('beta'), $session('gamma')];
+[$one, $two, $three] = [$a['contact_point_id'], $b['contact_point_id'], $c['contact_point_id']];
+$f->sql("UPDATE access_context SET channel = 'web' WHERE id IN (?, ?)", [$f->id('other'), $f->id('outsider')]);
+
+$refused = function (callable $work, string $reason) use ($f): void {
+    try {
+        $work();
+    } catch (Fault $fault) {
+        $f->check($fault->reason === $reason, "Expected $reason, received $fault->reason");
+        return;
+    }
+    throw new RuntimeException('Expected refusal: '.$reason);
+};
+$owner = fn (?array $input = null, string $who = 'phone') =>
+    $f->registry->dialogues($f->id($who), $input === null ? null : (object) $input);
+$list = fn (array $from, ?string $dialogue = null) => $f->registry->call($from['id'], Operation::Peers,
+    (object) ($dialogue ? ['dialogue_id' => $dialogue] : []))->result;
+$send = fn (array $from, string $dialogue, string $text, string $key, ?string $parent = null, ?string $expires = null) =>
+    $f->registry->call($from['id'], Operation::PeerSend, (object) [
+        'request_id' => $f->id($key), 'expires_at' => $expires ?? $f->ids['write_time'],
+        'input' => (object) (['dialogue_id' => $dialogue, 'text' => $text] + ($parent ? ['in_reply_to' => $parent] : [])),
+    ])->result['id'];
+$phoneRows = fn () => $f->sql('SELECT (SELECT count(*) FROM message) + (SELECT count(*) FROM delivery)')->fetchColumn();
+$before = $phoneRows();
+
+$f->check($list($a) === ['items' => [], 'messages' => []], 'No dialogue without a grant');
+// The fixture stores every operation for these contexts. None of that opens the peer tools.
+foreach (['phone', 'agent', 'other'] as $name) {
+    $f->check(!array_filter($f->registry->visible($f->id($name)), static fn ($op) => $op->sessionOnly()),
+        'Peer tools are for registered sessions only');
+}
+$refused(fn () => $f->registry->dialogues($a['id']), 'forbidden');
+$refused(fn () => $f->registry->dialogues($f->id('agent')), 'forbidden');
+$allow = ['action' => 'allow', 'first' => $one, 'second' => $two];
+$refused(fn () => $owner($allow, 'other'), 'not_found');
+$refused(fn () => $owner($allow, 'outsider'), 'not_found');
+$refused(fn () => $owner(['second' => $one] + $allow), 'invalid_input');
+$refused(fn () => $owner(['second' => $f->id('agent.point')] + $allow), 'not_found');
+$refused(fn () => $owner($allow + ['extra' => true]), 'invalid_input');
+$browser = static function (?array $body, int $status, array $headers = []) use ($web, $origin, $f): array {
+    $request = Request::create($origin.'/app/dialogues', $body === null ? 'GET' : 'POST',
+        server: $headers + ['CONTENT_TYPE' => 'application/json', 'HTTP_ORIGIN' => $origin,
+            'HTTP_X_SOHUB_VIEW' => $f->id('phone'), 'HTTP_AUTHORIZATION' => 'Bearer test-web-phone'],
+        content: $body === null ? null : json_encode($body, JSON_THROW_ON_ERROR));
+    $result = $web->handle($request);
+    $f->check($result->getStatusCode() === $status, 'Owner dialogue HTTP '.$result->getStatusCode().' expected '.$status);
+    return $status === 200 ? json_decode($result->getContent(), true, flags: JSON_THROW_ON_ERROR) : [];
+};
+$browser($allow, 403, ['HTTP_ORIGIN' => 'https://other.test']);
+$browser($allow, 403, ['HTTP_X_SOHUB_VIEW' => $f->id('other')]);
+$f->check(!$browser(null, 200)['items'], 'Refused changes do not open a grant');
+$granted = $browser($allow, 200)['items'];
+$f->check(count($granted) === 1 && $granted[0]['first'] === $one && $granted[0]['second'] === $two, 'Exact pair granted');
+$dialogue = $granted[0]['id'];
+$f->check($owner(['first' => $two, 'second' => $one] + $allow)['items'] === $granted, 'Active grant kept');
+$f->check($owner()['items'] === $granted && $owner(who: 'other')['items'] === [], 'Grants are private to their operator');
+$read = ['action' => 'read', 'dialogue_id' => $dialogue];
+$revoke = ['action' => 'revoke', 'dialogue_id' => $dialogue];
+foreach (['other', 'outsider'] as $who) {
+    $refused(fn () => $owner($read, $who), 'not_found');
+    $refused(fn () => $owner($revoke, $who), 'not_found');
+}
+$f->check($list($a)['items'] === [['id' => $dialogue, 'peer_id' => $two, 'name' => 'beta']], 'Peer named');
+
+$message = $send($a, $dialogue, "Synthetic question\n\tindented", 'peer.question');
+$f->check($send($a, $dialogue, "Synthetic question\n\tindented", 'peer.question') === $message, 'Exact retry');
+$refused(fn () => $send($a, $dialogue, 'Changed', 'peer.question'), 'request_conflict');
+$refused(fn () => $send($a, $dialogue, 'Late', 'peer.late', expires: gmdate('Y-m-d\TH:i:s\Z', time() - 10)), 'expired');
+$refused(fn () => $send($a, $dialogue, '   ', 'peer.blank'), 'invalid_input');
+$refused(fn () => $send($a, $dialogue, 'Orphan', 'peer.orphan', $f->id('unknown')), 'not_found');
+
+// Through the real MCP door with the session credential.
+$mcp = new Transport($f->registry, $identity, new McpSessions(new Database($db)), []);
+$tool = function (string $secret, Operation $op, array $arguments) use ($mcp, $f): array {
+    $meta = ['io.modelcontextprotocol/protocolVersion' => '2026-07-28',
+        'io.modelcontextprotocol/clientCapabilities' => (object) []];
+    $response = $mcp->handle(Request::create('/mcp', 'POST', server: [
+        'HTTP_AUTHORIZATION' => 'Bearer '.$secret, 'CONTENT_TYPE' => 'application/json',
+        'HTTP_ACCEPT' => 'application/json, text/event-stream', 'HTTP_MCP_PROTOCOL_VERSION' => '2026-07-28',
+        'HTTP_MCP_METHOD' => 'tools/call', 'HTTP_MCP_NAME' => $op->tool(),
+    ], content: json_encode(['jsonrpc' => '2.0', 'id' => 42, 'method' => 'tools/call',
+        'params' => ['_meta' => $meta, 'name' => $op->tool(), 'arguments' => (object) $arguments]], JSON_THROW_ON_ERROR)));
+    $f->check($response->getStatusCode() === 200, 'MCP status '.$response->getStatusCode());
+    return json_decode($response->getContent(), true, flags: JSON_THROW_ON_ERROR)['result'];
+};
+$answer = $tool($b['credential'], Operation::PeerSend, ['request_id' => $f->id('peer.answer'),
+    'expires_at' => $f->ids['write_time'],
+    'input' => ['dialogue_id' => $dialogue, 'text' => 'Synthetic answer', 'in_reply_to' => $message]]);
+$f->check(!$answer['isError'], 'Peer answers');
+$seen = $tool($a['credential'], Operation::Peers, ['dialogue_id' => $dialogue])['structuredContent']['result']['messages'];
+$f->check(array_column($seen, 'source_id') === [$one, $two] && $seen[1]['in_reply_to'] === $message
+    && !isset($seen[0]['in_reply_to']), 'Ordered private history');
+$f->check($owner($read)['messages'] === $seen, 'Operator reads the same history');
+$f->check($phoneRows() === $before, 'No phone message, delivery or echo');
+
+$f->check($list($c) === ['items' => [], 'messages' => []], 'Third session sees nothing');
+$refused(fn () => $list($c, $dialogue), 'not_found');
+$refused(fn () => $send($c, $dialogue, 'Intrusion', 'peer.intrusion'), 'not_found');
+
+// No REST door, for the browser or for a session credential.
+$f->check(!$identity->authenticate(Request::create('/', server: ['HTTP_AUTHORIZATION' => 'Bearer '.$a['credential']]),
+    'api'), 'Session credential stays on MCP');
+$call(Operation::Peers, [], 404);
+$f->api('phone', 'agents.list.v1', 404, code: 'not_found');
+
+$f->check($browser($revoke, 200)['items'] === [], 'Revoked');
+$f->check($owner($revoke)['items'] === [], 'Revocation repeats safely');
+$f->check($list($a)['items'] === [] && $list($b)['items'] === [], 'Revoked for both');
+$refused(fn () => $list($b, $dialogue), 'not_found');
+$refused(fn () => $send($a, $dialogue, "Synthetic question\n\tindented", 'peer.question'), 'not_found');
+$f->check($owner($read)['messages'] === $seen, 'Operator keeps the history');
+$next = $owner($allow)['items'][0]['id'];
+$f->check($next !== $dialogue && $list($b, $next)['messages'] === [], 'A new grant starts empty');
+$refused(fn () => $list($a, $dialogue), 'not_found');
+$refused(fn () => $send($a, $next, "Synthetic question\n\tindented", 'peer.question'), 'request_conflict');
+
+$refused(fn () => $send($b, $next, str_repeat('x', 8193), 'peer.large'), 'invalid_input');
+for ($i = 0; $i < 5; ++$i) {
+    $latest = $send($b, $next, str_repeat('🌍', 2048), 'peer.bound.'.$i);
+}
+$bounded = $tool($a['credential'], Operation::Peers, ['dialogue_id' => $next]);
+$entries = $bounded['structuredContent']['result']['messages'];
+$f->check(strlen(json_encode($bounded)) < 130000 && end($entries)['id'] === $latest,
+    'The latest peer message stays readable when older messages fill the transport window');
+
+// Suspended then closed endpoints.
+$expiry = $f->sql('SELECT expires_at FROM access_context WHERE id = ?', [$b['id']])->fetchColumn();
+$f->sql("UPDATE access_context SET expires_at = now() - interval '1 minute' WHERE id = ?", [$b['id']]);
+$f->check($list($a)['items'] === [], 'Expired peer hidden');
+$refused(fn () => $send($a, $next, 'Too late', 'peer.expired'), 'not_found');
+$refused(fn () => $list($b), 'forbidden');
+$f->sql('UPDATE access_context SET expires_at = ? WHERE id = ?', [$expiry, $b['id']]);
+$call(Operation::End, ['instance' => $f->id('peer.beta'), 'contact_point_id' => $two], bearer: $peerHost);
+$f->check($list($a)['items'] === [], 'Closed peer hidden');
+$refused(fn () => $send($a, $next, 'Gone', 'peer.gone'), 'not_found');
+$refused(fn () => $owner($allow), 'not_found');
+$f->check($owner(['action' => 'revoke', 'dialogue_id' => $next])['items'] === [], 'Closed pair still revocable');
+$f->check($owner(['action' => 'allow', 'first' => $one, 'second' => $three])['items'] !== [], 'Another exact pair');
+
+// Erasing the operator's account removes grants and text.
+$f->sql("INSERT INTO account VALUES (?, 'peers@example.org', 'Synthetic', 'fixture')", [$f->id('person')]);
+$f->sql('DELETE FROM account WHERE actor_id = ?', [$f->id('person')]);
+$f->check(!$f->sql('SELECT (SELECT count(*) FROM agent_dialogue) + (SELECT count(*) FROM agent_dialogue_message)')
+    ->fetchColumn(), 'Erased with the account');

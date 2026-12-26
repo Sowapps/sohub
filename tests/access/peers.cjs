@@ -1,0 +1,166 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+const assert = require('node:assert/strict');
+const copy = require('../../web/locales/fr.json');
+
+// Real shell and session list shape, simulated dialogue service: authority stays covered by the server checks.
+module.exports = async function peers(context,base) {
+    const page = await context.newPage();
+    page.setDefaultTimeout(20000);
+    const errors = [];
+    page.on('pageerror',e=>errors.push(e.message));
+    const until = new Date(Date.now()+3600000).toISOString();
+    const point = (name,extra={}) => ({name,id:crypto.randomUUID(),session_until:until,
+        capabilities:['sync.session.v1','text.receive.v1'],...extra});
+    const atlas = point('Atlas · Codex');
+    const hostile = point('<img src=x onerror="window.injected=1">');
+    const studio = point('Studio · Claude');
+    const expired = point('Expired · Codex',{session_until:'2020-01-01T00:00:00Z'});
+    const ended = point('Ended · Claude',{capabilities:[],archived_at:'2026-12-24T11:12:07Z'});
+    const contacts = [atlas,hostile,studio,expired,ended];
+    const text = '<b onclick="window.injected=1">Is there a test device?</b>';
+    let grants = [], fault = 0, lose = false, hold = null;
+    const writes = [];
+
+    await page.route(base+'/app/v1/**',route=>{
+        const url = route.request().url();
+        let result = {items:[]};
+        if (url.includes('contacts.list')) result = {items:contacts};
+        if (url.includes('messages.list')) result = {items:[],session_until:until};
+        if (url.includes('sessions.preferences')) result = {id:atlas.id,mode:'explicit',detail:'dialogue',revision:1};
+        return route.fulfill({json:{result}});
+    });
+    await page.route(base+'/app/dialogues',async route=>{
+        const req = route.request(), input = req.method()==='POST' ? req.postDataJSON() : null;
+        assert(req.headers()['x-sohub-view']);
+        const gate = !input && hold;
+        if (gate) hold = null;
+        // The reply is fixed before any delay, so a held one is really obsolete.
+        const items = structuredClone(grants);
+        if (gate) await gate;
+        if (fault) return route.fulfill({status:fault,json:{}});
+        if (input && input.action!=='read') {
+            writes.push(input);
+            if (input.action==='allow') grants.push({id:crypto.randomUUID(),first:input.first,second:input.second});
+            else grants = grants.filter(item=>item.id!==input.dialogue_id);
+            if (lose) { lose = false; return route.abort(); }
+            return route.fulfill({json:{items:grants,messages:[]}});
+        }
+        return route.fulfill({json:{items,messages:input
+            ? [{source_id:atlas.id,content:{text}}] : []}});
+    });
+
+    const panel = page.locator('#peers'), choice = page.locator('#peerChoice'), allow = page.locator('#allowPeer');
+    const cards = page.locator('.peerDialogue'), status = page.locator('#peerStatus');
+    const open = async target=>{
+        await page.locator('#rows button').filter({hasText:target.name}).first().tap();
+        await page.waitForFunction(id=>active?.point.id===id,target.id);
+        await page.locator('#details').tap();
+    };
+    const close = async ()=>{
+        await page.locator('#closeDetails').tap();
+        await page.locator('#back').tap();
+    };
+    const said = expected=>page.waitForFunction(value=>document.querySelector('#peerStatus').textContent===value,expected);
+    const online = value=>page.evaluate(value=>{
+        Object.defineProperty(navigator,'onLine',{value,configurable:true});
+        window.dispatchEvent(new Event(value ? 'online' : 'offline'));
+    },value);
+    try {
+        await page.goto(base+'/app/');
+        await open(atlas);
+        await choice.waitFor();
+        // Only other valid sessions, named as text, and nothing is chosen for the person.
+        assert.deepEqual(await choice.locator('option').allTextContents(),[copy.questionChoose,hostile.name,studio.name]);
+        assert(await allow.isDisabled());
+        await choice.selectOption(hostile.id);
+        await allow.tap();
+        await said(copy.peerAllowed);
+        await page.getByText(text,{exact:true}).waitFor();
+        assert.deepEqual(writes.at(-1),{action:'allow',first:atlas.id,second:hostile.id});
+        assert.equal(await panel.locator('img, b').count(),0);
+        assert.equal(await page.evaluate(()=>window.injected),undefined);
+        assert.equal(await page.locator('#history').getByText(text).count(),0);
+        for (const width of [320,393,1024]) {
+            await page.setViewportSize({width,height:760});
+            assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth
+                && document.querySelector('#sessionDetails').scrollWidth<=document.querySelector('#sessionDetails').clientWidth));
+        }
+        await page.setViewportSize({width:320,height:760});
+
+        // A lost response shows what the server holds, without sending twice.
+        lose = true;
+        await choice.selectOption(studio.id);
+        await allow.tap();
+        await said(copy.peerUnconfirmed);
+        await page.waitForFunction(()=>document.querySelectorAll('.peerDialogue').length===2);
+        assert.equal(writes.length,2);
+
+        // Offline changes nothing.
+        await online(false);
+        await cards.first().locator('.peerRevoke').tap();
+        await said(copy.offlineMessage);
+        assert.equal(writes.length,2);
+        await online(true);
+        await close();
+
+        // The other agent left the list: the grant stays visible and can be withdrawn.
+        contacts.splice(contacts.indexOf(hostile),1);
+        grants = [{id:crypto.randomUUID(),first:hostile.id,second:atlas.id}];
+        await open(atlas);
+        await cards.filter({hasText:copy.peerGone}).locator('.peerRevoke').tap();
+        await said(copy.peerRevoked);
+        await cards.waitFor({state:'detached'});
+        assert.equal(writes.at(-1).action,'revoke');
+        await close();
+
+        // A late reply for a former conversation is dropped.
+        grants = [{id:crypto.randomUUID(),first:atlas.id,second:hostile.id}];
+        let release;
+        hold = new Promise(resolve=>{release=resolve});
+        await open(atlas);
+        await close();
+        await open(studio);
+        await choice.waitFor();
+        release();
+        await page.waitForTimeout(500);
+        assert.equal(await cards.count(),0);
+
+        // Browser back leaves no sheet and no former content.
+        await page.goBack();
+        await page.locator('#sessionDetails').waitFor({state:'hidden'});
+        assert.equal(await page.locator('#peerList > *').count(),0);
+
+        // The first failures stay silent, a lasting one says its cause. A removed access empties the list.
+        fault = 503;
+        await open(atlas);
+        await said(copy.peerLoading);
+        for (let i=0;i<2;i++) {
+            await page.waitForTimeout(300);
+            await online(true);
+        }
+        await said(copy.peerUpdating);
+        fault = 0;
+        await online(true);
+        await cards.first().waitFor();
+        fault = 404;
+        await online(true);
+        await said(copy.peerDenied);
+        assert.equal(await cards.count(),0);
+        assert(await allow.isHidden());
+        fault = 0;
+        await close();
+
+        // An ended session starts nothing and can still withdraw.
+        grants = [{id:crypto.randomUUID(),first:ended.id,second:studio.id}];
+        await page.locator('#rows button').filter({hasText:ended.name}).first().tap();
+        await page.locator('#details').tap();
+        await cards.locator('.peerRevoke').waitFor();
+        assert(await page.locator('#peerForm').isHidden());
+        await cards.locator('.peerRevoke').tap();
+        await said(copy.peerRevoked);
+        assert.equal(await status.innerText(),copy.peerRevoked);
+        assert.deepEqual(errors,[]);
+        console.log('Agent dialogue allow, private reading, withdrawal, stale replies and failures passed.');
+    } finally { await page.close(); }
+};

@@ -72,6 +72,7 @@ $connection = static function () use ($offers, $escape, $label) {
     <link rel="stylesheet" href="/app/conversation.css">
     <link rel="stylesheet" href="/app/questions.css">
     <script defer src="/app/conversation.js"></script>
+    <script defer src="/app/peers.js"></script>
     <?php endif ?>
     <link rel="stylesheet" href="/app/layout.css">
     <link rel="stylesheet" href="/app/preferences.css">
@@ -311,6 +312,17 @@ $connection = static function () use ($offers, $escape, $label) {
                     <button id="discardSharing" type="button" hidden><?= $label('discardSharing') ?></button>
                 </div>
                 <p id="sharingStatus" role="status"></p>
+                <section id="peers" aria-labelledby="peersTitle" hidden>
+                    <h3 id="peersTitle"><?= $label('peerTitle') ?></h3>
+                    <p><?= $label('peerHelp') ?></p>
+                    <p id="peerStatus" role="status"></p>
+                    <div id="peerList"></div>
+                    <div id="peerForm" hidden>
+                        <label><?= $label('peerChoice') ?><select id="peerChoice"></select></label>
+                        <button id="allowPeer" type="button" disabled><?= $label('peerAllow') ?></button>
+                        <p id="peerNone" hidden><?= $label('peerNone') ?></p>
+                    </div>
+                </section>
                 <button id="closeDetails" type="button"><?= $label('close') ?></button>
             </dialog>
             <p id="archive" role="status" hidden></p>

@@ -251,7 +251,9 @@ const outbox = (() => {
             const status = chat.point.archived_at ? t.undelivered : expired(job) ? t.expired
                 : job.saving ? t.savingHere : job.stop ? t[job.stop]
                 : first && !navigator.onLine ? t.retryOnline
-                : delayed ? t.retryScheduled+' · '+new Date(job.resumeAt).toLocaleTimeString(document.documentElement.lang)
+                // It may already have arrived: what comes next is a check, not another send.
+                : delayed ? (job.uncertain ? t.unknown+' · '+t.checkAgain : t.retryScheduled)+' · '
+                    +new Date(job.resumeAt).toLocaleTimeString(document.documentElement.lang)
                 : t[job.state];
             bubble.append(element('p',content.text),element('small',status));
             if (job.volatile) bubble.append(element('small',t.memoryOnly));

@@ -64,10 +64,29 @@
         if (management || view !== 'contacts' || active || blocked) return;
         notice();
         if (open && !$('#search').value && !document.hidden) {
+            // The approved session is back in Messages, also when the filed list was on screen.
+            document.querySelector('#sessionFilter button[value="false"][aria-pressed="false"]')?.click();
             history.pushState({scope,contact},'');
             void restoreThread(history.state);
         }
-        void load();
+        void reload();
+    }
+    // A connected session without recent messages says so, instead of showing a blank thread.
+    function explainEmpty() {
+        const log = document.querySelector('#history');
+        if (!log) return;
+        const note = document.createElement('p');
+        note.id = 'emptySession';
+        note.className = 'meta';
+        note.setAttribute('role','status');
+        note.textContent = copy.sessionEmpty;
+        note.hidden = true;
+        log.before(note);
+        new MutationObserver(()=>{
+            const point = active?.point;
+            note.hidden = !(active?.authorized && point.session_until && !point.archived_at
+                && !active.cursor && !log.querySelector(':scope > article'));
+        }).observe(log,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','disabled']});
     }
     function schedule(delay) {
         clearTimeout(timer);
@@ -264,6 +283,7 @@
     if (requests.size || (!management && connectingOffer)) save();
     if (requests.size) schedule(0);
     if (!management) {
+        explainEmpty();
         const cancel = ()=>{ renewal = null; save(); };
         document.addEventListener('sohub-contact',cancel);
         document.querySelector('#search')?.addEventListener('input',cancel);

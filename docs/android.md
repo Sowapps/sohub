@@ -20,6 +20,44 @@ On the development host the build reads the original signing material directly f
 For an independent installation, set `SOHUB_ANDROID_STORE` to an external private directory. Only a new installation without an existing key may use `scripts/dev/android.sh key` once. `build` signs and verifies the APK. `print` displays the public certificate fingerprint. Keep the original key available for every update.
 
 
-## Not proven here
+## Checks of a distributed file and of a real phone
 
-This host has no phone and no emulator. The build, the signature, the static checks and the page side are tested. The start, the speed of speech and the download on a real phone are observed by the operator.
+`scripts/dev/android-check.py` uses `adb`, `apksigner` and `aapt2` from an existing SDK, found through `SOHUB_ANDROID_TOOLS` or `ANDROID_HOME`. It installs nothing. It prints no device serial, screen structure or screen text. It takes no picture and writes no dump. Exit status: 0 passed, 1 failed, 2 could not run, 3 inconclusive.
+
+```sh
+# The file to distribute, or downloaded from where people get it. No phone needed.
+python3 scripts/dev/android-check.py apk sohub.apk --version v1.2.0-r4 --cert "$FINGERPRINT" \
+    --previous sohub-previous.apk --origin https://sohub.example
+# The public association alone.
+python3 scripts/dev/android-check.py assetlinks https://sohub.example --cert "$FINGERPRINT"
+# A phone chosen by the operator in "adb devices", with USB debugging accepted.
+python3 scripts/dev/android-check.py ready --serial "$SERIAL" --apk sohub.apk   # read only
+python3 scripts/dev/android-check.py open --serial "$SERIAL"                    # brings the application to the front
+python3 scripts/dev/android-check.py observe --serial "$SERIAL"                 # once the page is shown
+```
+
+- Take the fingerprint from `scripts/dev/android.sh print` or from the record of the installation, not from the file under test. A first release has no previous file: omit `--previous`.
+- `assetlinks` sends anonymous GET and HEAD requests, with and without a query string. It accepts only the exact association, without redirect or a request cookie, and checks that one neighbouring path does not answer 200. A gateway response cookie is reported and discarded. Each probe starts anonymously.
+- `ready` reports the installed version, the notification permission and the link verification of Android. With `--apk`, it proves that the installed file is the same byte for byte. Link verification is not the check that the browser does to hide its address bar.
+- `observe` has two useful answers. `URL BAR VISIBLE` is a failure. `INCONCLUSIVE` proves nothing: the bar may be scrolled away, the browser unsupported or its structure unreadable. Only a person looking at the phone can accept the absence of the bar. It reads the whole screen structure in memory, so run it on a test account. Reading the structure can briefly interrupt other accessibility services.
+
+## Acceptance on a real phone
+
+Use a test account and invented content only. Note the date, the phone model, the Android and browser versions, the APK version and pass or fail for each line. Keep no screenshot, recording, identifier or dump. Run `ready --apk` first, then repeat every line for each distributed version.
+
+| Case | Action | Expected |
+| --- | --- | --- |
+| Address | Force stop the application, open it, scroll the page down then up. Run `observe` | No address bar seen by the person, and `observe` does not report one |
+| Update | Sign in on the previous file, install the new one over it | The installation is accepted and the sign-in remains |
+| Share a text | From another application, share `sohub-qa-share` to SoHub, choose the test conversation | The text joins the draft once and is not sent |
+| Share pictures | Share one, then two invented pictures | Each appears once in the draft of the chosen conversation |
+| Share cold and signed out | Repeat with the application stopped, then signed out | The content waits and is offered after sign-in |
+| Notification | Allow notifications, close the application, send a message to the test account | One notification under the name SoHub. A touch opens that conversation |
+| Notification refused | Withdraw the permission, send again | No notification, and the settings say the true state |
+| Speech download | Enable speech on the phone on Wi-Fi | The download completes and the setting says that the phone is used |
+| Speech offline engine | Dictate a known invented sentence, keeping the site reachable | The text arrives in the draft and the setting still says the phone |
+| Speech fallback | Disable speech on the phone, then dictate again | The server answers and the setting says so |
+
+## What only the operator can prove
+
+This host has no phone and no emulator. Offline tests (`python3 tests/android-check.py`) use fixtures: they do not show that the commands of a real phone give those formats. A real phone is needed for the start, the address bar, sharing, notifications, the speed and download of speech and the update. SIW is needed for every case that signs in, including signed-out sharing, the test account and its messages. No check here signs in or proves that SIW works.

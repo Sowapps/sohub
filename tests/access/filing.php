@@ -36,10 +36,17 @@ $call(Operation::Contacts, ['sessions' => 'continuous', 'filed' => 'maybe'], 400
 $call(Operation::Contacts, ['filed' => 'true'], 400);
 $live = static fn () => (bool) $choices->run('SELECT 1 FROM host_binding WHERE target_id = ? AND revoked_at IS NULL', [$filing])->fetchColumn();
 $f->check($live(), 'Filing keeps the connection');
+$resume = fn (string $actor, string $thread) => SessionWindow::resume($choices, $actor, $own['organization_id'], $filing, $thread);
+$f->check(!$resume($f->id('other'), $threadOf) && !$resume($own['actor_id'], hash('sha256','another thread'))
+    && isset($list(true)[$filing]), 'No other operator or wrong thread can restore this session');
+$f->check($resume($own['actor_id'], $threadOf) && $resume($own['actor_id'], $threadOf)
+    && isset($list(false)[$filing]), 'Explicit local resume restores only this live thread once');
+$f->check($status($owner, $filing, 'file') === 204, 'The same conversation can be filed again');
 $f->check(SessionWindow::previous($choices, $own['actor_id'], $own['organization_id'], 'Filing desk', $threadOf) === null, 'A live session is not resumed');
 
 $f->check(in_array($status($f->id('other'), $filing, 'close'), [403, 404], true) && $live(), 'Another person cannot close it');
 $f->check($status($owner, $filing, 'close') === 204 && !$live(), 'Closing ends the connection');
+$f->check(!$resume($own['actor_id'], $threadOf), 'Explicit local resume cannot revive a closed connection');
 $f->check($status($owner, $filing, 'close') === 204, 'Closing twice is one closing');
 $f->check(isset($list(true)[$filing]['archived_at'], $list(true)[$filing]['filed']), 'A session can be filed and closed');
 $f->check($status($owner, $filing, 'unfile') === 204 && isset($list(false)[$filing]['archived_at']) && !isset($list(true)[$filing]),
@@ -130,3 +137,33 @@ $f->check($status($owner, $filing, 'reopen') === 204 && touch(glob($place.'/*')[
 $f->check((bool) $choices->run('SELECT ended_at FROM contact_point WHERE id = ?', [$filing])->fetchColumn(), 'Asking opens nothing by itself');
 putenv('SOHUB_ENROLLMENT_DIR');
 rmdir($place);
+
+// Only a new approval from the phone brings a filed conversation back. A technical restart keeps it filed.
+$resumed = static fn (string $run, string $key) => $call(Operation::Register, ['name' => 'Filing desk', 'sharing' => true,
+    'thread_key' => $threadOf, 'instance' => $f->id($run)] + $registration, bearer: $key)['contact_point_id'];
+$approve = static fn (string $request) => $f->registry->call($owner, Operation::Enroll, (object) ['request_id' => $f->id($request),
+    'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 60), 'input' => (object) ['device_id' => $prior['device_id'],
+        'resume_contact' => $filing, 'name' => 'Filing desk', 'valid_until' => $registration['valid_until']]])->result;
+$status($owner, $filing, 'file');
+$restarted = $resumed('restart.run', $otherHost['credential']);
+$f->check(isset($list(true)[$restarted]) && !isset($list(false)[$restarted]), 'A restarted host keeps the conversation filed');
+$status($owner, $restarted, 'close');
+
+$approved = $approve('filing.resume');
+$f->check(isset($list(true)[$restarted]), 'Nothing moves before the resumed session is connected');
+$f->registry->chooseSharing($owner, $approved['id'], 'continuous', $filing);
+$back = $resumed('resume.run', $approved['credential']);
+$f->check(isset($list(false)[$back]) && !isset($list(true)[$back]), 'The approved session returns to Messages');
+$f->check($policyOf($back) === ['continuous', 'progress']
+    && $choices->run('SELECT catch_up FROM session_sharing WHERE contact_id = ?', [$back])->fetchColumn() === 5,
+    'The resumed session asks for five recent messages');
+
+$status($owner, $back, 'file');
+$again = $resumed('resume.restart', $approved['credential']);
+$f->check(isset($list(true)[$again]) && !isset($list(false)[$again]), 'The same approval never restores twice');
+
+$status($owner, $back, 'unfile');
+$late = $approve('filing.late');
+$status($owner, $back, 'file');
+$after = $resumed('late.run', $late['credential']);
+$f->check(isset($list(true)[$after]) && !isset($list(false)[$after]), 'A filing made after the approval stays');

@@ -21,6 +21,29 @@ final class Contract
             self::text($input->input->content->text);
             Form::check($input->input);
         }
+        if ($operation === Operation::PeerSend) {
+            self::text($input->input->text);
+            if (strlen($input->input->text) > 8192) {
+                throw Fault::invalid();
+            }
+        }
+    }
+
+    // The operator's web action on agent dialogues. It is not an agent operation.
+    public static function dialogue(stdClass $input): void
+    {
+        $action = $input->action ?? null;
+        $ids = match ($action) {
+            'allow' => ['first', 'second'],
+            'revoke', 'read' => ['dialogue_id'],
+            default => throw Fault::invalid(),
+        };
+        self::validate([
+            'type' => 'object',
+            'properties' => ['action' => ['const' => $action]]
+                + array_fill_keys($ids, ['type' => 'string', 'format' => 'uuid']),
+            'required' => ['action', ...$ids],
+        ], $input);
     }
 
     public static function text(string $text): void

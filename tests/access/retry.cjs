@@ -88,6 +88,8 @@ module.exports = async function automatic(context,base) {
         await send('Temporary');
         await delayed();
         const first = JSON.parse(writes[0]);
+        // A lost acknowledgement is shown as uncertain, not as a plain new send.
+        assert((await page.locator('article.local small').first().innerText()).startsWith(copy.unknown+' · '+copy.checkAgain));
         await send('Next');
         for (const seconds of [1,2,5,10,30,60,60]) {
             await delayed();
