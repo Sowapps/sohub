@@ -58,7 +58,8 @@ function updateLabel(node, point) {
     const data = point.activity;
     const state = activityState(point);
     const key = 'activity' + state.charAt(0).toUpperCase() + state.slice(1);
-    const location = node.classList.contains('sessionState')
+    // The open chat may lose its sample before the next directory refresh.
+    const location = data && node.classList.contains('sessionState')
         ? [data.server,data.project].filter(value=>value && !point.name.includes(value)) : [];
     const text = [t[key] || t.activityUnknown,...location].join(' · ');
     if (node.textContent !== text) node.textContent = text;

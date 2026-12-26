@@ -6,7 +6,7 @@ module.exports = async function reconnect(context,base) {
     const page=await context.newPage();
     page.setDefaultTimeout(20000);
     const errors=[], approvals=[];
-    page.on('pageerror',err=>errors.push(err.message));
+    page.on('pageerror',err=>errors.push(err.stack || err.message));
     const previous={id:crypto.randomUUID(),name:'Same name',capabilities:['text.receive.v1'],
         session_until:new Date(Date.now()+3600000).toISOString(),
         activity:{state:'working',client:'Codex',observed_at:new Date().toISOString()}};
@@ -140,6 +140,15 @@ module.exports = async function reconnect(context,base) {
         await page.evaluate(()=>syncHistory(false,true));
         assert(await page.locator('#activity').isHidden());
         assert.equal(await page.locator('#detailState').textContent(),'');
+        // The directory can still hold its previous node when the open
+        // conversation has just lost its activity sample. Exercise the
+        // periodic status update before the next directory refresh.
+        const missing=await page.evaluate(()=>{
+            const node=document.querySelector('#rows .sessionState');
+            updateLabel(node,active.point);
+            return [node.dataset.state,node.textContent];
+        });
+        assert.deepEqual(missing,['unknown',await page.evaluate(()=>t.activityUnknown)]);
         assert.deepEqual(errors,[]);
         console.log('Replaced offer, explicit delayed retry, same-name isolation and stale activity removal passed.');
     } finally { await page.close(); }

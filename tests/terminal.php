@@ -73,8 +73,20 @@ while ($line = fgets(STDIN)) {
         $guide = $make('Private collision', time());
         if ($replacement->ready($guide->delivery, time()) || $replacement->submitIfIdle($guide)
             !== Sowapps\SoHub\Link\Submission::Deferred) throw new LogicException('Guidance crossed audiences');
-        $replacement->relay(static fn()=>throw new LogicException('Unexpected answer'));
-        echo (isset($buffer->read()['peer']['staged']) ? "retained" : "cleared")."\n";
+        $peerPoll = static function () use ($replacement, $buffer): bool {
+            $replacement->relay(static fn()=>throw new LogicException('Unexpected answer'));
+            return isset($buffer->read()['peer']['staged']);
+        };
+        echo $peerPoll() ? "retained\n" : "cleared\n";
+        continue;
+    }
+    if (trim($line) === 'peer-restored') {
+        // Keep the same interrupted paste and permission across polls. A
+        // changing terminal frame must defer cleanup until a stable read.
+        $deadline = hrtime(true) + 2_500_000_000;
+        while (($staged = $peerPoll()) && hrtime(true) < $deadline) usleep(100000);
+        unset($peerPoll);
+        echo $staged ? "retained\n" : "cleared\n";
         continue;
     }
     if (trim($line) === 'recheck') {
