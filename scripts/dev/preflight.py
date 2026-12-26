@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+# @author Florent HAZARD <f.hazard@sowapps.com>
+"""Read-only, bounded checks. No shell evaluation, retries, permission requests or policy changes."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess as sp
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+# Names and argv are fixed. These strings are INPUT to the policy checker only.
+CALLS = {
+    'session status': ('bash','scripts/dev/forge.sh','sessions'),
+    'delivery queue': ('bash','scripts/dev/forge.sh','queue'),
+    'running revision': ('bash','scripts/dev/forge.sh','revision'),
+    'client status': ('python3','-IB','scripts/dev/agent.py','--mcp','status'),
+    'release tests': ('python3','-IB','scripts/dev/work.py','release'),
+    'live diagnostics': ('python3','-IB','scripts/dev/preflight.py','--live'),
+}
+
+
+def policy(command, rules, run=sp.run, timeout=3):
+    if not rules:
+        return 'unknown'
+    args = ['codex','execpolicy','check']
+    for path in rules:
+        args.extend(('--rules', str(path)))
+    try:
+        job = run([*args,'--',*command], cwd=ROOT, stdin=sp.DEVNULL,
+                  capture_output=True, timeout=timeout, check=True)
+        result = json.loads(job.stdout)
+        value = result.get('decision') if isinstance(result,dict) else None
+        return value if value in ('allow','prompt','forbidden') else 'unknown'
+    except (ValueError, OSError, sp.SubprocessError):
+        return 'unknown'
+
+
+def inspect():
+    home = Path(os.environ.get('CODEX_HOME',Path.home()/'.codex'))
+    try:
+        rules = sorted((home/'rules').glob('*.rules')) if shutil.which('codex') else []
+    except OSError:
+        rules = []
+    end = time.monotonic()+5
+    decisions = {}
+    for name, command in CALLS.items():
+        remaining = end-time.monotonic()
+        decisions[name] = policy(command, rules, timeout=min(remaining,3)) if remaining>0 else 'unknown'
+    print('Local Codex rules only. No command executed or permission granted.')
+    for decision in ('allow','prompt','forbidden','unknown'):
+        names = [name for name, result in decisions.items() if result==decision]
+        if names:
+            print(decision, '·', ', '.join(names))
+    print('Skip optional escalations. Continue independent checks. Verify any required host access before leaving.')
+
+
+def live(run=sp.run):
+    # A single optional observation must not hold up the others.
+    failed = False
+    for name in ('session status','delivery queue','running revision'):
+        try:
+            job = run(CALLS[name], cwd=ROOT, stdin=sp.DEVNULL, capture_output=True,
+                      timeout=6, check=True, text=True)
+            print(name, job.stdout[:4096].strip(), sep='\n')
+        except (OSError,sp.SubprocessError,ValueError):
+            failed = True
+            print(name, 'unavailable')
+    return int(failed)
+
+
+if __name__ == '__main__':
+    if len(sys.argv)==1:
+        inspect()
+    elif sys.argv[1:]==['--live']:
+        sys.exit(live())
+    else:
+        sys.exit('Usage: preflight.py [--live]')

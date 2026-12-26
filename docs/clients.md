@@ -1,5 +1,9 @@
 # Client and host compatibility
 
+## 26 December 2026 · Codex CLI 0.179.0, tmux 3.6
+
+The [permission journey](../tests/bridge.cjs) uses Chromium mobile emulation, a loopback model, a real Codex permission in an isolated pane and a harmless file marker that must remain absent. Escape ended the root with `turn_aborted` and reason `interrupted`. Waiting for `task_complete` alone stranded the next message. Check the last matching start and pinned empty editor before accepting more input. A native interruption supplies no answer. A delayed abort from an earlier root must leave the later task protected. The [counterexamples](../tests/turn.php) include long turns and incomplete evidence. No inference about other layouts, installed Android, or the cause of the original report. Claude Code 2.1.358 retains its own terminal checks.
+
 Last checked on 26 December 2026. Record the date, executable and launch mode, observed behavior, failure case, workaround, proof and limits for each change. Match the executable of the running process before transferring results to an installed upgrade. Keep real session references, screenshots and measurements private.
 
 ## What was exercised

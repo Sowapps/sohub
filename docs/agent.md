@@ -81,6 +81,8 @@ Guidance from the phone can join your current turn. Note it, answer in one short
 
 ## Proposing a plan
 
+GO is the only decision button. Changes and comments use the normal composer. Never encode a second decision on a plan or convert an ordinary reply into an approval.
+
 Use `sohub_plan` to send a report and the next proposal in one message. Keep the usual routing fields and `plan` object. Set `reply` to the exact UUID of the incoming mobile message you are answering. Put the complete operator-facing report in `message` as Markdown. Omit it for a plan alone. For an authorized proposal outside a reply, omit `reply` and `images`.
 
 For an ordered group, read every entry in order. Reply once using the **first** ID and identify individual questions in the report. The host checks membership. Never choose a different parent to attach an image.

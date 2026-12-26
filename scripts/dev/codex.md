@@ -1,5 +1,7 @@
 # Codex client notes
 
+On 26 December 2026, an optional session lookup requested additional authority and stopped the turn. Use the [fixed preflight](README.md#unattended-diagnostics) and current delivery evidence first. The installed policy reader reports a local prefix match, prompt, refusal or no match. It cannot certify the runtime, inspect every managed restriction or grant project scope. Do not retry an optional lookup interactively. Keep the foreground terminal available. See [the real permission exercise](../../docs/protocol/cancel.md).
+
 Verified on Codex CLI 0.179.0 on 22 December 2026. Recheck the installed version, available tools and generated schema after upgrades. A missing command in the tool list or top-level CLI help is inconclusive.
 
 ## Shared allowance

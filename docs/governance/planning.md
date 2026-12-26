@@ -1,5 +1,11 @@
 # Preparing and running a plan
 
+## Decision evidence
+
+Before changing a rule or behavior, compare its source with the current operator decision. Keep private evidence in the plan log. In the private review, link each material decision to its date, origin, source, scope, interpretation, superseded rule or “none”, tracked record and check. Use a message reference or local dated excerpt that survives handover. Preserve the actual proposed version, approval and any later amendment separately. Never reconstruct a missing approval. This applies to both clients and to changes to the rules themselves.
+
+Run the [review checks](../../scripts/dev/README.md#unattended-diagnostics). A missing or unreadable source remains unconfirmed. Verify the decision directly against the conversation and the result against the test. A link check alone cannot do either. A historical answer stays historical. A free-text comment can request an amendment without submitting a plan decision.
+
 [Governance](README.md) · [Lessons](lessons.md) · [V1 register](v1.md) · [Planning tool](../../scripts/dev/README.md)
 
 ## Before writing

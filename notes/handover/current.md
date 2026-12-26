@@ -1,9 +1,9 @@
-# Resume here · AW, 26 December 2026
+# Resume here · AX, 26 December 2026
 
 Read this page and the head of the private log. Open other documents only when the task needs them.
 
-- **AV** adds [supervision tools](../../docs/governance/effort.md) only. The pre-AW product baseline is AU at `b5f78946e8`. Verify the running revision independently from the repository head. Repeat the cost comparison on equivalent product work.
-- **Development target:** v1.2.0-r14 across the service, connectors and signed Android build. Compare with the r13 package (449), and check the [manifest and device evidence](../../docs/android.md). Stable release v1.0.0. Verify with `forge.sh revision`.
+- **AX** covers [one GO, terminal cancellation and diagnostics](../../docs/governance/releases.md#ax--v120-r15-development-candidate--26-december). Check [preflight](../../scripts/dev/README.md#unattended-diagnostics) before optional host operations. The previous baseline is AW at `1fa09e2d86`. Confirm the actual running revision.
+- **Development target:** v1.2.0-r15 across the service, connectors and signed Android build. Compare with the r14 package (457), and check the [manifest and device evidence](../../docs/android.md). Stable release v1.0.0. Verify with `forge.sh revision`.
 - **Progress:** [v1.1](../../docs/governance/v1.1.md) has 59 implemented criteria. Operator validation remains open. [v1.2](../../docs/governance/v1.2.md) is a target only.
 - **Holder:** transfer from Claude to Codex, described in [AL](AL.md). Verify the actual holder with `adp.sh --status`. The former holder stands by.
 - **Daily commands:** `forge.sh sessions`, `queue`, `quota`, `health`, `backup`, and `speech.sh status` for the dictation. See [managing the service](../../scripts/dev/README.md#managing-the-running-service).

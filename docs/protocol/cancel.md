@@ -9,6 +9,7 @@ A shared, writable link advertises `terminal.cancel.v1` to an eligible browser. 
 
 | Request | Result |
 | --- | --- |
+| GET `/app/terminal-cancel/preferences/{contact}` | Settings only. Opening Details neither issues nor replaces an action challenge. |
 | GET `/app/terminal-cancel/{contact}` | 200 with `live`, `client`, `automatic` and `auto_supported`. A fresh UUID challenge belongs to this view, contact and connection for at most ten seconds. |
 | POST to the same contact with `{"action":"cancel","live":"…"}` | 202 with a UUID `ticket` and `state` equal to `pending`. The challenge is consumed. A second request with a fresh challenge during an outstanding action or the two-second cooldown receives 429. |
 | GET `/app/terminal-cancel/result/{ticket}` | 200 with the state, only for the requesting view. Read while pending. A newer ticket replaces this one. |
@@ -22,7 +23,7 @@ Fetch a fresh challenge immediately before either write. A subsequent inspection
 | `failed` | Expired before claim or refused before a terminal write |
 | `unknown` | Possible write without conclusive evidence, including a lost host receipt |
 | `sent` | The terminal accepted one cancellation. The native effect remains unverified. |
-| `dismissed` | A recognized widget was present before the press and the same pinned client showed an empty editor afterwards. This observation says nothing about completion of a turn. |
+| `dismissed` | A recognized widget or permission was present before the press and the same pinned client showed an empty editor afterwards. This observation says nothing about completion of a turn. |
 
 ## Link
 
@@ -42,7 +43,11 @@ The adapter compares the exact native frame before and after the check, verifies
 
 The current allowlist covers a complete Claude native question matching the [recorded controls](../clients.md) and [fixture](../../tests/cancel.php). It requires a framed selection, live styled cursor, Submit, Type something and the exact selection and cancellation footer. A native permission request, SoHub form, partial or changed screen, draft, busy hint and unknown widget supply no permission. Codex remains manual until a distinct safe widget is established. Client versions and layouts outside the fixture require separate evidence.
 
+Opening Details and pressing Cancel can overlap. Only the action read issues a challenge. A manual press can finish while the same chat stays in the foreground after closing Details. Keep the last result for that chat for one minute. After submission, loss of a response leaves delivery uncertain even if the session closes. Retry only transient reads of the existing ticket. Never repeat the press.
+
 ## Verification
+
+- `bash scripts/dev/checks.sh permission` verifies an isolated native Codex permission, a waiting mobile message, one cancellation, no approved command and one answer. A confirmed dismissal requires a recognized prompt followed by an empty editor on the same client. A sent command alone is insufficient.
 
 - `php tests/cancel.php` checks substitution, stale actions, lost evidence and positive and negative widget frames.
 - `php tests/terminal-batch.php` checks both cancellation paths before dispatch and subsequent ordered delivery of five messages.

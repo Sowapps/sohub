@@ -1,5 +1,7 @@
 # SoHub project supervision
 
+For unattended work run the [preflight](scripts/dev/README.md#unattended-diagnostics) before leaving the operator. Prefer established scoped scripts. Never elevate an optional observation that could strand the session. Use available evidence, record the gap and continue independent work. Respect required permission gates. A mobile cancellation never grants permission. Trace decisions to their private sources and public checks as described in [planning](docs/governance/planning.md#decision-evidence). A proposed plan has one GO button. Comments use normal chat.
+
 Read the [tracked handover](notes/README.md) and [operating decisions](notes/decisions/supervision.md) on every takeover. On the development host, read the host guide and the latest private handoff in `local/docs/suivi.md` before working. Start with the latest [checkpoint](notes/handover/README.md), the current [register](docs/governance/v1.1.md) and the head of that log. Open the relevant sections of [planning](docs/governance/planning.md), [lessons](docs/governance/lessons.md) and [governance](docs/governance/README.md) when the task needs them. Keep the context small: search first, read by section, cap command output. Never publish private records. If a private record is missing, identify what can be verified without it.
 
 Follow the [standing GitHub delegation and documentation boundaries](docs/governance/README.md#public-repository). Include publications in plans.

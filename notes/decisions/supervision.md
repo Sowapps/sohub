@@ -17,3 +17,7 @@ The operator requested common interpretations across clients, including the rule
 ## 26 December 2026 · Cost and verification
 
 The operator requested a lower cost per outcome. Plan AV replaces lead-only totals with an [accounting procedure](../../docs/governance/effort.md) for the lead and its assignments. Keep token classes separate and use quota changes only as context. Use the same evidence requirements across clients. This decision does not change model selection, product scope or the publication boundary.
+
+## 26 December 2026 · AX
+
+The operator requires GO alone on a plan. Revisions and comments use the normal chat. Record the original decision, the interpretation and the superseded rule separately. Apply this to supervision itself. An optional host observation must never strand a mobile task. Use the [bounded checks](../../scripts/dev/README.md#unattended-diagnostics). An unavailable observation gives no permission to change the host. A phone cancellation can dismiss a prompt and cannot approve a command.

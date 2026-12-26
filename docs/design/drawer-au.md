@@ -9,7 +9,7 @@ The operator wants to review a plan without losing the discussion that followed 
 
 ## Visual system
 
-When a plan offers another answer such as **Request changes**, use the original wording on a secondary outlined control below GO. Both answers refer to the displayed version. Only GO shows approval. Display the download host with the action so the reader knows where the file comes from.
+[AX](controls-ax.html) supersedes the earlier secondary decision. Show GO alone. Keep change requests in ordinary chat. Display the download host with the action so the reader knows where the file comes from.
 
 Keep the [panel motion](drawer-ar.md), 420 px maximum width and 95% phone width. Put a back arrow, conversation name and close control above an independently scrolling detail. Show the message date and authored text, then the familiar warm card. Set the **View in conversation** action apart from the decision. Back restores the list, query, position and focus. Close or Escape leaves the chat where it was. Only the explicit source action moves the conversation and highlights the message, including a message outside the loaded page.
 

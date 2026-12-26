@@ -39,7 +39,6 @@ input{border:1px solid #8e8279;display:block;width:100%;margin-bottom:10px;font-
 .lot{padding:10px 0;border-bottom:1px solid #f3d9c4;margin-bottom:8px}
 .lot small{float:right}
 .go{color:#fff;background:#c2410c;width:100%}
-.revise{border:1px solid;background:white;width:100%;margin-top:8px}
 .go:hover{background:#96300a}
 .actions{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
 .actions button{background:#fff;border:1px solid;max-width:100%}
@@ -64,7 +63,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 <div class="facts"><b><small>Duration</small>24 min</b><b><small>Progress</small>0 → 100%</b></div>
 <div class="lot"><small>15 min</small><b>Share a build</b><br>Offer the APK in the message.</div>
 <div class="lot"><small>9 min</small><b>Collect feedback</b><br>Show the answer beside the build.</div>
-<button class="go">GO</button><button class="revise">Request changes</button><div role="status"></div></div><small>Codex · 14:08</small></article>
+<button class="go">GO</button><div role="status"></div></div><small>Codex · 14:08</small></article>
 <article class="out">And the previous review?</article>
 <article id="answered"><p>Installation worked on both phones.</p><div class="card"><b>Did the app open?</b><p>Yes</p><div role="status">Answered</div></div><small>Codex · 14:09</small></article>
 <article id="links"><p><b>Reference material</b></p>
@@ -134,9 +133,9 @@ for(const button of document.querySelectorAll('.tabs button'))button.onclick=()=
   input.value='';results();
 };
 document.addEventListener('click',event=>{
-  if(event.target.matches('.go,.revise')){
-    approved=event.target.matches('.go')?'Approved':'Changes requested';
-    for(const go of document.querySelectorAll('.go,.revise')){go.hidden=true;go.parentElement.lastElementChild.textContent=approved+' · example'}
+  if(event.target.matches('.go')){
+    approved='Approved';
+    for(const go of document.querySelectorAll('.go')){go.hidden=true;go.parentElement.lastElementChild.textContent=approved+' · example'}
     $('#review').hidden=true;
     results();row=null;
   }

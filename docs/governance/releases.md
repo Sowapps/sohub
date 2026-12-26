@@ -500,3 +500,17 @@ The operator approved automatic recovery of the same authorized session in AW v1
 ### Retained after the AW v1 proposal
 
 Operator decision on 26 December, consistent with the earlier request on 25 December. The only decision button on a plan must be **GO**. Keep the usual composer and its options for comments and change requests. A text response does not approve any revision. Existing secondary plan choices in the AU design and tests must be reconciled in the next approved plan UI work. Update the design and workshop first. Retain the source of each decision separately from implementation choices. A full historical evidence audit remains a proposal.
+
+## AX · v1.2.0-r15 development candidate · 26 December
+
+Operator GO for cancellation, permission diagnostics, plan cards and evidence. This supersedes the AU secondary plan decision. Release coverage stays unchanged. Update the service and web view before using the single-option publisher.
+
+| Requirement | Acceptance | Counterexample |
+| --- | --- | --- |
+| Avoid optional permission stalls | [Preflight](../../scripts/dev/README.md#unattended-diagnostics) compares fixed calls with local policies and isolates diagnostics | Missing rules remain unknown. A timeout does not block the next observation. |
+| Cancel a native permission | [Real client exercise](../../tests/bridge.cjs) closes the permission and returns one reply to the waiting message | No approval or neighboring input. [Late interruptions](../../tests/turn.php) cannot release a newer task. |
+| Report the effect | [Details](../../tests/access/session-control.cjs) distinguish a confirmed dismissal, a sent key, lost evidence and an unavailable session | Opening another sheet, dropping a response or changing networks never repeats a key. |
+| One approval | [One GO](../design/controls-ax.html#plan) on a new or older card in the thread and drawer. Normal messages allow changes. | [Protocol](../../tests/access/plan.php) rejects other structured answers and superseded revisions. Ordinary choices still require two options. |
+| Trace decisions | [Private evidence](planning.md#decision-evidence) links sources to tracked rules and tests | Missing source or untracked evidence fails the [check](../../tests/review.py). |
+
+Run release acceptance, verify main and check both active relays after the code-only delivery. Keep physical Android, independent device validation and prior open work in their registers. No stable publication.

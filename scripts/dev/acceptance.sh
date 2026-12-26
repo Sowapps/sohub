@@ -44,6 +44,7 @@ if in_part core; then
     step php tests/feed.php
     step python3 -IB tests/authority.py
     step python3 -IB tests/review.py
+    step python3 -IB tests/preflight.py
     step python3 -IB tests/matrix.py
     step python3 -IB tests/release.py
     step python3 -IB tests/forge.py

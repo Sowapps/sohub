@@ -1,5 +1,9 @@
 # How our working practices change
 
+## 26 December 2026 · AX · Unattended checks and decisions
+
+The operator reported that an optional host status command stopped mobile work. Replace ad hoc elevated diagnostics with the [preflight and bounded observations](../../scripts/dev/README.md#unattended-diagnostics). A missing optional reading leaves independent checks running. Keep existing technical permission gates. The operator requires a plan with GO alone, with all amendments in the composer. This replaces the extra AU decision control. The [planning rule](planning.md#decision-evidence) now pairs each interpretation with a private source and tracked check. The holder still compares the original words. Test an unknown policy, a timed-out probe, missing decision evidence and an older plan with a secondary choice.
+
 [Governance](README.md) · [Current planning rules](planning.md) · [Lessons](lessons.md)
 
 For each change to working practices, update the affected instructions and scripts in the same lot. Add a dated entry here stating the source, prior behavior, new rule, reason, scope, verification and superseded instructions. Link the applicable rule or tool, its tests and any follow-up. Keep operator quotes, approvals, host details and raw evidence private. Revisit this log when resuming work. A suggested practice remains a proposal until authorized.

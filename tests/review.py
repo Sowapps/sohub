@@ -38,4 +38,17 @@ with tempfile.TemporaryDirectory() as work:
     git('commit','-qam','Release')
     Path(work,'interface').write_text('private')
     assert review['changes'](work,'HEAD~1','HEAD') == (['release'], ['interface'])
+    folder=Path(work).resolve()
+    row=dict(date='2026-12-26',origin='operator',source='private proof',scope='example',
+             interpretation='illustration',supersedes='none',record='interface',check='release')
+    assert 'unavailable' in review['decisions']({},folder)
+    assert 'private' not in review['decisions']({'decisions':[row]},folder)
+    for change in (dict(source=' '),dict(record='../outside'),dict(check='missing'),
+                   dict(date='not a date'),dict(origin='approved by assumption')):
+        try:
+            review['decisions']({'decisions':[row|change]},folder)
+        except ValueError as issue:
+            assert 'private proof' not in str(issue)
+        else:
+            raise AssertionError('Invalid decision evidence accepted')
 print('Comparable successful tests and local change separation passed.')

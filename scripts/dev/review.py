@@ -2,9 +2,11 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Read local evidence without printing private prompts, plans or command lines."""
 import collections
+from datetime import date
 import json
 from pathlib import Path
 import re
+import runpy
 import statistics
 import subprocess as sp
 import sys
@@ -86,6 +88,32 @@ def changes(root,base,head):
     return names(base,head), names(head)
 
 
+def decisions(review, root=ROOT):
+    """Verify private locators and their public evidence without printing either."""
+    rows = review.get('decisions')
+    if rows is None:
+        return 'Decision trace unavailable. Review sources before relying on an earlier interpretation.'
+    fields = {'date','origin','source','scope','interpretation','supersedes','record','check'}
+    invalid = 'Incomplete decision trace. Inspect the private record.'
+    if not isinstance(rows,list) or not rows:
+        raise ValueError(invalid)
+    tracked = set(sp.check_output(['git','ls-files','-z'],cwd=root,text=True).split('\0'))
+    for row in rows:
+        if (not isinstance(row,dict) or set(row)!=fields
+                or not all(isinstance(value,str) and value.strip() for value in row.values())
+                or row['origin'] not in ('operator','observation','proposal','implementation')):
+            raise ValueError(invalid)
+        try:
+            date.fromisoformat(row['date'])
+        except ValueError:
+            raise ValueError(invalid) from None
+        for field in ('record','check'):
+            path = root/row[field]
+            if row[field] not in tracked or path.resolve()!=path or not path.is_file():
+                raise ValueError(invalid)
+    return f'{len(rows)} decision sources linked to tracked records and checks. Confirm meaning against originals.'
+
+
 def main(phase):
     local = ROOT/'local'
     supervisor = local/'supervisor'
@@ -104,10 +132,15 @@ def main(phase):
         if prior.get('review',{}).get('follow_up') and not prior.get('resolved'):
             print('Review outstanding follow-up in',item.name)
     if phase=='plan':
+        runpy.run_path(str(ROOT/'scripts/dev/preflight.py'))['inspect']()
         print(*baseline(recent),sep='\n')
         print('Challenge the need, permissions, simpler alternative and measured baseline.')
         return
     record = json.loads(path.read_text())
+    try:
+        print(decisions(record.get('review',{})))
+    except ValueError as error:
+        sys.exit(str(error))
     changed, local_changes = changes(ROOT,record['base'],head)
     print(len(changed),'committed changes and',len(local_changes),'local tracked changes')
     if phase=='work':
