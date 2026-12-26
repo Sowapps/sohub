@@ -37,7 +37,7 @@ const questionBoard = (() => {
             if (!oneLine(q.label) || size(q.label) < 1 || size(q.label) > 200) return false;
             if (typeof q.required !== 'boolean' || !['text', 'single', 'multiple'].includes(q.kind)) return false;
             if (q.kind === 'text') return !('options' in q);
-            return Array.isArray(q.options) && q.options.length >= 2 && q.options.length <= 20
+            return Array.isArray(q.options) && q.options.length >= (q.plan ? 1 : 2) && q.options.length <= 20
                 && new Set(q.options).size === q.options.length
                 && q.options.every(option => oneLine(option) && size(option) >= 1 && size(option) <= 100);
         });
@@ -180,16 +180,6 @@ const questionBoard = (() => {
         const foot = element('div', '', 'questionFoot');
         foot.append(state.meta, state.status);
         node.append(state.count, state.alert, state.send);
-        state.alternatives = [];
-        if (plan) {
-            for (const option of item.form[0].options.slice(1)) {
-                const other = element('button',option,'planAlternative');
-                other.type = 'button';
-                other.onclick = () => submit(state,option);
-                state.alternatives.push(other);
-                node.append(other);
-            }
-        }
         node.append(state.check, foot);
         state.node = node;
         wire(state);
@@ -239,11 +229,11 @@ const questionBoard = (() => {
         });
     }
 
-    function collect(state, decision) {
+    function collect(state) {
         const answers = [], lines = [], raw = new Map();
         const [approval] = state.item.form;
-        if (approval.plan) return { answers: [{ id: approval.id, values: [decision] }],
-            text: approval.label + ': ' + JSON.stringify(decision), raw };
+        if (approval.plan) return { answers: [{ id: approval.id, values: ['GO'] }],
+            text: approval.label + ': ' + JSON.stringify('GO'), raw };
         for (const { q, nodes } of state.fields.values()) {
             let values = [];
             if (q.kind === 'text') {
@@ -286,8 +276,8 @@ const questionBoard = (() => {
         apply(state);
     }
 
-    function validate(state, decision) {
-        const out = collect(state, decision);
+    function validate(state) {
+        const out = collect(state);
         let first = null;
         for (const field of state.fields.values()) {
             const { q } = field;
@@ -345,10 +335,6 @@ const questionBoard = (() => {
             for (const control of field.nodes) if (control.disabled !== locked) control.disabled = locked;
         }
         state.send.hidden = m !== 'open';
-        for (const other of state.alternatives) {
-            other.hidden = state.send.hidden;
-            set(other, 'aria-disabled', String(state.sending || !navigator.onLine));
-        }
         if (state.send.hidden) state.jump?.remove();
         set(state.send, 'aria-disabled', String(state.sending || !navigator.onLine));
         state.check.hidden = !(m === 'unconfirmed' && rights.includes('messages.get'));
@@ -442,13 +428,13 @@ const questionBoard = (() => {
         if (reread && active === state.chat) syncHistory(false, true);
     }
 
-    async function submit(state, decision = 'GO') {
+    async function submit(state) {
         if (state.sending || state.checking || mode(state) !== 'open' || !navigator.onLine) return;
         if ((recovery.eligible() && !state.chat.initialized) || state.chat.queue.length || state.chat.formPending) {
             state.notice = copy('waitForMessages');
             return apply(state);
         }
-        const answer = validate(state, decision);
+        const answer = validate(state);
         if (!answer) return;
         const intent = {
             request_id: crypto.randomUUID(),
@@ -461,8 +447,7 @@ const questionBoard = (() => {
         state.chat.formPending = state;
         state.sending = true;
         state.notice = '';
-        if (state.node.contains(document.activeElement) && document.activeElement !== state.send
-            && !state.alternatives.includes(document.activeElement)) {
+        if (state.node.contains(document.activeElement) && document.activeElement !== state.send) {
             state.send.focus({ preventScroll: true });
         }
         apply(state);

@@ -9,11 +9,13 @@ $lots = [['name' => '1 · Search', 'result' => 'Find by title', 'duration' => '1
 $planOf = static fn (string $key, int $version, array $more = []) => $more + ['key' => $key, 'version' => $version,
     'title' => 'Find a document', 'objective' => 'Read it from the phone', 'duration' => '25–40 min', 'progress' => '40 % → 55 %', 'lots' => $lots];
 $decision = static fn (array $plan, array $more = []) => [$more + ['id' => 'decision', 'label' => 'Plan '.$plan['key'].' · version '.$plan['version'],
-    'kind' => 'single', 'required' => true, 'options' => ['GO', 'Revise'], 'plan' => $plan]];
+    'kind' => 'single', 'required' => true, 'options' => ['GO'], 'plan' => $plan]];
 
 foreach ([
     'label from another version' => $decision($planOf('AB', 2), ['label'=>'Plan AB · version 1']),
     'plan without a GO option' => $decision($planOf('AB', 1), ['options' => ['Yes', 'No']]),
+    'single non-GO option' => $decision($planOf('AB', 1), ['options' => ['Revise']]),
+    'ordinary question disguised as plan' => [array_diff_key($decision($planOf('AB', 1))[0], ['plan'=>true])],
     'plan with another identifier' => $decision($planOf('AB', 1), ['id' => 'choice']),
     'optional plan' => $decision($planOf('AB', 1), ['required' => false]),
     'plan beside another question' => [...$decision($planOf('AB', 1)), $questions[0]],
@@ -33,11 +35,13 @@ $deliver();
 $view = $find($firstPlan['id']);
 $f->check($view['content']['form'][0]['plan']['version'] === 1 && $view['content']['form'][0]['plan']['lots'] == $lots, 'The phone receives the described plan');
 $later();
-$secondPlan = $ask('plan.two', $decision($planOf('AB', 2)));
+$secondPlan = $ask('plan.two', $decision($planOf('AB', 2), ['options'=>['GO', 'Revise']]));
 $deliver();
 $f->check(!empty($find($firstPlan['id'])['superseded']) && !isset($find($secondPlan['id'])['superseded']),
     'An older card is inactive even if the current version is outside the visible window');
 $call(Operation::Send, $go($firstPlan, 'AB', 1), 409, request: $f->id('plan.go.old'));
+$call(Operation::Send, $reply($secondPlan['id'], [['id'=>'decision', 'values'=>['Revise']]],
+    'Plan AB · version 2: "Revise"'), 400, request: $f->id('plan.legacy.revise'));
 $approved = $call(Operation::Send, $go($secondPlan, 'AB', 2), 202, request: $f->id('plan.go'));
 $f->check($call(Operation::Send, $go($secondPlan, 'AB', 2), 200, request: $f->id('plan.go')) === $approved, 'A lost confirmation returns the same GO');
 $call(Operation::Send, $go($secondPlan, 'AB', 2), 409, request: $f->id('plan.go.twice'));
@@ -49,8 +53,9 @@ $later();
 $call(Operation::Send, ['target' => ['kind' => 'contact_point', 'id' => $room], 'content' => $text('Change the first lot')], 202,
     request: $f->id('plan.text'));
 $later();
-$fourthPlan = $ask('plan.four', $decision($planOf('CD', 2)));
+$fourthPlan = $ask('plan.four', $decision($planOf('CD', 2)), ['parts'=>['interaction'], 'caption'=>true]);
 $deliver();
+$f->check($find($fourthPlan['id'])['content']['form'][0]['options'] === ['GO'], 'One GO on a composite plan');
 $call(Operation::Send, $go($thirdPlan, 'CD', 1), 409, request: $f->id('plan.go.aside'));
 $later();
 $call(Operation::Send, ['target' => ['kind' => 'contact_point', 'id' => $room], 'content' => $text('The button is missing')], 202,

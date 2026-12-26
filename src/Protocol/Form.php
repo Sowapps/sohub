@@ -50,7 +50,8 @@ final class Form
                     }
                     continue;
                 }
-                if ($options === null || count(array_unique($options)) !== count($options)) {
+                if ($options === null || (!isset($question->plan) && count($options) < 2)
+                    || count(array_unique($options)) !== count($options)) {
                     throw Fault::invalid();
                 }
                 array_map(self::line(...), $options);
@@ -97,6 +98,10 @@ final class Form
                 continue;
             }
             $values = $answer->values;
+            // Older clients offered alternatives on plans. Only GO can close one now.
+            if (isset($question->plan) && $values !== ['GO']) {
+                throw Fault::invalid();
+            }
             if ($question->kind !== 'multiple' && count($values) !== 1) {
                 throw Fault::invalid();
             }

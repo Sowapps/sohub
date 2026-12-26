@@ -19,8 +19,8 @@ $asked = fn (string $name, array $content) => ['request_id' => $f->id($name), 'e
 $question = fn (?array $form = null) => $text('Please answer: name, color, optional tags') + ['form' => $form ?? $questions];
 $refused = fn (string $name, array $request) => $f->check(
     ($tool($enabled['credential'], Operation::Send, $request)['isError'] ?? false) === true, 'Refused: '.$name);
-$ask = function (string $name, ?array $form = null) use ($tool, $enabled, $asked, $question, $f): array {
-    $result = $tool($enabled['credential'], Operation::Send, $asked($name, $question($form)));
+$ask = function (string $name, ?array $form = null, array $parts = []) use ($tool, $enabled, $asked, $question, $f): array {
+    $result = $tool($enabled['credential'], Operation::Send, $asked($name, $question($form) + $parts));
     $f->check(!($result['isError'] ?? false), 'Question accepted: '.$name);
     return $result['structuredContent']['result'];
 };
@@ -44,6 +44,7 @@ $bad = [
     'text with options' => [$questions[0] + ['options' => ['a', 'b']]],
     'choice without options' => [array_diff_key($questions[1], ['options' => 1])],
     'single option' => [['options' => ['only']] + $questions[1]],
+    'multiple with only GO' => [['options' => ['GO']] + $questions[2]],
     'duplicate options' => [['options' => ['a', 'a']] + $questions[1]],
     'options not strings' => [['options' => [1, 2]] + $questions[1]],
 ];

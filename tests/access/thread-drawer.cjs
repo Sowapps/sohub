@@ -423,14 +423,15 @@ async function actions(context,base) {
         await panel.locator('.drawerBack').click();
         await panel.getByRole('searchbox').fill('');
         await panel.getByText('M · New mobile plan',{exact:true}).click();
-        await panel.getByRole('button',{name:'À revoir'}).click();
+        assert.deepEqual(await panel.locator('.planCard button:visible').allTextContents(),['GO']);
+        await panel.getByRole('button',{name:'GO',exact:true}).click();
         await panel.locator('.planCard[data-state=answered]').waitFor();
         assert.equal(sends.length,1);
         assert.equal(sends[0].in_reply_to,plan.id);
-        assert.deepEqual(sends[0].content.answers,[{id:'decision',values:['À revoir']}]);
-        assert.equal(sends[0].content.text,'Plan M · version 1: "À revoir"');
-        assert.doesNotMatch(await panel.locator('.drawerDetail').innerText(),/GO envoyé/);
+        assert.deepEqual(sends[0].content.answers,[{id:'decision',values:['GO']}]);
+        assert.equal(sends[0].content.text,'Plan M · version 1: "GO"');
+        assert.match(await panel.locator('.drawerDetail').innerText(),/GO envoyé/);
         assert.deepEqual(errors,[]);
-        console.log('Shared detail, plan revision request, structured links and APK download passed');
+        console.log('Shared detail, single plan decision, structured links and APK download passed');
     } finally { await context.unroute(download.url,serve); await page.close(); }
 }

@@ -98,8 +98,4 @@
 .messageActions[data-layout=icon] a { padding:8px }
 .messageActions[data-layout=card] a { justify-content:space-between; padding:14px }
 .messageActions[data-layout=card] svg { order:1 }
-.questionCard .planAlternative {
-    min-height:44px; width:100%; margin:0; background:white;
-    border:1px solid var(--accent); color:var(--accent); overflow-wrap:anywhere;
-}
 .drawerDetail .planCard .questionSend { font-size:1.0625rem; font-weight:700 }

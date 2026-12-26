@@ -112,6 +112,7 @@ class Dispatch(unittest.TestCase):
             self.assertTrue(invoke('sohub_plan',route(plan=plan,images=[image]))['isError'])
             self.assertTrue(invoke('sohub_plan',route(plan=dict(plan=plan,reply=source)))['isError'])
         legacy, linked, spontaneous, complete = seen
+        self.assertEqual(['GO'], legacy['form'][0]['options'])
         self.assertNotIn('caption',legacy)
         self.assertEqual(linked,dict(legacy,caption=False,reply=source))
         self.assertEqual(spontaneous,dict(legacy,caption=True,text='**Report**'))

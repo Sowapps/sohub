@@ -146,7 +146,7 @@ def proposal(raw):
     lines += ['- **%s** · %s : %s' % (lot['name'],lot['duration'],lot['result']) for lot in plan['lots']]
     lines.append('**%s · %s**' % (plan['duration'],plan['progress']))
     question = dict(id='decision',label='Plan %s · version %d' % (plan['key'],plan['version']),
-                    kind='single',required=True,options=['GO','À revoir'],plan=plan)
+                    kind='single',required=True,options=['GO'],plan=plan)
     body = dict(text=extra.get('message','\n\n'.join(lines)),form=[question])
     if extra:
         body['caption'] = 'message' in extra

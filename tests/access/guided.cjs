@@ -22,7 +22,7 @@ module.exports = async function guided(context, base) {
     const stamp = () => new Date(Date.now()-60000+1000*second++).toISOString();
     const proposal = version => ({id:crypto.randomUUID(),contact_point_id:point.id,direction:'incoming',created_at:stamp(),
         deliveries:[{state:'received'}],question_until:new Date(Date.now()+3600000).toISOString(),
-        content:{text:'**Plan AB**',form:[{id:'decision',label:'Plan AB · version '+version,kind:'single',required:true,options:['GO','À revoir'],plan:plan(version)}]}});
+        content:{text:'**Plan AB**',form:[{id:'decision',label:'Plan AB · version '+version,kind:'single',required:true,options:version===2?['GO']:['GO','À revoir'],plan:plan(version)}]}});
     const text = (body,state='recorded') => ({id:crypto.randomUUID(),contact_point_id:point.id,direction:'outgoing',created_at:stamp(),
         content:{text:body},deliveries:[{state}]});
     const items = [proposal(1)], sends = [], otherWindows = [];
@@ -83,7 +83,7 @@ module.exports = async function guided(context, base) {
         await detail.waitFor();
         assert.equal(sends.length,0);
         assert(await go(detail).isVisible());
-        assert.equal(await detail.locator('.planAlternative').innerText(),'À revoir');
+        assert.deepEqual(await detail.locator('button:visible').allTextContents(),['GO']);
         const revised = proposal(2);
         items.unshift(revised);
         await reread();
