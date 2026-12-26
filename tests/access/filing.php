@@ -36,6 +36,11 @@ $call(Operation::Contacts, ['sessions' => 'continuous', 'filed' => 'maybe'], 400
 $call(Operation::Contacts, ['filed' => 'true'], 400);
 $live = static fn () => (bool) $choices->run('SELECT 1 FROM host_binding WHERE target_id = ? AND revoked_at IS NULL', [$filing])->fetchColumn();
 $f->check($live(), 'Filing keeps the connection');
+$bound = fn (string $actor, string $org) => SessionWindow::bound($choices, $actor, $org, $filing, $threadOf);
+$f->check($bound($own['actor_id'], $own['organization_id'])
+    && !$bound($f->id('other'), $own['organization_id'])
+    && !$bound($own['actor_id'], $f->id('other'))
+    && isset($list(true)[$filing]), 'Reload checks the live owner and organization without unfiling');
 $resume = fn (string $actor, string $thread) => SessionWindow::resume($choices, $actor, $own['organization_id'], $filing, $thread);
 $f->check(!$resume($f->id('other'), $threadOf) && !$resume($own['actor_id'], hash('sha256','another thread'))
     && isset($list(true)[$filing]), 'No other operator or wrong thread can restore this session');

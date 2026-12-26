@@ -108,11 +108,12 @@ try {
             if (!$session->active()) return false;
             $state = Sowapps\SoHub\Link\Activity::sample($log);
             return $state === 'idle' || ($steering && $guideAt && in_array($state, ['working','thinking'], true));
-        }, $editor->ownsChannel(...)) : $prompt;
+        }, $editor->ownsChannel(...), $steering) : $prompt;
     $driver = new LocalDelivery($ledger, $session->contact, $session->instance, $input);
     $publisher = $outbound && $session->recipient
         ? new Sowapps\SoHub\Link\LocalPublisher($ledger, $session, $reply) : null;
-    $notices = $publisher ? new Sowapps\SoHub\Link\PeerNotices(
+    // An experimental channel with steering cannot prove the audience of a joined turn.
+    $notices = $publisher && !($channel && $steering) ? new Sowapps\SoHub\Link\PeerNotices(
         $reply, $driver, $session->contact, $session->instance) : null;
     if ($channel && !$publisher) throw new RuntimeException('Publisher unavailable.');
     if ($publisher && getenv('SOHUB_REMOTE_PUBLISHER') === '1') {

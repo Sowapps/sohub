@@ -32,8 +32,8 @@ COST = {'codex': 145, 'claude': 110, 'terminal': 78, 'outage': 68, 'endurance': 
         'archive-access1': 70, 'archive-access2': 70, 'archive-phone': 41, 'archive-web1': 75, 'archive-web2': 75, 'archive-web3': 75}
 # What the real clients exercise. Anything here makes them run again.
 # Operator decision, 25 December 2026: real clients run when they are the subject, never as a routine.
-RELAY = re.compile(r'src/Link/|src/Infrastructure/(HostLink|SessionAccess|LocalEnrollment)\.php|scripts/(link|offer|snapshot|publish|reopen)\.'
-                   r'|tests/(bridge|peer)|scripts/remote/|scripts/dev/(driver|renewal|queued|agent|sohub-mcp|channel|channel-peer)\.py')
+RELAY = re.compile(r'src/Link/|src/Infrastructure/(HostLink|SessionAccess|LocalEnrollment|AgentDialogues)\.php|scripts/(link|offer|snapshot|publish|reopen)\.'
+                   r'|tests/(bridge|peer|terminal|channel|test_channel)|scripts/remote/|scripts/dev/(driver|renewal|queued|agent|sohub-mcp|channel|channel-peer)\.py')
 TOUCHES = ((re.compile(r'tests/(access|account|run|Fixture)[^/]*\.php|tests/(account|http)/|composer\.|public/'), SHARES),
            (re.compile(r'web/|tests/access/.*\.cjs|src/Http/'), ('archive-web1', 'archive-web2', 'archive-web3', 'archive-phone')),
            (re.compile(r'src/(Infrastructure|Application|Http|Protocol|Identity)/|database/|tests/access/.*\.php'), ('archive-access1', 'archive-access2', 'archive-core')),

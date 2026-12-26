@@ -214,6 +214,17 @@ class RelayCheckTest(unittest.TestCase):
             close.assert_called_once_with(9)
             result.assert_called_once_with('alpha')
 
+    def test_reload_refuses_wrong_owner_before_signal(self):
+        result = Mock(return_value={'ready_for_reload':True})
+        with patch.object(G['sp'], 'run'), patch.object(G['os'], 'pidfd_open', return_value=9), \
+                patch.object(G['os'], 'close'), patch.object(G['signal'], 'pidfd_send_signal') as send, \
+                patch.object(G['runpy'], 'run_path', return_value={'inspect':result}), \
+                patch.dict(G, resume=Mock(return_value=1)):
+            with self.assertRaisesRegex(ValueError, 'Live owner'):
+                G['reload']('alpha')
+            send.assert_not_called()
+            G['resume'].assert_called_once_with('alpha', ('pinned',), check_only=True)
+
     def test_silent_publisher(self):
         self.publisher.close()
         self.refused('publisher_unavailable')

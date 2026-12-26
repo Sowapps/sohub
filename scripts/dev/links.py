@@ -520,7 +520,7 @@ def schedule(name):
     raise ValueError('Renewal unavailable')
 
 
-def resume(name, expected=None):
+def resume(name, expected=None, *, check_only=False):
     """Unfile a registered session on explicit resume, never on a background restart."""
     if name is None:
         main = runpy.run_path(str(ROOT/'scripts/dev/forge-link.py'))
@@ -550,7 +550,10 @@ def resume(name, expected=None):
     compose, env, _ = runtime(cfg['until'])
     if current() != (pinned, cfg) or str(endpoint) not in listening():
         raise ValueError('Session changed')
-    return sp.run([*compose, 'php', 'scripts/resume.php', cfg['actor'], cfg['org'], contact, thread_key(cfg)],
+    command = [*compose, 'php', 'scripts/resume.php', cfg['actor'], cfg['org'], contact, thread_key(cfg)]
+    if check_only:
+        command.append('--check')
+    return sp.run(command,
                   env=env, cwd=ROOT, stdin=sp.DEVNULL, timeout=15).returncode
 
 
@@ -632,6 +635,11 @@ def reload(name):
         if (not diagnostic['ready_for_reload'] or relay(name) != old
                 or original.stat().st_ctime_ns != before):
             raise ValueError('Reload refused. Run the relay diagnostic.')
+        cfg = load(name)
+        if resume(name, identity(cfg), check_only=True) or load(name) != cfg or relay(name) != old:
+            raise ValueError('Live owner or session mismatch')
+        if any(typing(item) for item in ledger.iterdir() if not item.name.endswith('.sock')):
+            raise ValueError('A submission began during the check')
         signal.pidfd_send_signal(handle, signal.SIGKILL)
     finally:
         os.close(handle)

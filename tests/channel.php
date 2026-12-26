@@ -73,6 +73,10 @@ try {
     $event = json_decode(fgets($pipes[1]),true,32,JSON_THROW_ON_ERROR);
     checkChannel($event['params']['content'] === $long->text, 'Preserve the complete body without a long quote');
     $notice = SubmissionRequest::peerNotice($contact, $instance, (string)Uuid::v7(), (string)Uuid::v7(), (string)Uuid::v7());
+    $steerable = new ChannelPrompt($folder, $contact, $instance, static fn () => true,
+        static fn () => true, true);
+    checkChannel($steerable->submitIfIdle($notice) === Submission::Deferred,
+        'A channel that can steer a running turn cannot also start private turns');
     $permit = false;
     checkChannel($input->submitIfIdle($notice) === Submission::Deferred, 'Peer notice requires an idle client');
     $permit = true;

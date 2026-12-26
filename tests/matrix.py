@@ -25,6 +25,9 @@ application = SHARES | {'endurance'}
 everything = application | {'restore', 'console'}
 assert choice('release') == application and choice('release', ['scripts/dev/console.py']) == application | {'console'}
 assert choice('release', ['web/app.js', 'src/Http/Web.php', 'docs/link.md']) == application
+for name in ['tests/terminal.php', 'tests/terminal.py', 'tests/channel.php', 'tests/test_channel.py',
+             'tests/peers.cjs', 'src/Infrastructure/AgentDialogues.php']:
+    assert choice('release', [name]) == application | CLIENTS, name
 for reason in (dict(files=['src/Link/TmuxPrompt.php']), dict(files=['src/Infrastructure/HostLink.php']), dict(files=['scripts/dev/driver.py']), dict(proof=None),
                dict(current=dict(claude='3', codex='2')), dict(current=dict(claude=None, codex='2')), dict(ancestor=1)):
     assert choice('release', **reason) == application | CLIENTS, reason

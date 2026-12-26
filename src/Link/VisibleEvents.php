@@ -23,6 +23,16 @@ final class VisibleEvents
 
     public function __construct(private readonly AgentClient $client, private readonly string $thread) {}
 
+    public function incompleteAudience(): void
+    {
+        // Lost history could contain a private notice. A fresh ordinary input can
+        // still establish a visible turn, a system background completion cannot.
+        $this->peerSeen = true;
+        $this->turnRecords = [];
+        $this->turn = null;
+        $this->local = $this->remote = false;
+    }
+
     public function append(array $entry, int $offset, string $detail): ?array
     {
         $this->relayed = false;

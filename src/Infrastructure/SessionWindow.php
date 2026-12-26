@@ -38,10 +38,7 @@ final class SessionWindow
             AND b.revoked_at IS NOT DISTINCT FROM p.ended_at
         SQL;
 
-    // Explicit resume of an already authenticated local client. A restart is not this action.
-    public static function resume(Database $db, string $actor, string $org, string $contact, string $thread): bool
-    {
-        $target = 'WITH owned AS ('.self::OWNED.') '.<<<'SQL'
+    private const string ELIGIBLE = 'WITH owned AS ('.self::OWNED.') '.<<<'SQL'
             , live AS (
                 SELECT o.contact, o.source_id FROM owned o
                 JOIN session_thread t ON t.contact_id = o.contact
@@ -53,7 +50,20 @@ final class SessionWindow
                   AND NOT EXISTS (SELECT 1 FROM person_access p WHERE p.actor_id = o.actor_id AND NOT p.usable)
             ), eligible AS (
                 SELECT contact FROM live WHERE contact = ? AND (SELECT count(*) FROM live) = 1
-            ), restored AS (
+            )
+            SQL;
+
+    public static function bound(Database $db, string $actor, string $org, string $contact, string $thread): bool
+    {
+        return (bool) $db->run(self::ELIGIBLE.' SELECT 1 FROM eligible',
+            [$actor, $org, $thread, $contact])->fetchColumn();
+    }
+
+    // Explicit resume of an already authenticated local client. A restart is not this action.
+    public static function resume(Database $db, string $actor, string $org, string $contact, string $thread): bool
+    {
+        $target = self::ELIGIBLE.<<<'SQL'
+            , restored AS (
                 DELETE FROM session_filed WHERE actor_id = ? AND organization_id = ? AND thread = ?
                     AND EXISTS (SELECT 1 FROM eligible)
             )

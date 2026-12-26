@@ -77,6 +77,7 @@ final class SessionFeed
                 $this->offset = max(0, $size - self::WINDOW);
                 $this->recent = [];
                 if ($this->offset > 0) {
+                    $this->reader->incompleteAudience();
                     fseek($this->stream, $this->offset - 1);
                     if (fgetc($this->stream) !== "\n") {
                         // Only skip a partial record, including one over the line budget.
@@ -96,6 +97,7 @@ final class SessionFeed
                 if (!$line || !str_ends_with($line, "\n")) {
                     if ($line && strlen($line) >= self::LINE) {
                         $this->reader->gap = true;
+                        $this->reader->incompleteAudience();
                         do {
                             $line = fgets($this->stream, self::LINE + 1);
                         } while ($line && !str_ends_with($line, "\n") && ftell($this->stream) < $size);
@@ -107,6 +109,7 @@ final class SessionFeed
                 $row = json_decode($line, true, 64);
                 if (!is_array($row)) {
                     $this->reader->gap = true;
+                    $this->reader->incompleteAudience();
                 } else {
                     $entry = $this->reader->append($row, $this->offset, $policy['detail']);
                     if ($this->reader->relayed) {

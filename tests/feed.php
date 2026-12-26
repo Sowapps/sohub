@@ -218,3 +218,16 @@ $host->policy['detail']='final';
 $host->policy['catch_up']=1;
 $check(array_column($request()['events'],'text')===['Later'],'A policy change discards pending local input');
 echo "Continuous batch and policy revision checks passed.\n";
+
+// A new reader after a window cut cannot infer the audience of a background task.
+foreach (['window', 'invalid'] as $kind) {
+    $stream = tmpfile();
+    if ($kind === 'window') fwrite($stream, json_encode($peerStart)."\n");
+    if ($kind === 'window') fseek($stream, 33555000);
+    fwrite($stream, ($kind === 'window' ? "\n" : "?\n").json_encode($notice)."\n".json_encode($two)."\n");
+    $host->policy = ['id'=>$contact,'mode'=>'continuous','detail'=>'progress','revision'=>1,'incomplete'=>false];
+    $feed = new SessionFeed($host, $contact, $uuid(), AgentClient::Claude, $thread, $stream, static fn () => true);
+    $feed->tick();
+    $check(end($host->sent)['input']['events'] === [], 'Background completion with unknown audience: '.$kind);
+    fclose($stream);
+}

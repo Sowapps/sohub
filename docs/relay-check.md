@@ -15,7 +15,7 @@ Run it from the serving checkout, as the user who owns the relay. Exit status is
 - `health` is `healthy`, `degraded`, `stopped` or `unknown`. It reflects local observation only. The server side of the pairing is not queried.
 - `relay.outdated` and `supervisor.outdated` compare file dates with process start times. A `null` value means unknown.
 - `pairing.remaining_seconds` is the time left before the approved deadline. `pairing.recovery_frame` says whether a resume frame exists. It is informative and never opened.
-- `ready_for_reload` is true only when `reasons` is empty. It does not mean that a reload is needed, or authorized. `links.py reload NAME` checks authority, repeats the diagnostic and pins the relay with a Linux process descriptor before replacement. The controller and the agent keep running.
+- `ready_for_reload` is true only when `reasons` is empty. It does not mean that a reload is needed, or authorized. `links.py reload NAME` checks authority, repeats the diagnostic and pins the relay with a Linux process descriptor before replacement. Before signalling the pinned process, reload also checks the live owner, organization, exact contact and thread using the service's read-only `scripts/resume.php --check` mode. An older service that lacks this mode refuses the request. The controller and the agent keep running.
 
 The answer is a snapshot. Run the reload right after it.
 
@@ -50,3 +50,5 @@ Relay code means `scripts/link.php`, `src/Link` and `src/Protocol`. Supervisor c
 ## Tests
 
 `python3 -IB tests/test_relay_check.py` uses temporary fixtures and mocks, with no tmux, Docker or client.
+
+The profile tests simulate a normal lease extension, changed target, missing inherited pipe and a refused live owner. The [filing checks](../tests/access/filing.php) independently confirm that the read-only owner check leaves the archived state unchanged. A missing or ambiguous identity requires separate diagnosis, never a new pairing by default.

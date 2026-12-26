@@ -15,7 +15,7 @@ final readonly class ChannelPrompt implements GuardedPrompt, DeliveryReadiness
     private string $path;
 
     public function __construct(string $ledger, private string $contact, private string $instance,
-        private Closure $eligible, private Closure $receiver)
+        private Closure $eligible, private Closure $receiver, private bool $steering = false)
     {
         $this->path = $ledger.'/'.$contact.'.chan';
     }
@@ -54,7 +54,7 @@ final readonly class ChannelPrompt implements GuardedPrompt, DeliveryReadiness
         $notice = $request->channel === 'peer';
         $frame = ['contact'=>$this->contact, 'message'=>$request->message, 'deadline'=>$request->deadline];
         if ($notice) {
-            if (!$request->peer || !$request->dialogue || $request->peer === $this->contact) return Submission::Deferred;
+            if ($this->steering || !$request->peer || !$request->dialogue || $request->peer === $this->contact) return Submission::Deferred;
             // Only identifiers cross this boundary. The receiver constructs its own fixed notice.
             $frame += ['type'=>'peer', 'author'=>$request->peer, 'dialogue_id'=>$request->dialogue];
         } else {

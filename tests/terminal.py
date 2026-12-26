@@ -353,7 +353,10 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                 server.release.set()
                 settings = dict(os.environ, TEST_SOCKET=name+'/socket', TEST_PANE=target, TEST_SAMPLE=SAMPLE, TEST_LONG=LONG, TEST_SECOND=SECOND,
                                 TEST_EXE=exe, TEST_NAME=client, TEST_LOG=str(logs[0]), TEST_LEDGER=str(ledger))
-                sp.run(['node', 'tests/bridge.cjs'], env=settings, timeout=160, check=True)
+                # The renewed private pair waits separately for a real client hint (up to 28 s)
+                # and the subsequent idle boundary (15 s). Preserve the earlier phone budget.
+                peer_session = settings.get('TEST_RENEWAL') and settings.get('SOHUB_SESSION_SHARING')
+                sp.run(['node', 'tests/bridge.cjs'], env=settings, timeout=203 if peer_session else 160, check=True)
                 if settings.get("SOHUB_AGENT_GUIDE"):
                     assert getattr(server,"introduced",False), "Missing SoHub channel instructions"
                 expected = [SAMPLE] if settings.get('SOHUB_SESSION_SHARING') else [SAMPLE, ENCODED, SAMPLE]
