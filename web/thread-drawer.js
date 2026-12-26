@@ -399,6 +399,30 @@
     }
 
     opener.onclick = () => open();
+    // A mobile browser can omit the synthetic click just after a swipe.
+    // Accept a single stationary tap on this button in the same visit.
+    let tap;
+    opener.addEventListener('touchstart',event=>{
+        tap = event.touches.length===1 && active
+            ? {start:event.touches[0],chat:active,visit:active.visit} : null;
+    },{passive:true});
+    opener.addEventListener('touchmove',event=>{
+        if (!tap) return;
+        const {start}=tap, at=event.touches[0];
+        if (event.touches.length!==1 || at.identifier!==start.identifier ||
+            Math.hypot(at.clientX-start.clientX,at.clientY-start.clientY)>10) tap.moved=true;
+    },{passive:true});
+    opener.addEventListener('touchcancel',()=>{ tap=null; });
+    opener.addEventListener('touchend',event=>{
+        const hit=tap, end=event.changedTouches[0];
+        tap=null;
+        if (!hit || active!==hit.chat || active.visit!==hit.visit || !event.cancelable || event.touches.length
+            || hit.start.identifier!==end.identifier || opener.disabled
+            || Math.hypot(end.clientX-hit.start.clientX,end.clientY-hit.start.clientY)>10
+            || !opener.contains(document.elementFromPoint(end.clientX,end.clientY))) return;
+        event.preventDefault();
+        if (!hit.moved) open();
+    },{passive:false});
     search.oninput = () => { if (panel.open && active) select(current?.section || 'interactions',220); };
     panel.onclick = event => {
         if (event.target === panel && event.clientX < panel.getBoundingClientRect().left) dismiss();

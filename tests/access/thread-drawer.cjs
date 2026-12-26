@@ -133,6 +133,15 @@ module.exports = async function drawer(context,base) {
         const start = (x,y)=>finger('touchStart',x,y);
         const move = (x,y)=>finger('touchMove',x,y);
         const end = ()=>finger('touchEnd');
+        const opener=page.locator('#openDrawer');
+        const center=await opener.boundingBox();
+        for (const back of [false,true]) {
+            await start(center.x+center.width/2,center.y+center.height/2);
+            await move(center.x-45,center.y+center.height/2);
+            if (back) await move(center.x+center.width/2,center.y+center.height/2);
+            await end();
+            assert(!await panel.isVisible());
+        }
         const settle = async node=>node.evaluate(async el=>{
             await new Promise(resolve=>requestAnimationFrame(resolve));
             await Promise.allSettled(el.getAnimations().map(anim=>anim.finished));
@@ -250,8 +259,12 @@ module.exports = async function drawer(context,base) {
         await end();
         await panel.waitFor({state:'hidden'});
         assert.equal(await draft.inputValue(),'Draft stays here');
+        // After a swipe Chromium may deliver the tap without a synthetic click.
+        await opener.evaluate(node=>node.addEventListener('click',event=>event.stopImmediatePropagation(),
+            {capture:true,once:true}));
         await page.locator('#openDrawer').tap();
-        await latestRow.waitFor();
+        await latestRow.waitFor({timeout:4000});
+        assert.equal(await currentTab(),'interactions');
         await start(x,mid);
         await move(x-drag/2,mid);
         await page.evaluate(()=>document.dispatchEvent(new Event('sohub-contact')));
