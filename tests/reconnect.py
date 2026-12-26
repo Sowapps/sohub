@@ -16,7 +16,7 @@ start=runpy.run_path('scripts/dev/driver.py')['supervise']
 deadline=int(time.mktime(time.strptime(sys.argv[-1],'%Y-%m-%dT%H:%M:%SZ'))-time.timezone)
 spawn=sp.Popen
 child=None
-crashed=False
+crashed=0
 verified=False
 offset=0
 waiting=Path(os.environ['TEST_LEDGER']).parent/'pending-turn'
@@ -38,14 +38,19 @@ with tempfile.TemporaryFile() as output:
             if int(sp.check_output(['psql','-XAtc',sql],text=True)):
                 recovering=waiting
                 verified=False
-                child.kill()
+                child.terminate()
         lines=os.pread(output.fileno(),65536,offset).splitlines(keepends=True)
         for line in lines:
             if not line.endswith(b'\n'): break
             offset+=len(line)
-            if line==b'Session registered.\n' and not crashed:
-                child.kill()
-                crashed=True
+            if line==b'Session registered.\n' and crashed < 2:
+                if crashed == 0:
+                    child.kill()
+                else:
+                    assert verified
+                    verified=False
+                    child.send_signal(signal.SIGHUP)
+                crashed+=1
             elif line==b'Original session verified by server.\n':
                 assert crashed
                 verified=True
@@ -63,5 +68,9 @@ with tempfile.TemporaryFile() as output:
             else:
                 print('Bridge driver status',line[:90],file=sys.stderr)
     with patch('subprocess.Popen',launch):
-        sys.exit(start([],os.environ,sys.argv[1:],os.environ,output,monitor,lambda:None,
-                       deadline,sys.stdin.buffer.readline(256)))
+        with tempfile.TemporaryDirectory() as volatile:
+            status=start([],os.environ,sys.argv[1:],os.environ,output,monitor,lambda:None,
+                         deadline,sys.stdin.buffer.readline(256),folder=Path(volatile))
+            if not status and not verified:
+                sys.exit('A technical signal closed the authorized session')
+            sys.exit(status)
