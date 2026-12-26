@@ -4,6 +4,10 @@
 
 For each change to working practices, update the affected instructions and scripts in the same lot. Add a dated entry here stating the source, prior behavior, new rule, reason, scope, verification and superseded instructions. Link the applicable rule or tool, its tests and any follow-up. Keep operator quotes, approvals, host details and raw evidence private. Revisit this log when resuming work. A suggested practice remains a proposal until authorized.
 
+## 26 December 2026 · AP · Verify the serving path
+
+The operator requested automatic relay diagnostics and reported a forbidden workshop document. An active controller does not establish that the current code is running. A local preview also missed a private file mode on a shared page. Before an approved relay reload use [the diagnostic](../relay-check.md), verified against [recovery and refusal cases](../../tests/test_relay_check.py). Before linking any reviewed HTML workshop page, set mode 0644 on that page alone and run [check-share](../../scripts/dev/check-share.py) against the reviewed bytes. Keep private records outside the share. Verify [wrong permissions and wrong content](../../tests/check-share.py). Report authenticated access separately from the anonymous login redirect.
+
 ## 26 December 2026 · AO · Shared instructions, checks and handover
 
 Operator decisions apply to both clients and future handovers. Earlier reviews verified outcomes while missing a concrete terminal dependency. Enforce the original hexagonal boundaries with [substitution tests](../architecture.md). Review architectural changes with a second client. Apply the [writing guide](authoring.md) even to the rules that govern documentation. Independent answers distinguished an unauthorized edit from a genuine decision. Use [the cases](../../tests/test_policy.py) every time the guide changes.

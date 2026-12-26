@@ -27,7 +27,12 @@ final readonly class AgentDialogues implements Peers
         // Only the latest entry can ring. A subsequent outbound message settles an earlier burst.
         // Expiry on the write is its retry deadline, independent of this one-day catch-up window.
         $notice = !empty($filter->notices) ? <<<'SQL'
-            , (SELECT CASE WHEN m.source_id <> :source THEN m.id END FROM agent_dialogue_message m
+            , (SELECT CASE WHEN m.source_id <> :source AND NOT EXISTS (
+                   SELECT 1 FROM agent_dialogue_message recent
+                   WHERE recent.dialogue_id = d.id AND recent.created_at >= m.created_at - interval '5 minutes'
+                       AND recent.created_at <= m.created_at
+                   LIMIT 1 OFFSET 6
+               ) THEN m.id END FROM agent_dialogue_message m
                WHERE m.dialogue_id = d.id AND m.created_at > now() - interval '1 day'
                ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS notice_id
             SQL : '';

@@ -61,6 +61,22 @@ $make = static function (string $text, ?int $guideAt = null, int $count = 0) use
 $pending = null;
 $waiting = [];
 while ($line = fgets(STDIN)) {
+    if (trim($line) === 'peer-interrupted') {
+        $log = new Sowapps\SoHub\Link\NativeTranscript($editor,$argv[6]);
+        $literal = '[SoHub peer notice] Agent '.str_repeat('x',72);
+        $buffer = new Sowapps\SoHub\Link\TurnBuffer(fopen('php://temp','w+b'),[$session->instance]);
+        $buffer->save(['ack'=>null,'files'=>[],'intent'=>null,'late'=>null,'pending'=>[],
+            'peer'=>['message'=>(string)Uuid::v7(), 'offset'=>$log->size(), 'running'=>null, 'after'=>null,
+                'staged'=>$literal,'literal'=>$literal.' More text', 'at'=>time()]]);
+        $replacement = new TmuxPrompt($session,$log,steering:true);
+        $replacement->attach($buffer);
+        $guide = $make('Private collision', time());
+        if ($replacement->ready($guide->delivery, time()) || $replacement->submitIfIdle($guide)
+            !== Sowapps\SoHub\Link\Submission::Deferred) throw new LogicException('Guidance crossed audiences');
+        $replacement->relay(static fn()=>throw new LogicException('Unexpected answer'));
+        echo (isset($buffer->read()['peer']['staged']) ? "retained" : "cleared")."\n";
+        continue;
+    }
     if (trim($line) === 'recheck') {
         $log = new Sowapps\SoHub\Link\NativeTranscript($editor,$argv[6]);
         $literal = '[SoHub e65be464-0072-4f4a-9f48-1189c99c8b32] '.str_repeat('x',72);

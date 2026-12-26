@@ -149,6 +149,16 @@ $entries = $bounded['structuredContent']['result']['messages'];
 $f->check(strlen(json_encode($bounded)) < 130000 && end($entries)['id'] === $latest,
     'The latest peer message stays readable when older messages fill the transport window');
 
+$f->check($notices($a)['items'][0]['notice_id'] === $latest, 'Only the last entry in a burst rings');
+$send($a, $next, 'Answer', 'peer.six', $latest);
+$last = $send($b, $next, 'Another', 'peer.seven');
+$f->check(!isset($notices($a)['items'][0]['notice_id']), 'A rapid seventh turn cannot keep waking agents');
+$f->check(in_array($last, array_column($list($a, $next)['messages'], 'id')), 'Quiet entries remain readable');
+$f->sql("UPDATE agent_dialogue_message SET created_at=created_at-interval '2 days' WHERE dialogue_id=?", [$next]);
+$f->check(!isset($notices($a)['items'][0]['notice_id']), 'Old messages never wake a session');
+$fresh = $send($b, $next, 'Fresh', 'peer.fresh.notice');
+$f->check($notices($a)['items'][0]['notice_id'] === $fresh, 'A new exchange after quiet time can ring');
+
 // Suspended then closed endpoints.
 $expiry = $f->sql('SELECT expires_at FROM access_context WHERE id = ?', [$b['id']])->fetchColumn();
 $f->sql("UPDATE access_context SET expires_at = now() - interval '1 minute' WHERE id = ?", [$b['id']]);

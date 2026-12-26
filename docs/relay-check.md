@@ -15,7 +15,7 @@ Run it from the serving checkout, as the user who owns the relay. Exit status is
 - `health` is `healthy`, `degraded`, `stopped` or `unknown`. It reflects local observation only. The server side of the pairing is not queried.
 - `relay.outdated` and `supervisor.outdated` compare file dates with process start times. A `null` value means unknown.
 - `pairing.remaining_seconds` is the time left before the approved deadline. `pairing.recovery_frame` says whether a resume frame exists. It is informative and never opened.
-- `ready_for_reload` is true only when `reasons` is empty. It does not mean that a reload is needed, or authorized. `links.py reload NAME` applies its own authority check.
+- `ready_for_reload` is true only when `reasons` is empty. It does not mean that a reload is needed, or authorized. `links.py reload NAME` checks authority, repeats the diagnostic and pins the relay with a Linux process descriptor before replacement. The controller and the agent keep running.
 
 The answer is a snapshot. Run the reload right after it.
 
@@ -37,7 +37,7 @@ The answer is a snapshot. Run the reload right after it.
 | `profile_written_after_supervisor_start` | The supervisor may hold a different profile and end the pairing. |
 | `submission_recent`, `submissions_unknown` | A message may be in progress, or the ledger cannot be assessed. Retry a recent one later. |
 
-`profile_written_after_supervisor_start` is deliberately cautious. A lease extension or a scheduled renewal also rewrites the profile, so such a session is refused although it may be safe.
+`profile_written_after_supervisor_start` is deliberately cautious. Lease extensions and supervisor restarts can also rewrite the profile. For an older controller or a later write, the check accepts a matching live command, compatible lease times, matching public configuration and three distinct inherited handles shared with that controller (turn buffer, recovery pipe, lease pipe). A change in the pane or loss of one handle disqualifies this exception. This checks compatibility of the handover, not the contents of the pipes or a server session. The controller itself is not replaced.
 
 ## Privacy
 

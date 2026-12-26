@@ -49,6 +49,48 @@ def supervisor_outdated(started):
     return max((G['ROOT'] / 'scripts/dev' / item).stat().st_mtime for item in ('links.py', 'driver.py')) > started
 
 
+def inherited(pid, owner, cfg, ledger, written, since):
+    """Match the live command and three inherited resources without reading their content."""
+    child = PROC / str(pid)
+    args = (child / 'cmdline').read_bytes().decode().strip('\0').split('\0')
+    expected = [cfg['client'], cfg['binary'], cfg['socket'], cfg['pane'], cfg['log'], str(ledger), cfg['label']]
+    if args[-9] != 'scripts/link.php' or args[-8:-1] != expected:
+        return False
+    import calendar
+    original = calendar.timegm(time.strptime(args[-1], '%Y-%m-%dT%H:%M:%SZ'))
+    delta = cfg['until'] - original
+    # Renewals extend by eight hours and rewrite the profile with a one-day lifetime.
+    if delta < 0 or delta % 28800 or written is None:
+        return False
+    if written > since + 2 and abs(cfg['until'] - written - 86400) > 3:
+        return False
+    keys = ('LEASE', 'TURNS', 'RECOVERY')
+    wanted = {'SOHUB_SESSION_SERVER', 'SOHUB_SESSION_PROJECT', 'SOHUB_CODEX_BASH_CHILD'}
+    wanted.update('SOHUB_' + key + '_FD' for key in keys)
+    env = {}
+    for pair in (child / 'environ').read_bytes().split(b'\0'):
+        key, _, value = pair.partition(b'=')
+        if os.fsdecode(key) in wanted:
+            env[os.fsdecode(key)] = os.fsdecode(value)
+    if (env['SOHUB_SESSION_SERVER'] != cfg['server'] or env['SOHUB_SESSION_PROJECT'] != cfg['project']
+            or (env.get('SOHUB_CODEX_BASH_CHILD') == '1') != cfg['bash_child']):
+        return False
+    handles = set()
+    for key in keys:
+        number = env['SOHUB_' + key + '_FD']
+        if not number.isdigit() or int(number) < 3:
+            return False
+        fd = child / 'fd' / number
+        info = fd.stat()
+        allowed = stat.S_ISREG if key == 'TURNS' else stat.S_ISFIFO
+        if not allowed(info.st_mode) or info.st_uid != os.getuid():
+            return False
+        if not any(other.exists() and other.samefile(fd) for other in (PROC / str(owner) / 'fd').iterdir()):
+            return False
+        handles.add((info.st_dev, info.st_ino))
+    return len(handles) == 3
+
+
 def publisher(ledger):
     """The single publisher socket of the ledger, and whether it listens."""
     G['owned'](ledger, stat.S_ISDIR)
@@ -96,7 +138,7 @@ def inspect(name):
     reasons = []
     report = dict(schema=1, profile=name, health='unknown', ready_for_reload=False, reasons=reasons, controller=None,
                   relay=dict(present=None, age_seconds=None, outdated=None),
-                  supervisor=dict(verified=None, age_seconds=None, outdated=None),
+                  supervisor=dict(verified=None, age_seconds=None, outdated=None, inherited=False),
                   pairing=dict(client_verified=None, publisher_listening=None, remaining_seconds=None,
                                recovery_frame=None),
                   submissions=None)
@@ -148,9 +190,10 @@ def inspect(name):
             parent['outdated'] = attempt(lambda: supervisor_outdated(since))
             # The supervisor ends the pairing when the profile differs from the one it holds.
             written = attempt(lambda: (directory / 'config.json').lstat().st_mtime)
-            need(written is not None and written <= since, 'profile_written_after_supervisor_start')
+            parent['inherited'] = attempt(lambda: inherited(pid, owner, cfg, ledger, written, since)) is True
+            need(parent['inherited'] or written is not None and written <= since, 'profile_written_after_supervisor_start')
         need(parent['outdated'] is not None, 'supervisor_code_unknown')
-        need(parent['outdated'] is not True, 'supervisor_outdated')
+        need(parent['inherited'] or parent['outdated'] is not True, 'supervisor_outdated')
 
     report['submissions'] = attempt(lambda: submissions(ledger))
     need(report['submissions'] == 'idle',

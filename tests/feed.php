@@ -165,6 +165,12 @@ $check($play([$one,$a,$b,$first,$second,$cut,$summary,['parentUuid'=>$summary['u
     'A compaction keeps the reply and never publishes its summary');
 $check($play([$one,$a,['logicalParentUuid'=>$uuid()]+$cut,$summary,['parentUuid'=>$summary['uuid']]+$two]) === [], 'Another conversation proves nothing');
 $notice = ['message'=>['role'=>'user','content'=>"<task-notification>\nprivate"],'origin'=>['kind'=>'task-notification'],'promptSource'=>'system'] + $one;
+$check($play([$peerStart,$two,$notice,$two]) === [], 'Background completion after a peer turn stays private');
+$folded = ['type'=>'attachment','uuid'=>$uuid(),'parentUuid'=>$one['uuid'],
+    'attachment'=>['type'=>'queued_command','commandMode'=>'prompt','origin'=>['kind'=>'human'],
+        'prompt'=>$peerStart['message']['content']]] + $base;
+$check($play([$one,$folded,['parentUuid'=>$folded['uuid']]+$two]) === [], 'A folded notice suppresses the final');
+$check($play([$peerStart,$two,$one,$two]) === ['Reply'], 'A later human turn remains visible');
 $check($play([$notice,$two]) === ['Reply'], 'The answer to background work is shown, its notice is not');
 $check($play([['origin'=>['kind'=>'peer'],'isMeta'=>true]+$notice,$two]) === [] && $play([array_diff_key($notice,['origin'=>1]),$two]) === [],
     'Input from another agent stays private');

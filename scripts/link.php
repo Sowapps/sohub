@@ -203,7 +203,7 @@ try {
                 $cursor = $link->poll($cursor, $retry, $advanced);
                 $connectionChanged?->__invoke(true);
                 if (!$stop) $host->capture($log, $session);
-                if (!$advanced && !$cursor && !$stop && $session->active()) $notices?->tick(time());
+                if (!$advanced && !$cursor && !$stop && $session->active()) $notices?->tick(time(), $host->idleSeconds());
                 $pollAt = $advanced || $cursor ? 0 : hrtime(true) + $host->idleSeconds() * 1_000_000_000;
             }
         } catch (LinkThrottled $refusal) {

@@ -60,6 +60,10 @@ Look at the screen on a narrow phone. Scroll it once, touch it once, cut the net
 
 An explicitly resumed session belongs in Messages as soon as its identity is verified. Explain a missing history without suggesting the device must authorize again. A background reconnection must not undo the person's filing. A local permission remains local. The owner chooses two sessions in the conversation details. Show only their explicit exchange, its participants and a way to revoke. Do not mix it into the personal timeline.
 
+## Publishing a preview
+
+Run `python3 -IB scripts/dev/check-share.py NAME.html REVIEWED_FILE` on the actual reviewed copy. Check authenticated browser access when available. A local render or anonymous login redirect alone cannot establish that the web server can read the file.
+
 ## Informed consent for peer messages
 
 Before a grant, explain who is notified, what is shared, who can review it and whether the notice authorizes anything. Keep the existing revoke action reachable.

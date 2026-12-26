@@ -7,6 +7,7 @@ The original E10 requirement applies to every feature. Dependencies point inward
 | --- | --- | --- |
 | Operations and access | Application registry and protocol contracts | HTTP and MCP dispatch the same operations. Run `tests/run.php --http`. |
 | Delivery and local eligibility | DeliveryTransport, GuardedPrompt, optional DeliveryReadiness and DeliveryEvidence | HTTPS, pinned tmux editor and optional [Claude channel](channel.md). Exercise lost evidence with `tests/channel.php`. |
+| Private dialogue hints | SessionPublisher, DeliveryReadiness and GuardedPrompt | [Notice tests](../tests/peer-notices.php) replace reader and editor independently. A public name or peer text never supplies terminal input. |
 | Instance and publication | SessionBinding, PublisherSession and SessionPublisher | HostSession owns the lease. A local socket carries explicit replies. `tests/port-driver.php` replaces both session binding and transport without a terminal. |
 | Browser | EnrollmentOffers, PushSubscriptions, LiveSubscriptions and CaptureRequests | The web entry point injects enrollment, push, live subscription and capture services. Test stale views and revoked access in `tests/ports.php` and `tests/offers.php`. |
 | Attachments | ImageStorage and optional HTTP ImageGateway | Filesystem and memory implementations share the same access checks. Run `tests/access.php --images`. |

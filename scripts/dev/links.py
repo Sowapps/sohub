@@ -624,7 +624,17 @@ def reload(name):
         raise ValueError('A submission is recent. Try again in a few seconds')
     original, = ledger.glob('*.sock')
     before, old = original.stat().st_ctime_ns, relay(name)
-    os.kill(old, signal.SIGKILL)
+    # Pin this relay process, so a recycled PID cannot select another job.
+    inspector = runpy.run_path(str(Path(__file__).with_name('relay-check.py')))
+    handle = os.pidfd_open(old)
+    try:
+        diagnostic = inspector['inspect'](name)
+        if (not diagnostic['ready_for_reload'] or relay(name) != old
+                or original.stat().st_ctime_ns != before):
+            raise ValueError('Reload refused. Run the relay diagnostic.')
+        signal.pidfd_send_signal(handle, signal.SIGKILL)
+    finally:
+        os.close(handle)
     for _ in range(120):
         time.sleep(.5)
         try:

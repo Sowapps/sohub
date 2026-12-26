@@ -91,6 +91,10 @@ try {
     ensure(count($prompt->calls) === 5, 'Malformed author, failure and backoff');
     $notices->tick(250);
     ensure(count($prompt->calls) === 6, 'Recovery');
+    $notices->tick(270, 30);
+    $last = $reader->calls;
+    $notices->tick(299);
+    ensure($reader->calls === $last, 'Respect server idle delay');
     echo "Peer notices, deferral, withdrawal, deduplication and recovery passed.\n";
 } finally {
     foreach (glob($folder.'/*') as $file) unlink($file);

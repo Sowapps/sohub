@@ -17,15 +17,15 @@ final class PeerNotices
         private readonly string $instance,
     ) {}
 
-    public function tick(int $now): void
+    public function tick(int $now, int $idleSeconds = 0): void
     {
         if ($now < $this->after) return;
-        $this->after = $now + 5;
+        $this->after = $now + max(5, $idleSeconds);
         try {
             // No delivery identifier here. Only a genuinely empty, idle editor qualifies.
             if (!$this->delivery->supports($this->contact, $this->instance)) return;
             $page = $this->source->peers((object) ['notices' => true], false);
-            if (!$page->items) $this->after = $now + 15;
+            if (!$page->items) $this->after = $now + max(15, $idleSeconds);
             foreach ($page->items as $item) {
                 if (!isset($item->notice_id) || ($this->seen[$item->id] ?? null) === $item->notice_id) continue;
                 $request = SubmissionRequest::peerNotice($this->contact, $this->instance, $item->peer_id,
@@ -36,7 +36,7 @@ final class PeerNotices
                 // The ledger also suppresses uncertain outcomes across process replacements.
                 if (count($this->seen) >= 100) array_shift($this->seen);
                 $this->seen[$item->id] = $item->notice_id;
-                $this->after = $now + 10;
+                $this->after = $now + max(10, $idleSeconds);
                 return;
             }
         } catch (LinkThrottled $refusal) {

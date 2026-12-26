@@ -31,6 +31,8 @@ The bridge needs the paired foreground client as its closest client ancestor. A 
 
 A session without the native tools uses `python3 -IB scripts/dev/sohub-mcp.py call FILE`, described in [the agent guide](../../docs/agent.md#one-shot-call-without-native-tools). The checks below are still to be run on the installed Codex and Claude versions. Offline tests replace the publisher and do not prove them. Record the version, date and result of each.
 
+In the AP development rehearsal Codex 0.179.0 and Claude Code 2.1.358 each received one idle peer hint after a renewed session with an isolated model. The two clients encode task boundaries differently. The relay uses the Codex root turn and the Claude transcript chain. A Claude background notification can start another turn automatically. After a private hint, a background completion lacking reliable authorship stays out of automatic mobile sharing. See [the filtering examples](../../tests/feed.php) and [agent guidance](../../docs/agent.md). No provider subscription or phone receipt was tested by these fixtures.
+
 For a configured supervisor binding, the operator launches from an interactive terminal with `python3 -IB scripts/dev/adp.py codex` or `python3 -IB scripts/dev/adp.py claude` (see [the development helpers](README.md)). Codex needs direct mode, not the daemon. An already running pane keeps its configuration. Opening the standby client does not transfer authority.
 
 | Check | Codex | Claude |

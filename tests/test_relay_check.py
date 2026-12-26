@@ -166,6 +166,35 @@ class RelayCheckTest(unittest.TestCase):
         self.command(b'_serve', b'other')
         self.refused('supervisor_unverified')
 
+    def test_verified_renewal_and_missing_recovery(self):
+        stamp = int(time.time()) - 30
+        self.configure(until=stamp + 86400)
+        os.utime(self.directory / 'config.json', (stamp, stamp))
+        os.utime(self.root / 'scripts/dev/driver.py', (3000, 3000))
+        child = self.root / 'proc' / str(RELAY)
+        parent = self.root / 'proc' / str(OWNER)
+        for folder in (child, parent):
+            (folder/'fd').mkdir(parents=True)
+        for number in ('3', '4', '5'):
+            handle = child/'fd'/number
+            if number == '3':
+                handle.touch()
+            else:
+                os.mkfifo(handle)
+            os.link(handle, parent/'fd'/number)
+        (child/'environ').write_bytes(b'SOHUB_TURNS_FD=3\0SOHUB_LEASE_FD=4\0SOHUB_RECOVERY_FD=5\0'
+                                      b'SOHUB_SESSION_SERVER=forge\0SOHUB_SESSION_PROJECT=sohub\0')
+        expires = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(stamp + 86400 - 28800))
+        args = ['php','scripts/link.php',*[self.cfg[k] for k in ('client','binary','socket','pane','log')],
+                str(self.ledger), self.cfg['label'], expires]
+        (child/'cmdline').write_text('\0'.join(args))
+        self.assertTrue(inspect('alpha')['ready_for_reload'])
+        (child/'cmdline').write_text('\0'.join(args).replace('%1','%2'))
+        self.refused('profile_written_after_supervisor_start')
+        (child/'cmdline').write_text('\0'.join(args))
+        (parent/'fd'/'5').unlink()
+        self.refused('supervisor_outdated')
+
     def test_outdated_supervisor(self):
         os.utime(self.root / 'scripts/dev/driver.py', (3000, 3000))
         self.refused('supervisor_outdated')
@@ -173,6 +202,17 @@ class RelayCheckTest(unittest.TestCase):
     def test_profile_written_after_supervisor(self):
         os.utime(self.directory / 'config.json', (3000, 3000))
         self.refused('profile_written_after_supervisor_start')
+
+    def test_reload_refuses_incompatible_handover_before_signal(self):
+        result = Mock(return_value={'ready_for_reload':False})
+        with patch.object(G['sp'], 'run'), patch.object(G['os'], 'pidfd_open', return_value=9), \
+                patch.object(G['os'], 'close') as close, patch.object(G['signal'], 'pidfd_send_signal') as send, \
+                patch.object(G['runpy'], 'run_path', return_value={'inspect':result}):
+            with self.assertRaisesRegex(ValueError, 'Reload refused'):
+                G['reload']('alpha')
+            send.assert_not_called()
+            close.assert_called_once_with(9)
+            result.assert_called_once_with('alpha')
 
     def test_silent_publisher(self):
         self.publisher.close()

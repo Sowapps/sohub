@@ -16,6 +16,7 @@ final class VisibleEvents
     private bool $local = false;
     private bool $remote = false;
     private bool $mixed = false;
+    private bool $peerSeen = false;
     private int $inputs = 0;
     public bool $relayed = false;
     public bool $gap = false;
@@ -48,6 +49,7 @@ final class VisibleEvents
         if (preg_match("~^(?:\x3a ')?\\[SoHub peer notice\\] ~D", $text)) {
             // Suppress progress as well as the final, even during later history imports.
             $this->local = $this->remote = false;
+            $this->peerSeen = true;
             $this->mixed = $this->relayed = true;
             return null;
         }
@@ -129,6 +131,15 @@ final class VisibleEvents
             && isset($this->turnRecords[$entry['logicalParentUuid'] ?? ''])) {
             $inside = true;
         }
+        if ($type === 'attachment' && ($note['type'] ?? '') === 'queued_command'
+            && is_string($note['prompt'] ?? null)
+            && preg_match("~^(?:\x3a ')?\\[SoHub peer notice\\] ~D", $note['prompt'])) {
+            // A background task can resume during the paste and fold this notice into a local turn.
+            $this->local = $this->remote = false;
+            $this->peerSeen = true;
+            $this->turnRecords = [];
+            return null;
+        }
         if ($type === 'user' && ($entry['isCompactSummary'] ?? false)) {
             // The client summarized its context and goes on with the same turn. Nobody wrote this text.
             $this->turnRecords = $inside ? $this->turnRecords + [$id => true] : [];
@@ -154,9 +165,8 @@ final class VisibleEvents
             }
             if (($entry['origin']['kind'] ?? '') === 'task-notification' && ($entry['promptSource'] ?? '') === 'system'
                 && str_starts_with($body, '<task-notification>')) {
-                // The client itself resumes the conversation when its own background work ends. The notice stays
-                // private, the answer is for the person who follows this conversation.
-                $this->local = true;
+                // A background completion lacks a trustworthy link to its original audience.
+                $this->local = !$this->peerSeen;
                 return null;
             }
             return $this->user($id, $body);

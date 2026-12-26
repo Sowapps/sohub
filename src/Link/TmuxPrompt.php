@@ -33,6 +33,9 @@ final class TmuxPrompt implements GuardedPrompt, DeliveryReadiness, DeliveryEvid
     private ?array $ack = null;
     private ?array $late = null;
     private bool $preserve = false;
+    private ?array $peer = null;
+    private ?ClientTurn $privateTurn = null;
+    private ?int $idleSince = null;
 
     // Never submit from the checkpoint. Replay only the normal, pinned transcript
     // reader from its original boundary. An intervening local input still wins.
@@ -45,6 +48,11 @@ final class TmuxPrompt implements GuardedPrompt, DeliveryReadiness, DeliveryEvid
             return;
         }
         if ($this->pending) throw new RuntimeException('Duplicate handover.');
+        $this->peer = $state['peer'] ?? null;
+        if ($this->peer) {
+            if ($state['pending']) throw new RuntimeException('Mixed audiences.');
+            $this->privateTurn = $this->log->restore($this->peer, true);
+        }
         $this->ack = $state['ack'];
         $this->late = $state['late'];
         $this->intent = $state['intent'];
@@ -87,7 +95,7 @@ final class TmuxPrompt implements GuardedPrompt, DeliveryReadiness, DeliveryEvid
             $pending[] = $entry;
         }
         $this->buffer->save(['ack'=>$this->ack,'late'=>$this->late,'pending'=>$pending,
-            'files'=>$this->files,'intent'=>$this->intent,'kept'=>$this->kept,'withheld'=>$this->withheld]);
+            'files'=>$this->files,'intent'=>$this->intent,'kept'=>$this->kept,'withheld'=>$this->withheld,'peer'=>$this->peer]);
     }
 
     // When the pane failed to show the input, only the matching native event
@@ -268,7 +276,7 @@ final class TmuxPrompt implements GuardedPrompt, DeliveryReadiness, DeliveryEvid
 
     public function ready(?string $delivery = null, ?int $guideAt = null): bool
     {
-        if ($this->late || $this->ack) return false;
+        if ($this->peer || $this->late || $this->ack) return false;
         if ($delivery !== null && isset($this->unsupported[$delivery])) {
             return false;
         }
@@ -305,8 +313,21 @@ final class TmuxPrompt implements GuardedPrompt, DeliveryReadiness, DeliveryEvid
         if ($request->channel === 'peer') {
             // No guidance, draft stashing, phone correlation or automatic reply on this path.
             if (!$this->ready() || !$this->session->observe()) return Submission::Deferred;
-            return $this->log->editor->submit($this->session, $request, $this->log);
+            $literal = $this->log->editor->literal($request);
+            if (!$literal) return Submission::Deferred;
+            $this->privateTurn = $this->log->begin($request, $literal);
+            $this->peer = ['offset'=>$this->log->position(), 'message'=>$request->message,
+                'literal'=>$literal, 'running'=>null, 'after'=>null, 'at'=>time()];
+            $this->save();
+            $outcome = $this->log->editor->submit($this->session, $request, $this->log,
+                stage: function (?string $value): void {
+                    $this->peer['staged'] = $value;
+                    $this->save();
+                });
+            if ($outcome === Submission::Deferred) $this->forgetPeer();
+            return $outcome;
         }
+        if ($this->peer) return Submission::Deferred;
         $from = count($this->files);
         $draft = $this->late || $this->ack || $this->uncertain || $this->intent ? null : $this->leftDraft($request->guideAt);
         $aside = $draft !== null && $this->log->editor->stash($draft);
@@ -472,6 +493,44 @@ final class TmuxPrompt implements GuardedPrompt, DeliveryReadiness, DeliveryEvid
             : "Interrupted paste withdrawn, then another input was submitted. No replay.\n");
     }
 
+    private function forgetPeer(): void
+    {
+        $this->privateTurn = $this->idleSince = $this->peer = null;
+        $this->save();
+    }
+
+    // No phone guidance can join a private turn. A replacement reads the same boundary
+    // without retyping the notice, replying to the phone or reporting phone milestones.
+    private function drainPeer(): void
+    {
+        $turn = $this->privateTurn;
+        if ($turn) {
+            try {
+                $this->log->read($turn);
+                if ($turn->complete()) {
+                    $this->forgetPeer();
+                    return;
+                }
+            } catch (\UnexpectedValueException) {
+                // A competing input or aborted turn is private too. Wait for a stable idle editor.
+                $this->privateTurn = null;
+            }
+        }
+        if (isset($this->peer['staged']) && !$turn?->received() && time() - $this->peer['at'] < 60
+            && str_starts_with($this->peer['literal'], $this->peer['staged'])) {
+            $this->log->editor->retract($this->peer['staged'], $this->log, function (): void {
+                unset($this->peer['staged']);
+                $this->save();
+            });
+        }
+        if (!$this->log->idle() || !$this->log->editor->matches() || ($this->privateTurn && !$this->log->settled())) {
+            $this->idleSince = null;
+            return;
+        }
+        $this->idleSince ??= time();
+        if (time() - $this->idleSince >= 15) $this->forgetPeer();
+    }
+
     /** Call only after a successful host acknowledgement. Reuse an unconfirmed intent. */
     public function relay(callable $send): bool
     {
@@ -480,6 +539,10 @@ final class TmuxPrompt implements GuardedPrompt, DeliveryReadiness, DeliveryEvid
         }
         if ($this->ack) return false;
         $this->log->verify();
+        if ($this->peer) {
+            $this->drainPeer();
+            return false;
+        }
         foreach ($this->kept as $file => $until) {
             if ($until < time()) {
                 @unlink($file);

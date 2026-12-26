@@ -383,3 +383,18 @@ The operator approved seven outcomes. v1.1 remains implemented and awaiting sepa
 | Deliver to development | Run the release matrix, review independently and verify the revision served and published. Preserve fallback and secret boundaries. |
 
 Retain real workstation pairing, independent approval verification and an on-device check of the signed Android application's address bar. No external deployment, phone result or provider support follows from local substitutes.
+
+### AP · v1.2.0-r7 development snapshot · 26 December
+
+The operator approved relay updates, private proactive agent exchanges, workstation preparation and an offline approval experiment. This snapshot does not assign a stable release. The v1.1 implementation denominator stays at 59.
+
+| Scenario | Acceptance and counterexample |
+| --- | --- |
+| Update a live relay | [Check eligibility](../relay-check.md) across a normal renewal. Refuse a changed endpoint, incompatible handover or recent write. Preserve the contact and the client process. |
+| Receive a private question | The idle client gets one fixed notice. Match the other contact and dialogue when reading via MCP. Reject an ungranted third party and late access after revocation. No prompt from a display name or body. |
+| Answer privately | An intentional reply refers to the original message. No phone echo, automatic answer, replay after uncertainty or guidance inside the private turn. Verify a later human conversation still works. |
+| Recover on WSL | [Remote preparation](../remote.md) checks ownership, a pinned session and two outgoing HTTPS routes. Survive a broken connection and a temporary server failure. Stop on a changed target, ambiguous dispatch or lost registration. |
+| Inspect a protected approval | The [offline prototype](../approval-prototype.md) accepts exactly one matching fixture and rejects tampering, expiry, concurrent replay and context change. There is no live approval handler. |
+| Deliver | Compare the reviewed preview with the readable workshop page. Exercise both clients, review independently, verify the published and served revision and keep a rollback copy. |
+
+Carry forward real gateway confirmation and workstation installation, grants for actual participants, the independent trusted viewer and local verification, and the Android device observation. No test fixture establishes those results.

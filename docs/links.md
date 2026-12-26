@@ -103,6 +103,10 @@ All managed profiles use [automatic recovery](link.md#automatic-recovery--v100-r
 
 The dedicated controller and additional profiles now share [automatic continuation](link.md#automatic-continuation-of-a-live-pairing). The current registered driver handles it by default. A separate offer watcher is unnecessary for a healthy running pairing. Only the private settings deadline changes. Check the loaded supervisor and the server deadline independently after a deployment.
 
+## Checking a relay before replacement
+
+Use the [read-only relay check](relay-check.md) before any approved replacement. A healthy older supervisor may still preserve the pairing. If eligible, `python3 -IB scripts/dev/links.py reload NAME` replaces only the PHP process. Confirm the same contact, native process, transcript, listening socket and registration afterwards. Never create a substitute conversation to repair a failed check.
+
 ## Returning to an authorized session
 
 Run `python3 -IB scripts/dev/links.py resume NAME` to bring a registered thread back to Messages. This is a separate choice from starting its relay. If the relay stopped, restore the verified relay first. Its technical restart alone never removes a filing. Use the same profile and the original live terminal. Do not start another native conversation to restore a mobile link.
