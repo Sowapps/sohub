@@ -382,6 +382,8 @@ $both = $chain($say('both answered', 'end_turn'), $bound);
 $start = $play([$firstInput, $late], $firstInput['message']['content'], null);
 $must($start->merged() && !$start->superseded(), 'A message that joins at the very start settles the earlier one');
 $must($play([$late, $bound, $both, $chain($end, $both)], $guided, null)->answer() === 'both answered', 'The later message receives the single answer');
+$must($play([$late, $bound, $both, $chain($end, $both)], $guided, $root)->answer() === 'both answered',
+    'A delayed second receipt joins a running turn across compaction');
 $whole = $chain($say('first done', 'end_turn'), $firstInput);
 $must($play([$firstInput, $whole, $chain($prompt($guided), $whole)], $firstInput['message']['content'], null)->answer() === 'first done',
     'A complete answer without its end of turn stays with its own message');

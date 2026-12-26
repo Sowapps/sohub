@@ -52,12 +52,34 @@ const questionBoard = (() => {
             && plan.lots.every(lot => lot && line(lot.name, 80) && line(lot.result, 240) && line(lot.duration, 40));
     }
 
+    // Display the latest proposal at the original position. Keep the actual envelopes,
+    // reply IDs and article indices intact for receipts, quotations and scrolling.
+    function revisions(chat) {
+        const slots = new Map(), pending = new Map(), cards = registry.get(chat);
+        for (const row of chat.history) {
+            const plan = row.form?.[0]?.plan;
+            if (!plan || row.direction !== 'incoming' || row.observed === 'local' || row.earlier
+                || !row.id || typeof row.text !== 'string' || !validForm(row.form)) continue;
+            const state = cards?.get(row.id);
+            const first = pending.get(plan.key);
+            if (first) {
+                slots.set(first, row);
+                slots.set(row, first);
+            }
+            // Never fold an approved proposal or lose the means of verifying an uncertain GO.
+            if (row.answeredBy || state?.answeredId || state?.intent || state?.sending || state?.checking)
+                pending.delete(plan.key);
+            else if (!first) pending.set(plan.key, row);
+        }
+        return slots;
+    }
+
     // The server applies the same rule. History is in order, so only later rows count.
     function setAside(state) {
         const plan = state.item.form?.[0]?.plan;
         if (!plan) return false;
         const rows = state.chat.history, place = rows.findIndex(row => row.id === state.id);
-        return place >= 0 && rows.slice(place + 1).some(row => row.direction === 'incoming' && row.form?.[0]?.plan?.key === plan.key);
+        return place >= 0 && rows.slice(place + 1).some(row => row.direction === 'incoming' && row.earlier === state.item.earlier && row.form?.[0]?.plan?.key === plan.key);
     }
 
     function until(item) {
@@ -479,7 +501,7 @@ const questionBoard = (() => {
         });
     }
 
-    return { card, refresh, forget };
+    return { card, refresh, forget, revisions };
 })();
 
 function questionCard(chat, item) { return questionBoard.card(chat, item); }

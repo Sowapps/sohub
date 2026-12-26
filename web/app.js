@@ -302,7 +302,8 @@ async function revealMessage(chat, id) {
             if (active !== chat || blocked || chat.syncNotice) return;
         }
         const index = chat.history.findIndex(item=>item.id===id);
-        const log = $('#history'), row = log.querySelectorAll(':scope > article')[index];
+        const log = $('#history'), slot = log.querySelectorAll(':scope > article')[index];
+        const row = slot?.planSlot ?? slot;
         if (!row) {
             chat.syncNotice = t.sourceMissing;
             controls();
@@ -328,16 +329,26 @@ function renderChat() {
     const history = $('#history');
     attachments.resetPreviews();
     const visible = new Map(active.history.map(item => [item.id, item]));
+    const revisions = questionBoard.revisions(active), plans = new Map();
     // Removing a focused field dismisses the mobile keyboard even if focus is restored.
     const focused = document.activeElement?.closest('.questionCard')?.closest('article');
     let anchor = focused && focused.parentNode === history && focused.questionChat === active
+        && !revisions.has(visible.get(focused.questionId))
         && JSON.stringify(visible.get(focused.questionId)) === focused.questionSnapshot ? focused : null;
     const older = $('#older');
     for (const node of [...history.children]) {
         if (node !== anchor && node !== older) node.remove();
     }
     let unavailable = false;
-    for (const [index,item] of active.history.entries()) {
+    for (const [index,entry] of active.history.entries()) {
+        const item = revisions.get(entry) ?? entry;
+        if (plans.has(item)) {
+            const slot = element('article', '');
+            slot.hidden = true;
+            slot.planSlot = plans.get(item);
+            history.insertBefore(slot, anchor);
+            continue;
+        }
         // An archived envelope may have no authorized body. Preserve its
         // place in the index without fabricating a failed answer or quotation.
         if (item.text === undefined && (item.earlier || active.point.archived_at)) {
@@ -349,11 +360,13 @@ function renderChat() {
         }
         unavailable = false;
         if (anchor && anchor.questionId === item.id) {
+            if (item !== entry) plans.set(entry, anchor);
             questionRefresh(active);
             anchor = null;
             continue;
         }
         const bubble = element('article', '', item.direction || 'outgoing');
+        if (item !== entry) plans.set(entry, bubble);
         bubble.setAttribute('aria-label', t[item.direction || 'outgoing']);
         if (item.replyTo) {
             const parent = visible.get(item.replyTo);

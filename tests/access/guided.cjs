@@ -77,19 +77,26 @@ module.exports = async function guided(context, base) {
         await reread();
         await page.waitForFunction(()=>document.querySelector('#history').innerText.includes('Change le premier lot'));
         assert(await go(cards.first()).isVisible());
-        items.unshift(proposal(2));
+        await go(cards.first()).focus();
+        const revised = proposal(2);
+        items.unshift(revised);
         await reread();
-        await cards.nth(1).waitFor();
-        await page.waitForFunction(()=>document.querySelector('.planCard')?.dataset.state==='aside');
-        assert(await go(cards.first()).isHidden());
-        assert.match(await cards.first().innerText(),/Remplacé/);
+        await page.waitForFunction(()=>/version 2/i.test(document.querySelector('.planCard')?.innerText));
+        assert.equal(await cards.count(),1);
+        assert.equal(await page.locator('#history article:visible').first().locator('.planCard').count(),1);
         assert.equal(sends.length,0);
-        await go(cards.nth(1)).dblclick();
-        await page.waitForFunction(()=>document.querySelectorAll('.planCard')[1]?.dataset.state==='answered');
+        await go(cards.first()).dblclick();
+        await page.waitForFunction(()=>document.querySelector('.planCard')?.dataset.state==='answered');
         assert.equal(sends.length,1);
+        assert.equal(sends[0].in_reply_to,revised.id);
         assert.deepEqual(sends[0].content.answers,[{id:'decision',values:['GO']}]);
         assert.equal(sends[0].content.text,'Plan AB · version 2: "GO"');
-        assert.match(await cards.nth(1).innerText(),/GO envoyé/);
+        assert.match(await cards.first().innerText(),/GO envoyé/);
+        items.unshift(proposal(3));
+        await reread();
+        await cards.nth(1).waitFor();
+        assert.match(await cards.first().innerText(),/GO envoyé/);
+        assert(await go(cards.nth(1)).isVisible());
 
         // The reason for waiting follows the observed state.
         const receipt = page.locator('#history article small[data-queued]').first();

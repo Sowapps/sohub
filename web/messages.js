@@ -243,11 +243,12 @@ const messageView = (() => {
             else choices.add(item.id);
             dialog.close();
             const row = $('#history').querySelectorAll(':scope > article')[active.history.findIndex(other => other.id === item.id)];
-            const target = row?.querySelector('.messageBody');
+            const target = (row?.planSlot ?? row)?.querySelector('.messageBody');
             if (target) {
                 render(target,item.text,choices.has(item.id));
-                row.focus({preventScroll:true});
-                row.scrollIntoView({block:'nearest'});
+                const shown = row.planSlot ?? row;
+                shown.focus({preventScroll:true});
+                shown.scrollIntoView({block:'nearest'});
             }
         });
         async function copy(source) {

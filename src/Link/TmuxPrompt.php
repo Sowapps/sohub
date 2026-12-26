@@ -383,8 +383,10 @@ final class TmuxPrompt implements GuardedPrompt
                 $this->late['staged_at'] = time();
                 $this->save();
             });
-        if ($result === Submission::Unknown && isset($this->late['staged'])) {
-            // Enter/Tab was never attempted. Wait for a stable, exact editor.
+        if ($result === Submission::Unknown && (isset($this->late['staged']) || ($claude && $previous))) {
+            // A staged paste may still be withdrawn. When Enter was attempted during another
+            // Claude turn, keep both readers: the first may yield its only answer to the second.
+            // Only the exact native input confirms it. Never send another key to find out.
             $this->uncertain = false;
             return $result;
         }
@@ -566,11 +568,11 @@ final class TmuxPrompt implements GuardedPrompt
         if (!$turn->complete()) {
             return false;
         }
-        if ($turn->merged()) {
+        if ($turn->merged() && !$turn->superseded() && isset($this->pending[1])) {
             // The next phone message joined this turn. Its single answer goes there.
             $skipped = true;
-        } elseif ($turn->superseded()) {
-            // The final answer now has a different audience. Send only the original reference.
+        } elseif ($turn->superseded() || $turn->merged()) {
+            // Local input or a later envelope with no pinned reader. Never guess its audience.
             $this->withheld[$turn->message] = time() + 60;
         } else {
             if ($this->intent && strtotime($this->intent['expires_at']) <= time()) {
