@@ -93,7 +93,10 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         assert.equal(await page.locator('#conversation').isVisible(), false);
         await page.goto(hub + '/app/?open=1#view=' + process.env.TEST_VIEW + '&contact=' + contact);
         await page.locator('#conversation').waitFor();
-        await page.locator('article').filter({hasText:'Correlated test reply'}).waitFor({timeout:15000});
+        await page.locator('#history article').filter({hasText:'Correlated test reply'}).waitFor({timeout:15000});
+        // The latest reply is available before its older context. Wait for
+        // both real bubbles, never a transient preview or just the quotation.
+        await page.locator('#history article.outgoing > .messageBody > p').filter({hasText:'Hello from the phone'}).waitFor({timeout:15000});
         assert.equal(await page.locator('article').filter({hasText:'Correlated test reply'}).count(), 1);
         assert.equal(await page.locator('article.outgoing > .messageBody > p').filter({hasText:'Hello from the phone'}).count(), 1);
         assert.equal(await page.locator('article.incoming blockquote bdi').textContent(), 'Hello from the phone');
