@@ -10,14 +10,26 @@ const e = process.env;
 
 function relay(contact, ledger=e.TEST_LEDGER) {
     assert.match(contact, /^[0-9a-f-]{36}$/);
-    return (args={}) => new Promise((resolve,reject) => {
+    const request = args => new Promise((resolve,reject) => {
         const upstream = createConnection(ledger+'/'+contact+'.sock');
         let output = '';
         upstream.setEncoding('utf8').setTimeout(10000,()=>upstream.destroy(new Error('Peer relay timeout')));
         upstream.on('error',reject).on('data',chunk=>output+=chunk).on('end',()=>resolve(output));
         const peer = args.input ? 'send' : 'list';
         upstream.on('connect',()=>upstream.write(JSON.stringify({contact,peer,arguments:args})+'\n'));
-    }).then(raw=>raw==='stop\n' ? 'stop' : JSON.parse(raw));
+    });
+    return async (args={}) => {
+        let raw = await request(args);
+        // A live relay can defer admission. Retry a read once after its
+        // stated delay. Never retry a write, an ambiguous result or a refusal.
+        const delay = /^wait ([1-9]|[1-5][0-9]|60)\n$/.exec(raw);
+        if (delay && !args.input) {
+            console.log('Peer read deferred for',Number(delay[1]),'seconds');
+            await new Promise(resolve=>setTimeout(resolve,Number(delay[1])*1000));
+            raw = await request(args);
+        }
+        return raw==='stop\n' ? 'stop' : JSON.parse(raw);
+    };
 }
 
 // A separate private pane and relay for each simulated editor. Neither session

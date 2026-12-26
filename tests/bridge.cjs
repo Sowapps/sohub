@@ -685,8 +685,13 @@ async function exchange(phone, token, renewed=false) {
                 const input = JSON.stringify({text:'Pick a priority',form:[
                     {id:'priority',kind:'single',label:'Priority',required:true,options:['Low','High']}]});
                 execFileSync('php',publish,{input,encoding:'utf8',timeout:92000});
-                const card = phone.locator('.questionCard');
+                const card = phone.locator('.questionCard:not(.planCard)');
                 await card.locator('select').selectOption({label:'High'});
+                // A plan from before the renewal stays readable but can no longer be approved.
+                if (e.SOHUB_SESSION_IMAGES) {
+                    assert.equal(await phone.locator('.planCard[data-state=archived]').count(),1);
+                    assert.equal(await phone.locator('.planCard .questionSend:visible').count(),0);
+                }
                 await phone.locator('#draft').fill('Unrelated draft');
                 await card.locator('.questionSend').click();
                 await phone.locator('#history article.incoming').getByText('Priority confirmed',{exact:true}).waitFor();
