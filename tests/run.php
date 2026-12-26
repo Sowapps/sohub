@@ -32,7 +32,7 @@ try {
     $run(__DIR__.'/pairing.php');
     $run(__DIR__.'/web.php');
     $resetDeliveries = static fn () => $db->exec(
-        'TRUNCATE message_image, delivery_work, delivery_evidence, delivery_attempt, delivery, message, conversation, message_audit'
+        'TRUNCATE message_image, automatic_cancel_used, delivery_work, delivery_evidence, delivery_attempt, delivery, message, conversation, message_audit'
     );
     $resetDeliveries();
     $run(__DIR__.'/machine.php');
