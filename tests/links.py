@@ -319,16 +319,18 @@ with tempfile.TemporaryDirectory(dir='/tmp') as raw:
     assert again({digest}) == ['alpha'] == launched
     assert time.time()+80000 < links['load']('alpha')['until'] and (directory/'config.json').stat().st_mode & 0o777 == 0o600
     (directory/'config.json').write_bytes(saved)
-    # A pairing left by a killed supervisor is tried once, then forgotten.
+    # A pairing left by a killed supervisor survives a temporary failure.
     with tempfile.TemporaryDirectory() as memory:
         left = Path(memory)/str(os.getuid())/'sohub-links'/'alpha'
         left.mkdir(parents=True)
         shown = lambda *parts: Path(memory, *parts[1:]) if parts[0] == '/run/user' else Path(*parts)
-        with patch.dict(glob, Path=shown, active=lambda _: False, launch=Mock(side_effect=[True, False])) as _:
+        with patch.dict(glob, Path=shown, active=lambda _: False, identity=lambda _: PIN,
+                        driver={**glob['driver'],'vault':lambda _:left},launch=Mock(side_effect=[True, False])):
+            links['remember'](left,links['load']('alpha'),PIN,False)
             assert links['recover']('alpha') is False
             (left/'frame').write_text('kept')
             assert links['recover']('alpha') is True and (left/'frame').exists()
-            assert links['recover']('alpha') is False and not (left/'frame').exists()
+            assert links['recover']('alpha') is False and (left/'frame').exists()
         # A deliberate stop forgets the access before the supervisor ends, so the guard has nothing to bring back.
         (left/'frame').write_text('kept')
         seen = []

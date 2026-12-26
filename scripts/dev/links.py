@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 import runpy
 import signal
+import secrets
 import stat
 import subprocess as sp
 import sys
@@ -336,7 +337,7 @@ def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume
     signal.signal(signal.SIGHUP, stop)
     signal.signal(signal.SIGTERM, stop)
     def recheck():
-        if cfg != load(name) or identity(cfg) != pinned:
+        if cfg != load(name, expiry=False) or identity(cfg) != pinned:
             raise ValueError('Pending target changed')
         exclusive(name, cfg, recovering=True)
 
@@ -711,18 +712,77 @@ def launch(name):
                   stdout=sp.DEVNULL, stderr=sp.DEVNULL, timeout=60).returncode == 0
 
 
-def recover(name):
-    """Resume a pairing whose supervisor was killed. One attempt: an access that cannot be resumed is forgotten."""
-    folder = Path('/run/user')/str(os.getuid())/'sohub-links'/name
-    if active(name) or not (folder/'frame').is_file():
+def rotate(name, folder, cfg, pinned):
+    """Resume past a technical deadline. Preserve a lost response for the identical retry."""
+    pending = folder/'rotation'
+    path = profile_dir(name)/'config.json'
+    ledger = path.parent/'ledger'
+    before = path.read_bytes()
+    frame = folder/'frame'
+    owned(frame,stat.S_ISREG,0o600)
+    original = frame.read_bytes()
+    data = json.loads(original)
+    if data['resume_thread'] != thread_key(cfg):
+        raise ValueError('Different thread')
+    def verify():
+        if (active(name) or identity(cfg)!=pinned or load(name,expiry=False)!=cfg
+                or str(ledger/(data['contact']+'.sock')) in listening()
+                or frame.read_bytes()!=original or path.read_bytes()!=before):
+            raise ValueError('Recovery owner changed')
+        exclusive(name,cfg,recovering=True)
+        remember(folder,cfg,pinned,True)
+    verify()
+    if pending.exists():
+        owned(pending,stat.S_ISREG,0o600)
+        request = json.loads(pending.read_bytes())
+        if request['contact']!=data['contact'] or request['resume_thread']!=data['resume_thread']:
+            raise ValueError('Different recovery')
+    else:
+        packet = driver['checkpoint'](original,ledger,cfg['until'])
+        if not packet:
+            raise ValueError('No verified recovery frame')
+        request = dict(json.loads(packet),actor=cfg['actor'],org=cfg['org'],label=cfg['label'],
+                       new_host='sh_'+secrets.token_hex(32),new_session='sh_'+secrets.token_hex(32),
+                       until=int(time.time())+86340)
+        driver['keep'](folder,json.dumps(request).encode(),'rotation')
+    compose, env, _ = runtime(0)
+    result = sp.run([*compose,'php','scripts/lease.php','restart'],env=env,input=json.dumps(request).encode()+b'\n',
+                    capture_output=True,timeout=15)
+    until = request['until']
+    if result.returncode or result.stdout != f'{until}\n'.encode():
         return False
-    try:
-        done = launch(name)
-    except sp.SubprocessError:
-        done = active(name)
-    if not done and not active(name):
-        driver['forget'](folder)
-    return done
+    verify()
+    revised = dict(data,host=request['new_host'],session=request['new_session'],
+                   deadline=time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(until)))
+    driver['keep'](folder,json.dumps(revised).encode()+b'\n')
+    tmp = path.with_name(str(uuid.uuid4()))
+    with os.fdopen(os.open(tmp,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'w') as stream:
+        json.dump(dict(cfg,until=until),stream)
+        stream.flush()
+        os.fsync(stream.fileno())
+    if path.read_bytes()!=before or identity(cfg)!=pinned:
+        raise ValueError('Profile changed')
+    os.replace(tmp,path)
+    pending.unlink()
+    return True
+
+
+def recover(name):
+    """Resume the pinned live client only. Failed checks never create an offer."""
+    if active(name):
+        return False
+    folder = Path('/run/user')/str(os.getuid())/'sohub-links'/name
+    if not (folder/'frame').is_file():
+        return False
+    if folder != driver['vault'](name):
+        raise ValueError('Unexpected recovery folder')
+    cfg = load(name,expiry=False)
+    pinned = identity(cfg)
+    remember(folder,cfg,pinned,True)
+    if cfg['until']<=time.time()+60 or (folder/'rotation').exists():
+        if not rotate(name,folder,cfg,pinned):
+            return False
+    return launch(name)
 
 
 def reopen(threads):

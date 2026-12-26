@@ -139,10 +139,37 @@ $late=$tool($rotate['session'],Operation::Send,$reply);
 $f->check(($late['structuredContent']['result']['in_reply_to']??null)===$queuedInput,'Original reply remains correlated after viewer expiry');
 $f->sql('UPDATE access_context SET expires_at=? WHERE id=?',[$expiry,$issuer]);
 echo "Expired viewer blocks standalone posts and preserves the existing reply route.\n";
-$lease = $second;
-$next = $extended;
+// An outage spans the technical deadline. Only the matching live local
+// controller may rotate both keys. A viewer withdrawal still wins.
+$past=time()-120;
+$f->sql("UPDATE access_context SET expires_at=to_timestamp(?) WHERE id IN (?,?)",[$past,$otherHost['id'],$issued['id']]);
+$restart=['deadline'=>gmdate('c',$past),'until'=>time()+7200,'actor'=>$pin['actor'],'org'=>$pin['org'],
+    'label'=>$pin['label'],'new_host'=>'sh_'.bin2hex(random_bytes(32)),'new_session'=>'sh_'.bin2hex(random_bytes(32))]+$lease;
+$denyRestart = static function (array $candidate) use ($store) {
+    try { restartLease($store,$candidate); }
+    catch (Fault) { return; }
+    throw new LogicException('Unexpected technical recovery');
+};
+foreach (['actor','org','instance','contact','recipient','resume_thread','label'] as $name) {
+    $denyRestart([$name=>$f->id('wrong.'.$name)]+$restart);
+}
+$denyRestart(['session'=>$keys['session']]+$restart);
+$f->sql("UPDATE access_context SET expires_at=now()-interval '1 minute' WHERE id=?",[$issuer]);
+$denyRestart($restart);
+$f->sql("UPDATE access_context SET expires_at=? WHERE id=?",[$expiry,$issuer]);
+$f->check(restartLease($store,$restart)===$restart['until'] && restartLease($store,$restart)===$restart['until'],
+    'Identical private renewal after a lost response');
+$denyRestart(['new_session'=>'sh_'.bin2hex(random_bytes(32))]+$restart);
+$call(Operation::Poll, [], 401, bearer:$rotate['host']);
+$tool($rotate['session'],Operation::Send,$reply,401);
+$f->check(array_column($call(Operation::Poll, [], bearer:$restart['new_host'])['items'],'id')===[$pendingDelivery],
+    'Same queue and no repeat after expiry');
+echo "Exact session recovered past deadline, retired keys refused, original queue retained.\n";
+$lease = ['deadline'=>gmdate('c',$restart['until']),'host'=>$restart['new_host'],'session'=>$restart['new_session']]+$lease;
+$next = $restart['until'];
 $f->sql("UPDATE access_context SET expires_at=now()-interval '1 minute' WHERE id=?",[$issued['id']]);
 $denyLease($lease);
 $f->sql("UPDATE access_context SET expires_at=to_timestamp(?),revoked_at=now() WHERE id=?",[$next,$issued['id']]);
 $denyLease($lease);
+$denyRestart($restart);
 echo "Live lease extension, lost response, wrong client, retired keys and withdrawal passed.\n";

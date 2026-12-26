@@ -110,16 +110,16 @@ def _memory(path):
     return kinds.get(str(path)) == 'tmpfs'
 
 
-def keep(folder, frame):
-    pending = folder/'frame.new'
+def keep(folder, frame, name='frame'):
+    pending = folder/(name+'.new')
     pending.unlink(missing_ok=True)
     with open(os.open(pending, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), 'wb') as out:
         out.write(frame)
-    os.replace(pending, folder/'frame')
+    os.replace(pending, folder/name)
 
 
 def forget(folder):
-    for name in ('frame', 'frame.new', 'turns', 'target', 'target.new'):
+    for name in ('frame', 'frame.new', 'turns', 'target', 'target.new', 'rotation', 'rotation.new'):
         (folder/name).unlink(missing_ok=True)
 
 
@@ -243,6 +243,10 @@ def _drive(command, env, link, host, messages, monitor, recheck, until, package,
                             warned = True
                             messages.write(b'Continuation unavailable. Original deadline retained.\n')
                             messages.flush()
+                if folder and renew and live_frame and until-now <= 65 and (folder/'frame').is_file():
+                    # Preserve the registration before PHP's local deadline expires.
+                    # The guard will ask the service for a new pair, never a new grant.
+                    raise Interrupted(0)
                 time.sleep(1)
             code = driver.returncode
             if code == 0:
@@ -300,6 +304,8 @@ def _drive(command, env, link, host, messages, monitor, recheck, until, package,
                         process.kill()
                         process.wait(timeout=8)
         delay = BACKOFF[min(failures,len(BACKOFF)-1)]
+        if folder and renew and approved and time.time()+delay+65 >= until and (folder/'frame').is_file():
+            raise Interrupted(0)
         if time.time()+delay+(0 if approved else 60) >= until:
             return 1
         messages.write(status)
