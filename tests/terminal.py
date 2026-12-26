@@ -391,6 +391,9 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     print(command,file=adapter.stdin,flush=True)
                     result=adapter.stdout.readline().strip()
                     assert result==expected,(client,command,result,expected,screen()[-420:])
+                if client == 'claude' and not full and not shell:
+                    check('combined','combined')
+                    print('One merged reply after delayed confirmation and compaction')
                 if left:
                     # A text left in the terminal is put aside for the phone and comes back. A text being typed is not.
                     server.release.set()

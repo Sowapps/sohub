@@ -105,6 +105,11 @@ while ($line = fgets(STDIN)) {
         echo Sowapps\SoHub\Link\Activity::sample(new Sowapps\SoHub\Link\NativeTranscript($editor,$argv[6]))."\n";
         continue;
     }
+    if (trim($line) === 'combined' && $name === 'claude') {
+        require __DIR__.'/combined.php';
+        echo "combined\n";
+        continue;
+    }
     if (trim($line) === 'mixed' && $name === 'codex') {
         // Replay a completed fixture through the live pin without writing to the client's log.
         $thread = (string) Uuid::v7();
