@@ -4,6 +4,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 import json
 import runpy
+import shutil
 from unittest.mock import patch
 import os
 import ssl
@@ -177,6 +178,12 @@ def exercise(root, hub, mcp):
                         continue
                     raise AssertionError('Accepted unrelated workstation process')
                 route.write_text(json.dumps(data))
+                route.write_text(json.dumps(dict(data, client='claude', channel=True)))
+                assert agent['main'](['confirm', CONTACT, 'post', 'post']) == 0
+                channel_receipt = ledger/('agent-'+CONTACT+'.json')
+                assert json.loads(channel_receipt.read_text())['process'][4] is True
+                channel_receipt.unlink()
+                route.write_text(json.dumps(data))
                 with patch.dict(caller, nearest_client=lambda:pid+1):
                     try:
                         agent['resolve']()
@@ -192,6 +199,86 @@ def exercise(root, hub, mcp):
         sp.run([*tmux, 'kill-server'], check=True)
 
 
+def synthetic_client(log, ledger):
+    # A direct client process with a local session record and a child stdio server.
+    root = log.parents[2]
+    pid = os.getpid()
+    record = dict(sessionId=log.stem, pid=pid, procStart=Path('/proc/self/stat').read_text().split()[21])
+    (root/'sessions'/f'{pid}.json').write_text(json.dumps(record))
+    with sp.Popen(['python3', '-IB', str(Path('scripts/dev/channel.py').resolve())],
+                  env=dict(os.environ, SOHUB_REMOTE_LEDGER=str(ledger)),
+                  stdin=sp.PIPE, stdout=sp.PIPE, text=True) as server:
+        def call(method, params, number=None):
+            data = dict(jsonrpc='2.0', method=method, params=params)
+            if number is not None:
+                data['id'] = number
+            print(json.dumps(data), file=server.stdin, flush=True)
+            if number is not None:
+                return json.loads(server.stdout.readline())['result']
+        call('initialize', {}, 1)
+        call('notifications/initialized', {})
+        log.touch()
+        for _ in range(250):
+            sockets = list(ledger.glob('*.chan'))
+            if sockets:
+                break
+            time.sleep(.04)
+        contact = sockets[0].stem
+        info = call('tools/call', dict(name='sohub_status', arguments={}), 2)
+        assert not info['isError'] and 'explicit linked reply' in info['content'][0]['text']
+        for number, final in enumerate(['automatic', 'post'], 3):
+            result = call('tools/call', dict(name='sohub_route', arguments=dict(contact=contact, final=final)), number)
+            assert result['isError'] == (final == 'automatic')
+        (root/'paired').touch()
+        for _ in range(300):
+            if not (ledger/(contact+'.sock.route')).exists():
+                break
+            time.sleep(.04)
+        server.stdin.close()
+
+
+def channel_exercise(root, hub, mcp):
+    # Copy the test interpreter so the real ancestry check sees a distinct executable.
+    binary = root/'claude'
+    shutil.copyfile(sys.executable, binary)
+    binary.chmod(0o700)
+    log = root/'projects'/'test'/(str(uuid.uuid4())+'.jsonl')
+    log.parent.mkdir(parents=True)
+    (root/'sessions').mkdir()
+    ledger = root/'standalone'
+    ledger.mkdir(mode=0o700)
+    tmux = ['tmux','-S',str(root/'channel-tmux')]
+    pane = sp.check_output([*tmux,'-f','/dev/null','new-session','-dP','-F','#{pane_id}',
+                            str(binary),'-IB',str(Path(__file__).resolve()),'--client',str(log),str(ledger)],
+                           text=True).strip()
+    try:
+        for _ in range(100):
+            if log.exists():
+                break
+            time.sleep(.03)
+        assert log.exists()
+        env = {k:v for k,v in os.environ.items() if not k.startswith('SOHUB_')}
+        env.update(SOHUB_ORIGIN=hub.origin, SOHUB_MCP_ORIGIN=mcp.origin, SOHUB_CLAUDE_CHANNEL='1',
+                   SOHUB_SESSION_SHARING='1', SOHUB_SESSION_OUTBOUND='1')
+        until = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time()+180))
+        command = ['php','-d','openssl.cafile='+str(root/'cert'),'scripts/remote/link.php','start','https',
+                   'claude',str(binary),tmux[-1],pane,str(log),str(ledger),'Local',until]
+        with (root/'host').open() as key:
+            link = sp.Popen(command, env=env, stdin=key, stdout=sp.PIPE, stderr=sp.PIPE, text=True)
+        try:
+            for _ in range(200):
+                if link.poll() is not None or (root/'paired').is_file():
+                    break
+                time.sleep(.05)
+        finally:
+            link.terminate()
+            out, err = link.communicate(timeout=6)
+        assert link.returncode == 0 and (root/'paired').is_file(), err
+        assert HOST not in out + err and not list(ledger.glob('*.sock.route'))
+    finally:
+        sp.run([*tmux,'kill-server'], stderr=sp.DEVNULL)
+
+
 def test_remote():
     with tempfile.TemporaryDirectory() as work:
         root = Path(work).resolve()
@@ -204,6 +291,7 @@ def test_remote():
         hub, mcp = serve(tls), serve(tls, True)
         try:
             exercise(root, hub, mcp)
+            channel_exercise(root, hub, mcp)
         finally:
             for site in [hub, mcp]:
                 site.shutdown()
@@ -211,5 +299,8 @@ def test_remote():
 
 
 if __name__ == '__main__':
+    if sys.argv[1:2] == ['--client']:
+        synthetic_client(Path(sys.argv[2]), Path(sys.argv[3]))
+        sys.exit()
     test_remote()
     print('Remote connector checked. Anonymous TLS probes, registration, polling, retirement and refusals passed.')

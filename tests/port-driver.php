@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Sowapps\SoHub\Link\DeliveryTransport;
 use Sowapps\SoHub\Link\HostSession;
+use Sowapps\SoHub\Link\{DeliveryEvidence, LinkOutdated, MachineLink};
 use Sowapps\SoHub\Link\SessionBinding;
 use Sowapps\SoHub\Protocol\Operation;
 use Symfony\Component\Uid\Uuid;
@@ -50,3 +51,25 @@ if ($session->observe() || $session->active() || $remote->calls[1]['contact_poin
 $binding->live = true;
 if ($session->observe() || count($remote->calls) !== 2) throw new LogicException('A replacement inherited a lease.');
 echo "External session driver, capabilities, pause and retirement passed.\n";
+
+$evidence = new class implements DeliveryEvidence {
+    public ?array $value = null;
+    public function acknowledgement(): ?array { return $this->value; }
+    public function evidence(?array $ack, ?int $revision = null): void { $this->value = $ack; }
+};
+$evidence->value = ['expires_at'=>gmdate('c',time()+60), 'input'=>['evidence'=>'transmitted']];
+$conflict = new class implements DeliveryTransport {
+    public int $writes = 0;
+    public function exchange(Operation $operation, array $parameters): string
+    {
+        if ($operation === Operation::Poll) return '{"result":{"items":[]}}';
+        if ($operation !== Operation::Acknowledge) throw new LogicException('Unexpected operation.');
+        ++$this->writes;
+        throw new LinkOutdated();
+    }
+};
+$machine = new MachineLink($conflict, [], $evidence);
+$machine->poll();
+$machine->poll();
+if ($evidence->value || $conflict->writes !== 1) throw new LogicException('Rejected evidence retried.');
+echo "Stale evidence cleared without a second write.\n";

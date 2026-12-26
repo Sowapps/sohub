@@ -189,6 +189,7 @@ def main(args):
     directory = ledger if 'SOHUB_REMOTE_LEDGER' in os.environ else ledger.parent
     check = directory / ('agent-'+contact+'.json')
     receipt = {'client':client,'contact':contact,'process':list(pin),'guide':GUIDE.stat().st_mtime_ns}
+    channel = 'SOHUB_REMOTE_LEDGER' in os.environ and pin[4] is True
     if args == ['status']:
         confirmed = False
         if check.exists():
@@ -198,16 +199,16 @@ def main(args):
         # Only the process-verified MCP client needs its own contact to confirm the route.
         if MCP:
             print('Paired contact:', contact)
-        channel = 'SOHUB_REMOTE_LEDGER' in os.environ and pin[4] is True
         print('Channel requests require an explicit linked reply. Separate update routing' if channel
               else 'Final reply automatic on a matching turn. Separate update routing',
               'confirmed.' if confirmed else 'requires the local check.')
         return 0
     if args == ['check']:
         print(client, 'paired contact', contact)
-        print('Confirm locally with confirm CONTACT FINAL UPDATE. Choose automatic or post for FINAL, and post or duplicate for a separate authorized UPDATE.')
+        print('Channel reply mode requires confirm CONTACT post post.' if channel else
+              'Confirm locally with confirm CONTACT FINAL UPDATE. Choose automatic or post for FINAL, and post or duplicate for a separate authorized UPDATE.')
         return 0
-    if args == ['confirm',contact,'automatic','post']:
+    if args == ['confirm',contact,'post' if channel else 'automatic','post']:
         if resolve() != (ledger,contact,client,pin):
             raise ValueError()
         tmp = check.with_suffix('.'+str(uuid.uuid4()))

@@ -308,7 +308,7 @@ final class TmuxPrompt implements GuardedPrompt, DeliveryReadiness, DeliveryEvid
         try {
             return $result = $this->submitGuarded($request, $from);
         } finally {
-            if (($result ?? null) === Submission::Deferred) {
+            if (($result ?? null) === Submission::Deferred || (!isset($result) && !$this->uncertain && !$this->late)) {
                 $this->clearImages($from);
                 if ($aside) $this->log->editor->unstash();
                 // Nothing left after all. Leave this text alone for a while instead of moving it again and again.

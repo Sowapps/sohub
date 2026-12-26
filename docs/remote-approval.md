@@ -126,3 +126,7 @@ Use invented data and a harmless handler. Each refusal must leave the handler un
 - Is a synchronized passkey acceptable, or is a device-bound authenticator required?
 - Which narrow action is the first candidate, and how is the model isolated from it?
 - Which encoding, signature and encryption schemes will be used? They need independent security review.
+
+## References
+
+The [WebAuthn specification](https://www.w3.org/TR/webauthn-3/) distinguishes user verification from any particular local gesture. [Android passkey creation](https://developer.android.com/identity/passkeys/create-passkeys) is the platform integration reference. These references describe authentication. The independent display, plan binding, local policy and replay prevention above are requirements of this proposal.

@@ -101,7 +101,7 @@ try {
             if (!$session->active()) return false;
             $state = Sowapps\SoHub\Link\Activity::sample($log);
             return $state === 'idle' || ($steering && $guideAt && in_array($state, ['working','thinking'], true));
-        }) : $prompt;
+        }, $editor->ownsChannel(...)) : $prompt;
     $driver = new LocalDelivery($ledger, $session->contact, $session->instance, $input);
     $publisher = $outbound && $session->recipient
         ? new Sowapps\SoHub\Link\LocalPublisher($ledger, $session, $reply) : null;

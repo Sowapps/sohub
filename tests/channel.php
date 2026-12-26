@@ -17,12 +17,14 @@ if (!mkdir($folder, 0700)) throw new RuntimeException();
 $contact = (string) Uuid::v7();
 $instance = (string) Uuid::v7();
 $permit = false;
+$expected = null;
 $input = new ChannelPrompt($folder, $contact, $instance, static function () use (&$permit) {
     return $permit;
-});
+}, static function (int $pid) use (&$expected) { return $pid === $expected; });
 $delivery = new LocalDelivery($folder, $contact, $instance, $input);
-$message = Closure::bind(static fn () => new SubmissionRequest((string) Uuid::v7(), 1, (string) Uuid::v7(),
-    (string) Uuid::v7(), $contact, $instance, 'web', "Channel test\nNo approval", time()+29), null, SubmissionRequest::class);
+$message = Closure::bind(static fn (bool $long = false) => new SubmissionRequest((string) Uuid::v7(), 1, (string) Uuid::v7(),
+    (string) Uuid::v7(), $contact, $instance, 'web', $long ? str_repeat('a',16384) : "Channel test\nNo approval", time()+29,
+    parent: $long ? (string)Uuid::v7() : null, excerpt: $long ? 'quote' : null), null, SubmissionRequest::class);
 
 try {
     $out = new class implements SessionPublisher {
@@ -42,6 +44,7 @@ try {
     $process = proc_open(['python3','-IB',__DIR__.'/test_channel.py','--server',$folder],
         [['pipe','r'],['pipe','w'],STDERR],$pipes);
     if (!is_resource($process)) throw new RuntimeException();
+    $expected = proc_get_status($process)['pid'];
     stream_set_timeout($pipes[1], 4);
     fwrite($pipes[0], '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'."\n");
     $reply = json_decode(fgets($pipes[1]),true,32,JSON_THROW_ON_ERROR);
@@ -62,6 +65,10 @@ try {
     $event = json_decode(fgets($pipes[1]),true,32,JSON_THROW_ON_ERROR);
     checkChannel($event['method']==='notifications/claude/channel' && $event['params']['content']===$request->text
         && $event['params']['meta']===['type'=>'mobile','message'=>$request->message], 'Misdirected channel event');
+    $long = $message(true);
+    checkChannel($delivery->submit($long) === Submission::Transmitted, 'Long reply with optional quote');
+    $event = json_decode(fgets($pipes[1]),true,32,JSON_THROW_ON_ERROR);
+    checkChannel($event['params']['content'] === $long->text, 'Preserve the complete body without a long quote');
     fclose($pipes[0]);
     checkChannel(stream_get_contents($pipes[1]) === '', 'Repeated input');
     fclose($pipes[1]);
@@ -69,6 +76,11 @@ try {
     unset($publisher);
     $lost = stream_socket_server('unix://'.$path);
     chmod($path, 0600);
+    checkChannel($delivery->submit($message()) === Submission::Deferred, 'Unknown listener refused');
+    $foreign = stream_socket_accept($lost, 1);
+    checkChannel(fread($foreign, 1) === '', 'No input may reach another listener');
+    fclose($foreign);
+    $expected = getmypid();
     $request = $message();
     checkChannel($delivery->submit($request) === Submission::Unknown, 'Lost acknowledgement');
     $peer = stream_socket_accept($lost, 1);

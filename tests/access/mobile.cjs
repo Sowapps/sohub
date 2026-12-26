@@ -55,14 +55,28 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         console.log('Personal settings available without administration, pairing kept separate');
         await phone.goto(base + '/app/');
         await phone.locator('#search').fill('private search');
-        await phone.setExtraHTTPHeaders(headers('other'));
-        await phone.evaluate(() => window.dispatchEvent(new Event('focus')));
-        await phone.locator('.accessEnded').waitFor();
-        assert.equal(await phone.locator('input, textarea, #rows').count(), 0);
-        await desk.setExtraHTTPHeaders(headers('limited'));
-        await desk.evaluate(() => window.dispatchEvent(new Event('focus')));
-        await desk.locator('.accessEnded').waitFor();
-        assert.equal(await desk.locator('dialog, #sections').count(), 0);
+        // The privacy boundary is synchronous. A successful recheck can navigate away
+        // before a Playwright locator samples the short-lived access screen.
+        async function switchView(page, name, privateElements) {
+            await page.setExtraHTTPHeaders(headers(name));
+            const state = await page.evaluate(selector => new Promise(resolve => {
+                const observer = new MutationObserver(() => {
+                    const box = document.querySelector('.accessEnded');
+                    if (!box) return;
+                    observer.disconnect();
+                    clearTimeout(timeout);
+                    resolve([box.checkVisibility(), document.querySelectorAll(selector).length]);
+                });
+                const timeout = setTimeout(() => { observer.disconnect(); resolve(null); }, 10000);
+                observer.observe(document.body, {childList:true});
+                window.dispatchEvent(new Event('focus'));
+            }), privateElements);
+            assert.deepEqual(state, [true, 0]);
+        }
+        await switchView(phone, 'other', 'input, textarea, #rows');
+        await switchView(desk, 'limited', 'dialog, #sections');
+        await desk.locator('#directory').waitFor();
+        assert.equal(await desk.locator('#sections').count(), 0);
         assert.deepEqual(errors, []);
         console.log('Mobile enrollment and view changes passed');
     } finally { await browser.close(); }

@@ -56,6 +56,15 @@ foreach ([[$start, $input, $foreignEnd], [$start, $foreignInput], [$end], [$star
         }
     }
 }
+foreach (['', " \t", "answer\r\n", str_repeat('x', 16385), []] as $invalid) {
+    $missing = clone $turn;
+    foreach ([$start, $input, $event('task_complete', ['last_agent_message'=>$invalid]), $end] as $entry) {
+        $missing->append($entry);
+    }
+    if (!$missing->complete() || !$missing->superseded() || $missing->answer() !== null) {
+        throw new LogicException('An invalid answer cannot stall or borrow the next answer.');
+    }
+}
 $local = $draft;
 $local['payload']['item']['content'][] = ['type'=>'image'];
 // The exact abort ends the wait without an answer, also after local input. A later record changes nothing.
@@ -182,7 +191,10 @@ $prior = (string) Uuid::v7();
 $waiting = new ClientTurn((string) Uuid::v7(), AgentClient::Codex, $thread, 'fixture', after: $prior);
 $priorEnd = $event('task_complete', ['turn_id' => $prior, 'root_turn_id' => $prior, 'last_agent_message' => 'private']);
 $priorAbort = $event('turn_aborted', ['turn_id' => $prior, 'root_turn_id' => $prior]);
-foreach ([[$end], [$start], [$priorAbort], [$priorEnd, $start, $draft]] as $events) {
+$interrupted = clone $waiting;
+foreach ([$priorAbort, $start, $input, $end] as $entry) $interrupted->append($entry);
+if ($interrupted->answer() !== 'final') throw new LogicException('Queued input lost after a local abort.');
+foreach ([[$end], [$start], [$event('turn_aborted', [])], [$priorEnd, $start, $draft]] as $events) {
     $reader = clone $waiting;
     try {
         foreach ($events as $entry) {

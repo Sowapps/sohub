@@ -148,7 +148,8 @@ final class ClientTurn
         // Consume its terminal boundary without ever relaying that task's answer.
         if ($this->after !== null || $this->superseded) {
             $root = $this->after ?? $this->turn;
-            if ($type === 'task_complete' && ($event['turn_id'] ?? null) === $root
+            if (in_array($type, ['task_complete', 'turn_aborted', 'task_aborted'], true)
+                && ($event['turn_id'] ?? null) === $root
                 && ($event['root_turn_id'] ?? null) === $root) {
                 $this->after = null;
                 $this->closed = $this->superseded;
@@ -340,9 +341,19 @@ final class ClientTurn
         $this->records[$entry['uuid']] = true;
     }
 
-    private function finish(string $text): void
+    private function finish(mixed $text): void
     {
-        Contract::text($text);
+        if (!is_string($text)) {
+            $this->abandon();
+            return;
+        }
+        try {
+            Contract::text($text);
+        } catch (\Sowapps\SoHub\Protocol\Fault) {
+            // No partial answer or later text may be attached to this delivery.
+            $this->abandon();
+            return;
+        }
         $this->answer = $text;
     }
 }

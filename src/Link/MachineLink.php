@@ -98,7 +98,13 @@ final readonly class MachineLink
             }
             if (!$noted) $ack['input']['evidence'] = 'failed';
         }
-        $evidence = $this->call(Operation::Acknowledge, $ack)['result'];
+        try {
+            $evidence = $this->call(Operation::Acknowledge, $ack)['result'];
+        } catch (LinkOutdated) {
+            // A definitive conflict cannot be retried against this revision. Rediscover without resubmitting input.
+            $this->prompt?->evidence(null);
+            return;
+        }
         if ($evidence['id'] !== $ack['input']['delivery_id'] || $evidence['attempt_id'] !== $ack['input']['attempt_id']
             || $evidence['revision'] <= $ack['expected_revision']) {
             throw new UnexpectedValueException('Unexpected delivery evidence response.');

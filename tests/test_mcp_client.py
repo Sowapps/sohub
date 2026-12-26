@@ -195,6 +195,17 @@ class OneShot(unittest.TestCase):
         self.assertEqual((1, 'Channel unconfirmed.'), (code, output))
         self.assertEqual(1, len(self.calls()))
 
+    def test_ambiguous_request_never_dispatched(self):
+        for text in ('{"tool":"sohub_post","tool":"sohub_status","arguments":{}}',
+                     '{"tool":"sohub_route","arguments":{"contact":"a","contact":"b"}}'):
+            self.assertEqual(2, self.run_call(self.input(text))[0])
+        self.assertEqual([], self.calls())
+        contact = str(uuid.uuid4())
+        for mode, status in (('invalid', 1), ('post', 0)):
+            self.assertEqual(status, self.run_call(self.input(dict(tool='sohub_route',
+                             arguments=dict(contact=contact, final=mode))))[0])
+        self.assertEqual([(['--mcp','confirm',contact,'post','post'], '')], [tuple(row) for row in self.calls()])
+
     def test_refused_without_adapter_call(self):
         valid = dict(tool='sohub_status', arguments={})
         link, hard = self.folder/'link.json', self.folder/'hard.json'

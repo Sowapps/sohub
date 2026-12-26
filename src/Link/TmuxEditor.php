@@ -107,6 +107,17 @@ final readonly class TmuxEditor
         return $this->target->current($this->socket, $this->pane) && $this->foreground() === $this->process;
     }
 
+    /** Require the configured channel server to be a direct child of the pinned foreground client. */
+    public function ownsChannel(int $pid): bool
+    {
+        if (!$this->current() || $this->client !== AgentClient::Claude) return false;
+        $fields = $this->stat((string)$pid);
+        $args = explode("\0", (string)@file_get_contents("/proc/$pid/cmdline"));
+        return $fields && $fields[3] === explode('/', $this->process)[0]
+            && count($args) === 4 && $args[1] === '-IB' && $args[3] === ''
+            && $args[2] === dirname(__DIR__, 2).'/scripts/dev/channel.py';
+    }
+
     /** Only for a local, private publisher. The identifier must include the process start time. */
     public function publisherProcess(): array
     {
