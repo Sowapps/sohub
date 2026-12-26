@@ -42,6 +42,10 @@ final readonly class AccountSite
         $response->headers->add(['Cache-Control' => 'no-store', 'Referrer-Policy' => 'same-origin',
             'X-Content-Type-Options' => 'nosniff', 'Content-Security-Policy' => "default-src 'none'; script-src 'self';"
                 ." style-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"]);
+        // Signing out goes through the application, and a browser applies form-action to that redirect too.
+        if (in_array($request->getPathInfo(), ['/', '/home'], true) && $response->isSuccessful() && ($hub = $this->hub())) {
+            $response->headers->set('Content-Security-Policy', $response->headers->get('Content-Security-Policy').' '.$hub);
+        }
         if ($request->getPathInfo() === '/authorize' && $response->isSuccessful()) {
             $uri = $request->query->get('redirect_uri', '');
             if (preg_match('~^https://[a-z0-9.-]+/~D', $uri)) {
@@ -56,12 +60,59 @@ final readonly class AccountSite
         return $response;
     }
 
+    private function hub(): ?string
+    {
+        $uri = $this->db->run("SELECT redirect_uri FROM relying_party WHERE kind = 'hub' AND enabled
+            ORDER BY name, id LIMIT 1")->fetchColumn();
+        return $uri ? self::origin($uri) : null;
+    }
+
+    private static function origin(string $callback): ?string
+    {
+        return preg_match('~^(https://[a-z0-9.-]+)/callback$~D', $callback, $match) ? $match[1] : null;
+    }
+
+    /**
+     * The application reports a use, so that the cookie of this host lasts as long as its sign-in. Nothing is
+     * extended here: the cookie only takes the current end of the very sign-in the application view came from.
+     */
+    private function renew(Request $request): Response
+    {
+        $login = $request->cookies->get(self::COOKIE, '');
+        $view = $request->getContent();
+        if (!Uuid::isValid($view)) {
+            throw Fault::invalid();
+        }
+        $row = $this->db->run("SELECT r.redirect_uri, s.deadline FROM web_login w
+            JOIN login_session s ON s.id = w.login_id JOIN person_access u ON u.actor_id = s.actor_id AND u.usable
+            JOIN access_context c ON c.id = w.context_id AND c.actor_id = s.actor_id
+            JOIN app_permission p ON p.actor_id = c.actor_id AND p.client_id = c.client_id
+            JOIN relying_party r ON r.id = c.client_id AND r.enabled AND r.kind = 'hub'
+            JOIN membership m ON m.organization_id = c.organization_id AND m.actor_id = c.actor_id AND m.enabled
+            JOIN organization o ON o.id = c.organization_id AND o.enabled
+            WHERE s.digest = ? AND w.context_id = ? AND s.revoked_at IS NULL AND s.deadline > clock_timestamp()
+            AND c.revoked_at IS NULL AND c.expires_at > clock_timestamp()",
+            [hash('sha256', $login), $view])->fetch(PDO::FETCH_ASSOC);
+        $origin = $row ? self::origin($row['redirect_uri']) : null;
+        if (!$origin || $request->headers->get('Origin') !== $origin) {
+            throw Fault::denied();
+        }
+        $response = new Response('', 204, ['Access-Control-Allow-Origin' => $origin,
+            'Access-Control-Allow-Credentials' => 'true', 'Vary' => 'Origin']);
+        $response->headers->setCookie(Browser::cookie(self::COOKIE, $login)->withExpires(strtotime($row['deadline'])));
+        return $response;
+    }
+
     private function route(Request $request): Response
     {
         $path = $request->getPathInfo();
         $post = $request->getRealMethod() === 'POST';
         $query = $request->query->all();
         $data = $request->request;
+        // Called by the application origin, so before the rule that reserves forms to this one.
+        if ($path === '/renew' && $post) {
+            return $this->renew($request);
+        }
         if ($request->getRealMethod() === 'GET') {
             switch ($path) {
                 case '/.well-known/oauth-authorization-server':
@@ -157,6 +208,14 @@ final readonly class AccountSite
             $grants = $delegations->listing($actor);
             if ($action === 'logout') {
                 $this->accounts->logout($login, $data->get('session'));
+                try {
+                    $this->accounts->person($login);
+                } catch (Fault) {
+                    // Only the application origin can remove what it keeps on this device.
+                    if ($hub = $this->hub()) {
+                        return new RedirectResponse($hub.'/app/signed-out', 303);
+                    }
+                }
                 return new RedirectResponse('/home', 303);
             }
             if ($path === '/authorize') {

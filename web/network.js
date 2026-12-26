@@ -92,6 +92,32 @@ const service = (() => {
     return {get away() { return !!away; }};
 })();
 
+// The account site has its own cookie on its own host, and only that host can move its end. Using the app asks it
+// to, at most once an hour. It answers only for the sign-in this view came from.
+(() => {
+    const home = document.querySelector('header a.profile')?.href, view = document.body?.dataset.scope;
+    if (!home || !view) return;
+    const key = 'sohub.renewed.v1';
+    let next = 0;
+    async function renew() {
+        if (document.hidden || !navigator.onLine || Date.now() < next) return;
+        try {
+            const [owner, at] = JSON.parse(localStorage.getItem(key)) || [];
+            if (owner === view && Date.now()-at < 3600000) return;
+        } catch { /* Unreadable: ask again. */ }
+        next = Date.now()+60000;
+        try {
+            const answer = await fetch(new URL('/renew',home), {method: 'POST', body: view, credentials: 'include',
+                cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(6000)});
+            if (answer.ok) localStorage.setItem(key,JSON.stringify([view,Date.now()]));
+        } catch { /* Refused or away. A later use tries again. */ }
+    }
+    window.setInterval(renew,120000);
+    window.addEventListener('focus',renew);
+    document.addEventListener('visibilitychange',renew);
+    void renew();
+})();
+
 // The access ended. Say why, once, and give the only useful step. The server decides, never a guess.
 async function accessEnded(copy, scope) {
     const link = document.createElement('a'), text = document.createElement('p'), box = document.createElement('div');

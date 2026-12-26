@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class Web
 {
-    private const string VERSION = 'v1.2.0-r3';
+    private const string VERSION = 'v1.2.0-r4';
     private const string ROOT = __DIR__.'/../../web/';
 
     public function __construct(
@@ -27,6 +27,17 @@ final readonly class Web
         private ?WebPush $push = null,
         private ?string $accountOrigin = null,
     ) {}
+
+    /** Removes the last list kept on this device, then goes on. */
+    public static function forget(string $return): Response
+    {
+        $target = htmlspecialchars($return, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        return new Response('<!doctype html><meta charset="utf-8"><title>SoHub</title><body data-return="'.$target.'">'
+            .'<a href="'.$target.'">SoHub</a><script src="/app/signed-out.js"></script>', 200, [
+            'Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; script-src 'self'; base-uri 'none'; frame-ancestors 'none'",
+        ]);
+    }
 
     private function notifications(Request $request): Response
     {
@@ -221,17 +232,23 @@ final readonly class Web
         $headers = [
             'Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff',
             'Referrer-Policy' => 'same-origin',
-            'Content-Security-Policy' => "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' http://127.0.0.1:47821;"
+            'Content-Security-Policy' => "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' http://127.0.0.1:47821"
+                .($this->accountOrigin ? ' '.$this->accountOrigin : '').";"
                 ." manifest-src 'self'; worker-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
         ];
         $assets = ['manifest.webmanifest' => 'application/manifest+json', 'worker.js' => 'text/javascript',
-            'icon-192.png' => 'image/png', 'icon-512.png' => 'image/png'];
+            'icon-192.png' => 'image/png', 'icon-512.png' => 'image/png', 'signed-out.js' => 'text/javascript'];
         foreach ($assets as $name => $type) {
             if ($request->getPathInfo() === '/app/'.$name) {
                 return new Response(file_get_contents(self::ROOT.$name), 200, $headers + ['Content-Type' => $type]);
             }
         }
         $context = $this->identity->authenticate($request, 'web');
+        // Where the account site sends a sign-out. A view that is still signed in keeps its list.
+        if ($request->getPathInfo() === '/app/signed-out' && $this->accountOrigin) {
+            return $context ? new \Symfony\Component\HttpFoundation\RedirectResponse($this->accountOrigin.'/home', 303)
+                : self::forget($this->accountOrigin.'/home');
+        }
         if (!$context) {
             return new Response('', 401, $headers);
         }

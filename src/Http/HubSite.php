@@ -30,7 +30,13 @@ final readonly class HubSite
                 $result = new RedirectResponse('/app/', 303);
             } elseif ($path === '/app/' && $request->getRealMethod() === 'GET'
                 && !$request->headers->has('X-SoHub-View') && !$this->browser->authenticate($request, 'web')) {
-                $result = $this->browser->start();
+                // A sign-in that ended elsewhere leaves its cookie here: forget the last list before asking again.
+                if ($request->cookies->has(Browser::COOKIE) && $request->headers->get('Sec-Fetch-Mode') === 'navigate') {
+                    $result = Web::forget('/app/');
+                    $result->headers->setCookie(Browser::cookie(Browser::COOKIE, '')->withExpires(1));
+                } else {
+                    $result = $this->browser->start();
+                }
             } else {
                 return $this->web->handle($request);
             }
