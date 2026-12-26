@@ -524,6 +524,30 @@ async function sharing(phone, lines) {
             console.log('Three transmissions before local completion, image paths and linked answers in order');
         }
     }
+    if (e.SOHUB_SESSION_IMAGES) {
+        // Exercise the real session publisher, authenticated MCP and image ticket in one bubble.
+        const source = await phone.evaluate(()=>active.history.find(item=>item.direction==='outgoing' && item.images?.length));
+        assert(source?.id && source.images[0]);
+        const proposal = {key:'AT',version:2,title:'One decision',progress:'0–100%',duration:'10 min',
+            lots:[{name:'Review',result:'Preview',duration:'10 min'}]};
+        const input = JSON.stringify({text:'**Combined report**',caption:true,reply:source.id,images:[source.images[0]],
+            form:[{id:'decision',kind:'single',required:true,label:'Plan AT · version 2',options:['GO','Review'],plan:proposal}]});
+        const command = ['scripts/publish.php',e.TEST_LEDGER,target,require('node:crypto').randomUUID(),
+            new Date(Date.now()+300000).toISOString().slice(0,19)+'Z','--question'];
+        const post = () => execFileSync('php',command,{input,encoding:'utf8',timeout:92000});
+        assert.equal(post(),post());
+        const combined = articles.filter({hasText:'Combined report'});
+        await combined.locator('.planCard[data-state=open] .questionSend').waitFor();
+        assert.equal(await combined.count(),1);
+        assert.equal(await combined.locator('.messageBody strong').textContent(),'Combined report');
+        await combined.locator('.imageRail').scrollIntoViewIfNeeded();
+        await combined.locator('.imageRail img').waitFor();
+        await combined.locator('.bubbleOptions').click();
+        await click(phone,copy.showSource);
+        assert.equal(await combined.locator('.messageBody').textContent(),'**Combined report**');
+        assert.equal(await combined.locator('.questionSend:visible').count(),1);
+        console.log('Combined report, original picture, raw source and unique approval passed.');
+    }
     console.log(e.TEST_NAME, 'sharing modes, draft, local authorship and phone exchange without echo passed');
     return phone;
 }

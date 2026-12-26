@@ -27,6 +27,8 @@ module.exports = async function inbox(context,base) {
         const body = req.postDataJSON();
         let result={items:[]};
         if (op==='contacts.list.v1') {
+            // Both contacts in this scenario are active. Archive recounts have a separate cursor.
+            if (url.searchParams.get('filed')==='true') return route.fulfill({json:{result:{items:[]}}});
             const last = messages[0];
             const preview = last && {id:last.message_id,text:last.text.slice(0,120),direction:'incoming',created_at:'2026-12-24T11:24:00Z'};
             result.items = missing || url.searchParams.get('query')==='filter' ? [peers[0]] :
@@ -205,7 +207,8 @@ module.exports = async function inbox(context,base) {
         await rows.first().click();
         missing=true;
         add('Withdrawn peer');
-        const lookup=page.waitForResponse(r=>r.url().includes('contacts.list.v1?') && r.url().includes('limit=100'));
+        const lookup=page.waitForResponse(r=>r.url().includes('contacts.list.v1?') && r.url().includes('limit=100')
+            && !new URL(r.url()).searchParams.has('filed'));
         await wake();
         await lookup;
         assert.equal(await notice.count(),0);

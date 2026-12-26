@@ -112,6 +112,9 @@ module.exports = async function images(context,base) {
         await page.locator('#mediaDialog button').last().tap();
         await rail.locator('button[aria-label]').last().tap();
         assert.equal(await rail.locator('img').count(),3);
+        // Hold only the wall clock while testing manual recovery. A slow test
+        // host must not race the automatic retry exercised in retry.cjs.
+        await page.evaluate(()=>{ const now = Date.now(); window.realNow = Date.now; Date.now = ()=>now; });
         await page.locator('.primary').tap();
         await page.getByText(/Nouvel essai automatique/).waitFor();
         assert.equal(history.length,0);
@@ -119,6 +122,7 @@ module.exports = async function images(context,base) {
         assert.equal(await page.locator('article.local img').count(),3);
         assert.equal(await editor.inputValue(),'');
         await page.locator('.retrySend').tap();
+        await page.evaluate(()=>{ Date.now = window.realNow; delete window.realNow; });
         await page.locator('article.outgoing:not(.local) img').last().waitFor();
         assert.equal(history.length,1);
         assert.equal(history[0].in_reply_to,reference.id);
