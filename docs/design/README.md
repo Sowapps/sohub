@@ -1,5 +1,7 @@
 # Product design · 22 December 2026
 
+[Plan and permission controls](controls-ax.html) supersede earlier extra plan decisions. The same card in the thread and the drawer offers GO alone. Comments use the existing composer. Session details report whether the request failed before submission, reached the terminal, closed a prompt or remains uncertain. A result cannot authorize any operation.
+
 [First release](index.html?p=23) · [Responsive mockups](index.html?p=2) · [Visual system](system.md) · [Chat contract proposal](../protocol/conversations.md) · [Release plan](../governance/plan.md)
 
 [Device removal](index.html?p=24) · [Membership](index.html?p=25) · [Personal access](index.html?p=26) · [Host enrollment](index.html?p=27)

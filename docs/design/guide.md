@@ -1,5 +1,11 @@
 # Interface guide
 
+## One plan decision and one cancellation per press
+
+The [AX study](controls-ax.html) supersedes every second plan action in the earlier studies. The operator requires GO alone. Use the normal composer for amendments. Keep historical answers readable and hide every decision on a superseded plan. Keep the same semantics in the drawer.
+
+A permission may block the terminal during work. Always expose Cancel in the running session's details. Report dismissal only after observing the prompt close. A command with no observed effect stays unconfirmed. Identify connection and availability failures separately. Keep the result with its original session. Never replay a press or automatically dismiss a permission.
+
 Follow [session controls](session-au.html) for immediate cancellation. Do not rely on an activity label to enable a command. An unavailable session gets immediate feedback, never a delayed keystroke. A sent command and a confirmed dismissal are different outcomes. Keep the delivery queue intact. A persistent unknown screen creates at most one temporary image in the authorized foreground thread.
 
 ## One destination and an explicit fallback
