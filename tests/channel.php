@@ -20,7 +20,10 @@ $permit = false;
 $expected = null;
 $input = new ChannelPrompt($folder, $contact, $instance, static function () use (&$permit) {
     return $permit;
-}, static function (int $pid) use (&$expected) { return $pid === $expected; });
+}, static function (int $pid, bool $sameInterpreter) use (&$expected) {
+    // The local PHP listener simulates an accepted transport losing its acknowledgement.
+    return $pid === $expected && ($sameInterpreter || $expected === getmypid());
+});
 $delivery = new LocalDelivery($folder, $contact, $instance, $input);
 $message = Closure::bind(static fn (bool $long = false) => new SubmissionRequest((string) Uuid::v7(), 1, (string) Uuid::v7(),
     (string) Uuid::v7(), $contact, $instance, 'web', $long ? str_repeat('a',16384) : "Channel test\nNo approval", time()+29,

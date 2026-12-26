@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+import shutil
 import socket
 import stat
 import subprocess as sp
@@ -260,6 +261,13 @@ def main(args):
                'exec php scripts/publish.php "$@"','sohub-agent',str(ledger),contact,request,args[3],
                *(['--question'] if planning or question else ['--reply',reply] if reply else [])]
     env = dict(SOHUB_MANAGED_POST='1',PATH='/usr/local/bin:/usr/bin:/bin',HOME=str(Path.home()))
+    if 'SOHUB_REMOTE_LEDGER' in os.environ:
+        # Use the workstation CLI, without assuming the development host's runtime directory.
+        php = shutil.which('php')
+        if not php or not Path(php).is_absolute():
+            raise ValueError('Workstation PHP unavailable')
+        command = [php, 'scripts/publish.php', *command[4:]]
+        env.update({k: os.environ[k] for k in ('PHPRC','PHP_INI_SCAN_DIR','LD_LIBRARY_PATH') if k in os.environ})
     # One bounded retry only for the same authorized start or update. A lost
     # acknowledgement reuses the server key, deadline and exact payload.
     for attempt in range(2):

@@ -4,7 +4,7 @@ Use a trusted Linux account in the WSL distribution that owns the agent and tmux
 
 ## Prepare the host
 
-Use a trusted checkout outside any web root, Linux PHP CLI 8.5 with the [project extensions](../composer.json), OpenSSL, POSIX, PCNTL, proc_open and URL streams, Composer and tmux. Install the locked PHP packages with `composer install --no-dev --no-plugins --no-scripts --no-interaction`. Use a private Linux filesystem for secrets and state. In a separate shell on the same host prepare a persistent directory.
+Use a trusted checkout outside any web root, Linux PHP CLI 8.5 with the [project extensions](../composer.json), OpenSSL, POSIX, PCNTL, proc_open and URL streams, Composer and tmux. Install the locked PHP packages with `composer install --no-dev --no-plugins --no-scripts --no-interaction`. Explicit MCP publication also needs Python 3 and the PHP CLI on the MCP process path. Use a private Linux filesystem for secrets and state. In a separate shell on the same host prepare a persistent directory.
 
 ~~~sh
 umask 077
@@ -64,4 +64,4 @@ SoHub validates the inner managed bearer with its usual audience and access chec
 
 ## Offline verification
 
-Run `python3 -IB tests/test_remote.py` from the checkout as a non-root user with the prerequisites above, Python 3 and the OpenSSL command. The exercise uses synthetic credentials, a dedicated tmux server, a simulated foreground client, temporary HTTPS sites and in-memory Forge transport and database substitutes. It checks route refusals, registration, polling and retirement. Actual WSL clients, the gateway and the physical phone still require separate acceptance.
+Run `python3 -IB tests/test_remote.py` from the checkout as a non-root user with the prerequisites above, Python 3 and the OpenSSL command. The exercise uses synthetic credentials, a dedicated tmux server, a simulated foreground client, temporary HTTPS sites and in-memory Forge transport and database substitutes. It checks route refusals, registration, polling, channel delivery during work, a single linked reply and retirement. Actual WSL clients, the gateway and the physical phone still require separate acceptance.

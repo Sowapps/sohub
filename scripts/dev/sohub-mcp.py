@@ -121,7 +121,7 @@ TOOLS = {
                             'transcript, operator approval or automatic response.',
                             dict(ROUTE, dialogue_id=text('Exact grant.'), text=text('Plain text.'),
                                  in_reply_to=text('Message of this dialogue.')), optional=('in_reply_to',)),
-    'sohub_post': tool(post, 'Send one authorized separate update to the paired device. Never for the final answer.',
+    'sohub_post': tool(post, 'Send an authorized update or an explicit channel response. Never duplicate an automatic final.',
                        dict(ROUTE, message=text('Approved message.'),
                             reply=text('Message ID for a channel response or an earlier update to continue.')), optional=('reply',)),
     'sohub_plan': tool(plan, 'Propose a versioned plan with a GO button.', dict(ROUTE, plan=PLAN)),

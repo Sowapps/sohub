@@ -34,9 +34,10 @@ final readonly class ChannelPrompt implements GuardedPrompt, DeliveryReadiness
         $process = @proc_open(['python3', '-IB', __DIR__.'/../../scripts/dev/channel-peer.py'],
             [0=>['file','/dev/null','r'], 1=>['pipe','w'], 2=>['file','/dev/null','w'], 3=>$peer], $pipes);
         if (!is_resource($process)) return false;
-        $pid = trim(stream_get_contents($pipes[1]));
+        $identity = trim(stream_get_contents($pipes[1]));
         fclose($pipes[1]);
-        return proc_close($process) === 0 && preg_match('/^[1-9][0-9]*$/D', $pid) && ($this->receiver)((int)$pid);
+        return proc_close($process) === 0 && preg_match('/^([1-9][0-9]*) ([01])$/D', $identity, $match)
+            && ($this->receiver)((int)$match[1], $match[2] === '1');
     }
 
     public function ready(?string $delivery = null, ?int $guideAt = null): bool

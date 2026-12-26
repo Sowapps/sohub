@@ -108,9 +108,9 @@ final readonly class TmuxEditor
     }
 
     /** Require the configured channel server to be a direct child of the pinned foreground client. */
-    public function ownsChannel(int $pid): bool
+    public function ownsChannel(int $pid, bool $sameInterpreter): bool
     {
-        if (!$this->current() || $this->client !== AgentClient::Claude) return false;
+        if (!$sameInterpreter || !$this->current() || $this->client !== AgentClient::Claude) return false;
         $fields = $this->stat((string)$pid);
         $args = explode("\0", (string)@file_get_contents("/proc/$pid/cmdline"));
         return $fields && $fields[3] === explode('/', $this->process)[0]

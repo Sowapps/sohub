@@ -46,12 +46,24 @@ class Site(BaseHTTPRequestHandler):
             if auth is None:
                 return self.send(401, dict(error=dict(code='unauthenticated')))
             if auth == 'Bearer ' + HOST:
-                self.send(200, dict(result=dict(items=[])))
+                waiting = getattr(self.server, 'pending', None)
+                items = [waiting] if waiting and (self.server.root/'paired').exists() else []
+                self.send(200, dict(result=dict(items=items)))
                 self.server.polled.set()
                 return
         self.send(403, {})
 
     def do_POST(self):
+        if self.server.mcp and self.path == '/mcp' and self.headers.get('Authorization') == 'Bearer ' + SESSION:
+            call = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+            assert call['method'] == 'tools/call' and call['params']['name'] == 'sohub_1_messages_send_v1'
+            args = call['params']['arguments']
+            self.server.writes.append(args['input'])
+            receipt = dict(request_id=args['request_id'], result=dict(
+                id=str(uuid.uuid4()), revision=1, conversation_id=str(uuid.uuid4()), state='recorded',
+                expires_at=args['expires_at'], in_reply_to=args['input']['in_reply_to'],
+                deliveries=[dict(id=str(uuid.uuid4()), revision=1, state='recorded')]))
+            return self.send(200, dict(jsonrpc='2.0', id=call['id'], result=dict(structuredContent=receipt)))
         if self.server.mcp or self.headers.get('Authorization') != 'Bearer ' + HOST:
             return self.send(403, {})
         request = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
@@ -62,6 +74,23 @@ class Site(BaseHTTPRequestHandler):
                           credential=SESSION, valid_until=data['valid_until'])
             if data.get('outbound'):
                 result['recipient_id'] = str(uuid.uuid4())
+            if data.get('steering'):
+                self.server.pending = dict(id=str(uuid.uuid4()), revision=1, instance=data['instance'],
+                    expires_at=data['valid_until'], contact_point_id=CONTACT,
+                    guide_at=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))
+        elif self.path == '/api/v1/deliveries.dispatch.v1':
+            message = self.server.pending
+            assert data['delivery_id'] == message['id']
+            result = dict(id=message['id'], revision=2, attempt_id=str(uuid.uuid4()), instance=message['instance'],
+                          contact_point_id=CONTACT, message_id=self.server.message, channel='web',
+                          operation='messages.send', version=1, submit_before=request['expires_at'],
+                          content=dict(type='text', version=1, text='Test mobile', timing='steer'))
+            self.server.attempt = result['attempt_id']
+        elif self.path == '/api/v1/deliveries.ack.v1':
+            assert data['attempt_id'] == self.server.attempt and data['delivery_id'] == self.server.pending['id']
+            self.server.pending = None
+            self.server.evidence = data['evidence']
+            result = dict(id=data['delivery_id'], attempt_id=data['attempt_id'], state=data['evidence'], revision=3)
         elif self.path == '/api/v1/sessions.end.v1':
             result = dict(id=CONTACT)
         else:
@@ -229,7 +258,17 @@ def synthetic_client(log, ledger):
         for number, final in enumerate(['automatic', 'post'], 3):
             result = call('tools/call', dict(name='sohub_route', arguments=dict(contact=contact, final=final)), number)
             assert result['isError'] == (final == 'automatic')
+        print('esc to interrupt', flush=True)
         (root/'paired').touch()
+        event = json.loads(server.stdout.readline())
+        assert event['method'] == 'notifications/claude/channel'
+        assert event['params']['content'] == 'Test mobile'
+        message = event['params']['meta']['message']
+        args = dict(contact=contact, request=str(uuid.uuid4()), message='Test return', reply=message,
+                    expires_at=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time()+90)))
+        result = call('tools/call', dict(name='sohub_post', arguments=args), 5)
+        assert not result['isError']
+        (root/'event').write_text(message)
         for _ in range(300):
             if not (ledger/(contact+'.sock.route')).exists():
                 break
@@ -239,6 +278,9 @@ def synthetic_client(log, ledger):
 
 def channel_exercise(root, hub, mcp):
     # Copy the test interpreter so the real ancestry check sees a distinct executable.
+    hub.root = root
+    hub.message = str(uuid.uuid4())
+    hub.evidence = None
     binary = root/'claude'
     shutil.copyfile(sys.executable, binary)
     binary.chmod(0o700)
@@ -259,22 +301,24 @@ def channel_exercise(root, hub, mcp):
         assert log.exists()
         env = {k:v for k,v in os.environ.items() if not k.startswith('SOHUB_')}
         env.update(SOHUB_ORIGIN=hub.origin, SOHUB_MCP_ORIGIN=mcp.origin, SOHUB_CLAUDE_CHANNEL='1',
-                   SOHUB_SESSION_SHARING='1', SOHUB_SESSION_OUTBOUND='1')
+                   SOHUB_SESSION_SHARING='1', SOHUB_SESSION_OUTBOUND='1', SOHUB_SESSION_STEERING='1')
         until = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time()+180))
         command = ['php','-d','openssl.cafile='+str(root/'cert'),'scripts/remote/link.php','start','https',
                    'claude',str(binary),tmux[-1],pane,str(log),str(ledger),'Local',until]
         with (root/'host').open() as key:
             link = sp.Popen(command, env=env, stdin=key, stdout=sp.PIPE, stderr=sp.PIPE, text=True)
         try:
-            for _ in range(200):
-                if link.poll() is not None or (root/'paired').is_file():
+            for _ in range(400):
+                if link.poll() is not None or ((root/'event').is_file() and hub.evidence):
                     break
                 time.sleep(.05)
         finally:
             link.terminate()
             out, err = link.communicate(timeout=6)
         assert link.returncode == 0 and (root/'paired').is_file(), err
+        assert hub.evidence == 'transmitted' and (root/'event').read_text() == hub.message, hub.evidence
         assert HOST not in out + err and not list(ledger.glob('*.sock.route'))
+        assert mcp.writes == [dict(in_reply_to=hub.message, content=dict(type='text', version=1, text='Test return'))]
     finally:
         sp.run([*tmux,'kill-server'], stderr=sp.DEVNULL)
 
@@ -303,4 +347,4 @@ if __name__ == '__main__':
         synthetic_client(Path(sys.argv[2]), Path(sys.argv[3]))
         sys.exit()
     test_remote()
-    print('Remote connector checked. Anonymous TLS probes, registration, polling, retirement and refusals passed.')
+    print('Remote connector checked. TLS probes, registration, polling, channel delivery, linked return, retirement and refusals passed.')
