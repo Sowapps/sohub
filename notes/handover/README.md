@@ -2,7 +2,8 @@
 
 Latest checkpoint first. A checkpoint records the outgoing state. Read the actual tree, remote and private authority record before acting.
 
-- [State after AH](current.md) — short summary to resume, read this first.
+- [Current state](current.md) — short summary to resume, read this first.
+- [AL · 26 December 2026](AL.md) — transfer of project supervision to Codex, with the unfinished work.
 - [AF · 25 December 2026](AF.md) — transfer of project supervision, application unchanged.
 - [Return point before AF](before-AF.md) — what existed, what changed and how to go back.
 
