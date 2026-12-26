@@ -178,6 +178,8 @@ DocumentRoot "{doc}"
 if __name__ == '__main__':
     if len(sys.argv)<2 or not all(c in ('codex','claude') for c in sys.argv[1:]):
         sys.exit('Usage: python3 -IB tests/bridge.py codex [claude]')
+    # The model terminal runs inside this process: a stop signal must reach its cleanup and ours.
+    runpy.run_path('tests/terminal.py')['interruptible']()
     for name in sys.argv[1:]:
         with tempfile.TemporaryDirectory(prefix='sohub-browser-',dir='/tmp') as tmp:
             run(Path(tmp), name)

@@ -114,3 +114,10 @@ The operator requested a documented return point before the handover, plans whos
 - **Removed.** The index of cases and its checks, and the tests of the planning tools. The launcher and the backup drill run when they changed, and before a stable version.
 - **Real clients.** They run when they are the subject. See `matrix.py`.
 - **Interface.** Every screen follows the [interface guide](../design/guide.md), kept up to date with each new use.
+
+### 26 December · Closing interrupted client exercises
+
+The operator approved correcting stranded test clients in AM. The renewal launcher previously killed
+a timed-out bridge immediately. It now requests orderly shutdown first. Both client runners unwind
+their existing cleanup on a stop signal. The [terminal check](../../scripts/dev/README.md#stopping-a-client-exercise)
+exercises an interrupted run and fails on a surviving client or private directory.

@@ -185,3 +185,11 @@ Run `bash scripts/dev/checks.sh terminal` for both real CLI editors with isolate
 ### Delivery version
 
 Run `python3 -IB scripts/dev/authority.py version` on the committed candidate before the full suite. The publish and deploy checks enforce the same match between the approved version and the client version in that exact Git tree. Run `tests/authority.py` for missing, stale and ambiguous versions. The account suite independently checks the authenticated response header against the HTML. A currently focused editor can defer a page update until the next safe check.
+
+### Stopping a client exercise
+
+The terminal suite includes `python3 -IB tests/interrupt.py`. A private stand-in is stopped mid-run
+with each supported signal. Its process and private directory must disappear. The bridge shares the
+same cleanup handler. The renewal launcher gives the bridge 30 seconds to close the terminal on timeout.
+A forced process kill cannot run this handler. Check the exact private socket, process, disconnected
+fixture server and ownership before intervening. Never stop a client by its executable name.

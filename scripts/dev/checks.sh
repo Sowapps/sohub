@@ -105,6 +105,7 @@ case "$action" in
     console) python3 -IBu tests/console.py; exit ;;
     outage) SOHUB_TEST_OFFER=1 python3 -IBu tests/bridge.py codex; exit ;;
     terminal)
+        python3 -IB tests/interrupt.py
         php tests/editor.php
         # Independent private sockets and models. Every exit status counts.
         SOHUB_CODEX_BASH_CHILD=1 python3 -IBu tests/terminal.py codex & first=$!

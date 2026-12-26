@@ -34,8 +34,18 @@ def main():
                 sys.exit('Archive failed.')
         sp.run(['composer','install','--no-dev','--no-plugins','--no-scripts','--no-interaction',
                 '--no-progress','--prefer-dist'], cwd=work, env=env, check=True, timeout=60)
-        return sp.run([sys.executable,'-IBu','tests/bridge.py',sys.argv[1]], cwd=work, env=env,
-                      start_new_session=True, timeout=240).returncode
+        with sp.Popen([sys.executable, '-IBu', 'tests/bridge.py', sys.argv[1]], cwd=work, env=env,
+                      start_new_session=True) as test:
+            try:
+                return test.wait(timeout=240)
+            finally:
+                # A hard timeout bypasses the cleanup of the private terminal and database.
+                if test.poll() is None:
+                    test.terminate()
+                    try:
+                        test.wait(timeout=30)
+                    except sp.TimeoutExpired:
+                        test.kill()
 
 
 if __name__ == '__main__':

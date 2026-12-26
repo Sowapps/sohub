@@ -1,6 +1,6 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Exercise real terminal UIs against a loopback-only synthetic model."""
-import os, re, json, shlex, shutil, subprocess as sp, sys, tempfile, threading, time
+import os, re, json, shlex, shutil, signal, subprocess as sp, sys, tempfile, threading, time
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -158,6 +158,17 @@ class Handler(BaseHTTPRequestHandler):
                 if (matched == SAMPLE or raw in ('Active local task', 'Hold a private local turn')) and self.server.guided.wait(2):
                     return
                 raise
+
+def interruptible():
+    """Unwind on a stop signal so that cleanup runs, and let no later signal cut that cleanup short."""
+    signals = [s for s in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM) if signal.getsignal(s) != signal.SIG_IGN]
+    def stop(number, frame):
+        for other in signals:
+            # Not SIG_IGN, which the cleanup commands would inherit.
+            signal.signal(other, lambda *_: None)
+        sys.exit(128+number)
+    for number in signals:
+        signal.signal(number, stop)
 
 def probe(client, browser=False, full=False, left=False, shell=False):
     with tempfile.TemporaryDirectory(prefix='sohub-test-') as name, ThreadingHTTPServer(('127.0.0.1',0),Handler) as server:
@@ -748,6 +759,7 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
 if __name__ == '__main__':
     if len(sys.argv) < 2 or not all(c in ('codex', 'claude', 'claude-full', 'claude-left', 'claude-shell') for c in sys.argv[1:]):
         sys.exit('Usage: python3 -IB tests/terminal.py codex [claude] [claude-full] [claude-left] [claude-shell]')
+    interruptible()
     for client in sys.argv[1:]:
         probe(client.partition('-')[0], full=client in ('claude-full', 'claude-left'), left=client == 'claude-left',
               shell=client == 'claude-shell')
