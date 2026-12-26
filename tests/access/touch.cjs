@@ -78,9 +78,28 @@ module.exports = async function gestures(context, base) {
     const row = name => page.locator('#rows .row').filter({hasText:name});
     const sheet = page.locator('#itemMenu');
     const toast = text => page.locator('.toast').filter({hasText:text}).waitFor();
+    // A turning circle once widened its screen: Android then showed a grey scroll bar during each refresh.
+    const wider = button => page.evaluate(id => {
+        const node = document.getElementById(id), before = node.dataset.sync, found = {};
+        for (const state of ['idle','updating','delayed','offline','failed']) {
+            node.dataset.sync = state;
+            const moves = node.getAnimations({subtree:true}).filter(move => move.effect.getComputedTiming().duration);
+            for (let step = 0; step < 40; step++) {
+                for (const move of moves) { move.pause(); move.currentTime = move.effect.getComputedTiming().duration*step/40; }
+                for (let up = node; up; up = up.parentElement) {
+                    const scrolls = up === document.documentElement || ['auto','scroll'].includes(getComputedStyle(up).overflowX);
+                    if (scrolls && up.scrollWidth > up.clientWidth)
+                        found[state+' '+(up.id || up.localName)] = Math.max(found[state+' '+(up.id || up.localName)] ?? 0,up.scrollWidth-up.clientWidth);
+                }
+            }
+        }
+        node.dataset.sync = before;
+        return found;
+    },button);
     try {
         await page.goto(base+'/app/');
         await row('Orion Claude').waitFor();
+        assert.equal(JSON.stringify(await wider('refresh')),'{}','The list never scrolls sideways');
         // Long press opens the menu and never the conversation.
         await press(row('Altair Codex'));
         await sheet.waitFor();
@@ -179,6 +198,7 @@ module.exports = async function gestures(context, base) {
         assert(layout.width > layout.whole*.4,'No squeezed fact');
         await page.locator('.planCard').scrollIntoViewIfNeeded();
         await shot('card');
+        assert.equal(JSON.stringify(await wider('sync')),'{}','The conversation never scrolls sideways');
         // Copy confirms, and a passage can be selected.
         await bubble('Message perdu').locator('.bubbleOptions').tap();
         const options = page.locator('#messageOptions');

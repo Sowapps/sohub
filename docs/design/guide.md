@@ -48,3 +48,10 @@ Operator decision, 25 December 2026. Every new or changed screen follows this gu
 ## Before a delivery
 
 Look at the screen on a narrow phone. Scroll it once, touch it once, cut the network once, change list once. Each time, ask if what is shown is true and if the person has something to do that the app could do.
+
+## Keep the chat still
+
+- A rotating status ring or a shaking retry indicator must never make the page scroll sideways. Check intermediate frames and the narrowest screen while both the list and the conversation are visible. Scrolling inside a long code sample remains possible.
+- A revised plan stays in its own card. Preserve the visible position, any unrelated discussion and previous approvals. Replace an open revision only with a newer version from the same source. The GO belongs to the revision that was shown.
+- On sign-out, discard protected lists before drawing a previous identity. A failed connection is not a sign-out.
+- Live dictation may correct a recognized name only in text it still owns. Preserve manual corrections and words outside that span.

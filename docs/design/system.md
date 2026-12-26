@@ -219,3 +219,7 @@ Apply edits locally at once. Show a short pending or retry state and keep edits 
 The operator selected the compact variant of the [comparison](delivery-button.html) for compatible, writable conversations. Keep the account switch and next-message menu unchanged. Replace the paired symbol and switch in the conversation with one 44 × 44 px target. Use an outlined graphite bolt on a neutral surface for queueing and a filled accent bolt on a tinted surface for guidance. Expose a stable accessible name and checked state. Keep keyboard focus visible, announce changes, and use distinct shapes in forced colors. Preserve the existing pending and conflict cues and keep the composer width unchanged. Never display this control for an unsupported contact.
 
 Use the [settings groups](personal.md) for navigation and the delayed synchronization hint. Put [retry information](retry.md) in the affected bubble. Keep the [unopened preview](inbox.md) distinct from interactive history. Put the [snapshot action](capture.md) in conversation details and the image in a separate dialog with the same 44 px minimum targets.
+
+### Chat continuity · v1.2.0-r4
+
+Use the [mobile study](mobile-r4.html). Keep the refresh control inside its allocated width throughout the animation. Use the existing plan title, equal facts, lot rows, single GO and author line for revisions. The version and current facts update together. Only the current revision is actionable. Use the existing signed-out screen and microphone states. No new controls.

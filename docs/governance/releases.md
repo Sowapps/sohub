@@ -332,3 +332,14 @@ Migration 044, one new table.
 - **Plan card.** Update a plan in its own card instead of sending another one at each change.
 
 Retained: the native wrapper, local dictation and the distinct OS handover study.
+
+### AM · v1.2.0-r4 target
+
+Operator approval on 26 December covers a signed Android build from the managed secret, supervisor reconnection, qualification, the chat overflow correction, [mobile continuity](../design/mobile-r4.html), sessions, speech, testing and candidate delivery to the development host and main. Do not publish a stable release before device evidence and a decision on the stable base.
+
+- Continuous chat. Exercise narrow views and transitional frames. Never widen the scrollport during refresh, failure or recovery.
+- Plans. Keep one current card through live updates and a reload. A stale GO cannot approve a revision, other senders and past decisions retain their history.
+- Merged answers. A lost confirmation after input is grouped must preserve the correct answer and correlation. No resubmission of input, no cross-device disclosure, no fresh request for an expired delivery.
+- Sessions. Active use of the app alone keeps the account cookie aligned with the existing inactivity policy. An expired or revoked session stays closed. Sign-out from the account site also clears the last private list on the next app start. Preserve drafts on an ordinary network interruption.
+- Speech. Check representative proper names and ordinary language on live and final results. Preserve the person's own edits.
+- Acceptance. Close only owned disposable test terminals. Verify the app identifier and signing certificate against the distributed build, then recheck the published domain association. Separate actual Android evidence from the browser exercise and automated delivery checks.

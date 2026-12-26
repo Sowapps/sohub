@@ -61,9 +61,9 @@ header { gap: 12px; border-bottom: 1px solid var(--line) }
     #network { grid-column: 1 / -1; margin: 0 }
     #directory { min-width: 0 }
     #directory:has(+ #conversation:not([hidden])) {
-        grid-area: 2 / 1; overflow-y: auto; border-right: 1px solid var(--line); padding: 14px 16px;
+        grid-area: 2 / 1; overflow: hidden auto; border-right: 1px solid var(--line); padding: 14px 16px;
     }
-    #conversation:not([hidden]) { grid-area: 2 / 2; min-width: 0; padding: 16px 26px 22px; overflow-y: auto }
+    #conversation:not([hidden]) { grid-area: 2 / 2; min-width: 0; padding: 16px 26px 22px; overflow: hidden auto }
     #conversation #back { align-self: flex-start }
 }
 #connection .card { margin-block: 14px; padding: 18px; border-radius: 14px; border: 1px solid #f3d9c4; background: #fff8f2; overflow-wrap: anywhere }

@@ -23,7 +23,7 @@ body:has(dialog[open]) #inboxNotice { display: none }
 @keyframes noticeRing { to { stroke-dashoffset: 100 } }
 /* Without motion the ring stays full and still. The six seconds are unchanged. */
 @media (prefers-reduced-motion: reduce) { #inboxNotice circle { animation: none } }
-#conversation #recentInbox { flex: 1 1 0; min-height: 64px; overflow-y: auto }
+#conversation #recentInbox { flex: 1 1 0; min-height: 64px; overflow: hidden auto }
 #recentInbox > p { text-align: center; color: var(--muted); font-size: .875rem }
 #recentInbox + #history, #conversation:has(#recentInbox) #syncStatus { display: none }
 @media (max-width: 360px) {

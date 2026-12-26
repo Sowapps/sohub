@@ -15,7 +15,10 @@ Android hides the address bar only if the site publishes the certificate of the 
 
 ## Commands
 
-`scripts/dev/android.sh key` creates the private key once, `build` makes the signed file and checks it, `print` shows the public certificate. The key stays in a private folder. Without it, no later file can replace an installed one.
+On the development host the build reads the original signing material directly from the managed project secret directory. Never generate a replacement, copy secrets to a checkout or commit private data. A missing file requires the infrastructure owner to restore the original pair. Verify an update against a previously distributed APK, the application identifier, the signing certificate and the public site association before distributing it.
+
+For an independent installation, set `SOHUB_ANDROID_STORE` to an external private directory. Only a new installation without an existing key may use `scripts/dev/android.sh key` once. `build` signs and verifies the APK. `print` displays the public certificate fingerprint. Keep the original key available for every update.
+
 
 ## Not proven here
 
