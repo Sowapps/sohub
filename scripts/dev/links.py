@@ -690,6 +690,30 @@ def stop(name):
         sp.run([*mux(name),'kill-session','-t','='+session(name)+'-renew'],check=True)
     # A deliberate stop leaves nothing to resume, neither before the supervisor ends nor after its last write.
     folder = Path('/run/user')/str(os.getuid())/'sohub-links'/name
+    # Ask the exact relay to retire before closing its tmux supervisor.
+    # An interrupted supervisor may already be gone while the child is alive.
+    try:
+        child = relay(name)
+    except ValueError:
+        child = None
+    if child is not None:
+        handle = os.pidfd_open(child)
+        try:
+            if relay(name)!=child:
+                raise ValueError('Changed relay')
+            driver['forget'](folder)
+            signal.pidfd_send_signal(handle,signal.SIGINT)
+            for _ in range(40):
+                try:
+                    if relay(name)!=child:
+                        raise ValueError('Replaced relay')
+                except ValueError:
+                    break
+                time.sleep(.25)
+            else:
+                raise ValueError('Relay still active')
+        finally:
+            os.close(handle)
     driver['forget'](folder)
     if active(name):
         sp.run([*mux(name), 'kill-session', '-t', '=' + session(name)], check=True)
@@ -746,6 +770,19 @@ def rotate(name, folder, cfg, pinned):
                        until=int(time.time())+86340)
         driver['keep'](folder,json.dumps(request).encode(),'rotation')
     compose, env, _ = runtime(0)
+    if request['until'] <= time.time()+60:
+        # A long outage can outlive even the proposed replacement. Resolve
+        # which pair the server holds before proposing another rotation.
+        result = sp.run([*compose,'php','scripts/lease.php','resolve'],env=env,input=json.dumps(request).encode()+b'\n',
+                        capture_output=True,timeout=15)
+        if result.returncode or result.stdout not in (b'old\n',b'new\n'):
+            return False
+        verify()
+        if result.stdout==b'new\n':
+            request.update(host=request['new_host'],session=request['new_session'],
+                           deadline=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(request['until'])))
+        request.update(new_host='sh_'+secrets.token_hex(32),new_session='sh_'+secrets.token_hex(32),until=int(time.time())+86340)
+        driver['keep'](folder,json.dumps(request).encode(),'rotation')
     result = sp.run([*compose,'php','scripts/lease.php','restart'],env=env,input=json.dumps(request).encode()+b'\n',
                     capture_output=True,timeout=15)
     until = request['until']
@@ -779,6 +816,16 @@ def recover(name):
     cfg = load(name,expiry=False)
     pinned = identity(cfg)
     remember(folder,cfg,pinned,True)
+    if not (folder/'rotation').exists():
+        # A live renewal writes the profile first and the memory frame second.
+        # Complete just that exact eight-hour step if the process died between them.
+        owned(folder/'frame',stat.S_ISREG,0o600)
+        raw = (folder/'frame').read_bytes()
+        expected = time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(cfg['until']))
+        if json.loads(raw)['deadline'] != expected:
+            if not driver['checkpoint'](raw,profile_dir(name)/'ledger',cfg['until']-28800):
+                raise ValueError('Unrelated recovery deadline')
+            driver['keep'](folder,json.dumps(dict(json.loads(raw),deadline=expected)).encode()+b'\n')
     if cfg['until']<=time.time()+60 or (folder/'rotation').exists():
         if not rotate(name,folder,cfg,pinned):
             return False
@@ -794,6 +841,11 @@ def reopen(threads):
                 continue
             cfg = load(name, expiry=False)
             if thread_key(cfg) not in threads:
+                continue
+            # A request from a waking phone must not overwrite an in-flight recovery deadline.
+            if (Path('/run/user')/str(os.getuid())/'sohub-links'/name/'frame').is_file():
+                if recover(name):
+                    opened.append(name)
                 continue
             pinned = identity(cfg)
             exclusive(name, cfg)

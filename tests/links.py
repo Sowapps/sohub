@@ -328,16 +328,37 @@ with tempfile.TemporaryDirectory(dir='/tmp') as raw:
                         driver={**glob['driver'],'vault':lambda _:left},launch=Mock(side_effect=[True, False])):
             links['remember'](left,links['load']('alpha'),PIN,False)
             assert links['recover']('alpha') is False
-            (left/'frame').write_text('kept')
+            expiry = links['load']('alpha')['until']
+            frame=dict(contact=str(uuid.uuid4()),instance=str(uuid.uuid4()),recipient=str(uuid.uuid4()),
+                       resume_thread=digest,host='sh_'+'0'*64,session='sh_'+'1'*64,socket=[0,0],
+                       deadline=time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(expiry-28800)))
+            glob['driver']['keep'](left,json.dumps(frame).encode()+b'\n')
             assert links['recover']('alpha') is True and (left/'frame').exists()
             assert links['recover']('alpha') is False and (left/'frame').exists()
+            assert json.loads((left/'frame').read_bytes())['deadline']==time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(expiry))
+            with patch.dict(glob,recover=Mock(return_value=False)):
+                assert not links['reopen']({digest}) and (directory/'config.json').read_bytes()==saved
+            # Server committed, output lost. Reuse exactly the same private request.
+            write(directory,dict(cfg,until=expiry-28800))
+            glob['driver']['keep'](left,json.dumps(frame).encode()+b'\n')
+            requests=[]
+            def rotate(args,**kw):
+                request=json.loads(kw['input'])
+                requests.append(request)
+                return Mock(returncode=int(len(requests)==1),stdout=(str(request['until'])+'\n').encode())
+            with patch.dict(glob,runtime=lambda _:([],{},''),launch=lambda _:True,exclusive=lambda *a,**kw:None,listening=set), patch('subprocess.run',rotate):
+                assert not links['recover']('alpha')
+                assert links['recover']('alpha')
+            assert len(requests)==2 and requests[0]==requests[1] and not (left/'rotation').exists()
+            assert json.loads((left/'frame').read_bytes())['host']==requests[0]['new_host']
+            (directory/'config.json').write_bytes(saved)
         # A deliberate stop forgets the access before the supervisor ends, so the guard has nothing to bring back.
         (left/'frame').write_text('kept')
         seen = []
         with patch.dict(glob, Path=shown, active=lambda _: True, watching=lambda _: False, relay=Mock(side_effect=ValueError())), \
                 patch('subprocess.run', lambda *a, **k: seen.append((left/'frame').exists())):
             assert links['stop']('alpha') == 0 and seen == [False] and not (left/'frame').exists()
-    print('Reopening and single recovery attempt passed.')
+    print('Reopening, consistent deadlines, lost response and retry passed.')
     # Prepare a renewal only for the retired original pair and a still-pinned client.
     config = links['load']('alpha')
     pair = (str(uuid.uuid4()),str(uuid.uuid4()))

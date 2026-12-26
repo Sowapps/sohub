@@ -76,13 +76,13 @@ function checkContinuation(Database $db, array $row, array $pin): void
 // An outage can span a scheduled continuation. The controller presents both
 // keys and one private replacement pair over stdin. Never revive a retired
 // point or make the expired pair usable again, even for an instant.
-function restartLease(Database $db, array $pin): int
+function restartLease(Database $db, array $pin, bool $resolve=false): int|string
 {
-    return $db->transaction(function () use ($db, $pin) {
+    return $db->transaction(function () use ($db, $pin, $resolve) {
         $db->run("SET LOCAL lock_timeout='2s'");
         $previous = strtotime($pin['deadline']);
         $next = $pin['until'];
-        if (!$previous || $previous>time()+60 || !is_int($next) || $next<=time()+60
+        if (!$previous || $previous>time()+60 || !is_int($next) || (!$resolve && $next<=time()+60)
             || $next>time()+86400 || $next<=$previous) throw Fault::denied();
         $keys = [$pin['host'],$pin['session'],$pin['new_host'],$pin['new_session']];
         foreach ($keys as $key) if (!preg_match('/^sh_[a-f0-9]{64}$/D',$key)) throw Fault::denied();
@@ -101,7 +101,11 @@ function restartLease(Database $db, array $pin): int
             JOIN device d ON d.id=o.device_id AND d.revoked_at IS NULL
             WHERE o.contact=? AND o.instance_id=? AND o.source_id=? AND t.thread_key=?
                 AND o.actor_id=? AND o.organization_id=? AND o.name=?
-                AND ((h.expires_at=to_timestamp(?) AND kh.fingerprint=? AND ks.fingerprint=?)
+                AND (((h.expires_at=to_timestamp(?) OR
+                    (h.expires_at=to_timestamp(?) AND EXISTS (SELECT FROM management_receipt r WHERE r.context_id=h.id
+                        AND r.operation='session.continue' AND r.intent->>'contact'=o.contact::text
+                        AND r.result->>'valid_until'=extract(epoch FROM h.expires_at)::bigint::text)))
+                    AND kh.fingerprint=? AND ks.fingerprint=?)
                   OR (h.expires_at=to_timestamp(?) AND kh.fingerprint=? AND ks.fingerprint=?))
                 AND s.expires_at=h.expires_at AND s.revoked_at IS NULL AND h.revoked_at IS NULL
                 AND b.revoked_at IS NULL AND s.organization_id=o.organization_id AND h.organization_id=o.organization_id
@@ -111,10 +115,11 @@ function restartLease(Database $db, array $pin): int
                     WHERE other.thread_key=t.thread_key AND other.contact_id>o.contact AND newer.organization_id=o.organization_id)
             FOR UPDATE OF b,h,s,kh,ks,p,d
             SQL, [$next,$pin['contact'],$pin['instance'],$pin['recipient'],$pin['resume_thread'],
-                $pin['actor'],$pin['org'],$pin['label'],$previous,hash('sha256',$keys[0]),hash('sha256',$keys[1]),
+                $pin['actor'],$pin['org'],$pin['label'],$previous,$previous+28800,hash('sha256',$keys[0]),hash('sha256',$keys[1]),
                 $next,hash('sha256',$keys[2]),hash('sha256',$keys[3])])->fetchAll(PDO::FETCH_ASSOC);
         if (count($rows)!==1) throw Fault::denied();
         $row=$rows[0];
+        if ($resolve) return $row['already'] ? 'new' : 'old';
         if (!$row['already']) {
             foreach (['host','session'] as $name) {
                 if ($db->run('UPDATE managed_credential SET fingerprint=? WHERE context_id=?',
@@ -139,7 +144,12 @@ if (realpath($_SERVER['SCRIPT_FILENAME'])===__FILE__) {
     try {
         $pin=json_decode(fgets(STDIN,2049),true,8,JSON_THROW_ON_ERROR);
         $db=new Database(new PDO(getenv('SOHUB_DSN'),getenv('PGUSER')?:null,getenv('PGPASSWORD')?:null));
-        echo (($argv[1]??null)==='restart' ? restartLease($db,$pin) : continueLease($db,$pin))."\n";
+        echo match ($argv[1]??'extend') {
+            'extend' => continueLease($db,$pin),
+            'restart' => restartLease($db,$pin),
+            'resolve' => restartLease($db,$pin,true),
+            default => throw Fault::denied(),
+        }."\n";
     } catch (Throwable) {
         fwrite(STDERR,"No verified lease extension.\n");
         exit(1);

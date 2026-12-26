@@ -157,8 +157,10 @@ $denyRestart(['session'=>$keys['session']]+$restart);
 $f->sql("UPDATE access_context SET expires_at=now()-interval '1 minute' WHERE id=?",[$issuer]);
 $denyRestart($restart);
 $f->sql("UPDATE access_context SET expires_at=? WHERE id=?",[$expiry,$issuer]);
+$f->check(restartLease($store,$restart,true)==='old','Reconcile an outage before rotation');
 $f->check(restartLease($store,$restart)===$restart['until'] && restartLease($store,$restart)===$restart['until'],
     'Identical private renewal after a lost response');
+$f->check(restartLease($store,$restart,true)==='new','Reconcile an outage after rotation');
 $denyRestart(['new_session'=>'sh_'.bin2hex(random_bytes(32))]+$restart);
 $call(Operation::Poll, [], 401, bearer:$rotate['host']);
 $tool($rotate['session'],Operation::Send,$reply,401);
