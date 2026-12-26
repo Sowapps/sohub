@@ -40,12 +40,23 @@ class Site(BaseHTTPRequestHandler):
             return self.send(302, {}, {'Location': self.server.origin + '/signin'})
         auth = self.headers.get('Authorization')
         if self.server.mcp and self.path == '/mcp' and auth is None:
+            if self.server.on_probe:
+                self.server.on_probe()
             challenge = 'Bearer resource_metadata="' + self.server.origin + '/.well-known/oauth-protected-resource/mcp"'
             return self.send(401, {}, {'WWW-Authenticate': challenge})
         if not self.server.mcp and self.path == POLL:
             if auth is None:
                 return self.send(401, dict(error=dict(code='unauthenticated')))
             if auth == 'Bearer ' + HOST:
+                if self.server.faults:
+                    fault = self.server.faults.pop(0)
+                    if callable(fault):
+                        fault()
+                        return self.send(503, {})
+                    if fault == 'disconnect':
+                        self.close_connection = True
+                        return
+                    return self.send(fault, {})
                 waiting = getattr(self.server, 'pending', None)
                 items = [waiting] if waiting and (self.server.root/'paired').exists() else []
                 self.send(200, dict(result=dict(items=items)))
@@ -70,6 +81,9 @@ class Site(BaseHTTPRequestHandler):
         data = request['input']
         self.server.writes.append(data)
         if self.path == '/api/v1/sessions.register.v1':
+            if self.server.lose_registration:
+                self.close_connection = True
+                return
             result = dict(id=str(uuid.uuid4()), contact_point_id=CONTACT,
                           credential=SESSION, valid_until=data['valid_until'])
             if data.get('outbound'):
@@ -81,6 +95,9 @@ class Site(BaseHTTPRequestHandler):
         elif self.path == '/api/v1/deliveries.dispatch.v1':
             message = self.server.pending
             assert data['delivery_id'] == message['id']
+            if self.server.lose_dispatch:
+                self.close_connection = True
+                return
             result = dict(id=message['id'], revision=2, attempt_id=str(uuid.uuid4()), instance=message['instance'],
                           contact_point_id=CONTACT, message_id=self.server.message, channel='web',
                           operation='messages.send', version=1, submit_before=request['expires_at'],
@@ -104,10 +121,35 @@ def serve(tls, mcp=False):
     site.origin = 'https://127.0.0.1:' + str(site.server_port)
     site.mcp = mcp
     site.redirect = False
+    site.on_probe = None
+    site.faults = []
+    site.lose_registration = False
     site.writes = []
     site.polled = threading.Event()
     threading.Thread(target=site.serve_forever, daemon=True).start()
     return site
+
+
+def installation(root):
+    # Verify the installer arguments with an offline Composer stand-in.
+    stub = root/'composer'
+    stub.write_text('#!/bin/sh\n# @author Florent HAZARD <f.hazard@sowapps.com>\n'
+                    'test "$*" = "install --no-dev --no-plugins --no-scripts --no-interaction --no-progress"\n')
+    stub.chmod(0o700)
+    env = dict(os.environ, PATH=str(root)+os.pathsep+os.environ['PATH'], COMPOSER_DISABLE_NETWORK='1',
+               SOHUB_FORGE_AUTH_FILE=str(root/'absent'))
+    ledger = root/'state'/'delivery'
+    install = ['bash', 'scripts/remote/install.sh', str(ledger)]
+    for command in [install, install, ['php', 'scripts/remote/link.php', 'doctor', str(ledger)]]:
+        result = sp.run(command, env=env, input=HOST, capture_output=True, timeout=8, text=True)
+        assert result.returncode == 0 and 'No connection attempted' in result.stdout, result.stderr
+        assert HOST not in result.stdout + result.stderr and not list(ledger.iterdir())
+    alias = root/'alias'
+    alias.symlink_to(ledger)
+    assert sp.run([*install[:-1], str(alias)], env=env, capture_output=True).returncode == 2
+    ledger.chmod(0o755)
+    assert sp.run(install, env=env, capture_output=True).returncode == 2
+    assert ledger.stat().st_mode & 0o777 == 0o755
 
 
 def exercise(root, hub, mcp):
@@ -167,7 +209,13 @@ def exercise(root, hub, mcp):
         mcp.redirect = True
         check('MCP')
         mcp.redirect = False
+        # A pane can change while a challenge is in flight.
+        mcp.on_probe = lambda: sp.run([*tmux, 'copy-mode', '-t', pane], check=True)
+        check('changed during')
+        mcp.on_probe = None
+        sp.run([*tmux, 'send-keys', '-t', pane, '-X', 'cancel'], check=True)
         assert not hub.writes and not hub.polled.is_set() and not list(ledger.iterdir())
+        hub.faults = ['disconnect', 503]
         with key.open() as secret:
             link = sp.Popen([*base, 'start', *args], env=env, stdin=secret,
                             stdout=sp.PIPE, stderr=sp.PIPE, text=True)
@@ -179,10 +227,45 @@ def exercise(root, hub, mcp):
             out, err = link.communicate(timeout=6)
         assert HOST not in out + err and SESSION not in out + err
         assert link.returncode == 0 and 'Session registered.' in out, err
+        assert not hub.faults and err.count('Connection interrupted.') == err.count('Connection restored.') == 1
         registration, retirement = hub.writes
         assert set(registration) == {'instance', 'name', 'valid_until', 'thread_key'}
         assert retirement == dict(contact_point_id=CONTACT, instance=registration['instance'])
         hub.polled.clear()
+        for lost in [False, True]:
+            hub.lose_registration = lost
+            hub.faults = [] if lost else [403]
+            prior = len(hub.writes)
+            with key.open() as secret:
+                result = sp.run([*base, 'start', *args], env=env, stdin=secret,
+                                capture_output=True, timeout=8, text=True)
+            assert result.returncode == 1 and 'Link stopped.' in result.stderr
+            assert HOST not in result.stdout + result.stderr and SESSION not in result.stdout + result.stderr
+            assert not hub.faults and not hub.polled.is_set() and 'Retrying' not in result.stderr
+            assert len(hub.writes) == prior + (1 if lost else 2)
+        hub.lose_registration = False
+        # A network interruption cannot transfer the session to a replacement transcript.
+        original = root/'original'
+        hub.faults = [lambda: log.rename(original)]
+        try:
+            with key.open() as secret:
+                result = sp.run([*base, 'start', *args], env=env, stdin=secret,
+                                capture_output=True, timeout=8, text=True)
+            assert result.returncode == 1 and 'Connection interrupted.' in result.stderr
+            assert not hub.polled.is_set() and 'Connection restored.' not in result.stderr
+        finally:
+            if original.exists():
+                original.rename(log)
+        # Expiration during backoff cannot renew a lease or send another poll.
+        hub.faults = [503] * 4
+        prior = len(hub.writes)
+        expires = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time()+2))
+        with key.open() as secret:
+            result = sp.run([*base, 'start', *args[:-1], expires], env=env, stdin=secret,
+                            capture_output=True, timeout=8, text=True)
+        assert result.returncode == 1 and 'Connection interrupted.' in result.stderr
+        assert 0 < len(hub.faults) < 4 and len(hub.writes) == prior + 1 and not hub.polled.is_set()
+        hub.faults.clear()
         explicit = dict(env, SOHUB_SESSION_SHARING='1', SOHUB_SESSION_OUTBOUND='1')
         with key.open() as secret:
             link = sp.Popen([*base, 'start', *args], env=explicit, stdin=secret,
@@ -276,8 +359,13 @@ def synthetic_client(log, ledger):
         server.stdin.close()
 
 
-def channel_exercise(root, hub, mcp):
+def channel_exercise(base, hub, mcp, lose_dispatch=False):
     # Copy the test interpreter so the real ancestry check sees a distinct executable.
+    root = base/('lost' if lose_dispatch else 'normal')
+    root.mkdir(mode=0o700)
+    hub.lose_dispatch = lose_dispatch
+    hub.faults = [] if lose_dispatch else [503]
+    prior = len(hub.writes)
     hub.root = root
     hub.message = str(uuid.uuid4())
     hub.evidence = None
@@ -303,9 +391,9 @@ def channel_exercise(root, hub, mcp):
         env.update(SOHUB_ORIGIN=hub.origin, SOHUB_MCP_ORIGIN=mcp.origin, SOHUB_CLAUDE_CHANNEL='1',
                    SOHUB_SESSION_SHARING='1', SOHUB_SESSION_OUTBOUND='1', SOHUB_SESSION_STEERING='1')
         until = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time()+180))
-        command = ['php','-d','openssl.cafile='+str(root/'cert'),'scripts/remote/link.php','start','https',
+        command = ['php','-d','openssl.cafile='+str(base/'cert'),'scripts/remote/link.php','start','https',
                    'claude',str(binary),tmux[-1],pane,str(log),str(ledger),'Local',until]
-        with (root/'host').open() as key:
+        with (base/'host').open() as key:
             link = sp.Popen(command, env=env, stdin=key, stdout=sp.PIPE, stderr=sp.PIPE, text=True)
         try:
             for _ in range(400):
@@ -315,9 +403,16 @@ def channel_exercise(root, hub, mcp):
         finally:
             link.terminate()
             out, err = link.communicate(timeout=6)
-        assert link.returncode == 0 and (root/'paired').is_file(), err
+        assert (root/'paired').is_file(), err
+        assert HOST not in out + err and SESSION not in out + err and not list(ledger.glob('*.sock.route'))
+        assert sum('thread_key' in write for write in hub.writes[prior:]) == 1
+        assert sum(set(write) == {'delivery_id','instance'} for write in hub.writes[prior:]) == 1
+        if lose_dispatch:
+            assert link.returncode == 1 and 'Link stopped.' in err and 'Retrying' not in err
+            assert hub.evidence is None and not mcp.writes and not (root/'event').exists()
+            return
+        assert link.returncode == 0 and 'Connection restored.' in err, err
         assert hub.evidence == 'transmitted' and (root/'event').read_text() == hub.message, hub.evidence
-        assert HOST not in out + err and not list(ledger.glob('*.sock.route'))
         assert mcp.writes == [dict(in_reply_to=hub.message, content=dict(type='text', version=1, text='Test return'))]
     finally:
         sp.run([*tmux,'kill-server'], stderr=sp.DEVNULL)
@@ -326,6 +421,7 @@ def channel_exercise(root, hub, mcp):
 def test_remote():
     with tempfile.TemporaryDirectory() as work:
         root = Path(work).resolve()
+        installation(root)
         sp.run(['php', 'tests/remote-auth.php', str(root)], check=True)
         sp.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
                 '-keyout', str(root / 'key'), '-out', str(root / 'cert'), '-subj', '/CN=localhost',
@@ -335,6 +431,7 @@ def test_remote():
         hub, mcp = serve(tls), serve(tls, True)
         try:
             exercise(root, hub, mcp)
+            channel_exercise(root, hub, mcp, lose_dispatch=True)
             channel_exercise(root, hub, mcp)
         finally:
             for site in [hub, mcp]:
@@ -347,4 +444,4 @@ if __name__ == '__main__':
         synthetic_client(Path(sys.argv[2]), Path(sys.argv[3]))
         sys.exit()
     test_remote()
-    print('Remote connector checked. TLS probes, registration, polling, channel delivery, linked return, retirement and refusals passed.')
+    print('Remote connector checked. Installation, TLS probes, recovery, expiry, linked return and refusals passed.')

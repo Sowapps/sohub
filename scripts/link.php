@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Sowapps\SoHub\Link\{AgentClient, HttpsDeliveryTransport, LinkThrottled, LinkUnavailable, LocalDelivery, MachineLink, NativeTranscript,
     SessionReply, TmuxPane, TmuxPrompt, HostSession};
 
-require dirname(__DIR__).'/vendor/autoload.php';
+require_once dirname(__DIR__).'/vendor/autoload.php';
 
 if (PHP_SAPI !== 'cli' || $argc !== 9 || stream_isatty(STDIN)) {
     fwrite(STDERR, "Usage: php scripts/link.php CLIENT BINARY SOCKET %PANE LOG LEDGER NAME UNTIL < HOST_SECRET\n");
@@ -19,9 +19,16 @@ $fd = getenv('SOHUB_RECOVERY_FD');
 $managed = is_string($fd) && ctype_digit($fd) && (int)$fd >= 3;
 try {
     [, $client, $binary, $socket, $target, $file, $ledger, $name, $until] = $argv;
-    $pane = TmuxPane::pin($socket, $target) ?? throw new RuntimeException();
-    $editor = $pane->editor(AgentClient::from($client), $binary, getenv('SOHUB_CODEX_BASH_CHILD') === '1');
-    $log = new NativeTranscript($editor, $file);
+    // Keep an entry point's process lock and open transcript across its network probes.
+    if (isset($selectedTranscript)) {
+        $log = $selectedTranscript;
+        $editor = $log->editor;
+        $pane = $editor->target;
+    } else {
+        $pane = TmuxPane::pin($socket, $target) ?? throw new RuntimeException();
+        $editor = $pane->editor(AgentClient::from($client), $binary, getenv('SOHUB_CODEX_BASH_CHILD') === '1');
+        $log = new NativeTranscript($editor, $file);
+    }
     $forge = getenv('SOHUB_FORGE_LOOPBACK') === '1';
     $pin = null;
     if (($forge || $managed) && getenv('SOHUB_DRIVER_HANDOVER') === '1') {
@@ -148,12 +155,14 @@ try {
     }
     $link = new MachineLink($host, [$session->contact => $driver], $channel ? null : $prompt);
     // Only discovery and an identical, unconfirmed reply can use this policy.
-    $retry = static function (int $attempt) use (&$stop, $session, $log): bool {
-        $delays = [300000, 750000, 1500000, 3000000, ...array_fill(0, 17, 5000000)];
-        if ($stop || !isset($delays[$attempt - 1])) {
+    $retryDelays ??= [300000, 750000, 1500000, 3000000, ...array_fill(0, 17, 5000000)];
+    $connectionChanged ??= null;
+    $retry = static function (int $attempt) use (&$stop, $session, $log, $retryDelays, $connectionChanged): bool {
+        if ($stop || !isset($retryDelays[$attempt - 1])) {
             return false;
         }
-        usleep($delays[$attempt - 1]);
+        $connectionChanged?->__invoke(false);
+        usleep($retryDelays[$attempt - 1]);
         if ($stop || !$session->observe()) {
             return false;
         }
@@ -190,6 +199,7 @@ try {
             $advanced = false;
             if (hrtime(true) >= $pollAt) {
                 $cursor = $link->poll($cursor, $retry, $advanced);
+                $connectionChanged?->__invoke(true);
                 if (!$stop) $host->capture($log, $session);
                 $pollAt = $advanced || $cursor ? 0 : hrtime(true) + $host->idleSeconds() * 1_000_000_000;
             }
@@ -202,6 +212,7 @@ try {
         for ($try = 1; ; ++$try) {
             try {
                 if (!$channel && $prompt->relay($reply)) {
+                    $connectionChanged?->__invoke(true);
                     echo "Reply confirmed.\n";
                     $pollAt = 0;
                 }

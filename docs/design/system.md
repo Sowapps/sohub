@@ -227,3 +227,7 @@ Use the [mobile study](mobile-r4.html). Keep the refresh control inside its allo
 ## Session dialogue
 
 Use the existing session sheet and a collapsed disclosure, labeled native picker and full-width actions. Distinguish the two speakers by name and bubble alignment. Keep the local permission explanation in the details sheet and queue label. Use text along with color. Never duplicate the compact status in the composer. [Workshop](mobile-an.html)
+
+## Agent dialogue notice
+
+Use the existing explanatory text under the dialogue heading, with the same contrast and natural wrapping. Avoid a second warning color or a new control.

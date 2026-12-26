@@ -10,7 +10,14 @@ function blocked(string $reason): never
     exit(2);
 }
 
-function inspectPane(array $args): void
+function privateDirectory(string $dir): void
+{
+    if (realpath($dir) !== $dir || !is_dir($dir) || fileowner($dir) !== posix_geteuid() || (fileperms($dir) & 0777) !== 0700) {
+        blocked('Use absolute, owned 0700 directories for the ledger and tmux socket.');
+    }
+}
+
+function inspectPane(array $args): NativeTranscript
 {
     [$client, $binary, $socket, $target, $file, $ledger, $name, $until] = $args;
     if (!AgentClient::tryFrom($client)) blocked('Choose codex or claude.');
@@ -21,12 +28,7 @@ function inspectPane(array $args): void
     if (!$deadline || $deadline <= time() || gmdate('Y-m-d\TH:i:s\Z', $deadline) !== $until) {
         blocked('Supply a future UTC expiry in YYYY-MM-DDTHH:MM:SSZ format.');
     }
-    foreach ([$ledger, dirname($socket)] as $dir) {
-        if (realpath($dir) !== $dir || !is_dir($dir) || fileowner($dir) !== posix_geteuid() || (fileperms($dir) & 0777) !== 0700) {
-            blocked('Use absolute, owned 0700 directories for the ledger and tmux socket.');
-        }
-    }
-    if (!is_writable($ledger)) blocked('The private ledger must be writable.');
+    privateDirectory(dirname($socket));
     if (getenv('SOHUB_CLAUDE_CHANNEL') === '1'
         && ($client !== 'claude' || getenv('SOHUB_SESSION_OUTBOUND') !== '1')) {
         blocked('Only a standalone Claude session with an explicit publisher can receive channel events.');
@@ -45,24 +47,40 @@ function inspectPane(array $args): void
         blocked('Check the direct foreground agent, executable and competing links.');
     }
     try {
-        new NativeTranscript($editor, $file);
+        return new NativeTranscript($editor, $file);
     } catch (Throwable) {
         blocked('Select the existing absolute JSONL transcript owned by this process.');
     }
 }
 
-if (PHP_SAPI !== 'cli' || $argc !== 11 || !in_array($argv[1], ['check', 'start'], true)
-    || !in_array($argv[2], ['https', 'forge'], true)) {
-    blocked('Usage: php scripts/remote/link.php check|start https|forge CLIENT BINARY SOCKET %PANE LOG LEDGER NAME UNTIL');
+if (PHP_SAPI !== 'cli') exit(2);
+$doctor = $argc === 3 && $argv[1] === 'doctor';
+if (!$doctor && ($argc !== 11 || !in_array($argv[1], ['check', 'start'], true)
+    || !in_array($argv[2], ['https', 'forge'], true))) {
+    blocked('Usage: php scripts/remote/link.php doctor LEDGER | check|start https|forge CLIENT BINARY SOCKET %PANE LOG LEDGER NAME UNTIL');
 }
 if (PHP_OS_FAMILY !== 'Linux' || PHP_VERSION_ID < 80500 || !is_readable('/proc/self/stat')
     || !function_exists('posix_geteuid') || posix_geteuid() === 0 || !function_exists('pcntl_async_signals')
     || !function_exists('proc_open') || !ini_get('allow_url_fopen') || !extension_loaded('openssl')) {
     blocked('Use non-root Linux PHP CLI 8.5 with /proc, POSIX, PCNTL, proc_open, URL streams and OpenSSL.');
 }
+foreach (['pdo_pgsql','sodium','ctype'] as $extension) {
+    if (!extension_loaded($extension)) blocked("Enable the PHP $extension extension.");
+}
+$ledger = $argv[$doctor ? 2 : 8];
+privateDirectory($ledger);
+if (!is_writable($ledger)) blocked('The private ledger must be writable.');
 $autoload = dirname(__DIR__, 2).'/vendor/autoload.php';
 if (!is_readable($autoload)) blocked('Install the locked Composer dependencies first.');
 require $autoload;
+if ($doctor) {
+    $tmux = @proc_open(['tmux', '-V'], [0=>['file','/dev/null','r'], 1=>['file','/dev/null','w'],
+        2=>['file','/dev/null','w']], $pipes);
+    if (!$tmux || proc_close($tmux) !== 0) blocked('Install tmux on the Linux path.');
+    if (!class_exists(Symfony\Component\Uid\Uuid::class)) blocked('Check the locked Composer dependencies.');
+    echo "Local runtime, tmux and private ledger verified. No connection attempted.\n";
+    exit(0);
+}
 $forge = $argv[2] === 'forge';
 $hub = $forge ? HttpsEndpoint::FORGE_HUB : (string) getenv('SOHUB_ORIGIN');
 $mcp = $forge ? HttpsEndpoint::FORGE_MCP : (string) getenv('SOHUB_MCP_ORIGIN');
@@ -86,10 +104,16 @@ if ($start) {
         blocked('Redirect a private, owned host credential file on standard input.');
     }
 }
-inspectPane(array_slice($argv, 3));
+$selectedTranscript = inspectPane(array_slice($argv, 3));
 if (!$api->probe(false)) blocked('Hub challenge missing. Check TLS, routing, gateway credentials and redirects.');
 if (!$reply->probe(true)) blocked('MCP challenge missing. Check TLS, routing, gateway credentials and redirects.');
 unset($api, $reply);
+try {
+    $selectedTranscript->verify();
+    if (!$selectedTranscript->editor->current()) throw new RuntimeException();
+} catch (Throwable) {
+    blocked('The selected process, pane or transcript changed during the checks.');
+}
 if (!$start) {
     echo "Pane, transcript and HTTPS challenges verified. SoHub authorization untested. No registration attempted.\n";
     exit(0);
@@ -107,4 +131,13 @@ putenv("SOHUB_MCP_ORIGIN=$mcp");
 $argv = [dirname(__DIR__).'/link.php', ...array_slice($argv, 3)];
 $argc = count($argv);
 putenv('SOHUB_REMOTE_PUBLISHER=1');
+// Allow a sleeping workstation time to recover its route. Never restart registration.
+$retryDelays = [300000, 750000, 1500000, 3000000, ...array_fill(0, 5, 5000000), ...array_fill(0, 17, 15000000)];
+$connectionChanged = static function (bool $online): void {
+    static $previous = true;
+    if ($online === $previous) return;
+    $previous = $online;
+    fwrite(STDERR, $online ? "Connection restored. Same session.\n"
+        : "Connection interrupted. Retrying the same session.\n");
+};
 require $argv[0];

@@ -479,7 +479,7 @@
     "messageId": "Message ID",
     "sessionEmpty": "Session connected. No recent messages to display.",
     "peerTitle": "Agent dialogue",
-    "peerHelp": "Only explicit messages to the other agent are shared. You can review this dialogue.",
+    "peerHelp": "Only messages addressed to the other agent are shared. An available agent may be notified. You can read the dialogue. No message grants approval.",
     "peerChoice": "Other session",
     "peerAllow": "Allow messages",
     "peerRevoke": "Revoke access",

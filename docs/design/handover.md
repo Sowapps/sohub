@@ -82,3 +82,7 @@ The journal convention is new with this check. A journal that does not follow it
 
 - Should two different clients ever share a phone grant during an approved transfer? The current design keeps them separate. Explicitly resuming an existing authorized thread is already covered.
 - Does the common tool live in SoHub or in the shared toolkit?
+
+## Proactive agent messages
+
+In the [conversation detail mockup](mobile-an.html#peers), the grant explains a possible notification at rest, limited sharing, owner review and the approval boundary. Check the same disclosure before and after allowing messages. Revoke still closes access.

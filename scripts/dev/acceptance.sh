@@ -32,6 +32,8 @@ if in_part core; then
     step python3 -IB tests/test_assignments.py
     step python3 -IB tests/test_channel.py
     step python3 -IB tests/test_remote.py
+    step python3 -IB tests/test_relay_check.py
+    step php tests/approval/offline.php
     step php tests/turn.php
     step php tests/feed.php
     step python3 -IB tests/authority.py

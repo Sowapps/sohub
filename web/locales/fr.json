@@ -479,7 +479,7 @@
     "messageId": "Identifiant du message",
     "sessionEmpty": "Session reliée. Aucun message récent à afficher.",
     "peerTitle": "Échanges entre agents",
-    "peerHelp": "Seuls les messages adressés à l’autre agent sont partagés. Tu peux lire ces échanges.",
+    "peerHelp": "Seuls les messages adressés à l’autre agent sont partagés. L’agent peut être averti dès qu’il est disponible. Tu peux lire ces échanges. Aucun message ne vaut GO.",
     "peerChoice": "Autre session",
     "peerAllow": "Autoriser les échanges",
     "peerRevoke": "Retirer l’autorisation",
