@@ -45,6 +45,12 @@ final class VisibleEvents
 
     private function user(string $id, string $text): ?array
     {
+        if (preg_match("~^(?:\x3a ')?\\[SoHub peer notice\\] ~D", $text)) {
+            // Suppress progress as well as the final, even during later history imports.
+            $this->local = $this->remote = false;
+            $this->mixed = $this->relayed = true;
+            return null;
+        }
         $this->remote = preg_match("~^(?:\x3a ')?\\[SoHub [a-f0-9-]{36}\\] ~D", $text) === 1;
         $this->relayed = $this->remote;
         $this->local = !$this->remote && !preg_match('~^\\s*(?:[!/#]|<[a-zA-Z_-]+[ >]|\\[Request interrupted)~', $text);

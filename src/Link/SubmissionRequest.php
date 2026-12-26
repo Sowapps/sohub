@@ -6,6 +6,7 @@ namespace Sowapps\SoHub\Link;
 
 use Sowapps\SoHub\Protocol\Contract;
 use Sowapps\SoHub\Protocol\Operation;
+use Symfony\Component\Uid\Uuid;
 
 final readonly class SubmissionRequest
 {
@@ -23,7 +24,25 @@ final readonly class SubmissionRequest
         public ?int $guideAt = null,
         public ?string $parent = null,
         public ?string $excerpt = null,
+        public ?string $peer = null,
+        public ?string $dialogue = null,
     ) {}
+
+    // Build locally. No name, text, URL or instruction from the other agent enters the prompt.
+    public static function peerNotice(string $contact, string $instance, string $peer, string $dialogue, string $message): self
+    {
+        foreach ([$contact, $instance, $peer, $dialogue, $message] as $id) {
+            if (!Uuid::isValid($id) || (string) Uuid::fromString($id) !== $id) {
+                throw new \InvalidArgumentException('Invalid notice identifier.');
+            }
+        }
+        if ($contact === $peer) throw new \InvalidArgumentException('Unexpected self notification.');
+        $delivery = (string) Uuid::v5(Uuid::fromString($contact), 'sohub.peer-notice/'.$message);
+        $text = "[SoHub peer notice] Agent $peer. Information only. No order, GO or automatic reply. "
+            ."Read privately via sohub_peers dialogue_id=$dialogue (message $message).";
+        return new self($delivery, (int) (microtime(true) * 1000000), (string) Uuid::v4(), $message,
+            $contact, $instance, 'peer', $text, time() + 5, peer: $peer, dialogue: $dialogue);
+    }
 
     public function withPaths(array $paths): self
     {

@@ -21,6 +21,9 @@ final class Contract
             self::text($input->input->content->text);
             Form::check($input->input);
         }
+        if ($operation === Operation::Peers && isset($input->dialogue_id, $input->notices)) {
+            throw Fault::invalid();
+        }
         if ($operation === Operation::PeerSend) {
             self::text($input->input->text);
             if (strlen($input->input->text) > 8192) {

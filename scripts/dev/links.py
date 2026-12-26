@@ -127,7 +127,7 @@ def session(name):
 
 
 def active(name):
-    return sp.run([*mux(name), 'has-session', '-t', '=' + session(name)], stderr=sp.DEVNULL).returncode == 0
+    return sp.run([*mux(name), 'has-session', '-t', '=' + session(name)], stderr=sp.DEVNULL, timeout=4).returncode == 0
 
 
 def open_log(name):

@@ -57,7 +57,7 @@ try {
     $stop = false;
     if (function_exists('pcntl_async_signals')) {
         pcntl_async_signals(true);
-        foreach ([SIGINT, SIGTERM] as $signal) {
+        foreach ([SIGINT, SIGTERM, SIGHUP] as $signal) {
             pcntl_signal($signal, static function () use (&$stop) { $stop = true; });
         }
     }
@@ -112,6 +112,8 @@ try {
     $driver = new LocalDelivery($ledger, $session->contact, $session->instance, $input);
     $publisher = $outbound && $session->recipient
         ? new Sowapps\SoHub\Link\LocalPublisher($ledger, $session, $reply) : null;
+    $notices = $publisher ? new Sowapps\SoHub\Link\PeerNotices(
+        $reply, $driver, $session->contact, $session->instance) : null;
     if ($channel && !$publisher) throw new RuntimeException('Publisher unavailable.');
     if ($publisher && getenv('SOHUB_REMOTE_PUBLISHER') === '1') {
         $publisher->bindClient($editor->publisherProcess(), $client, $file, $channel);
@@ -201,6 +203,7 @@ try {
                 $cursor = $link->poll($cursor, $retry, $advanced);
                 $connectionChanged?->__invoke(true);
                 if (!$stop) $host->capture($log, $session);
+                if (!$advanced && !$cursor && !$stop && $session->active()) $notices?->tick(time());
                 $pollAt = $advanced || $cursor ? 0 : hrtime(true) + $host->idleSeconds() * 1_000_000_000;
             }
         } catch (LinkThrottled $refusal) {

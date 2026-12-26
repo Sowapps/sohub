@@ -48,22 +48,31 @@ final readonly class ChannelPrompt implements GuardedPrompt, DeliveryReadiness
     public function submitIfIdle(SubmissionRequest $request): Submission
     {
         if ($request->contact !== $this->contact || $request->instance !== $this->instance || $request->images
-            || !in_array($request->channel, ['web', 'phone'], true) || !$socket = $this->listener()) {
+            || !in_array($request->channel, ['web', 'phone', 'peer'], true) || !$socket = $this->listener()) {
             return Submission::Deferred;
         }
-        $text = $request->text;
-        if ($request->parent) {
-            $quote = "\n".json_encode(['quoted_message'=>$request->parent, 'excerpt'=>$request->excerpt],
-                JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-            if (strlen($text.$quote) <= 16384) $text .= $quote;
+        $notice = $request->channel === 'peer';
+        $frame = ['contact'=>$this->contact, 'message'=>$request->message, 'deadline'=>$request->deadline];
+        if ($notice) {
+            if (!$request->peer || !$request->dialogue || $request->peer === $this->contact) return Submission::Deferred;
+            // Only identifiers cross this boundary. The receiver constructs its own fixed notice.
+            $frame += ['type'=>'peer', 'author'=>$request->peer, 'dialogue_id'=>$request->dialogue];
+        } else {
+            $text = $request->text;
+            if ($request->parent) {
+                $quote = "\n".json_encode(['quoted_message'=>$request->parent, 'excerpt'=>$request->excerpt],
+                    JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+                if (strlen($text.$quote) <= 16384) $text .= $quote;
+            }
+            if (strlen($text)>16384) return Submission::Deferred;
+            $frame['text'] = $text;
         }
-        if (strlen($text)>16384 || time() >= $request->deadline) return Submission::Deferred;
-        $wire = json_encode(['contact'=>$this->contact, 'message'=>$request->message,
-            'text'=>$text, 'deadline'=>$request->deadline], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)."\n";
+        if (time() >= $request->deadline) return Submission::Deferred;
+        $wire = json_encode($frame, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)."\n";
         $peer = @stream_socket_client('unix://'.$this->path, timeout: 1);
         if (!$peer) return Submission::Deferred;
         try {
-            if (!stream_set_timeout($peer, 2) || !$this->paired($peer) || !($this->eligible)($request->guideAt)
+            if (!stream_set_timeout($peer, 2) || !$this->paired($peer) || !($this->eligible)($notice ? null : $request->guideAt)
                 || $socket !== $this->listener() || time() >= $request->deadline) return Submission::Deferred;
             return @fwrite($peer, $wire) === strlen($wire) && @fgets($peer, 8) === "ok\n"
                 ? Submission::Transmitted : Submission::Unknown;

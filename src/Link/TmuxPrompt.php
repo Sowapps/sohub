@@ -302,6 +302,11 @@ final class TmuxPrompt implements GuardedPrompt, DeliveryReadiness, DeliveryEvid
 
     public function submitIfIdle(SubmissionRequest $request): Submission
     {
+        if ($request->channel === 'peer') {
+            // No guidance, draft stashing, phone correlation or automatic reply on this path.
+            if (!$this->ready() || !$this->session->observe()) return Submission::Deferred;
+            return $this->log->editor->submit($this->session, $request, $this->log);
+        }
         $from = count($this->files);
         $draft = $this->late || $this->ack || $this->uncertain || $this->intent ? null : $this->leftDraft($request->guideAt);
         $aside = $draft !== null && $this->log->editor->stash($draft);

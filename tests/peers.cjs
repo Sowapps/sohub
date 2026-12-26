@@ -73,6 +73,10 @@ async function exchange(phone, token) {
         assert.equal(await c(send('Intrusion',receipt.id)),'stop');
 
         // Reading never replies. Only a separate, explicit write can supply the answer.
+        const notice = await b({notices:true});
+        assert.equal(notice.items[0].notice_id, receipt.id);
+        assert.equal(notice.items[0].peer_id, first);
+        assert.deepEqual(notice.messages, []);
         const seen = (await b(read)).messages;
         assert.equal(seen.length,1);
         assert.equal(seen[0].id,receipt.id);
@@ -90,6 +94,16 @@ async function exchange(phone, token) {
         assert.equal(history[1].source_id,second);
         assert.equal(history[1].text,answer.input.text);
         assert.equal(history[1].in_reply_to,receipt.id);
+
+        // Wait for the real terminal client, connected only to the loopback model.
+        const signal = '[SoHub peer notice] Agent '+second+'. Information only.';
+        const until = Date.now()+28000;
+        while (!readFileSync(e.TEST_LOG,'utf8').includes(signal) && Date.now()<until)
+            await new Promise(resolve=>setTimeout(resolve,200));
+        const recorded = readFileSync(e.TEST_LOG,'utf8');
+        assert(recorded.includes(signal), 'Waiting agent was not notified');
+        assert(recorded.includes('dialogue_id='+id+' (message '+reply.id+').'));
+        assert.deepEqual(counts(),[messages,deliveries,privateRows+2]);
 
         // Reopening the sheet requests the latest exchange immediately.
         await phone.locator('#closeDetails').click();

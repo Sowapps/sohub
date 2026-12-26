@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1] / 'src'
 CORE = re.compile(r'\\(?:Infrastructure|Http|Link)\\|\b(?:PDO|Redis|Tmux\w*|Codex|Claude)\b', re.I)
 SESSION = re.compile(r'\b(?:Tmux\w*|AgentClient|ChannelPrompt|NativeTranscript|Https\w+|SessionReply|Codex|Claude)\b', re.I)
 WEB = re.compile(r'\b(?:WebPush|Realtime|TerminalImage|LocalEnrollment)\b')
-PROTECTED = ('MachineLink LocalDelivery HostSession LocalPublisher SubmissionRequest GuardedPrompt '
+PROTECTED = ('MachineLink LocalDelivery HostSession LocalPublisher PeerNotices SubmissionRequest GuardedPrompt '
              'DeliveryReadiness DeliveryEvidence DeliveryTransport PublisherSession SessionPublisher SessionBinding').split()
 
 

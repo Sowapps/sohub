@@ -76,6 +76,10 @@ final readonly class TmuxEditor
 
     public function literal(SubmissionRequest $request, bool $introduce = false): ?string
     {
+        if ($request->channel === 'peer') {
+            if (!$request->peer || !$request->dialogue || strpbrk($request->text, "'\r\n") !== false) return null;
+            return $this->bashChild ? ": '".$request->text."'" : $request->text;
+        }
         $literal = $this->client->literal($request);
         if ($literal !== null && $this->bashChild) {
             // Retain a single quoted no-op argument even if Bash regains the terminal.

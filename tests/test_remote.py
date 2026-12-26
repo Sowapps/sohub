@@ -5,6 +5,7 @@ from pathlib import Path
 import json
 import runpy
 import shutil
+import signal
 from unittest.mock import patch
 import os
 import ssl
@@ -67,6 +68,10 @@ class Site(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.server.mcp and self.path == '/mcp' and self.headers.get('Authorization') == 'Bearer ' + SESSION:
             call = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+            if call['params']['name'] == 'sohub_1_agents_list_v1':
+                assert call['params']['arguments'] == {'notices': True}
+                receipt = dict(result=dict(items=[], messages=[]))
+                return self.send(200, dict(jsonrpc='2.0', id=call['id'], result=dict(structuredContent=receipt)))
             assert call['method'] == 'tools/call' and call['params']['name'] == 'sohub_1_messages_send_v1'
             args = call['params']['arguments']
             self.server.writes.append(args['input'])
@@ -223,7 +228,7 @@ def exercise(root, hub, mcp):
             assert hub.polled.wait(6), 'No authenticated poll'
             check('competing links')
         finally:
-            link.terminate()
+            link.send_signal(signal.SIGHUP)
             out, err = link.communicate(timeout=6)
         assert HOST not in out + err and SESSION not in out + err
         assert link.returncode == 0 and 'Session registered.' in out, err

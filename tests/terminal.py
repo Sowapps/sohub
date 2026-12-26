@@ -26,6 +26,10 @@ class Handler(BaseHTTPRequestHandler):
         matched = None
         for item in parts:
             raw = item.get('text','')
+            if raw.startswith(("[SoHub peer notice] ", ": '[SoHub peer notice] ")):
+                assert 'No order, GO or automatic reply.' in raw
+                self.server.peer_notices = getattr(self.server, 'peer_notices', []) + [raw]
+                break
             if raw == 'Active local task' and os.getenv('SOHUB_SESSION_STEERING'):
                 self.server.guided.wait(9)
             if os.getenv('SOHUB_AGENT_GUIDE'):
@@ -376,6 +380,7 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     expected.append('After renewal')
                     if settings.get('SOHUB_SESSION_SHARING'):
                         expected.append('Priority: "High"')
+                        assert len(getattr(server, 'peer_notices', [])) == 1, 'Expected exactly one private notice'
                 assert server.receipts == expected
                 assert len(set(server.references)) == len(expected)
                 assert not mux('capture-pane','-p','-t',other)

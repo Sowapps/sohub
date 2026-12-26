@@ -24,14 +24,23 @@ final readonly class AgentDialogues implements Peers
             $dialogue = $this->joined($session, $filter->dialogue_id);
             return ['items' => [$this->item($session, $dialogue)], 'messages' => $this->messages($dialogue['id'])];
         }
-        $rows = $this->db->run(<<<'SQL'
-            SELECT * FROM agent_dialogue WHERE organization_id = ? AND (first_id = ? OR second_id = ?)
-                AND revoked_at IS NULL ORDER BY id FOR SHARE
-            SQL, [$session->organization, $session->source, $session->source])->fetchAll(PDO::FETCH_ASSOC);
+        // Only the latest entry can ring. A subsequent outbound message settles an earlier burst.
+        // Expiry on the write is its retry deadline, independent of this one-day catch-up window.
+        $notice = !empty($filter->notices) ? <<<'SQL'
+            , (SELECT CASE WHEN m.source_id <> :source THEN m.id END FROM agent_dialogue_message m
+               WHERE m.dialogue_id = d.id AND m.created_at > now() - interval '1 day'
+               ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS notice_id
+            SQL : '';
+        $rows = $this->db->run("SELECT d.* $notice FROM agent_dialogue d
+            WHERE organization_id = :organization AND (first_id = :source OR second_id = :source)
+                AND revoked_at IS NULL ORDER BY d.id FOR SHARE OF d",
+            ['organization' => $session->organization, 'source' => $session->source])->fetchAll(PDO::FETCH_ASSOC);
         $items = [];
         foreach ($rows as $row) {
             if ($this->live($row)) {
-                $items[] = $this->item($session, $row);
+                $items[] = $this->item($session, $row)
+                    + (isset($row['notice_id']) ? ['notice_id' => $row['notice_id']] : []);
+                if (count($items) === 100) break;
             }
         }
         return ['items' => array_slice($items, 0, 100), 'messages' => []];

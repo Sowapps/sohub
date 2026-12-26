@@ -45,7 +45,7 @@ final readonly class Plan
         }
         foreach (['description', 'scope', 'effects'] as $name) {
             $text = $plan[$name];
-            if (!is_string($text) || trim($text) === '' || strlen($text) > 512
+            if (!is_string($text) || preg_match('/\S/u', $text) !== 1 || strlen($text) > 512
                 || preg_match('/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u', $text) !== 0) {
                 return null;
             }

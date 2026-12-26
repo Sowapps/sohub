@@ -18,8 +18,8 @@ $contact = (string) Uuid::v7();
 $instance = (string) Uuid::v7();
 $permit = false;
 $expected = null;
-$input = new ChannelPrompt($folder, $contact, $instance, static function () use (&$permit) {
-    return $permit;
+$input = new ChannelPrompt($folder, $contact, $instance, static function (?int $guideAt) use (&$permit) {
+    return $permit || $guideAt !== null;
 }, static function (int $pid, bool $sameInterpreter) use (&$expected) {
     // The local PHP listener simulates an accepted transport losing its acknowledgement.
     return $pid === $expected && ($sameInterpreter || $expected === getmypid());
@@ -72,6 +72,15 @@ try {
     checkChannel($delivery->submit($long) === Submission::Transmitted, 'Long reply with optional quote');
     $event = json_decode(fgets($pipes[1]),true,32,JSON_THROW_ON_ERROR);
     checkChannel($event['params']['content'] === $long->text, 'Preserve the complete body without a long quote');
+    $notice = SubmissionRequest::peerNotice($contact, $instance, (string)Uuid::v7(), (string)Uuid::v7(), (string)Uuid::v7());
+    $permit = false;
+    checkChannel($input->submitIfIdle($notice) === Submission::Deferred, 'Peer notice requires an idle client');
+    $permit = true;
+    foreach ([1,2] as $_) checkChannel($delivery->submit($notice) === Submission::Transmitted, 'Peer handoff');
+    $event = json_decode(fgets($pipes[1]),true,32,JSON_THROW_ON_ERROR);
+    checkChannel($event['method'] === 'notifications/claude/channel' && $event['params']['content'] === $notice->text
+        && $event['params']['meta'] === ['type'=>'peer', 'author'=>$notice->peer, 'dialogue_id'=>$notice->dialogue,
+            'message'=>$notice->message], 'Peer notice must match the fixed local template and identifiers');
     fclose($pipes[0]);
     checkChannel(stream_get_contents($pipes[1]) === '', 'Repeated input');
     fclose($pipes[1]);

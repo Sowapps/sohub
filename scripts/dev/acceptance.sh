@@ -27,6 +27,7 @@ if in_part core; then
     step php tests/tmux.php
     step php tests/port-driver.php
     step php tests/channel.php
+    step php tests/peer-notices.php
     step python3 -IB tests/architecture.py
     step python3 -IB tests/test_policy.py
     step python3 -IB tests/test_assignments.py

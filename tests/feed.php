@@ -52,6 +52,12 @@ $append = static function ($rows) use ($stream) {
         fwrite($stream, json_encode($row)."\n");
     }
 };
+foreach (["[SoHub peer notice] Agent test", ": '[SoHub peer notice] Agent test'"] as $signal) {
+    $hidden = new VisibleEvents(AgentClient::Codex, $thread);
+    foreach ($turn($signal, 'Private answer') as $i => $entry) {
+        $check(!$hidden->append($entry, $i, 'progress'), 'Peer turn stays private even at maximum detail');
+    }
+}
 $private = new VisibleEvents(AgentClient::Codex,$thread);
 $events = $turn(": '[SoHub ".$uuid()."] \"Mobile\"'",'Private final');
 $second = $events[1];
@@ -119,6 +125,12 @@ $two = ['type'=>'assistant','uuid'=>$uuid(),'parentUuid'=>$one['uuid'],'message'
     'stop_reason'=>'end_turn','content'=>[['type'=>'thinking','thinking'=>'hidden'],['type'=>'text','text'=>'Reply']]]] + $base;
 $check(!$reader->append($one, 0, 'final') && !$reader->append(['isSidechain'=>true]+$two, 1, 'final')
     && $reader->append($two, 2, 'final')['text'] === 'Reply', 'Only visible Claude reply');
+$hidden = new VisibleEvents(AgentClient::Claude, $thread);
+$peerStart = ['message'=>['role'=>'user','content'=>'[SoHub peer notice] Agent test']] + $one;
+$peerUpdate = ['message'=>['stop_reason'=>'tool_use'] + $two['message']] + $two;
+foreach ([$peerStart, $peerUpdate, $two] as $i => $entry) {
+    $check(!$hidden->append($entry, $i, 'progress'), 'Claude peer prompt, commentary and final stay private');
+}
 // Reading an image adds a client note inside the turn. The final reply still belongs to the same audience.
 $note = ['type'=>'user','uuid'=>$uuid(),'isMeta'=>true,'turnCompanion'=>true,'message'=>['role'=>'user','content'=>'[Image: original 780x5292]']] + $base;
 $read = static function (array $between) use ($thread, $one, $two): ?string {

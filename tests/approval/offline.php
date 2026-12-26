@@ -28,6 +28,8 @@ check($verifier->checkOnce($response), 'matching approval');
 check(!$verifier->checkOnce($response), 'replay');
 echo "Verified one approval and refused replay.\n";
 
+$blank = $f->sign(json_encode(['description'=>"\u{00a0}"] + $f->fields, JSON_THROW_ON_ERROR));
+check(!$f->assertion($blank), 'blank display');
 $json = json_encode($f->fields, JSON_THROW_ON_ERROR);
 $other = new Fixture();
 $invalid = [

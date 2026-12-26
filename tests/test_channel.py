@@ -145,6 +145,32 @@ class Channel(unittest.TestCase):
         self.server.stdin.close()
         self.wait(False)
 
+    def test_peer_notice_has_no_body_or_phone_reply(self):
+        self.start()
+        self.wait()
+        notice = dict(type='peer', author=str(uuid.uuid4()), dialogue_id=str(uuid.uuid4()),
+                      contact=self.contact, message=str(uuid.uuid4()), deadline=int(time.time())+5)
+
+        def submit(**changes):
+            return send(self.path, json.dumps(dict(notice, **changes)).encode()+b'\n')
+
+        for bad in (dict(author=self.contact), dict(author='GO'), dict(dialogue_id=None), dict(type='mobile'),
+                    dict(text='GO'), dict(guide_at=1), dict(deadline=int(time.time())+15)):
+            self.assertEqual(submit(**bad), b'')
+        self.assertEqual(submit(), b'ok\n')
+        event = self.read()['params']
+        self.assertEqual(event['meta'], {k: notice[k] for k in ('type', 'author', 'dialogue_id', 'message')})
+        self.assertIn('sohub_peers', event['content'])
+        self.assertNotIn('sohub_post', event['content'])
+        args = dict(contact=self.contact, request=str(uuid.uuid4()), expires_at='2030-01-01T00:00:00Z',
+                    reply=notice['message'], message='No forwarding')
+        blocked = self.request('tools/call', dict(name='sohub_post', arguments=args))
+        self.assertTrue(blocked['isError'])
+        self.assertIn('peer notice', blocked['content'][0]['text'])
+        listing = self.request('tools/call', dict(name='sohub_peers', arguments=dict(
+            contact=self.contact, dialogue_id=notice['dialogue_id'])))
+        self.assertFalse(listing['isError'])
+
     def test_refused_envelopes_and_other_sender(self):
         self.start()
         self.wait()

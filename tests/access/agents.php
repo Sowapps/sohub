@@ -37,6 +37,7 @@ $send = fn (array $from, string $dialogue, string $text, string $key, ?string $p
         'input' => (object) (['dialogue_id' => $dialogue, 'text' => $text] + ($parent ? ['in_reply_to' => $parent] : [])),
     ])->result['id'];
 $phoneRows = fn () => $f->sql('SELECT (SELECT count(*) FROM message) + (SELECT count(*) FROM delivery)')->fetchColumn();
+$notices = fn (array $from) => $f->registry->call($from['id'], Operation::Peers, (object) ['notices' => true])->result;
 $before = $phoneRows();
 
 $f->check($list($a) === ['items' => [], 'messages' => []], 'No dialogue without a grant');
@@ -82,6 +83,11 @@ foreach (['other', 'outsider'] as $who) {
 $f->check($list($a)['items'] === [['id' => $dialogue, 'peer_id' => $two, 'name' => 'beta']], 'Peer named');
 
 $message = $send($a, $dialogue, "Synthetic question\n\tindented", 'peer.question');
+$f->check($notices($b) === ['items'=>[['id'=>$dialogue,'peer_id'=>$one,'name'=>'alpha','notice_id'=>$message]],
+    'messages'=>[]], 'Only a peer identifier and the newest message identifier, no body');
+$f->check($notices($a) === $list($a) && !$notices($c)['items'], 'No echo or third-party notification');
+$refused(fn () => $f->registry->call($b['id'], Operation::Peers,
+    (object)['dialogue_id'=>$dialogue, 'notices'=>true]), 'invalid_input');
 $f->check($send($a, $dialogue, "Synthetic question\n\tindented", 'peer.question') === $message, 'Exact retry');
 $refused(fn () => $send($a, $dialogue, 'Changed', 'peer.question'), 'request_conflict');
 $refused(fn () => $send($a, $dialogue, 'Late', 'peer.late', expires: gmdate('Y-m-d\TH:i:s\Z', time() - 10)), 'expired');
@@ -123,6 +129,7 @@ $call(Operation::Peers, [], 404);
 $f->api('phone', 'agents.list.v1', 404, code: 'not_found');
 
 $f->check($browser($revoke, 200)['items'] === [], 'Revoked');
+$f->check(!$notices($a)['items'] && !$notices($b)['items'], 'Revocation also stops discovery');
 $f->check($owner($revoke)['items'] === [], 'Revocation repeats safely');
 $f->check($list($a)['items'] === [] && $list($b)['items'] === [], 'Revoked for both');
 $refused(fn () => $list($b, $dialogue), 'not_found');
