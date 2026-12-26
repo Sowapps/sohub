@@ -343,3 +343,16 @@ Operator approval on 26 December covers a signed Android build from the managed 
 - Sessions. Active use of the app alone keeps the account cookie aligned with the existing inactivity policy. An expired or revoked session stays closed. Sign-out from the account site also clears the last private list on the next app start. Preserve drafts on an ordinary network interruption.
 - Speech. Check representative proper names and ordinary language on live and final results. Preserve the person's own edits.
 - Acceptance. Close only owned disposable test terminals. Verify the app identifier and signing certificate against the distributed build, then recheck the published domain association. Separate actual Android evidence from the browser exercise and automated delivery checks.
+
+### AN · development scope · 26 December
+
+The operator approved seven lots, including direct access to the infrastructure supervisor through SoHub and instructions for that supervisor. The last stable release is v1.0.0. **v1.1 remains under operator validation** with 59 implemented criteria. v1.2 is a development target only. The build identifier v1.2.0-r5 identifies the development snapshot, with no tag or stable publication. Acceptance of an earlier build cannot approve another.
+
+- Native MCP tools for an enrolled Codex or Claude session, including explicit cards without a shell prompt. Reject ambiguous identities.
+- Bring an explicitly resumed authorized thread back to Messages with recent context. Background restarts respect filing.
+- Explicit exchanges for approved agent pairs. The operator controls the grants and can review their dialogue. No other terminal access, automatic response or delegation of approval.
+- Actionable permission and delivery states and quota checks, with uncertainty made visible.
+- Exercise a supervisor transfer on isolated state only. The live holder and third-party projects stay unchanged.
+- Verify Android where a device is available. The infrastructure owner provisions any missing resources. Preserve the existing release gate.
+- Maintain scenario evidence, review independently and publish verified code to main and the development host.
+

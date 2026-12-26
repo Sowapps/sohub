@@ -181,3 +181,5 @@ From [Messages](flow.html#list) choose the working agent. In the [open chat](flo
 Review the [personal settings and single bolt](personal.md), [foreground inbox](inbox.md), [send recovery](retry.md) and [temporary terminal image](capture.md) before changing these flows. Each links to its interactive study. These supersede older examples of paired switches and explicit send recovery.
 
 [Chat continuity and in-place plan revisions](mobile-r4.html) · v1.2.0-r4
+
+- [Session resumption, local decisions and private dialogue](mobile-an.html)

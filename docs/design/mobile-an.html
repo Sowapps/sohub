@@ -1,0 +1,67 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Session dialogue</title>
+<style>
+:root { --accent:#c2410c; --ink:#1d1d1f; --muted:#6b6b70; --line:#e6e2dd; --in:#f1eeea; --out:#ffe3cc }
+* { box-sizing:border-box } body { margin:0; padding:20px 16px 40px; background:#f4f1ed; color:var(--ink); font:15px/1.4 system-ui,sans-serif }
+main { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,390px)); gap:26px; justify-content:center }
+h1 { font-size:22px; margin:0 auto 18px; max-width:820px } h2 { font-size:16px; margin:0 0 4px } h2 + p { margin:0 0 10px; color:var(--muted); font-size:14px }
+.phone { background:#fff; border-radius:22px; border-top:4px solid var(--accent); box-shadow:0 1px 5px #0002; padding:12px 14px 16px; position:relative; overflow:hidden; min-height:300px }
+.phone.dim::before { content:""; position:absolute; inset:0; background:#140d0a59; z-index:1 }
+svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none }
+article { background:var(--in); border-radius:14px; padding:10px 12px; margin:8px auto 8px 0; max-width:94%; position:relative } article.mine { background:var(--out); margin:8px 0 8px auto; width:fit-content }
+.by { display:flex; justify-content:space-between; font-size:12px; color:#58585d; margin-top:6px }
+.card { background:#fff8f2; border:1px solid var(--accent); border-radius:14px; padding:12px; display:grid; gap:10px } .facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:8px } .facts div { background:#fff; border-radius:10px; padding:8px 10px; font-weight:700 } .facts small { display:block; font-weight:400; color:var(--muted) }
+.go { background:var(--accent); color:#fff; font-weight:700; text-align:center; border-radius:10px; padding:11px }
+.sheet { position:absolute; inset:auto 0 0; background:#fff; border-radius:20px 20px 0 0; padding:8px 16px 14px; z-index:2 } .sheet::before { content:""; display:block; width:38px; height:4px; border-radius:8px; background:#d6d1cd; margin:0 auto 10px }
+.sheet b { display:block; padding-bottom:6px } .entry { display:flex; align-items:center; gap:14px; min-height:48px } .entry svg { color:var(--accent) } .danger, .danger svg { color:#ad2727 }
+.field { border:1.5px solid #938d88; border-radius:15px; padding:10px 12px; color:var(--muted); display:flex; justify-content:space-between }
+.toast { position:absolute; left:50%; bottom:18px; translate:-50%; background:#1d1d1f; color:#fff; border-radius:22px; padding:9px 16px; font-weight:600; z-index:3 }
+.row { display:grid; grid-template-columns:40px 1fr auto; gap:0 12px; padding:12px 0; border-bottom:1px solid var(--line); background:#fff; position:relative } .row i { grid-row:1/3; width:40px; height:40px; border-radius:50%; background:#fff1e7; color:#aa3908; display:grid; place-items:center; font:700 16px system-ui } .row small { color:#17654d } .row time { font-size:12px; color:var(--muted) }
+.swipe { position:relative; overflow:hidden } .under { position:absolute; inset:0; display:flex; align-items:center; gap:8px; padding:0 14px; font-weight:700; color:#fff } .under.file { background:#176b3e; justify-content:end } .under.shut { background:#ad2727 }
+.ring { width:36px; height:36px; border-radius:50%; border:2.5px solid #f6cdb8; border-top-color:var(--accent); display:grid; place-items:center; margin:2px auto 8px; color:var(--muted) }
+.shot { background:#16191f; color:#b9c0cc; border-radius:12px; padding:12px; font:11px/1.5 ui-monospace,monospace } .icons { display:flex; justify-content:space-around; padding-top:12px } .icons span { width:48px; height:48px; border-radius:50%; background:#fff1e8; color:var(--accent); display:grid; place-items:center }
+mark { background:#ffd2b0; color:inherit } .grip { position:relative } .grip::after { content:""; position:absolute; right:-7px; bottom:-14px; width:14px; height:14px; border-radius:0 50% 50% 50%; background:var(--accent) }
+button {font:inherit;cursor:pointer} .demo {color:#963000;background:white;border:1px solid #ca713b;padding:9px 14px;border-radius:20px;margin:12px 0}
+.phone {min-width:0;overflow:hidden;padding:15px;display:flex;flex-direction:column;gap:14px}
+.phone article {max-width:94%;margin:0}.head {display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:10px}
+.ring {width:24px;height:24px;border:2px solid #dae0e5;border-top-color:#16699f;border-radius:50%;animation:spin 1s linear infinite;display:block}
+@keyframes spin{to{transform:rotate(360deg)}} .go {width:100%;border:0}.editor {margin-top:auto}.by{font-size:12px}
+.go:disabled {background:#606760} .phone small {display:block} .phone .field{margin-top:8px} main{grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),390px))}
+@media(prefers-reduced-motion:reduce){.ring{animation:none}}
+
+main {grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),390px))}
+main section {min-width:0}.phone{min-height:390px}.phone p {margin:0}.phone button,select{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit;min-height:44px;background:white;color:var(--ink)}.phone button.go{color:white;background:var(--accent)}
+.phone article,.phone .out {border-radius:14px;padding:12px;background:var(--in);max-width:94%}.phone .out{background:var(--out);align-self:flex-end}.phone small{color:#5d5d63;display:block}.phone footer{margin-top:auto}.phone [hidden]{display:none}
+</style></head><body>
+<h1 data-fr="SoHub · Atelier des sessions">SoHub · Session workshop</h1><main>
+<section id="resume"><h2 data-fr="Reprise explicite">Explicit resume</h2>
+<div class="phone"><div class="head"><b>ADP SoHub Codex</b><small data-fr="Disponible">Available</small></div>
+<p id="empty" data-fr="Session reliée. Aucun message récent à afficher.">Session connected. No recent messages to display.</p>
+<article id="recent" hidden data-fr="Voici le dernier bilan de recette.">Here are the last test results.</article>
+<footer><button id="recover" class="go" data-fr="Simuler la réception de l’historique">Simulate recent history</button></footer></div></section>
+<section id="permission"><h2 data-fr="Décision locale">Local decision</h2>
+<div class="phone"><div class="head"><b>ADP SoHub Codex</b></div>
+<div class="out" data-fr="Peux-tu vérifier la recette ?">Can you check the test?</div>
+<small data-fr="En attente · Autorisation requise dans le terminal">Waiting · Approval needed in the terminal</small>
+<b data-fr="Détails de la discussion">Conversation details</b>
+<p data-fr="L’agent attend ton choix dans son terminal. Le message reste en file.">The agent needs your decision in its terminal. The message remains queued.</p>
+</div></section>
+<section id="peers"><h2 data-fr="Échanges entre agents">Agent dialogue</h2>
+<div class="phone"><div class="head"><b>ADP SoHub Codex</b></div>
+<p data-fr="Seuls les messages adressés à l’autre agent sont partagés. Tu peux lire ces échanges.">Only explicit messages to the other agent are shared. You can review this dialogue.</p>
+<label><small data-fr="Autre session">Other session</small><select><option>SIW M01 Codex</option><option>ADP OS Claude</option></select></label>
+<div id="dialogue" hidden><article><small>ADP SoHub Codex</small><span data-fr="Un appareil de test est-il disponible ?">Is there a test device?</span></article>
+<div class="out"><small id="other"></small><span data-fr="Je vérifie les ressources.">I will check availability.</span></div></div>
+<footer><button class="go" id="allow" data-fr="Autoriser les échanges">Allow messages</button><button id="revoke" hidden data-fr="Retirer l’autorisation">Revoke access</button></footer></div></section>
+</main><script>
+if(document.documentElement.lang==='fr')for(const el of document.querySelectorAll('[data-fr]'))el.textContent=el.dataset.fr;
+const get=id=>document.getElementById(id);
+get('recover').onclick=()=>{get('empty').hidden=get('recover').hidden=true;get('recent').hidden=false};
+function permit(yes){const choice=document.querySelector('select');get('other').textContent=choice.value;get('allow').hidden=choice.disabled=yes;get('dialogue').hidden=get('revoke').hidden=!yes}
+get('allow').onclick=()=>permit(true);get('revoke').onclick=()=>permit(false);
+</script></body></html>

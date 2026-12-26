@@ -223,3 +223,7 @@ Use the [settings groups](personal.md) for navigation and the delayed synchroniz
 ### Chat continuity · v1.2.0-r4
 
 Use the [mobile study](mobile-r4.html). Keep the refresh control inside its allocated width throughout the animation. Use the existing plan title, equal facts, lot rows, single GO and author line for revisions. The version and current facts update together. Only the current revision is actionable. Use the existing signed-out screen and microphone states. No new controls.
+
+## Session dialogue
+
+Use the existing session sheet and a collapsed disclosure, labeled native picker and full-width actions. Distinguish the two speakers by name and bubble alignment. Keep the local permission explanation in the details sheet and queue label. Use text along with color. Never duplicate the compact status in the composer. [Workshop](mobile-an.html)

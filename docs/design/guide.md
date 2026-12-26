@@ -55,3 +55,7 @@ Look at the screen on a narrow phone. Scroll it once, touch it once, cut the net
 - A revised plan stays in its own card. Preserve the visible position, any unrelated discussion and previous approvals. Replace an open revision only with a newer version from the same source. The GO belongs to the revision that was shown.
 - On sign-out, discard protected lists before drawing a previous identity. A failed connection is not a sign-out.
 - Live dictation may correct a recognized name only in text it still owns. Preserve manual corrections and words outside that span.
+
+## Resuming a conversation and sharing a separate dialogue
+
+An explicitly resumed session belongs in Messages as soon as its identity is verified. Explain a missing history without suggesting the device must authorize again. A background reconnection must not undo the person's filing. A local permission remains local. The owner chooses two sessions in the conversation details. Show only their explicit exchange, its participants and a way to revoke. Do not mix it into the personal timeline.
