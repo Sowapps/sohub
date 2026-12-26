@@ -11,7 +11,7 @@ OS started from the SoHub launcher and then changed it. The two copies now diffe
 | The operator wants the other client | A planned transfer: named plan, checkpoint, independent review, then one command from the outgoing session | Naming the client is enough. The change is journalled with the revision and the number of uncommitted files |
 | The outgoing client cannot answer, quota exhausted for instance | Not covered by a command | Same single command. A stricter recovery exists when the full evidence is wanted |
 | A session is already open somewhere | Rejoined only on its own terminal | Rejoined whatever command started it |
-| The phone | A new process always needs a new approval, and shows up as another session | Same, through the SoHub relay |
+| The phone | A different client needs a separate binding. Returning to the same registered thread reuses the existing approval. | Same, through the SoHub relay |
 
 SoHub is the stricter one, OS the more usable one. On 25 December the strict path left the operator without a session on the phone after a quota ran out.
 
@@ -75,10 +75,10 @@ The journal convention is new with this check. A journal that does not follow it
 - Client liveness, the phone link, its approval, queued hub messages, other checkouts, ignored files and volumes are not inspected.
 - Duplicate and concurrent messages are rehearsed in a fixture mailbox. This says nothing about how the live relay handles them.
 - The lock is observed in `/proc/locks`. A process namespace that hides it can give a false pass, and the state may change right after the check.
-- The simulation does not call `adp.py`'s transfer. `tests/handover.py` covers it. The rehearsed rollback has no real counterpart: after a real receipt, reconcile it with the holder, and go back only through a new approved transfer.
+- The simulation calls the transfer routine only on the disposable project. `tests/handover.py` also covers hooks and caller checks. Restoring the fixture is for testing only. After a real receipt, reconcile it with the holder and go back only through a new approved transfer.
 - An exhausted outgoing client is reported, but the real procedure still needs a command from its session. That case remains uncovered until a decision on the proposal above.
 
 ## To decide
 
-- Should an approval given once on the phone cover the next session of the same project on the same machine? Without it, every handover asks for a new approval.
+- Should two different clients ever share a phone grant during an approved transfer? The current design keeps them separate. Explicitly resuming an existing authorized thread is already covered.
 - Does the common tool live in SoHub or in the shared toolkit?

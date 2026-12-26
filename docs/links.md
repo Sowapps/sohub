@@ -103,6 +103,12 @@ All managed profiles use [automatic recovery](link.md#automatic-recovery--v100-r
 
 The dedicated controller and additional profiles now share [automatic continuation](link.md#automatic-continuation-of-a-live-pairing). The current registered driver handles it by default. A separate offer watcher is unnecessary for a healthy running pairing. Only the private settings deadline changes. Check the loaded supervisor and the server deadline independently after a deployment.
 
+## Returning to an authorized session
+
+Run `python3 -IB scripts/dev/links.py resume NAME` to bring a registered thread back to Messages. This is a separate choice from starting its relay. If the relay stopped, restore the verified relay first. Its technical restart alone never removes a filing. Use the same profile and the original live terminal. Do not start another native conversation to restore a mobile link.
+
+The SoHub launcher checks the actual client, project and conversation before attaching. It can reuse a matching terminal even when the relay has stopped. An expired or missing authorization cannot be repaired by attaching locally.
+
 ## A second project
 
 The project owner supplies the exact client and authorized endpoint. A profile identifies one session only. For a newly launched client, the [stdio adapter](../scripts/dev/sohub-mcp.py) runs as `python3 -IB /absolute/path/to/sohub/scripts/dev/sohub-mcp.py` on the same host as the local publisher. See the [agent guide](agent.md). Do not share the owner's credentials or start another copy of a running client.
