@@ -54,7 +54,7 @@ public final class SpeechService extends Service {
     private static final long REST = 5 * 60_000;
     private static final byte[] NONE = {};
     private Model model;
-    private ServerSocket door;
+    private volatile ServerSocket door;
     private ExecutorService workers;
     private OfflineRecognizer recognizer;
     private long used;
@@ -117,36 +117,36 @@ public final class SpeechService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
-        model = Model.of(this);
         workers = new ThreadPoolExecutor(1, 24, 30, TimeUnit.SECONDS, new SynchronousQueue<>());
-        try {
-            door = new ServerSocket(PORT, 8, InetAddress.getByName("127.0.0.1"));
-        } catch (IOException busy) {
-            return; // Another application holds the address. It cannot prove itself, so the page uses the installation.
-        }
-        workers.execute(() -> {
-            while (!door.isClosed()) {
+        workers.execute(this::listen);
+    }
+
+    // The browser may bind during startup. Local speech is optional and never opens a socket on the UI thread.
+    private void listen() {
+        try (ServerSocket socket = new ServerSocket(PORT, 8, InetAddress.getByName("127.0.0.1"))) {
+            door = socket;
+            if (workers.isShutdown()) return;
+            model = Model.of(this);
+            while (!socket.isClosed()) {
+                Socket caller = socket.accept();
                 try {
-                    Socket caller = door.accept();
-                    try {
-                        workers.execute(() -> answer(caller));
-                    } catch (java.util.concurrent.RejectedExecutionException full) {
-                        caller.close();
-                    }
-                } catch (IOException closed) {
-                    if (door.isClosed()) return;
+                    workers.execute(() -> answer(caller));
+                } catch (java.util.concurrent.RejectedExecutionException full) {
+                    caller.close();
                 }
             }
-        });
+        } catch (IOException | RuntimeException unavailable) {
+            if (!workers.isShutdown()) android.util.Log.w("SoHubLaunch", "speech-unavailable");
+        }
     }
 
     @Override
     public void onDestroy() {
+        workers.shutdown();
         try {
             if (door != null) door.close();
         } catch (IOException ignored) {
         }
-        workers.shutdown();
         // A passage being written ends first, without holding the screen.
         new Thread(() -> rest(true)).start();
         super.onDestroy();

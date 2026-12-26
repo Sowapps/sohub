@@ -132,7 +132,8 @@ final readonly class HttpsEndpoint
         return @fopen($url, 'rb', false, $context);
     }
 
-    public function request(string $path, ?string $body, array $headers, bool $binary = false, ?int &$idle = null, ?string &$capture = null, bool $png = false): string
+    public function request(string $path, ?string $body, array $headers, bool $binary = false, ?int &$idle = null,
+        ?string &$capture = null, bool $png = false, ?string &$cancel = null): string
     {
         $until = hrtime(true) + 4_000_000_000;
         $stream = $this->open($path, $body, $headers, $png);
@@ -160,6 +161,12 @@ final readonly class HttpsEndpoint
                 throw new RuntimeException('Hub refused delivery exchange.');
             }
             $picture = preg_grep('/^sohub-capture:/i', $headers);
+            $actions = preg_grep('/^sohub-cancel:/i', $headers);
+            $cancel = count($actions) === 1
+                && preg_match('~^sohub-cancel:\s*([0-9a-f-]{36})/(auto|[0-9a-f-]{36})$~iD', reset($actions), $parts)
+                && \Symfony\Component\Uid\Uuid::isValid($parts[1])
+                && ($parts[2] === 'auto' || \Symfony\Component\Uid\Uuid::isValid($parts[2]))
+                ? $parts[1].'/'.$parts[2] : null;
             $capture = count($picture)===1 && preg_match('/^sohub-capture:\s*([0-9a-f-]{36})$/iD',reset($picture),$match)
                 && \Symfony\Component\Uid\Uuid::isValid($match[1]) ? $match[1] : null;
             $hint = preg_grep('/^sohub-idle-seconds:/i', $headers);

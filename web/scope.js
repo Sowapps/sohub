@@ -126,11 +126,13 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
         if (receiving) { again = true; return; }
         if (!timer) timer = setTimeout(receive, 100);
     }
-    async function acknowledge(item, presentation) {
+    async function acknowledge([item,...tail], presentation) {
+        const input = {delivery_id:item.id,presentation};
+        if (tail.length) input.following = tail.map(row=>({delivery_id:row.id,expected_revision:row.revision}));
         const receipt = await request(managing ? 'messages.receive' : 'messages.receive.v1', {
             request_id: crypto.randomUUID(), expected_revision: item.revision,
             expires_at: new Date(Date.now() + (managing ? 0 : clockOffset) + 60000).toISOString().replace(/\.\d+Z$/, 'Z'),
-            input: {delivery_id:item.id, presentation}
+            input
         });
         return receipt.id === item.id;
     }
@@ -145,12 +147,29 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
                 : await request('messages.inbox.v1?scope=all');
             if (stale(epoch)) return;
             indicator(Boolean(result.unopened));
-            for (const item of result.items) {
+            const size = result.receipt_limit===5 ? 5 : 1;
+            const current = managing ? null : active;
+            const pending = result.items.filter(item=>item.contact_point_id && item.id &&
+                Number.isInteger(item.revision) && typeof item.text==='string');
+            // Prioritize the newest window of the active conversation. The
+            // inbox text alone never authorizes rendering any part of a row.
+            const here = item => item.contact_point_id===current?.point.id;
+            const priority = pending.filter(here).slice(-size);
+            const remaining = pending.filter(row=>!priority.includes(row));
+            const batches = priority.length ? [priority] : [];
+            for (let i=0;i<remaining.length;i+=size) batches.push(remaining.slice(i,i+size));
+            let startedRead = false;
+            for (const group of batches) {
                 if (stale(epoch)) return;
-                if (!item.contact_point_id || !item.id || !Number.isInteger(item.revision)
-                    || typeof item.text !== 'string') continue;
                 try {
-                    if (await acknowledge(item, 'deferred') && !stale(epoch)) inbox?.received(item);
+                    if (await acknowledge(group, 'deferred') && !stale(epoch)) {
+                        for (const item of group) inbox?.received(item);
+                        if (current && current===active && group===priority && !current.sending) {
+                            startedRead = true;
+                            if (current.syncing) current.refreshAfterRead = true;
+                            else void syncHistory(false,true);
+                        }
+                    }
                     refresh = true;
                     // Read the authoritative marker after the burst. A silent
                     // history import never warrants a new-message indicator.
@@ -159,6 +178,8 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
                     // Another tab can win a receipt. Re-read before any further attempt.
                     if (error.message !== 'not_found') throw error;
                     refresh = true;
+                    again = true;
+                    break;
                 }
             }
             if (stale(epoch)) return;
@@ -173,27 +194,28 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
                 chat.receiptFailed = false;
                 renderChat();
             }
-            if (refresh && chat && !chat.sending && result.items.some(item=>item.contact_point_id===chat.point.id)) {
+            if (refresh && chat && (!startedRead || current!==chat) && !chat.sending && result.items.some(item=>item.contact_point_id===chat.point.id)) {
                 if (chat.syncing) chat.refreshAfterRead = true;
                 else await syncHistory(false, true);
             }
             // Confirm visible receipts before advancing through the last rendered
             // anchor. Never use a suspended view or a jump still being resolved.
             if (chat && !chat.syncing && !chat.pendingJump && !chat.seeking && chat.authorized && !$('#recentInbox')) {
-                for (const item of chat.history) {
+                const visibleRows=chat.history.filter(row=>row.unopened && row.direction==='incoming' && typeof row.text==='string');
+                for (let i=0;i<visibleRows.length;i+=size) {
                     if (chat !== active || stale(epoch) || $('#conversation').hidden || document.querySelector('dialog[open]')) break;
-                    if (!item.unopened || item.direction !== 'incoming'
-                        || typeof item.text !== 'string' || !chat.history.includes(item)) continue;
+                    const group=visibleRows.slice(i,i+size);
+                    if (group.some(item=>!chat.history.includes(item) || !item.unopened)) break;
                     try {
-                        if (await acknowledge(item.unopened, 'opened')) {
-                            delete item.unopened;
+                        if (await acknowledge(group.map(item=>item.unopened), 'opened')) {
+                            for (const item of group) delete item.unopened;
                             again = refresh = true;
                         }
                     } catch (error) {
                         if (error.message !== 'not_found') throw error;
                         // Another window may have won the exact receipt.
                         // Never decrement a counter on the strength of a refusal.
-                        delete item.unopened;
+                        if (group.length===1) delete group[0].unopened;
                         refresh = true;
                         if (chat === active && !stale(epoch)) await syncHistory(false, true);
                         return;

@@ -87,6 +87,14 @@ class Dispatch(unittest.TestCase):
         self.assertEqual(['plan', *head], seen[3][0])
         self.assertEqual(plan, json.loads(seen[3][1]))
         self.assertEqual((['status'], b''), seen[4])
+        group = dict(layout='card',items=[dict(kind='download',label='Get app',url='https://example.test/a.apk')])
+        with patch.dict(bridge, run=lambda argv, body: seen.append((argv, body)) or (0, 'accepted')):
+            self.assertFalse(invoke('sohub_post', dict(args, message='Build',actions=group))['isError'])
+            self.assertEqual(['actions', *head],seen[-1][0])
+            self.assertEqual(dict(text='Build',actions=group),json.loads(seen[-1][1]))
+            group['items'][0]['url']='file:///test'
+            self.assertTrue(invoke('sohub_post',dict(args,message='Build',actions=group))['isError'])
+            self.assertEqual(6,len(seen))
 
     def test_linked_plan(self):
         source, image = str(uuid.uuid4()), str(uuid.uuid4())

@@ -56,6 +56,49 @@ use Sowapps\SoHub\Protocol\{Fault, Operation};
     $refuse(fn () => $take($viewer,$ticket));
     $relay->purge();
     $f->check(!$f->sql('SELECT 1 FROM terminal_image')->fetchColumn(),'Expired image purged');
+    $observe = function(string $state, int $age) use ($f,$contact,$instance) {
+        $f->sql("INSERT INTO session_activity(contact_id,instance_id,request_id,state,client,observed_at)
+            VALUES(?,?,gen_random_uuid(),?,'codex',now()-?::integer*interval '1 second')
+            ON CONFLICT(contact_id) DO UPDATE SET state=excluded.state, observed_at=excluded.observed_at",
+            [$contact,$instance,$state,$age]);
+    };
+    $hint=fn()=>\Sowapps\SoHub\Infrastructure\SessionActivity::describe($store,$contact,false)['activity']['capture_hint'] ?? null;
+    $auto=fn($id,$episode)=>$store->transaction(fn()=>$relay->request($access->current($id),$contact,$episode));
+    $poll();
+    $observe('unknown',14);
+    $f->check(!$hint(),'One unknown observation is insufficient');
+    $observe('unknown',8);
+    $episode=$hint();
+    $f->check((bool)$episode,'Persistent live uncertainty');
+    $refuse(fn()=>$auto($other,$episode));
+    $ticket=$auto($viewer,$episode);
+    $refuse(fn()=>$auto($viewer,$episode));
+    $f->check(!$hint() && $poll()===$ticket && $poll()===null,'Two windows share at most one automatic capture');
+    $store->transaction(fn()=>$relay->upload($access->current($host['id']),$ticket,$png));
+    $f->check($take($viewer,$ticket)===$png,'Automatic transfer still requires the owning viewer');
+    $refuse(fn()=>$auto($viewer,$episode));
+    $observe('idle',7);
+    $observe('unknown',6);
+    $observe('unknown',0);
+    $f->check(!$hint(),'A one second state change never re-arms capture');
+    // Simulate fresh observations after an outage, followed by stable recovery.
+    $observe('unknown',32);
+    $observe('unknown',12);
+    $observe('unknown',5);
+    $f->check(!$hint(),'Reconnection does not re-arm');
+    $observe('idle',15);
+    $observe('working',7);
+    $observe('unknown',6);
+    $observe('unknown',0);
+    $new=$hint();
+    $f->check($new && $new!==$episode,'Stable known observations re-arm a different episode');
+    $refuse(fn()=>$auto($viewer,$episode));
+    $auto($viewer,$new);
+    $observe('permission',0);
+    $f->check(!$poll(),'A recognized permission before claim suppresses automatic capture');
+    $f->sql("UPDATE terminal_image SET deadline=now()-interval '1 second'");
+    $relay->purge();
+    $f->sql('DELETE FROM session_activity WHERE contact_id=?',[$contact]);
     $remove();
     $f->sql("DELETE FROM allowed_operation WHERE context_id=? AND operation='sessions.configure'",[$other]);
     echo "Terminal image isolation, revocation before claim and read, expiry and purge passed.\n";

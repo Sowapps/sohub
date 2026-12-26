@@ -109,6 +109,22 @@ assert calls[-1].endswith('-n %s/.LaunchActivity' % APP)
 refused(1, check['launch'], phone(dict(opening, **{'shell am start': 'Error: Activity class does not exist.\n'}))[0])
 
 
+def diagnose(history, logs):
+    answers = dict(opening, **{'shell dumpsys activity exit-info ' + APP: history, 'logcat -d': logs})
+    message = refused(3, check['diagnose'], phone(answers)[0])
+    assert 'secret' not in message and SERIAL not in message and APP not in message
+    return message
+
+
+exit_record = 'ApplicationExitInfo #0:\n  process=' + APP + '\n  reason=4 (APP CRASH)\n  description=secret'
+observed = diagnose(exit_record, 'secret\nbrowser-error\nno-provider\n' + SERIAL)
+assert 'Java crash' in observed and 'browser-error, no-provider' in observed
+assert 'native crash' in diagnose(exit_record.replace('reason=4', 'reason=5'), Stop('secret'))
+assert 'no matching' in diagnose(exit_record.replace(APP, APP + '.other'), 'early-return secret')
+assert 'no matching' in diagnose(Stop('secret'), Stop('secret'))
+assert 'timeout' in diagnose(Stop('secret'), 'timeout')
+
+
 def tools(digest='ab' * 32, name=APP, code=41, extra=''):
     def runner(command, env=None):
         if command[0] == 'apksigner':

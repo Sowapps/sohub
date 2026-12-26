@@ -141,6 +141,7 @@ enum Operation: string
                         'images' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 4, 'items' => $uuid],
                         'parts' => ['type'=>'array','minItems'=>1,'maxItems'=>2,'items'=>['enum'=>['images','interaction']]],
                         'caption' => ['type'=>'boolean'],
+                        'actions' => MessageActions::schema(),
                         'form' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 8, 'items' => self::object([
                             'id' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 32],
                             'label' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 200],
@@ -187,7 +188,7 @@ enum Operation: string
         $string = ['type' => 'string'];
         $time = ['type' => 'string', 'format' => 'date-time', 'pattern' => 'Z$'];
         $activity = self::object(['state'=>$string,'observed_at'=>$time,'client'=>$string,'server'=>$string,
-            'project'=>$string], ['state','observed_at','client']);
+            'project'=>$string,'capture_hint'=>$uuid], ['state','observed_at','client']);
         $object = ['id' => $uuid, 'revision' => $revision];
         if ($this->sessionOnly()) {
             $result = $this === self::PeerSend ? self::object(['id' => $uuid], ['id']) : self::object([

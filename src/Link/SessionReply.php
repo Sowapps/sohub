@@ -30,13 +30,14 @@ final readonly class SessionReply implements SessionPublisher
     }
 
     public function publish(string $id, string $expires, string $text, ?array $form=null, ?string $reply=null,
-        ?bool $caption=null, array $images=[]): string
+        ?bool $caption=null, array $images=[], ?\stdClass $actions=null): string
     {
         if (!$this->recipient) {
             throw new UnexpectedValueException('No receiving device.');
         }
         $content = ['type'=>'text', 'version'=>1, 'text'=>$text];
         if ($form !== null) $content['form'] = $form;
+        if ($actions !== null) $content['actions'] = $actions;
         if ($caption !== null) {
             $content['caption'] = $caption;
             $content['parts'] = $images ? ['images','interaction'] : ['interaction'];

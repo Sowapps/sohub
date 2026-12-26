@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Sowapps\SoHub\Http;
 
 use Sowapps\SoHub\Application\CaptureRequests;
+use Sowapps\SoHub\Application\CancelRequests;
 use Sowapps\SoHub\Application\Registry;
 use Sowapps\SoHub\Protocol\Fault;
 use Sowapps\SoHub\Protocol\Json;
@@ -20,6 +21,7 @@ final readonly class Api
         private IdentityProvider $identity,
         private string $audience = 'api',
         private ?CaptureRequests $images = null,
+        private ?CancelRequests $cancels = null,
     ) {}
 
     public function handle(Request $request): JsonResponse
@@ -60,6 +62,18 @@ final readonly class Api
             $outcome = $this->registry->call($context, $op, $input, web: $this->audience === 'web');
             if ($op === Operation::Poll) {
                 $headers['SoHub-Idle-Seconds'] = (string) $interval;
+                $control = $request->headers->get('SoHub-Cancel');
+                if ($this->cancels && $control && preg_match(
+                    '~^([a-f0-9-]{36})/([a-f0-9-]{36})/([a-f0-9-]{36})/([a-z][a-z0-9_-]{0,31})/([01])$~D',
+                    $control, $parts) && \Symfony\Component\Uid\Uuid::isValid($parts[1])
+                    && \Symfony\Component\Uid\Uuid::isValid($parts[2]) && \Symfony\Component\Uid\Uuid::isValid($parts[3])) {
+                    try {
+                        $action = $this->cancels->poll($context, $parts[1], $parts[2], $parts[3], $parts[4], (bool) $parts[5]);
+                        if ($action) $headers['SoHub-Cancel'] = $parts[3].'/'.$action;
+                    } catch (\Throwable) {
+                        // Losing control authority cannot grant input or interrupt ordinary polling.
+                    }
+                }
                 $pane = $request->headers->get('SoHub-Capture');
                 if ($this->images && $pane && preg_match('/^([a-f0-9-]{36})\/([a-f0-9-]{36})$/D',$pane,$ids)
                     && \Symfony\Component\Uid\Uuid::isValid($ids[1]) && \Symfony\Component\Uid\Uuid::isValid($ids[2])) {

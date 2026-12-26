@@ -1,4 +1,14 @@
 {
+    "cancelExplain": "Interrompre le travail ou fermer une invite. Les messages en attente sont conservés.",
+    "cancelPending": "Annulation en cours…",
+    "cancelSent": "Commande transmise. Effet non confirmé.",
+    "cancelDismissed": "Invite fermée.",
+    "cancelFailed": "Commande non transmise. Aucun envoi différé.",
+    "cancelUnknown": "Transmission incertaine. Vérifie le terminal avant de réessayer.",
+    "cancelBusy": "Une annulation vient d’être demandée.",
+    "autoCancel": "Fermer les invites reconnues de {client}",
+    "autoCancelHelp": "Pour tes sessions de ce client quand des messages attendent. Aucune commande n’est approuvée.",
+    "autoPicture": "Capture automatique · Expire à",
     "localScreen": "Écran sur cet appareil",
     "terminalCapture": "Voir le terminal",
     "terminalHelp": "Prend une image du terminal et la garde dans la conversation",
@@ -525,5 +535,7 @@
     "between": "Charger les messages intermédiaires",
     "firstUnread": "Premier message non lu",
     "quotaExhausted": "Quota épuisé · %s restant",
-    "reviewPlan": "Revoir le plan %s · v%s"
+    "reviewPlan": "Revoir le plan %s · v%s",
+    "drawerConversation": "Voir dans la conversation",
+    "drawerBack": "Retour aux résultats"
 }

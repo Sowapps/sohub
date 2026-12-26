@@ -85,7 +85,8 @@ const questionBoard = (() => {
         const plan = state.item.form?.[0]?.plan;
         if (!plan) return false;
         const rows = state.chat.history, place = rows.findIndex(row => row.id === state.id);
-        return place >= 0 && rows.slice(place + 1).some(row => row.direction === 'incoming' && row.earlier === state.item.earlier && row.form?.[0]?.plan?.key === plan.key);
+        return rows.slice(place + 1).some(row => row.direction === 'incoming' && row.earlier === state.item.earlier
+            && row.form?.[0]?.plan?.key === plan.key && (place >= 0 || row.form[0].plan.version > plan.version));
     }
 
     function until(item) {
@@ -177,7 +178,18 @@ const questionBoard = (() => {
         state.status.tabIndex = -1;
         const foot = element('div', '', 'questionFoot');
         foot.append(state.meta, state.status);
-        node.append(state.count, state.alert, state.send, state.check, foot);
+        node.append(state.count, state.alert, state.send);
+        state.alternatives = [];
+        if (plan) {
+            for (const option of item.form[0].options.slice(1)) {
+                const other = element('button',option,'planAlternative');
+                other.type = 'button';
+                other.onclick = () => submit(state,option);
+                state.alternatives.push(other);
+                node.append(other);
+            }
+        }
+        node.append(state.check, foot);
         state.node = node;
         wire(state);
         return state;
@@ -226,10 +238,11 @@ const questionBoard = (() => {
         });
     }
 
-    function collect(state) {
+    function collect(state, decision) {
         const answers = [], lines = [], raw = new Map();
         const [approval] = state.item.form;
-        if (approval.plan) return { answers: [{ id: approval.id, values: ['GO'] }], text: approval.label + ': "GO"', raw };
+        if (approval.plan) return { answers: [{ id: approval.id, values: [decision] }],
+            text: approval.label + ': ' + JSON.stringify(decision), raw };
         for (const { q, nodes } of state.fields.values()) {
             let values = [];
             if (q.kind === 'text') {
@@ -272,8 +285,8 @@ const questionBoard = (() => {
         apply(state);
     }
 
-    function validate(state) {
-        const out = collect(state);
+    function validate(state, decision) {
+        const out = collect(state, decision);
         let first = null;
         for (const field of state.fields.values()) {
             const { q } = field;
@@ -303,7 +316,7 @@ const questionBoard = (() => {
     function text(state, m) {
         if (m === 'answered') {
             const answer = state.item.answeredBy || state.answeredId;
-            const known = typeof answer === 'string' && (answer === state.answeredId
+            const known = typeof answer === 'string' && ((answer === state.answeredId && state.approved)
                 || state.chat.history.some(row => row.id === answer && row.replyTo === state.id && row.approval));
             return copy(state.item.form[0].plan && known ? 'planApproved' : 'questionAnswered');
         }
@@ -331,6 +344,10 @@ const questionBoard = (() => {
             for (const control of field.nodes) if (control.disabled !== locked) control.disabled = locked;
         }
         state.send.hidden = m !== 'open';
+        for (const other of state.alternatives) {
+            other.hidden = state.send.hidden;
+            set(other, 'aria-disabled', String(state.sending || !navigator.onLine));
+        }
         if (state.send.hidden) state.jump?.remove();
         set(state.send, 'aria-disabled', String(state.sending || !navigator.onLine));
         state.check.hidden = !(m === 'unconfirmed' && rights.includes('messages.get'));
@@ -382,12 +399,14 @@ const questionBoard = (() => {
         if (chat.formPending === state) chat.formPending = null;
         queueMicrotask(()=>outbox.drain(chat));
         state.answeredId = result.id;
+        state.approved = content.answers[0]?.values[0] === 'GO';
         state.intent = null;
         state.notice = '';
+        apply(state);
         if (active === chat) {
             renderChat();
             syncHistory(false, true);
-        } else apply(state);
+        }
         // The action was replaced by a status: hand focus to it only if the user was on this card.
         if (held && state.node.isConnected && !state.node.contains(document.activeElement)) {
             state.status.focus({ preventScroll: true });
@@ -422,13 +441,13 @@ const questionBoard = (() => {
         if (reread && active === state.chat) syncHistory(false, true);
     }
 
-    async function submit(state) {
+    async function submit(state, decision = 'GO') {
         if (state.sending || state.checking || mode(state) !== 'open' || !navigator.onLine) return;
         if ((recovery.eligible() && !state.chat.initialized) || state.chat.queue.length || state.chat.formPending) {
             state.notice = copy('waitForMessages');
             return apply(state);
         }
-        const answer = validate(state);
+        const answer = validate(state, decision);
         if (!answer) return;
         const intent = {
             request_id: crypto.randomUUID(),
@@ -441,7 +460,8 @@ const questionBoard = (() => {
         state.chat.formPending = state;
         state.sending = true;
         state.notice = '';
-        if (state.node.contains(document.activeElement) && document.activeElement !== state.send) {
+        if (state.node.contains(document.activeElement) && document.activeElement !== state.send
+            && !state.alternatives.includes(document.activeElement)) {
             state.send.focus({ preventScroll: true });
         }
         apply(state);
@@ -489,9 +509,29 @@ const questionBoard = (() => {
             cards.set(item.id, state);
         }
         state.item = item;
+        if (item.answeredBy) state.answeredId = item.answeredBy;
+        if (item.superseded) state.replaced = true;
         apply(state);
         restoreFocus(state);
-        return state.node;
+        return state.placeholder || state.node;
+    }
+
+    // Lend the live card, including its draft, pending intent and timer, to the drawer.
+    // The inert snapshot holds the same space in the conversation across redraws.
+    function review(chat,item,detail) {
+        const node = card(chat,item);
+        if (!node) return;
+        const state = registry.get(chat).get(item.id);
+        const placeholder = node.cloneNode(true);
+        placeholder.inert = true;
+        for (const field of placeholder.querySelectorAll('[id]')) field.removeAttribute('id');
+        state.placeholder = placeholder;
+        node.replaceWith(placeholder);
+        detail.append(node);
+        return () => {
+            delete state.placeholder;
+            placeholder.replaceWith(node);
+        };
     }
 
     function refresh(chat) {
@@ -519,15 +559,16 @@ const questionBoard = (() => {
         for (let index = chat.history.length - 1; index >= 0; index--) {
             const state = cards.get(chat.history[index].id);
             const plan = state?.item.form[0].plan;
-            if (!plan || !history.contains(state.node) || mode(state) !== 'open') continue;
-            const article = state.node.closest('article');
+            const slot = state?.placeholder || state?.node;
+            if (!plan || !history.contains(slot) || mode(state) !== 'open') continue;
+            const article = slot.closest('article');
             if (!article.matches(':has(~ article:not([hidden]))')) return;
             const jump = element('button',fill(copy('reviewPlan'),plan.key,plan.version),'reviewPlan');
             jump.type = 'button';
+            jump.setAttribute('aria-haspopup','dialog');
             jump.onclick = () => {
                 if (!history.contains(state.node) || mode(state) !== 'open') return;
-                state.send.scrollIntoView({block:'center'});
-                state.send.focus({preventScroll:true});
+                threadDrawer.review(chat,state.item);
             };
             state.jump = jump;
             history.append(jump);
@@ -535,7 +576,7 @@ const questionBoard = (() => {
         }
     }
 
-    return { card, refresh, forget, revisions, shortcut };
+    return { card, review, refresh, forget, revisions, shortcut };
 })();
 
 function questionCard(chat, item) { return questionBoard.card(chat, item); }

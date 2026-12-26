@@ -57,6 +57,7 @@ $f->sql("UPDATE access_context SET expires_at = now() + interval '10 seconds' WH
 $effect(Operation::Dispatch, ['delivery_id' => $message['deliveries'][0]['id'], 'instance' => $f->id('live.run')],
     $message['deliveries'][0]['revision'], $key, 403);
 $f->sql("UPDATE access_context SET expires_at = ? WHERE id = ?", [$until, $active['id']]);
+if (in_array('--window', $argv, true)) require __DIR__.'/automatic-cancel.php';
 $simulate($message, $f->id('live.run'), $key);
 $answer = $tool($active['credential'], Operation::Send, $reply)['structuredContent']['result'];
 $copy = $tool($active['credential'], Operation::Send, $reply)['structuredContent']['result'];

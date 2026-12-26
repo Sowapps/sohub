@@ -1,5 +1,9 @@
 # Visual system · proposal
 
+The [session command](session-au.html) sits above timing and closing controls. Use the existing screen-capture row, with a square stop symbol inside a circle, a full-width touch target and a description of its scope. Pair a user-enabled client preference with the name of the client. Never show a destructive confirmation for an ordinary dismissal. Keep technical version information in Details. Distinguish temporary automatic pictures with an expiry label and keep manual pictures under the existing policy.
+
+Follow the [drawer and link controls](drawer-au.md) for action groups, downloads and interaction details. Share one detail view, support one-handed back navigation and reserve document scroll for explicit jumps. The [launch recovery view](android-au.md) keeps the Android app recognizable and offers a deliberate next step.
+
 Use the [recent conversation](recent-aq.md), [right drawer](drawer-aq.md) and [voice control](voice-aq.md) specifications for thread reading, retrieval and dictation. Keep the current chat colors, a stable typing width and a single compact return control above the composer.
 
 [Screen reference](index.html?p=0) · [Conversation](index.html?p=2) · [Form](index.html?p=12) · [Component sheet](index.html?p=16)

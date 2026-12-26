@@ -15,7 +15,7 @@ final readonly class MachineLink
 {
     /** @param array<string, LocalDelivery> $bindings Indexed by the approved contact ID. */
     public function __construct(private DeliveryTransport $transport, private array $bindings,
-        private ?DeliveryEvidence $prompt = null) {}
+        private ?DeliveryEvidence $prompt = null, private ?Cancellation $cancel = null) {}
 
     /** One bounded page. The caller schedules further polls and owns the cursor. */
     public function poll(?string $cursor = null, ?callable $retryRead = null, ?bool &$advanced = null): ?string
@@ -40,6 +40,10 @@ final readonly class MachineLink
                     usleep(300000);
                 }
             }
+        }
+        if ($this->cancel?->beforeDelivery($page['items'])) {
+            $advanced = true;
+            return null;
         }
         foreach ($page['items'] as $entry) {
             $guideAt = isset($entry['guide_at']) ? strtotime($entry['guide_at']) : null;

@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SoHub · Session controls</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#1d1d1f;background:#f4f1ed;font:16px/1.4 system-ui}main{max-width:480px;margin:auto;background:white;height:100dvh;border-top:4px solid #c2410c;padding:12px}
+header,section,label,button{display:flex;align-items:center;gap:12px}header{justify-content:space-between}button{font:inherit;background:white;color:inherit;cursor:pointer;border:none;min-height:44px}
+b,small{display:block}small,footer{font-size:.84rem;color:#605e5c}.chat,figure{padding:10px 14px;background:#f1eeea;border-radius:16px;width:fit-content;margin:12px 0}
+figure{width:94%;padding:8px}img{display:block;width:100%;border-radius:8px}footer{margin-top:16px}dialog{border:none;border-radius:20px 20px 0 0;width:min(480px,100%);max-width:100%;max-height:92dvh;margin:auto auto 0;color:inherit;padding:12px 18px 26px}dialog::backdrop{background:#1d1d1f55}h2{font-size:1.16rem;margin:0}section{justify-content:space-between}
+.row{width:100%;padding:12px 14px;margin:12px 0;border:1px solid #88837d;border-radius:10px;text-align:left}.row svg{width:26px;height:26px;flex-shrink:0;stroke:#c2410c;fill:none;stroke-width:1.8}input{width:22px;height:22px;accent-color:#c2410c}label{padding:10px 0}output{color:#885400;font-size:.86rem}details{border-top:1px solid #e6e2dd;padding-top:12px}
+</style>
+<main><header><strong>Studio · Claude</strong><button id="open">Session details ›</button></header><p class="chat">Checking the latest changes.</p>
+<figure><img alt="Sample terminal" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='125'%3E%3Crect width='100%25' height='100%25' fill='%231c2028'/%3E%3Ctext x='16' y='32' font-family='monospace' fill='%23f8eadd'%3EPreview the changes%3C/text%3E%3Ctext x='16' y='75' font-family='monospace' fill='%23b3e4e6'%3EChoose a view...%3C/text%3E%3C/svg%3E"><small>Automatic capture · Expires at 14:15</small></figure></main>
+<dialog><section><h2>Studio · Claude</h2><button aria-label="Close" onclick="this.closest('dialog').close()">✕</button></section>
+<small>Unknown state · 2 messages waiting</small>
+<button class="row" id="cancel"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg><span><b>Cancel</b><small>Interrupt the current task or dismiss a prompt. Keep queued messages.</small></span></button>
+<output></output>
+<label><input type="checkbox"><span>Dismiss recognized prompts in Claude<small>Only for waiting messages. Never approves a command.</small></span></label>
+<button class="row" onclick="this.closest('dialog').close()"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m6 9 3 3-3 3m6 0h5"/></svg><span><b>View terminal</b><small>Keep a picture on this device</small></span></button>
+<details><summary>Technical information</summary><footer>SoHub · v1.2.0-r13</footer></details></dialog>
+<script>
+const sheet=document.querySelector('dialog');document.querySelector('#open').onclick=()=>sheet.showModal();
+document.querySelector('#cancel').onclick=()=>document.querySelector('output').textContent=location.hash==='#offline'?'Session unavailable. Nothing queued.':'Command sent. Effect not confirmed.';
+if(location.hash!=='#picture')sheet.showModal();
+</script></html>

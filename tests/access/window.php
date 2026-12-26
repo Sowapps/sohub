@@ -29,6 +29,7 @@ $f->sql("UPDATE access_context SET channel='web' WHERE id=?", [$f->id('other')])
 $f->sql('INSERT INTO allowed_contact VALUES (?, ?, ?)', [$f->id('home'), $f->id('other'), $contact]);
 $separate = array_column($call(Operation::Contacts, $keep, actor:'other')['items'], null, 'id')[$contact];
 require __DIR__.'/capture.php';
+require __DIR__.'/cancel.php';
 $f->check(!isset($separate['preview']) && $separate['unread'] === 0, 'Directory summaries are device scoped');
 $f->sql('DELETE FROM allowed_contact WHERE context_id=? AND contact_id=?', [$f->id('other'), $contact]);
 $f->sql("UPDATE access_context SET channel='mcp' WHERE id=?", [$f->id('other')]);

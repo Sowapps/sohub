@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Sowapps\SoHub\Link\{BatchPrompt, DeliveryTransport, LocalDelivery, MachineLink, Submission, SubmissionRequest};
+use Sowapps\SoHub\Link\{CancelChannel, Cancellation, CancelTarget};
 use Sowapps\SoHub\Protocol\{Contract, Json, Operation};
 use Symfony\Component\Uid\Uuid;
 
@@ -114,6 +115,43 @@ $dir = __DIR__.'/../local/terminal-batch-'.bin2hex(random_bytes(12));
 if (!mkdir($dir,0700,true)) throw new RuntimeException('Cannot initialize a private journal');
 try {
     $open = fn () => new LocalDelivery($dir,$contact,$instance,$prompt);
+    $controls = new class implements CancelChannel, CancelTarget {
+        public ?string $action = null;
+        public array $presses = [];
+        public array $reports = [];
+        public function takeCancel(): ?array
+        {
+            $action = $this->action;
+            $this->action = null;
+            return $action ? ['action'=>$action, 'until'=>hrtime(true)+1_000_000_000] : null;
+        }
+        public function reportCancel(string $ticket, string $state): void { $this->reports[$ticket] = $state; }
+        public function confirmAutomatic(string $delivery): bool { return Uuid::isValid($delivery); }
+        public function widget(): ?string { return 'native'; }
+        public function emptyEditor(): bool { return false; }
+        public function cancel(?string $widget, int $until): string
+        {
+            $this->presses[] = $widget;
+            return 'sent';
+        }
+    };
+    foreach (['manual','auto'] as $action) {
+        $controls->action = $action;
+        $transport->order = [];
+        $transport->dispatch = $fixture()['result'];
+        $priority = new Cancellation($controls, $controls, $contact, $instance);
+        $machine = new MachineLink($transport, [$contact=>$open()], cancel:$priority);
+        $machine->poll(advanced:$advanced);
+        $check($advanced && !$prompt->writes && $transport->order === [Operation::Poll],
+            'Cancellation precedes dispatch and never requests the waiting content');
+        $machine->poll(advanced:$advanced);
+        $request = array_pop($prompt->writes);
+        $check($advanced && $request && !$prompt->writes
+            && array_column([$request, ...$request->following], 'text') === ['Part 1','Part 2','Part 3','Part 4','Part 5'],
+            'Fresh discovery resumes the same ordered batch exactly once');
+    }
+    $check($controls->presses === [null, 'native'] && $controls->reports === ['manual'=>'sent'],
+        'Separate manual and automatic evidence');
     foreach ([[true,true], [false,true], [true,false]] as [$server,$client]) {
         $driver = $open();
         $transport->advertised = $server;

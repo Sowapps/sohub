@@ -1,0 +1,64 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+package com.sowapps.sohub;
+
+import android.os.Bundle;
+import androidx.browser.customtabs.CustomTabsCallback;
+import com.google.androidbrowserhelper.trusted.QualityEnforcer;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Host JVM. Only callback and state behavior are under test. */
+public final class LaunchTest {
+    private final LaunchState state = new LaunchState();
+    private final List<String> reasons = new ArrayList<>();
+    private final LaunchCallback callback = new LaunchCallback(state::completed, reason -> {
+        if (state.recover()) reasons.add(reason);
+    });
+
+    public static void main(String[] args) {
+        final String event = "quality_enforcement.crash";
+        Bundle details = new Bundle();
+        details.putString("crash_reason", "private fixture");
+        try {
+            new QualityEnforcer().extraCallbackWithResult(event, details);
+            throw new AssertionError("Expected the old helper to throw");
+        } catch (RuntimeException expected) {
+            assert "private fixture".equals(expected.getMessage());
+        }
+
+        LaunchTest cold = new LaunchTest();
+        assert !cold.state.returnedEarly(true);
+        cold.state.started();
+        cold.callback.extraCallbackWithResult("unknown", details);
+        assert cold.reasons.isEmpty();
+        cold.callback.onNavigationEvent(CustomTabsCallback.NAVIGATION_FINISHED, null);
+        assert cold.state.phase() == LaunchState.Phase.DONE;
+        assert !cold.state.returnedEarly(true);
+        cold.callback.extraCallbackWithResult(event, details);
+        assert cold.reasons.isEmpty();
+
+        LaunchTest warm = new LaunchTest();
+        warm.state.started();
+        assert !warm.state.returnedEarly(false);
+        assert warm.state.returnedEarly(true);
+        assert warm.callback.extraCallbackWithResult(event, details) == Bundle.EMPTY;
+        warm.callback.onNavigationEvent(CustomTabsCallback.NAVIGATION_FAILED, null);
+        warm.callback.onNavigationEvent(CustomTabsCallback.NAVIGATION_FINISHED, null);
+        assert warm.reasons.equals(List.of("browser-error"));
+        assert warm.state.phase() == LaunchState.Phase.RECOVERY;
+
+        LaunchTest missing = new LaunchTest();
+        assert missing.state.recover();
+        missing.state.started();
+        assert !missing.state.completed();
+        assert missing.state.phase() == LaunchState.Phase.RECOVERY;
+        missing.state.close();
+        assert !missing.state.recover();
+
+        LaunchTest offline = new LaunchTest();
+        offline.state.started();
+        offline.callback.onNavigationEvent(CustomTabsCallback.NAVIGATION_FAILED, details);
+        assert offline.reasons.equals(List.of("navigation-failed"));
+        System.out.println("Helper crash callback reproduced. Launch callback and recovery state checks passed.");
+    }
+}

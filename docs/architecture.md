@@ -7,6 +7,7 @@ The original E10 requirement applies to every feature. Dependencies point inward
 | --- | --- | --- |
 | Operations and access | Application registry and protocol contracts | HTTP and MCP dispatch the same operations. Run `tests/run.php --http`. |
 | Delivery and local eligibility | DeliveryTransport, GuardedPrompt, optional DeliveryReadiness and DeliveryEvidence | HTTPS, pinned tmux editor and optional [Claude channel](channel.md). Exercise lost evidence with `tests/channel.php`. |
+| [Priority cancellation](protocol/cancel.md) | CancelRequests, CancelChannel and CancelTarget | The host consumes a single action before delivery. `tests/cancel.php` replaces the client with an independent action mapping. `tests/terminal-batch.php` verifies resumption in order. |
 | Private dialogue hints | SessionPublisher, DeliveryReadiness and GuardedPrompt | [Notice tests](../tests/peer-notices.php) replace reader and editor independently. A public name or peer text never supplies terminal input. |
 | Instance and publication | SessionBinding, PublisherSession and SessionPublisher | HostSession owns the lease. A local socket carries explicit replies. `tests/port-driver.php` replaces both session binding and transport without a terminal. |
 | Browser | EnrollmentOffers, PushSubscriptions, LiveSubscriptions and CaptureRequests | The web entry point injects enrollment, push, live subscription and capture services. Test stale views and revoked access in `tests/ports.php` and `tests/offers.php`. |

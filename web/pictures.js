@@ -23,9 +23,9 @@ const pictures = (() => {
             });
             db.onversionchange = () => db.close();
             const all = await store('readonly',items => items.getAll());
-            const foreign = all.filter(item => item.owner !== owner);
+            const foreign = all.filter(item => item.owner !== owner || expired(item));
             if (foreign.length) await store('readwrite',items => { for (const item of foreign) items.delete(item.id); });
-            list = all.filter(item => item.owner === owner).sort((a,b) => a.at-b.at);
+            list = all.filter(item => item.owner === owner && !expired(item)).sort((a,b) => a.at-b.at);
         })().catch(error => { ready = null; throw error; });
     }
     const source = item => {
@@ -33,18 +33,20 @@ const pictures = (() => {
         return urls.get(item.id);
     };
 
-    async function add(chat, blob) {
+    const expired=item=>item.until && item.until<=Date.now();
+    async function add(chat, blob, automatic=false) {
         const item = {id:crypto.randomUUID(),owner,contact:chat.point.id,at:Date.now(),blob};
+        if (automatic) item.until=item.at+10*60*1000;
         try {
             await open();
             await store('readwrite',items => items.add(item));
-            void navigator.storage?.persist?.().catch(() => {});
+            if (!automatic) void navigator.storage?.persist?.().catch(() => {});
         } catch { touch.say(t.pictureUnsaved); return null; }
         list.push(item);
         if (active === chat && !blocked) renderChat();
         return item;
     }
-    async function remove(item) {
+    async function remove(item, silent=false) {
         try { await store('readwrite',items => items.delete(item.id)); }
         catch { return touch.say(t.actionFailed); }
         list = list.filter(other => other !== item);
@@ -52,8 +54,15 @@ const pictures = (() => {
         shown?.remove();
         if (urls.has(item.id)) URL.revokeObjectURL(urls.get(item.id));
         urls.delete(item.id);
-        touch.say(t.pictureDeleted);
+        if (!silent) touch.say(t.pictureDeleted);
+        else document.dispatchEvent(new CustomEvent('sohub-picture-expired',{detail:item.id}));
     }
+    function purge() {
+        for (const item of list.filter(expired)) void remove(item,true);
+    }
+    setInterval(purge,5000);
+    document.addEventListener('visibilitychange',purge);
+    window.addEventListener('pageshow',purge);
     const file = item => new File([item.blob],'ecran-'+new Date(item.at).toISOString().slice(0,16).replace(/[:T]/g,'-')+'.png',{type:'image/png'});
     function options(item) {
         const image = file(item);
@@ -69,7 +78,7 @@ const pictures = (() => {
     function place(chat, log) {
         for (const node of log.querySelectorAll(':scope > .screenShot')) node.remove();
         const parts = new Set([chat.point.id,...chat.history.map(item => item.earlier).filter(Boolean)]);
-        const mine = list.filter(item => parts.has(item.contact));
+        const mine = list.filter(item => parts.has(item.contact) && !expired(item));
         if (!mine.length) return;
         const rows = [...log.querySelectorAll(':scope > article')];
         const times = chat.history.map(item => Date.parse(item.placedAt || item.acceptedAt) || 0);
@@ -92,7 +101,12 @@ const pictures = (() => {
             const today = at.toDateString() === new Date().toDateString();
             stamp.dateTime = at.toISOString();
             stamp.textContent = at.toLocaleString(document.documentElement.lang,{hour:'2-digit',minute:'2-digit',...(today ? {} : {day:'2-digit',month:'2-digit'})});
-            line.append(t.computerScreen+' · ',stamp);
+            if (item.until) {
+                const expiry=new Date(item.until);
+                stamp.dateTime=expiry.toISOString();
+                stamp.textContent=expiry.toLocaleTimeString(document.documentElement.lang,{hour:'2-digit',minute:'2-digit'});
+                line.append(t.autoPicture+' ',stamp);
+            } else line.append(t.computerScreen+' · ',stamp);
             const more = document.createElement('button');
             more.type = 'button';
             more.className = 'bubbleOptions';
@@ -117,7 +131,7 @@ const pictures = (() => {
         if (blocked || active !== chat || !chat.authorized) return [];
         const contacts = new Set([chat.point.id]);
         if (earlier) for (const row of chat.history) if (row.earlier) contacts.add(row.earlier);
-        return list.filter(item=>contacts.has(item.contact)).reverse();
+        return list.filter(item=>contacts.has(item.contact) && !expired(item)).reverse();
     }
     return {add,remove,place,source,file,album};
 })();

@@ -7,6 +7,11 @@ use Sowapps\SoHub\Link\{AgentClient, HttpsDeliveryTransport, LinkThrottled, Link
 
 require_once dirname(__DIR__).'/vendor/autoload.php';
 
+if (PHP_SAPI === 'cli' && $argv === [$argv[0], '--version']) {
+    echo \Sowapps\SoHub\Http\Web::RELEASE."\n";
+    exit;
+}
+
 if (PHP_SAPI !== 'cli' || $argc !== 9 || stream_isatty(STDIN)) {
     fwrite(STDERR, "Usage: php scripts/link.php CLIENT BINARY SOCKET %PANE LOG LEDGER NAME UNTIL < HOST_SECRET\n");
     exit(2);
@@ -157,7 +162,14 @@ try {
             throw $unrelated;
         }
     }
-    $link = new MachineLink($host, [$session->contact => $driver], $channel ? null : $prompt);
+    $cancel = null;
+    if ($sharing && !$channel) {
+        $target = new Sowapps\SoHub\Link\TmuxCancellation($session, $log,
+            static function () use (&$stop): bool { return $stop; });
+        $host->enableCancellation($session, $editor->client->value, $target->supportsAutomatic());
+        $cancel = new Sowapps\SoHub\Link\Cancellation($host, $target, $session->contact, $session->instance);
+    }
+    $link = new MachineLink($host, [$session->contact => $driver], $channel ? null : $prompt, $cancel);
     // Only discovery and an identical, unconfirmed reply can use this policy.
     $retryDelays ??= [300000, 750000, 1500000, 3000000, ...array_fill(0, 17, 5000000)];
     $connectionChanged ??= null;

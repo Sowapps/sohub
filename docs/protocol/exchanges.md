@@ -49,7 +49,7 @@ The table combines the first text path with future examples. See the [current su
 | `messages.get` | Exactly one of `message_id` or the originating caller's `original_request_id` | Current authorized view of the message, question if present and delivery evidence |
 | `deliveries.ack` | Delivery ID, evidence, expected delivery revision, write reference and expiry | Updated delivery revision. Validate observer, handoff and source before recording |
 | `sessions.register` | Authenticated host, local opaque instance, declared supported capabilities, write reference and expiry | New instance-bound point or the same registration on identical retry. Host authorizations bound its scope |
-| `deliveries.poll` | Bound host, page parameters | Pending references only. No payload or permission to write |
+| `deliveries.poll` | Bound host, page parameters | Pending references only. No payload or permission to write. A separate [priority cancellation](cancel.md) header can preempt dispatch. |
 | `deliveries.dispatch` | Delivery ID, bound instance, expected delivery revision, write reference and expiry | One authorized attempt with the bound content. Recheck current policy, deadline and session before local submission |
 
 Reads use GET, all mutations use POST. Use the same pagination bounds for lists. History sorts by server acceptance order with ID as tie-breaker. Polling is short, bounded and repeatable. It lists outstanding deliveries again even when a previous poll was interrupted. Each write expires no later than its parent authorization window, when one exists. A host disconnect suspends dispatch until verified reconnection. Explicit session end, credential expiry or withdrawal terminates the binding. A new run registers anew.

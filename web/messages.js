@@ -18,6 +18,51 @@ const messageView = (() => {
         } catch { return null; }
     }
 
+    // Buttons are structured data, never directives parsed out of Markdown.
+    // Reject the whole group on a bad item. The author's text remains readable.
+    function actions(data) {
+        const {layout,items} = data || {};
+        if (!['inline','icon','full','row','stack','card'].includes(layout)
+            || !Array.isArray(items) || !items.length || items.length > (['row','stack'].includes(layout) ? 6 : 1)) return null;
+        const line = (s,max) => typeof s === 'string' && s.trim() && Array.from(s).length <= max
+            && !/[\p{Cc}\p{Cf}\u2028\u2029]/u.test(s);
+        const group = element('div','','messageActions');
+        group.dataset.layout = layout;
+        for (const item of items) {
+            const {url,kind,label,icon,detail} = item || {};
+            if (!['open','download'].includes(kind) || !line(label,80) || !line(url,2048)
+                || !/^https:\/\/[^/\s?#]/i.test(url) || /\s/.test(url) || /^https:\/\/[^/?#]*@/i.test(url)
+                || (detail !== undefined && !line(detail,140))
+                || (icon !== undefined && !['link','download'].includes(icon))) return null;
+            const link = anchor(url,'');
+            if (!link) return null;
+            const download = kind === 'download';
+            if (download) link.download = '';
+            if (icon || download || layout === 'icon') {
+                const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+                svg.setAttribute('viewBox','0 0 24 24');
+                svg.setAttribute('aria-hidden','true');
+                const path = document.createElementNS(svg.namespaceURI,'path');
+                path.setAttribute('d',download || icon === 'download'
+                    ? 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4' : 'M14 4h6v6M20 4 9 15M9 5H4v15h15v-5');
+                svg.append(path);
+                link.append(svg);
+            }
+            if (layout === 'icon') {
+                link.setAttribute('aria-label',label + (download ? ' · '+link.host : ''));
+                link.title = label+' · '+link.href;
+            } else {
+                const caption = element('span',label);
+                if (detail) caption.append(element('small',detail));
+                if (download || layout === 'card') caption.append(element('small',link.host));
+                link.append(caption);
+            }
+            group.append(link);
+            if (layout === 'icon' && download) group.append(element('small',link.host));
+        }
+        return group;
+    }
+
     // A delimiter stack lets an emphasized span contain links and code.
     // Unclosed delimiters stay literal. Never feed message text to an HTML parser.
     function inline(node, value, plain = false, links = true) {
@@ -351,6 +396,8 @@ const messageView = (() => {
         const body = element('div','','messageBody');
         render(body,item.text,raw.get(chat).has(item.id));
         bubble.querySelector(':scope > p').replaceWith(body);
+        const group = item.actions && !item.form && actions(item.actions);
+        if (group) body.after(group);
         bubble.tabIndex = 0;
         bubble.setAttribute('aria-haspopup','dialog');
         const more = element('button','⋯','bubbleOptions');
@@ -414,6 +461,12 @@ const messageView = (() => {
             if(held && e.cancelable)e.preventDefault();
             held=false;
         },{passive:false});
+    };
+    view.actions = actions;
+    view.formatted = text => {
+        const body = element('div','','messageBody');
+        render(body,text,false);
+        return body;
     };
     view.preview = text => {
         const node = element('div','');

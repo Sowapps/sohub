@@ -243,11 +243,12 @@ def main(args):
         return dialogue(ledger,contact,json.loads(sys.stdin.buffer.read(512)))
     writing = len(args)==4 and args[:2]==['peer-send',contact]
     question = len(args)==4 and args[:2]==['question',contact]
+    actions = len(args)==4 and args[:2]==['actions',contact]
     starting = len(args)==4 and args[:2]==['start',contact]
     planning = len(args)==4 and args[:2]==['plan',contact]
     # A fifth argument identifies an incoming channel message or continues our own update.
     reply = LINKS['uuid_of'](args[4]) if len(args)==5 and args[0]=='post' else None
-    if len(args)!=(5 if reply else 4) or (not any((starting, planning, writing, question)) and args[:2]!=['post',contact]) or sys.stdin.isatty():
+    if len(args)!=(5 if reply else 4) or (not any((starting, planning, writing, question, actions)) and args[:2]!=['post',contact]) or sys.stdin.isatty():
         raise ValueError()
     request = LINKS['uuid_of'](args[2])
     expires = datetime.datetime.strptime(args[3],'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
@@ -277,7 +278,7 @@ def main(args):
             raise ValueError()
     command = ['bash','-ec','if [[ -f local/runtime/env.sh ]]; then source local/runtime/env.sh; fi; '
                'exec php scripts/publish.php "$@"','sohub-agent',str(ledger),contact,request,args[3],
-               *(['--question'] if planning or question else ['--reply',reply] if reply else [])]
+               *(['--actions'] if actions else ['--question'] if planning or question else ['--reply',reply] if reply else [])]
     env = dict(SOHUB_MANAGED_POST='1',PATH='/usr/local/bin:/usr/bin:/bin',HOME=str(Path.home()))
     if 'SOHUB_REMOTE_LEDGER' in os.environ:
         # Use the workstation CLI, without assuming the development host's runtime directory.

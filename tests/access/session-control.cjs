@@ -1,0 +1,79 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+const assert=require('node:assert/strict');
+const t=require('../../web/locales/fr.json');
+
+module.exports=async(context,base)=>{
+    const page=await context.newPage(), errors=[];
+    page.setDefaultTimeout(9000);
+    page.on('pageerror',error=>errors.push(error.message));
+    const key=()=>crypto.randomUUID();
+    const id=key(), hint=key(), picture=key(), ticket=key(), live=key();
+    const activity={client:'Claude',state:'unknown',observed_at:new Date().toISOString(),capture_hint:hint};
+    const point={id,name:'Sample session',activity,session_until:new Date(Date.now()+3600000).toISOString(),
+        capabilities:['sync.session.v1','terminal.capture.v1','text.receive.v1']};
+    const control={automatic:false,auto_supported:true,live,client:'Claude'};
+    let count=0,commands=0,down=false;
+    await page.route(base+'/app/v1/**',async route=>{
+        const url=route.request().url();
+        let result={items:[]};
+        if (url.includes('contacts.list') && !url.includes('filed=true')) result={items:[point]};
+        if (url.includes('messages.list')) result={items:[],session_until:point.session_until,activity};
+        if (url.includes('sessions.preferences')) result={id,mode:'explicit',detail:'dialogue',catch_up:5,revision:1};
+        return route.fulfill({json:{result}});
+    });
+    await page.route(base+'/app/terminal-image/**',async route=>{
+        const req=route.request();
+        if (req.method()==='POST') {
+            assert.equal(req.headers()['x-sohub-capture-episode'],hint);
+            count++;
+            return route.fulfill({status:202,json:{ticket:picture}});
+        }
+        assert(req.url().endsWith(picture));
+        return route.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC','base64')});
+    });
+    await page.route(base+'/app/terminal-cancel/**',async route=>{
+        const req=route.request();
+        if (down) return route.abort();
+        if (req.method()==='GET') return route.fulfill({json:req.url().endsWith(ticket)?{state:'sent'}:control});
+        const data=req.postDataJSON();
+        assert.equal(data.live,live);
+        if(data.action==='configure') {
+            control.automatic=data.automatic;
+            return route.fulfill({json:control});
+        }
+        assert.deepEqual(data,{live,action:'cancel'});
+        commands++;
+        return route.fulfill({status:202,json:{ticket,state:'pending'}});
+    });
+    try {
+        await page.goto(base+'/app/');
+        await page.locator('#rows button').first().tap();
+        await page.locator('#history .screenShot').waitFor();
+        await page.evaluate(async()=>{for(let i=0;i<3;i++)await syncHistory(false,true);});
+        assert.equal(count,1);
+        assert.equal(await page.locator('#history .screenShot').count(),1);
+        assert((await page.locator('.screenShot figcaption').textContent()).includes(t.autoPicture));
+        await page.locator('#details').click();
+        await page.locator('#autoCancel').check();
+        await page.waitForFunction(()=>!document.querySelector('#autoCancel').disabled);
+        assert(control.automatic);
+        await page.evaluate(()=>{const el=document.querySelector('#terminalCancel'); el.click(); el.click();});
+        await page.getByText(t.cancelSent,{exact:true}).waitFor();
+        assert.equal(commands,1);
+        down=true;
+        await page.locator('#terminalCancel').click();
+        await page.getByText(t.cancelFailed,{exact:true}).waitFor();
+        down=false;
+        await page.evaluate(()=>{window.dispatchEvent(new Event('online'));});
+        assert.equal(commands,1);
+        await page.evaluate(()=>{
+            document.querySelector('#sessionDetails').close();
+            const then=Date.now();Date.now=()=>then+610000;
+            document.dispatchEvent(new Event('visibilitychange'));
+        });
+        await page.locator('.screenShot').waitFor({state:'detached'});
+        assert.deepEqual(errors,[]);
+        console.log('Single temporary capture, double press, sent status and no offline replay passed.');
+    } finally {await page.close();}
+};

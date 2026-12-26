@@ -17,7 +17,7 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         // Independent parts, each with its own page. SOHUB_BROWSER_PART=2/3 runs one share of them, the last one with the journey below.
         const parts = ['acceptance', 'remote', 'warnings', 'network', 'force', 'continuity', 'parallel', 'thread', 'session-sheet', 'peers', 'offer', 'guided', 'lists', 'touch', 'steady', 'dictate', 'phone', 'resume', 'inbox', 'retry', 'preferences', 'conversation', 'messages', 'outbox', 'recovery', 'reconnect', 'attachments'];
         parts.push('recent','thread-drawer','recent-window','wake-queue');
-        parts.push('archives');
+        parts.push('archives','burst','session-control');
         const [share, of] = (process.env.SOHUB_BROWSER_PART || '1/1').split('/').map(Number);
         assert(share >= 1 && share <= of && of <= 6);
         for (const [index, name] of parts.entries()) {

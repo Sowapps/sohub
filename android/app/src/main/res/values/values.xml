@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 <resources>
     <string name="app_name" translatable="false">SoHub</string>
+    <string name="recovery_wordmark" translatable="false"><font color="#c2410c">So</font>Hub</string>
+    <string name="recovery_version" translatable="false">Android · %1$s</string>
+    <string name="recovery_title">Opening interrupted</string>
+    <string name="recovery_detail">Full screen did not open. You can open the SoHub home page in your browser. This will not repeat a share.</string>
+    <string name="recovery_action">Open in browser</string>
+    <string name="missing_title">No browser available</string>
+    <string name="missing_detail">Enable or install a browser on this phone, then reopen SoHub.</string>
+    <string name="missing_action">Open settings</string>
     <string name="model_title">SoHub · Speech on this phone</string>
     <color name="accent">#ff5f00</color>
     <color name="paper">#ffffff</color>

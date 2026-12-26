@@ -61,7 +61,7 @@ module.exports = async function guided(context, base) {
         await page.locator('#rows button').first().click();
 
         // The card replaces its own text. The ordinary composer remains available.
-        const cards = page.locator('.planCard'), go = card => card.locator('.questionSend');
+        const cards = page.locator('#history .planCard'), go = card => card.locator('.questionSend');
         await cards.first().waitFor();
         assert.equal(await go(cards.first()).innerText(),'GO');
         assert(await page.locator('#draft').isEnabled());
@@ -78,13 +78,21 @@ module.exports = async function guided(context, base) {
         await page.waitForFunction(()=>document.querySelector('#history').innerText.includes('Change le premier lot'));
         assert(await go(cards.first()).isVisible());
         await page.locator('#history .reviewPlan').click();
+        const drawer = page.locator('#threadDrawer');
+        const detail = drawer.locator('.drawerDetail .planCard');
+        await detail.waitFor();
         assert.equal(sends.length,0);
-        assert.equal(await go(cards.first()).evaluate(node=>node===document.activeElement),true);
-        await go(cards.first()).focus();
+        assert(await go(detail).isVisible());
+        assert.equal(await detail.locator('.planAlternative').innerText(),'À revoir');
         const revised = proposal(2);
         items.unshift(revised);
         await reread();
-        await page.waitForFunction(()=>/version 2/i.test(document.querySelector('.planCard')?.innerText));
+        await page.waitForFunction(()=>/version 2/i.test(document.querySelector('#history .planCard')?.innerText));
+        assert.equal(await detail.getAttribute('data-state'),'aside');
+        assert(await go(detail).isHidden());
+        assert(await detail.locator('.planAlternative').isHidden());
+        await page.keyboard.press('Escape');
+        await drawer.waitFor({state:'hidden'});
         assert.equal(await cards.count(),1);
         assert.equal(await page.locator('#history article:visible').first().locator('.planCard').count(),1);
         assert.equal(sends.length,0);
@@ -92,7 +100,11 @@ module.exports = async function guided(context, base) {
         await page.waitForFunction(()=>/version 2/i.test(document.querySelector('.planCard')?.innerText));
         assert.equal(await cards.count(),1);
         assert.match(await page.locator('#history').innerText(),/Change le premier lot/);
-        await go(cards.first()).dblclick();
+        await page.locator('#history .reviewPlan').click();
+        await go(detail).dblclick();
+        await drawer.locator('.planCard[data-state=answered]').waitFor();
+        await page.keyboard.press('Escape');
+        await drawer.waitFor({state:'hidden'});
         await page.waitForFunction(()=>document.querySelector('.planCard')?.dataset.state==='answered');
         assert.equal(sends.length,1);
         assert.equal(sends[0].in_reply_to,revised.id);

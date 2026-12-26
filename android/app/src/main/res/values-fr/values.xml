@@ -1,2 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources><string name="model_title">SoHub · Dictée sur ce téléphone</string></resources>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<resources>
+    <string name="model_title">SoHub · Dictée sur ce téléphone</string>
+    <string name="recovery_title">Ouverture interrompue</string>
+    <string name="recovery_detail">Le mode plein écran ne s’est pas ouvert. Vous pouvez accéder à l’accueil de SoHub dans votre navigateur. Les partages ne sont pas repris ici.</string>
+    <string name="recovery_action">Ouvrir dans le navigateur</string>
+    <string name="missing_title">Aucun navigateur disponible</string>
+    <string name="missing_detail">Activez ou installez un navigateur sur ce téléphone, puis rouvrez SoHub.</string>
+    <string name="missing_action">Ouvrir les réglages</string>
+</resources>

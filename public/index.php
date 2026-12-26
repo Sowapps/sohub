@@ -9,6 +9,7 @@ use Sowapps\SoHub\Http\Mcp\Transport;
 use Sowapps\SoHub\Http\Web;
 use Sowapps\SoHub\Http\Images;
 use Sowapps\SoHub\Http\TerminalImages;
+use Sowapps\SoHub\Http\TerminalCancels;
 use Sowapps\SoHub\Identity\Browser;
 use Sowapps\SoHub\Identity\Issuer;
 use Sowapps\SoHub\Infrastructure\AuditKeys;
@@ -19,6 +20,7 @@ use Sowapps\SoHub\Infrastructure\McpSessions;
 use Sowapps\SoHub\Infrastructure\Realtime;
 use Sowapps\SoHub\Infrastructure\Services;
 use Sowapps\SoHub\Infrastructure\TerminalImage;
+use Sowapps\SoHub\Infrastructure\TerminalCancel;
 use Sowapps\SoHub\Infrastructure\LocalEnrollment;
 use Sowapps\SoHub\Infrastructure\WebPush;
 use Symfony\Component\HttpFoundation\Request;
@@ -87,7 +89,11 @@ function handleRequest(Request $request): Response
         if (str_starts_with($path, '/api/v1/terminal-image/')) {
             return (new TerminalImages($db, new BearerIdentity($db), 'api'))->handle($request);
         }
-        return (new Api($registry, new BearerIdentity($db), images: new TerminalImage($db)))->handle($request);
+        $cancels = new TerminalCancel($db);
+        if (str_starts_with($path, '/api/v1/terminal-cancel/')) {
+            return (new TerminalCancels($registry, new BearerIdentity($db), 'api', $cancels))->handle($request);
+        }
+        return (new Api($registry, new BearerIdentity($db), images: new TerminalImage($db), cancels: $cancels))->handle($request);
     }
     $client = $db->run("SELECT id FROM relying_party WHERE kind = 'hub' AND enabled AND redirect_uri = ?",
         [$hub.'/callback'])->fetchColumn();
@@ -97,6 +103,9 @@ function handleRequest(Request $request): Response
     }
     if (str_starts_with($path, '/app/terminal-image/')) {
         return (new TerminalImages($db, $browser, 'web'))->handle($request);
+    }
+    if (str_starts_with($path, '/app/terminal-cancel/')) {
+        return (new TerminalCancels($registry, $browser, 'web', new TerminalCancel($db)))->handle($request);
     }
     $web = new Web($registry, $browser, $hub, WebPush::configured($db), $account, Realtime::subscriptions(),
         new LocalEnrollment($registry));

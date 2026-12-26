@@ -4,6 +4,38 @@
 (() => {
     const sheet = document.querySelector('#sessionDetails');
     if (!sheet) return;
+    // A server-side episode survives reconnects. A stale local timer alone
+    // can never request a picture, and competing tabs cannot claim it twice.
+    const requested=new WeakMap();
+    document.addEventListener('sohub-capture-hint',async ()=>{
+        const chat=active, point=chat?.point, hint=point?.activity?.capture_hint;
+        if (!chat?.authorized || !hint || requested.get(chat)===hint || point.archived_at ||
+            !point.capabilities?.includes('terminal.capture.v1') || !freshActivity(point) ||
+            point.activity.state!=='unknown' || document.hidden || blocked || !navigator.onLine) return;
+        const epoch=startRead(), visit=chat.visit;
+        const valid=()=>active===chat && chat.visit===visit && !blocked && !document.hidden &&
+            !lateRead(epoch) && chat.authorized && chat.point.id===point.id && !chat.point.archived_at;
+        requested.set(chat,hint);
+        const signal=AbortSignal.timeout(30000);
+        const path='/app/terminal-image/';
+        try {
+            const response=await fetch(path+point.id,{method:'POST',signal,cache:'no-store',redirect:'error',
+                headers:{'X-SoHub-View':scope,'X-SoHub-Capture-Episode':hint}});
+            if (response.status!==202) return;
+            const {ticket}=await response.json();
+            if (!/^[\da-f-]{36}$/i.test(ticket)) return;
+            while (valid() && !signal.aborted) {
+                await new Promise(resolve=>setTimeout(resolve,1000));
+                if (!valid()) return;
+                const result=await fetch(path+ticket,{signal,cache:'no-store',redirect:'error',headers:{'X-SoHub-View':scope}});
+                if (result.status===202) continue;
+                if (result.status!==200 || result.headers.get('Content-Type')!=='image/png') return;
+                const blob=await result.blob();
+                if (valid() && blob.size<=1048576) await pictures.add(chat,blob,true);
+                return;
+            }
+        } catch { /* No retry of an uncertain capture. Manual capture remains independent. */ }
+    });
     const element = (tag,id,text='') => {
         const node = document.createElement(tag);
         node.id = id;
@@ -169,6 +201,7 @@
         void display(event.detail).catch(()=>{ status.textContent = t.imageUnavailable; });
     });
     close.addEventListener('click',dismiss);
+    document.addEventListener('sohub-picture-expired',event=>{ if (shown?.id===event.detail) dismiss(); });
     dialog.addEventListener('close',()=>{ if (!dialog.open) dismiss(); });
     sheet.addEventListener('close',()=>{ if (!sheet.open) dismiss(); });
     for (const event of ['sohub-contact','sohub-ended','sohub-suspending'])

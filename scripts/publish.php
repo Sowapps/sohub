@@ -9,7 +9,7 @@ require dirname(__DIR__).'/vendor/autoload.php';
 
 $shape = match ($argc) {
     5 => true,
-    6 => $argv[5] === '--question',
+    6 => in_array($argv[5],['--question','--actions'],true),
     7 => $argv[5] === '--reply' && Uuid::isValid($argv[6]),
     default => false,
 };
@@ -21,7 +21,15 @@ try {
     [, $ledger, $contact, $request_id, $expires_at] = $argv;
     $text = stream_get_contents(STDIN, 16385);
     $extra = [];
-    if ($argc===6) {
+    if ($argc===6 && $argv[5]==='--actions') {
+        $post = \Sowapps\SoHub\Protocol\Json::object($text);
+        if (!isset($post->text,$post->actions) || !$post->actions instanceof stdClass
+            || array_diff(array_keys((array)$post),['text','actions','reply'])
+            || (property_exists($post,'reply') && !Uuid::isValid($post->reply))) throw new RuntimeException();
+        $text = $post->text;
+        $extra = (array)$post;
+        unset($extra['text']);
+    } elseif ($argc===6) {
         $question = \Sowapps\SoHub\Protocol\Json::object($text);
         if (!isset($question->text,$question->form) || !is_array($question->form)
             || array_diff(array_keys((array)$question), ['text','form','caption','reply','images'])

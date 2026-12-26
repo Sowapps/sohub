@@ -32,7 +32,10 @@ final readonly class ManagedAccess implements Management
         if ($operation === Operation::Inbox) {
             $inbox = new WebInbox($this->db);
             $result = $inbox->pending($caller, $input->contact_point_id ?? null);
-            if (isset($input->scope)) $result['unopened'] = $inbox->hasUnopened($caller);
+            if (isset($input->scope)) {
+                $result['unopened'] = $inbox->hasUnopened($caller);
+                $result['receipt_limit'] = 5;
+            }
             return new Outcome($result);
         }
         if ($operation === Operation::PairReview) {
@@ -75,7 +78,7 @@ final readonly class ManagedAccess implements Management
         $result = match ($operation) {
             Operation::Configure, Operation::Publish => $sharing->update($caller, $input),
             Operation::Receive => (new WebInbox($this->db))->receive($caller, $input->input->delivery_id,
-                $input->expected_revision, $input->input->presentation ?? null),
+                $input->expected_revision, $input->input->presentation ?? null, $input->input->following ?? []),
             Operation::PairStart, Operation::PairOffer, Operation::PairConfirm =>
                 (new WebEnrollment($this->db))->change($caller, $operation, $input->input),
             Operation::IssueToken => (new PersonalTokens($this->db))->issue($caller, $input->input),

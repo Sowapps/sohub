@@ -87,6 +87,7 @@ $connection = static function () use ($offers, $escape, $label) {
     <script defer src="/app/inbox.js"></script>
     <link rel="stylesheet" href="/app/capture.css">
     <script defer src="/app/capture.js"></script>
+    <?php if (!$managing): ?><script defer src="/app/cancel.js"></script><?php endif ?>
     <script defer src="/app/dictation.js"></script>
     <script defer src="/app/scope.js"></script>
     <script defer src="/app/install.js"></script>
@@ -265,6 +266,16 @@ $connection = static function () use ($offers, $escape, $label) {
                 <h2 id="detailTitle"></h2>
                 <small class="sessionState" id="detailState"></small>
                 <p id="detailExpiry" hidden></p>
+                <section id="cancelPanel">
+                    <button id="terminalCancel" type="button">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg>
+                        <span><strong><?= $label('cancel') ?></strong><small><?= $label('cancelExplain') ?></small></span>
+                    </button>
+                    <p role="status" id="cancelResult"></p>
+                    <label id="autoCancelLabel" hidden><input type="checkbox" id="autoCancel">
+                        <span><strong></strong><small><?= $label('autoCancelHelp') ?></small></span>
+                    </label>
+                </section>
                 <div id="timingPreferences" hidden>
                     <label><?= $label('interruptWork') ?>
                         <select id="conversationTiming">
@@ -289,6 +300,7 @@ $connection = static function () use ($offers, $escape, $label) {
                     <p id="sessionStatus" role="status"></p>
                 </div>
                 <details id="technical"><summary><?= $label('technical') ?></summary>
+                <p>SoHub · <?= $escape(self::VERSION) ?></p>
                 <p id="observation" hidden></p>
                 <small><?= $label('contactIdentifier') ?></small>
                 <p class="identifier" id="binding"></p>

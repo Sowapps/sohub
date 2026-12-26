@@ -143,6 +143,39 @@ def launch(phone):
     return ['Start requested. This does not show that the page loaded.']
 
 
+def diagnose(phone):
+    """Report only allowlisted historical indicators. They may predate the most recent attempt."""
+    phone.connect()
+    phone.paths()
+    indicators = []
+    try:
+        history = phone.adb('shell', 'dumpsys', 'activity', 'exit-info', APP)
+        records = re.split(r'ApplicationExitInfo\s*#', history)[1:]
+        for record in records:
+            if not re.search(r'\bprocess=' + re.escape(APP) + r'(?=\s|$)', record):
+                continue
+            reason = re.search(r'\breason=(\d+)\b', record)
+            if reason:
+                kind = {'4': 'Java crash', '5': 'native crash', '6': 'unresponsive application',
+                        '3': 'low memory'}.get(reason[1], 'other exit')
+                indicators.append('Most recent recorded process exit: ' + kind)
+                break
+    except Stop:
+        pass  # Android 10 and restricted devices may not expose exit history.
+    try:
+        events = phone.adb('logcat', '-d', '-v', 'raw', '-t', '200', 'SoHubLaunch:W', '*:S')
+        allowed = {'early-return', 'navigation-failed', 'browser-error', 'activity-refused', 'launch-refused',
+                   'timeout', 'no-provider', 'restored', 'speech-unavailable'}
+        seen = [line for line in events.splitlines() if line in allowed]
+        if seen:
+            indicators.append('Recent launcher indicators: ' + ', '.join(seen[-5:]))
+    except Stop:
+        pass
+    if not indicators:
+        raise Stop('INCONCLUSIVE: no matching exit or launcher evidence.', INCONCLUSIVE)
+    raise Stop('INCONCLUSIVE: historical evidence only. ' + '. '.join(indicators), INCONCLUSIVE)
+
+
 def foreground(dump):
     """Browser shown on top inside the task of the application, or the reason why there is none."""
     top = set(re.findall(r'(?:topResumedActivity|mResumedActivity|ResumedActivity)[=:]\s*'
@@ -294,7 +327,7 @@ def assetlinks(address, cert, fetcher=fetch):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest='command', required=True)
-    for name in ('ready', 'open', 'observe'):
+    for name in ('ready', 'open', 'observe', 'diagnose'):
         command = commands.add_parser(name)
         command.add_argument('--serial', required=True, help='device chosen in "adb devices"')
         if name == 'ready':
@@ -317,6 +350,8 @@ def main(argv=None):
             lines = launch(Phone(args.serial))
         elif args.command == 'observe':
             lines = observe(Phone(args.serial))
+        elif args.command == 'diagnose':
+            lines = diagnose(Phone(args.serial))
         elif args.command == 'assetlinks':
             lines = assetlinks(args.origin, args.cert)
         else:

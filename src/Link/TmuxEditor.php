@@ -258,10 +258,18 @@ final readonly class TmuxEditor
         }
     }
 
+    /** One semantic press, independent of the text editor's readiness. */
+    public function cancel(?array $position, int $until): ?bool
+    {
+        if ($position !== null && (count($position) !== 3 || !array_all($position, is_int(...)))) return false;
+        if (!$this->current() || hrtime(true) >= $until) return false;
+        return $this->write(null, false, $position, $this->client->cancelKey());
+    }
+
     // Recheck the process and pane modes inside tmux as well. Only a
     // generated buffer name and an already validated numeric target enter
     // these fixed tmux commands. Never interpolate a prompt or a shell.
-    private function write(?string $buffer, bool $followUp = false, ?array $clear = null, string $key = 'C-u'): ?bool
+    private function write(?string $buffer, bool $followUp = false, ?array $clear = null, ?string $key = null): ?bool
     {
         [, , $leader] = explode('/', $this->process);
         $guard = '#{==:#{pane_pid}|#{pane_dead}|#{pane_in_mode}|#{synchronize-panes}|#{pane_current_command},'
@@ -270,7 +278,9 @@ final readonly class TmuxEditor
             : 'paste-buffer -d -p -r -b '.$buffer.' -t '.$this->pane;
         if ($clear !== null) {
             $guard = '#{&&:'.$guard.',#{==:#{cursor_x}|#{cursor_y}|#{pane_width},'.implode('|',$clear).'}}';
-            $command = 'send-keys -t '.$this->pane.' '.$key;
+        }
+        if ($clear !== null || $key !== null) {
+            $command = 'send-keys -t '.$this->pane.' '.($key ?? 'C-u');
         }
         // True once sent, false when the terminal refused, null when nobody can tell.
         return match (trim(TmuxCommand::run($this->socket, [

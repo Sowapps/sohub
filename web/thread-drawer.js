@@ -1,8 +1,8 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 
-// One transient view of an authorized conversation. Only the original message may accept an answer.
-(() => {
+// One transient view of an authorized conversation. Both entry points borrow the original card.
+const threadDrawer = (() => {
     const opener = $('#openDrawer'), panel = $('#threadDrawer');
     if (!opener || !panel || !rights.includes('messages.list')) return;
     let current, timer, expiry;
@@ -21,7 +21,10 @@
     title.id = 'threadDrawerTitle';
     const close = button('×',dismiss);
     close.setAttribute('aria-label',t.close);
-    top.append(title,close);
+    const back = button('←',()=>leaveDetail(true),'drawerBack');
+    back.setAttribute('aria-label',t.drawerBack);
+    back.hidden = true;
+    top.append(back,title,close);
     const search = element('input','');
     search.type = 'search';
     search.autocomplete = 'off';
@@ -58,7 +61,12 @@
         return page;
     });
     viewport.append(strip);
-    panel.append(top,search,tabs,viewport);
+    const detail = element('div','','drawerDetail');
+    const source = button(t.drawerConversation,()=>{
+        if (current?.detail) jump(current,current.detail.item);
+    },'drawerSource');
+    detail.hidden = source.hidden = true;
+    panel.append(top,search,tabs,viewport,detail,source);
 
     const reduced = matchMedia('(prefers-reduced-motion:reduce)');
     const history = $('#history');
@@ -212,6 +220,7 @@
     window.addEventListener('blur',event=>finish(event,true));
 
     function clear() {
+        leaveDetail(false);
         clearTimeout(timer);
         clearTimeout(expiry);
         if (current) delete current.chat.drawerImages;
@@ -239,8 +248,46 @@
 
     function jump(state,item) {
         if (!valid(state)) return;
+        leaveDetail(false);
         panel.close();
         void revealMessage(state.chat,item.id,true);
+    }
+
+    function showDetail(state,item,trigger) {
+        if (!valid(state) || state.detail || closing) return;
+        const page = state.detail = {item,trigger,position:body.scrollTop};
+        viewport.hidden = tabs.hidden = search.hidden = true;
+        detail.hidden = source.hidden = back.hidden = false;
+        const time = Date.parse(item.acceptedAt);
+        if (Number.isFinite(time)) detail.append(element('small',date.format(time)));
+        if (item.form) page.restore = questionBoard.review(state.chat,item,detail);
+        if (item.text && (!page.restore || item.caption || !item.form[0].plan)) {
+            detail.insertBefore(messageView.formatted(item.text),detail.querySelector('.questionCard'));
+        }
+        const group = !item.form && messageView.actions(item.actions);
+        if (group) detail.append(group);
+        detail.scrollTop = 0;
+        back.focus({preventScroll:true});
+    }
+
+    function leaveDetail(restoreFocus) {
+        const page = current?.detail;
+        if (!page) return;
+        delete current.detail;
+        const answered = detail.querySelector('.questionCard')?.dataset.state === 'answered';
+        page.restore?.();
+        detail.replaceChildren();
+        detail.hidden = source.hidden = back.hidden = true;
+        viewport.hidden = tabs.hidden = search.hidden = false;
+        if (restoreFocus) {
+            if (answered) {
+                const badge = current.badges.find(({item})=>item.id===page.item.id);
+                if (badge) badge.answered = true;
+            }
+            updateBadges(current);
+            body.scrollTop = page.position;
+            (page.trigger?.isConnected ? page.trigger : close).focus({preventScroll:true});
+        }
     }
 
     function caption(item) {
@@ -248,6 +295,11 @@
         return Number.isFinite(time) ? date.format(time) : '';
     }
 
+    document.addEventListener('sohub-picture-expired',event=>{
+        for (const tile of rows.querySelectorAll('.savedPicture')) {
+            if (tile.dataset.picture===event.detail) tile.remove();
+        }
+    });
     async function savedPictures(state) {
         const album = () => pictures.album(state.chat,!!state.scope && state.scope===state.chat.historyScope);
         const stored = await album();
@@ -256,6 +308,7 @@
             if (!picture || state.seen.has(picture.id)) continue;
             state.seen.add(picture.id);
             const tile = element('div','','drawerTile savedPicture');
+            tile.dataset.picture=picture.id;
             const open = button(t.localScreen+' · '+date.format(picture.at),async ()=>{
                 if (!(await album()).includes(picture)) return tile.remove();
                 if (!valid(state)) return;
@@ -292,10 +345,11 @@
         clearTimeout(expiry);
         let next = Infinity;
         const now = Date.now()+clockOffset;
-        for (const {item,tag} of state.badges) {
+        for (const {item,tag,answered} of state.badges) {
             const until = Date.parse(item.question_until);
             let name = 'drawerPending';
-            if (item.answered_by) name = 'questionAnswered';
+            if (item.answered_by || answered) name = 'questionAnswered';
+            else if (item.superseded) name = 'planAside';
             else if (item.contact_point_id !== state.chat.point.id || state.chat.point.archived_at) name = 'closed';
             else if (until <= now) name = 'expired';
             else if (Number.isFinite(until)) next = Math.min(next,until);
@@ -317,28 +371,38 @@
         if (!item.content || state.seen.has(item.id)) return;
         state.seen.add(item.id);
         if (state.kind === 'media') return messagePictures(state,item);
-        const row = button('',()=>jump(state,item),'drawerMessage');
+        const [entry] = historyRows(state.chat,{items:[item],history_scope:state.scope});
+        if (!entry) return;
+        // A shortcut may already be showing this card when the list confirms its final state.
+        if (state.detail?.item.id === entry.id && (entry.answeredBy || entry.superseded)) {
+            questionBoard.card(state.chat,entry);
+        }
+        const row = button('',()=>showDetail(state,entry,row),'drawerMessage');
         const detail = element('small',caption(item));
-        if (state.kind === 'interactions') {
+        if (state.kind === 'interactions' || item.content.form || item.content.actions) {
             const question = item.content.form?.[0];
-            if (!question) return;
-            const plan = question.plan;
-            if (plan) {
+            const actions = item.content.actions;
+            if (!question && !messageView.actions(actions)) return;
+            const plan = question?.plan;
+            if (plan && state.kind === 'interactions') {
                 // Latest first, even across pages. Keep independently answered decisions.
                 const key = JSON.stringify([item.contact_point_id,plan.key]);
                 if (!item.answered_by && state.plans.has(key)) return;
                 state.plans.add(key);
             }
-            if (!rows.childElementCount) {
+            if (!rows.childElementCount && state.kind === 'interactions') {
                 row.classList.add('drawerLatest');
                 row.append(element('b',t.drawerLatest+' ↗'));
             }
-            row.append(element('strong',plan ? plan.key+' · '+plan.title : question.label));
+            const label = question?.label || actions.items.map(action=>action.label).join(' · ');
+            row.append(element('strong',plan ? plan.key+' · '+plan.title : label));
             const summary = plan ? plan.objective || plan.progress : item.content.text;
-            if (summary && summary !== question.label) row.append(element('span',excerpt(summary,'')));
-            const tag = element('b','');
-            state.badges.push({item,tag});
-            detail.append(' · ',tag);
+            if (summary && summary !== label) row.append(element('span',excerpt(summary,state.query)));
+            if (question) {
+                const tag = element('b','');
+                state.badges.push({item,tag});
+                detail.append(' · ',tag);
+            }
         } else {
             row.append(element('span',excerpt(item.content.text || '',state.query)));
         }
@@ -438,9 +502,17 @@
     function refresh() {
         if (document.hidden && gesture) finish({type:'cancel'},true);
         if (!current || !valid(current) || document.hidden || closing || !navigator.onLine) return;
+        if (current.detail) return questionRefresh(current.chat);
         if (gesture) gesture.refresh = current;
         else select(current.section);
     }
     document.addEventListener('visibilitychange',refresh);
     window.addEventListener('online',refresh);
+    return {
+        review(chat,item) {
+            if (chat !== active || panel.open) return;
+            open();
+            if (current) showDetail(current,item);
+        }
+    };
 })();

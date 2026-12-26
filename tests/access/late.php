@@ -98,6 +98,22 @@ $f->registry->opened($ctx, $active['contact_point_id'], $older['shown']);
 $f->check($summary()['unread'] === 1, 'Everything up to the message shown is read, a later one stays new');
 $f->registry->opened($ctx, $active['contact_point_id'], $older['after']);
 $f->check($summary()['unread'] === 0 && !$call(Operation::Inbox, $all)['unopened'], 'Nothing stays unread for ever');
+foreach (range(1,5) as $i) $late('burst-'.$i);
+$burst=$call(Operation::Inbox,$all);
+$f->check($burst['receipt_limit']===5 && count($burst['items'])===5, 'Advertise bounded group receipts');
+$head=$burst['items'][0];
+$group=['delivery_id'=>$head['id'],'presentation'=>'deferred','following'=>array_map(
+    fn($row)=>['delivery_id'=>$row['id'],'expected_revision'=>$row['revision']], array_slice($burst['items'],1))];
+$bad=$group;
+$bad['following'][3]['expected_revision']++;
+$call(Operation::Receive,$bad,404,revision:$head['revision']);
+$f->check(count($call(Operation::Inbox,$all)['items'])===5, 'A stale last member leaves the other four untouched');
+$call(Operation::Receive,$group,revision:$head['revision']);
+$f->check($summary()['unread']===5 && !$call(Operation::Inbox,$all)['items'], 'One receipt records all five without opening');
+$group['presentation']='opened';
+foreach ($group['following'] as $i=>$entry) $group['following'][$i]['expected_revision']++;
+$call(Operation::Receive,$group,revision:$head['revision']+1);
+$f->check($summary()['unread']===0, 'One exact opening for the visible batch');
 // The first twenty fail the final sender audit, after the SQL prefilter.
 for ($i=0; $i<20; $i++) {
     $invalid = $late('invalid-source-'.$i);

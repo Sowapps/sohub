@@ -325,8 +325,9 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                 logs=list((cfg/('sessions' if client=='codex' else 'projects')).rglob('*.jsonl'))
                 assert len(logs)==1
                 result=sp.run(['php','tests/terminal.php',name,target,client,exe,SAMPLE,str(logs[0]),LONG],
-                              input='state\nready\noffer\n',text=True,capture_output=True,timeout=10,check=True)
-                assert result.stdout.splitlines()==['permission','no','no'], (client,result.stdout,screen()[-420:])
+                              env=dict(os.environ, SOHUB_CODEX_BASH_CHILD='0'),
+                              input='state\nready\noffer\nwidget\n',text=True,capture_output=True,timeout=10,check=True)
+                assert result.stdout.splitlines()==['permission','no','no','none'], (client,result.stdout,screen()[-420:])
                 assert not Path(server.sample).exists() and not mux('capture-pane','-p','-t',other)
                 print(client,'verified an actual permission dialog, no key sent')
                 return
@@ -421,8 +422,12 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                 # The operator has left this window for the phone. Claude then draws no cursor.
                 mux('send-keys','-t',target,'-H','1b','5b','4f')
                 time.sleep(.3)
+            # Derive the pin from this fixture's actual launch. Running Codex and Claude together
+            # must never make a direct Claude process look like a child of the previous shell.
+            shell_child = shell or (client == 'codex' and os.getenv('SOHUB_CODEX_BASH_CHILD') == '1')
+            adapter_env = dict(os.environ, SOHUB_CODEX_BASH_CHILD='1' if shell_child else '0')
             with sp.Popen(['php','-d','display_errors=stderr','tests/terminal.php',name,target,client,exe,SAMPLE,str(logs[0]),LONG],
-                          stdin=sp.PIPE,stdout=sp.PIPE,text=True) as adapter:
+                          stdin=sp.PIPE,stdout=sp.PIPE,text=True,env=adapter_env) as adapter:
                 def check(command,expected):
                     print(command,file=adapter.stdin,flush=True)
                     result=adapter.stdout.readline().strip()
@@ -497,6 +502,7 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     mux(*pause)
                     check('observe','active')
                     check('state','paused')
+                    check('cancel','failed')
                     check('offer','no')
                     check('ready','no')
                     check('send','deferred')
@@ -543,8 +549,10 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     check('ready','no')
                     check('state','unknown')
                     check('send','deferred')
-                    mux('send-keys','-t',target,'Escape')
+                    check('widget','none')
+                    check('cancel','sent')
                     until(ready,'close menu')
+                    print(client,'manual cancellation closed unknown menu, automatic refusal')
                 mux('send-keys','-t',target,'-l','--','DRAFT')
                 until(lambda:'DRAFT' in screen(),'draft')
                 mux('send-keys','-t',target,'Home')
@@ -798,7 +806,9 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     # Escape puts the text back into the editor, with or without a record of the turn it had
                     # just started. It is a local draft from then on, and an answer never comes.
                     hold()
-                    mux('send-keys','-t',target,'Escape')
+                    check('widget','none')
+                    check('cancel','sent')
+                    print(client,'manual cancellation sent during work, automatic refusal')
                     server.release.set()
                     time.sleep(2)
                     # Depending on the instant, Claude answers it in a turn of its own or gives the text back.

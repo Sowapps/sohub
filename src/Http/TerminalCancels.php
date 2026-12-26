@@ -1,0 +1,77 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Http;
+
+use Sowapps\SoHub\Application\{CancelRequests, Registry};
+use Sowapps\SoHub\Protocol\{Fault, Json};
+use Symfony\Component\HttpFoundation\{JsonResponse, Request, Response};
+use Symfony\Component\Uid\Uuid;
+
+final readonly class TerminalCancels
+{
+    private const array HEADERS = [
+        'Cache-Control'=>'private, no-store', 'Referrer-Policy'=>'no-referrer',
+        'X-Content-Type-Options'=>'nosniff', 'Content-Security-Policy'=>"default-src 'none'; sandbox",
+    ];
+
+    public function __construct(private Registry $registry, private IdentityProvider $identity,
+        private string $channel, private CancelRequests $actions) {}
+
+    private static function uuid(mixed $value): bool
+    {
+        return is_string($value) && strlen($value) === 36 && Uuid::isValid($value);
+    }
+
+    public function handle(Request $request): Response
+    {
+        try {
+            $web = $this->channel === 'web';
+            $id = $this->identity->authenticate($request, $this->channel);
+            $method = $request->getRealMethod();
+            if (!$id || ($web && ($request->headers->get('X-SoHub-View') !== $id
+                || ($method !== 'GET' && $request->headers->get('Origin') !== $request->getSchemeAndHttpHost())))) {
+                throw Fault::denied();
+            }
+            $this->registry->admit($id);
+            $base = $web ? '/app/terminal-cancel/' : '/api/v1/terminal-cancel/';
+            $key = substr($request->getPathInfo(), strlen($base));
+            $result = $web && str_starts_with($key, 'result/');
+            if ($result) $key = substr($key, 7);
+            $automatic = !$web && str_starts_with($key, 'automatic/');
+            if ($automatic) $key = substr($key, 10);
+            if ($request->server->get('QUERY_STRING', '') !== '' || !self::uuid($key)) throw Fault::invalid();
+            $raw = RequestBody::read($request);
+            if ($method === 'GET' && $web && $raw === '') {
+                $data = $result ? ['state'=>$this->actions->result($id, $key)] : $this->actions->inspect($id, $key);
+                return new JsonResponse($data, 200, self::HEADERS);
+            }
+            if ($result || $method !== 'POST' || $request->getContentTypeFormat() !== 'json') throw Fault::invalid();
+            $body = (array) Json::object($raw);
+            if ($automatic) {
+                if (count($body) !== 1 || !self::uuid($body['link'] ?? null)) throw Fault::invalid();
+                $this->actions->confirmAutomatic($id, $key, $body['link']);
+                return new JsonResponse(['ok'=>true], 200, self::HEADERS);
+            }
+            if (!$web) {
+                if (count($body) !== 2 || !self::uuid($body['link'] ?? null)
+                    || !in_array($body['state'] ?? null, ['failed','sent','unknown','dismissed'], true)) throw Fault::invalid();
+                $this->actions->report($id, $key, $body['link'], $body['state']);
+                return new JsonResponse(['ok'=>true], 200, self::HEADERS);
+            }
+            if (!self::uuid($body['live'] ?? null)) throw Fault::invalid();
+            if (($body['action'] ?? null) === 'configure' && count($body) === 3 && is_bool($body['automatic'] ?? null)) {
+                $data = $this->actions->configure($id, $key, $body['live'], $body['automatic']);
+                return new JsonResponse($data, 200, self::HEADERS);
+            }
+            if (($body['action'] ?? null) !== 'cancel' || count($body) !== 2) throw Fault::invalid();
+            $ticket = $this->actions->request($id, $key, $body['live']);
+            return new JsonResponse(['ticket'=>$ticket, 'state'=>'pending'], 202, self::HEADERS);
+        } catch (Fault $error) {
+            $headers = self::HEADERS;
+            if ($error->retryAfter) $headers['Retry-After'] = (string) $error->retryAfter;
+            return new Response('', $error->status, $headers);
+        }
+    }
+}

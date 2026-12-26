@@ -322,7 +322,7 @@ function historyRows(chat,result,head) {
             recovered: item.recovered, timing: item.content?.timing, images: item.content?.images,
             caption: item.content?.caption, parts: item.content?.parts, replySources: item.reply_sources,
             approval: item.content?.answers?.[0]?.id === 'decision' && item.content.answers[0].values?.[0] === 'GO',
-            form: item.content?.form, questionUntil: item.question_until, answeredBy: item.answered_by,
+            actions:item.content?.actions, form: item.content?.form, questionUntil: item.question_until, answeredBy: item.answered_by,
             observed: item.observed_as, superseded:item.superseded,
             id: item.id, replyTo: item.in_reply_to, text: item.content?.text, state: item.deliveries[0].state, direction: item.direction,
         }));
@@ -530,6 +530,7 @@ function renderChat() {
     }
     outbox.render(active,history);
     pictures.place(active,history);
+    if ($('#threadDrawer')?.open) questionRefresh(active);
     questionBoard.shortcut(active,history);
     showActivity();
     controls();
@@ -784,6 +785,8 @@ async function syncHistory(older = false, background = false, supplement = false
         chat.missed = 0;
         chat.slowStart = false;
         chat.authorized = true;
+        if (result.activity?.capture_hint && !older && !lateRead(epoch))
+            document.dispatchEvent(new Event('sohub-capture-hint'));
         if (chat.pendingJump) {
             const id = chat.pendingJump;
             chat.pendingJump = null;

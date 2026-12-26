@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#40ffffff">
+    <item>
+        <shape>
+            <solid android:color="#c2410c"/>
+            <corners android:radius="10dp"/>
+        </shape>
+    </item>
+</ripple>

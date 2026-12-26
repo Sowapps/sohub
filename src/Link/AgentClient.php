@@ -9,6 +9,13 @@ enum AgentClient: string
     case Codex = 'codex';
     case Claude = 'claude';
 
+    public function cancelKey(): string
+    {
+        return match ($this) {
+            self::Codex, self::Claude => 'Escape',
+        };
+    }
+
     // Only single-line terminal data. Preserve multiline text as a JSON string
     // so even a disabled bracketed paste mode cannot interpret a newline as Enter.
     public function literal(SubmissionRequest $request): ?string

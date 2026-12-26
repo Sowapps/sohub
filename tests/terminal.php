@@ -63,6 +63,13 @@ $make = static function (string $text, ?int $guideAt = null, int $count = 0) use
 $pending = null;
 $waiting = [];
 while ($line = fgets(STDIN)) {
+    if (in_array(trim($line), ['cancel','widget'], true)) {
+        $targetControl = new Sowapps\SoHub\Link\TmuxCancellation($session,
+            new Sowapps\SoHub\Link\NativeTranscript($editor, $argv[6]), static fn () => false);
+        echo (trim($line) === 'cancel' ? $targetControl->cancel(null, hrtime(true)+2_000_000_000)
+            : ($targetControl->widget() === null ? 'none' : 'dismissible'))."\n";
+        continue;
+    }
     if (trim($line) === 'peer-interrupted') {
         $log = new Sowapps\SoHub\Link\NativeTranscript($editor,$argv[6]);
         $literal = '[SoHub peer notice] Agent '.str_repeat('x',72);

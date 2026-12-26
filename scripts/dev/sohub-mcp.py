@@ -8,6 +8,7 @@ adapter. This bridge holds no token, contact or binding, so it starts unpaired a
 Without arguments it serves MCP on stdio. "call FILE" instead makes one tool call for a session that has no native
 tools: it starts this same server, runs initialize, tools/list and tools/call once, then stops it. No retry."""
 import json
+import re
 import os
 from pathlib import Path
 import stat
@@ -16,6 +17,15 @@ import sys
 from threading import Timer
 
 SERVER = Path(__file__).resolve()
+def product_version():
+    source = SERVER.parents[2]/'src/Http/Web.php'
+    if not source.is_file():
+        return 'unavailable'
+    match = re.search(r"private const string VERSION = '(v[0-9.]+(?:-r[0-9]+)?)';", source.read_text())
+    return match[1] if match else 'unavailable'
+
+
+PRODUCT = product_version()
 AGENT = Path(__file__).resolve().with_name('agent.py')
 # Above the slowest agent.py publication: two attempts and one server delay.
 TIMEOUT = 150
@@ -54,7 +64,25 @@ def routed(command, args):
     return [command, args['contact'], args['request'], args['expires_at']]
 
 
+ACTION_ITEM = {'type':'object','additionalProperties':False,'required':['kind','label','url'],'properties':{
+    'kind':{'type':'string','enum':['open','download']},'label':text('Button text, up to 80 characters.'),
+    'url':text('Absolute HTTPS address without credentials.'),'detail':text('Optional description, up to 140 characters.'),
+    'icon':{'type':'string','enum':['link','download']}}}
+ACTIONS = {'type':'object','additionalProperties':False,'required':['layout','items'],'properties':{
+    'layout':{'type':'string','enum':['inline','full','row','stack','icon','card']},
+    'items':{'type':'array','minItems':1,'maxItems':6,'items':ACTION_ITEM}}}
+
+
 def post(args):
+    if 'actions' in args:
+        group=arguments(ACTIONS,args['actions'])
+        if not 1<=len(group['items'])<=6 or (len(group['items'])>1 and group['layout'] not in ('row','stack')):
+            raise ValueError('Invalid action group')
+        for item in group['items']:
+            if not arguments(ACTION_ITEM,item)['url'].startswith('https://'):
+                raise ValueError('HTTPS required')
+        return routed('actions',args), json.dumps(dict(text=args['message'],actions=group,
+            **({'reply':args['reply']} if 'reply' in args else {})),ensure_ascii=False).encode()
     return routed('post', args) + ([args['reply']] if 'reply' in args else []), args['message'].encode()
 
 
@@ -132,7 +160,8 @@ TOOLS = {
                                  in_reply_to=text('Message of this dialogue.')), optional=('in_reply_to',)),
     'sohub_post': tool(post, 'Send an authorized update or an explicit channel response. Never duplicate an automatic final.',
                        dict(ROUTE, message=text('Approved message.'),
-                            reply=text('Message ID for a channel response or an earlier update to continue.')), optional=('reply',)),
+                            actions=ACTIONS, reply=text('Message ID for a channel response or an earlier update to continue.')),
+                       optional=('reply','actions')),
     'sohub_plan': tool(plan, 'Propose a versioned plan with a GO button. A confirmed linked plan replaces the automatic '
                        'final for that exact mobile message.', dict(ROUTE, plan=PLAN,
                            message=text('Optional Markdown report above the plan.'),
@@ -206,7 +235,7 @@ def handle(message):
     if method == 'initialize':
         asked = params.get('protocolVersion')
         answer = {'protocolVersion': asked if asked in VERSIONS else VERSIONS[0], 'capabilities': {'tools': {}},
-                  'serverInfo': {'name': 'sohub-session', 'version': '1'}}
+                  'serverInfo': {'name': 'sohub-session', 'version': PRODUCT}}
     elif method == 'ping':
         answer = {}
     elif method == 'tools/list':
@@ -307,7 +336,7 @@ def oneshot(path, server=SERVER):
             timer.start()
             try:
                 send(process, encode('initialize', {'protocolVersion': VERSIONS[0], 'capabilities': {},
-                                     'clientInfo': {'name': 'sohub-oneshot', 'version': '1'}}, 1))
+                                     'clientInfo': {'name': 'sohub-oneshot', 'version': PRODUCT}}, 1))
                 if receive(process, 1).get('protocolVersion') not in VERSIONS:
                     raise ValueError
                 send(process, encode('notifications/initialized', {}))

@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Ouverture sur Android</title>
+<style>
+* { box-sizing:border-box }
+body { margin:0; color:#1d1d1f; background:#f4f1ed; font:16px/1.45 system-ui,sans-serif }
+nav { display:flex; flex-wrap:wrap; justify-content:center; gap:4px 20px; background:#1d1d1f; padding:6px; font-size:14px }
+nav a { color:white; padding:8px; text-underline-offset:4px }
+main { display:flex; flex-direction:column; justify-content:center; max-width:390px; margin:24px auto; min-height:min(740px,80vh); padding:36px 22px; background:white }
+b { font-size:28px; letter-spacing:-1px }
+span { color:#c2410c }
+h1 { margin:24px 0 8px; font-size:22px; line-height:1.3 }
+p { margin:0; color:#605e5c }
+button { display:block; margin:24px 0 16px; width:100%; min-height:48px; color:white; font:600 16px system-ui; padding:12px; background:#c2410c; border-radius:10px; border:none; cursor:pointer }
+small { font-size:13px; color:#605e5c }
+#missing, #missing:target + section { display:none }
+#missing:target { display:block }
+@media(max-width:440px) { body { background:white } main { margin:0 auto } }
+</style>
+<nav aria-label="Maquette Android"><a href="#">Ouverture interrompue</a><a href="#missing">Sans navigateur</a></nav>
+<main>
+  <b><span>So</span>Hub</b>
+  <section id="missing">
+    <h1>Aucun navigateur disponible</h1>
+    <p>Activez ou installez un navigateur sur ce téléphone, puis rouvrez SoHub.</p>
+    <button onclick="this.textContent='Réglages Android · simulation'">Ouvrir les réglages</button>
+  </section>
+  <section>
+    <h1>Ouverture interrompue</h1>
+    <p>Le mode plein écran ne s’est pas ouvert. Vous pouvez accéder à l’accueil de SoHub dans votre navigateur. Les partages ne sont pas repris ici.</p>
+    <button onclick="this.textContent='Accueil de SoHub · simulation'">Ouvrir dans le navigateur</button>
+  </section>
+  <small>Android · v1.2.0-r13</small>
+</main>
+</html>

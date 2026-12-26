@@ -71,7 +71,9 @@ final class ManagementContract
         };
         $request = ['request_id' => self::ID, 'expires_at' => self::TIME, 'input' => self::object($fields)];
         if ($op === Operation::Receive) {
-            $request['input'] = self::object($fields, ['presentation'=>['enum'=>['deferred','opened']]]);
+            $request['input'] = self::object($fields, ['presentation'=>['enum'=>['deferred','opened']],
+                'following'=>['type'=>'array','minItems'=>1,'maxItems'=>4,
+                    'items'=>self::object(['delivery_id'=>self::ID,'expected_revision'=>self::REVISION])]]);
         }
         if ($op === Operation::Configure) {
             $request['input'] = self::object($fields, ['catch_up' => self::CATCH_UP]);
@@ -109,7 +111,7 @@ final class ManagementContract
             $item = self::object($fields + ['contact_point_id' => self::ID, 'message_id' => self::ID,
                 'revision' => self::REVISION, 'text' => ['type' => 'string']]);
             return self::object(['result' => self::object(['items' => ['type' => 'array', 'items' => $item, 'maxItems' => 20]],
-                ['unopened'=>self::BOOL])]);
+                ['unopened'=>self::BOOL, 'receipt_limit'=>['const'=>5]])]);
         }
         if ($op === Operation::Tokens) {
             $token = self::object($fields + self::TOKEN, ['last_used_at' => self::TIME]);

@@ -54,6 +54,11 @@ function inspectPane(array $args): NativeTranscript
 }
 
 if (PHP_SAPI !== 'cli') exit(2);
+if (PHP_SAPI === 'cli' && $argc === 2 && $argv[1] === '--version') {
+    require dirname(__DIR__,2).'/vendor/autoload.php';
+    echo \Sowapps\SoHub\Http\Web::RELEASE."\n";
+    exit;
+}
 $doctor = $argc === 3 && $argv[1] === 'doctor';
 if (!$doctor && ($argc !== 11 || !in_array($argv[1], ['check', 'start'], true)
     || !in_array($argv[2], ['https', 'forge'], true))) {

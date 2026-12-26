@@ -125,7 +125,7 @@ final class LocalPublisher
                 @fwrite($client, json_encode($result, JSON_THROW_ON_ERROR)."\n");
                 return;
             }
-            if (array_diff(array_keys((array) $data), ['contact', 'request_id', 'expires_at', 'text','form','reply','caption','images'])
+            if (array_diff(array_keys((array) $data), ['contact', 'request_id', 'expires_at', 'text','form','reply','caption','images','actions'])
                 || !isset($data->request_id, $data->expires_at, $data->text)) {
                 return;
             }
@@ -133,7 +133,7 @@ final class LocalPublisher
                 $this->validatePlan($data);
             }
             $id = $this->reply->publish($data->request_id, $data->expires_at, $data->text,
-                $data->form ?? null, $data->reply ?? null, $data->caption ?? null, $data->images ?? []);
+                $data->form ?? null, $data->reply ?? null, $data->caption ?? null, $data->images ?? [],$data->actions ?? null);
             if (isset($data->caption,$data->reply)) {
                 if (!Uuid::isValid($id)) throw new RuntimeException('Unconfirmed plan.');
                 $path = $this->marker($data->reply);

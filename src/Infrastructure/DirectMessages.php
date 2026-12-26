@@ -35,7 +35,8 @@ final readonly class DirectMessages implements Mailbox
         )->fetchColumn();
         // A question is an explicit outbound message of a session. Only the
         // original browser may answer it, and never with a session credential.
-        if ((isset($input->content->form) && !$session) || (isset($input->content->answers) && !in_array($caller->channel, ['web', 'phone'], true))) {
+        if (((isset($input->content->form) || isset($input->content->actions)) && !$session)
+            || (isset($input->content->answers) && !in_array($caller->channel, ['web', 'phone'], true))) {
             throw Fault::denied();
         }
         if ($session && !isset($input->in_reply_to)) {
@@ -60,6 +61,7 @@ final readonly class DirectMessages implements Mailbox
                 || ($input->content->images ?? []) !== ($existing['body']->images ?? [])
                 || ($input->content->parts ?? null) !== ($existing['body']->parts ?? null)
                 || ($input->content->caption ?? null) !== ($existing['body']->caption ?? null)
+                || Form::canon($input->content->actions ?? null) !== Form::canon($existing['body']->actions ?? null)
                 || Form::canon($input->content->form ?? null) !== Form::canon($existing['body']->form ?? null)
                 || Form::canon($input->content->answers ?? null) !== Form::canon($existing['body']->answers ?? null)
                 || $input->content->text !== $existing['body']->text) {
@@ -393,12 +395,14 @@ final readonly class DirectMessages implements Mailbox
         }
         if (($filter->query ?? '') !== '') {
             $params['query'] = $filter->query;
-            $sql .= " AND strpos(lower(m.content->>'text'), lower(:query)) > 0";
+            $sql .= " AND (strpos(lower(m.content->>'text'), lower(:query)) > 0 OR EXISTS (
+                SELECT FROM jsonb_array_elements(m.content #> '{actions,items}') link
+                WHERE strpos(lower(link->>'label'), lower(:query)) > 0))";
         }
         if (isset($filter->category)) {
             $sql .= match ($filter->category) {
                 // Answers link back via answered_by. Keep the question, even after its decision deadline.
-                'interactions' => " AND jsonb_exists(m.content, 'form')",
+                'interactions' => " AND (jsonb_exists(m.content, 'form') OR jsonb_exists(m.content, 'actions'))",
                 // Match ImageStore::authorized. An archived transcript grants no ticket for its images.
                 'media' => <<<'SQL'
                      AND m.source_id=s.source AND p.ended_at IS NULL

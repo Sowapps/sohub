@@ -8,15 +8,48 @@ use InvalidArgumentException;
 use Sowapps\SoHub\Protocol\Contract;
 use Sowapps\SoHub\Protocol\Json;
 use Sowapps\SoHub\Protocol\Operation;
+use Symfony\Component\Uid\Uuid;
 
 // The local installation supplies one trusted origin and a host credential.
 // Delivery metadata and message text can never select a URL or header.
-final class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport
+final class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport, CancelChannel
 {
     private readonly HttpsEndpoint $endpoint;
     private int $idle = 1;
     private ?string $capture = null;
     private ?string $binding = null;
+    private ?string $control = null;
+    private ?string $link = null;
+    private ?array $cancel = null;
+
+    public function enableCancellation(HostSession $session, string $client, bool $automatic): void
+    {
+        if (!preg_match('/^[a-z][a-z0-9_-]{0,31}$/D', $client)) throw new InvalidArgumentException();
+        $this->control = $session->contact.'/'.$session->instance.'/%s/'.$client.'/'.(int) $automatic;
+        $this->link = (string) Uuid::v4();
+    }
+
+    public function takeCancel(): ?array
+    {
+        $request = $this->cancel;
+        $this->cancel = null;
+        return $request;
+    }
+
+    public function confirmAutomatic(string $delivery): bool
+    {
+        if (!$this->link || strlen($delivery) !== 36 || !Uuid::isValid($delivery)) return false;
+        $body = json_encode(['link'=>$this->link], JSON_THROW_ON_ERROR);
+        $reply = $this->endpoint->request('/api/v1/terminal-cancel/automatic/'.$delivery, $body, ['Accept: application/json']);
+        return json_decode($reply, true, 4, JSON_THROW_ON_ERROR) === ['ok'=>true];
+    }
+
+    public function reportCancel(string $ticket, string $state): void
+    {
+        if (!$this->link || strlen($ticket) !== 36 || !Uuid::isValid($ticket)) throw new InvalidArgumentException();
+        $body = json_encode(['link'=>$this->link, 'state'=>$state], JSON_THROW_ON_ERROR);
+        $this->endpoint->request('/api/v1/terminal-cancel/'.$ticket, $body, ['Accept: application/json']);
+    }
 
     public function enableImagesOf(HostSession $session): void
     {
@@ -85,7 +118,23 @@ final class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport
         }
         $headers = ['Accept: application/json'];
         if ($operation === Operation::Poll && $this->binding) $headers[]='SoHub-Capture: '.$this->binding;
-        $raw = $this->endpoint->request($path, $operation->writes() ? $input : null, $headers, idle: $idle, capture: $ticket);
+        $poll = $operation === Operation::Poll && $this->control;
+        if ($poll) {
+            $this->cancel = null;
+            $headers[] = 'SoHub-Cancel: '.sprintf($this->control, $this->link);
+            $until = hrtime(true) + 2_000_000_000;
+        }
+        try {
+            $raw = $this->endpoint->request($path, $operation->writes() ? $input : null, $headers,
+                idle: $idle, capture: $ticket, cancel: $action);
+        } catch (\Throwable $error) {
+            // A discovery retry after a broken connection must not inherit a queued press.
+            if ($this->control) $this->link = (string) Uuid::v4();
+            throw $error;
+        }
+        if ($poll && $action && str_starts_with($action, $this->link.'/')) {
+            $this->cancel = ['action'=>substr($action, 37), 'until'=>$until];
+        }
         if ($operation === Operation::Poll && $this->binding) $this->capture = $ticket;
         if ($operation === Operation::Poll) $this->idle = $idle;
         return $raw;

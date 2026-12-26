@@ -17,6 +17,8 @@ module.exports = async function drawer(context,base) {
     }]);
     const question = label => message(label,[{id:'one',kind:'text',required:true,label}]);
     const latest=plan(2,'New plan'), old=plan(1,'Superseded'), answered=question('First choice'), expired=question('Closed question');
+    const older=question('Old decision');
+    const choices=Array.from({length:10},(_,i)=>question('Choice '+i));
     answered.answered_by=crypto.randomUUID();
     expired.question_until='2021-01-01T10:00:00Z';
     const item=message('Picture');
@@ -44,7 +46,9 @@ module.exports = async function drawer(context,base) {
                 parked();
                 await delayed;
                 result.items=[message('Late result')];
-            } else if (p.has('query')) result.items=p.get('query')==='New plan' ? [latest] : [];
+            } else if (p.get('query')==='decisions') result.items=[...choices,older];
+            else if (p.get('message_id')===older.id) result.items=[older];
+            else if (p.has('query')) result.items=p.get('query')==='New plan' ? [latest] : [];
             else result.items=[latest];
             if (result.items.length) result.history_scope='current-grant';
             if (!p.has('category') && !p.has('query') && !p.has('message_id')) result.next_cursor=cursor;
@@ -73,6 +77,15 @@ module.exports = async function drawer(context,base) {
         await panel.getByText(copy.expired,{exact:true}).waitFor();
         assert.equal(await panel.locator('.drawerMessage').count(),3);
         assert.equal(await panel.getByText('Superseded',{exact:false}).count(),0);
+        const back=panel.getByRole('button',{name:copy.drawerBack});
+        const source=panel.getByRole('button',{name:copy.drawerConversation});
+        const detail=panel.locator('.drawerDetail');
+        for(const [label,state] of [['First choice','answered'],['Closed question','expired']]){
+            await panel.getByText(label,{exact:true}).tap();
+            await detail.locator('[data-state='+state+']').waitFor();
+            assert(await detail.locator('.questionSend').isHidden());
+            await back.tap();
+        }
         for (const width of [320,1280,393]) {
             await page.setViewportSize({width,height:760});
             assert(await panel.evaluate(n=>Math.abs(n.getBoundingClientRect().right-innerWidth)<1 &&
@@ -94,12 +107,34 @@ module.exports = async function drawer(context,base) {
         assert(await page.evaluate(()=>!active.drawerImages));
         await input.fill('New plan');
         await panel.locator('.drawerMessage').tap();
+        await detail.locator('.planCard').waitFor();
+        await back.tap();
+        assert.equal(await input.inputValue(),'New plan');
+        await input.fill('decisions');
+        const oldRow=panel.getByText('Old decision',{exact:true});
+        await oldRow.scrollIntoViewIfNeeded();
+        const position=()=>panel.locator('.drawerBody').evaluate(el=>el.scrollTop);
+        const before=await position();
+        assert(before>0);
+        await oldRow.tap();
+        await detail.getByRole('textbox').fill('Draft answer');
+        await back.tap();
+        assert.equal(await input.inputValue(),'decisions');
+        assert.equal(await position(),before);
+        assert.equal(await page.locator('#history article.highlight').count(),0);
+        await oldRow.tap();
+        assert.equal(await detail.getByRole('textbox').inputValue(),'Draft answer');
+        await source.tap();
         await panel.waitFor({state:'hidden'});
         await page.locator('#history article.highlight').waitFor();
+        assert.match(await page.locator('#history article.highlight').innerText(),/Old decision/);
         assert.equal(await draft.inputValue(),'Draft stays here');
         await page.locator('#openDrawer').tap();
         await latestRow.waitFor();
         await latestRow.tap();
+        await detail.locator('.planCard').waitFor();
+        assert.equal(await detail.locator('.questionSend').innerText(),'GO');
+        await page.keyboard.press('Escape');
         await panel.waitFor({state:'hidden'});
         await page.locator('#openDrawer').tap();
         await latestRow.waitFor();
@@ -278,4 +313,118 @@ module.exports = async function drawer(context,base) {
         for (const request of metrics) assert.deepEqual(request,[point.id,'continuous','12']);
         console.log('Conversation drawer, navigation, resolved and expired plans, media and stale reads passed');
     } finally { release(); await page.close(); }
+    await actions(context,base);
 };
+
+async function actions(context,base) {
+    const page=await context.newPage();
+    const errors=[], sends=[];
+    page.on('pageerror',err=>errors.push(err.message));
+    page.setDefaultTimeout(10000);
+    const point={name:'Build studio',id:crypto.randomUUID(),capabilities:['text.receive.v1']};
+    const message=(text,actions)=>({id:crypto.randomUUID(),contact_point_id:point.id,direction:'incoming',
+        created_at:new Date().toISOString(),content:{text,actions},deliveries:[{state:'received'}]});
+    const open={kind:'open',url:'https://guide.example.org/notes',label:'Release notes'};
+    const download={kind:'download',url:'https://builds.example.org/app.apk',label:'Download APK',icon:'download',detail:'Android preview'};
+    const apk=message('**Stable** Android',{layout:'card',items:[download]});
+    const plan=message('Mobile review');
+    plan.content.form=[{id:'decision',label:'Plan M · version 1',kind:'single',required:true,options:['GO','À revoir'],
+        plan:{key:'M',version:1,title:'New mobile plan',progress:'0–100%',duration:'10 min',lots:[{name:'Review',result:'Preview',duration:'10 min'}]}}];
+    const items=[apk,plan,...['inline','icon','full','row','stack'].map(layout=>message('**'+layout+'**',{
+        layout,items:['row','stack'].includes(layout)?[open,{...open,label:'A'.repeat(80)}]:[open]
+    })),...['javascript:alert(1)','https://invalid@example.org','http://example.org','https://bad host'].map(url=>
+        message('Rejected destination',{layout:'row',items:[open,{...open,url}]}))];
+    await page.route(base+'/app/v1/**',async route=>{
+        const request=route.request(),url=new URL(request.url());
+        let result={items:[]};
+        if(url.pathname.endsWith('contacts.list.v1')) result.items=[point];
+        if(url.pathname.endsWith('messages.list.v1')){
+            result.items=url.searchParams.has('query')?[apk]:url.searchParams.has('category')?[apk,plan]:items;
+        }
+        if(request.method()==='GET') return route.fulfill({json:{result}});
+        const {request_id,input}=request.postDataJSON();
+        sends.push(input);
+        result={...message(input.content.text),content:input.content,direction:'outgoing',in_reply_to:input.in_reply_to};
+        plan.answered_by=result.id;
+        items.unshift(result);
+        return route.fulfill({json:{request_id,result}});
+    });
+    let downloads=0;
+    const serve=route=>{
+        downloads++;
+        return route.fulfill({body:'Fixture',contentType:'application/octet-stream',
+            headers:{'Content-Disposition':'attachment; filename="app.apk"'}});
+    };
+    await context.route(download.url,serve);
+    try {
+        await page.goto(base+'/app/');
+        await page.getByText(point.name,{exact:true}).first().click();
+        const history=page.locator('#history'), panel=page.locator('#threadDrawer');
+        const groups=history.locator('.messageActions');
+        await groups.first().waitFor();
+        assert.equal(await groups.count(),6);
+        assert.equal(await history.getByText('Rejected destination').count(),4);
+        assert.equal(await history.locator('.messageBody strong').count(),6);
+        const card=history.locator('[data-layout=card] a');
+        assert.equal(await card.getAttribute('download'),'');
+        assert.match(await card.innerText(),/builds.example.org/);
+        assert.equal(await groups.locator('[aria-label="Release notes"]').count(),1);
+        assert.equal(await groups.locator('a[rel="noopener noreferrer"]').count(),8);
+        for(const width of [320,1280]){
+            await page.setViewportSize({width,height:760});
+            assert(await groups.evaluateAll(nodes=>nodes.every(node=>node.scrollWidth<=node.clientWidth+1
+                && [...node.children].every(link=>link.getBoundingClientRect().height>=44))));
+            const shortcut=history.locator('.reviewPlan');
+            await shortcut.scrollIntoViewIfNeeded();
+            await shortcut.focus();
+            const position=await history.evaluate(el=>el.scrollTop);
+            await page.keyboard.press('Enter');
+            const detail=panel.locator('.drawerDetail .planCard');
+            await detail.waitFor();
+            const description=await detail.innerText();
+            await panel.locator('.drawerBack').click();
+            await panel.getByText('M · New mobile plan',{exact:true}).click();
+            assert.equal(await detail.innerText(),description);
+            await page.keyboard.press('Escape');
+            await panel.waitFor({state:'hidden'});
+            assert.equal(await history.evaluate(el=>el.scrollTop),position);
+            await history.evaluate(el=>{el.scrollTop=100});
+            await page.locator('#openDrawer').click();
+            await panel.getByText('M · New mobile plan',{exact:true}).click();
+            assert.equal(await detail.innerText(),description);
+            assert(await detail.evaluate(el=>el.scrollWidth<=el.clientWidth));
+            if (process.env.SOHUB_TEST_SHOTS) {
+                await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/drawer-detail-'+width+'.png'});
+            }
+            await page.keyboard.press('Escape');
+            await panel.waitFor({state:'hidden'});
+            assert.equal(await history.evaluate(el=>el.scrollTop),100);
+            assert.equal(await history.locator('.highlight').count(),0);
+        }
+        assert.equal(downloads,0);
+        await page.setViewportSize({width:320,height:760});
+        const file=page.waitForEvent('download');
+        await card.tap();
+        assert.equal((await file).suggestedFilename(),'app.apk');
+        await page.locator('#openDrawer').tap();
+        await panel.getByRole('searchbox').fill('APK');
+        await panel.getByText('Download APK',{exact:true}).click();
+        const second=page.waitForEvent('download');
+        await panel.locator('.drawerDetail a[download]').press('Enter');
+        assert.equal((await second).suggestedFilename(),'app.apk');
+        assert.equal(downloads,2);
+        assert.deepEqual(sends,[]);
+        await panel.locator('.drawerBack').click();
+        await panel.getByRole('searchbox').fill('');
+        await panel.getByText('M · New mobile plan',{exact:true}).click();
+        await panel.getByRole('button',{name:'À revoir'}).click();
+        await panel.locator('.planCard[data-state=answered]').waitFor();
+        assert.equal(sends.length,1);
+        assert.equal(sends[0].in_reply_to,plan.id);
+        assert.deepEqual(sends[0].content.answers,[{id:'decision',values:['À revoir']}]);
+        assert.equal(sends[0].content.text,'Plan M · version 1: "À revoir"');
+        assert.doesNotMatch(await panel.locator('.drawerDetail').innerText(),/GO envoyé/);
+        assert.deepEqual(errors,[]);
+        console.log('Shared detail, plan revision request, structured links and APK download passed');
+    } finally { await context.unroute(download.url,serve); await page.close(); }
+}

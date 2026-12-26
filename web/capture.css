@@ -1,4 +1,11 @@
 /* @author Florent HAZARD <f.hazard@sowapps.com> */
+#sessionDetails #terminalCancel { display:flex; gap:12px; align-items:center; width:100%; min-height:56px; padding:12px 14px; margin:12px 0; background:white; border:1px solid var(--muted); border-radius:10px; text-align:left }
+#terminalCancel svg { flex:none; width:26px; height:26px; stroke:var(--accent); stroke-width:1.8; fill:none }
+#cancelPanel small { display:block; font-size:.8125rem; color:var(--muted); font-weight:400 }
+#sessionDetails #autoCancelLabel:not([hidden]) { display:flex; align-items:center; gap:12px; padding:8px 0; font-size:.9rem }
+#sessionDetails #autoCancel { flex:none; width:22px; height:22px; accent-color:var(--accent) }
+#sessionDetails #cancelResult { font-size:.875rem; color:#885400 }
+#cancelResult:empty { display:none }
 #sessionDetails #terminalCapture:not([hidden]) { display:flex; align-items:center; gap:12px; width:100%; min-height:56px; margin-block:12px; padding:10px 14px;
     text-align:left; background:white; border:1px solid var(--muted); border-radius:10px }
 #terminalCapture svg { flex:none; color:var(--accent) }

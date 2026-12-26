@@ -17,6 +17,7 @@ final class Form
     public static function check(stdClass $input): void
     {
         $content = $input->content;
+        if (isset($content->actions)) MessageActions::check($content);
         $form = $content->form ?? null;
         $answers = $content->answers ?? null;
         // Parts refer to existing projections. A caption never becomes an interactive part.

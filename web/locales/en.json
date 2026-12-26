@@ -1,4 +1,14 @@
 {
+    "cancelExplain": "Interrupt work or dismiss a prompt. Keep queued messages.",
+    "cancelPending": "Cancelling…",
+    "cancelSent": "Sent. Effect not confirmed.",
+    "cancelDismissed": "Prompt dismissed.",
+    "cancelFailed": "Not sent. Nothing queued.",
+    "cancelUnknown": "Delivery uncertain. Check the terminal before trying again.",
+    "cancelBusy": "Cancellation already requested.",
+    "autoCancel": "Dismiss recognized prompts in {client}",
+    "autoCancelHelp": "For your sessions in this client when messages are waiting. Never approves commands.",
+    "autoPicture": "Automatic capture · Expires at",
     "localScreen": "Screen on this device",
     "terminalCapture": "See the terminal",
     "terminalHelp": "Takes a picture of the terminal and keeps it in the conversation",
@@ -525,5 +535,7 @@
     "between": "Load intervening messages",
     "firstUnread": "First unread message",
     "quotaExhausted": "Quota exhausted · %s left",
-    "reviewPlan": "Review plan %s · v%s"
+    "reviewPlan": "Review plan %s · v%s",
+    "drawerConversation": "View in conversation",
+    "drawerBack": "Back to results"
 }

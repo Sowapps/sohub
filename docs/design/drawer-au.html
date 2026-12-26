@@ -1,0 +1,155 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoHub · Review a plan</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;color:#1d1d1f;background:#f4f1ed;font:15px/1.45 system-ui,sans-serif}
+main,dialog[open]{background:#fff;display:flex;flex-direction:column;height:100dvh;border:0;border-top:4px solid #c2410c;padding:0}
+main{max-width:740px;margin:auto}
+header,footer,.row{display:flex;align-items:center;gap:8px}
+header{border-bottom:1px solid #e6e2dd;padding:8px 14px}
+header strong{flex:auto;font-size:17px}
+header button{font-size:22px;padding:4px}
+section{padding:14px;min-height:0;overflow:auto;overscroll-behavior:contain}
+article{background:#f1eeea;border-radius:14px;width:fit-content;max-width:92%;padding:12px 14px;margin-bottom:12px}
+article.out{margin-left:auto;background:#ffe3cc}
+small{font-size:13px;color:#605e5c}
+p,h3{margin:0 0 8px}
+button,input{font:inherit;border:0;border-radius:10px;padding:8px 12px;min-width:44px;min-height:44px}
+button{cursor:pointer;background:transparent;font-weight:600;color:#b43b09;overflow-wrap:anywhere}
+button:hover,.selected{background:#fff2e8}
+:focus-visible,.highlight{outline:2px solid #c2410c;outline-offset:2px}
+footer{justify-content:center;padding:8px 14px;border-top:1px solid #e6e2dd;margin-top:auto}
+footer button{background:#fff8f2}
+dialog[open]{width:min(420px,95vw);max-width:100%;margin:0;inset:0 0 0 auto;max-height:100dvh}
+dialog::backdrop{background:#140d0a59}
+input{border:1px solid #8e8279;display:block;width:100%;margin-bottom:10px;font-size:16px}
+.tabs{display:flex;border-bottom:1px solid #e6e2dd}
+.tabs button{flex:1;border-radius:0;color:#605e5c}
+.tabs button[aria-pressed=true]{color:#b43b09;border-bottom:3px solid}
+#rows button{display:grid;gap:6px;color:inherit;width:100%;text-align:left;padding:14px 10px;border-bottom:1px solid #e6e2dd}
+#rows b{color:#b43b09}
+.card{padding:14px;border:1px solid #c2410c;border-radius:14px;background:#fff8f2;margin:10px 0}
+.card h3{margin-top:8px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px}
+.facts b{background:#fff;border-radius:10px;padding:8px 10px}
+.facts small{display:block;font-weight:400}
+.lot{padding:10px 0;border-bottom:1px solid #f3d9c4;margin-bottom:8px}
+.lot small{float:right}
+.go{color:#fff;background:#c2410c;width:100%}
+.revise{border:1px solid;background:white;width:100%;margin-top:8px}
+.go:hover{background:#96300a}
+.actions{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
+.actions button{background:#fff;border:1px solid;max-width:100%}
+.actions button:hover{background:#fff8f2}
+.stack{flex-direction:column}
+.rich{text-align:left}
+.rich small{display:block;font-weight:400}
+.rich svg{float:right;margin-left:10px}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+[role=status]{color:#176b3e;font-weight:600}
+</style>
+<main><header><strong>Studio · Codex</strong><small>Available</small>
+<button id="open" aria-label="Interactions"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M14 4v16"/></svg></button></header>
+<section id="history">
+<article class="out">Can I try the new build on my phone?</article>
+<article id="download"><p><b>The Android build is ready.</b> Use the same account on your phone.</p>
+<div class="actions stack"><button class="rich"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download APK<small>Android · Studio preview · 8 MB</small><small>builds.example.org</small></button></div>
+<small>Codex · 14:02</small></article>
+<article id="plan"><p>Here is the next step for the mobile team.</p>
+<div class="card"><small>Mobile · Version 2</small><h3>Review a build together</h3>
+<p>Keep installation and feedback in one conversation.</p>
+<div class="facts"><b><small>Duration</small>24 min</b><b><small>Progress</small>0 → 100%</b></div>
+<div class="lot"><small>15 min</small><b>Share a build</b><br>Offer the APK in the message.</div>
+<div class="lot"><small>9 min</small><b>Collect feedback</b><br>Show the answer beside the build.</div>
+<button class="go">GO</button><button class="revise">Request changes</button><div role="status"></div></div><small>Codex · 14:08</small></article>
+<article class="out">And the previous review?</article>
+<article id="answered"><p>Installation worked on both phones.</p><div class="card"><b>Did the app open?</b><p>Yes</p><div role="status">Answered</div></div><small>Codex · 14:09</small></article>
+<article id="links"><p><b>Reference material</b></p>
+<div class="actions"><button>Release notes</button><button aria-label="Open website" title="Open website"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4 9 15M9 5H4v15h15v-5"/></svg></button></div>
+<div class="actions stack"><button>Installation guide</button><button>Known issues</button></div>
+<small>Codex · 14:12</small></article>
+<div role="status"></div>
+</section>
+<footer><button id="review">Review plan Mobile · v2</button><small>Preview only</small></footer></main>
+<dialog aria-label="Studio · Codex"><header><button id="back" aria-label="Back to results">←</button><strong>Studio · Codex</strong><button id="close" aria-label="Close">×</button></header>
+<section id="list"><input type="search" aria-label="Search conversation" placeholder="Search conversation">
+<div class="tabs"><button aria-pressed="true">Interactions</button><button aria-pressed="false">Media</button></div>
+<div id="rows"></div></section>
+<section id="detail"></section>
+<footer><button id="source">View in conversation</button></footer></dialog>
+<script>
+const $=s=>document.querySelector(s), panel=$('dialog'), list=$('#list'), input=$('input'), detail=$('#detail');
+const entries={links:'Reference material',answered:'Did the app open?',plan:'Mobile · Review a build together',download:'Download APK'};
+let key, row, media=false, approved=false;
+function results(){
+  const rows=$('#rows');
+  rows.replaceChildren();
+  for(const [id,title] of Object.entries(entries)){
+    const message=$('#'+id);
+    if((media&&!input.value)||!message.textContent.toLowerCase().includes(input.value.toLowerCase()))continue;
+    const button=document.createElement('button');
+    if(!rows.children.length){button.className='selected';button.append(document.createElement('b'));button.firstChild.textContent='Latest interaction'}
+    const text=document.createElement('strong'),meta=document.createElement('small');
+    text.textContent=title;
+    meta.textContent=message.lastElementChild.textContent+' · '+(id==='plan'?(approved||'Pending'):id==='answered'?'Answered':'Links');
+    button.append(text,meta);
+    button.onclick=()=>show(id,button);
+    rows.append(button);
+  }
+  if(!rows.children.length)rows.textContent=media?'No media':'No results';
+}
+function show(id,trigger){
+  if(!panel.open){input.value='';$('.tabs button').click()}
+  key=id;
+  list.hidden=!!id;
+  detail.hidden=$('#source').parentElement.hidden=$('#back').hidden=!id;
+  detail.replaceChildren();
+  if(id){
+    row=trigger;
+    const copy=$('#'+id).cloneNode(true);
+    detail.append(...copy.childNodes);
+    detail.scrollTop=0;
+  }
+  if(!panel.open)panel.showModal();
+  (id?$('#back'):row||$('#close')).focus({preventScroll:true});
+}
+$('#open').onclick=()=>{row=null;show()};
+$('#close').onclick=()=>panel.close();
+$('#back').onclick=()=>show();
+$('#review').onclick=()=>show('plan');
+$('#source').onclick=()=>{
+  panel.close();
+  const target=$('#'+key);
+  target.scrollIntoView({block:'center'});
+  target.classList.add('highlight');
+  setTimeout(()=>target.classList.remove('highlight'),1800);
+};
+input.oninput=results;
+for(const button of document.querySelectorAll('.tabs button'))button.onclick=()=>{
+  media=button===button.parentElement.lastElementChild;
+  for(const sibling of button.parentElement.children)sibling.setAttribute('aria-pressed',String(button===sibling));
+  input.value='';results();
+};
+document.addEventListener('click',event=>{
+  if(event.target.matches('.go,.revise')){
+    approved=event.target.matches('.go')?'Approved':'Changes requested';
+    for(const go of document.querySelectorAll('.go,.revise')){go.hidden=true;go.parentElement.lastElementChild.textContent=approved+' · example'}
+    $('#review').hidden=true;
+    results();row=null;
+  }
+  const link=event.target.closest('.actions button');
+  if(link){
+    const section=link.closest('article,section');
+    let status=section.querySelector(':scope > [role=status]');
+    if(!status){status=document.createElement('p');status.role='status';section.append(status)}
+    status.textContent=(link.classList.contains('rich')?'Download':'Link')+' selected · example only';
+    status.scrollIntoView({block:'nearest'});
+  }
+});
+$('#history').scrollTop=$('#history').scrollHeight;
+const initial=location.hash.slice(1);
+if(initial==='list'||Object.hasOwn(entries,initial))show(initial==='list'?null:initial);
+</script></html>

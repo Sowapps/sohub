@@ -16,7 +16,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class Transport
 {
-    private const array INFO = ['name' => 'SoHub', 'version' => '0.1-dev'];
+    private const array INFO = ['name' => 'SoHub', 'version' => \Sowapps\SoHub\Http\Web::RELEASE];
     private Tools $tools;
 
     public function __construct(

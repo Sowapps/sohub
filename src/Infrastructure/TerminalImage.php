@@ -62,7 +62,11 @@ final readonly class TerminalImage implements CaptureRequests
             $row = $this->db->run(<<<'SQL'
                 UPDATE terminal_image SET claimed=true
                 WHERE contact_id=? AND instance_id=? AND host_id=? AND NOT claimed
-                    AND deadline>clock_timestamp() RETURNING ticket,viewer_id
+                    AND deadline>clock_timestamp() AND (automatic_episode IS NULL OR EXISTS (
+                        SELECT FROM session_activity a WHERE a.contact_id=terminal_image.contact_id
+                            AND a.instance_id=terminal_image.instance_id AND a.capture_episode=automatic_episode
+                            AND a.state='unknown' AND a.observed_at>clock_timestamp()-interval '15 seconds'))
+                RETURNING ticket,viewer_id
                 SQL, [$contact,$instance,$context])->fetch(PDO::FETCH_ASSOC);
             if (!$row) return null;
             try {
@@ -77,14 +81,27 @@ final readonly class TerminalImage implements CaptureRequests
         });
     }
 
-    public function request(Context $caller, string $contact): string
+    public function request(Context $caller, string $contact, ?string $episode=null): string
     {
-        $row = $this->db->run("SELECT host_id,instance_id,viewer_id,
+        $row = $this->db->run("SELECT host_id,instance_id,viewer_id,automatic_episode,
+                deadline>clock_timestamp() AND ticket IS NOT NULL AS waiting,
                 CASE WHEN deadline>clock_timestamp() AND image IS NULL THEN ticket END AS current
             FROM terminal_image WHERE contact_id=?
             AND announced_at>clock_timestamp()-interval '20 seconds' FOR UPDATE",[$contact])->fetch(PDO::FETCH_ASSOC);
         if (!$row) throw Fault::hidden();
         $this->viewer($caller,$contact,$row['instance_id'],$row['host_id']);
+        if ($episode!==null) {
+            if ($row['waiting'] || !$this->db->run(<<<'SQL'
+                UPDATE session_activity SET capture_issued=true
+                WHERE contact_id=? AND instance_id=? AND capture_episode=? AND NOT capture_issued
+                    AND state='unknown' AND observed_at-episode_since>=interval '6 seconds'
+                    AND observed_at>clock_timestamp()-interval '15 seconds'
+                RETURNING contact_id
+                SQL,[$contact,$row['instance_id'],$episode])->fetchColumn()) throw Fault::hidden();
+        }
+        if ($row['waiting'] && $row['automatic_episode']!==null) {
+            throw new Fault('rate_limited',429,'Automatic image in progress.',2);
+        }
         if ($row['current'] !== null) {
             // A lost response asks again: same picture in progress, same ticket.
             if ($row['viewer_id'] === $caller->id) {
@@ -95,7 +112,7 @@ final readonly class TerminalImage implements CaptureRequests
         }
         $ticket = (string) Uuid::v4();
         $this->db->run("UPDATE terminal_image SET ticket=?, viewer_id=?, deadline=clock_timestamp()+interval '30 seconds',
-            claimed=false,image=NULL WHERE contact_id=?",[$ticket,$caller->id,$contact]);
+            claimed=false,image=NULL,automatic_episode=? WHERE contact_id=?",[$ticket,$caller->id,$episode,$contact]);
         return $ticket;
     }
 

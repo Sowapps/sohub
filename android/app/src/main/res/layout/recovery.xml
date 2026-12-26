@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:fitsSystemWindows="true" android:fillViewport="true" android:background="@color/paper">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:gravity="center_vertical"
+            android:paddingHorizontal="22dp" android:paddingVertical="36dp">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="@string/recovery_wordmark" android:textStyle="bold"
+                android:textSize="28sp" android:textColor="#1d1d1f"/>
+        <TextView android:id="@+id/recovery_title" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="24dp"
+                android:text="@string/recovery_title" android:textSize="22sp"
+                android:textStyle="bold" android:textColor="#1d1d1f" android:accessibilityHeading="true"/>
+        <TextView android:id="@+id/recovery_detail" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                android:text="@string/recovery_detail" android:textSize="16sp"
+                android:textColor="#605e5c" android:lineSpacingMultiplier="1.2"/>
+        <Button android:id="@+id/recovery_action" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="24dp"
+                android:minHeight="48dp" android:background="@drawable/recovery_button"
+                android:padding="12dp" android:text="@string/recovery_action" android:textAllCaps="false"
+                android:textSize="16sp" android:textColor="@color/paper"/>
+        <TextView android:id="@+id/recovery_version" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="16dp"
+                android:textSize="13sp" android:textColor="#605e5c"/>
+    </LinearLayout>
+</ScrollView>

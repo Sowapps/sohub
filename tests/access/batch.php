@@ -154,5 +154,18 @@ $f->check($card['content']==$content && $card['in_reply_to']===$ids[0] && $card[
 $decision = ['in_reply_to'=>$planId,'content'=>$text('Plan AT · version 2: "GO"')+['answers'=>[['id'=>'decision','values'=>['GO']]]]];
 $call(Operation::Send,$decision,202);
 $call(Operation::Send,$decision,409);
+$item=['label'=>'Get Android','url'=>'https://example.test/a.apk','kind'=>'download'];
+$links=fn(array $link)=>$text('**Latest build**')+['actions'=>['layout'=>'card','items'=>[$link]]];
+foreach (['javascript:void(0)','http://example.test','https://user@example.test','https://a.test/ path'] as $i=>$url) {
+    $f->check($publish($links(['url'=>$url]+$item),$ids[0],'invalid-url-'.$i)['isError'], 'Unsafe URL refused');
+}
+$link=$publish($links($item),$ids[0],'card');
+$f->check(!($link['isError']??false),'Session publishes an HTTPS download');
+$f->check($publish($links(['label'=>'Changed']+$item),$ids[0],'card')['isError'], 'A changed label changes the request');
+$delivery=$call(Operation::Inbox,['contact_point_id'=>$target])['items'][0];
+$call(Operation::Receive,['delivery_id'=>$delivery['id']],revision:$delivery['revision']);
+$matched=$call(Operation::History,['contact_point_id'=>$target,'category'=>'interactions','query'=>'android']);
+$f->check(count($matched['items'])===1 && $matched['items'][0]['content']['actions']['items'][0]==$item,
+    'Interactions include buttons searchable by their label');
 $f->sql('DELETE FROM allowed_contact WHERE context_id=? AND contact_id=?',[$f->id('phone'),$target]);
 $f->check(!$history(), 'Withdrawing the peer also removes every reference');

@@ -158,7 +158,22 @@ final readonly class WebInbox
         return ['id'=>$delivery];
     }
 
-    public function receive(Context $caller, string $delivery, int $revision, ?string $presentation = null): array
+    // The management transaction and receipt cover this exact set. Check
+    // every grant and revision. A stale tail rolls the entire batch back.
+    public function receive(Context $caller, string $delivery, int $revision, ?string $presentation = null, array $following = []): array
+    {
+        $entries = [strtolower($delivery)=>$revision];
+        foreach ($following as $entry) {
+            $id = strtolower($entry->delivery_id);
+            if (!$presentation || isset($entries[$id])) throw Fault::invalid();
+            $entries[$id] = $entry->expected_revision;
+        }
+        ksort($entries);
+        foreach ($entries as $id=>$expected) $this->receiveOne($caller, $id, $expected, $presentation);
+        return ['id'=>$delivery];
+    }
+
+    private function receiveOne(Context $caller, string $delivery, int $revision, ?string $presentation): array
     {
         if ($presentation === 'opened') return $this->opened($caller, $delivery, $revision);
         $item = $this->pending($caller, delivery: $delivery)['items'][0] ?? null;

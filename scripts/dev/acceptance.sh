@@ -50,6 +50,7 @@ if in_part core; then
     step python3 -IB tests/test_speech.py
     step python3 -IB tests/transfer.py
     step python3 -IB tests/android-check.py
+    step python3 -IB tests/version-manifest.py
     step python3 -IB tests/snapshot.py
     step python3 -IB tests/driver.py
 fi

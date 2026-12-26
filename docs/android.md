@@ -1,3 +1,4 @@
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # Android application
 
 The application shows the same pages as the browser, full screen, with the browser engine of the phone. The person keeps their sign-in and their notifications. No store: one signed file.
@@ -8,6 +9,24 @@ The application shows the same pages as the browser, full screen, with the brows
 - **Notifications.** They come from the site, as in the browser. Once the address is verified, they show the name of the application.
 
 The choice belongs to one secret. A page can only be told who opened it by the browser, and this could be imitated: if another secret ever takes the place of the first one, the phone is no longer used until the person agrees again in the settings.
+
+## Launch and recovery
+
+The r4 launcher finished immediately after Android accepted the browser intent. The helper also threw a runtime exception on its main thread if the browser supplied a quality failure with a reason. Either path can end a launch. A report of an immediate return to the home screen cannot identify the cause on that phone.
+
+The [recovery design](design/android-au.md) keeps the browser handoff under observation. A missing provider, rejected launch or ten seconds without a handoff opens recovery. After handoff the launcher waits for navigation or up to 2.5 seconds. A failed navigation, a browser quality error during this interval or a launcher still visible at the end of the interval offers the same recovery. A finished navigation dismisses the launcher. Providers without navigation callbacks leave an ambiguity between an immediate failure and a very quick Back. A later exit needs device evidence.
+
+Recovery opens the configured home page only after a tap, in a browser other than SoHub. Shared items, deep links, the phone fragment and the speech binding are omitted. Return to the source to share again. If no browser can open the address, the person can open Android settings. An optional local speech listener starts off the activity thread.
+
+## Product and source versions
+
+The Android build takes the common product version from `src/Http/Web.php`. Android also needs an increasing installation code. The build uses the commit count of the complete history. Always compare this code and the signing certificate with the previous distributed APK.
+
+Run `python3 -IB scripts/dev/version-manifest.py [REVISION]` in a full Git checkout for a JSON record of the committed tree. The default is HEAD. Use `--history` for the final tree of each earlier contiguous product version along the first-parent history. The script refuses an unknown version at the selected revision or a shallow history. Run `python3 -IB tests/version-manifest.py` for version-only, shared-file, removal, mode, revert and invalid-version checks.
+
+The web component covers `web/` and its HTTP entry point. The server covers PHP sources, migrations, public files, Docker inputs and service scripts. The connector covers the link and protocol sources plus the link launcher and remote scripts. The server and connector share the Composer inputs. Android covers its project and build script. See `SOURCES` and `belongs` in the script for the precise boundaries.
+
+Each fingerprint hashes sorted paths, modes and Git object identifiers with SHA-256. For the HTTP entry point the content digest replaces its object identifier after removing just the product version value. Version-only edits keep the previous fingerprint. `lastChange` records the commit and product label when the source last changed. `changedSincePrevious` compares the two snapshots, so it remains false after a reverted change. The Android reference package is r4 (414), whose build script changed while the product still displayed r3. `androidBaseline` reports that distinction when this history is present. Source fingerprints cannot establish whether a file was built, installed or deployed.
 
 ## Address verification
 
@@ -26,7 +45,7 @@ For an independent installation, set `SOHUB_ANDROID_STORE` to an external privat
 
 ```sh
 # The file to distribute, or downloaded from where people get it. No phone needed.
-python3 scripts/dev/android-check.py apk sohub.apk --version v1.2.0-r4 --cert "$FINGERPRINT" \
+python3 scripts/dev/android-check.py apk sohub.apk --version v1.2.0-r13 --cert "$FINGERPRINT" \
     --previous sohub-previous.apk --origin https://sohub.example
 # The public association alone.
 python3 scripts/dev/android-check.py assetlinks https://sohub.example --cert "$FINGERPRINT"
@@ -34,11 +53,13 @@ python3 scripts/dev/android-check.py assetlinks https://sohub.example --cert "$F
 python3 scripts/dev/android-check.py ready --serial "$SERIAL" --apk sohub.apk   # read only
 python3 scripts/dev/android-check.py open --serial "$SERIAL"                    # brings the application to the front
 python3 scripts/dev/android-check.py observe --serial "$SERIAL"                 # once the page is shown
+python3 scripts/dev/android-check.py diagnose --serial "$SERIAL"                # after an interrupted launch
 ```
 
 - Take the fingerprint from `scripts/dev/android.sh print` or from the record of the installation, not from the file under test. A first release has no previous file: omit `--previous`.
 - `assetlinks` sends anonymous GET and HEAD requests, with and without a query string. It accepts only the exact association, without redirect or a request cookie, and checks that one neighbouring path does not answer 200. A gateway response cookie is reported and discarded. Each probe starts anonymously.
 - `ready` reports the installed version, the notification permission and the link verification of Android. With `--apk`, it proves that the installed file is the same byte for byte. Link verification is not the check that the browser does to hide its address bar.
+- `diagnose` reports a recognized process exit category if available and up to five recent fixed launcher indicators. It reads the package exit history and a filtered log in memory. Exit history may belong to a prior version, indicators may be stale and other processes can use a log tag. The result is always inconclusive. Keep no raw device log.
 - `observe` has two useful answers. `URL BAR VISIBLE` is a failure. `INCONCLUSIVE` proves nothing: the bar may be scrolled away, the browser unsupported or its structure unreadable. Only a person looking at the phone can accept the absence of the bar. It reads the whole screen structure in memory, so run it on a test account. Reading the structure can briefly interrupt other accessibility services.
 
 ## Acceptance on a real phone
@@ -48,6 +69,10 @@ Use a test account and invented content only. Note the date, the phone model, th
 | Case | Action | Expected |
 | --- | --- | --- |
 | Address | Force stop the application, open it, scroll the page down then up. Run `observe` | No address bar seen by the person, and `observe` does not report one |
+| Warm launch | Return to the home screen while SoHub is open, then tap the icon again | The same site is available and the application stays open |
+| Browser return | Wait for a loaded page, use Back, open SoHub again | Back opens no second window. The next launch can reach the site |
+| Unavailable browser | Use a test profile without a full-screen provider | A regular browser can open the home page by explicit choice. With no browser, Android settings remain reachable |
+| Failed handoff | Interrupt opening before the page loads. Repeat with a share | Recovery stays visible after an early return. The alternate route neither loops nor repeats the share |
 | Update | Sign in on the previous file, install the new one over it | The installation is accepted and the sign-in remains |
 | Share a text | From another application, share `sohub-qa-share` to SoHub, choose the test conversation | The text joins the draft once and is not sent |
 | Share pictures | Share one, then two invented pictures | Each appears once in the draft of the chosen conversation |
@@ -59,5 +84,7 @@ Use a test account and invented content only. Note the date, the phone model, th
 | Speech fallback | Disable speech on the phone, then dictate again | The server answers and the setting says so |
 
 ## Device evidence
+
+After an Android build, run `python3 -IB tests/android-launch.py` with `SOHUB_ANDROID_TOOLS` set. It uses the two existing browser libraries and JDK from the build environment. A synthetic browser event reproduces the default helper exception on a host JVM. A simulated Android handler runs posted callbacks immediately. The test checks the replacement callback, early return, successful completion, errors and late notifications. It exercises no real Android lifecycle or browser.
 
 A development host may have neither a connected phone nor an emulator. Offline tests (`python3 tests/android-check.py`) use fixtures: they do not show that the commands of a real phone give those formats. A real phone is needed for the start, the address bar, sharing, notifications, the speed and download of speech and the update. The infrastructure owner provisions test resources. The device checks do not sign in or read private messages.

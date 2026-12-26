@@ -1,8 +1,14 @@
 # Interface guide
 
+Follow [session controls](session-au.html) for immediate cancellation. Do not rely on an activity label to enable a command. An unavailable session gets immediate feedback, never a delayed keystroke. A sent command and a confirmed dismissal are different outcomes. Keep the delivery queue intact. A persistent unknown screen creates at most one temporary image in the authorized foreground thread.
+
+## One destination and an explicit fallback
+
+Use the [interaction detail](drawer-au.md) from both the shortcut and the list. Only “View in conversation” moves the chat. Return to the same list position. Keep text and actionable links usable without layout hints. Use the [Android recovery screen](android-au.md) if the browser handoff fails. Do not silently close or retry in a loop.
+
 ## One reply, one decision
 
-Use the [message study](message-at.html) for a reply with several sources, media and an interaction. Text stays independent, with Markdown and its original source. Show each source as a separate quote link before the body, then the image rail and one interactive card. The normal controls and time belong to the whole bubble. Hide only a generated legacy fallback, never the author's introduction. Keep the latest version of a pending plan reachable after subsequent text. A shortcut scrolls to the actual decision, it cannot approve it. A resolved or obsolete card has no active GO.
+Use the [message study](message-at.html) for a reply with several sources, media and an interaction. Text stays independent, with Markdown and its original source. Show each source as a separate quote link before the body, then the image rail and one interactive card. The normal controls and time belong to the whole bubble. Hide only a generated legacy fallback, never the author's introduction. Keep the latest version of a pending plan reachable after subsequent text. A shortcut opens the drawer without approving. A resolved or obsolete card has no active GO.
 
 See also [archive counts](archives-at.md) and [availability](quota-at.md). A count is a separate navigation target. A quota observation is distinct from a live session state.
 

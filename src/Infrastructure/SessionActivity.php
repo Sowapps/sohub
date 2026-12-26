@@ -139,13 +139,18 @@ final class SessionActivity
     {
         $row = $db->run(<<<'SQL'
             SELECT client, server_name AS server, project,
+                CASE WHEN a.state='unknown' AND NOT a.capture_issued AND a.observed_at-a.episode_since>=interval '6 seconds'
+                    AND a.observed_at>statement_timestamp()-interval '15 seconds' THEN a.capture_episode END AS capture_hint,
                 CASE WHEN a.observed_at + interval '15 seconds' > statement_timestamp() THEN state ELSE 'unknown' END AS state,
                 to_char(a.observed_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS observed_at
             FROM session_activity a JOIN contact_point p ON p.id=a.contact_id AND p.instance_id=a.instance_id
             WHERE contact_id=?
             SQL, [$contact])->fetch(PDO::FETCH_ASSOC);
         if (!$row) return [];
-        if ($closed) $row['state']='offline';
+        if ($closed) {
+            $row['state']='offline';
+            unset($row['capture_hint']);
+        }
         return ['activity'=>array_filter($row,static fn ($v) => $v !== null)];
     }
 }

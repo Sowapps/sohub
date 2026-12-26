@@ -49,7 +49,7 @@
     text-transform:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
 }
 .drawerHeading button { font-size:1.5rem; font-weight:400; padding:0; width:44px }
-#threadDrawer input { flex:none; margin:10px 2px; padding:0 12px; min-height:44px; border:1px solid var(--muted); border-radius:10px }
+#threadDrawer > input { flex:none; margin:10px 2px; padding:0 12px; min-height:44px; border:1px solid var(--muted); border-radius:10px }
 .drawerTabs button { flex:1; padding-inline:4px; border-radius:0; border-bottom:3px solid transparent; overflow-wrap:anywhere }
 .drawerTabs [aria-pressed=true] { color:var(--accent) }
 .drawerBody { flex:auto; min-height:70px; padding:6px 4px 18px; overflow:auto; overscroll-behavior:contain }
@@ -71,3 +71,35 @@
 #threadDrawer .drawerTile .imageRail button { width:100%; height:auto; aspect-ratio:1.55 }
 .drawerTile > button { padding:4px; width:100%; color:var(--accent); font-size:.8125rem }
 .savedPicture img { display:block; width:100%; object-fit:cover; aspect-ratio:1.55; border-radius:12px; margin-bottom:6px }
+
+.drawerDetail {
+    flex:auto; min-height:70px; padding:12px 4px 18px; overflow:auto;
+    overscroll-behavior:contain; overflow-wrap:anywhere; line-height:1.45;
+}
+.drawerDetail > small { display:block; margin-bottom:8px; color:var(--muted) }
+.drawerSource { color:var(--accent); border-top:1px solid var(--line); border-radius:0; flex:none }
+.drawerDetail .questionCard { margin:10px 0 }
+.drawerDetail .questionField { min-width:0 }
+.drawerDetail select { min-width:0; max-width:100% }
+.drawerDetail .messageBody p { white-space:pre-wrap }
+
+/* Message links share one treatment in the conversation and the drawer. */
+.messageActions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:10px 0; min-width:0 }
+.messageActions a {
+    display:flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; color:var(--accent);
+    background:white; border:1px solid currentColor; border-radius:10px; padding:8px 12px;
+    min-width:44px; min-height:44px; max-width:100%; font-size:.9375rem; font-weight:600; overflow-wrap:anywhere;
+}
+.messageActions a:hover { background:#fff8f2 }
+.messageActions a:focus-visible { outline:2px solid currentColor; outline-offset:2px }
+.messageActions svg { width:20px; height:20px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+.messageActions small { display:block; margin-top:3px; color:var(--muted); font-size:.8125rem; font-weight:400; overflow-wrap:anywhere }
+.messageActions:is([data-layout=full],[data-layout=stack],[data-layout=card]) a { width:100% }
+.messageActions[data-layout=icon] a { padding:8px }
+.messageActions[data-layout=card] a { justify-content:space-between; padding:14px }
+.messageActions[data-layout=card] svg { order:1 }
+.questionCard .planAlternative {
+    min-height:44px; width:100%; margin:0; background:white;
+    border:1px solid var(--accent); color:var(--accent); overflow-wrap:anywhere;
+}
+.drawerDetail .planCard .questionSend { font-size:1.0625rem; font-weight:700 }

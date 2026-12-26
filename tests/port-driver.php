@@ -10,6 +10,7 @@ use Sowapps\SoHub\Protocol\Operation;
 use Symfony\Component\Uid\Uuid;
 
 require dirname(__DIR__).'/vendor/autoload.php';
+require __DIR__.'/cancel.php';
 
 $binding = new class implements SessionBinding {
     public bool $live = false;
