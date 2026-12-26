@@ -373,6 +373,7 @@ async function revealMessage(chat, id, direct = false) {
         log.scrollTop += row.getBoundingClientRect().top-log.getBoundingClientRect().top
             - Math.max(0,(log.clientHeight-row.offsetHeight)/2);
         log.dispatchEvent(new Event('sohub-reveal'));
+        chat.highlight?.row.classList.remove('highlight');
         row.classList.add('highlight');
         const highlight = chat.highlight = {id, row};
         setTimeout(()=>{
@@ -698,7 +699,9 @@ async function syncHistory(older = false, background = false, supplement = false
             if (!lateRead(epoch)) chat.updated = Date.now();
             // Keep earlier pages only when they overlap the new, authorized page.
             const start = chat.history.findIndex(item => item.id === rows[0]?.id);
-            const sameTail = chat.history.at(-1)?.id === rows.at(-1)?.id;
+            // A local send can append to history before the next server read.
+            const sameTail = chat.confirmedTail === rows.at(-1)?.id;
+            chat.confirmedTail = rows.at(-1)?.id;
             const preserve = (chat.expanded && sameTail) || chat.reading || chat.reply || $('#history .questionCard:focus-within');
             const overlap = sameScope && cursor && !chat.resetWindow;
             // Keep the recent conversation already read in this tab. The

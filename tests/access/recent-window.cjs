@@ -105,6 +105,8 @@ module.exports=async function recentWindow(context,base) {
         assert.deepEqual(await ids(),rows.slice(0,42).reverse().map(row=>row.id));
         await page.locator('#jumpLatest').click();
         await page.locator('#history article.highlight').filter({hasText:'Row 554 '}).waitFor();
+        await page.evaluate(()=>revealMessage(active,active.history[3].id));
+        assert.equal(await page.locator('#history article.highlight').count(),1);
         await page.waitForFunction(()=>document.querySelector('#jumpLatest').textContent.includes('Dernier message'));
         await page.locator('#jumpLatest').click();
         await page.waitForFunction(()=>!active.reading);
@@ -116,9 +118,13 @@ module.exports=async function recentWindow(context,base) {
         await page.waitForFunction(()=>active.reading);
         await page.locator('#jumpLatest').click();
         await page.waitForFunction(()=>!active.reading);
-        rows.unshift(message(566));
+        const sent=message(566);
+        sent.direction='outgoing';
+        rows.unshift(sent);
+        await page.evaluate(item=>active.history.push({id:item.id,text:item.content.text,direction:item.direction}),sent);
         await refresh();
         assert((await ids()).length<=25);
+        assert.equal((await ids()).at(-1),sent.id);
         assert.deepEqual(errors,[]);
         console.log('Bounded deltas, changed receipt, direct jump, reduced access, burst, reader and expired cursor passed');
     } finally {await page.close();}
