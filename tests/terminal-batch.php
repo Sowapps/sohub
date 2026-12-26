@@ -177,4 +177,3 @@ try {
     foreach (glob($dir.'/*') as $path) unlink($path);
     rmdir($dir);
 }
-

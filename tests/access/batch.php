@@ -156,4 +156,3 @@ $call(Operation::Send,$decision,202);
 $call(Operation::Send,$decision,409);
 $f->sql('DELETE FROM allowed_contact WHERE context_id=? AND contact_id=?',[$f->id('phone'),$target]);
 $f->check(!$history(), 'Withdrawing the peer also removes every reference');
-

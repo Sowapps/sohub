@@ -29,4 +29,3 @@ An agent answers a group using the first message as `in_reply_to`. On an authori
 - `php tests/terminal-batch.php` checks negotiation and fallback, mixed or duplicate members, limits, contention on the last delivery, lost evidence and withdrawal.
 - `python3 -IB tests/terminal.py codex claude` exercises both native clients against the local synthetic model. Five messages including the third one's image produce one ordered input and one correlated reply. Replaying a request or losing reply confirmation cannot produce a second input.
 - The browser bridge keeps a quoted reply between two otherwise compatible messages and requires three independent native turns.
-
