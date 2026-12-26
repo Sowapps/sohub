@@ -27,9 +27,12 @@ import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -75,6 +78,20 @@ public final class SpeechService extends Service {
         cipher.init(mode, new SecretKeySpec(key, "AES"), new GCMParameterSpec(TAG * 8, iv, at, IV));
         cipher.updateAAD(bound);
         return cipher;
+    }
+
+    // The marks of the last requests, far more than a minute can hold.
+    private static final Set<String> MARKS = Collections.newSetFromMap(new LinkedHashMap<String, Boolean>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Boolean> eldest) {
+            return size() > 2000;
+        }
+    });
+
+    private static boolean fresh(String mark) {
+        synchronized (MARKS) {
+            return MARKS.add(mark);
+        }
     }
 
     private String state() {
@@ -137,12 +154,13 @@ public final class SpeechService extends Service {
 
     private void answer(Socket caller) {
         try (Socket socket = caller) {
-            // Short until the caller is known.
+            // Short for the whole request, so that a slow caller never holds the place of the page.
+            long until = System.currentTimeMillis() + 3_000;
             socket.setSoTimeout(2_000);
             DataInputStream in = new DataInputStream(new BufferedInputStream(socket.getInputStream()));
-            String[] first = line(in).split(" ");
+            String[] first = line(in, until).split(" ");
             Map<String, String> headers = new HashMap<>();
-            for (String row = line(in); !row.isEmpty(); row = line(in)) {
+            for (String row = line(in, until); !row.isEmpty(); row = line(in, until)) {
                 int colon = row.indexOf(':');
                 if (colon < 1 || headers.size() > 60) return;
                 headers.put(row.substring(0, colon).trim().toLowerCase(Locale.ROOT), row.substring(colon + 1).trim());
@@ -160,9 +178,13 @@ public final class SpeechService extends Service {
                 reply(socket, 400, NONE);
                 return;
             }
-            socket.setSoTimeout(10_000);
             byte[] sealed = new byte[size];
-            in.readFully(sealed);
+            until += 5_000;
+            for (int at = 0; at < size; ) {
+                int got = in.read(sealed, at, size - at);
+                if (got < 0 || System.currentTimeMillis() > until) return;
+                at += got;
+            }
             byte[] plain;
             try {
                 plain = cipher(Cipher.DECRYPT_MODE, sealed, 0, "page".getBytes(StandardCharsets.UTF_8)).doFinal(sealed, IV, size - IV);
@@ -171,7 +193,8 @@ public final class SpeechService extends Service {
                 return;
             }
             // An old request heard by another application is never played again.
-            if (Math.abs(System.currentTimeMillis() - ByteBuffer.wrap(plain, 1, 8).getLong()) > 60_000) {
+            if (Math.abs(System.currentTimeMillis() - ByteBuffer.wrap(plain, 1, 8).getLong()) > 60_000
+                || !fresh(hex(Arrays.copyOfRange(plain, 9, HEAD)))) {
                 reply(socket, 403, NONE);
                 return;
             }
@@ -270,10 +293,10 @@ public final class SpeechService extends Service {
         socket.getOutputStream().flush();
     }
 
-    private static String line(InputStream in) throws IOException {
+    private static String line(InputStream in, long until) throws IOException {
         StringBuilder text = new StringBuilder();
         for (int value; (value = in.read()) != '\n'; ) {
-            if (value < 0 || text.length() > 8000) throw new IOException("Unreadable request");
+            if (value < 0 || text.length() > 8000 || System.currentTimeMillis() > until) throw new IOException("Unreadable request");
             if (value != '\r') text.append((char) value);
         }
         return text.toString();

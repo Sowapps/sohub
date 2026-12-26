@@ -76,7 +76,7 @@ const attachments = (() => {
         if (!editable(chat)) return;
         chat.selecting = (chat.selecting || 0) + 1;
         controls();
-        try { await read(); }
+        try { return await read(); }
         finally {
             --chat.selecting;
             if (editable(chat)) controls();
@@ -85,13 +85,18 @@ const attachments = (() => {
     function add(chat,files) {
         return selecting(chat,()=>decode(chat,files));
     }
+    // Gives back the files that really joined the draft.
     async function decode(chat, files) {
+        const joined = [];
         if (!editable(chat)) return;
         if (!allowed(chat)) return notice(chat,t.noImages);
         chat.files ??= [];
         if (chat.files.length + files.length > 4) return notice(chat,t.imageLimit);
         for (const file of files) {
-            if (!formats.includes(file.type) || !file.size || file.size > 8388608) return notice(chat,t.imageLimit);
+            if (!formats.includes(file.type) || !file.size || file.size > 8388608) {
+                notice(chat,t.imageLimit);
+                return joined;
+            }
             const url = URL.createObjectURL(file);
             const image = new Image();
             image.src = url;
@@ -102,7 +107,8 @@ const attachments = (() => {
                 }
             } catch {
                 URL.revokeObjectURL(url);
-                return notice(chat,t.imageLimit);
+                notice(chat,t.imageLimit);
+                return joined;
             }
             const item = {id:crypto.randomUUID(), file, url};
             chat.files.push(item);
@@ -110,7 +116,9 @@ const attachments = (() => {
             item.ready = schedule(file);
             notice(chat,'');
             $('#imageRail').lastChild?.scrollIntoView({block:'nearest',inline:'end'});
+            joined.push(file);
         }
+        return joined;
     }
 
     async function paste(chat) {

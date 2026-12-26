@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import com.google.androidbrowserhelper.trusted.LauncherActivity;
+import java.util.Locale;
 
 /** Opens the site in the browser engine of the phone, full screen. The person keeps their sign-in and notifications. */
 public final class LaunchActivity extends LauncherActivity {
@@ -15,11 +16,14 @@ public final class LaunchActivity extends LauncherActivity {
     @Override
     protected Uri getLaunchingUrl() {
         Uri page = super.getLaunchingUrl();
-        // A notification or a link already says where to go. Only a plain start introduces the phone to the page.
-        // What another application writes there about the phone is never passed on.
         String place = page.getFragment();
-        if ((place != null && !place.contains("phone")) || !BuildConfig.ORIGIN.equals(page.getScheme() + "://" + page.getHost())) return page;
-        return page.buildUpon().encodedFragment("phone=" + SpeechService.token(this)).build();
+        boolean phone = place != null && place.toLowerCase(Locale.ROOT).contains("phone");
+        // A notification or a link already says where to go.
+        if (place != null && !phone) return page;
+        // What another application writes there about the phone is never passed on, whatever the address looks like.
+        Uri.Builder clean = page.buildUpon().fragment(null);
+        boolean site = BuildConfig.ORIGIN.equalsIgnoreCase(page.getScheme() + "://" + page.getAuthority());
+        return site ? clean.encodedFragment("phone=" + SpeechService.token(this)).build() : clean.build();
     }
 
     @Override

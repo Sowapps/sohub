@@ -44,6 +44,15 @@
         const words = [text && '« '+(text.length > 60 ? text.slice(0,60)+'…' : text)+' »',files.length && files.length+' '+t.image.toLowerCase()].filter(Boolean);
         if (bar) bar.firstChild.textContent = t.sharedReady+' '+words.join(' · ');
     }
+    // Only what remains is kept, at once: nothing joins twice.
+    async function remain() {
+        if (!text && !files.length) return void await forget();
+        const store = await caches.open('sohub-share');
+        await store.put('/app/share/text',new Response(text,{headers:{'X-At':String(Date.now())}}));
+        for (const key of await store.keys()) if (!key.url.endsWith('/text')) await store.delete(key);
+        for (const [index,file] of files.entries()) await store.put('/app/share/'+index,new Response(file,{headers:{'Content-Type':file.type}}));
+        name();
+    }
     // The draft saved in this conversation comes back first, however long it takes. What the conversation refuses stays
     // shared, for another one.
     async function join(chat) {
@@ -57,20 +66,18 @@
                 field.value += (field.value && !/\s$/.test(field.value) ? '\n' : '')+text;
                 field.dispatchEvent(new Event('input',{bubbles:true}));
                 text = '';
+                await remain();
             }
             if (files.length) {
-                const before = chat.files?.length || 0;
-                await attachments.add(chat,files);
-                files = files.slice((chat.files?.length || 0)-before);
+                const joined = await attachments.add(chat,files) || [];
+                files = files.filter(file => !joined.includes(file));
             }
-            // Only what remains is kept: nothing joins twice.
-            if (!text && !files.length) return void await forget();
-            const store = await caches.open('sohub-share'), at = {headers:{'X-At':String(Date.now())}};
-            for (const key of await store.keys()) await store.delete(key);
-            await store.put('/app/share/text',new Response(text,at));
-            for (const [index,file] of files.entries()) await store.put('/app/share/'+index,new Response(file,{headers:{'Content-Type':file.type}}));
-            name();
-        } finally { joining = false; }
+            await remain();
+        } finally {
+            joining = false;
+            // Another conversation was opened meanwhile.
+            if (active && active !== chat && (text || files.length)) void join(active);
+        }
     }
     document.addEventListener('sohub-contact',() => { if (active && (text || files.length)) void join(active); });
     // Leaving the page keeps the share, signing out does not.
