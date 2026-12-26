@@ -23,13 +23,18 @@ import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 
 /**
  * Speech to text on the phone itself, for the SoHub page only. It answers on the loopback address, to the exact origin of the
@@ -39,21 +44,40 @@ public final class SpeechService extends Service {
     static final int PORT = 47821;
     private static final int RATE = 16000, LIMIT = RATE * 2 * 62;
     private static final long REST = 5 * 60_000;
+    private final String nonce = random(16);
     private Model model;
     private ServerSocket door;
     private ExecutorService workers;
     private OfflineRecognizer recognizer;
     private long used;
 
+    private static String random(int size) {
+        byte[] raw = new byte[size];
+        new SecureRandom().nextBytes(raw);
+        return hex(raw);
+    }
+
+    private static String hex(byte[] raw) {
+        StringBuilder text = new StringBuilder();
+        for (byte value : raw) text.append(String.format("%02x", value));
+        return text.toString();
+    }
+
+    private String proof(String words) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(token(this).getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            return hex(mac.doFinal(words.getBytes(StandardCharsets.UTF_8)));
+        } catch (GeneralSecurityException error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     static synchronized String token(Context context) {
         SharedPreferences memory = context.getSharedPreferences("speech", Context.MODE_PRIVATE);
         String token = memory.getString("token", null);
         if (token == null) {
-            byte[] raw = new byte[24];
-            new SecureRandom().nextBytes(raw);
-            StringBuilder text = new StringBuilder();
-            for (byte value : raw) text.append(String.format("%02x", value));
-            token = text.toString();
+            token = random(24);
             memory.edit().putString("token", token).commit();
         }
         return token;
@@ -68,19 +92,23 @@ public final class SpeechService extends Service {
     public void onCreate() {
         super.onCreate();
         model = new Model(this);
-        workers = Executors.newFixedThreadPool(3);
+        workers = new ThreadPoolExecutor(1, 24, 30, TimeUnit.SECONDS, new SynchronousQueue<>());
         try {
             door = new ServerSocket(PORT, 8, InetAddress.getByName("127.0.0.1"));
         } catch (IOException busy) {
-            return; // The page falls back on the service of the installation.
+            return; // Another application holds the address. It cannot prove itself, so the page uses the installation.
         }
         workers.execute(() -> {
             while (!door.isClosed()) {
                 try {
                     Socket caller = door.accept();
-                    workers.execute(() -> answer(caller));
-                } catch (IOException | java.util.concurrent.RejectedExecutionException closed) {
-                    return;
+                    try {
+                        workers.execute(() -> answer(caller));
+                    } catch (java.util.concurrent.RejectedExecutionException full) {
+                        caller.close();
+                    }
+                } catch (IOException closed) {
+                    if (door.isClosed()) return;
                 }
             }
         });
@@ -100,7 +128,8 @@ public final class SpeechService extends Service {
 
     private void answer(Socket caller) {
         try (Socket socket = caller) {
-            socket.setSoTimeout(10_000);
+            // Short until the caller is known.
+            socket.setSoTimeout(2_000);
             DataInputStream in = new DataInputStream(new BufferedInputStream(socket.getInputStream()));
             String[] first = line(in).split(" ");
             Map<String, String> headers = new HashMap<>();
@@ -117,8 +146,13 @@ public final class SpeechService extends Service {
                 reply(socket, 204, "");
                 return;
             }
+            // Proves to the page that this is the application, and gives it what its own proof must answer to.
+            if (first[0].equals("GET") && first[1].matches("/hello\\?[0-9a-f]{32}")) {
+                reply(socket, 200, "{\"proof\":\"" + proof("phone " + first[1].substring(7)) + "\",\"nonce\":\"" + nonce + "\"}");
+                return;
+            }
             String given = headers.getOrDefault("x-sohub-phone", "");
-            if (!MessageDigest.isEqual(given.getBytes(StandardCharsets.UTF_8), token(this).getBytes(StandardCharsets.UTF_8))) {
+            if (!MessageDigest.isEqual(given.getBytes(StandardCharsets.UTF_8), proof("page " + nonce).getBytes(StandardCharsets.UTF_8))) {
                 reply(socket, 403, "");
                 return;
             }
@@ -138,6 +172,7 @@ public final class SpeechService extends Service {
                         reply(socket, 400, "");
                         return;
                     }
+                    socket.setSoTimeout(10_000);
                     byte[] sound = new byte[size];
                     in.readFully(sound);
                     if (!model.state().startsWith("ready")) {

@@ -140,7 +140,7 @@ $connection = static function () use ($offers, $escape, $label) {
                     <label for="phoneSwitch"><?= $label('phoneSpeech') ?></label>
                     <button id="phoneSwitch" type="button" class="modeSwitch" role="switch" aria-checked="false" aria-describedby="phoneState"><i></i></button>
                 </div>
-                <p class="meta"><?= $label('phoneHelp') ?></p>
+                <p class="meta"><?= $label('phoneSpeechHelp') ?></p>
                 <p id="phoneState" role="status"></p>
                 <button id="phoneModel" type="button"></button>
             </div>

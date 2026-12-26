@@ -6,12 +6,23 @@
 (() => {
     if (location.hash === '#shared') history.replaceState(history.state,'',location.pathname);
     if (!window.caches || !document.querySelector('#rows')) return;
-    let text = '', files = [], bar;
+    let text = '', files = [], bar, joining = false;
     const forget = () => { bar?.remove(); text = ''; files = []; return caches.delete('sohub-share'); };
+    // A share belongs to the person who last used SoHub on this device, for an hour. Nobody else ever sees it.
+    function mine() {
+        const owner = document.body.dataset.owner || '';
+        try {
+            const former = localStorage.getItem('sohub.share.owner');
+            localStorage.setItem('sohub.share.owner',owner);
+            return !!owner && former === owner;
+        } catch { return false; }
+    }
     async function read() {
+        const same = mine();
         if (!await caches.has('sohub-share')) return;
-        const store = await caches.open('sohub-share');
-        text = await (await store.match('/app/share/text'))?.text() || '';
+        const store = await caches.open('sohub-share'), words = await store.match('/app/share/text');
+        if (!same || !words || Date.now()-Number(words.headers.get('X-At')) > 3600000) return forget();
+        text = await words.text();
         for (const key of await store.keys()) {
             if (key.url.endsWith('/text')) continue;
             const blob = await (await store.match(key)).blob();
@@ -27,17 +38,28 @@
         document.querySelector('#rows').before(bar);
         if (active) directory('contacts');
     }
-    // The draft saved in this conversation comes back first.
+    // The draft saved in this conversation comes back first, however long it takes. What the conversation refuses stays
+    // shared, for another one.
     async function join(chat) {
-        for (let n = 0; n < 100 && recovery.pending(chat); n++) await new Promise(resolve => setTimeout(resolve,100));
-        if (active !== chat || !canWrite(chat.point) || (!text && !files.length)) return;
-        const field = document.querySelector('#draft'), pictures = files;
-        if (text) {
-            field.value += (field.value && !/\s$/.test(field.value) ? '\n' : '')+text;
-            field.dispatchEvent(new Event('input',{bubbles:true}));
-        }
-        await forget();
-        if (pictures.length) await attachments.add(chat,pictures);
+        if (joining) return;
+        joining = true;
+        try {
+            while (active === chat && recovery.pending(chat)) await new Promise(resolve => setTimeout(resolve,100));
+            if (active !== chat || !canWrite(chat.point)) return;
+            if (text) {
+                const field = document.querySelector('#draft');
+                field.value += (field.value && !/\s$/.test(field.value) ? '\n' : '')+text;
+                field.dispatchEvent(new Event('input',{bubbles:true}));
+                text = '';
+            }
+            if (files.length) {
+                const before = chat.files?.length || 0;
+                await attachments.add(chat,files);
+                files = files.slice((chat.files?.length || 0)-before);
+                if (active !== chat) return;
+            }
+            if (!text && !files.length) await forget();
+        } finally { joining = false; }
     }
     document.addEventListener('sohub-contact',() => { if (active && (text || files.length)) void join(active); });
     // Leaving the page keeps the share, signing out does not.

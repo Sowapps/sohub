@@ -13,9 +13,24 @@ const phone = (() => {
         history.replaceState(history.state,'',location.pathname+location.search);
     }
     let rest = 0;
+    const hex = bytes => [...new Uint8Array(bytes)].map(value => value.toString(16).padStart(2,'0')).join('');
+    async function proof(words) {
+        const key = await crypto.subtle.importKey('raw',new TextEncoder().encode(read(secret) || '-'),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+        return hex(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(words)));
+    }
+    // Any application of the phone can answer on this address. This one first proves that it knows the secret, which never
+    // travels, and only then receives a request. Asked again each time: the application can have been closed meanwhile.
+    async function greet() {
+        const nonce = hex(crypto.getRandomValues(new Uint8Array(16)));
+        const answer = await fetch(base+'/hello?'+nonce,{cache:'no-store',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(3000)});
+        const reply = answer.ok ? await answer.json() : {};
+        if (reply.proof !== await proof('phone '+nonce) || !/^[0-9a-f]{32}$/.test(reply.nonce)) throw new Error('unknown application');
+        return proof('page '+reply.nonce);
+    }
     async function call(path, options = {}, time = 5000) {
+        const pass = await greet();
         const answer = await fetch(base+path,{cache:'no-store',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(time),...options,
-            headers:{'X-SoHub-Phone':read(secret) || '',...options.headers}});
+            headers:{'X-SoHub-Phone':pass,...options.headers}});
         if (!answer.ok) throw Object.assign(new Error('phone'),{status:answer.status});
         return answer.json();
     }

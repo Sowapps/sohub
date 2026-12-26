@@ -120,6 +120,10 @@ final readonly class Web
 
     private function respond(Request $request): Response
     {
+        if ($request->getPathInfo() === '/app/share') {
+            // Normally handled on the device by the worker. Before its first start the page opens without the share.
+            return new \Symfony\Component\HttpFoundation\RedirectResponse('/app/', 303);
+        }
         if ($request->getRealMethod() !== 'GET' && $request->headers->get('Origin') !== $this->origin) {
             return new Response('', 403);
         }

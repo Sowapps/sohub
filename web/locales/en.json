@@ -338,7 +338,7 @@
     "liveDictation": "Live dictation",
     "liveHelp": "The text appears while you speak. The last words can still change.",
     "phoneSpeech": "Dictation on this phone",
-    "phoneHelp": "The AI runs on your phone. If it does not answer, the server takes over.",
+    "phoneSpeechHelp": "The AI runs on your phone. If it does not answer, the server takes over.",
     "phoneAbsent": "To install: 670 MB, on Wi-Fi.",
     "phoneLoading": "Downloading: %d%",
     "phoneChecking": "Checking the file…",

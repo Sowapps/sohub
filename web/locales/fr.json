@@ -338,7 +338,7 @@
     "liveDictation": "Dictée en direct",
     "liveHelp": "Le texte s’écrit pendant que tu parles. Les derniers mots peuvent encore changer.",
     "phoneSpeech": "Dictée sur ce téléphone",
-    "phoneHelp": "L’IA tourne sur ton téléphone. S’il ne répond pas, le serveur prend le relais.",
+    "phoneSpeechHelp": "L’IA tourne sur ton téléphone. S’il ne répond pas, le serveur prend le relais.",
     "phoneAbsent": "À installer : 670 Mo, en Wi-Fi.",
     "phoneLoading": "Téléchargement : %d %",
     "phoneChecking": "Vérification du fichier…",

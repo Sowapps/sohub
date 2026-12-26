@@ -194,11 +194,11 @@
             // The provisional words may cover less than this passage, or more after a cut at a pause.
             let text = '', failed = false;
             try { text = await write(all); } catch { failed = true; }
-            if (!text && job.tail && covered <= all.length) text = job.tail.trim();
+            if (!text && covered && covered <= all.length) text = job.tail.trim();
             else if (failed) text = '';
             // What could not be written leaves a visible mark in its place.
             if (failed && (!text || all.length-covered > RATE/2)) { job.lost = true; text = (text+' […]').trim(); }
-            if (text || job.tail) words.push({job,chat:job.chat,text,sound:all,covered});
+            if (text || covered) words.push({job,chat:job.chat,text,sound:all,covered});
             place();
         });
     }
@@ -257,7 +257,8 @@
         draw();
         if (job.length > RATE/4) hand(job,pcm(job.chunks,job.length));
         job.chunks = [];
-        await job.work;
+        // A correction can ask for the end of a passage again.
+        for (let work; work !== job.work;) await (work = job.work);
         if (job.lost) touch.say(t.dictateFailed);
         if (session === job) session = null;
         button.style.removeProperty('--level');

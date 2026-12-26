@@ -29,6 +29,7 @@ final class Model {
     private final DownloadManager downloads;
     private final SharedPreferences memory;
     private boolean checking;
+    private int round;
 
     Model(Context context) {
         this.context = context;
@@ -62,7 +63,8 @@ final class Model {
         }
         if (finished == FILES.length) {
             checking = true;
-            new Thread(this::check).start();
+            int current = round;
+            new Thread(() -> check(current)).start();
             return "checking 100";
         }
         return "loading " + Math.min(99, done * 100 / SIZE);
@@ -98,10 +100,12 @@ final class Model {
     }
 
     // A file that differs from the published one is never loaded.
-    private void check() {
+    private void check(int current) {
         boolean good = true;
         for (String[] item : FILES) good = good && item[1].equals(digest(file(item[0])));
         synchronized (this) {
+            // Removed or asked again meanwhile: this result is about files that are gone.
+            if (current != round) return;
             checking = false;
             if (good) memory.edit().putBoolean("ready", true).remove("downloads").apply();
             else fail();
@@ -115,6 +119,8 @@ final class Model {
     }
 
     private void clear() {
+        round++;
+        checking = false;
         for (String id : memory.getString("downloads", "").split(",")) if (!id.isEmpty()) downloads.remove(Long.parseLong(id));
         memory.edit().remove("downloads").remove("ready").apply();
         for (String[] item : FILES) file(item[0]).delete();
