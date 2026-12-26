@@ -85,6 +85,10 @@ try {
         return;
     }
     require __DIR__.'/access/replies.php';
+    if (in_array('--pressure', $argv, true)) {
+        require __DIR__.'/access/pressure.php';
+        return;
+    }
     if (in_array('--offers', $argv, true)) {
         require __DIR__.'/offers.php';
         echo "Offer checks passed.\n";

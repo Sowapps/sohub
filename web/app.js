@@ -313,7 +313,8 @@ function controls() {
 
 function historyRows(chat,result,head) {
     return result.items.filter(item => (item.contact_point_id === chat.point.id || result.history_scope)
-            && !(head && chat.sending && item.original_request_id === head.intent.request_id)).reverse().map(item => ({
+            && !(head && (chat.sending || head.uncertain) && item.direction === 'outgoing'
+                && item.contact_point_id === chat.point.id && item.original_request_id === head.intent.request_id)).reverse().map(item => ({
             unopened:item.unopened ? item.deliveries[0] : undefined,
             earlier:item.contact_point_id === chat.point.id ? null : item.contact_point_id,
             queuedAt:item.queued_at, startedAt:item.started_at, withheldAt:item.withheld_at, withdrawnAt:item.withdrawn_at, forcedAt:item.forced_at, placedAt:item.placed_at, expiresAt:item.expires_at, answers:!!item.content?.answers, answered:item.answered,
@@ -596,6 +597,8 @@ async function replacement(id) {
     return result.archived_at && result.successor_id;
 }
 
+// A resumed window needs one new authorized read even while its outbox is busy.
+const waking = chat => chat.historyEpoch !== undefined && chat.historyEpoch !== readEpoch;
 async function syncHistory(older = false, background = false, supplement = false, retrying = false) {
     const chat = active;
     if (!chat || !rights.includes('messages.list') || chat.syncing || !navigator.onLine) return;
@@ -604,7 +607,9 @@ async function syncHistory(older = false, background = false, supplement = false
     const generation = chat.change || 0;
     const visit = chat.visit;
     const currentVisit = () => active === chat && chat.visit === visit && !blocked;
-    const first = !older && !chat.updated && !chat.history.length;
+    const resumed = !older && waking(chat);
+    const first = !older && ((!chat.updated && !chat.history.length)
+        || (resumed && !chat.expanded && !chat.reading && !chat.reply && !$('#history .questionCard:focus-within')));
     const waiting = !older && recovery.pending(chat) && setTimeout(()=>{
         if (!currentVisit() || chat.authorized || lateRead(epoch)) return;
         chat.slowStart = true;
@@ -620,11 +625,34 @@ async function syncHistory(older = false, background = false, supplement = false
         // must never hold a reply or replace a newer outgoing message.
         query.set('limit', first ? '1' : supplement ? '4' : older ? '25' : '5');
         if (older && chat.cursor) query.set('cursor', chat.cursor);
-        const result = await request('messages.list.v1?' + query, undefined,
+        let result = await request('messages.list.v1?' + query, undefined,
             !older || supplement ? chat.recent || new Map() : undefined);
         // A pre-sleep page can describe a closed predecessor or superseded
         // outbox. The finally block schedules a current authorized read.
-        if (!currentVisit() || lateRead(epoch) || generation !== (chat.change || 0)) return;
+        if (!currentVisit() || lateRead(epoch)) return;
+        if (generation !== (chat.change || 0)) {
+            if (resumed) chat.refreshAfterRead = true;
+            return;
+        }
+        // The first row can already be visible as a local bubble while
+        // its acknowledgement is unresolved. Fill the remaining four
+        // places even if the receipt lookup is still in flight.
+        let filled = false;
+        if (first && result.next_cursor && result.items.length === 1 && chat.queue.length
+            && !result.archived_at && !historyRows(chat,result,chat.queue[0]).length
+            && chat.historyScope === result.history_scope) {
+            query.set('limit','4');
+            query.set('cursor',result.next_cursor);
+            const rest = await request('messages.list.v1?' + query,undefined,chat.recent || new Map());
+            if (!currentVisit() || lateRead(epoch)) return;
+            if (generation !== (chat.change || 0) || result.history_scope !== rest.history_scope) {
+                chat.refreshAfterRead = true;
+                return;
+            }
+            result = {...rest,items:[...result.items,...rest.items],
+                recent:result.recent && rest.recent ? new Map([...result.recent,...rest.recent]) : undefined};
+            filled = true;
+        }
         if (!older || supplement) {
             chat.recent = supplement && result.history_scope === chat.historyScope && result.recent
                 ? new Map([...(chat.recent || []),...result.recent].slice(0,5)) : result.recent;
@@ -653,14 +681,14 @@ async function syncHistory(older = false, background = false, supplement = false
         }
         // A live update can beat the POST response or supply its lost receipt.
         const head = chat.queue[0];
-        if (head && !chat.sending && head.uncertain && result.items.some(item =>
-            item.direction === 'outgoing' && item.contact_point_id === chat.point.id
-            && item.original_request_id === head.intent.request_id)) {
-            recovery.forget(head);
-            attachments.sent(head);
-            chat.queue.shift();
-            changed = true;
-            queueMicrotask(() => outbox.drain(chat));
+        if (head?.uncertain && !chat.sending) {
+            const receipt = result.items.find(item => item.direction === 'outgoing'
+                && item.contact_point_id === chat.point.id && item.original_request_id === head.intent.request_id);
+            if (receipt) {
+                const retired = await outbox.confirm(chat,head,receipt);
+                if (!currentVisit() || lateRead(epoch)) return;
+                changed ||= retired;
+            }
         }
         // Never keep expanded pages after an archive grant changes.
         const sameScope = chat.historyScope === result.history_scope;
@@ -690,7 +718,10 @@ async function syncHistory(older = false, background = false, supplement = false
         }
         if (chat.previousDraft) chat.previousScope = result.history_scope;
         chat.historyScope = result.history_scope;
-        const rows = historyRows(chat,result,head);
+        const rows = historyRows(chat,result,chat.queue[0]);
+        // The only row may be the still-unconfirmed POST. Keep the last
+        // visible messages until the outbox settles its exact receipt.
+        if (!older && sameScope && result.items.length && !rows.length && chat.queue.length) return;
         let history = rows;
         let cursor = result.next_cursor;
         if (older) {
@@ -704,7 +735,8 @@ async function syncHistory(older = false, background = false, supplement = false
             if (bridge >= 0 || !cursor) chat.gap = 0;
             chat.expanded = !supplement || !!chat.gap;
         } else {
-            if (!lateRead(epoch)) chat.updated = Date.now();
+            chat.historyEpoch = epoch;
+            chat.updated = Date.now();
             // Keep earlier pages only when they overlap the new, authorized page.
             const start = chat.history.findIndex(item => item.id === rows[0]?.id);
             // A local send can append to history before the next server read.
@@ -749,9 +781,9 @@ async function syncHistory(older = false, background = false, supplement = false
             chat.pendingJump = null;
             queueMicrotask(()=>{ if (currentVisit() && !lateRead(epoch)) void revealMessage(chat,id,true); });
         }
-        if (first && cursor && rows.length === 1 && !chat.point.archived_at) {
+        if (first && !filled && cursor && cursor === result.next_cursor && rows.length === 1 && !chat.point.archived_at) {
             setTimeout(()=>{
-                if (currentVisit() && !chat.sending && !chat.syncing && !lateRead(epoch)
+                if (currentVisit() && (resumed || !chat.sending) && !chat.syncing && !lateRead(epoch)
                     && chat.cursor === cursor && (!chat.expanded || chat.gap) && Date.now() >= retryAt)
                     void syncHistory(true, true, true);
             },0);
@@ -1169,10 +1201,8 @@ function refreshVisible() {
     if (blocked || document.hidden || !navigator.onLine || Date.now() < retryAt) return;
     if (!active && pendingDestination && history.state?.contact === pendingDestination) void restoreThread(history.state);
     if (active) {
-        if (!active.sending) {
-            refreshCapabilities(active);
-            syncHistory(false, true);
-        }
+        if (!active.sending) refreshCapabilities(active);
+        if (!active.sending || waking(active)) syncHistory(false, true);
     }
     // Keep an existing first page current during a chat. Bound background traffic
     // independently of typing, message polling and the stream's event rate.

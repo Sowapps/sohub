@@ -4,6 +4,10 @@
 
 For each change to working practices, update the affected instructions and scripts in the same lot. Add a dated entry here stating the source, prior behavior, new rule, reason, scope, verification and superseded instructions. Link the applicable rule or tool, its tests and any follow-up. Keep operator quotes, approvals, host details and raw evidence private. Revisit this log when resuming work. A suggested practice remains a proposal until authorized.
 
+## 26 December 2026 · AS · Concurrent reads and staged updates
+
+The operator approved a bounded load scenario after database interruptions and a shorter web switch after a 13-second outage. For changes to continuous reads, supplement the small fixtures with the [isolated pressure test](../../scripts/dev/README.md#repeatable-checks). For compatible code updates, replace the previous simultaneous switch with [two stages](../install.md), check the live revision at each boundary and record sampled HTTP outage. Verify failure and recovery with `tests/release.py`. Image and infrastructure changes retain their own paths.
+
 ## 26 December 2026 · AR · One full run at a time
 
 The operator approved one integrated run at a time after overlapping runs competed for resources. Previously every clone could start its own full run. The [matrix](../../scripts/dev/README.md) now serializes release and stable runs across supervised clones, leaving targeted work and planning available. `tests/matrix.py` checks refusal while busy and immediate reuse on exit. Keep parallel suites within a single run.

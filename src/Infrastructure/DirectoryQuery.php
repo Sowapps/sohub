@@ -81,7 +81,8 @@ final readonly class DirectoryQuery implements Directory
                 $windows = SessionWindow::OWNED.' AND owner.actor_id=:actor AND owner.source_id=:source';
             }
             if (($filter->sessions ?? null) === 'continuous') {
-                $windows = SessionWindow::continuous();
+                // ConversationDirectory shares this authorized family with the preview probes.
+                $windows = 'SELECT contact, deadline, closed, head FROM family';
                 $sql .= ' AND (w.head IS NULL OR w.head=r.id)';
             }
             $sql = 'WITH windows AS ('.$windows.') '.$sql;

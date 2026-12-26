@@ -80,6 +80,9 @@ final readonly class Database implements \Sowapps\SoHub\Application\Transaction
             $this->pdo->exec("SET LOCAL TIME ZONE 'UTC'");
             $this->pdo->exec("SET LOCAL statement_timeout = '4s'");
             $this->pdo->exec("SET LOCAL lock_timeout = '1s'");
+            // Bound the PostgreSQL join search on wide access and history
+            // queries. Keep this local to the application transaction.
+            $this->pdo->exec('SET LOCAL join_collapse_limit = 4; SET LOCAL from_collapse_limit = 4');
             $result = $work();
             $this->pdo->commit();
             return $result;

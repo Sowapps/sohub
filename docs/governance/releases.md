@@ -435,3 +435,15 @@ The operator approved [direct manipulation](../design/drawer-ar.md) after the AQ
 | integration.ar | Run one full release matrix and compare the served revision with main. | Reject concurrent full runs and any failed suite. `matrix.py` |
 
 Keep the unexpected English fragment open until reproducible. Check Android system gestures, soft keyboard and real microphone on a physical device. Browser touch emulation covers the web component only. Keep the earlier workstation and device checks open.
+
+### AS · v1.2.0-r11 development candidate · 26 December
+
+The operator approved continuity across database pressure, mobile suspension and code switches. The v1.1 denominator, stable release and Android package remain unchanged.
+
+| ID | Scenario and measurable outcome | Counterexample and evidence |
+| --- | --- | --- |
+| reads.pressure | Two independent readers open the directory, last five messages and inbox 100 times in total across 5,000 synthetic messages under 512 MiB. Check the five exact IDs in order, no process loss or database recovery. | The previous revision exhausted the limit reading the inbox. Withdraw the archived grant and exclude it immediately. [Pressure check](../../scripts/dev/README.md#repeatable-checks), `tests/access/window.php` |
+| mobile.wake | Wake after 20 seconds offline, render the newest message before the preceding four, retain the draft and submit text, image and text once in order. | Hold the receipt or upload, change threads and supply conflicting evidence. Never replay an indeterminate delivery. [Continuity](../protocol/continuity.md), `tests/access/wake-queue.cjs` |
+| delivery.switch | Keep the website live through the background switch. Measure HTTP interruption separately, aiming below five seconds. Verify both relays and previous snapshot. | Reject stopped services or incorrect mounts. Inject failure and verify recovery order with `tests/release.py`. [Deployment](../install.md) |
+
+Retain the AR device, dictation and workstation checks. A synthetic browser clock cannot prove Android suspension or carrier network behavior.

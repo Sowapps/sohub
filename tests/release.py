@@ -6,7 +6,7 @@ from pathlib import Path
 import runpy
 import subprocess as sp
 import tempfile
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 dev=Path(__file__).resolve().parents[1]/'scripts/dev'
 deploy=runpy.run_path(str(dev/'deploy.py'))
@@ -91,13 +91,60 @@ with tempfile.TemporaryDirectory() as work:
         assert choose(None,new)=='setup'
         print('Committed files, private exclusions, drift, symlinks, runtime reuse and migration boundary passed.')
 
-    with patch.dict(main,compose=Mock(),verify=Mock(),configure=Mock()):
-        deploy['switch'](new,'code')
-        args=main['compose'].call_args.args
-        assert main['compose'].call_count==1 and args[0]=='up' and '--no-build' in args and '--no-deps' in args
-        assert args[-3:]==deploy['APP'] and not set(args).intersection(deploy['INFRA'])
-        assert main['verify'].called
-    infrastructure={s:dict(id=s,started='original') for s in deploy['INFRA']}
+    up=('up','-d','--no-build','--pull','never','--no-deps','--wait')
+    background=call(*up,'worker','relay')
+    web=call(*up,'sohub')
+    mounts=[dict(Destination='/opt/sohub/'+part,Type='bind',RW=False,
+                 Source=str(private/'releases'/second/part)) for part in release['PARTS']]
+    rows={s:dict(live=True,revision=second,image=new['image'],mounts=mounts) for s in ('worker','relay')}
+    with patch.dict(main,PRIVATE=private,compose=Mock(),verify=Mock(),configure=Mock(),
+                    inspect=Mock(return_value=rows)):
+        phases=[]
+        deploy['switch'](new,'code',phases)
+        assert main['compose'].call_args_list==[background,web]
+        main['inspect'].assert_called_once_with('worker','relay')
+        main['verify'].assert_called_once_with(new)
+        assert [p['services'] for p in phases]==[('worker','relay'),('sohub',)]
+        assert all(p['ok'] and not p['recover'] and p['seconds']>=0 for p in phases)
+        main['compose'].reset_mock()
+        main['verify'].reset_mock()
+        rows['worker']['revision']=first
+        with refused(): deploy['switch'](new,'code',phases)
+        assert main['compose'].call_args_list==[background] and not main['verify'].called
+        assert not phases[-1]['ok'] and phases[-1]['services']==('worker','relay')
+        main['compose'].reset_mock()
+        deploy['switch'](old,'code',phases,recover=True)
+        assert main['compose'].call_args_list==[web,background]
+        assert all(p['recover'] and p['ok'] for p in phases[-2:])
+        main['verify'].assert_called_once_with(old)
+    infrastructure={s:dict(id=s,started='original',live=True) for s in deploy['INFRA']}
+    for service in deploy['INFRA']:
+        with patch.dict(infrastructure[service],live=False), patch.dict(main,
+                inspect=Mock(return_value=infrastructure),save=Mock(),switch=Mock()):
+            with refused(): main['deliver'](old,new,'code',False)
+            main['save'].assert_not_called()
+            main['switch'].assert_not_called()
+    # Fail the web cutover after the background revision is verified. Record
+    # both halves of recovery even when the switch does not finish.
+    trial=private/'trial'
+    trial.mkdir()
+    rows['worker']['revision']=second
+    with patch.dict(main,PRIVATE=trial,STATE=trial/'state.json',configure=Mock(),
+                    inspect=lambda *names: infrastructure if names==deploy['INFRA'] else rows,
+                    gateway=Mock(return_value=True),verify=Mock(),
+                    compose=Mock(side_effect=[None,ValueError('web unavailable'),None,None])):
+        for mount in mounts:
+            mount['Source']=str(trial/Path(mount['Source']).relative_to(private))
+        with refused(): main['deliver'](old,new,'code',False)
+        assert main['compose'].call_args_list==[background,web,web,background]
+        main['verify'].assert_called_once_with(old)
+        assert json.loads(main['STATE'].read_text())==dict(current=old,previous=None)
+        failure=json.loads((trial/'deployments.jsonl').read_text())
+        assert not failure['ok'] and failure['restored']
+        assert [(p['services'],p['recover'],p['ok']) for p in failure['phases']]==[
+            (['worker','relay'],False,True),(['sohub'],False,False),
+            (['sohub'],True,True),(['worker','relay'],True,True)]
+    print('Isolated background switch, stale worker refusal and web-first recovery passed.')
     with patch.dict(main,PRIVATE=private,STATE=private/'state.json',inspect=Mock(return_value=infrastructure),
                     gateway=Mock(return_value=True),configure=Mock(),switch=Mock()):
         main['configure'].side_effect=ValueError('previous unavailable')
@@ -106,7 +153,7 @@ with tempfile.TemporaryDirectory() as work:
         main['configure'].side_effect=None
         main['switch'].side_effect=[ValueError('health failed'),None]
         with refused(): main['deliver'](old,new,'code',False)
-        assert [c.args for c in main['switch'].call_args_list]==[(new,'code'),(old,'code')]
+        assert main['switch'].call_args_list==[call(new,'code',[]),call(old,'code',[],recover=True)]
         assert json.loads(main['STATE'].read_text())['current']==old
         main['switch'].side_effect=None
         main['deliver'](old,new,'code',False)
@@ -123,6 +170,6 @@ with tempfile.TemporaryDirectory() as work:
         with patch.dict(main['release'],tracked=Mock(),head=Mock(return_value=second),compatible=Mock(return_value=True)):
             with refused(): main['run']('deploy')
             main['run']('rollback')
-        assert main['switch'].call_args.args==(old,'code')
+        main['switch'].assert_called_with(old,'code',recover=True)
         assert json.loads(main['STATE'].read_text())==dict(current=old,previous=new)
     print('Targeted deployment, failed verification recovery, explicit rollback and timings passed.')

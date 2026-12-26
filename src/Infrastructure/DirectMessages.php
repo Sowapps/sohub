@@ -247,8 +247,37 @@ final readonly class DirectMessages implements Mailbox
         $stamp = $continuous
             ? '(SELECT string_agg(contact::text, \',\' ORDER BY contact) FROM family WHERE head=:peer)'
             : 'NULL';
+        // The newest N rows can only come from the newest N in each
+        // direction of each segment. Apply the cursor before those limits.
+        // All visibility rules still run on the resulting keys. Filtered
+        // searches need their own predicates before any limit.
+        $candidates = '';
+        $source = 'message m';
+        $last = $cursor->after();
+        $boundary = $last ? ' AND (coalesce(m.history_at,m.created_at), m.id) < (:time, :last)' : '';
+        if ($continuous && !isset($filter->message_id) && !isset($filter->conversation_id)
+            && !isset($filter->category) && ($filter->query ?? '') === '') {
+            $candidates = <<<SQL
+                , candidates AS MATERIALIZED (
+                    SELECT DISTINCT recent.id
+                    FROM (SELECT :peer::uuid AS contact UNION
+                        SELECT contact FROM family WHERE head=:peer AND closed IS NOT NULL) peers
+                    CROSS JOIN LATERAL (
+                        VALUES (:source::uuid,peers.contact), (peers.contact,:source::uuid)
+                    ) pair(sender,recipient)
+                    CROSS JOIN LATERAL (
+                        SELECT m.id FROM message m
+                        WHERE m.organization_id=:org AND m.source_id=pair.sender AND m.target_id=pair.recipient
+                            $boundary
+                            AND EXISTS (SELECT FROM delivery e WHERE e.organization_id=:org AND e.message_id=m.id)
+                        ORDER BY coalesce(m.history_at,m.created_at) DESC, m.id DESC LIMIT :size
+                    ) recent
+                )
+                SQL;
+            $source = 'candidates k JOIN message m ON m.id=k.id';
+        }
         $sql = <<<SQL
-            WITH {$family}scope AS (SELECT CAST(:source AS uuid) AS source)
+            WITH {$family}scope AS (SELECT CAST(:source AS uuid) AS source) $candidates
             SELECT $stamp AS segments, m.id, m.revision, m.conversation_id, m.in_reply_to, coalesce(m.history_at,m.created_at) AS created_at,
                 to_char(m.created_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS accepted,
                 to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline,
@@ -286,7 +315,7 @@ final readonly class DirectMessages implements Mailbox
                 CASE WHEN m.source_id = s.source THEN 'outgoing' ELSE 'incoming' END AS direction,
                 CASE WHEN m.source_id = s.source OR d.state IN ('transmitted','received','read')
                     THEN m.content END AS body
-            FROM message m CROSS JOIN scope s
+            FROM $source CROSS JOIN scope s
             JOIN delivery_status d ON d.message_id = m.id AND d.organization_id = m.organization_id
             JOIN delivery proof ON proof.id=d.id
             JOIN contact_point p ON p.organization_id = m.organization_id
@@ -343,10 +372,10 @@ final readonly class DirectMessages implements Mailbox
                     SQL,
             };
         }
-        if ($last = $cursor->after()) {
+        if ($last) {
             $params['time'] = $last['last_at'];
             $params['last'] = $last['last_id'];
-            $sql .= ' AND (coalesce(m.history_at,m.created_at), m.id) < (:time, :last)';
+            $sql .= $boundary;
         }
         $sql .= ' ORDER BY coalesce(m.history_at,m.created_at) DESC, m.id DESC LIMIT :size';
         $rows = $this->db->run($sql, $params)->fetchAll(PDO::FETCH_ASSOC);

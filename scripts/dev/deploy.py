@@ -81,9 +81,9 @@ def configure(item):
     os.environ.update(SOHUB_RUNTIME=tag(item['runtime']),SOHUB_RELEASE=str(path),SOHUB_REVISION=item['revision'])
 
 
-def mounted(rows,item):
-    require(set(rows)==set(APP),'Missing application service.')
-    for service in APP:
+def mounted(rows,item,services=APP):
+    require(set(rows)==set(services),'Missing application service.')
+    for service in services:
         row=rows[service]
         require(row['live'] and row['revision']==item['revision'] and row['image']==item['image'],
                 'Runtime or release mismatch for '+service)
@@ -164,10 +164,26 @@ def transition(old,new):
     return 'code'
 
 
-def switch(item,mode):
+def switch(item,mode,phases=None,*,recover=False):
     configure(item)
     if mode=='code':
-        compose('up','-d','--no-build','--pull','never','--no-deps','--wait',*APP)
+        # Compose waits for all replacements before starting the group. Keep
+        # the serving container out of the background processes' stop window.
+        background=('worker','relay')
+        web=('sohub',)
+        groups=(web,background) if recover else (background,web)
+        for services in groups:
+            started=time.monotonic()
+            ok=False
+            try:
+                compose('up','-d','--no-build','--pull','never','--no-deps','--wait',*services)
+                if services==background and not recover:
+                    mounted(inspect(*services),item,services)
+                ok=True
+            finally:
+                if phases is not None:
+                    phases.append(dict(services=services,recover=recover,ok=ok,
+                                       seconds=round(time.monotonic()-started,3)))
     else:
         compose('up','-d','--wait','database')
         compose('stop',*APP)
@@ -187,26 +203,28 @@ def save(current,previous,interrupted=False):
 
 
 def deliver(old,item,mode,built,rollback=False):
-    before=signature(inspect(*INFRA),INFRA)
+    infrastructure=inspect(*INFRA)
+    before=signature(infrastructure,INFRA)
     if mode=='code':
-        require(len(before)==len(INFRA),'Infrastructure incomplete. Check status first.')
+        require(len(before)==len(INFRA) and all(row['live'] for row in infrastructure.values()),
+                'Infrastructure unavailable. Check status first.')
         configure(old)
         configure(item)
         prior=json.loads(STATE.read_text()).get('previous') if STATE.exists() else None
         save(old,prior,interrupted=True)
-    result=dict(mode=mode,revision=item['revision'],built=built,rollback=rollback,ok=False)
+    result=dict(mode=mode,revision=item['revision'],built=built,rollback=rollback,ok=False,phases=[])
     monitor=Monitor()
     started=time.monotonic()
     monitor.thread.start()
     try:
         try:
-            switch(item,mode)
+            switch(item,mode,result['phases'])
             if mode=='code':
                 require(before==signature(inspect(*INFRA),INFRA),'Unexpected infrastructure replacement.')
         except Exception:
             if mode=='code':
                 print('Release check failed. Restoring previous compatible code.',flush=True)
-                switch(old,'code')
+                switch(old,'code',result['phases'],recover=True)
                 save(old,prior)
                 result['restored']=True
             raise
@@ -247,7 +265,7 @@ def run(action):
         require(action=='rollback','Interrupted code switch. Check status and use rollback.')
         require(release['compatible'](old['stack'],revision,release['STACK']),
                 'Restore the delivery configuration before resuming.')
-        switch(old,'code')
+        switch(old,'code',recover=True)
         save(old,state.get('previous'))
         print('Recovered previous verified code.')
         return

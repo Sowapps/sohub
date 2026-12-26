@@ -135,6 +135,47 @@ $f->check($preview['direction'] === 'outgoing' && $preview['id'] === $outgoing['
     && $preview['text'] === str_repeat('é', 120), 'Sender sees at most 120 Unicode characters');
 $call(Operation::End, ['instance'=>$f->id('live.run'),'contact_point_id'=>$contact],bearer:$key);
 $f->check(count($read()['items'])===2,'End keeps the original history');
+// A large snapshot on a retired segment must not displace a newer live message.
+$batch = $f->sql(<<<'SQL'
+    WITH backfill AS (
+        INSERT INTO message (id, organization_id, conversation_id, request_id, actor_id, client_id,
+            source_id, target_id, target_instance_id, channel, operation, major, content, created_at,
+            expires_at, observed_as, silent, history_at)
+        SELECT gen_random_uuid(), organization_id, conversation_id, gen_random_uuid(), actor_id, client_id,
+            source_id, target_id, target_instance_id, channel, operation, major,
+            jsonb_build_object('type','text','version',1,'text','Backfill '||n), statement_timestamp(),
+            statement_timestamp()+interval '1 hour', 'final', true, statement_timestamp()-interval '1 day'
+        FROM message CROSS JOIN generate_series(1,512) n WHERE id=?
+        RETURNING id, organization_id
+    ), receipts AS (
+        INSERT INTO delivery (id, organization_id, message_id, state)
+        SELECT gen_random_uuid(), organization_id, id, 'received' FROM backfill
+        RETURNING message_id
+    )
+    SELECT message_id FROM receipts ORDER BY message_id DESC LIMIT 10
+    SQL, [$answer['id']])->fetchAll(PDO::FETCH_COLUMN);
+$recent = $journey(['limit'=>5]);
+$secondPage = $journey(['limit'=>5,'cursor'=>$recent['next_cursor']]);
+$f->check(array_column($secondPage['items'],'id')===array_slice($batch,2,5),
+    'Unfiltered history applies the cursor before limiting either segment or direction');
+$f->check($rows()[$newContact]['preview']===$preview && $recent['items'][0]['id']===$outgoing['id'],
+    'An older snapshot preserves the latest live preview and position');
+$results = $journey(['query'=>'Backfill', 'limit'=>5]);
+$more = $journey(['query'=>'Backfill', 'limit'=>5, 'cursor'=>$results['next_cursor']]);
+$f->check(array_column(array_merge($results['items'],$more['items']),'id')===$batch,
+    'Equal history positions are paged by descending ID without gaps or duplicates');
+// Simulate a final reply still in transit when this address expired.
+$f->sql("UPDATE message SET silent=false, observed_as=NULL, history_at=NULL WHERE id=?", [$batch[0]]);
+$f->sql("UPDATE delivery SET state='recorded' WHERE message_id=?", [$batch[0]]);
+$pending = $rows()[$newContact];
+$f->check($pending['unread']===0 && $pending['preview']['id']===$batch[0] && !isset($pending['preview']['text'])
+    && $journey(['query'=>'Backfill', 'limit'=>1])['items'][0]['id']===$batch[1],
+    'A pending archive body supplies neither a badge nor visible text or a search match');
+$f->sql("UPDATE delivery SET state='received', unopened=true WHERE message_id=?", [$batch[0]]);
+$visible = $rows()[$newContact];
+$f->check($visible['unread']===1 && $visible['preview']['direction']==='incoming'
+    && $visible['preview']['text']===$journey(['limit'=>1])['items'][0]['content']['text'],
+    'The latest authorized incoming receipt wins once across both segments');
 $store = new Database($db);
 $restore = fn ($to) => $store->transaction(fn () => SessionWindow::restore($store, $ctx, $to));
 $restore($f->id('other'));
@@ -143,4 +184,7 @@ $f->check(!$f->sql('SELECT 1 FROM allowed_contact WHERE context_id=? AND contact
 $f->sql('UPDATE access_context SET revoked_at=now() WHERE id=?', [$host['id']]);
 $call(Operation::Enroll, $renew, 404);
 $f->check(!isset($list()[$contact]) && !$read()['items'], 'Host withdrawal ends archive access');
-$f->check(array_column($journey()['items'],'id')===[$outgoing['id']], 'Withdrawal also removes earlier rows from the thread');
+$remaining = $rows()[$newContact];
+$f->check(array_column($journey()['items'],'id')===[$outgoing['id']] && $remaining['preview']===$preview
+    && $remaining['unread']===0 && !$journey(['query'=>'Backfill', 'cursor'=>$more['next_cursor']])['items'],
+    'Withdrawal removes the archive preview, receipt and results even on a previously issued cursor');

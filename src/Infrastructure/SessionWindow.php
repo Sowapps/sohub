@@ -77,7 +77,9 @@ final class SessionWindow
     // ambiguous live pair cannot absorb either session or its archives.
     public static function continuous(): string
     {
-        return 'WITH owned AS ('.self::OWNED.') '.<<<'SQL'
+        return 'WITH owned AS MATERIALIZED ('.self::OWNED."\n".<<<'SQL'
+            AND owner.actor_id=:actor AND owner.source_id=:source AND p.organization_id=:organization
+            )
             SELECT o.*, CASE WHEN count(*) FILTER (WHERE o.closed IS NULL) OVER family > 1
                 THEN o.contact ELSE first_value(o.contact) OVER newest END AS head
             FROM owned o
@@ -85,8 +87,7 @@ final class SessionWindow
             JOIN allowed_device d ON d.device_id=o.device_id AND d.context_id=g.context_id
             JOIN contact_point peer ON peer.id=o.contact
             LEFT JOIN session_thread t ON t.contact_id=o.contact
-            WHERE o.actor_id=:actor AND o.source_id=:source AND o.organization_id=:organization
-                AND NOT EXISTS (SELECT 1 FROM person_access WHERE actor_id=peer.actor_id AND NOT usable)
+            WHERE NOT EXISTS (SELECT 1 FROM person_access WHERE actor_id=peer.actor_id AND NOT usable)
             WINDOW family AS (PARTITION BY coalesce(t.thread_key,o.contact::text)),
                 newest AS (family ORDER BY o.closed DESC NULLS FIRST, o.contact DESC)
             SQL;

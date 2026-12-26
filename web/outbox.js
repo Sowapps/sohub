@@ -75,7 +75,7 @@ const outbox = (() => {
         chat.last = intent;
     }
 
-    async function accept(chat, job, result) {
+    async function accept(chat, job, result, fromHistory = false) {
         const {input} = job.intent;
         if (!result?.id || !result.deliveries?.[0] || (job.uncertain && !result.content)) throw new Error('unavailable');
         if (result.in_reply_to !== input.in_reply_to
@@ -92,11 +92,30 @@ const outbox = (() => {
         if (!present(chat,job)) return;
         chat.change = (chat.change || 0) + 1;
         const item = chat.history.find(i => i.id === result.id);
-        if (!item) chat.history.push({id:result.id, direction:'outgoing', acceptedAt:result.created_at,
+        // A paginated read places its own row at the original position.
+        if (!item && !fromHistory) chat.history.push({id:result.id, direction:'outgoing', acceptedAt:result.created_at,
             text:input.content.text, images:input.content.images, replyTo:input.in_reply_to,
             timing:input.content.timing, state:result.deliveries[0].state});
         attachments.sent(job);
         chat.queue.shift();
+    }
+
+    // A history row can settle a lost response. Apply the same content
+    // checks and durable retirement as the direct request lookup.
+    async function confirm(chat,job,receipt) {
+        if (chat.sending || chat.collecting || !present(chat,job) || !job.uncertain) return false;
+        chat.sending = true;
+        try {
+            await accept(chat,job,receipt,true);
+            return !present(chat,job);
+        } catch {
+            // A mismatch or failed local deletion still needs a lookup.
+            return false;
+        } finally {
+            chat.sending = false;
+            if (active !== chat) recovery.leave(chat);
+            if (!blocked && chat.queue.length) queueMicrotask(()=>drain(chat));
+        }
     }
 
     const expired = job => Date.parse(job.intent.expires_at) <= Date.now();
@@ -299,5 +318,5 @@ const outbox = (() => {
             }
         });
     }
-    return {bind,submit,render,drain,repeatable,repeat};
+    return {bind,submit,render,drain,repeatable,repeat,confirm};
 })();

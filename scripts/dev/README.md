@@ -130,6 +130,10 @@ After a session is closed from the phone, `python3 -IB scripts/dev/links.py star
 
 ## Repeatable checks
 
+For continuous directory, inbox or history changes run `bash scripts/dev/pressure.sh run` with the project PHP runtime, dependencies, psql and a locally available PostgreSQL 18 image on rootless Docker. It uses a disposable, networkless database on a private socket with one CPU and 512 MiB. Never run the load on an installed database. Two application processes each perform 50 openings. Reject missing or misordered messages, loss of a backend, recovery or a retained revoked segment. Compare peak cgroup bytes and per-reader times across runs on the same host.
+
+Use `bash scripts/dev/pressure.sh explain` separately to inspect planning memory, execution time and temporary blocks on one opening per reader. Instrumentation affects the workload. The application limits join reordering within each transaction, computes authorized session membership once and bounds recent candidates per direction before loading content. Recheck both the common page and filtered reads if these constraints change.
+
 Before a delivery, run `python3 -IB scripts/dev/matrix.py release` on the committed revision. Run one full matrix at a time. Release and stable runs share an advisory lock on the supervisor checkout, identified by `sohub.supervisorRoot` in isolated clones. A competing full run stops before any suite starts. Wait for the first result.
 
 The matrix runs suites in independent shares, in about five minutes. Rerun real clients for changes to the relay, connection method, peer adapter, client version or the terminal, peer and channel scenarios themselves. `matrix.py work` runs only what the changes touch, during the work and never as proof of a delivery. `matrix.py stable` adds the long endurance. `matrix.py plan MODE` prints the choice without running it. A suite that fails runs once more alone and is named in the result. Correct an unstable case, never ignore it.
