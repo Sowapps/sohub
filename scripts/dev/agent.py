@@ -165,7 +165,10 @@ def main(args):
         if check.exists():
             LINKS['owned'](check,stat.S_ISREG,0o600)
             confirmed = json.loads(check.read_text()) == receipt
-        print(client, 'foreground binding and local publisher found.', contact)
+        print(client, 'foreground binding and local publisher found.')
+        # Only the process-verified MCP client needs its own contact to confirm the route.
+        if MCP:
+            print('Paired contact:', contact)
         print('Final reply automatic on a matching turn. Separate update routing',
               'confirmed.' if confirmed else 'requires the local check.')
         return 0

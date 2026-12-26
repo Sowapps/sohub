@@ -295,8 +295,22 @@ def transfer(directory, old, new, plan):
         print('Holder:', holder(directory))
 
 
+def same_conversation(cfg, pin, thread):
+    """A surviving terminal may outlive its relay or the original profile expiry."""
+    proc = Path('/proc', str(pin[5]))
+    if (proc/'cwd').resolve() != ROOT:
+        return False
+    if cfg['client'] == 'codex':
+        probe = runpy.run_path(str(ROOT/'scripts/dev/diagnose.py'))
+        return probe['belongs_to_root'](Path(cfg['log']), probe['rollout_files'](proc/'fd'))
+    args = (proc/'cmdline').read_bytes().split(b'\0')
+    return running_claude(proc,thread,ROOT,Path(shutil.which('claude')).resolve()) and any(
+        key in (b'--session-id', b'--resume', b'-r') and value == thread.encode()
+        for key,value in zip(args,args[1:]))
+
+
 def paired_terminal(links, client, thread):
-    """Use only the already verified live relay for this native conversation."""
+    """Prefer the exact surviving process even if the relay stopped."""
     matches = []
     if links['BASE'].is_dir():
         for name in links['profiles']():
@@ -306,8 +320,17 @@ def paired_terminal(links, client, thread):
                 continue
             if cfg['client'] != client or Path(cfg['log']).stem[-36:] != thread:
                 continue
-            if links['active'](name):
+            registered = links['active'](name)
+            try:
                 pin = links['identity'](cfg)
+                same = same_conversation(cfg, pin, thread)
+            except (OSError, ValueError, sp.SubprocessError):
+                if registered:
+                    raise
+                continue
+            if registered and not same:
+                raise ValueError('Changed conversation')
+            if same and not any(existing[2] == pin for existing in matches):
                 matches.append((name, cfg['socket'], pin))
     if len(matches) > 1:
         raise ValueError('Multiple linked terminals')
@@ -351,8 +374,10 @@ def attach(client, directory, thread):
                 raise ValueError('Binding unavailable')
         except (ValueError, OSError, sp.SubprocessError):
             print('Local terminal available. Mobile resume unconfirmed.', file=sys.stderr, flush=True)
-        if paired and links['identity'](links['load'](profile, expiry=False)) != pin:
-            raise ValueError('Terminal changed')
+        if paired:
+            cfg = links['load'](profile, expiry=False)
+            if links['identity'](cfg) != pin or not same_conversation(cfg, pin, thread):
+                raise ValueError('Terminal changed')
     os.execvp('tmux', ['tmux','-S',socket,'attach-session','-t',target])
 
 

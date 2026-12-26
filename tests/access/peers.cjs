@@ -47,8 +47,9 @@ module.exports = async function peers(context,base) {
             if (lose) { lose = false; return route.abort(); }
             return route.fulfill({json:{items:grants,messages:[]}});
         }
+        const grant = items.find(row=>row.id === input?.dialogue_id);
         return route.fulfill({json:{items,messages:input
-            ? [{source_id:atlas.id,content:{text}}] : []}});
+            ? [{source_id:grant?.first_head ? grant.first : atlas.id,text}] : []}});
     });
 
     const panel = page.locator('#peers'), choice = page.locator('#peerChoice'), allow = page.locator('#allowPeer');
@@ -155,7 +156,8 @@ module.exports = async function peers(context,base) {
         // A replaced participant can find an old grant without inheriting it.
         grants = [{id:crypto.randomUUID(),first:crypto.randomUUID(),first_head:atlas.id,second:studio.id}];
         await open(atlas);
-        await cards.locator('.peerRevoke').waitFor();
+        await cards.locator('.peerMessage').waitFor();
+        assert.equal(await cards.locator('.peerMessage.other').count(),0);
         await cards.locator('.peerRevoke').tap();
         await said(copy.peerRevoked);
         await close();

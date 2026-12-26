@@ -160,6 +160,9 @@ $f->check($historic['second_head'] === $replacement['contact_point_id'] && $hist
     'Only the owner can follow the old grant to the newer conversation');
 $refused(fn () => $list($replacement, $next), 'not_found');
 $f->check($owner(['action' => 'revoke', 'dialogue_id' => $next])['items'] === [], 'Closed pair still revocable');
+$fresh = $owner(['action' => 'allow', 'first' => $one, 'second' => $replacement['contact_point_id']])['items'][0]['id'];
+$f->check($fresh !== $next && $list($replacement, $fresh)['messages'] === [], 'Replacement receives a fresh dialogue');
+$refused(fn () => $list($replacement, $next), 'not_found');
 $f->check($owner(['action' => 'allow', 'first' => $one, 'second' => $three])['items'] !== [], 'Another exact pair');
 
 // Erasing the operator's account removes grants and text.

@@ -551,7 +551,7 @@ def resume(name, expected=None):
     if current() != (pinned, cfg) or str(endpoint) not in listening():
         raise ValueError('Session changed')
     return sp.run([*compose, 'php', 'scripts/resume.php', cfg['actor'], cfg['org'], contact, thread_key(cfg)],
-                  env=env, stdin=sp.DEVNULL, timeout=15).returncode
+                  env=env, cwd=ROOT, stdin=sp.DEVNULL, timeout=15).returncode
 
 
 def start(name):

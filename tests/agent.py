@@ -61,6 +61,8 @@ with tempfile.TemporaryDirectory() as root:
             assert contact not in output.getvalue()
             return output.getvalue()
         assert 'requires the local check' in status()
+        with patch.dict(module, MCP=True), redirect_stdout(io.StringIO()) as native:
+            assert call(['status'])==0 and contact in native.getvalue() and not publish.called
         refused(post)
         refused(lambda:call(['confirm',contact,'post','duplicate']))
         refused(lambda:call(['confirm',str(uuid.uuid4()),'automatic','post']))

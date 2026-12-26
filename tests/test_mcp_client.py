@@ -222,9 +222,17 @@ class Launch(unittest.TestCase):
         paired = ADP['paired_terminal']
         self.assertIsNone(paired(links,'claude',thread))
         self.assertIsNone(paired(links,'codex',str(uuid.uuid4())))
-        self.assertEqual(paired(links,'codex',thread), ('profile','/tmp/unused',('server','session')))
-        with self.assertRaises(ValueError):
-            paired(dict(links,profiles=lambda:['one','two']),'codex',thread)
+        with patch.dict(paired.__globals__, same_conversation=lambda *_: True):
+            expected = ('profile','/tmp/unused',('server','session'))
+            self.assertEqual(paired(links,'codex',thread), expected)
+            self.assertEqual(paired(dict(links,active=lambda _:False),'codex',thread), expected)
+            with self.assertRaises(ValueError):
+                paired(dict(links,profiles=lambda:['one','two'],identity=lambda _:('server',str(uuid.uuid4()))),
+                       'codex',thread)
+        with patch.dict(paired.__globals__, same_conversation=lambda *_: False):
+            with self.assertRaises(ValueError):
+                paired(links,'codex',thread)
+            self.assertIsNone(paired(dict(links,active=lambda _:False),'codex',thread))
 
 
     def test_codex_keeps_thread_last_and_approvals(self):

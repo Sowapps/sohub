@@ -61,7 +61,9 @@
         const sender = entry.source_id ?? entry.sender;
         // An unknown author is left unnamed rather than guessed.
         const known = involves(item, sender);
-        const bubble = element('div', '', 'peerMessage' + (known && sender !== chat.point.id ? ' other' : ''));
+        const head = sender === item.first ? item.first_head : item.second_head;
+        const other = known && sender !== chat.point.id && head !== chat.point.id;
+        const bubble = element('div', '', 'peerMessage' + (other ? ' other' : ''));
         if (known) bubble.append(element('small', name(sender)));
         const words = element('p', entry.content?.text ?? entry.text ?? t.archiveUnavailable);
         words.dir = 'auto';
