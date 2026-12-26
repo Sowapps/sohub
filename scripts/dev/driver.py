@@ -4,6 +4,8 @@ import json
 import os
 import re
 import stat
+import signal
+import sys
 import subprocess as sp
 import time
 import uuid
@@ -12,6 +14,10 @@ from pathlib import Path
 EMPTY_PIPE = 75
 BACKOFF = (1, 2, 4, 8, 15, 20, 30)
 RECONNECT = 76
+
+
+class Interrupted(SystemExit):
+    """Stop the local controller but retain an already verified pairing."""
 
 
 def checkpoint(raw, ledger, until, *, live=False):
@@ -113,7 +119,7 @@ def keep(folder, frame):
 
 
 def forget(folder):
-    for name in ('frame', 'frame.new', 'turns'):
+    for name in ('frame', 'frame.new', 'turns', 'target', 'target.new'):
         (folder/name).unlink(missing_ok=True)
 
 
@@ -140,12 +146,16 @@ def supervise(command, env, link, host, messages, monitor, recheck, until, packa
         if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077 or info.st_nlink != 1:
             os.close(fd)
             raise ValueError('Private turn buffer required')
+        retain = False
         try:
             with os.fdopen(fd, 'r+b') as turns:
                 return _drive(command, env, link, host, messages, monitor, recheck, until, package, turns.fileno(), renew, folder)
+        except Interrupted:
+            retain = (folder/'frame').is_file()
+            raise
         finally:
-            # A supervisor that ends by itself has closed its session. Only a killed one leaves something to resume.
-            forget(folder)
+            if not retain:
+                forget(folder)
     # Only a verified handover of the same running session may retain its
     # anonymous turn buffer. Never load a named file or attach it to an offer.
     if resume_turns is not None:
@@ -162,7 +172,7 @@ def supervise(command, env, link, host, messages, monitor, recheck, until, packa
 def _drive(command, env, link, host, messages, monitor, recheck, until, package, turns, renew, folder):
     approved = False
     failures = 0
-    last_frame = None
+    last_frame = (folder/'frame').read_bytes() if folder and package and (folder/'frame').is_file() else None
     while True:
         offer = driver = None
         read, write = os.pipe()
@@ -174,6 +184,8 @@ def _drive(command, env, link, host, messages, monitor, recheck, until, package,
             if package is None:
                 offer = sp.Popen(command, env=env, stdin=sp.PIPE, stdout=sp.PIPE, stderr=messages)
             child = dict(host, SOHUB_RECOVERY_FD=str(write), SOHUB_TURNS_FD=str(turns))
+            if folder is not None:
+                child['SOHUB_RECOVER_SIGNALS'] = '1'
             if renew:
                 child['SOHUB_LEASE_FD'] = str(clock)
             if approved:
@@ -255,7 +267,7 @@ def _drive(command, env, link, host, messages, monitor, recheck, until, package,
                 if raw:
                     package = checkpoint(raw,link[-3],until)
                     last_frame = raw if package else None
-                elif last_frame and code < 0:
+                elif last_frame and (code < 0 or code == RECONNECT):
                     # Killed before the new child's frame. A different socket
                     # still prevents reuse of the previous registration.
                     package = checkpoint(last_frame,link[-3],until)
@@ -278,7 +290,10 @@ def _drive(command, env, link, host, messages, monitor, recheck, until, package,
                 offer.stdin.close()
             for process in (driver, offer):
                 if process and process.poll() is None:
-                    process.terminate()
+                    if process is driver and folder is not None and not isinstance(sys.exception(), Interrupted):
+                        process.send_signal(signal.SIGINT)
+                    else:
+                        process.terminate()
                     try:
                         process.wait(timeout=8)
                     except sp.TimeoutExpired:

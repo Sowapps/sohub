@@ -104,6 +104,11 @@ with tempfile.TemporaryDirectory(dir='/tmp') as raw:
 
     patch.dict(glob['driver'],vault=vault).start()
     directory, cfg = fixture(private, 'alpha')
+    proof = vault('fixture')
+    links['remember'](proof,cfg,PIN,False)
+    links['remember'](proof,dict(cfg,until=cfg['until']+28800),PIN,True)
+    refused(lambda: links['remember'](proof,cfg,('changed',),True),'different process')
+    refused(lambda: links['remember'](proof,dict(cfg,actor=str(uuid.uuid4())),PIN,True),'different owner')
     assert links['load']('alpha') == dict(cfg, bash_child=False)
     print('Valid private profile accepted.')
 
@@ -172,7 +177,7 @@ with tempfile.TemporaryDirectory(dir='/tmp') as raw:
     with patch('signal.signal'), patch('subprocess.Popen', lambda *a, **k: next(processes)), patch('time.sleep'), \
             patch.dict(glob, identity=Mock(side_effect=[PIN, ('replaced',)])):
         assert links['serve']('alpha') == 1
-    driver.terminate.assert_called_once()
+    driver.send_signal.assert_called_once_with(links['signal'].SIGINT)
     offer.terminate.assert_called_once()
     messages = Mock()
     with patch('time.sleep'), patch.dict(glob, identity=Mock(side_effect=[OSError, subprocess.TimeoutExpired('t', 1), PIN])):

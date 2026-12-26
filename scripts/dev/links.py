@@ -265,6 +265,21 @@ def orphan(name):
     raise ValueError('Previous relay still running')
 
 
+def remember(folder, cfg, pinned, recovering):
+    """Only this process, transcript, socket, owner and deployment may resume."""
+    target = folder/'target'
+    data = json.dumps([pinned,{k:v for k,v in cfg.items() if k!='until'}],sort_keys=True).encode()
+    if recovering:
+        owned(target,stat.S_ISREG,0o600)
+        if target.read_bytes() != data:
+            raise ValueError('Recovery target changed')
+        return
+    pending = folder/'target.new'
+    with os.fdopen(os.open(pending,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600),'wb') as out:
+        out.write(data)
+    os.replace(pending,target)
+
+
 def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume_turns=None):
     cfg = load(name)
     if profile is not None and cfg != profile:
@@ -280,14 +295,20 @@ def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume
     owned(ledger, stat.S_ISDIR)
     folder = None
     if package is None:
-        orphan(name)
-        sweep(ledger)
         if not renewal:
             try:
                 folder = driver['vault'](name)
-                package = driver['recall'](folder, ledger, cfg['until'])
             except (OSError, ValueError):
-                folder = package = None
+                folder = None
+        restoring = folder is not None and (folder/'frame').is_file()
+        if folder is not None:
+            remember(folder,cfg,pinned,restoring)
+        orphan(name)
+        if restoring:
+            package = driver['recall'](folder, ledger, cfg['until'])
+            if not package or json.loads(package)['resume_thread'] != thread_key(cfg):
+                raise ValueError('Recovery proof unavailable')
+        sweep(ledger)
     kept = folder is not None and package is not None
     compose, env, deadline = runtime(cfg['until'])
     # A new offer names its conversation, so that the phone continues the same thread after a close.
@@ -308,6 +329,8 @@ def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume
             cfg['pane'], cfg['log'], str(ledger), cfg['label'], deadline]
 
     def stop(*_):
+        if folder is not None and (folder/'frame').is_file():
+            raise driver['Interrupted'](0)
         raise SystemExit(0)
 
     signal.signal(signal.SIGHUP, stop)
@@ -328,17 +351,10 @@ def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume
             options = {} if package is None else {'package': package}
             if folder is not None:
                 options['folder'] = folder
-            started = time.monotonic()
             code = supervise(offer_cmd, env, link, host, messages,
                              lambda: monitor(cfg, pinned, messages), recheck, cfg['until'], renew=extend, resume_turns=resume_turns, **options)
-            if kept and code and time.monotonic()-started < 45:
-                # The hub refused the former access, for example closed on the phone. Only a new approval remains.
-                messages.write(b'Former access unavailable. A new approval is required.\n')
-                messages.flush()
-                recheck()
-                del host['SOHUB_DRIVER_HANDOVER']
-                code = supervise(offer_cmd, env, link, host, messages,
-                                 lambda: monitor(cfg, pinned, messages), recheck, cfg['until'], renew=extend, folder=folder)
+            if kept and code:
+                messages.write(b'Recovery refused. No new enrollment offered.\n')
             return code
         except (ValueError, OSError, sp.SubprocessError) as error:
             # Never stop in silence: the reason stays in the private log.

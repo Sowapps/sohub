@@ -19,7 +19,7 @@ if (PHP_SAPI !== 'cli' || $argc !== 9 || stream_isatty(STDIN)) {
 $session = null;
 $status = 0;
 $checkpoint = false;
-$stop = false;
+$stop = $interrupted = false;
 $fd = getenv('SOHUB_RECOVERY_FD');
 $managed = is_string($fd) && ctype_digit($fd) && (int)$fd >= 3;
 try {
@@ -63,7 +63,14 @@ try {
     if (function_exists('pcntl_async_signals')) {
         pcntl_async_signals(true);
         foreach ([SIGINT, SIGTERM, SIGHUP] as $signal) {
-            pcntl_signal($signal, static function () use (&$stop) { $stop = true; });
+            pcntl_signal($signal, static function (int $received) use (&$stop, &$interrupted, $managed) {
+                // A managed controller uses INT for an intentional retirement.
+                // TERM/HUP can arrive for the whole process group on a restart.
+                if (!$stop || $received === SIGINT) {
+                    $interrupted = $managed && $received !== SIGINT && getenv('SOHUB_RECOVER_SIGNALS') === '1';
+                }
+                $stop = true;
+            });
         }
     }
     // Approval may arrive while the owner is reading scrollback. Keep the
@@ -261,7 +268,7 @@ try {
         usleep(max(50000, min(500000, intdiv($pollAt - hrtime(true), 1000))));
     }
 } catch (Throwable $failure) {
-    if ($checkpoint && !$stop && $session?->active()
+    if ($checkpoint && (!$stop || $interrupted) && $session?->active()
         && (!($resuming ?? false) || ($connected ?? false)
             || $failure instanceof LinkUnavailable || $failure instanceof LinkThrottled)) {
         fwrite(STDERR, "Reconnecting the same session.\n");
@@ -273,6 +280,11 @@ try {
     }
 } finally {
     try {
+        if ($interrupted && $checkpoint && $session?->active() && $status === 0) {
+            $prompt->preserve();
+            $status = 76;
+            fwrite(STDERR, "Interrupted. Keeping the same registration.\n");
+        }
         unset($publisher);
         if ($status !== 76) $session?->end();
     } catch (Throwable) {
