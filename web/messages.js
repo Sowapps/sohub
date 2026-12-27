@@ -230,10 +230,14 @@ const messageView = (() => {
         body.replaceChildren(element('p',label));
     }
 
-    function show(item, chat, bubble, body, point) {
+    let pending;
+    function show(item, chat, bubble, body, point, refresh = false) {
         const dialog = $('#messageOptions');
-        if (active !== chat || dialog.open || !bubble.isConnected) return;
-        const choices = raw.get(chat);
+        if (active !== chat || dialog.open !== refresh || !bubble.isConnected) return;
+        const details = refresh && dialog.querySelector('dl');
+        const loading = typeof item.text !== 'string';
+        pending = loading ? {chat,id:item.id,status:body.textContent} : null;
+        dialog.onclose = () => { if (!dialog.open) pending = null; };
         const heading = element('div','','messageTitle');
         const date = stamp => new Date(stamp).toLocaleString(document.documentElement.lang,
             {year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
@@ -269,6 +273,67 @@ const messageView = (() => {
             button.onclick = run;
             dialog.append(button);
         };
+        if (details) information();
+        else {
+            if (loading) dialog.append(element('p',pending.status,'holdReason'));
+            else contentActions(item,chat,dialog,heading,action);
+            action(t.messageInfo,information,'info');
+        }
+        dialog.style.left = dialog.style.top = '';
+        if (!refresh) dialog.showModal();
+        else close.focus({preventScroll:true});
+        dialog.onclick = event => {
+            if (event.target !== dialog) return;
+            const r = dialog.getBoundingClientRect();
+            if (event.clientX<r.left || event.clientX>r.right || event.clientY<r.top || event.clientY>r.bottom) dialog.close();
+        };
+        if (matchMedia('(min-width:860px)').matches) {
+            const rect = body.getBoundingClientRect();
+            const x = point?.x ?? rect.left, y = point?.y ?? rect.bottom;
+            dialog.style.left = Math.max(8,Math.min(innerWidth-dialog.offsetWidth-8,x))+'px';
+            dialog.style.top = Math.max(8,Math.min(innerHeight-dialog.offsetHeight-8,y))+'px';
+        }
+
+        function information() {
+            const info = element('dl','');
+            const add = (name,value) => info.append(element('dt',name),element('dd',value));
+            const incoming = item.direction === 'incoming' && item.observed !== 'local';
+            add(t.fromLabel,incoming ? chat.point.name : t.outgoing);
+            add(t.toLabel,incoming ? t.outgoing : chat.point.name);
+            if (item.acceptedAt) add(t.registeredAt,date(item.acceptedAt));
+            if (item.transmittedAt) add(t.submittedAt,date(item.transmittedAt));
+            if (item.queuedAt) add(t.clientQueue,date(item.queuedAt));
+            if (item.startedAt) add(t.clientStarted,date(item.startedAt));
+            if (item.withheldAt) add(t.replyWithheld,date(item.withheldAt));
+            if (item.forcedAt) add(t.forced,date(item.forcedAt));
+            if (item.withdrawnAt) add(t.withdrawn,date(item.withdrawnAt));
+            if (item.receivedAt) add(t.confirmedAt,date(item.receivedAt));
+            add(t.deliveryState,loading ? body.textContent : deliveryLabel(item, chat));
+            if (!incoming && !item.observed && !item.withdrawnAt && !item.withheldAt) {
+                if (separateFollowUp(item)) add(t.guide,t.separateExplanation);
+                else if (item.state==='recorded' && (item.timing==='steer' || item.forcedAt)
+                    && chat.point.activity?.client?.toLowerCase()==='codex') add(t.guide,t.interruptionPending);
+            }
+            add(t.messageId,item.id);
+            dialog.replaceChildren(heading,info);
+            action(t.copyId,async()=>{
+                try { await navigator.clipboard.writeText(item.id); dialog.close(); touch.say(t.copied); }
+                catch {
+                    const field = element('textarea','');
+                    field.value = item.id;
+                    field.readOnly = true;
+                    field.setAttribute('aria-label',t.copyId);
+                    dialog.replaceChildren(heading,field);
+                    field.select();
+                }
+            },'copy');
+            if (dialog.style.top) dialog.style.top = Math.max(8,Math.min(parseFloat(dialog.style.top),innerHeight-dialog.offsetHeight-8))+'px';
+            close.focus({preventScroll:true});
+        }
+    }
+
+    function contentActions(item, chat, dialog, heading, action) {
+        const choices = raw.get(chat);
         // What holds the message, and how to pass over it, come before everything else.
         if (sessions.waiting(item) && rights.includes('messages.send')) {
             const earlier = chat.history.slice(0, chat.history.indexOf(item)).filter(sessions.waiting), before = earlier.length;
@@ -347,65 +412,29 @@ const messageView = (() => {
             text.focus({preventScroll:true});
         },'select');
         action(t.copySource, () => copy(true));
-        action(t.messageInfo,()=>{
-            const info = element('dl','');
-            const add = (name,value) => info.append(element('dt',name),element('dd',value));
-            const incoming = item.direction === 'incoming' && item.observed !== 'local';
-            add(t.fromLabel,incoming ? chat.point.name : t.outgoing);
-            add(t.toLabel,incoming ? t.outgoing : chat.point.name);
-            if (item.acceptedAt) add(t.registeredAt,date(item.acceptedAt));
-            if (item.transmittedAt) add(t.submittedAt,date(item.transmittedAt));
-            if (item.queuedAt) add(t.clientQueue,date(item.queuedAt));
-            if (item.startedAt) add(t.clientStarted,date(item.startedAt));
-            if (item.withheldAt) add(t.replyWithheld,date(item.withheldAt));
-            if (item.forcedAt) add(t.forced,date(item.forcedAt));
-            if (item.withdrawnAt) add(t.withdrawn,date(item.withdrawnAt));
-            if (item.receivedAt) add(t.confirmedAt,date(item.receivedAt));
-            add(t.deliveryState,deliveryLabel(item, chat));
-            if (!incoming && !item.observed && !item.withdrawnAt && !item.withheldAt) {
-                if (separateFollowUp(item)) add(t.guide,t.separateExplanation);
-                else if (item.state==='recorded' && (item.timing==='steer' || item.forcedAt)
-                    && chat.point.activity?.client?.toLowerCase()==='codex') add(t.guide,t.interruptionPending);
-            }
-            add(t.messageId,item.id);
-            dialog.replaceChildren(heading,info);
-            action(t.copyId,async()=>{
-                try { await navigator.clipboard.writeText(item.id); dialog.close(); touch.say(t.copied); }
-                catch {
-                    const field = element('textarea','');
-                    field.value = item.id;
-                    field.readOnly = true;
-                    field.setAttribute('aria-label',t.copyId);
-                    dialog.replaceChildren(heading,field);
-                    field.select();
-                }
-            },'copy');
-            if (dialog.style.top) dialog.style.top = Math.max(8,Math.min(parseFloat(dialog.style.top),innerHeight-dialog.offsetHeight-8))+'px';
-            close.focus({preventScroll:true});
-        },'info');
-        dialog.style.left = dialog.style.top = '';
-        dialog.showModal();
-        dialog.onclick = event => {
-            if (event.target !== dialog) return;
-            const r = dialog.getBoundingClientRect();
-            if (event.clientX<r.left || event.clientX>r.right || event.clientY<r.top || event.clientY>r.bottom) dialog.close();
-        };
-        if (matchMedia('(min-width:860px)').matches) {
-            const rect = body.getBoundingClientRect();
-            const x = point?.x ?? rect.left, y = point?.y ?? rect.bottom;
-            dialog.style.left = Math.max(8,Math.min(innerWidth-dialog.offsetWidth-8,x))+'px';
-            dialog.style.top = Math.max(8,Math.min(innerHeight-dialog.offsetHeight-8,y))+'px';
-        }
     }
 
     const view = (bubble,item,chat) => {
-        if (typeof item.text !== 'string' || !item.id) return;
-        if (!raw.has(chat)) raw.set(chat,new Set());
-        const body = element('div','','messageBody');
-        renderItem(body,item,chat,raw.get(chat).has(item.id));
-        bubble.querySelector(':scope > p').replaceWith(body);
-        const group = item.actions && !item.form && actions(item.actions);
-        if (group) body.after(group);
+        const loaded = typeof item.text === 'string';
+        if (!item.id || (!loaded && item.direction !== 'incoming')) return;
+        let body = bubble.querySelector(':scope > p');
+        if (loaded) {
+            if (!raw.has(chat)) raw.set(chat,new Set());
+            const content = element('div','','messageBody');
+            renderItem(content,item,chat,raw.get(chat).has(item.id));
+            body.replaceWith(content);
+            body = content;
+            const group = item.actions && !item.form && actions(item.actions);
+            if (group) body.after(group);
+        } else bubble.classList.add('pendingMessage');
+        // The authorized history redraw supplies the body. Keep the same modal
+        // and subview, even when other messages arrive in the same batch.
+        const previous = pending;
+        if (previous?.chat === chat && previous.id === item.id && (loaded || previous.status !== body.textContent)) {
+            queueMicrotask(() => {
+                if (pending === previous && !$('#messageOptions textarea')) show(item,chat,bubble,body,null,true);
+            });
+        }
         bubble.tabIndex = 0;
         bubble.setAttribute('aria-haspopup','dialog');
         const more = element('button','⋯','bubbleOptions');

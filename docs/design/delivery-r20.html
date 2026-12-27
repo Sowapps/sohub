@@ -1,0 +1,75 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Delivery and message details</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f1ed;color:#1d1d1f;font:16px/1.4 system-ui;overflow-wrap:anywhere}
+main{width:min(100%,480px);margin:auto;min-height:100dvh;background:white;padding:12px;border-top:4px solid #c2410c}
+header,li{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+header{padding-bottom:10px;border-bottom:1px solid #eee}
+article{width:94%;margin:16px 0;background:#f1eeea;border-radius:16px;padding:12px}
+h1,h2,p,ol,dl,dd{margin:0}h1,h2{font-size:1.0625rem}
+small,dt,li p{color:#605e5c;font-size:.84rem}
+fieldset{display:grid;min-width:0;gap:12px;background:#fff8f2;border:1px solid #c2410c;border-radius:14px;padding:14px;margin:0 0 8px}
+legend{font-weight:700;color:#c2410c;font-size:.9375rem;padding:0 6px}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr));gap:8px}
+dl div{padding:8px 10px;background:white;border-radius:10px}dd{font-weight:700}
+ol{list-style:none;padding:0;border-top:1px solid #f3d9c4}
+li{padding:8px 0;border-bottom:1px solid #f3d9c4;row-gap:2px}li p{width:100%;font-size:.9375rem}
+button{font:inherit;min-height:44px;background:white;color:#c2410c;border:0;border-radius:10px;padding:8px;cursor:pointer}
+.go{background:#c2410c;color:white;font-weight:700;font-size:1.0625rem}
+.review{display:block;margin:auto;border-left:3px solid currentColor;font-size:.9375rem}
+aside{margin:16px 0 16px auto;width:85%;border-radius:16px;background:#ffeddc;padding:12px}
+dialog{color:inherit;padding:18px;border:0;border-radius:20px 20px 0 0;width:min(480px,100%);max-width:100%;max-height:92dvh;margin:auto auto 0}
+dialog::backdrop{background:#0005}
+.row{width:100%;color:inherit;text-align:left;border-bottom:1px solid #eee}
+output{color:#176b3e;font-weight:600}
+[hidden]{display:none}
+
+main{padding:0 12px 12px}
+header{padding-top:8px}
+article{margin:12px 0}
+fieldset{margin:10px 0 0}
+fieldset>button{width:100%;overflow-wrap:anywhere}
+label{display:grid;gap:6px}
+input{font:inherit;width:100%;min-width:0;border:1px solid #8e8279;border-radius:10px;padding:10px}
+button:focus-visible{outline:2px solid #95310b;outline-offset:3px}
+output{font-size:.92rem}
+aside{margin:0 0 0 auto;font-size:.94rem}
+dialog article{width:100%;background:white;padding:0}
+footer{padding:14px 0;border-top:1px solid #ede5db}
+
+aside{margin-top:10px;width:94%;font-size:1rem}
+footer{display:flex;align-items:center;justify-content:space-between;gap:4px}
+footer button{background:transparent;color:inherit;font-weight:bold;min-width:44px}
+blockquote{margin:0 0 8px;padding:8px 10px;background:#ffffffa8;border-left:3px solid #ba4209;border-radius:6px;color:#565553}
+</style>
+<main lang="fr">
+<header><h1>Studio Codex</h1><small>En cours</small></header>
+<article><fieldset><legend>Plan</legend><h2>Ouverture Android</h2><p>Vérifier la reprise du chat.</p><output>Clôturé</output></fieldset><footer><small>Studio Codex · 12:37</small><button aria-label="Options">⋯</button></footer></article>
+<aside>Voici les photos.<footer><small>12:46 · En file chez le destinataire</small><button aria-label="Options">⋯</button></footer></aside>
+<aside>Vérifie aussi le menu.<footer><small>12:47 · En attente dans SoHub</small><button aria-label="Options">⋯</button></footer></aside>
+<article id="loading"><blockquote>En réponse à <b>Ouverture Android</b></blockquote><p>Toujours en chargement. L’app continue d’essayer.</p><footer><small>Studio Codex · 12:53</small><button aria-label="Options">⋯</button></footer></article>
+</main>
+<dialog lang="fr"><header><b id="when"></b><button onclick="this.closest('dialog').close()">Fermer</button></header><p id="state"></p><button class="row" id="more">Informations</button><button class="row" id="force">Forcer l’envoi</button></dialog>
+<script>
+const dialog=document.querySelector('dialog'), force=document.querySelector('#force');
+let row;
+for(const el of document.querySelectorAll('article,aside')){
+ const reveal=()=>{
+  row=el;
+  document.querySelector('#when').textContent='27 déc. 2026 · '+el.querySelector('small').textContent.match(/\d\d:\d\d/)[0]+':41';
+  document.querySelector('#state').textContent=el.id?'Chargement en cours':el.querySelector('output,small').textContent;
+  force.hidden=el.tagName!=='ASIDE';
+  dialog.showModal();
+ };
+ let timer;
+ el.querySelector('button').onclick=reveal;
+ el.oncontextmenu=e=>{e.preventDefault();reveal()};
+ el.onpointerdown=()=>timer=setTimeout(reveal,500);
+ el.onpointercancel=el.onpointerup=()=>clearTimeout(timer);
+}
+force.onclick=()=>{row.querySelector('small').textContent='Envoi immédiat demandé · En attente de confirmation';dialog.close()};
+document.querySelector('#more').onclick=()=>document.querySelector('#state').textContent+=' · Studio Codex';
+</script>

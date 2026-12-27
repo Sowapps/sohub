@@ -18,6 +18,7 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         const parts = ['acceptance', 'remote', 'warnings', 'network', 'force', 'continuity', 'parallel', 'thread', 'session-sheet', 'peers', 'offer', 'guided', 'lists', 'touch', 'steady', 'dictate', 'phone', 'resume', 'inbox', 'retry', 'preferences', 'conversation', 'messages', 'outbox', 'recovery', 'reconnect', 'attachments'];
         parts.push('recent','thread-drawer','recent-window','wake-queue');
         parts.push('archives','burst','session-control','review-plan','named-action');
+        parts.push('pending-menu');
         const [share, of] = (process.env.SOHUB_BROWSER_PART || '1/1').split('/').map(Number);
         assert(share >= 1 && share <= of && of <= 6);
         for (const [index, name] of parts.entries()) {

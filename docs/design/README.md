@@ -1,5 +1,9 @@
 # Product design · 22 December 2026
 
+## [Delivery and message details](delivery-r20.html)
+
+Study the pending bubble, long press, client queue and closed plan before implementing these states.
+
 [Named action](action.html) · One explicit decision from the thread or the interaction drawer, with or without fields.
 
 [Plan and permission controls](controls-ax.html) supersede earlier extra plan decisions. The same card in the thread and the drawer offers GO alone. Comments use the existing composer. Session details report whether the request failed before submission, reached the terminal, closed a prompt or remains uncertain. A result cannot authorize any operation.

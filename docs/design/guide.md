@@ -1,5 +1,9 @@
 # Interface guide
 
+## [Delivery and message details](delivery-r20.html)
+
+Keep message options available while loading. An unavailable body must not hide known facts or allow content actions. Preserve an open menu across refresh. Retain the original request when closed. Never render its submit button again.
+
 ## One named action
 
 Use the [action study](action.html) for a request with one named outcome. Show its subject and release above the button. Put any requested fields between them. The thread and the interaction drawer use the same live card. A named action replaces the generic submit button. Only an explicit press submits it. Reading the request, pressing Enter in a field or closing the drawer makes no decision. Show receipt or closure in place of the action. Never claim that a deployment ran.

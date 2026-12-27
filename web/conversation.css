@@ -170,6 +170,8 @@
 #history article small { min-height: 20px; padding-right: 32px }
 #history article .byline { font-size: .75rem; color: #58585d; overflow-wrap: anywhere }
 #history article .byline bdi { font-weight: 600 }
+#history .pendingMessage .byline { display: inline-block; padding-right: 32px }
+@media (pointer:coarse) { #history .pendingMessage > p { user-select: none } }
 #history article .byline + small { display: inline; margin: 0 }
 #history article .byline + small:not(:empty)::before { content: "\a0· " }
 #history article .bubbleOptions { position: absolute; bottom: 0; right: 0; padding: 8px 0 0;

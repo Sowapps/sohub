@@ -497,7 +497,9 @@ function renderChat() {
         if (!item.earlier && item.state === 'recorded' && item.direction !== 'incoming' && !item.observed) {
             bubble.querySelector('small').dataset.queued = queuedKind(item, active);
         }
-        if (item.text !== undefined) bubble.querySelector(':scope > small').before(byline(item, active));
+        if (item.text !== undefined || (item.direction === 'incoming' && item.id)) {
+            bubble.querySelector(':scope > small').before(byline(item, active));
+        }
         messageView(bubble, item, active);
         attachments.show(bubble, item, active);
         const question = questionCard(active, item);
