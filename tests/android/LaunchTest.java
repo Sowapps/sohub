@@ -27,20 +27,40 @@ public final class LaunchTest {
         }
 
         LaunchTest cold = new LaunchTest();
-        assert !cold.state.returnedEarly(true);
+        assert !cold.state.returnedEarly();
         cold.state.started();
+        cold.state.visibilityChanged(false);
         cold.callback.extraCallbackWithResult("unknown", details);
         assert cold.reasons.isEmpty();
         cold.callback.onNavigationEvent(CustomTabsCallback.NAVIGATION_FINISHED, null);
         assert cold.state.phase() == LaunchState.Phase.DONE;
-        assert !cold.state.returnedEarly(true);
+        cold.state.visibilityChanged(true);
+        assert !cold.state.returnedEarly();
         cold.callback.extraCallbackWithResult(event, details);
         assert cold.reasons.isEmpty();
 
+        LaunchTest premature = new LaunchTest();
+        premature.state.started();
+        assert premature.state.returnedEarly();
+        premature.callback.onNavigationEvent(CustomTabsCallback.NAVIGATION_FINISHED, null);
+        assert premature.state.returnedEarly();
+        premature.callback.onNavigationEvent(CustomTabsCallback.NAVIGATION_FAILED, null);
+        assert premature.reasons.equals(List.of("navigation-failed"));
+
+        assert LaunchState.observationLeft(1000, 1000) == 2500;
+        assert LaunchState.observationLeft(1000, 3499) == 1;
+        assert LaunchState.observationLeft(1000, 3500) == 0;
+        assert LaunchState.observationLeft(1000, 900) == 0;
+        assert LaunchState.observationLeft(-1, 200) == 0;
+
         LaunchTest warm = new LaunchTest();
         warm.state.started();
-        assert !warm.state.returnedEarly(false);
-        assert warm.state.returnedEarly(true);
+        warm.state.visibilityChanged(false);
+        assert !warm.state.returnedEarly();
+        warm.state.visibilityChanged(true);
+        assert warm.state.returnedEarly();
+        warm.callback.onNavigationEvent(CustomTabsCallback.NAVIGATION_FINISHED, null);
+        assert warm.state.returnedEarly();
         assert warm.callback.extraCallbackWithResult(event, details) == Bundle.EMPTY;
         warm.callback.onNavigationEvent(CustomTabsCallback.NAVIGATION_FAILED, null);
         warm.callback.onNavigationEvent(CustomTabsCallback.NAVIGATION_FINISHED, null);

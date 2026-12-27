@@ -15,7 +15,7 @@ let blocked = false;
 let typing;
 let retryAt = 0;
 let loadingDirectory = false;
-let directoryExpanded = false;
+let directoryPages = 1;
 let directorySnapshot;
 let directoryMissed = 0;
 // Reads are stamped with the suspension epoch they start in. A response that finishes after
@@ -352,6 +352,7 @@ async function revealMessage(chat, id, direct = false) {
             if (!current()) return;
             const source = historyRows(chat,page,chat.queue[0]).find(item=>item.id===id && item.text !== undefined);
             if (!source) {
+                if (chat.pendingJump === id) chat.jumpMissing = true;
                 chat.syncNotice = t.sourceMissing;
                 controls();
                 return;
@@ -386,20 +387,24 @@ async function revealMessage(chat, id, direct = false) {
         log.dispatchEvent(new Event('sohub-reveal'));
         chat.highlight?.row.classList.remove('highlight');
         row.classList.add('highlight');
+        if (chat.pendingJump === id) chat.pendingJump = null;
         const highlight = chat.highlight = {id, row};
         setTimeout(()=>{
             if (chat.highlight !== highlight) return;
             highlight.row.classList.remove('highlight');
             chat.highlight = null;
         },1800);
-    } catch {
+    } catch (error) {
         if (current()) {
+            if (chat.pendingJump === id && error.message === 'not_found') chat.jumpMissing = true;
             chat.syncNotice = t.stillLoading;
             controls();
         }
     } finally {
-        chat.seeking = false;
-        if (current() && direct && chat.point.first_unread_id === id) document.dispatchEvent(new Event('sohub-unopened'));
+        if (chat.visit === visit) chat.seeking = false;
+        if (current() && direct && !chat.pendingJump && chat.point.first_unread_id === id) {
+            document.dispatchEvent(new Event('sohub-unopened'));
+        }
     }
 }
 
@@ -561,6 +566,9 @@ function select(point, previous = null, touch = false, firstUnread = null) {
     active = chats.get(point.id);
     active.visit = Symbol();
     active.pendingJump = firstUnread;
+    active.jumpMissing = false;
+    active.seeking = false;
+    active.seen = null;
     active.highlight = null;
     active.syncing = false;
     active.refreshAfterRead = false;
@@ -745,6 +753,7 @@ async function syncHistory(older = false, background = false, supplement = false
             chat.expanded = !supplement || !!chat.gap;
         } else {
             chat.historyEpoch = epoch;
+            chat.historyVisit = visit;
             chat.updated = Date.now();
             // Keep earlier pages only when they overlap the new, authorized page.
             const start = chat.history.findIndex(item => item.id === rows[0]?.id);
@@ -787,9 +796,11 @@ async function syncHistory(older = false, background = false, supplement = false
         chat.authorized = true;
         if (result.activity?.capture_hint && !older && !lateRead(epoch))
             document.dispatchEvent(new Event('sohub-capture-hint'));
-        if (chat.pendingJump) {
+        if (chat.pendingJump && !chat.jumpMissing && !chat.seeking) {
             const id = chat.pendingJump;
-            chat.pendingJump = null;
+            // Until the target is actually shown, a failed jump cannot open
+            // the entire gap through the already loaded latest message.
+            if (id !== chat.point.first_unread_id) chat.pendingJump = null;
             queueMicrotask(()=>{ if (currentVisit() && !lateRead(epoch)) void revealMessage(chat,id,true); });
         }
         if (first && !filled && cursor && cursor === result.next_cursor && rows.length === 1 && !chat.point.archived_at) {
@@ -976,7 +987,7 @@ function present() {
     if (shownList === name) return;
     shownList = name;
     directorySnapshot = null;
-    directoryExpanded = false;
+    directoryPages = 1;
     directoryMissed = 0;
     next = null;
     $('#more').hidden = true;
@@ -986,7 +997,7 @@ function present() {
     $('#feedback').textContent = known ? directoryNotice(known.items.some(item => !item.archived_at)) : connectionNotice() || t.loading;
 }
 // One read at a time for the same list. A touch, a pull or the regular refresh joins the one already running.
-function load(append = false, background = false) {
+function load(append = false, background = false, pages = 1) {
     if (blocked || !view) return Promise.resolve();
     present();
     if (!navigator.onLine) {
@@ -995,17 +1006,17 @@ function load(append = false, background = false) {
     }
     const name = listed();
     if (!append && reading?.name === name) return reading.work;
-    const work = readList(append, background, name).finally(() => { if (reading?.work === work) reading = null; });
+    const work = readList(append, background, name, pages).finally(() => { if (reading?.work === work) reading = null; });
     if (!append) reading = {name, work};
     return work;
 }
 // After a change made here, a read that began before it would bring the former list back.
-function reload() {
+function reload(pages = 1) {
     reading = null;
     knownLists.clear();
-    return load(false, true);
+    return load(false, true, pages);
 }
-async function readList(append, background, name) {
+async function readList(append, background, name, pages) {
     const revision = ++generation;
     const params = new URLSearchParams({ query: $('#search').value, limit: '25' });
     if (view === 'contacts' && rights.includes('messages.list')) {
@@ -1018,6 +1029,17 @@ async function readList(append, background, name) {
     if (!background && !$('#rows').childElementCount) $('#feedback').textContent = connectionNotice() || t.loading;
     try {
         const page = await request(view + '.list.v1?' + params);
+        // A receipt in a second window can affect any loaded page. Refresh
+        // only those pages and replace their rows together, preserving focus.
+        let loaded = 1;
+        while (loaded < pages && page.next_cursor) {
+            if (revision !== generation || name !== listed() || lateRead(epoch)) return;
+            params.set('cursor', page.next_cursor);
+            const following = await request(view + '.list.v1?' + params);
+            page.items.push(...following.items);
+            page.next_cursor = following.next_cursor;
+            loaded++;
+        }
         // Nothing moves under a finger. The new rows wait until it leaves.
         await touch.still();
         if (revision !== generation || name !== listed()) return;
@@ -1043,9 +1065,10 @@ async function readList(append, background, name) {
             }
             // A pre-sleep response must not become the reference for later reads.
             directorySnapshot = late ? null : snapshot;
-            directoryExpanded = false;
+            directoryPages = loaded;
         } else {
-            directoryExpanded = true;
+            directoryPages++;
+            directorySnapshot = null;
         }
         fill(page.items, append);
         if (!append && !late) remember(name, page.items);
@@ -1097,7 +1120,7 @@ function directory(name) {
     }
     network();
     // Returning to known rows is immediate, even when revalidation is slow.
-    load(false, !change && !!directoryUpdate && !directoryExpanded && !!$('#rows').childElementCount);
+    load(false, !change && !!directoryUpdate && directoryPages === 1 && !!$('#rows').childElementCount);
 }
 
 function navigate(name) {
@@ -1221,7 +1244,7 @@ function refreshVisible() {
     // independently of typing, message polling and the stream's event rate.
     const refreshDirectory = !active || !$('#directory').hidden || (directorySnapshot
         && Date.now() - (directoryUpdate || 0) >= 5000 && !$('#search').value);
-    if (refreshDirectory && !loadingDirectory && !directoryExpanded
+    if (refreshDirectory && !loadingDirectory && directoryPages === 1
         && document.activeElement !== $('#search')) {
         load(false, true);
     }

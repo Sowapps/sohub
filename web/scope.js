@@ -201,10 +201,14 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
             }
             // Confirm visible receipts before advancing through the last rendered
             // anchor. Never use a suspended view or a jump still being resolved.
-            if (chat && !chat.syncing && !chat.pendingJump && !chat.seeking && chat.authorized && !$('#recentInbox')) {
+            const visit = chat?.visit;
+            const displayed = () => chat && chat === active && visit === chat.visit && chat.historyVisit === visit
+                && chat.historyEpoch === epoch && !stale(epoch) && !chat.syncing && !chat.pendingJump && !chat.seeking
+                && chat.authorized && !$('#recentInbox') && !$('#conversation').hidden && !document.querySelector('dialog[open]');
+            if (displayed()) {
                 const visibleRows=chat.history.filter(row=>row.unopened && row.direction==='incoming' && typeof row.text==='string');
                 for (let i=0;i<visibleRows.length;i+=size) {
-                    if (chat !== active || stale(epoch) || $('#conversation').hidden || document.querySelector('dialog[open]')) break;
+                    if (!displayed()) break;
                     const group=visibleRows.slice(i,i+size);
                     if (group.some(item=>!chat.history.includes(item) || !item.unopened)) break;
                     try {
@@ -216,10 +220,10 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
                         if (error.message !== 'not_found') throw error;
                         // Another window may have won the exact receipt.
                         // Never decrement a counter on the strength of a refusal.
+                        if (!displayed()) { refresh = true; return; }
                         if (group.length===1) delete group[0].unopened;
                         else for (const item of group) {
-                            if (chat !== active || stale(epoch) || !chat.authorized || chat.syncing || chat.pendingJump
-                                || chat.seeking || $('#conversation').hidden || document.querySelector('dialog[open]')) break;
+                            if (!displayed()) break;
                             if (!chat.history.includes(item) || !item.unopened) continue;
                             const receipt=item.unopened;
                             try {
@@ -231,11 +235,11 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
                         }
                         again = true;
                         refresh = true;
-                        if (chat === active && !stale(epoch)) await syncHistory(false, true);
+                        if (displayed()) await syncHistory(false, true);
                         return;
                     }
                 }
-                if ((result.unopened || chat.point.first_unread_id) && chat === active && !stale(epoch) && !$('#conversation').hidden && !document.querySelector('dialog[open]')
+                if (displayed() && (result.unopened || chat.point.first_unread_id)
                     && !chat.history.some(item => item.unopened) && await sessions.seen(chat)) again = refresh = true;
             }
         } catch {
@@ -249,7 +253,9 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
             }
         } finally {
             receiving = false;
-            if (refresh && !stale(epoch)) document.dispatchEvent(new Event('sohub-local-read'));
+            // A confirmed receipt remains valid after a tab goes into the
+            // background. Notify its peers and defer its own list refresh.
+            if (refresh && (managing ? !stopped : !blocked)) document.dispatchEvent(new Event('sohub-local-read'));
             if (again || missed) {
                 again = false;
                 if (visible() && !timer) timer = setTimeout(receive, missed ? Math.min(15000,250*2**missed) : 500);

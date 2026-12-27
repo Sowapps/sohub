@@ -156,6 +156,48 @@ def installation(root):
     assert sp.run(install, env=env, capture_output=True).returncode == 2
     assert ledger.stat().st_mode & 0o777 == 0o755
 
+    private = root/'wsl'
+    def wsl(action, reason=None):
+        result = sp.run(['bash', 'scripts/remote/wsl.sh', action, str(private)],
+                        env=env, input=HOST, capture_output=True, timeout=8, text=True)
+        assert HOST not in result.stdout + result.stderr and 'Basic dXNlcjpmaXh0dXJl' not in result.stderr
+        if reason:
+            assert result.returncode == 2 and reason in result.stderr, result.stderr
+        else:
+            assert result.returncode == 0 and 'No connection attempted' in result.stdout, result.stderr
+
+    wsl('install')
+    wsl('install')
+    wsl('doctor')
+    wsl('check', 'target.json')
+    target = private/'target.json'
+    target.touch(mode=0o600)
+    selection = dict(client='codex', binary='/missing', socket='/missing/socket', pane='%0',
+                     log='/missing/log', name='WSL Codex', until='2020-01-01T00:00:00Z')
+    target.write_text(json.dumps(dict(selection, origin='https://invalid.example')))
+    wsl('check', 'target.json')
+    target.write_text(json.dumps(selection))
+    target.chmod(0o644)
+    wsl('check', '0600')
+    target.chmod(0o600)
+    wsl('check', 'private Forge')
+    auth = private/'forge-auth'
+    auth.touch(mode=0o600)
+    auth.write_text('Basic dXNlcjpmaXh0dXJl')
+    wsl('check', 'expiry')  # Fixed Forge route, no host file or network required.
+    wsl('start', 'host credential')
+    host = private/'host'
+    host.symlink_to(auth)
+    wsl('start', 'host credential')
+    host.unlink()
+    host.touch(mode=0o600)
+    host.write_text(HOST)
+    wsl('start', 'expiry')
+    assert not list((private/'delivery').iterdir())
+    private.chmod(0o755)
+    wsl('install', '0700')
+    assert private.stat().st_mode & 0o777 == 0o755
+
 
 def exercise(root, hub, mcp):
     # The kernel records the direct executable name and the process owns one open rollout.
@@ -196,6 +238,7 @@ def exercise(root, hub, mcp):
                 assert result.returncode == 0 and 'No registration attempted' in result.stdout, result.stderr
 
         check()
+        check('client mode', params=['https', 'codex-bash', *args[2:]])
         check('HTTPS origins', settings=dict(env, SOHUB_ORIGIN='http://127.0.0.1'))
         check('Usage', params=['loopback', *args[1:]])
         check('SOHUB_FORGE_AUTH_FILE', params=['forge', *args[1:]])
@@ -236,6 +279,34 @@ def exercise(root, hub, mcp):
         registration, retirement = hub.writes
         assert set(registration) == {'instance', 'name', 'valid_until', 'thread_key'}
         assert retirement == dict(contact_point_id=CONTACT, instance=registration['instance'])
+        hub.polled.clear()
+        child_log = root / ('rollout-local-' + str(uuid.uuid4()) + '.jsonl')
+        child = sp.check_output([*tmux, 'new-window', '-dP', '-F', '#{pane_id}',
+                                 '/bin/bash', '--noprofile', '--norc', '-m', '-c', '"$@"; :', 'bash',
+                                 str(binary), '-IB', '-c',
+                                 'import sys,time; f=open(sys.argv[1],"w"); time.sleep(60)',
+                                 str(child_log)], text=True).strip()
+        for _ in range(100):
+            if child_log.exists():
+                break
+            time.sleep(.02)
+        assert child_log.exists()
+        selected = ['https', 'codex-bash', str(binary), tmux[-1], child, str(child_log), *args[6:]]
+        check('client mode', params=['https', 'codex', *selected[2:]],
+              settings=dict(env, SOHUB_CODEX_BASH_CHILD='1'))
+        check(params=selected)
+        with key.open() as secret:
+            link = sp.Popen([*base, 'start', *selected], env=env, stdin=secret,
+                            stdout=sp.PIPE, stderr=sp.PIPE, text=True)
+        try:
+            assert hub.polled.wait(6), 'Bash child did not poll'
+            check('competing links', params=selected)
+        finally:
+            link.send_signal(signal.SIGHUP)
+            out, err = link.communicate(timeout=6)
+        assert link.returncode == 0 and 'Session registered.' in out, err
+        assert HOST not in out + err and SESSION not in out + err
+        assert hub.writes[-1] == dict(contact_point_id=CONTACT, instance=hub.writes[-2]['instance'])
         hub.polled.clear()
         for lost in [False, True]:
             hub.lose_registration = lost

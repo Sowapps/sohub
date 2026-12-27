@@ -5,11 +5,22 @@ package com.sowapps.sohub;
 final class LaunchState {
     enum Phase { WAITING, STARTED, RECOVERY, DONE }
     private Phase phase = Phase.WAITING;
+    private boolean visible = true; // No proof of a handoff before the first pause.
 
     Phase phase() { return phase; }
 
-    boolean returnedEarly(boolean launcherVisible) {
-        return phase == Phase.STARTED && launcherVisible;
+    void visibilityChanged(boolean visible) {
+        this.visible = visible;
+    }
+
+    boolean returnedEarly() {
+        return phase == Phase.STARTED && visible;
+    }
+
+    static long observationLeft(long startedAt, long now) {
+        // Missing timestamps and a clock reset cannot establish a recent handoff.
+        if (startedAt < 0 || startedAt > now) return 0;
+        return Math.max(0, 2_500 - (now - startedAt));
     }
 
     void started() {
@@ -24,7 +35,8 @@ final class LaunchState {
     }
 
     boolean completed() {
-        if (phase != Phase.STARTED) return false;
+        // A provider can report navigation before the launcher has left the foreground.
+        if (phase != Phase.STARTED || visible) return false;
         phase = Phase.DONE;
         return true;
     }

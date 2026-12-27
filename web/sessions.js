@@ -53,16 +53,19 @@ const sessions = (() => {
         for (const button of bar.querySelectorAll('button')) button.addEventListener('click', () => show(button.value === 'true'));
         document.addEventListener('DOMContentLoaded', () => void count(true));
         document.addEventListener('sohub-rows', () => void count());
+        let postponed = false;
         function recount() {
             knownLists.clear();
-            if (blocked || document.hidden || !navigator.onLine) { checked = 0; return; }
+            postponed = blocked || document.hidden || !navigator.onLine;
+            if (postponed) { checked = 0; return; }
             void count(true);
-            if (view === 'contacts' && !directoryExpanded) void reload();
+            if (view === 'contacts') void reload(directoryPages);
         }
         document.addEventListener('sohub-local-read', recount);
         document.addEventListener('sohub-other-read', recount);
-        document.addEventListener('visibilitychange', () => void count(true));
-        window.addEventListener('online', () => void count(true));
+        const resume = () => postponed ? recount() : void count(true);
+        document.addEventListener('visibilitychange', resume);
+        window.addEventListener('online', resume);
         window.setInterval(() => void count(), 20000);
         find('#search').addEventListener('input', () => { bar.classList.toggle('searching', !!find('#search').value.trim()); });
     }
@@ -195,15 +198,18 @@ const sessions = (() => {
     }
     const waiting = item => item.direction !== 'incoming' && !item.observed && item.state === 'recorded' && !item.withdrawnAt
         && !item.earlier && item.id && !item.answers;
-    // The last message is on screen: earlier ones outside the loaded page are no longer new either. Once per last message.
+    // A delayed receipt can appear in the gap before an unchanged last
+    // message. Deduplicate only within this visit to the conversation.
     async function seen(chat) {
         const last = chat.history.findLast(item => item.id && typeof item.text === 'string'
             && (item.direction === 'incoming' || chat.point.first_unread_id));
         if (!last || chat.seen === last.id || chat.pendingJump || chat.seeking || chat.syncing) return false;
-        const point = chat.point;
+        const {point,visit} = chat;
         await post('/app/opened', chat.point.id + ' ' + last.id);
-        chat.seen = last.id;
-        if (point === chat.point) chat.point = {...point, first_unread_id:undefined};
+        if (visit === chat.visit) {
+            chat.seen = last.id;
+            if (point === chat.point) chat.point = {...point, first_unread_id:undefined};
+        }
         return true;
     }
     return {filter, filed: () => !!bar && filed, withdraw, force, seen, waiting, entries};

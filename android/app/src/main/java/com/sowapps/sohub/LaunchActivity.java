@@ -7,6 +7,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 import androidx.browser.customtabs.CustomTabsCallback;
 import androidx.browser.trusted.TrustedWebActivityIntentBuilder;
@@ -22,9 +23,10 @@ public final class LaunchActivity extends LauncherActivity {
     // The browser binds this service for as long as the page is on screen, so that speech keeps running beside it.
     private static final String KEEP_ALIVE = "android.support.customtabs.extra.KEEP_ALIVE";
     private static final String PHASE = "sohub.launch";
+    private static final String STARTED_AT = "sohub.startedAt";
     private final LaunchState state = new LaunchState();
     private final Handler timer = new Handler(Looper.getMainLooper());
-    private boolean visible;
+    private long startedAt = -1;
     private TwaLauncher pending;
 
     @Override
@@ -39,6 +41,9 @@ public final class LaunchActivity extends LauncherActivity {
         String previous = saved == null ? null : saved.getString(PHASE);
         if (LaunchState.Phase.RECOVERY.name().equals(previous)) {
             recover("restored");
+        } else if (LaunchState.Phase.STARTED.name().equals(previous)) {
+            // Resume only the observation. The browser already received the original intent.
+            observe(saved.getLong(STARTED_AT, -1));
         } else if (previous != null && !LaunchState.Phase.WAITING.name().equals(previous)) {
             finish();
         } else {
@@ -66,14 +71,25 @@ public final class LaunchActivity extends LauncherActivity {
     }
 
     private void started() {
+        observe(SystemClock.elapsedRealtime());
+    }
+
+    private void observe(long at) {
         if (state.phase() != LaunchState.Phase.WAITING) return;
-        state.started();
         timer.removeCallbacksAndMessages(null);
+        long remaining = LaunchState.observationLeft(at, SystemClock.elapsedRealtime());
+        if (remaining == 0) {
+            state.close();
+            finish();
+            return;
+        }
+        startedAt = at;
+        state.started();
         // Some providers never report navigation. Release the launcher after a short observation.
         timer.postDelayed(() -> {
-            if (state.returnedEarly(visible)) recover("early-return");
+            if (state.returnedEarly()) recover("early-return");
             else complete();
-        }, 2_500);
+        }, remaining);
     }
 
     private void complete() {
@@ -83,12 +99,12 @@ public final class LaunchActivity extends LauncherActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        visible = true;
+        state.visibilityChanged(true);
     }
 
     @Override
     protected void onPause() {
-        visible = false;
+        state.visibilityChanged(false);
         super.onPause();
     }
 
@@ -118,6 +134,7 @@ public final class LaunchActivity extends LauncherActivity {
     protected void onSaveInstanceState(Bundle saved) {
         super.onSaveInstanceState(saved);
         saved.putString(PHASE, state.phase().name());
+        saved.putLong(STARTED_AT, startedAt);
     }
 
     @Override

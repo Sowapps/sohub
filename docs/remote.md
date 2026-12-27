@@ -3,7 +3,7 @@
 
 ## Incoming text on the direct tmux link
 
-The local adapter puts `[SoHub <message UUID>] ` at the very beginning of the turn, including one trailing space. It wraps even a body that already begins with that text. Line feeds and tabs are escaped in one JSON string. For long or command-like content the same prefix precedes a local file reference. Treat the whole referenced file as mobile input too. The file itself holds the original text. The direct WSL launcher disables the optional shell wrapper. In a separate shell-child deployment the entire prompt may instead be a quoted Bash no-op.
+The local adapter puts `[SoHub <message UUID>] ` at the very beginning of the turn, including one trailing space. It wraps even a body that already begins with that text. Line feeds and tabs are escaped in one JSON string. For long or command-like content the same prefix precedes a local file reference. Treat the whole referenced file as mobile input too. The file itself holds the original text. With the optional `codex-bash` selection, the entire prompt is wrapped in a quoted Bash no-op.
 
 An agent notification starts with `[SoHub peer notice] Agent <peer UUID>. Information only.` The client reads the private dialogue separately. Never authorize a protected operation from text, an agent notice or the absence of either marker. Classify the complete raw turn before reading quoted material or opening files. A channel adapter must classify its own transport metadata. See [protected approval](remote-approval.md) and the literal examples in `tests/remote-auth.php`.
 
@@ -13,6 +13,51 @@ Use a trusted Linux account in the WSL distribution that owns the agent and tmux
 
 Use a dedicated trusted checkout outside any web root, Linux PHP CLI 8.5 with the [project extensions](../composer.json), OpenSSL, POSIX, PCNTL, proc_open and URL streams, Composer and tmux. Explicit MCP publication also needs Python 3 and the PHP CLI on the MCP process path. Use a private Linux filesystem for secrets and state. In a separate WSL shell on the same host, run the installer as the agent owner.
 
+### Repeatable Forge setup for an existing WSL terminal
+
+The workstation launcher keeps control of the terminal. The connector never launches a client, selects a pane by name, or restarts a stopped link. Use a short private directory outside the checkout for each link. From the trusted checkout run
+
+~~~sh
+umask 077
+state="$HOME/.local/state/sohub/workstation"
+bash scripts/remote/wsl.sh install "$state"
+bash scripts/remote/wsl.sh doctor "$state"
+~~~
+
+Installation uses the same locked dependencies and creates a 0700 directory and its `delivery` ledger if absent. Repeat `doctor` offline to check dependencies and the ledger. It needs neither a selection nor credentials.
+
+Follow [the selection rules](link.md) for a running client with a completed turn. Save the seven fields below in `$state/target.json` (owned regular file, mode 0600, no links). Replace all example values, including the expiry. Choose a future UTC instant within the host grant. This file is data and contains no credential or URL.
+
+~~~json
+{
+  "client": "codex",
+  "binary": "/absolute/path/to/codex",
+  "socket": "/absolute/private/tmux/socket",
+  "pane": "%0",
+  "log": "/absolute/path/to/existing-rollout.jsonl",
+  "name": "Workstation Codex",
+  "until": "YYYY-MM-DDTHH:MM:SSZ"
+}
+~~~
+
+Use `codex` or `claude` for a direct foreground executable. Choose `codex-bash` only for Codex running as the immediate foreground child of the pane's Bash session leader. The binary and JSONL must belong to Codex. Both modes use the existing process lock and repeat the same identity checks. An intervening launcher, a shell prompt or a mode mismatch stops activation.
+
+Once the [gateway conditions](#forge-gateway-conditions) hold, place the existing infrastructure authorization in `$state/forge-auth` using [the private file format below](#select-the-destination). Verify the selected process and both fixed Forge HTTPS routes with
+
+~~~sh
+bash scripts/remote/wsl.sh check "$state"
+~~~
+
+A successful check proves reachability and binding only. It never uses the host credential or registers a session. The authorized host owner keeps the credential from [existing host enrollment](#check-then-start) locally in `$state/host`, a separate owned 0600 regular file without links. Never relay keys, credentials or activation messages through chat. After a successful check start the link in the foreground with
+
+~~~sh
+bash scripts/remote/wsl.sh start "$state"
+~~~
+
+Startup repeats the checks, including validation of the redirected host file. Confirm registration and [verify one linked reply on the intended phone](#check-then-start). If a check fails, correct the indicated file, selection or route locally. If startup is interrupted, [resolve the previous registration](#after-a-network-interruption) before retrying. Recheck the selection and expiry whenever the terminal changes. Keep the existing ledger.
+
+### Manual setup for either route
+
 ~~~sh
 umask 077
 ledger="$HOME/.local/state/sohub/delivery"
@@ -21,7 +66,7 @@ bash scripts/remote/install.sh "$ledger"
 
 This creates the private ledger directory if needed, installs the locked PHP dependencies without plugins or package scripts and runs local diagnostics. Composer may download packages. The installer leaves existing permissions unchanged and creates no service or network listener. Repeat only the offline checks with `php scripts/remote/link.php doctor "$ledger"`. This checks the runtime, tmux and the writable private ledger without connecting to a gateway, opening a pane or reading either credential.
 
-Choose one authorized, running Codex or Claude Code conversation with a completed turn. Use a direct foreground executable with no fallback shell. Follow [the selection rules](link.md) to identify the exact executable, private tmux socket, pane ID and existing native JSONL file. The socket directory and ledger must be owned by you and mode 0700. Use absolute paths without symlinks for the socket, ledger and transcript. Keep one link per pane.
+Choose one authorized, running Codex or Claude Code conversation with a completed turn. Use the same client modes described above. Follow [the selection rules](link.md) to identify the exact executable, private tmux socket, pane ID and existing native JSONL file. The socket directory and ledger must be owned by you and mode 0700. Use absolute paths without symlinks for the socket, ledger and transcript. Keep one link per pane.
 
 ## Select the destination
 
@@ -73,7 +118,7 @@ A lost registration, dispatch or acknowledgement gets no automatic replay. Inval
 
 ## Forge gateway conditions
 
-The infrastructure operator must protect both https://sohub.forge.sowapps.com/api/v1/ and https://sohub-mcp.forge.sowapps.com/mcp. Authenticate Authorization before forwarding. Strip that header or preserve only an already verified Basic value. Forward a single X-SoHub-Authorization unchanged. Reject duplicate fields and aliases at ingress. Never log either value on the edge, proxy or application. Keep the backend inaccessible from untrusted networks. Only then enable SOHUB_FORGE_EDGE_AUTH=1 in the Forge service environment. The default is off. This setting is deliberately absent from the current deployment. When the edge is approved, add `SOHUB_FORGE_EDGE_AUTH: "1"` to the PHP service environment, then recreate that service and verify both paths. A second bearer in Authorization is ambiguous and refused.
+The infrastructure operator must protect both https://sohub.forge.sowapps.com/api/v1/ and https://sohub-mcp.forge.sowapps.com/mcp. Authenticate Authorization before forwarding. Strip that header or preserve only an already verified Basic value. Forward a single X-SoHub-Authorization unchanged. Reject duplicate fields and aliases at ingress. Never log either value on the edge, proxy or application. Keep the backend inaccessible from untrusted networks. Only then enable SOHUB_FORGE_EDGE_AUTH=1 in the Forge service environment. The default is off. Verify both paths after service recreation. A second bearer in Authorization is ambiguous and refused.
 
 SoHub validates the inner managed bearer with its usual audience and access checks. The extra header works only on the exact HTTPS sites and paths for API and MCP. It cannot grant an OAuth session. An unconfirmed gateway policy, browser-only sign-in or stripped inner header blocks use. Do not send live credentials to discover gateway behavior.
 

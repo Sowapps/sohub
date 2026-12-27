@@ -17,10 +17,31 @@ function privateDirectory(string $dir): void
     }
 }
 
-function inspectPane(array $args): NativeTranscript
+function wslArguments(string $action, string $directory): array
+{
+    privateDirectory($directory);
+    $file = $directory.'/target.json';
+    if (realpath($file) !== $file || !is_file($file) || fileowner($file) !== posix_geteuid()
+        || (fileperms($file) & 0777) !== 0600 || stat($file)['nlink'] !== 1 || filesize($file) > 16384) {
+        blocked('Use an owned 0600 target.json file without links.');
+    }
+    $target = json_decode((string)@file_get_contents($file), true);
+    $fields = ['client', 'binary', 'socket', 'pane', 'log', 'name', 'until'];
+    if (!is_array($target) || count($target) !== count($fields)) blocked('Check the target.json fields.');
+    foreach ($fields as $field) {
+        if (!is_string($target[$field] ?? null) || $target[$field] === '' || str_contains($target[$field], "\0")) {
+            blocked("Check the target.json field $field.");
+        }
+    }
+    putenv('SOHUB_FORGE_AUTH_FILE='.$directory.'/forge-auth');
+    return [__FILE__, $action, 'forge', $target['client'], $target['binary'], $target['socket'],
+        $target['pane'], $target['log'], $directory.'/delivery', $target['name'], $target['until']];
+}
+
+function inspectPane(array $args, bool $bashChild): NativeTranscript
 {
     [$client, $binary, $socket, $target, $file, $ledger, $name, $until] = $args;
-    if (!AgentClient::tryFrom($client)) blocked('Choose codex or claude.');
+    if (!AgentClient::tryFrom($client)) blocked('Choose codex, codex-bash or claude.');
     if (trim($name) === '' || !mb_check_encoding($name, 'UTF-8') || mb_strlen($name) > 100 || preg_match('/[[:cntrl:]]/u', $name)) {
         blocked('Use a display name of 1 to 100 characters without control characters.');
     }
@@ -42,9 +63,9 @@ function inspectPane(array $args): NativeTranscript
         blocked('Check tmux, the private socket, exact pane ID, copy mode and synchronized input.');
     }
     try {
-        $editor = $pane->editor(AgentClient::from($client), $binary);
+        $editor = $pane->editor(AgentClient::from($client), $binary, $bashChild);
     } catch (Throwable) {
-        blocked('Check the direct foreground agent, executable and competing links.');
+        blocked('Check the foreground agent, selected client mode, executable and competing links.');
     }
     try {
         return new NativeTranscript($editor, $file);
@@ -60,7 +81,8 @@ if (PHP_SAPI === 'cli' && $argc === 2 && $argv[1] === '--version') {
     exit;
 }
 $doctor = $argc === 3 && $argv[1] === 'doctor';
-if (!$doctor && ($argc !== 11 || !in_array($argv[1], ['check', 'start'], true)
+$wsl = $argc === 3 && in_array($argv[1], ['wsl-check', 'wsl-start'], true);
+if (!$doctor && !$wsl && ($argc !== 11 || !in_array($argv[1], ['check', 'start'], true)
     || !in_array($argv[2], ['https', 'forge'], true))) {
     blocked('Usage: php scripts/remote/link.php doctor LEDGER | check|start https|forge CLIENT BINARY SOCKET %PANE LOG LEDGER NAME UNTIL');
 }
@@ -72,6 +94,7 @@ if (PHP_OS_FAMILY !== 'Linux' || PHP_VERSION_ID < 80500 || !is_readable('/proc/s
 foreach (['pdo_pgsql','sodium','ctype'] as $extension) {
     if (!extension_loaded($extension)) blocked("Enable the PHP $extension extension.");
 }
+if ($wsl) $argv = wslArguments(substr($argv[1], 4), $argv[2]);
 $ledger = $argv[$doctor ? 2 : 8];
 privateDirectory($ledger);
 if (!is_writable($ledger)) blocked('The private ledger must be writable.');
@@ -109,7 +132,9 @@ if ($start) {
         blocked('Redirect a private, owned host credential file on standard input.');
     }
 }
-$selectedTranscript = inspectPane(array_slice($argv, 3));
+$bashChild = $argv[3] === 'codex-bash';
+if ($bashChild) $argv[3] = 'codex';
+$selectedTranscript = inspectPane(array_slice($argv, 3), $bashChild);
 if (!$api->probe(false)) blocked('Hub challenge missing. Check TLS, routing, gateway credentials and redirects.');
 if (!$reply->probe(true)) blocked('MCP challenge missing. Check TLS, routing, gateway credentials and redirects.');
 unset($api, $reply);
@@ -132,6 +157,7 @@ foreach (array_keys(getenv()) as $key) {
     if (str_starts_with($key, 'SOHUB_')) putenv($key);
 }
 putenv("SOHUB_ORIGIN=$hub");
+if ($bashChild) putenv('SOHUB_CODEX_BASH_CHILD=1');
 putenv("SOHUB_MCP_ORIGIN=$mcp");
 $argv = [dirname(__DIR__).'/link.php', ...array_slice($argv, 3)];
 $argc = count($argv);

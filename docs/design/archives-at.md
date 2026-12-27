@@ -10,4 +10,6 @@ Keep the row's main action at the latest message. The trailing unread count has 
 
 Return to the list after opening. The row and tab counts reflect the same confirmed state. A later arrival survives an earlier acknowledgement. An offline reader keeps the last confirmed state until recovery. Another window can win the acknowledgement. Recheck the authorized directory instead of decrementing cached totals. Opening the directory alone never acknowledges a message.
 
+An unread badge opens a specific message. If the jump is interrupted, keep the count and retry on the next successful history refresh. The latest page alone cannot complete this jump. Once the requested message appears, the usual receipt through the latest displayed message applies. Reopening the conversation requires another authorized history read, even when the last message is unchanged. This covers delayed receipts inside a gap. A previous visit cannot finish the new one. Refresh all loaded directory pages when a receipt changes in another window.
+
 Use the study's separate controls below the sample to try a new arrival, an interruption and a read in another window.
