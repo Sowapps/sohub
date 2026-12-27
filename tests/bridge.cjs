@@ -426,7 +426,18 @@ async function sharing(phone, lines) {
         assert.equal(await phone.locator('.resumeSending').count(),0);
         console.log('Recovered quoted image after interrupted upload on a real Web login');
     } else await phone.locator('button.primary').click();
-    await articles.filter({hasText:'Echo local 42'}).waitFor();
+    // The restart barrier deliberately pauses the model. At high load the viewer
+    // and relay also share one admission window. Keep the normal deadline unless
+    // the actual fixture budget has already engaged its slowest polling rate.
+    const extra = Number(execFileSync('psql',['-XAtq','-c',
+        'SELECT coalesce(max(ceil(extract(epoch FROM resets_at-now()))),0) FROM request_budget '+
+        'WHERE used*10>=capacity*7 AND resets_at>now()'],{encoding:'utf8'}));
+    assert(Number.isInteger(extra) && extra>=0 && extra<=60);
+    const started = Date.now();
+    const echo = articles.filter({hasText:'Echo local 42'});
+    await echo.waitFor({timeout:20000+extra*1000});
+    assert.equal(await echo.count(),1);
+    console.log('Recovery ms', Date.now()-started, 'admission window remaining s', extra);
     assert.equal((await lines.next()).value, 'Reply confirmed.');
     if (e.SOHUB_SESSION_IMAGES) {
         // Reload starts with five messages, then the recovered send and reply.

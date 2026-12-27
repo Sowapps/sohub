@@ -41,8 +41,11 @@
             const {ticket} = await exchange(token.id,body);
             if (!/^[a-f0-9-]{36}$/.test(ticket)) throw Error();
             const end = Date.now()+10000;
+            // Slow empty reads when the host is itself polling at a reduced rate.
+            let delay = 400;
             while (Date.now()<end) {
-                await new Promise(resolve=>setTimeout(resolve,400));
+                await new Promise(resolve=>setTimeout(resolve,delay));
+                delay = Math.min(2000,delay*2);
                 if (!current(token)) return;
                 const {state,text} = await exchange(ticket);
                 if (!current(token)) return;

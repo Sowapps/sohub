@@ -50,7 +50,7 @@ final readonly class TerminalDraft implements DraftRequests
             } else {
                 $issued = $this->db->run(<<<'SQL'
                     UPDATE terminal_draft SET ticket=?, preview=ticket, state='pending',
-                        deadline=clock_timestamp()+interval '6 seconds'
+                        deadline=clock_timestamp()+interval '8 seconds'
                     WHERE contact_id=? AND link=? AND viewer_id=? AND ticket=? AND state='shown'
                         AND deadline>clock_timestamp()
                     SQL, [...$args, $preview]);
