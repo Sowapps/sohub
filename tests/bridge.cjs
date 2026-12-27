@@ -346,6 +346,21 @@ async function sharing(phone, lines) {
     ]);
     console.log('Five eligible pre-existing messages in source order, oldest input excluded');
     const draft = phone.locator('#draft');
+    await draft.fill('Private');
+    // Cross the real viewer, HTTP adapter, worker, bound host and editor once.
+    mux('send-keys', '-t', e.TEST_PANE, '-l', '--', 'k');
+    await phone.waitForFunction(()=>active.point.capabilities.includes('terminal.draft.v1'));
+    await details.click();
+    await phone.locator('#showDraft').click();
+    await phone.locator('#draftView pre').waitFor();
+    assert.equal(await phone.locator('#draftView pre').textContent(),'k');
+    await phone.locator('#recoverDraft').click();
+    assert.equal(await draft.inputValue(),'Private k');
+    await phone.locator('#eraseDraft').click();
+    await phone.getByText(copy.draftCleared,{exact:true}).waitFor();
+    await phone.locator('#closeDraft').click();
+    assert.equal(await articles.count(),5);
+    console.log('Single character copied and cleared over the live editor link without submission');
     await draft.fill('Private draft');
     await local('Question from the terminal');
     await articles.nth(6).filter({hasText:'Fixture metadata'}).waitFor();
@@ -449,7 +464,10 @@ async function sharing(phone, lines) {
         await phone.waitForTimeout(1400);
         await draft.fill('Please review');
         await phone.locator('#attach').click();
-        await click(phone, copy.guide);
+        const toggle = phone.locator('#mediaDialog').getByRole('switch',{name:copy.guideNext});
+        await toggle.click();
+        assert.equal(await toggle.getAttribute('aria-checked'),'true');
+        await phone.keyboard.press('Escape');
         await phone.locator('#timing').waitFor();
         await phone.locator('button.primary').click();
         const result = articles.filter({hasText:'Guided result'});
