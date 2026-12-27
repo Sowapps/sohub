@@ -1,5 +1,9 @@
 # Release scope and deferred work
 
+## AY · v1.2.0-r16 development candidate · 27 December
+
+Verify [managed enrollment and recovery](../links.md#managed-local-profiles), the [outbound connector](../remote.md), [MCP configuration](../clients.md#managed-tool-access), [unread visits](../design/archives-at.md), receipt loss and [Android recovery](../android.md). A signed build, JVM tests and local TLS exercises do not establish device launch, an external connection, effective client permissions or protected mobile approval. Keep those acceptance items open until each target reports a successful round trip. The v1.1 denominator and pending validation are unchanged. No stable publication.
+
 The project lead maintains this register across plans and sessions. Record each retained need when it is agreed, even if its release is unknown. Link to the detailed criteria instead of duplicating them. Keep the original source and dated interpretation in the private record. Only an approved plan authorizes implementation.
 
 ## AV · Supervision only · 26 December 2026

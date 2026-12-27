@@ -1,5 +1,11 @@
 # Client and host compatibility
 
+## Managed tool access
+
+On 27 December 2026 Codex CLI 0.180.0 accepted a server-specific approval mode and a closed tool list. Claude Code uses exact MCP permission names with the server name from the launcher. Produce both [reviewable fragments](../scripts/dev/README.md#managed-client-permissions) from the current contract. An administrator merges only the selected keys into the trusted server settings, preserving the executable, arguments, unrelated rules and all higher-level denials. Verify the executable and working tree first. Never authorize a wildcard or a different server using the same display name.
+
+On the next normal launch check status and routing on an isolated contact, send one authorized test and confirm the absence of individual prompts. Check a foreign contact and an unrelated tool remain unavailable. A fragment test establishes syntax and scope only. Record effective permissions separately per client and version. Roll back by restoring only the administrator's prior settings. Older dedicated terminal instructions describe historical releases. Forge owns the common terminal from AY onward.
+
 ## 26 December 2026 · Codex CLI 0.179.0, tmux 3.6
 
 The [permission journey](../tests/bridge.cjs) uses Chromium mobile emulation, a loopback model, a real Codex permission in an isolated pane and a harmless file marker that must remain absent. Escape ended the root with `turn_aborted` and reason `interrupted`. Waiting for `task_complete` alone stranded the next message. Check the last matching start and pinned empty editor before accepting more input. A native interruption supplies no answer. A delayed abort from an earlier root must leave the later task protected. The [counterexamples](../tests/turn.php) include long turns and incomplete evidence. No inference about other layouts, installed Android, or the cause of the original report. Claude Code 2.1.358 retains its own terminal checks.

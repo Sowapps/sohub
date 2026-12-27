@@ -1,6 +1,14 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # Scoped development links
 
+## Managed local profiles
+
+The common launcher owns the user terminal. SoHub owns only the connector. From the project root, `forge agent where ADP` reports the session, socket, pane and foreground process. Keep a private 0600 `launcher.json` alongside a managed profile with `root` set to the absolute project directory and `code` to the approved agent code. The guard checks the expected project, owner, socket, process, transcript and original conversation before adopting a replacement. For a profile without a launcher it requires the original terminal server. Multiple matches, a live predecessor, another transcript or a Claude fork stop adoption. A deliberate stop clears the volatile recovery state. A technical restart keeps the original routing and never replays input. Only an explicit resume unarchives a thread. Test with `tests/links.py` and `tests/driver.py`.
+
+Without a configured local source, registration uses the device approval flow below. A deployment owner can set `SOHUB_LOCAL_PAIRING_SOURCE` to the designated source contact in the private development environment. The local thread offer then requires a unique active owner context, membership and enrollment rights for the matching actor and organization. The ordinary registry enforces device and access limits. Existing threads require a valid previous pairing. Other sources, inactive accounts, conflicting threads and revoked grants are refused. Unset the variable and recreate the web service to return to manual enrollment. Review previously granted links separately. Remote connectors still require their own enrollment. Check `tests/offers.php` and the WSL guide in [remote.md](remote.md).
+
+On a lost acknowledgement response the host can retry the identical proof once immediately, without dispatching or typing a second time. Repeated loss remains unconfirmed. See `tests/machine.php`.
+
 `scripts/dev/links.py` manages several independent Codex or Claude Code sessions, each running in its own tmux pane. It is separate from `forge-link.py` and its `local/forge/link.conf`, and uses the same Compose service and environment. Each profile has its own configuration, ledger, private log and dedicated tmux controller. A pipe from `scripts/offer.php` to `scripts/link.php` carries the one-time host credential. Python never receives it.
 
 The controller does not choose or launch an agent. You start the client yourself in a tmux pane, then describe it in a profile. Python never reads the screen and never sends input. It only asks tmux for pane metadata and reads `/proc`. `scripts/link.php` still enforces the exact executable process, the pinned transcript and editor safety.

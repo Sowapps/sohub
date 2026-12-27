@@ -1,5 +1,11 @@
 # How our working practices change
 
+## 27 December 2026 · AY · Blockers and handoffs
+
+The operator requires a concrete solution with every blocker. This replaces reports that stop at a symptom. Give the consequence, remedy, owner and recovery check. Record the private handoff in [review](../../scripts/dev/README.md#managed-client-permissions). Continue independent approved lots. See R11 and S24–S25 in [the writing guide](authoring.md) and [the refusal tests](../../tests/review.py). Codex and Claude independently classified all 25 cases as expected.
+
+The infrastructure maintainer enabled the common launcher. This ends the temporary project-specific launch procedure. The [supervisor guide](../../scripts/dev/README.md#supervisor-handover) covers the transition and exact identity checks.
+
 ## 26 December 2026 · AX · Unattended checks and decisions
 
 The operator reported that an optional host status command stopped mobile work. Replace ad hoc elevated diagnostics with the [preflight and bounded observations](../../scripts/dev/README.md#unattended-diagnostics). A missing optional reading leaves independent checks running. Keep existing technical permission gates. The operator requires a plan with GO alone, with all amendments in the composer. This replaces the extra AU decision control. The [planning rule](planning.md#decision-evidence) now pairs each interpretation with a private source and tracked check. The holder still compares the original words. Test an unknown policy, a timed-out probe, missing decision evidence and an older plan with a secondary choice.

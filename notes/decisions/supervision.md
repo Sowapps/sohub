@@ -1,5 +1,9 @@
 # Supervision decisions · 25 December 2026
 
+## 27 December · AY
+
+The operator requires every blocker to include a remedy, responsible party and recovery check. Preserve direct authorized handoffs and do not send private materials through a public repository. One administrator-reviewed configuration covers the exact SoHub MCP tools across clients. This does not constitute a tool approval or a grant to another conversation. The common host launcher now manages interactive terminals. [Procedure and tests](../../scripts/dev/README.md#supervisor-handover).
+
 The operator retained private daily tracking and required a durable checkpoint at each handover. This supersedes reliance on the outgoing client's conversation for essential knowledge. Commit the decisions, constraints, pending needs and recovery steps in English. Keep raw correspondence, account state and proof of approvals private. Machine-specific state requires separate protected recovery. Never commit it to compensate for missing backups.
 
 The operator approved one holder at a time and independent native sessions. Opening a client does not transfer responsibility. A role handover does not transfer a device grant, client permission, reset authorization or a previous GO. An outgoing supervisor can finish a handover report. Only the current holder may pilot a new approved plan. Delegated workers stay inside their recorded assignments.
