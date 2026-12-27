@@ -54,11 +54,13 @@
         if (!active || !log.clientHeight) return;
         // A scroll to the end can share a frame with keyboard opening.
         // The scroll event then sees the shorter box, before ResizeObserver
-        // has restored the old reading position. Recognize the previous end
-        // only if content and width stayed fixed and no clamping was possible.
-        if (!pinned && contact === active.point.id && width === log.clientWidth &&
-            height > log.clientHeight && extent === log.scrollHeight &&
-            extent - height - log.scrollTop <= 4) pinned = true;
+        // has restored the old reading position. The width can also change
+        // when returning from a notification. Compare with the previous end
+        // only when the new range grew and could not clamp a reader to it.
+        const oldEnd = extent - height;
+        if (!pinned && contact === active.point.id && height > log.clientHeight &&
+            oldEnd > 4 && log.scrollHeight-log.clientHeight > oldEnd &&
+            Math.abs(oldEnd-log.scrollTop) <= 4) pinned = true;
         if (contact !== active.point.id) {
             firstNew = beforeBurst = null;
             anchor = positions.get(active);

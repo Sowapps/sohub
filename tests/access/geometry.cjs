@@ -85,9 +85,29 @@ module.exports = async function mobileGeometry(context,base) {
             const bottom = el.scrollHeight-el.scrollTop-el.clientHeight;
             el.style.removeProperty('max-height');
             await frames();
-            return {reading,bottom};
+            // Returning from a notification can narrow the chat and open the
+            // keyboard together. Reflow changes the height of the articles.
+            el.scrollTop = 42;
+            await frames();
+            el.style.width = '82%';
+            el.style.maxHeight = '215px';
+            await frames();
+            const held = el.scrollTop;
+            el.style.removeProperty('width');
+            el.style.removeProperty('max-height');
+            await frames();
+            el.scrollTop = el.scrollHeight;
+            el.style.width = '82%';
+            el.style.maxHeight = '215px';
+            await frames();
+            const reflow = el.scrollHeight-el.scrollTop-el.clientHeight;
+            el.style.removeProperty('width');
+            el.style.removeProperty('max-height');
+            await frames();
+            return {reading,bottom,held,reflow};
         });
-        assert(Math.abs(offsets.reading-42)<=2 && Math.abs(offsets.bottom)<=2, JSON.stringify(offsets));
+        assert(Math.abs(offsets.reading-42)<=2 && Math.abs(offsets.bottom)<=2 &&
+            Math.abs(offsets.held-42)<=2 && Math.abs(offsets.reflow)<=2, JSON.stringify(offsets));
         await log.locator('.outgoing .bubbleOptions').tap();
         await page.locator('#messageOptions').getByText(copy.reply,{exact:true}).tap();
         await page.locator('#quoteDraft').waitFor();
