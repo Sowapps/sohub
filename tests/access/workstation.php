@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Sowapps\SoHub\Infrastructure\{BearerIdentity, Database, WorkstationGrant};
 use Sowapps\SoHub\Http\Workstation;
-use Sowapps\SoHub\Protocol\Fault;
+use Sowapps\SoHub\Protocol\{Fault, Operation};
 use Symfony\Component\HttpFoundation\Request;
 
 (function () use ($f,$db,$call,$api,$mcp,$text) {
@@ -43,7 +43,7 @@ use Symfony\Component\HttpFoundation\Request;
     $again=$load();
     $f->check($again['contact']===$pin['contact'] && $again['instance']===$pin['instance']
         && $identity->authenticate($request($keys['host']),'api')===$host && $again['until']>time()+86000,'Automatic renewal after sleep');
-    $mobile=$call(\Sowapps\SoHub\Protocol\Operation::Send, [
+    $mobile=$call(Operation::Send, [
         'target'=>['kind'=>'contact_point','id'=>$pin['contact']], 'content'=>$text('Synthetic phone message')],202);
     // The test transport replaces TLS only. Exercise the real edge header, API, MCP, DB and receipts.
     $previous=getenv('SOHUB_FORGE_EDGE_AUTH');
@@ -52,7 +52,23 @@ use Symfony\Component\HttpFoundation\Request;
     try {
         fwrite($pipes[0],json_encode([$keys,$mobile['id']])."\n");
         while (($line=fgets($pipes[1]))!==false) {
-            [$hostName,$method,$path,$body,$headers]=json_decode($line,true,32,JSON_THROW_ON_ERROR);
+            $frame=json_decode($line,true,32,JSON_THROW_ON_ERROR);
+            if ($frame===['answer']) {
+                $question=null;
+                foreach ($call(Operation::Inbox,['contact_point_id'=>$pin['contact']])['items'] as $item) {
+                    $call(Operation::Receive,['delivery_id'=>$item['id']],revision:$item['revision']);
+                    if ($item['text']==='Choose a color') $question=$item['message_id'];
+                }
+                $f->check($question!==null,'The workstation question reached its paired phone');
+                $selection=['in_reply_to'=>$question,'content'=>$text('Color: "Blue"')+
+                    ['answers'=>[['id'=>'color','values'=>['Blue']]]]];
+                $selected=$call(Operation::Send,$selection,202);
+                $call(Operation::Send,$selection,409);
+                $f->sql("UPDATE access_context SET expires_at=now()-interval '1 minute' WHERE id IN (?,?)",[$host,$session]);
+                fwrite($pipes[0],json_encode([$question,$selected['id']])."\n");
+                continue;
+            }
+            [$hostName,$method,$path,$body,$headers]=$frame;
             $server=[];
             foreach ($headers as $name=>$value) {
                 if ($name==='Authorization') continue; // Consumed by the synthetic outer gateway.
@@ -76,6 +92,8 @@ use Symfony\Component\HttpFoundation\Request;
     }
     $f->check($result===0 && (int)$f->sql('SELECT count(*) FROM message WHERE in_reply_to=?',[$mobile['id']])->fetchColumn()===3,
         'One message, one reply and two interactive responses');
+    $f->check(isset($selected) && (int)$f->sql('SELECT count(*) FROM message WHERE in_reply_to=? AND source_id=?',
+        [$selected['id'],$pin['contact']])->fetchColumn()===1,'One reply to the answer from the same workstation after wake');
     $f->sql("UPDATE access_context SET revoked_at=now() WHERE id=?",[$session]);
     $f->check($refresh($keys['lease'])->getStatusCode()===403,'Withdrawal prevents renewal');
     echo "Dedicated workstation enrollment and lease renewal passed.\n";

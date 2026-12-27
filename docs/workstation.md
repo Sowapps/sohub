@@ -30,6 +30,14 @@ The deployment owner selects the existing authorized local pairing source. Verif
 
 A grant is bound to the initial organization, owner, device, host, contact and instance. The host can only poll, dispatch, acknowledge and report activity. It cannot register other agents. The session can reply through the MCP service. The long-lived renewal credential can only refresh this binding. No credential is returned by refresh. The grant checks the authorized viewer and both endpoints at renewal, including after sleep. Revoking the device, ending the contact or removing access prevents further renewal. The lease lasts up to 24 hours, with an hourly check and renewal during its last eight hours. Protect all local files as a unit. Do not clone a workstation's state.
 
+## After sleep or a lost response
+
+The running MCP process checks its original contact, instance and recipient when it renews access. An access refusal forces another check before the next operation. An expired or changed binding stops delivery until the original assignment is valid again. Restarting the process requires a fresh probe. A new process cannot address mobile events from the previous process.
+
+The outer `message` identifies the incoming event. For an answer to a question, `quoted_message` identifies the question even when the answer fills the text field. Use the answer’s own `message` as `reply`. A quotation or a button press conveys no extra authority.
+
+If the network drops after a local notification, the workstation can confirm the original acknowledgement before publishing an immediate reply. It never writes the notification a second time. When a publication loses its HTTPS response, the adapter can retry once with the same request ID, body and expiry while the lease check is current. An access refusal, throttling or a rejected receipt stops this retry. If the tool still reports an unconfirmed publication, check the phone before any further action. Never recreate the request to recover a missing receipt.
+
 ## Acceptance
 
 - Verify the client processes a connection probe by calling `sohub_ready` with its exact one-time challenge. No phone message is claimed before that confirmation. A successful stdio flush alone cannot prove a client turn. Only one active reader can hold the state directory.
@@ -38,4 +46,4 @@ A grant is bound to the initial organization, owner, device, host, contact and i
 - Peer notices carry the author and dialogue ID only. They are informational and grant no permission. A phone message or a button press cannot replace a [protected approval](remote-approval.md). The channel does not offer remote permission relay, terminal access or image input.
 - The private receipt file holds binding IDs, outstanding evidence, bounded identifiers and request fingerprints. No transcript is imported. A lost acknowledgement can be retried with its original ID. An uncertain notification must never become a second command.
 
-Use the [client notes](clients.md) and [acceptance cases](governance/acceptance.md) to separate simulated coverage from a verified round trip on the actual device.
+The [isolated offers check](../scripts/dev/README.md#workstation-channel) truncates an acknowledgement and a question receipt after server processing. A simulated phone answers once. Both access contexts expire before the workstation receives that answer and sends one linked reply. Run `python3 -IB tests/workstation.py` for the renewal and retry limits, `python3 -IB tests/workstation-exchange.py` for delivery evidence and `python3 -IB tests/standalone-channel.py` for the stdio boundary. The [client notes](clients.md) and [acceptance cases](governance/acceptance.md) distinguish this coverage from an actual device round trip.

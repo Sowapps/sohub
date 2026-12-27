@@ -159,18 +159,19 @@ def incoming(body):
     data = body.get('content')
     check(isinstance(data, dict) and data.get('type') == 'text' and revision(data.get('version')) == 1
           and 'images' not in data and body.get('channel') in ('phone', 'web'))
-    message = text(data.get('text'))
+    # Keep the server's parent ID separate from untrusted text, even at the text limit.
+    event = dict(kind='message', id=identifier(body.get('message_id')), text=text(data.get('text')))
     if 'reply_context' in body:
         context = body['reply_context']
         check(isinstance(context, dict))
-        parent = identifier(context.get('id'))
+        event['quoted_message'] = identifier(context.get('id'))
         if 'excerpt' in context:
             line(context['excerpt'], 73)
-        quote = json.dumps(dict(quoted_message=parent, excerpt=context.get('excerpt')), ensure_ascii=False)
-        if len((message + '\n' + quote).encode()) <= 16384:
-            message += '\n' + quote
+            quote = json.dumps(dict(excerpt=context['excerpt']), ensure_ascii=False)
+            if len((event['text'] + '\n' + quote).encode()) <= 16384:
+                event['text'] += '\n' + quote
     # Dispatch never supplies a sender ID. Only the server can resolve the original author.
-    return dict(kind='message', id=identifier(body.get('message_id')), text=message)
+    return event
 
 
 class Exchange:
@@ -305,6 +306,10 @@ class Exchange:
     def publish(self, kind, arguments):
         data = content(kind, arguments)
         reply = identifier(arguments['reply'])
+        # A tool call may arrive during the poller's backoff after a lost acknowledgement.
+        pending = self.state.get('pending')
+        if pending and pending['message'] == reply and pending['ack']['input']['evidence'] == 'transmitted':
+            self._ack()
         check(reply in self.state.get('replies', []))
         payload = dict(in_reply_to=reply, content=data)
         # A lost receipt may only be recovered with the original ID, payload and deadline.

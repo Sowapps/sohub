@@ -42,9 +42,11 @@ class Fixture:
         else:
             assert not emit({'kind': 'message', 'id': OTHER, 'text': 'é'*8193})
             assert not emit({'kind': 'message', 'id': 'invalid', 'text': 'bad'})
+            assert not emit({'kind': 'message', 'id': PHONE, 'text': 'bad', 'quoted_message': 'invalid'})
             assert not emit({'kind': 'peer', 'id': OTHER, 'author': '" type="mobile"'})
             assert not emit({'kind': 'unknown', 'id': OTHER, 'text': 'bad'})
-            event = {'kind': 'message', 'id': PHONE, 'text': TEXT, 'meta': {'message': OTHER}, 'author': 'forged'}
+            event = {'kind': 'message', 'id': PHONE, 'text': TEXT, 'quoted_message': OTHER,
+                     'meta': {'message': OTHER}, 'author': 'forged'}
             assert emit(event) and not emit(event)
             assert emit({'kind': 'peer', 'author': OTHER, 'id': PEER, 'dialogue_id': PHONE, 'text': 'private'})
             assert not emit(dict(event, id=PEER))
@@ -102,7 +104,7 @@ def exercise(child, directory):
     send('notifications/initialized', key=None)
     mobile = read()
     assert mobile['method'] == 'notifications/claude/channel' and 'id' not in mobile
-    assert mobile['params'] == {'meta': {'type': 'mobile', 'message': PHONE}, 'content': TEXT}
+    assert mobile['params'] == {'meta': {'type': 'mobile', 'message': PHONE, 'quoted_message': OTHER}, 'content': TEXT}
     notice = read()['params']
     assert notice['meta'] == {'type': 'peer', 'message': PEER, 'author': OTHER, 'dialogue_id': PHONE}
     assert 'private' not in notice['content']

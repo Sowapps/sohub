@@ -17,7 +17,7 @@ import time
 import uuid
 from urllib.parse import urlencode
 
-from exchange import Exchange, check, identifier, stamp, write
+from exchange import Exchange, check, identifier, seconds, stamp, write
 
 HUB = 'sohub.forge.sowapps.com'
 MCP = 'sohub-mcp.forge.sowapps.com'
@@ -81,11 +81,17 @@ class Gateway:
             reply = connection.getresponse()
             if reply.status in (401, 403):
                 raise PermissionError()
-            if reply.status == 429 or reply.status >= 500:
+            if reply.status == 429:
+                raise BlockingIOError()
+            if reply.status >= 500:
                 raise OSError()
             check(reply.status in (200, 202) and reply.getheader('Content-Type','').split(';')[0] == 'application/json')
             raw = reply.read(262145)
             check(len(raw) <= 262144)
+            # A bounded HTTPResponse.read can silently return a short body on disconnect.
+            length = reply.getheader('Content-Length')
+            if length and length.isdigit() and len(raw) < int(length):
+                raise http.client.IncompleteRead(raw)
             wait = reply.getheader('SoHub-Idle-Seconds')
             if wait and wait.isdigit():
                 self.idle = min(12, max(1, int(wait)))
@@ -151,11 +157,28 @@ class Workstation:
         check(set(lease) == {'contact', 'instance', 'recipient', 'until'} and type(lease['until']) is int
               and time.time() + 60 < lease['until'] <= time.time()+86500)
         self.contact, self.instance, recipient = (identifier(lease[k]) for k in ('contact','instance','recipient'))
-        self.exchange = Exchange(self.gateway.call, self.contact, self.instance, recipient,
+        self.exchange = Exchange(self.call, self.contact, self.instance, recipient,
                                  state=self.state.setdefault('exchange', {}), save=self.save)
         self.save()
         self.refresh_at = min(time.time()+3600, lease['until']-60)
         self.report_at = 0
+
+    def call(self, operation, params):
+        for attempt in range(2):
+            try:
+                return self.gateway.call(operation, params)
+            except PermissionError:
+                # The next operation must verify the original binding again, even before the hourly check.
+                self.refresh_at = 0
+                raise
+            except BlockingIOError:
+                raise
+            except (OSError, http.client.HTTPException):
+                # Recover a lost publication receipt once using the same immutable intent.
+                # The poller handles delivery proofs. A dispatch never gets an automatic replay.
+                if attempt or operation != 'messages.send.v1' or time.time() >= min(
+                        self.refresh_at, seconds(params['expires_at'])):
+                    raise
 
     def step(self, emit):
         with self.lock:
@@ -170,7 +193,7 @@ class Workstation:
                 # second retries the exact same sample, including its request ID.
                 intent['request_id'] = str(uuid.uuid5(uuid.UUID(self.instance),
                     'sessions.activity.v1/claude/unknown/' + self.contact + '/' + stamp(now)))
-                response = self.gateway.call('sessions.activity.v1', intent)
+                response = self.call('sessions.activity.v1', intent)
                 check(response['result']['id'] == self.contact and response['request_id'] == intent['request_id'])
                 self.report_at = now+20
 
@@ -196,8 +219,6 @@ class Workstation:
             except (OSError, http.client.HTTPException, LookupError, TypeError, ValueError):
                 if retry == 1:
                     print('Workstation unavailable. Retrying the pinned assignment.', file=sys.stderr)
-                if time.time() >= self.refresh_at:
-                    self.exchange = None
                 delay = retry
                 retry = min(60, retry*2)
             stop.wait(delay)

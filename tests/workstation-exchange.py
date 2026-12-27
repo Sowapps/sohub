@@ -91,6 +91,7 @@ class ExchangeTest(unittest.TestCase):
         self.assertEqual([op for op, _ in self.calls], [POLL, DISPATCH, ACK])
         self.assertEqual(self.events[0]['id'], self.message)
         self.assertIn('À vérifier', self.events[0]['text'])
+        self.assertEqual(self.events[0]['quoted_message'], self.dispatch['reply_context']['id'])
         self.assertEqual(self.calls[-1][1]['input'], dict(delivery_id=self.item['id'],
                          attempt_id=self.dispatch['attempt_id'], evidence='transmitted'))
         self.connect()
@@ -136,8 +137,11 @@ class ExchangeTest(unittest.TestCase):
         self.loss = ACK
         with self.assertRaises(OSError):
             self.exchange.step(self.receive)
-        with self.assertRaises(ValueError):
+        self.loss = ACK
+        with self.assertRaises(OSError):
             self.reply()
+        self.assertEqual(self.calls[-2], self.calls[-1])
+        self.assertFalse(any(op == SEND for op, _ in self.calls))
         self.connect()
         self.assertTrue(self.exchange.step(self.receive))
         self.assertEqual(self.calls[-2], self.calls[-1])
@@ -145,6 +149,21 @@ class ExchangeTest(unittest.TestCase):
         self.assertNotIn('pending', self.saved)
         self.reply()
         self.exchange.step(self.receive)
+        self.assertEqual(len(self.events), 1)
+
+    def test_answer_arrives_during_ack_backoff(self):
+        parent = uid()
+        self.dispatch['reply_context'] = dict(id=parent, excerpt='Choose a color')
+        self.dispatch['content']['text'] = 'é' * 8192
+        self.loss = ACK
+        with self.assertRaises(OSError):
+            self.exchange.step(self.receive)
+        self.assertEqual(self.events, [dict(kind='message', id=self.message, quoted_message=parent, text='é' * 8192)])
+        with self.assertRaises(ValueError):
+            self.reply(reply=parent)
+        self.reply()
+        self.assertEqual([op for op, _ in self.calls], [POLL, DISPATCH, ACK, ACK, SEND])
+        self.assertEqual(self.calls[2], self.calls[3])
         self.assertEqual(len(self.events), 1)
 
     def test_interrupted_or_unconfirmed_output(self):
