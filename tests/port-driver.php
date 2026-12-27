@@ -128,7 +128,7 @@ try {
         'id'=>(string) Uuid::v7(), 'guide_at'=>gmdate('Y-m-d\TH:i:s\Z'), 'steer_message'=>$held,
         'expires_at'=>gmdate('Y-m-d\TH:i:s\Z',time()+30)];
     $link->poll();
-    if ($polls->requests !== [[],['hub_queue'=>true],['hub_queue'=>true]]
+    if ($polls->requests !== [[],['hub_queue'=>$target],['hub_queue'=>$target]]
         || $observer->events !== [$native, null, [$held,$target,$instance]]) throw new LogicException('Inexact steering report');
 } finally {
     rmdir($directory);

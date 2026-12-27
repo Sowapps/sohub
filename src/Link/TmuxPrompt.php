@@ -293,7 +293,10 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
     // Never infer an individual receipt from the activity of the session.
     public function milestones(): array
     {
-        if ($this->uncertain) return [];
+        if ($this->uncertain) {
+            $id = $this->requested?->message ?? $this->blocked;
+            return $id ? ['steer_blocked_message'=>$id,'steer_reason'=>'unconfirmed'] : [];
+        }
         $result = $this->obstruction();
         foreach ($this->withheld as $message => $until) {
             if ($until < time()) unset($this->withheld[$message]);

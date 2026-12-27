@@ -96,6 +96,24 @@ module.exports = async function force(context, base) {
         doubtful.expires_at = new Date(Date.now()-1000).toISOString();
         await page.waitForFunction(()=>[...document.querySelectorAll('#history article')].some(n=>n.innerText.includes('Premier') && n.innerText.includes(t.waitDraft)),null,{timeout:9000});
         assert.deepEqual(posts,[items[1].id,items[1].id]);
+        // A queued form answer can be expedited without withdrawing or submitting it again.
+        const held = items[0];
+        held.queued_at=at(0);
+        held.content={text:'Troisième',answers:[{id:'decision',values:['GO']}]};
+        await page.evaluate(()=>syncHistory(false,true));
+        await bubble('Troisième').getByText(copy.clientQueue,{exact:true}).waitFor();
+        options = await menu('Troisième');
+        assert.equal(await options.getByText(copy.withdrawMessage).count(),0);
+        await options.locator('.force').tap();
+        assert.equal(posts.at(-1),held.id);
+        held.steer_reason='unsupported';
+        await page.evaluate(()=>syncHistory(false,true));
+        await bubble('Troisième').getByText(copy.steerUnsupported,{exact:true}).waitFor();
+        held.started_at=at(0);
+        await page.evaluate(()=>syncHistory(false,true));
+        await bubble('Troisième').getByText(copy.clientStarted,{exact:true}).waitFor();
+        options=await menu('Troisième');
+        assert.equal(await options.locator('.force').count(),0);
         assert.deepEqual(errors,[]);
     } finally { await page.close(); }
 };

@@ -91,14 +91,14 @@ $f->sql("UPDATE contact_point SET capabilities=capabilities || '[\"turn.steer.v1
 $f->registry->force($ctx, $left['id']);
 $f->registry->force($ctx, $left['id']);
 $before=$call(Operation::Poll, [], bearer:$key);
-$after=$call(Operation::Poll, ['hub_queue'=>1], bearer:$key);
+$after=$call(Operation::Poll, ['hub_queue'=>$contact], bearer:$key);
 $f->check(!isset($before['steer_message']) && ($after['steer_message']??null)===$left['id']
     && !in_array($left['deliveries'][0]['id'],array_column($after['items'],'id'),true),
     'Signal a queued input only to an opted-in host, without a second dispatch');
-$f->check(!isset($call(Operation::Poll, ['hub_queue'=>1], bearer:$otherHost['credential'])['steer_message']),
+$f->check(!isset($call(Operation::Poll, ['hub_queue'=>$contact], bearer:$otherHost['credential'])['steer_message']),
     'Queue signals stay on the original binding');
 $report('working',6,200,$start);
-$f->check(!isset($call(Operation::Poll, ['hub_queue'=>1], bearer:$key)['steer_message']),
+$f->check(!isset($call(Operation::Poll, ['hub_queue'=>$contact], bearer:$key)['steer_message']),
     'Starting ends a queue intervention');
 $began = $latest();
 $f->check(isset($began['started_at']) && $began['queued_at']===$queued['queued_at']

@@ -67,3 +67,32 @@ $call(Operation::Send, $go($revision, 'EF', 2), 202, request:$f->id('fresh.go'))
 $f->check(!$f->sql('SELECT 1 FROM message WHERE in_reply_to IN (?,?,?)',
     [$keyboard['id'], $closedAction['id'], $closedQuestion['id']])->fetchColumn(), 'No fabricated or stale answer was stored');
 echo "External resolution, withdrawal, identical retry, sender, revision and stale phone checks passed.\n";
+
+// A phone that started answering before the closure committed must use a fresh
+// snapshot after the delivery lock. A single SELECT FOR UPDATE would be stale.
+$race = $ask('concurrent.plan', $decision($planOf('IJ', 1)));
+$deliver();
+$attempt = ['request_id'=>$f->id('concurrent.go'),'expires_at'=>$f->ids['write_time'],'input'=>$go($race,'IJ',1)];
+$db->beginTransaction();
+try {
+    $f->sql('SELECT id FROM delivery WHERE message_id=? FOR UPDATE',[$race['id']]);
+    $f->sql("INSERT INTO form_resolution(message_id, organization_id, source_id, request_id, expires_at, resolution)
+        SELECT id,organization_id,source_id,?,expires_at,'closed' FROM message WHERE id=?",
+        [$f->id('concurrent.close'),$race['id']]);
+    $child=proc_open([PHP_BINARY,__DIR__.'/blocked-answer.php'],[['pipe','r'],['pipe','w'],STDERR],$pipes);
+    fwrite($pipes[0],json_encode([$db->query('SELECT current_schema()')->fetchColumn(),$f->id('phone'),$attempt],JSON_THROW_ON_ERROR));
+    fclose($pipes[0]);
+    $pid=(int)fgets($pipes[1]);
+    $deadline=hrtime(true)+2_000_000_000;
+    do {
+        $blocked=$f->sql('SELECT pg_backend_pid()=ANY(pg_blocking_pids(?))',[$pid])->fetchColumn();
+        if (!$blocked) usleep(10000);
+    } while (!$blocked && hrtime(true)<$deadline);
+    $db->commit();
+    fclose($pipes[1]);
+    $code=proc_close($child);
+    $f->check($blocked && $code===0 && !$f->sql('SELECT 1 FROM message WHERE in_reply_to=?',[$race['id']])->fetchColumn(),
+        'An answer racing a closure waits and sees the committed resolution');
+} finally {
+    if ($db->inTransaction()) $db->rollBack();
+}

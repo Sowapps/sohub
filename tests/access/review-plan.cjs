@@ -30,6 +30,7 @@ module.exports = async function reviewPlan(context,base) {
             return route.abort(); // Lost response must never result in a second GO.
         }
         let result={items:[]};
+        if (url.pathname.endsWith('messages.get.v1') && p.get('message_id')===plan.id) result=plan;
         if (url.pathname.endsWith('contacts.list.v1')) result.items=[point,other];
         if (url.pathname.endsWith('messages.list.v1')) {
             const start=Number(p.get('cursor')), limit=Number(p.get('limit'));
@@ -104,6 +105,21 @@ module.exports = async function reviewPlan(context,base) {
         await panel.waitFor({state:'hidden'});
         assert.equal(await shortcut.count(),0);
 
+        // A keyboard decision closes the same off-screen card without a phone answer.
+        plan.question_until=new Date(Date.now()+3600000).toISOString();
+        await page.reload();
+        await page.waitForFunction(()=>active?.initialized && !active.syncing && active.history.length===5);
+        await shortcut.tap();
+        await detail.locator('.planCard[data-state=open]').waitFor();
+        plan.resolution='handled';
+        await page.evaluate(()=>document.dispatchEvent(new Event('sohub-change')));
+        await detail.locator('.planCard[data-state=handled]').waitFor();
+        assert.equal(await detail.locator('button:visible').count(),0);
+        await page.keyboard.press('Escape');
+        await panel.waitFor({state:'hidden'});
+        assert.equal(await shortcut.count(),0);
+        assert.equal(writes.length,1);
+        delete plan.resolution;
         // Do not surface an active decision returned after switching contacts.
         plan.question_until=new Date(Date.now()+3600000).toISOString();
         hold=new Promise(resolve=>{release=resolve;});

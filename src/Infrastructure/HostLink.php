@@ -126,7 +126,7 @@ final readonly class HostLink implements Link
         $next = $cursor->finish($items);
         foreach ($items as $index => $item) {
             $items[$index]['batch_limit'] = 5;
-            if (empty($filter->hub_queue) || $item['guide_at'] === null) unset($items[$index]['steer_message']);
+            if (($filter->hub_queue??null)!==$item['contact_point_id'] || $item['guide_at'] === null) unset($items[$index]['steer_message']);
             if ($item['guide_at'] === null) {
                 unset($items[$index]['guide_at']);
             }
@@ -138,12 +138,12 @@ final readonly class HostLink implements Link
                 JOIN message m ON m.target_id=b.target_id AND m.target_instance_id=b.instance_id AND m.organization_id=b.organization_id
                 JOIN delivery d ON d.message_id=m.id
                 JOIN delivery_attempt a ON a.delivery_id=d.id AND a.context_id=b.context_id AND a.instance_id=b.instance_id
-                WHERE b.organization_id=? AND b.context_id=? AND b.revoked_at IS NULL
+                WHERE b.organization_id=? AND b.context_id=? AND b.target_id=? AND b.revoked_at IS NULL
                     AND d.state='transmitted' AND d.queued_at IS NOT NULL AND d.started_at IS NULL AND d.withheld_at IS NULL
                     AND a.outcome='transmitted' AND a.batch_head IS NULL AND m.forced_at IS NOT NULL
                     AND m.channel IN ('web','phone') AND m.expires_at>statement_timestamp()
                 ORDER BY m.created_at,m.id LIMIT 1
-                SQL, [$host->organization,$host->id])->fetchColumn();
+                SQL, [$host->organization,$host->id,$filter->hub_queue])->fetchColumn();
             if ($queued) $next['steer_message']=$queued;
         }
         return ['items' => $items] + $next;

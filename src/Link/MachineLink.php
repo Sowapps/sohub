@@ -27,7 +27,7 @@ final readonly class MachineLink
         }
         $parameters = $cursor === null ? [] : ['cursor' => $cursor];
         $status = $this->prompt instanceof SteeringStatus && $this->prompt->hubQueue() ? $this->prompt : null;
-        if ($status) $parameters['hub_queue'] = true;
+        if ($status && count($this->bindings)===1) $parameters['hub_queue'] = array_key_first($this->bindings);
         // Recover a short outage during discovery only. Never repeat dispatch or
         // terminal input when evidence is missing.
         for ($attempt = 1; ; ++$attempt) {

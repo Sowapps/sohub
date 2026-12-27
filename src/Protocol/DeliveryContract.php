@@ -16,7 +16,7 @@ final class DeliveryContract
         if ($op === Operation::Poll) {
             return self::object([
                 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 25],
-                'cursor' => self::UUID, 'hub_queue'=>['const'=>true],
+                'cursor' => self::UUID, 'hub_queue'=>self::UUID,
             ], []);
         }
         $input = ['delivery_id' => self::UUID];

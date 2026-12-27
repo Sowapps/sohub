@@ -144,8 +144,6 @@ final readonly class Api
                     throw Fault::invalid();
                 }
                 $value = (int) $value;
-            } elseif ($key === 'hub_queue' && ($value === '1' || $value === 'true')) {
-                $value = true;
             } elseif ($key === 'filed') {
                 if (!in_array($value, ['true', 'false'], true)) {
                     throw Fault::invalid();

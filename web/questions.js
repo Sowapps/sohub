@@ -532,6 +532,15 @@ const questionBoard = (() => {
         }
     }
 
+    function observe(state, item) {
+        if (item.resolution) {
+            state.resolution = item.resolution;
+            state.intent = null;
+        }
+        if (item.answeredBy) state.answeredId = item.answeredBy;
+        if (item.superseded) state.replaced = true;
+    }
+
     function card(chat, item) {
         if (!item || item.direction !== 'incoming' || item.observed === 'local' || !item.id
             || typeof item.text !== 'string' || !validForm(item.form)) return null;
@@ -547,13 +556,7 @@ const questionBoard = (() => {
             cards.set(item.id, state);
         }
         state.item = item;
-        // A stale local row must never reopen a closed decision.
-        if (item.resolution) {
-            state.resolution = item.resolution;
-            state.intent = null;
-        }
-        if (item.answeredBy) state.answeredId = item.answeredBy;
-        if (item.superseded) state.replaced = true;
+        observe(state, item);
         apply(state);
         restoreFocus(state);
         return state.placeholder || state.node;
@@ -580,10 +583,35 @@ const questionBoard = (() => {
     function refresh(chat) {
         for (const state of registry.get(chat)?.values() ?? []) {
             const row = chat.history.find(entry => entry.id === state.id);
-            if (row && validForm(row.form) && JSON.stringify(row.form) === state.key) state.item = row;
+            if (row && validForm(row.form) && JSON.stringify(row.form) === state.key) {
+                state.item = row;
+                observe(state, row);
+            }
             apply(state);
         }
     }
+
+    // A closure can arrive while a different part of the thread is visible.
+    // Revalidate the open detail and shortcut only. Never fetch the missing history.
+    document.addEventListener('sohub-change', async () => {
+        const chat = active;
+        if (!chat?.authorized || blocked || !rights.includes('messages.get') || document.hidden) return;
+        const visit = chat.visit, epoch = startRead();
+        for (const state of registry.get(chat)?.values() ?? []) {
+            if (state.revalidating || !state.node.isConnected && !state.jump?.isConnected
+                || !['open','unconfirmed'].includes(mode(state))) continue;
+            if (!state.placeholder && !state.jump?.isConnected) continue;
+            state.revalidating = true;
+            try {
+                const item = await request('messages.get.v1?message_id='+encodeURIComponent(state.id));
+                if (active!==chat || blocked || visit!==chat.visit || lateRead(epoch)) return;
+                if (item?.id!==state.id || (!item.resolution && !item.answered_by)) continue;
+                observe(state,{resolution:item.resolution,answeredBy:item.answered_by});
+                apply(state);
+            } catch { /* A failed lookup grants no extra action. The server rechecks every answer. */ }
+            finally { state.revalidating = false; }
+        }
+    });
 
     function forget(chat) {
         for (const state of registry.get(chat)?.values() ?? []) clearTimeout(state.timer);
