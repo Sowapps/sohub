@@ -281,20 +281,28 @@ trust_level = "trusted"
                         return
                     time.sleep(.03)
                 raise RuntimeError(label+' '+screen()[-700:])
+            # A cold start under load may paint the disposable fixture after the first sample.
             time.sleep(2.4)
-            if client=='claude' and 'Yes, I trust this folder' in screen() and str(work) in screen():
-                mux('send-keys','-t',target,'Down','Enter')
-                time.sleep(2)
-            if client=='claude' and 'Do you want to use this API key?' in screen() and 'local-only' in screen():
-                mux('send-keys','-t',target,'Up','Enter')
-                time.sleep(2)
+            setup = set()
             def ready():
                 snapshot=screen()
                 if client=='codex':
                     return '› Ask Codex' in snapshot
+                if ('folder' not in setup and 'Yes, I trust this folder' in snapshot
+                        and str(work) in (row.strip() for row in snapshot.splitlines())):
+                    setup.add('folder')
+                    mux('send-keys','-t',target,'Down','Enter')
+                    time.sleep(2)
+                    return False
+                if 'fixture' not in setup and 'Do you want to use this API key?' in snapshot and 'local-only' in snapshot:
+                    setup.add('fixture')
+                    mux('send-keys','-t',target,'Up','Enter')
+                    time.sleep(2)
+                    return False
                 return ('❯ ' in snapshot and 'Claude Code' in snapshot and
                         'trust this folder' not in snapshot and 'API key?' not in snapshot)
             until(ready,'startup')
+            setup.update(('folder','fixture'))
             if client=='codex' and not browser and not approval:
                 # The final cursor is two columns into the next, blank line.
                 # Exercise this with the actual client, then remove our own fixture.
@@ -524,6 +532,7 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                 literal='[SoHub e65be464-0072-4f4a-9f48-1189c99c8b32] '+'x'*72
                 mux('set-buffer','-b','pending','--',literal+'!')
                 mux('paste-buffer','-b','pending','-p','-d','-t',target)
+                until(lambda:'xxxx!' in screen(),'interrupted draft painted')
                 time.sleep(.45)
                 check('state','draft')
                 check('interrupted','retained')
@@ -773,6 +782,7 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     assert 'Queued follow-up inputs' not in screen()
                     check('queue-count','0')
                     assert server.receipts == expected
+                    check('recover-mixed','resumed')
                     server.mixed.set()
                     expected += ['Three images']
                     until(lambda:server.receipts == expected,'mixed intervention')
@@ -783,6 +793,7 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                         if event.get('type') == 'item_completed' and event['item']['type'] == 'UserMessage':
                             roots.append(event['turn_id'])
                     assert len(roots) >= 3 and len(set(roots[-3:])) == 1, 'Expected one native turn'
+                    check('confirm-mixed','confirmed')
                     check('answer','waiting')
                     check('milestone','withheld')
                     check('answer','waiting')

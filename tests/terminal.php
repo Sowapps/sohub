@@ -190,6 +190,43 @@ while ($line = fgets(STDIN)) {
         clearstatcache();
         $offset = filesize($argv[6]);
     }
+    if (trim($line) === 'recover-mixed') {
+        // Simulate a process restart after Enter with the immediate proof lost.
+        $memory = fopen('php://temp','w+b');
+        $buffer = new Sowapps\SoHub\Link\TurnBuffer($memory,[$session->instance]);
+        $prompt->attach($buffer);
+        $checkpoint = $buffer->read();
+        if (count($checkpoint['pending']) !== 1 || !$checkpoint['pending'][0]['private']
+            || count($checkpoint['withheld']) !== 1) throw new LogicException('Missing private audience');
+        $original = array_key_first($checkpoint['withheld']);
+        $checkpoint['withheld'] = [];
+        $checkpoint['late'] = ['message'=>$last->message, 'replaced'=>$original, 'until'=>time()+60,
+            'proof'=>['input'=>['delivery_id'=>$last->delivery, 'evidence'=>'transmitted']]];
+        $buffer->save($checkpoint);
+        $prompt->preserve();
+        $prompt = new TmuxPrompt($session,new Sowapps\SoHub\Link\NativeTranscript($editor,$argv[6]),$images,steering:true);
+        $prompt->attach($buffer);
+        $driver = new LocalDelivery($directory.'/ledger',$session->contact,$session->instance,$prompt);
+        echo "resumed\n";
+        continue;
+    }
+    if (trim($line) === 'confirm-mixed') {
+        $fail = static function () { throw new LogicException('Private answer escaped after restart'); };
+        $prompt->relay($fail);
+        $notice = ['withheld_message'=>$original];
+        if (($prompt->acknowledgement()['input']['delivery_id'] ?? null) !== $last->delivery
+            || ($prompt->milestones()['withheld_message'] ?? null) !== $original) {
+            throw new LogicException('Lost the previous audience or late receipt');
+        }
+        $prompt->reported($notice);
+        $prompt->evidence(null);
+        $prompt->relay($fail);
+        if (($prompt->milestones()['withheld_message'] ?? null) !== $last->message) {
+            throw new LogicException('Lost the private guide status');
+        }
+        echo "confirmed\n";
+        continue;
+    }
     if (trim($line) === 'recover-queue') {
         $log = new Sowapps\SoHub\Link\NativeTranscript($editor,$argv[6]);
         $literal = $editor->literal($last);

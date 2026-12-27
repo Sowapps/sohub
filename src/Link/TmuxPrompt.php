@@ -98,6 +98,13 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
             'files'=>$this->files,'intent'=>$this->intent,'kept'=>$this->kept,'withheld'=>$this->withheld,'peer'=>$this->peer]);
     }
 
+    // Both the immediate and delayed paths must retire the previous private audience.
+    private function confirmed(): void
+    {
+        if (isset($this->late['replaced'])) $this->withheld[$this->late['replaced']] = time() + 60;
+        $this->late = null;
+    }
+
     // When the pane failed to show the input, only the matching native event
     // can upgrade the unknown attempt. No additional keypress is permitted.
     private function confirmLate(ClientTurn $turn): void
@@ -105,7 +112,7 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
         if ($this->ack || !$this->late || !$turn->received() || $this->late['message'] !== $turn->message) return;
         $this->ack = $this->late['proof'];
         $this->ack['expires_at'] = gmdate('Y-m-d\TH:i:s\Z', time()+3600);
-        $this->late = null;
+        $this->confirmed();
         $this->save();
     }
 
@@ -444,6 +451,7 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
         $this->late = ['message'=>$request->message, 'until'=>$request->deadline, 'proof'=>[
             'request_id'=>(string)Uuid::v4(), 'expected_revision'=>$request->revision,
             'input'=>['delivery_id'=>$request->delivery,'attempt_id'=>$request->attempt,'evidence'=>'transmitted']]];
+        if ($private) $this->late['replaced'] = $prior['message'];
         $this->save();
         $result = $this->log->editor->submit($this->session, $request, $this->log, $running, $queue, $introduce,
             function (?string $value): void {
@@ -506,8 +514,7 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
                 $confirmed = $confirmed && $root === $this->log->running($at);
             }
             if ($confirmed) {
-                if ($private) $this->withheld[$prior['message']] = time() + 60;
-                $this->late = null;
+                $this->confirmed();
                 if ($introduce) $this->introduced = true;
                 $this->uncertain = false;
                 return Submission::Transmitted;

@@ -1,5 +1,15 @@
 # Acceptance cases
 
+## Mobile control · v1.2.0-r17
+
+| Requirement | Observation required | Counterexample |
+| --- | --- | --- |
+| Interrupt a busy client | In [terminal](../../tests/terminal.py), exact image guidance joins the verified Codex root, with one recorded submission. Claude needs its own native command event or a subsequent input. | Reject a stale root, a draft and overtaking an earlier queued item. After loss of the immediate receipt, restore both withheld notices without publishing the private answer. |
+| Show the delivery stage | [Session sheet](../../tests/access/session-sheet.cjs) distinguishes a forced request from the client's receipt and start. | A forced item behind an earlier native input cannot claim immediate processing. |
+| Open on Android | [Launch exercise](../../tests/android/LaunchTest.java) checks a single retry before handoff, reason and callback state. On device, open cold, return via Home, reopen and inspect a conversation. | Never automatically repeat a share after uncertain handoff. Recovery is not a successful full-screen launch. |
+| Recognize a plan | [Mobile cards](../../tests/access/guided.cjs) and [drawer](../../tests/access/thread-drawer.cjs) use a title and one GO. The first revision omits its number. Later proposals and linked decisions show the revision. | Preserve original content when the parent is inaccessible or inconsistent. A double press submits once. |
+| Prepare access | [Client policy](../../tests/mcp-policy.py) matches the current tools for both clients. Check effective settings with the administrator. | Reject a wildcard or a different server. Do not claim activation from generated files. |
+
 **No longer maintained since 25 December 2026.** The operator asked for relevant tests only. This list of cases stays as history. A new need is described in its register, and tested only when it protects a real use, a fault already seen, an access, a message or data.
 
 Each ID refers to a requirement in [V1](v1.md), [approved V2](v2.md) or [refinements](refinements.md).

@@ -1,5 +1,9 @@
 # Release scope and deferred work
 
+## Pending scope · Standalone Claude channel
+
+The workstation owner requires a single MCP integration for inbound messages, linked replies, questions and plans in an existing Claude Code conversation. No separate terminal relay, PHP installation, manual key copying or routine re-enrollment on that host. Keep outbound HTTPS and separate gateway and application credentials. The [existing channel](../channel.md) still depends on a local connector. Propose a release once an approved Claude channel can receive on the target client, renew access without user intervention and survive reconnection without duplicate delivery. Protected approval is a separate requirement. Do not equate any incoming text with authorization.
+
 ## Mobile control · v1.2.0-r17 development candidate · 27 December 2026
 
 The operator approved these four items. Keep the current v1.1 denominator and validation open. See [the launch cases](../android.md), [delivery evidence](../clients.md) and [plan presentation](../design/guide.md). A device launch and administrator rollout require separate proof.

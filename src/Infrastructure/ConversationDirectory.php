@@ -67,12 +67,17 @@ final class ConversationDirectory
                         THEN 'outgoing' ELSE 'incoming' END,
                     'text', CASE WHEN last.source_id=v.id OR d.state IN ('transmitted','received','read')
                         THEN left(CASE
-                            WHEN last.content#>>'{form,0,plan,title}' IS NOT NULL
-                                THEN last.content#>>'{form,0,plan,title}'
+                            WHEN last.content#>>'{form,0,plan,title}' IS NOT NULL AND last.content->>'caption' IS DISTINCT FROM 'true'
+                                THEN (last.content#>>'{form,0,plan,title}') ||
+                                    CASE WHEN last.content#>>'{form,0,plan,version}'='1' THEN ''
+                                         ELSE ' · v' || (last.content#>>'{form,0,plan,version}') END
                             WHEN last.content#>>'{answers,0,id}'='decision'
                                 AND last.content#>>'{answers,0,values,0}'='GO'
                                 AND proposal.content#>>'{form,0,plan,title}' IS NOT NULL
-                                THEN 'GO · ' || (proposal.content#>>'{form,0,plan,title}')
+                                AND last.content->>'text'=(proposal.content#>>'{form,0,label}') || ': "GO"'
+                                THEN 'GO · ' || (proposal.content#>>'{form,0,plan,title}') ||
+                                    CASE WHEN proposal.content#>>'{form,0,plan,version}'='1' THEN ''
+                                         ELSE ' · v' || (proposal.content#>>'{form,0,plan,version}') END
                             ELSE last.content->>'text' END,120) END
                 )) END AS preview
             FROM page p CROSS JOIN viewer v
