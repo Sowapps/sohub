@@ -18,9 +18,11 @@ final readonly class MachineLink
         private ?DeliveryEvidence $prompt = null, private ?Cancellation $cancel = null) {}
 
     /** One bounded page. The caller schedules further polls and owns the cursor. */
-    public function poll(?string $cursor = null, ?callable $retryRead = null, ?bool &$advanced = null): ?string
+    public function poll(?string $cursor = null, ?callable $retryRead = null, ?bool &$advanced = null,
+        ?\Closure &$wake = null): ?string
     {
         $advanced = false;
+        $wake = null;
         if ($ack = $this->prompt?->acknowledgement()) {
             $this->acknowledge($ack);
             $advanced = true;
@@ -47,6 +49,7 @@ final readonly class MachineLink
             $advanced = true;
             return null;
         }
+        $candidate = null;
         $status?->reviewQueue($page['steer_message'] ?? null);
         foreach ($page['items'] as $entry) {
             $guideAt = isset($entry['guide_at']) ? strtotime($entry['guide_at']) : null;
@@ -54,6 +57,17 @@ final readonly class MachineLink
             if (!$binding) continue;
             $steer = $status && $guideAt !== null ? $entry['steer_message'] ?? null : null;
             if (!$binding->supports($entry['contact_point_id'], $entry['instance'], $entry['id'], $guideAt)) {
+                // A held offer can become eligible between idle polls. A local
+                // change only wakes discovery. Never dispatch a cached offer.
+                if (isset($parameters['hub_queue'])) {
+                    $expires = strtotime($entry['expires_at']);
+                    $observed = time();
+                    // A fresh poll can disambiguate guidance offered in the
+                    // first second of a turn. Only its new timestamp counts.
+                    $candidate ??= static fn (): bool => time() < $expires
+                        && $binding->supports($entry['contact_point_id'], $entry['instance'], $entry['id'],
+                            $guideAt === null ? null : $guideAt + max(0, time() - $observed));
+                }
                 // In particular, an observation alone cannot request the body.
                 if ($steer && strtotime($entry['expires_at']) > time()) {
                     $status->blocked($steer, $entry['contact_point_id'], $entry['instance']);
@@ -95,6 +109,9 @@ final readonly class MachineLink
             $this->acknowledge($ack);
             if ($outcome === Submission::Transmitted) $advanced = true;
         }
+        // Publish the hint only after the whole poll succeeds. A refusal
+        // during status reporting or dispatch must leave no wake-up armed.
+        $wake = $candidate;
         return $page['next_cursor'] ?? null;
     }
 

@@ -74,6 +74,42 @@ while ($line = fgets(STDIN)) {
         echo "resumed\n";
         continue;
     }
+    if (in_array(trim($line), ['hold-text','hold-photos','hold-guide'], true)) {
+        require_once __DIR__.'/terminal-batch.php';
+        $kind = trim($line);
+        $transport = new TerminalTransport();
+        $offer = terminalBatch($session->contact, $session->instance)['result'];
+        unset($offer['following']);
+        $offer['content']['text'] = match ($kind) {
+            'hold-photos' => 'Three images', 'hold-guide' => 'Please review', default => $sample,
+        };
+        if ($kind === 'hold-photos') $offer['content']['images'] = array_map(fn () => (string) Uuid::v7(), range(1,3));
+        if ($kind === 'hold-guide') $offer['content']['timing'] = 'steer';
+        $transport->dispatch = $offer;
+        $machine = new Sowapps\SoHub\Link\MachineLink($transport, [$session->contact=>$driver], $prompt);
+        $wake = null;
+        $images->downloads = [];
+        $machine->poll(null, null, $advanced, $wake);
+        $next = hrtime(true) + 6_000_000_000;
+        if ($advanced || !$wake || $wake() || $transport->order !== [Operation::Poll] || $images->downloads) {
+            throw new LogicException('A held input caused an early dispatch');
+        }
+        echo "held\n";
+        continue;
+    }
+    if (trim($line) === 'release') {
+        while (hrtime(true) < $next && !($wake && $wake())) usleep(500_000);
+        $machine->poll(null, null, $advanced, $wake);
+        if (!$advanced || $wake || $transport->order !== [Operation::Poll,Operation::Poll,Operation::Dispatch,Operation::Acknowledge]
+            || count($images->downloads) !== count($offer['content']['images'] ?? [])) {
+            throw new LogicException('Expected fresh discovery, one submission and one receipt');
+        }
+        $waiting[] = [$offer['message_id'], match ($kind) {
+            'hold-photos' => 'Photos received', 'hold-guide' => 'Guided result', default => 'Echo local 42',
+        }];
+        echo "transmitted\n";
+        continue;
+    }
     if (trim($line) === 'review-queue') {
         $message = $prompt->milestones()['queued_messages'][0] ?? throw new LogicException('Expected client queue');
         $prompt->reviewQueue($message);

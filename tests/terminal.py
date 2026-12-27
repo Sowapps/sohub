@@ -208,7 +208,7 @@ def interruptible():
     for number in signals:
         signal.signal(number, stop)
 
-def probe(client, browser=False, full=False, left=False, shell=False):
+def probe(client, browser=False, full=False, left=False, shell=False, latency=False):
     with tempfile.TemporaryDirectory(prefix='sohub-test-') as name, ThreadingHTTPServer(('127.0.0.1',0),Handler) as server:
         root=Path(name)
         work=root/'test'
@@ -456,6 +456,40 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     print(command,file=adapter.stdin,flush=True)
                     result=adapter.stdout.readline().strip()
                     assert result==expected,(client,command,result,expected,screen()[-420:])
+                if latency:
+                    check('hub-queue','resumed')
+                    for kind,body in [('text',SAMPLE),('photos','Three images'),('guide','Please review')]:
+                        server.release.clear()
+                        server.accepted.clear()
+                        mux('send-keys','-t',target,'-l','--','Hold a private local turn')
+                        time.sleep(.35)
+                        mux('send-keys','-t',target,'Enter')
+                        assert server.accepted.wait(5)
+                        until(lambda:'esc to interrupt' in screen(),'busy')
+                        if kind == 'guide':
+                            time.sleep(1.05)
+                            mux('send-keys','-t',target,'-l','--','DRAFT')
+                            until(lambda:'DRAFT' in screen(),'held guide')
+                        check('hold-'+kind,'held')
+                        start = time.monotonic()
+                        if kind == 'guide':
+                            assert 'DRAFT' in screen()
+                            mux('send-keys','-t',target,*(['BSpace']*5))
+                        else:
+                            server.release.set()
+                        check('release','transmitted')
+                        elapsed = time.monotonic()-start
+                        print(client,kind,'from release to transmission (ms)',round(elapsed*1000))
+                        assert elapsed < 5, 'The six-second idle interval blocked an eligible message'
+                        server.release.set()
+                        until(lambda:server.receipts and server.receipts[-1]==body,'model receipt')
+                        time.sleep(.9)
+                        check('answer','sent')
+                        check('answer','waiting')
+                        check('ready','yes')
+                    assert server.receipts == [SAMPLE,'Three images','Please review']
+                    assert len(server.queued_images)==3 and not any(p.exists() for p in server.queued_images)
+                    return
                 if client == 'claude' and not full and not shell:
                     check('combined','combined')
                     print('One merged reply after delayed confirmation and compaction')
@@ -957,9 +991,10 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
             mux('kill-server',check=False)
             server.shutdown()
 if __name__ == '__main__':
-    if len(sys.argv) < 2 or not all(c in ('codex', 'claude', 'claude-full', 'claude-left', 'claude-shell') for c in sys.argv[1:]):
-        sys.exit('Usage: python3 -IB tests/terminal.py codex [claude] [claude-full] [claude-left] [claude-shell]')
+    if len(sys.argv) < 2 or not all(c in ('codex', 'claude', 'claude-full', 'claude-left', 'claude-shell',
+                                        'codex-latency', 'claude-latency') for c in sys.argv[1:]):
+        sys.exit('Usage: python3 -IB tests/terminal.py codex [claude] [claude-full] [claude-left] [claude-shell] [codex-latency] [claude-latency]')
     interruptible()
     for client in sys.argv[1:]:
         probe(client.partition('-')[0], full=client in ('claude-full', 'claude-left'), left=client == 'claude-left',
-              shell=client == 'claude-shell')
+              shell=client == 'claude-shell', latency=client.endswith('-latency'))

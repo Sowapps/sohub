@@ -93,12 +93,14 @@ echo "Stale evidence cleared without a second write.\n";
 // empty page and report a blocked offer without reading or resending its body.
 $observer = new class implements DeliveryEvidence, SteeringStatus {
     public bool $enabled = false;
+    public bool $throttled = false;
     public array $events = [];
     public function acknowledgement(): ?array { return null; }
     public function evidence(?array $ack, ?int $revision = null): void { throw new LogicException('Unexpected receipt'); }
     public function hubQueue(): bool { return $this->enabled; }
     public function reviewQueue(?string $message): void { $this->events[] = $message; }
     public function blocked(string $message, string $contact, string $instance): void {
+        if ($this->throttled) throw new Sowapps\SoHub\Link\LinkThrottled(60);
         $this->events[] = [$message, $contact, $instance];
     }
 };
@@ -130,6 +132,35 @@ try {
     $link->poll();
     if ($polls->requests !== [[],['hub_queue'=>$target],['hub_queue'=>$target]]
         || $observer->events !== [$native, null, [$held,$target,$instance]]) throw new LogicException('Inexact steering report');
+
+    $gate = new class implements Sowapps\SoHub\Link\GuardedPrompt, Sowapps\SoHub\Link\DeliveryReadiness {
+        public bool $open = false;
+        public function ready(?string $delivery = null, ?int $guideAt = null): bool { return $this->open; }
+        public function submitIfIdle(Sowapps\SoHub\Link\SubmissionRequest $request): Sowapps\SoHub\Link\Submission {
+            throw new LogicException('A wake-up authorized a submission');
+        }
+    };
+    $link = new MachineLink($polls, [$target=>new LocalDelivery($directory, $target, $instance, $gate)], $observer);
+    $observer->enabled = false;
+    $link->poll(wake:$wake);
+    if ($wake) throw new LogicException('Unnegotiated early poll');
+    $observer->enabled = true;
+    $link->poll(wake:$wake);
+    if (!$wake || $wake()) throw new LogicException('An unchanged busy session woke discovery');
+    $heldWake = $wake;
+    $observer->throttled = true;
+    try {
+        $link->poll(wake:$wake);
+        throw new LogicException('Expected a refusal');
+    } catch (Sowapps\SoHub\Link\LinkThrottled $refusal) {
+        if ($wake || $refusal->seconds !== 60) throw new LogicException('A refused poll armed an early wake');
+    }
+    $observer->throttled = false;
+    $polls->page = ['items'=>[]]; // Withdrawn while still at the hub.
+    $gate->open = true;
+    if (!$heldWake() || count($polls->requests) !== 6) throw new LogicException('Expected only a local readiness check');
+    $link->poll(advanced:$advanced, wake:$wake);
+    if ($wake || $advanced || count($polls->requests) !== 7) throw new LogicException('A withdrawn offer survived rediscovery');
 } finally {
     rmdir($directory);
 }

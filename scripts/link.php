@@ -204,6 +204,7 @@ try {
         }
     ) : null;
     $pollAt = $feedAt = 0;
+    $wake = null;
     $cursor = null;
     $connected = true;
     echo "Session registered.\n";
@@ -223,16 +224,17 @@ try {
         $publisher?->tick();
         try {
             $advanced = false;
-            if (hrtime(true) >= $pollAt) {
-                $cursor = $link->poll($cursor, $retry, $advanced);
+            if (hrtime(true) >= $pollAt || ($wake && $wake())) {
+                $cursor = $link->poll($cursor, $retry, $advanced, $wake);
+                // Include optional capture and notice work in the idle interval.
+                $pollAt = $advanced || $cursor ? 0 : hrtime(true) + $host->idleSeconds() * 1_000_000_000;
                 $connectionChanged?->__invoke(true);
                 if (!$stop) $host->capture($log, $session);
                 if (!$advanced && !$cursor && !$stop && $session->active()) $notices?->tick(time(), $host->idleSeconds());
-                $pollAt = $advanced || $cursor ? 0 : hrtime(true) + $host->idleSeconds() * 1_000_000_000;
             }
         } catch (LinkThrottled $refusal) {
             // Recheck identity, eligibility and deadline on a fresh poll.
-            $cursor = null;
+            $cursor = $wake = null;
             sleep($refusal->seconds);
             continue;
         }
@@ -267,7 +269,7 @@ try {
                 $unavailable = true;
             }
         }
-        // Drain a burst promptly. A deferral or an empty poll restores the normal cadence.
+        // Check a held offer locally between polls, without shortening idle or server backoff.
         usleep(max(50000, min(500000, intdiv($pollAt - hrtime(true), 1000))));
     }
 } catch (Throwable $failure) {

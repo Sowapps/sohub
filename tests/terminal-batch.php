@@ -25,6 +25,40 @@ function terminalBatch(string $contact, string $instance): array
     return ['request_id'=>(string) Uuid::v4(), 'result'=>$parts[0]+['following'=>array_slice($parts,1)]];
 }
 
+final class TerminalTransport implements DeliveryTransport
+{
+    public array $dispatch;
+    public bool $advertised = true;
+    public array $order = [];
+    public array $input = [];
+    public function exchange(Operation $operation, array $parameters): string
+    {
+        Contract::input($operation, Json::object(json_encode((object)$parameters, JSON_THROW_ON_ERROR)));
+        $this->order[] = $operation;
+        $first = $this->dispatch;
+        $response = $operation === Operation::Poll ? [] : ['request_id'=>$parameters['request_id']];
+        if ($operation === Operation::Poll) {
+            $result = ['items'=>[[
+                'id'=>$first['id'], 'revision'=>1, 'instance'=>$first['instance'], 'contact_point_id'=>$first['contact_point_id'],
+                'expires_at'=>$first['submit_before'],
+            ] + ($this->advertised ? ['batch_limit'=>5] : []) + (isset($first['content']['timing'])
+                ? ['guide_at'=>gmdate('Y-m-d\TH:i:s\Z'), 'steer_message'=>$first['message_id']] : [])]];
+        } elseif ($operation === Operation::Dispatch) {
+            $this->input = $parameters['input'];
+            if (!isset($this->input['batch_limit'])) unset($first['following']);
+            $result = $first;
+        } else {
+            if ($parameters['input'] !== ['delivery_id'=>$first['id'],'attempt_id'=>$first['attempt_id'],'evidence'=>'transmitted']) {
+                throw new LogicException('Expected one receipt for the exact first attempt');
+            }
+            $result = ['id'=>$first['id'], 'revision'=>3, 'attempt_id'=>$first['attempt_id'], 'state'=>'transmitted'];
+        }
+        $response['result'] = $result;
+        Contract::output($operation, $response);
+        return json_encode($response, JSON_THROW_ON_ERROR);
+    }
+}
+
 if (realpath($_SERVER['SCRIPT_FILENAME']) !== __FILE__) return;
 
 $check = static function (bool $ok, string $what): void {
@@ -80,37 +114,7 @@ $prompt = new class implements BatchPrompt {
         return Submission::Transmitted;
     }
 };
-$transport = new class implements DeliveryTransport {
-    public array $dispatch;
-    public bool $advertised = true;
-    public array $order = [];
-    public array $input = [];
-    public function exchange(Operation $operation, array $parameters): string
-    {
-        Contract::input($operation, Json::object(json_encode((object)$parameters, JSON_THROW_ON_ERROR)));
-        $this->order[] = $operation;
-        $first = $this->dispatch;
-        $response = $operation === Operation::Poll ? [] : ['request_id'=>$parameters['request_id']];
-        if ($operation === Operation::Poll) {
-            $result = ['items'=>[[
-                'id'=>$first['id'], 'revision'=>1, 'instance'=>$first['instance'], 'contact_point_id'=>$first['contact_point_id'],
-                'expires_at'=>$first['submit_before'],
-            ] + ($this->advertised ? ['batch_limit'=>5] : [])]];
-        } elseif ($operation === Operation::Dispatch) {
-            $this->input = $parameters['input'];
-            if (!isset($this->input['batch_limit'])) unset($first['following']);
-            $result = $first;
-        } else {
-            if ($parameters['input'] !== ['delivery_id'=>$first['id'],'attempt_id'=>$first['attempt_id'],'evidence'=>'transmitted']) {
-                throw new LogicException('Expected one receipt for the exact first attempt');
-            }
-            $result = ['id'=>$first['id'], 'revision'=>3, 'attempt_id'=>$first['attempt_id'], 'state'=>'transmitted'];
-        }
-        $response['result'] = $result;
-        Contract::output($operation, $response);
-        return json_encode($response, JSON_THROW_ON_ERROR);
-    }
-};
+$transport = new TerminalTransport();
 $dir = __DIR__.'/../local/terminal-batch-'.bin2hex(random_bytes(12));
 if (!mkdir($dir,0700,true)) throw new RuntimeException('Cannot initialize a private journal');
 try {
