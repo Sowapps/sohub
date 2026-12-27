@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoHub · Return after sleep</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#21242d;background:#f4f3f1;font:16px/1.45 system-ui}main{max-width:680px;background:white;margin:auto;display:flex;flex-direction:column;height:100dvh;border-top:4px solid #ff6500}
+header,footer{padding:10px 14px;display:flex;align-items:center;gap:12px}header{border-bottom:1px solid #ddd}header span{flex:1}
+small{display:block;color:#65626a}section{flex:1;overflow:auto;padding:8px;display:flex;flex-direction:column;gap:12px}article{padding:10px 14px;background:#f3f2ef;border-radius:16px;width:fit-content;max-width:94%}article.sent{align-self:flex-end;background:#ffeddf}button,input{font:inherit;border:0;border-radius:20px;min-height:44px;padding:8px 12px;color:#a43400}button{cursor:pointer;background:#fff2e8}input{min-width:0;flex:1;border:1px solid #bbb;color:#222}footer button{background:#b13700;color:#fff}#jump{margin:auto;box-shadow:0 2px 6px #0001}#older{margin:0 auto}section{overflow-anchor:none}
+
+body{color:#1d1d1f;overflow-wrap:anywhere}button{border-radius:12px;font-weight:600}header{gap:6px;flex-wrap:wrap}header span{flex:1;min-width:120px}
+[hidden]{display:none}dialog{border:none;margin:0 0 0 auto;padding:16px;width:min(100%,420px);height:100dvh;max-height:100dvh;max-width:100%}dialog::backdrop{background:#1d1d1f55}
+dialog article{width:100%;margin:16px auto;max-width:none}dialog button{width:100%}dialog header button{width:auto}h2{font-size:1.05rem;margin:0}
+#archive{align-self:center;background:none}#badge{background:#a43400;color:white;border-radius:20px;padding:2px 8px}article small{margin-top:5px}
+</style>
+<main>
+<header><button id="back" aria-label="Messages">‹</button><span><b>Studio Codex</b><small>Available</small></span><button id="open" aria-label="Interactions">◫</button><button id="sync" aria-label="Refresh">↻</button></header>
+<section id="chat">
+<button id="older">Previous messages</button>
+<article class="sent">Run the checks.<small>You · 11:52</small></article>
+<article>The test started.<small>Studio Codex · 11:53</small></article>
+<article class="sent">I’ll be back in two hours.<small>You · 11:54</small></article>
+<article>I’ll keep the results here.<small>Studio Codex · 11:54</small></article>
+<article>Checking the last two devices.<small>Studio Codex · 11:55</small></article>
+</section>
+<section id="list" hidden><h2>Messages</h2><button id="archive">Archived <span id="badge">1</span></button><button id="entry">Studio Codex <small>Checking the last two devices.</small></button></section>
+<footer><input placeholder="Message" aria-label="Message"><button>Send</button></footer>
+</main>
+<dialog><header><span><b>Interactions</b></span><button id="close" aria-label="Close">×</button></header>
+<article>Check the release<small>11:50 · Handled</small></article>
+<article>Test application<small>11:51 · example.org</small><button id="download">↓ Download Android build</button></article></dialog>
+<script>
+const by=id=>document.getElementById(id), drawer=document.querySelector('dialog'), chat=by('chat');
+function refresh(){
+ if(chat.dataset.fresh)return;
+ chat.dataset.fresh='yes';
+ chat.querySelector('article').remove();
+ const latest=document.createElement('article');
+ latest.innerHTML='All devices passed. The build is in Interactions.<small>Studio Codex · 13:53</small>';
+ chat.append(latest);chat.scrollTop=chat.scrollHeight;
+ by('entry').querySelector('small').textContent=latest.firstChild.textContent;
+}
+by('sync').onclick=refresh;
+setTimeout(refresh,1700);
+by('back').onclick=()=>{chat.hidden=true;by('list').hidden=false};
+by('entry').onclick=()=>{chat.hidden=false;by('list').hidden=true};
+by('archive').onclick=()=>{by('badge').hidden=true;by('entry').click()};
+by('open').onclick=()=>drawer.showModal();
+by('close').onclick=()=>drawer.close();
+by('download').onclick=e=>e.target.textContent='Download preview';
+by('older').onclick=()=>{refresh();by('older').replaceWith(...Array.from(drawer.querySelectorAll('article'),a=>a.cloneNode(true)));chat.scrollTop=0;};
+document.querySelector('footer button').onclick=()=>{
+ const field=document.querySelector('input');
+ if(!field.value.trim())return;
+ const row=document.createElement('article');row.className='sent';row.textContent=field.value;chat.append(row);field.value='';chat.scrollTop=chat.scrollHeight;
+};
+</script></html>

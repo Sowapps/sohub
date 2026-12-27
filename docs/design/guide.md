@@ -1,5 +1,9 @@
 # Interface guide
 
+## [Return after sleep](return-r21.html)
+
+Paint the authorized conversation before synchronization. Reconcile with the configured recent window, five by default. Keep the latest useful message in view unless the reader has moved away. Older messages load on request. Account for read receipts in both the current list and the archive. Keep authorized downloads and outstanding decisions available from Interactions independently of the visible window. A synchronized closed decision stays read-only.
+
 ## [Delivery and message details](delivery-r20.html)
 
 Keep message options available while loading. An unavailable body must not hide known facts or allow content actions. Preserve an open menu across refresh. Retain the original request when closed. Never render its submit button again.

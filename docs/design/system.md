@@ -1,5 +1,9 @@
 # Visual system · proposal
 
+## [Return after sleep](return-r21.html)
+
+Keep the same bubbles and composer during refresh. Reuse the existing header sync indicator, unread badge, and Interactions panel. Show the archive count only while positive. Use one card per download with its original label and host. Closed cards show a state in place of their action.
+
 ## [Delivery and message details](delivery-r20.html)
 
 Use the existing timestamp and overflow control for incomplete messages. Display the observed delivery stage separately from intervention intent. The thread and drawer share the read-only closed state.

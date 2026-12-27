@@ -1,5 +1,7 @@
 # Product design · 22 December 2026
 
+[Return after sleep](return-r21.html) · Return to a cached conversation, catch up with the five latest entries, then check archived counts and review actions outside that window.
+
 ## [Delivery and message details](delivery-r20.html)
 
 Study the pending bubble, long press, client queue and closed plan before implementing these states.
