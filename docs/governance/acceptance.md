@@ -1,5 +1,16 @@
 # Acceptance cases
 
+## Named decisions and Android startup · v1.2.0-r19
+
+| Requirement | Scenario and acceptance criterion | Refusal or limit |
+| --- | --- | --- |
+| Offer just one named action | Publish a fictional release via the [session tool](../../tests/test_mcp_client.py) or [workstation](../../tests/workstation-exchange.py). A single button appears with the proposed release and no selector or second submit. | Reject an extra command, a second option or a disguised GO. Ordinary questions and plans retain their controls. |
+| Bind the answer | [Send through the session MCP](../../tests/access/named-action.php), deliver to the paired browser and dispatch its answer to the same instance. [Terminal exercise](../../tests/bridge.cjs) verifies the quoted release and one linked response on both clients. | Reject another device, forged text, a stale revision, a second response or a late press. A retry of the original request returns its receipt. |
+| Keep fields and receipts | [Browser](../../tests/access/named-action.cjs) fills a required field, checks both answers and uses the same decision in the drawer and chat. | No decision on Enter in a field. Two clicks and a lost acknowledgement produce one write. A receipt lookup never repeats it. |
+| Open the application | [Browser helper test](../../tests/android-launch.py) exercises both shortcut modes, pending launch and recovery. Verify signature, version, host association and private component in the built package. | Reproduce missing component. Refuse duplicate fallback. Cold start, Home, return and full screen require a phone observation. |
+| Preserve conversation continuity | [Renewal](../../tests/bridge.cjs) verifies the latest five, a quoted image, the original contact and an independent draft. [Off-page plan](../../tests/access/review-plan.cjs) opens from the shortcut. | Keep an expired interaction closed and another session's messages private. No historical replay. Check the workstation only after enrollment. |
+| Report appropriately | Compare the [blind cases](authoring.md) for both clients and check [budget messages](../../tests/test_budget.py). | No intermediate quota dump or closing line. Final reports still give the next action. |
+
 ## Conversation continuity · v1.2.0-r18
 
 | Requirement | Observation required | Counterexample |

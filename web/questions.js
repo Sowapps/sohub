@@ -50,6 +50,7 @@ const questionBoard = (() => {
             && action && typeof action === 'object' && Object.keys(action).length === 2
             && typeof action.key === 'string' && /^[a-z][a-z0-9_-]{0,31}$/.test(action.key)
             && Number.isInteger(action.version) && action.version >= 1 && action.version <= 9999
+            && oneLine(q.label) && !!q.label.trim() && !/^[!\/#?@]/u.test(q.label.trim())
             && Array.isArray(options) && options.length === 1 && oneLine(options[0])
             && size(options[0]) <= 80 && !!options[0].trim() && options[0].trim().toUpperCase() !== 'GO';
     }

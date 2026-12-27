@@ -5,6 +5,14 @@ A session can ask its original browser up to 8 questions. The browser answers on
 
 No user supplied code or markup is accepted. Everything below is data.
 
+## Named response button
+
+The first field may declare a named action. See the [MCP request](../agent.md#custom-response-button). Its exact attributes are `id: "action"`, a visible subject in `label`, `kind: "single"`, `required: true`, one entry in `options` and an `action` object containing only `key` and `version`. The button label is a nonblank single line of up to 80 characters. Reserve GO for the plan control, ignoring case and surrounding spaces. A name describes an answer. It grants no permissions and carries no executable instruction.
+
+Use the same key for replacements and increase the version. The key matches `^[a-z][a-z0-9_-]{0,31}$` and the integer version ranges from 1 to 9999. The session and recipient identify the scope. A different session can use the same key independently. Keep the actual release in the subject and the explanation in the message so a reader can identify the decision without rendering the control.
+
+One press submits the single option and any other validated answers, linked by `in_reply_to` to that exact message. Up to seven ordinary fields may follow. An older client can show the fallback text. An ordinary reply never completes the action. The service serializes replacement and acceptance. A new request for an equal or older revision, or a stale response, receives `action_set_aside` (409). A duplicate request with the original identifier and payload returns the original receipt. Expiration and one answer per parent follow the question rules. Older answers remain attached to their own request.
+
 ## Work plan and GO
 
 A plan is a question with exactly one field. Its `id` is `decision`, its `kind` is `single`, it is required and its only new option is `GO`. The field also carries `plan`: `key`, `version`, `title`, optional `objective`, `duration`, `progress` and 1 to 12 `lots` (`name`, `result`, `duration`). Every value is a single line of text. A client without the card shows the message text, which repeats the plan.
@@ -29,7 +37,7 @@ The session sends it as an explicit outbound message: `input.target` is the rece
     ]}}}
 ```
 
-`form` is an array of 1 to 8 objects. Keys are exact: `id`, `label`, `kind` and `required` are mandatory, `options` is allowed only as below. Any other key is refused.
+`form` is an array of 1 to 8 objects. Each field requires `id`, `label`, `kind` and `required`. Only the two special cases above allow `action` or `plan` and a single option. Ordinary fields follow this table. Other attributes are refused.
 
 | Key | Rule |
 | --- | --- |

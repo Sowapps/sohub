@@ -32,6 +32,10 @@ $oldAction = $ask('button.old', [$button(1)]);
 $deliver();
 $liveAction = $ask('button.live', [$button(2)]);
 $f->check($ask('button.live', [$button(2)]) === $liveAction, 'Identical publication retries return one action');
+// An old view is still open, before the newer publication reaches the phone.
+$call(Operation::Send, $press($oldAction,1), 409, request:$f->id('button.beforeRefresh'));
+$f->check(!$f->sql('SELECT 1 FROM message WHERE in_reply_to=?', [$oldAction['id']])->fetchColumn(),
+    'A stale view cannot submit an action even before receipt of its replacement');
 $deliver();
 $refused('old revision', $asked('button.back', $question([$button(1)])));
 $refused('duplicate revision', $asked('button.same', $question([$button(2)])));

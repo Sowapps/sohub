@@ -23,15 +23,14 @@ Choose one of `inline`, `icon`, `full` or `card` for one action. `row` and `stac
 
 ### Custom response button
 
-Use `sohub_question` with the usual routing fields, `message` and `form`. The following example asks for a response about a fictional release. Pressing the button sends an answer. It cannot deploy software, approve a plan or grant a client permission.
+Use `sohub_question` with the usual routing fields, `message` and `form`. The following example asks for a response about a fictional release. Pressing the button sends an answer. It cannot deploy software, approve a plan or grant a client permission. Keep the requested release in the subject. Check the returned parent against the original message before interpreting a decision. If the running client still advertises the old form schema, use the [one-shot call](#one-shot-call-without-native-tools) from the current checkout after checking the route. Do not start a second conversation.
 
 ```json
 {
   "message": "Simulation only. Confirm the proposed release?",
   "form": [
     {"id":"action","label":"OS v1.2.3","kind":"single","required":true,
-     "options":["Release to production"],"action":{"key":"os-release","version":1}},
-    {"id":"note","label":"Note","kind":"text","required":false}
+     "options":["Release to production"],"action":{"key":"os-release","version":1}}
   ]
 }
 ```

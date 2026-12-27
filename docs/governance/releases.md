@@ -1,5 +1,11 @@
 # Release scope and deferred work
 
+## Named decisions and Android startup · v1.2.0-r19 development candidate · 27 December 2026
+
+The operator approved one named decision with optional fields for a proposed production release. The [same card](../design/action.html) works in the thread and in Interactions. Record the person's answer once and keep it bound to the exact version. Deployment belongs to the requesting project. Use a fictional release for acceptance.
+
+The [Android launcher](../android.md) declares the settings activity required by the installed browser helper. Verify the signed package against the previous certificate and exercise launch, fallback and resume. Keep the physical launch and address-bar check open until observed. The workstation channel still needs an authorized client on the remote host. The plan includes the reporting change in [working practices](changes.md) and preserves the previous v1.1 denominator and publication decision. See [acceptance](acceptance.md).
+
 ## Conversation continuity · v1.2.0-r18 development candidate · 27 December 2026
 
 The approved increment covers long-history background replies, recovery of needed messages from today only, visible access to pending plans and one [workstation MCP](../workstation.md). The operator subsequently clarified that routine historical imports are unwanted. Prioritize prevention. Version 1.1 remains implemented with its existing denominator and awaits publication approval.

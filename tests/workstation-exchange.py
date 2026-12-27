@@ -279,7 +279,10 @@ class ExchangeTest(unittest.TestCase):
         self.assertTrue(data['caption'])
         plan = dict(key='A', title='Connexion mobile', version=1, duration='5 min', progress='25 % → 40 %',
                     lots=[dict(name='Essai', result='Message reçu', duration='5 min')])
-        self.exchange.publish('plan', dict(reply=self.message, plan=plan))
+        now = int(time.time())
+        with patch('time.time', return_value=now):
+            self.exchange.publish('plan', dict(reply=self.message, plan=plan))
+        self.assertEqual(self.calls[-1][1]['expires_at'], stamp(now + 86400))
         data = self.calls[-1][1]['input']['content']
         self.assertFalse(data['caption'])
         self.assertEqual(data['form'], [dict(id='decision', label='Plan A · version 1', kind='single',
