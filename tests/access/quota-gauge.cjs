@@ -80,9 +80,12 @@ module.exports = async function quotaGauge(context,base) {
         }
         await read([initial,{...weekly,provider:'codex',remaining:1}]);
         await expect('50','normal');
-        // Change just the activity identity, without a new quota response.
+        // Keep history reads on resume consistent with the new activity identity.
+        // The first redraw must work without a new quota response.
+        point.activity.client='Codex';
         await page.evaluate(()=>{active.point.activity.client='Codex';showActivity();});
         await expect('1','low');
+        point.activity.server='Remote';
         await page.evaluate(()=>{active.point.activity.server='Remote';showActivity();});
         await expect('–','unknown');
         await read([{...weekly,provider:'codex',account:'remote',remaining:29}]);
@@ -90,6 +93,7 @@ module.exports = async function quotaGauge(context,base) {
         await read(null);
         await expect('–','unknown');
         assert.equal(await details.locator('.quotaRow').count(),0);
+        delete point.activity;
         await page.evaluate(()=>{delete active.point.activity;showActivity();});
         assert(await gauge.isHidden());
         assert(await page.locator('#sessionChevron').isVisible());

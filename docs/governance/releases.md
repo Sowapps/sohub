@@ -4,7 +4,7 @@
 
 Keep [one gauge in the session identity](../design/quota-r23.html), make interrupted receipts refresh the authorized history, and supply scoped permissions at [supervisor startup](../clients.md#managed-tool-access). The app, workstation plugin and signed Android update share one version. Verify [each outcome](acceptance.md) separately. The stable release and v1.1 implementation denominator are unchanged.
 
-Retain for the next interaction review a clearer way to find and complete outstanding actions, including a comparison of the [red cross at zero](../design/quota-r23.html#zero) with the numeric gauge. The operator requested better interactions. Scope further changes from observed cases before scheduling them. Keep physical Android checks and workstation enrollment open until independently observed.
+Retain for the next interaction review a clearer way to find and complete outstanding actions. The operator prefers the [small red cross at exactly zero](../design/quota-r23.html#zero) after comparing both treatments. Keep the precise amount in session details and distinguish unknown and fractional readings. The operator also reported abrupt session menu changes. Check opening, closing, Android Back, rapid reversal and reduced motion against the updated preview before implementation. This candidate keeps the numeric gauge. Keep physical Android checks and workstation enrollment open until independently observed.
 
 ## Android conversation and first delivery · v1.2.0-r22 development candidate · 27 December 2026
 
