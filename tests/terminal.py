@@ -208,7 +208,7 @@ def interruptible():
     for number in signals:
         signal.signal(number, stop)
 
-def probe(client, browser=False, full=False, left=False, shell=False, latency=False):
+def probe(client, browser=False, full=False, left=False, shell=False, latency=False, discovery=False):
     with tempfile.TemporaryDirectory(prefix='sohub-test-') as name, ThreadingHTTPServer(('127.0.0.1',0),Handler) as server:
         root=Path(name)
         work=root/'test'
@@ -456,6 +456,35 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     print(command,file=adapter.stdin,flush=True)
                     result=adapter.stdout.readline().strip()
                     assert result==expected,(client,command,result,expected,screen()[-420:])
+                if discovery:
+                    check('hub-queue','resumed')
+                    server.release.set()
+                    modes = ('baseline','discovery') if discovery=='discovery' else ('discovery',)
+                    for index,mode in enumerate(modes):
+                        samples = []
+                        for sample in range(20):
+                            check(mode,'idle')
+                            time.sleep((sample*7 % 20 + .5)*.3)
+                            sent = time.monotonic_ns()
+                            (root/'arrived').touch()
+                            if mode == 'discovery':
+                                adapter.stdin.write('!!!')
+                                adapter.stdin.flush()
+                            attempt = int(adapter.stdout.readline())
+                            (root/'arrived').unlink()
+                            samples.append((attempt-sent)/1e6)
+                            assert samples[-1] > 0
+                            until(lambda:len(server.receipts)==len(samples)+20*index,'receipt')
+                            time.sleep(.9)
+                            check('answer','sent')
+                            check('answer','waiting')
+                            check('ready','yes')
+                        count = sum(x < 2000 for x in samples)
+                        print(client,mode,'to first dispatch (ms)',list(map(round,samples)),count,'of 20 under 2s')
+                        if mode == 'discovery':
+                            assert count >= 19
+                    assert server.receipts == [SAMPLE]*20*len(modes) and len(set(server.references)) == len(server.receipts)
+                    return
                 if latency:
                     check('hub-queue','resumed')
                     for kind,body in [('text',SAMPLE),('photos','Three images'),('guide','Please review')]:
@@ -992,9 +1021,12 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
             server.shutdown()
 if __name__ == '__main__':
     if len(sys.argv) < 2 or not all(c in ('codex', 'claude', 'claude-full', 'claude-left', 'claude-shell',
-                                        'codex-latency', 'claude-latency') for c in sys.argv[1:]):
-        sys.exit('Usage: python3 -IB tests/terminal.py codex [claude] [claude-full] [claude-left] [claude-shell] [codex-latency] [claude-latency]')
+                                        'codex-latency', 'claude-latency', 'codex-discovery', 'claude-discovery',
+                                        'codex-wake', 'claude-wake') for c in sys.argv[1:]):
+        sys.exit('Usage: python3 -IB tests/terminal.py codex [claude] [claude-full] [claude-left] [claude-shell] '
+                 '[codex-latency] [claude-latency] [codex-discovery] [claude-discovery] [codex-wake] [claude-wake]')
     interruptible()
     for client in sys.argv[1:]:
         probe(client.partition('-')[0], full=client in ('claude-full', 'claude-left'), left=client == 'claude-left',
-              shell=client == 'claude-shell', latency=client.endswith('-latency'))
+              shell=client == 'claude-shell', latency=client.endswith('-latency'),
+              discovery=client.partition('-')[2] if client.endswith(('-discovery','-wake')) else False)

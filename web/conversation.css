@@ -128,6 +128,19 @@
 #conversation .compose .primary:disabled { background: var(--line); color: #605e5c; opacity: 1 }
 #conversation #draft { width: 100%; min-width: 0; flex: 1 1 0; max-height: min(132px, 27dvh); padding: 0 12px; resize: none; border-color: white; border-block-width: 11px; outline: 1px solid #938d88; outline-offset: -1px; border-radius: 15px }
 @media (max-width:859px) {
+    /* Follow the visual viewport, even if the keyboard or pinch zoom leaves
+       the layout viewport at its original size. Leave browser zoom enabled. */
+    .shell:has(#conversation:not([hidden])) {
+        padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    }
+    .shell.displaced:has(#conversation:not([hidden])) {
+        position:fixed;
+        top:var(--chat-top,0);
+        left:calc(var(--chat-left,0px) + max(0px,(var(--chat-width,100vw) - var(--width)) / 2));
+        width:min(100%,var(--chat-width));
+        height:min(100dvh,var(--chat-height));
+        min-height:0;
+    }
     .shell:has(#conversation:not([hidden])) > header { display: none }
     .shell:has(#conversation:not([hidden])) main { padding-top:0 }
     #conversation .heading { margin-inline:-18px; border-top:4px solid var(--accent) }

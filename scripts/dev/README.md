@@ -132,6 +132,10 @@ Check `forge agent where ADP` from this project and match the socket, pane, proc
 
 Use the terminal's own copy facilities. The [old copy helper](console.py) and [fixture](../../tests/console.py) exercise the legacy console only. Do not start a separate Claude terminal or load the old configuration into the shared terminal.
 
+### Load a new delivery observer
+
+A relay-only reload leaves the Python supervisor running. For a registered Forge profile with an outdated supervisor use `python3 -IB scripts/dev/reload-supervisor.py check NAME` and then `python3 -IB scripts/dev/reload-supervisor.py apply NAME` from the serving checkout under the continuity scope. The guard must already be running. This operation interrupts one verified managed supervisor for normal recovery. An anonymous turn buffer, a pending submission, a changed target or a missing recovery frame stops the operation. Check each contact, relay and heartbeat before moving to another profile. On an uncertain result use [the diagnostic](../../docs/relay-check.md) first. Never stop the client or start an additional registration. Run `python3 -IB tests/links.py` and [the observer exercise](../../docs/link.md).
+
 ### Replace a relay without a new approval
 
 A normal termination of `scripts/link.php` closes the pairing. To load new relay code, run `python3 -IB scripts/dev/links.py reload NAME`. It refuses a recent submission, interrupts only that relay, and succeeds when the supervisor has recovered the same contact, deadline and pending answers. `links.py list` reports a relay older than the installed code.

@@ -1,5 +1,9 @@
 # Product design · 22 December 2026
 
+## [Visible chat area](chat-r22.html)
+
+Keep the conversation in the visible area when resuming at a different scale or after closing the keyboard. Inspect the header, message actions and composer at the same time.
+
 [Return after sleep](return-r21.html) · Return to a cached conversation, catch up with the five latest entries, then check archived counts and review actions outside that window.
 
 ## [Delivery and message details](delivery-r20.html)

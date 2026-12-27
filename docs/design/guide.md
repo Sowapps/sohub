@@ -1,5 +1,9 @@
 # Interface guide
 
+## [Visible chat area](chat-r22.html)
+
+Keep the heading and navigation inside the visible phone area after zoom, rotation and return from the keyboard. Preserve browser zoom. Let the thread scroll independently of the heading and the composer. If the keyboard leaves too little room for both, keep the controls reachable by scrolling. Never hide a reply menu beyond the right edge.
+
 ## [Return after sleep](return-r21.html)
 
 Paint the authorized conversation before synchronization. Reconcile with the configured recent window, five by default. Keep the latest useful message in view unless the reader has moved away. Older messages load on request. Account for read receipts in both the current list and the archive. Keep authorized downloads and outstanding decisions available from Interactions independently of the visible window. A synchronized closed decision stays read-only.

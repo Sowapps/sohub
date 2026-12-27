@@ -376,7 +376,8 @@ def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume
             if folder is not None:
                 options['folder'] = folder
             code = supervise(offer_cmd, env, link, host, messages,
-                             observe, recheck, cfg['until'], renew=extend, resume_turns=resume_turns, **options)
+                             observe, recheck, cfg['until'], renew=extend, resume_turns=resume_turns,
+                             wake=([*compose, 'php', 'scripts/delivery-wake.php'], cfg['org']), **options)
             if kept and code:
                 messages.write(b'Recovery refused. No new enrollment offered.\n')
             return code

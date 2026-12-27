@@ -174,9 +174,9 @@ module.exports=async function recentWindow(context,base) {
 async function wakeAfterBacklog(context,base) {
     const page=await context.newPage();
     page.setDefaultTimeout(9000);
-    const errors=[], reads=[];
+    const errors=[], reads=[], writes=[];
     page.on('pageerror',error=>errors.push(error.message));
-    const point={id:crypto.randomUUID(),name:'Wake',capabilities:['text.receive.v1']};
+    const point={id:crypto.randomUUID(),name:'Wake',capabilities:['text.receive.v1','image.receive.v1']};
     const row=i=>({id:crypto.randomUUID(),direction:'incoming',contact_point_id:point.id,
         created_at:new Date().toISOString(),content:{text:'Wake '+i},deliveries:[{state:'received'}]});
     const rows=[row(0)];
@@ -194,11 +194,26 @@ async function wakeAfterBacklog(context,base) {
             })]);
         } finally { clearTimeout(timeout); }
     }
-    let hold;
+    const lookup=gate(), firstLookup=gate();
+    const hiddenLookup=gate(), hiddenReleased=gate();
+    let hold, lookups=0, unread=0, hideNext=false;
     await page.route(base+'/app/v1/**',async route=>{
         const url=new URL(route.request().url()), query=url.searchParams;
+        if (route.request().method()!=='GET') writes.push(url.pathname);
         const result={items:[]};
-        if (url.pathname.endsWith('contacts.list.v1')) result.items=[point];
+        if (url.pathname.endsWith('contacts.list.v1')) {
+            result.items=[point];
+            if (query.get('filed')==='true') result.items=[{...point,id:'archived',unread}];
+            if (query.get('limit')==='100' && !query.has('filed') && hideNext) {
+                hideNext=false;
+                hiddenLookup.release();
+                await hiddenReleased.wait;
+            } else if (query.get('limit')==='100' && !query.has('filed') && ++lookups===1) {
+                firstLookup.release();
+                await lookup.wait;
+                result.items=[{...point,name:'Obsolete'}];
+            }
+        }
         if (url.pathname.endsWith('messages.list.v1') && !query.has('category')) {
             const start=Number(query.get('cursor')), size=Number(query.get('limit'));
             reads.push([start,size]);
@@ -216,6 +231,12 @@ async function wakeAfterBacklog(context,base) {
         await page.goto(base+'/app/');
         await page.locator('#rows .row').first().click();
         await page.waitForFunction(()=>active.initialized && !active.syncing);
+        const draft=page.locator('#draft');
+        await draft.fill('Draft before picking a picture');
+        await page.locator('#attach').tap();
+        const file=page.waitForEvent('filechooser');
+        await page.getByRole('button',{name:require('../../web/locales/fr.json').gallery}).tap();
+        const chooser=await file;
         hold=stale;
         const pending=page.waitForRequest(req=>req.url().includes('/messages.list.v1?') && !req.url().includes('category='));
         await page.evaluate(()=>{
@@ -236,6 +257,8 @@ async function wakeAfterBacklog(context,base) {
         });
         reads.length=0;
         rows.unshift(...Array.from({length:2000},(_,i)=>row(2000-i)));
+        rows[2].content.form=[{id:'one',kind:'text',required:true,label:'Reply once'}];
+        rows[2].question_until=new Date(Date.now()+3*60*60*1000).toISOString();
         await page.clock.fastForward(2*60*60*1000);
         await page.evaluate(()=>{
             delete document.hidden;
@@ -243,6 +266,8 @@ async function wakeAfterBacklog(context,base) {
             document.dispatchEvent(new Event('visibilitychange'));
         });
         const log=page.locator('#history');
+        await chooser.setFiles(__dirname+'/../../web/icon-192.png');
+        await page.locator('#imageRail img').waitFor();
         await log.getByText('Wake 0',{exact:true}).waitFor();
         assert.deepEqual(reads,[]);
         hold=latest;
@@ -266,7 +291,60 @@ async function wakeAfterBacklog(context,base) {
         await page.waitForFunction(()=>!active.syncing);
         assert.deepEqual(reads,[[0,1],[1,4]]);
         assert.deepEqual(await page.evaluate(()=>active.history.map(item=>item.id)),rows.slice(0,5).reverse().map(item=>item.id));
+        assert.equal(await draft.inputValue(),'Draft before picking a picture');
+        assert.equal(await page.locator('#imageRail img').count(),1);
+        assert.equal(await log.locator('.questionCard[data-state=open]').count(),1);
+        assert.deepEqual(writes,[]);
+        await page.waitForFunction(()=>!active.draftSaving);
+        console.log('Two-hour offline picker return retained the draft and fetched one row then four');
+
+        // A notification can itself be interrupted before its destination is known.
+        hold=null;
+        const view=await page.evaluate(()=>scope);
+        await page.goto('about:blank');
+        await page.goto(base+'/app/#'+new URLSearchParams({view,contact:point.id}));
+        await intercepted(firstLookup);
+        await page.waitForFunction(()=>document.querySelector('.filedCount').textContent==='0');
+        unread=3;
+        await page.evaluate(()=>{
+            document.dispatchEvent(new Event('freeze'));
+            document.dispatchEvent(new Event('resume'));
+        });
+        const restored=()=>[Boolean(active?.initialized && !active.syncing),document.querySelector('.filedCount').textContent];
+        try {
+            await page.waitForFunction(()=>active?.initialized && !active.syncing &&
+                document.querySelector('.filedCount').textContent==='3',null,{timeout:2500});
+        } finally {
+            assert.deepEqual([lookups,...await page.evaluate(restored)],[2,true,'3']);
+            lookup.release();
+        }
+        assert.deepEqual(await page.evaluate(()=>[active.point.id,active.point.name]),[point.id,point.name]);
+        assert.deepEqual(await page.evaluate(()=>active.history.map(item=>item.id)),rows.slice(0,5).reverse().map(item=>item.id));
+        assert.equal(await draft.inputValue(),'Draft before picking a picture');
+        assert.equal(await page.locator('#imageRail img').count(),1);
+        assert.equal(await log.locator('.questionCard[data-state=open]').count(),1);
+        assert.deepEqual(writes,[]);
         assert.deepEqual(errors,[]);
-        console.log('Two-hour offline wake with a pending read and 2,000 arrivals fetched one row then four');
-    } finally {stale.release();latest.release();supplement.release();await page.close();}
+        console.log('Interrupted notification recovered the exact draft, five rows and filed badge');
+        hideNext=true;
+        await page.goto('about:blank');
+        await page.goto(base+'/app/#'+new URLSearchParams({view,contact:point.id}));
+        await intercepted(hiddenLookup);
+        await page.evaluate(()=>{
+            Object.defineProperty(document,'hidden',{configurable:true,value:true});
+            document.dispatchEvent(new Event('visibilitychange'));
+        });
+        hiddenReleased.release();
+        await page.waitForFunction(()=>restoring===null);
+        assert.deepEqual(await page.evaluate(()=>[!!active,pendingDestination,history.state.contact]),[false,point.id,point.id]);
+        assert.deepEqual(writes,[]);
+        await page.evaluate(()=>{
+            delete document.hidden;
+            document.dispatchEvent(new Event('visibilitychange'));
+        });
+        await page.waitForFunction(id=>active?.point.id===id && active.initialized && !active.syncing,point.id);
+        assert.equal(lookups,3);
+        assert.deepEqual(errors,[]);
+        console.log('A hidden notification destination waited for the visible visit');
+    } finally {hiddenReleased.release();lookup.release();stale.release();latest.release();supplement.release();await page.close();}
 }

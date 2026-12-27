@@ -31,19 +31,24 @@ final class TerminalTransport implements DeliveryTransport
     public bool $advertised = true;
     public array $order = [];
     public array $input = [];
+    public ?int $attemptAt = null;
+    public bool $empty = false;
     public function exchange(Operation $operation, array $parameters): string
     {
         Contract::input($operation, Json::object(json_encode((object)$parameters, JSON_THROW_ON_ERROR)));
         $this->order[] = $operation;
         $first = $this->dispatch;
         $response = $operation === Operation::Poll ? [] : ['request_id'=>$parameters['request_id']];
-        if ($operation === Operation::Poll) {
+        if ($operation === Operation::Poll && $this->empty) {
+            $result = ['items'=>[]];
+        } elseif ($operation === Operation::Poll) {
             $result = ['items'=>[[
                 'id'=>$first['id'], 'revision'=>1, 'instance'=>$first['instance'], 'contact_point_id'=>$first['contact_point_id'],
                 'expires_at'=>$first['submit_before'],
             ] + ($this->advertised ? ['batch_limit'=>5] : []) + (isset($first['content']['timing'])
                 ? ['guide_at'=>gmdate('Y-m-d\TH:i:s\Z'), 'steer_message'=>$first['message_id']] : [])]];
         } elseif ($operation === Operation::Dispatch) {
+            $this->attemptAt = hrtime(true);
             $this->input = $parameters['input'];
             if (!isset($this->input['batch_limit'])) unset($first['following']);
             $result = $first;

@@ -1,5 +1,7 @@
 # Resume here · 27 December 2026
 
+The [Android chat candidate](../../docs/governance/releases.md) uses [guarded supervisor recovery](../../scripts/dev/README.md#load-a-new-delivery-observer) for first delivery. Review the [mobile evidence](../../docs/governance/acceptance.md). Keep the phone's zoom, push subscription and external workstation tests distinct. An observed return to the same conversation did not establish that the heading remained visible.
+
 The [return after sleep candidate](../../docs/governance/releases.md) keeps browser history and inbox reads independent across suspension. Check the [acceptance cases](../../docs/governance/acceptance.md). The last observed full-screen Android launch was r19. Keep the physical test and actual workstation enrollment separate from automated evidence.
 
 ### Earlier delivery

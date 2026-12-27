@@ -16,8 +16,8 @@ main=deploy['run'].__globals__
 
 # A script that the host runs inside the service must be part of the release. The reopening of a session once was not.
 import re
-called = {name for path in dev.glob('*.py') for name in re.findall(r"\*compose, ?'php', ?'(scripts/\w+\.php)'", path.read_text())}
-assert {'scripts/reopen.php','scripts/resume.php'} <= called and called <= set(release['SCRIPTS']), called-set(release['SCRIPTS'])
+called = {name for path in dev.glob('*.py') for name in re.findall(r"\*compose, ?'php', ?'(scripts/[\w-]+\.php)'", path.read_text())}
+assert {'scripts/delivery-wake.php','scripts/reopen.php','scripts/resume.php'} <= called and called <= set(release['SCRIPTS']), called-set(release['SCRIPTS'])
 
 
 @contextlib.contextmanager

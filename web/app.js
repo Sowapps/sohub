@@ -1177,26 +1177,28 @@ function navigate(name) {
 let restoring, pendingDestination;
 async function restoreThread(state) {
     if (!state?.contact || state.scope !== scope || blocked || active || view !== 'contacts'
-        || restoring === state.contact || $('#search').value) return;
+        || $('#search').value) return;
     pendingDestination = state.contact;
     if (!navigator.onLine || document.hidden || Date.now() < retryAt) return;
-    restoring = state.contact;
+    // Notification lookup can be frozen before a conversation is selected.
+    // Only the current read can choose a destination or clear its retry.
+    const epoch = startRead();
+    if (restoring?.contact === state.contact && restoring.epoch === epoch) return;
+    const owner = restoring = {contact:state.contact,epoch};
+    const current = ()=>restoring === owner && !lateRead(epoch) && !active && !blocked
+        && pendingDestination===state.contact && history.state?.contact===state.contact
+        && view==='contacts' && !$('#search').value;
     let cursor;
     try {
         do {
             const query = new URLSearchParams({limit:'100',sessions:'continuous'});
             if (cursor) query.set('cursor',cursor);
-            const epoch = startRead();
             const page = await request('contacts.list.v1?'+query);
-            if (blocked || active || pendingDestination !== state.contact || history.state?.contact !== state.contact || view !== 'contacts'
-                || $('#search').value || document.hidden) return;
+            if (!current()) return;
             const point = page.items.find(item=>item.id===state.contact);
-            if (point && lateRead(epoch)) holdActivity(point.activity);
             if (point) return select(point);
             cursor = page.next_cursor;
         } while (cursor);
-        const current = ()=>!active && !blocked && !document.hidden && pendingDestination===state.contact
-            && history.state?.contact===state.contact && view==='contacts' && !$('#search').value;
         if (rights.includes('messages.list') && current()) {
             const target = await replacement(state.contact);
             if (!current()) return;
@@ -1210,7 +1212,7 @@ async function restoreThread(state) {
         pendingDestination = null;
         history.replaceState({scope,view},'');
     } catch { /* The next visible refresh retries only this exact pending destination. */ }
-    finally { if (restoring === state.contact) restoring = null; }
+    finally { if (restoring === owner) restoring = null; }
 }
 window.addEventListener('popstate',event=>{
     if (blocked) return;

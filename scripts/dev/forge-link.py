@@ -312,6 +312,7 @@ def serve(message=None, check=False, *, renewal=(), expected=None, package=None,
         package = handover(identity, ledger, log, message, compose, env, actor, org, label, deadline, not check)
         if check:
             return 0
+    wake = ([*compose, 'php', 'scripts/delivery-wake.php'], org)
     compose.extend(['php', 'scripts/offer.php', actor, org, label, deadline, *renewal])
     host = dict(env, SOHUB_ORIGIN='https://sohub.forge.sowapps.com',
                 SOHUB_MCP_ORIGIN='https://sohub-mcp.forge.sowapps.com',
@@ -342,7 +343,7 @@ def serve(message=None, check=False, *, renewal=(), expected=None, package=None,
 
     with (PRIVATE/'link.log').open('wb') as messages:
         return supervise(compose, env, link, host, messages, lambda: monitor(identity, messages),
-                         recheck, until, package, renew=extend, resume_turns=resume_turns)
+                         recheck, until, package, renew=extend, resume_turns=resume_turns, wake=wake)
 
 
 def publisher_identity():

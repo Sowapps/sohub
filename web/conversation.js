@@ -476,6 +476,41 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
     });
 })();
 
+// A resumed or zoomed browser can show a displaced slice of its layout
+// viewport. Follow that slice without changing the person's zoom or scroll.
+(() => {
+    const viewport = window.visualViewport;
+    const chat = $('#conversation');
+    if (!viewport || !chat) return;
+    const shell = chat.closest('.shell');
+    const mobile = matchMedia('(max-width:859px)');
+    function frame() {
+        if (!mobile.matches || chat.hidden || document.hidden) return;
+        const {width,height,offsetLeft,offsetTop} = viewport;
+        if (width <= 0 || height <= 0) return;
+        // Prefer normal CSS sizing when both viewports agree. In particular,
+        // dvh follows a keyboard resize before the JS resize event arrives.
+        // At extreme magnification a 44px action row cannot shrink any
+        // further. Keep the native pan range instead of chasing the gesture.
+        const displaced = width >= 260 && height >= 220 &&
+            (offsetTop > 0 || offsetLeft > 0 || width < document.documentElement.clientWidth - 1 ||
+                height < innerHeight - 1);
+        shell.classList.toggle('displaced',displaced);
+        if (!displaced) return;
+        for (const [key,value] of Object.entries({width,height,left:offsetLeft,top:offsetTop})) {
+            const property = '--chat-'+key;
+            if (shell.style.getPropertyValue(property) !== value+'px') shell.style.setProperty(property,value+'px');
+        }
+    }
+    viewport.addEventListener('resize',frame);
+    viewport.addEventListener('scroll',frame);
+    window.addEventListener('pageshow',frame);
+    window.addEventListener('resize',frame);
+    for (const event of ['resume','visibilitychange','sohub-contact']) document.addEventListener(event,frame);
+    new MutationObserver(frame).observe(chat,{attributes:true,attributeFilter:['hidden']});
+    frame();
+})();
+
 // Do not move a button between pointerdown and click when the editor loses focus.
 (() => {
     const field = $('#draft');

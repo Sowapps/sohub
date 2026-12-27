@@ -500,3 +500,35 @@ def resume_cases(client):
 for client in ('claude','codex'):
     resume_cases(client)
 print('Explicit same-thread resumes verified on both clients. Ambiguous and unrelated clients refused.')
+
+# A delivery observer upgrade must preserve its managed supervisor's pairing.
+# Test the maintenance decision using mocks, never actual processes or signals.
+refresh = runpy.run_path(str(source/'scripts/dev/reload-supervisor.py'))
+before = dict(ready_for_reload=True,health='healthy',submissions='idle',
+              pairing=dict(recovery_frame=True),supervisor=dict(inherited=True,outdated=True))
+assert refresh['eligible'](before)
+for branch in (dict(ready_for_reload=False),dict(health='degraded'),dict(submissions='recent'),
+               dict(pairing=dict(recovery_frame=False)),dict(supervisor=dict(inherited=False,outdated=True)),
+               dict(supervisor=dict(inherited=True,outdated=False))):
+    assert not refresh['eligible']({**before,**branch})
+endpoint = Mock()
+endpoint.stat.return_value.st_ctime_ns = 11
+snap = (101,102,PIN,dict(until=999),endpoint,10)
+for changed in (True,False):
+    verify = Mock(side_effect=[snap, (103,*snap[1:]) if changed else snap])
+    approved = dict(health='healthy',supervisor=dict(outdated=False),relay=dict(outdated=False))
+    with patch.dict(refresh['replace'].__globals__,snapshot=verify,
+                    CHECK=dict(inspect=Mock(return_value=approved)),
+                    LINK=dict(state=Mock(return_value='registered'),resume=Mock(return_value=0),
+                              load=Mock(return_value=snap[3]),relay=Mock(return_value=104))), \
+         patch('os.pidfd_open',return_value=200), patch('os.close'), \
+         patch('signal.pidfd_send_signal') as send, patch('time.sleep'):
+        try:
+            refresh['replace']('sample')
+        except ValueError:
+            assert changed
+            send.assert_not_called()
+        else:
+            assert not changed
+            send.assert_called_once_with(200, refresh['signal'].SIGTERM)
+print('Only the unchanged, idle, recoverable supervisor may be replaced.')

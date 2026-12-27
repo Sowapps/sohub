@@ -32,7 +32,7 @@ $host = new class implements DeliveryTransport {
         ]], JSON_THROW_ON_ERROR);
     }
 };
-$session = TmuxSession::register($host, $pane, 'Temporary agent', gmdate('Y-m-d\TH:i:s\Z', time() + 120),
+$session = TmuxSession::register($host, $pane, 'Temporary agent', gmdate('Y-m-d\TH:i:s\Z', time() + 600),
     static function () {});
 $images = new class implements Sowapps\SoHub\Link\ImageTransport {
     public array $downloads = [];
@@ -74,7 +74,7 @@ while ($line = fgets(STDIN)) {
         echo "resumed\n";
         continue;
     }
-    if (in_array(trim($line), ['hold-text','hold-photos','hold-guide'], true)) {
+    if (in_array(trim($line), ['hold-text','hold-photos','hold-guide','baseline','discovery'], true)) {
         require_once __DIR__.'/terminal-batch.php';
         $kind = trim($line);
         $transport = new TerminalTransport();
@@ -89,8 +89,28 @@ while ($line = fgets(STDIN)) {
         $machine = new Sowapps\SoHub\Link\MachineLink($transport, [$session->contact=>$driver], $prompt);
         $wake = null;
         $images->downloads = [];
+        $first = in_array($kind, ['baseline','discovery'], true);
+        $transport->empty = $first;
         $machine->poll(null, null, $advanced, $wake);
         $next = hrtime(true) + 6_000_000_000;
+        if ($first) {
+            if ($advanced || $wake || $transport->order !== [Operation::Poll]) throw new LogicException('Not idle');
+            $signal = new Sowapps\SoHub\Link\DiscoverySignal(STDIN);
+            echo "idle\n";
+            while (!$signal->ready() && hrtime(true) < $next) {
+                if (!$session->observe()) throw new LogicException('Lost session');
+                usleep(max(50000, min(500000, intdiv($next - hrtime(true), 1000))));
+            }
+            stream_set_blocking(STDIN, true);
+            $transport->empty = !is_file($directory.'/arrived');
+            $machine->poll(null, null, $advanced, $wake);
+            if (!$advanced || !$transport->attemptAt || $transport->order !== [
+                Operation::Poll, Operation::Poll, Operation::Dispatch, Operation::Acknowledge,
+            ]) throw new LogicException('A signal did not lead to one fresh dispatch');
+            $waiting[] = [$offer['message_id'], 'Echo local 42'];
+            echo $transport->attemptAt, "\n";
+            continue;
+        }
         if ($advanced || !$wake || $wake() || $transport->order !== [Operation::Poll] || $images->downloads) {
             throw new LogicException('A held input caused an early dispatch');
         }

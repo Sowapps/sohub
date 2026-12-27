@@ -214,6 +214,11 @@ try {
         $lease = fopen("php://fd/$clock",'rb');
         if (!$lease || !stream_set_blocking($lease,false)) throw new RuntimeException();
     }
+    $hints = null;
+    $discovery = getenv('SOHUB_DISCOVERY_FD');
+    if ($checkpoint && $forge && is_string($discovery) && ctype_digit($discovery) && (int)$discovery >= 3) {
+        $hints = new Sowapps\SoHub\Link\DiscoverySignal(@fopen("php://fd/$discovery",'rb'));
+    }
     while (!$stop) {
         if ($lease && ($extension = fgets($lease,16)) !== false) {
             if (!preg_match('/^\d{10}\n$/D',$extension)) throw new RuntimeException();
@@ -224,7 +229,7 @@ try {
         $publisher?->tick();
         try {
             $advanced = false;
-            if (hrtime(true) >= $pollAt || ($wake && $wake())) {
+            if ($hints?->ready() || hrtime(true) >= $pollAt || ($wake && $wake())) {
                 $cursor = $link->poll($cursor, $retry, $advanced, $wake);
                 // Include optional capture and notice work in the idle interval.
                 $pollAt = $advanced || $cursor ? 0 : hrtime(true) + $host->idleSeconds() * 1_000_000_000;

@@ -1,4 +1,15 @@
 # Acceptance cases
+
+## Android conversation and first delivery · v1.2.0-r22
+
+| Scenario | Acceptance | Evidence and refusal |
+| --- | --- | --- |
+| A phone wakes with the visible area offset from the layout | Keep the heading, reply menu and send control inside the visible area at 390 / 360 zoom. Return to normal scale without losing the quote or draft. | [Geometry](../../tests/access/geometry.cjs) checks hit targets, six widths, text at 150%, rotation and blur. At 2× magnification permit native panning when controls would not fit. |
+| A picker or notification suspends the page | Restore the intended thread, image and draft. A hidden response must not select a chat or acknowledge a read. | [Recent window](../../tests/access/recent-window.cjs) freezes a lookup, resumes and verifies five entries, a single action and the archive count. |
+| An eligible message arrives during an idle wait | Below two seconds to the first attempt for at least 19 of 20 arrivals per available client at varied idle phases. | [Terminal exercise](../../tests/terminal.py) checks ordered receipts, distinct IDs and duplicates. [Private observer](../../tests/discovery-latency.py) checks transaction rollback, unrelated updates, connection loss, restart and retirement. Run the independent tests as described in [the link guide](../link.md). |
+| Load the observer for a running pair | The recovery guard restores the original contact and client with a new supervisor and no re-enrollment. | [Profile checks](../../tests/links.py) reject a busy relay, changed owner and missing recovery state. Verify both registered profiles separately after deployment. |
+| Workstation and Android | Check automatic renewal in isolation, online proof separately. Verify certificate continuity, version and package before sharing. | The [workstation](../workstation.md) needs its owner's public enrollment request. Only an observed device run establishes the actual Android result. |
+
 ## Return after sleep · v1.2.0-r21
 
 | Case | Expected observation | Counterexample and evidence |

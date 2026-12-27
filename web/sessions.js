@@ -65,6 +65,7 @@ const sessions = (() => {
         document.addEventListener('sohub-other-read', recount);
         const resume = () => postponed ? recount() : void count(true);
         document.addEventListener('visibilitychange', resume);
+        document.addEventListener('resume', resume);
         window.addEventListener('online', resume);
         window.setInterval(() => void count(), 20000);
         find('#search').addEventListener('input', () => { bar.classList.toggle('searching', !!find('#search').value.trim()); });

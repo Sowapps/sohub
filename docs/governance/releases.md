@@ -1,5 +1,11 @@
 # Release scope and deferred work
 
+## Android conversation and first delivery · v1.2.0-r22 development candidate · 27 December 2026
+
+Keep chat controls visible during mobile zoom and wake, restore interrupted notification destinations and use an optional private signal to shorten the first idle wait for Forge links. [Preview](../design/chat-r22.html) and [acceptance](acceptance.md). The web client, signed update and workstation plugin share one version. The previously observed return without login confirms continuity, not layout correctness. The earlier phone screenshot showed a missing heading and clipped controls. A comparable browser failure is reproducible with a shifted visual viewport. The actual zoom on the phone is unknown.
+
+Keep the physical handset result, full mobile timing and workstation enrollment open until observed. Local terminal exercises exclude mobile transport and container startup. No stable publication or change to the v1.1 denominator.
+
 ## Return after sleep · v1.2.0-r21 development candidate · 27 December 2026
 
 The [approved scope](acceptance.md) covers rediscovery after local holds, recent history and inbox receipt recovery, archive counts, actions in an open drawer, and renewal of the standalone workstation channel. See the [interactive preview](../design/return-r21.html). The default chat window and the import depth of a newly linked contact remain separate. Keep five recent chat messages by default. A user-selectable chat window remains open for a future settings change.

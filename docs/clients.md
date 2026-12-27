@@ -1,5 +1,9 @@
 # Client and host compatibility
 
+## Idle delivery · 27 December 2026
+
+Codex CLI 0.180.0 and Claude Code 2.1.358 were exercised against a local model. With a six-second idle interval and twenty staggered arrivals per client, 7 Codex and 6 Claude attempts began in under two seconds without a wake signal. The observer input raised this to 20 for each. The 95th percentile in both signal runs was 518 ms. These are terminal adapter measurements. A separate [disposable database test](../tests/discovery-latency.py) checks the source of the signal. Neither observation includes the phone network, model response time or operator approval. See [the reproduction procedure](link.md).
+
 ## Claude Code 2.1.358 · 27 December 2026
 
 In the interactive, isolated HTTP-model fixture, Claude started the MCP process and accepted a local notification write but its expanded status reported channels unavailable. No event reached the model. The same is possible after an ordinary MCP installation. Local writes only establish transport. The [workstation adapter](workstation.md) verifies a control event before polling. See [Anthropic channel availability and managed policy](https://code.claude.com/docs/en/channels) and the [notification contract](https://code.claude.com/docs/en/channels-reference). The real workstation needs its own test. Version 2.1.358 validated both local manifests in strict mode.

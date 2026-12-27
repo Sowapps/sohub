@@ -135,7 +135,8 @@ def recall(folder, ledger, until):
         return None
 
 
-def supervise(command, env, link, host, messages, monitor, recheck, until, package=None, *, renew=None, resume_turns=None, folder=None):
+def supervise(command, env, link, host, messages, monitor, recheck, until, package=None, *, renew=None, resume_turns=None,
+              folder=None, wake=None):
     if folder is not None and resume_turns is None:
         # Same content as the anonymous buffer, still in memory only, so that a dead supervisor loses no reply.
         path = folder/'turns'
@@ -149,7 +150,7 @@ def supervise(command, env, link, host, messages, monitor, recheck, until, packa
         retain = False
         try:
             with os.fdopen(fd, 'r+b') as turns:
-                return _drive(command, env, link, host, messages, monitor, recheck, until, package, turns.fileno(), renew, folder)
+                return _drive(command, env, link, host, messages, monitor, recheck, until, package, turns.fileno(), renew, folder, wake)
         except (Interrupted, sp.TimeoutExpired):
             # A stalled local probe says nothing about an authorized pairing.
             # The guard still has to revalidate the process, server and frame.
@@ -168,17 +169,19 @@ def supervise(command, env, link, host, messages, monitor, recheck, until, packa
         recheck()
     fd = os.memfd_create('sohub-turns') if resume_turns is None else os.dup(resume_turns)
     with os.fdopen(fd, 'r+b') as turns:
-        return _drive(command, env, link, host, messages, monitor, recheck, until, package, turns.fileno(), renew, None)
+        return _drive(command, env, link, host, messages, monitor, recheck, until, package, turns.fileno(), renew, None, wake)
 
 
-def _drive(command, env, link, host, messages, monitor, recheck, until, package, turns, renew, folder):
+def _drive(command, env, link, host, messages, monitor, recheck, until, package, turns, renew, folder, wake):
     approved = False
     failures = 0
     last_frame = (folder/'frame').read_bytes() if folder and package and (folder/'frame').is_file() else None
     while True:
-        offer = driver = None
+        offer = driver = listener = None
         read, write = os.pipe()
         clock, notify = os.pipe()
+        hints, pulse = os.pipe() if wake else (None, None)
+        retry_wake = 0
         live_frame = b''
         attempt_at = 0
         warned = False
@@ -190,11 +193,15 @@ def _drive(command, env, link, host, messages, monitor, recheck, until, package,
                 child['SOHUB_RECOVER_SIGNALS'] = '1'
             if renew:
                 child['SOHUB_LEASE_FD'] = str(clock)
+            descriptors = [write, turns, clock] if renew else [write, turns]
+            if wake:
+                child['SOHUB_DISCOVERY_FD'] = str(hints)
+                descriptors.append(hints)
             if approved:
                 child['SOHUB_DRIVER_HANDOVER'] = '1'
             started = time.monotonic()
             driver = sp.Popen(link, env=child, stdin=offer.stdout if offer else sp.PIPE,
-                              pass_fds=(write, turns, clock) if renew else (write, turns), stdout=messages, stderr=messages)
+                              pass_fds=descriptors, stdout=messages, stderr=messages)
             os.close(write)
             write = None
             if offer:
@@ -206,14 +213,31 @@ def _drive(command, env, link, host, messages, monitor, recheck, until, package,
             os.set_blocking(read,False)
             while driver.poll() is None:
                 now = time.time()
-                if folder is not None and not live_frame:
+                if (folder is not None or wake) and not live_frame:
                     try:
                         live_frame = os.read(read,2049)
                     except BlockingIOError:
                         pass
-                    if live_frame and checkpoint(live_frame,link[-3],until,live=True):
+                    if folder is not None and live_frame and checkpoint(live_frame,link[-3],until,live=True):
                         keep(folder,live_frame)
                 monitor()
+                if wake and live_frame:
+                    if listener and listener.poll() is not None:
+                        listener.stdin.close()
+                        listener = None
+                        retry_wake = time.monotonic() + 15
+                    elif not listener and time.monotonic() >= retry_wake:
+                        # The optional observer receives only a validated pair, never the frame.
+                        retry_wake = time.monotonic() + 15
+                        pin = checkpoint(live_frame,link[-3],until,live=True)
+                        if pin:
+                            try:
+                                listener = sp.Popen(wake[0], env=env, stdin=sp.PIPE, stdout=pulse,
+                                                    stderr=sp.DEVNULL, bufsize=0)
+                                listener.stdin.write(json.dumps([wake[1],json.loads(pin)['contact']]).encode()+b'\n')
+                            except OSError:
+                                if listener:
+                                    listener.stdin.close()
                 if renew and now >= attempt_at and 75 < until-now <= 57600:
                     if not live_frame:
                         try:
@@ -287,6 +311,11 @@ def _drive(command, env, link, host, messages, monitor, recheck, until, package,
                 messages.write(b'Local driver exited unsuccessfully.\n')
                 return 1 if code == EMPTY_PIPE else code
         finally:
+            if wake:
+                os.close(hints)
+                os.close(pulse)
+            if listener:
+                listener.stdin.close()
             os.close(clock)
             os.close(notify)
             os.close(read)
@@ -294,8 +323,15 @@ def _drive(command, env, link, host, messages, monitor, recheck, until, package,
                 os.close(write)
             if offer and offer.stdin:
                 offer.stdin.close()
-            for process in (driver, offer):
+            for process in (driver, offer, listener):
                 if process and process.poll() is None:
+                    if process is listener:
+                        # Allow the container to observe EOF, without delaying a driver stop.
+                        try:
+                            listener.wait(timeout=2)
+                            continue
+                        except sp.TimeoutExpired:
+                            pass
                     if process is driver and folder is not None and not isinstance(sys.exception(), (Interrupted, sp.TimeoutExpired)):
                         process.send_signal(signal.SIGINT)
                     else:
