@@ -78,6 +78,8 @@ module.exports = async function reviewPlan(context,base) {
         assert(await detail.locator('.questionSend').isHidden());
         await page.keyboard.press('Escape');
         await panel.waitFor({state:'hidden'});
+        // Closing the sheet restores focus and resizes the composer.
+        await page.waitForFunction(value=>document.querySelector('#history').scrollTop===value,position,{timeout:3000});
         assert.equal(await log.evaluate(node=>node.scrollTop),position);
         assert.equal(await log.locator('article').count(),5);
         assert.deepEqual(writes,[]);

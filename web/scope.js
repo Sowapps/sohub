@@ -169,6 +169,12 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
                 try {
                     if (await acknowledge(group, 'deferred') && !stale(epoch)) {
                         for (const item of group) inbox?.received(item);
+                        // Personal archives do not set the global indicator.
+                        // A receipt can land behind the exact same visible tail.
+                        if (current?.point.filed && current===active && group.some(here)) {
+                            current.deferredRead = true;
+                            current.seen = null;
+                        }
                         if (group!==priority && group.some(here)) moreHere = true;
                         if (current && current===active && group===priority && !current.sending) {
                             startedRead = true;
@@ -244,7 +250,7 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
                         return;
                     }
                 }
-                if (displayed() && (result.unopened || chat.point.first_unread_id)
+                if (displayed() && (result.unopened || chat.point.first_unread_id || chat.deferredRead)
                     && !chat.history.some(item => item.unopened) && await sessions.seen(chat)) again = refresh = true;
             }
         } catch {

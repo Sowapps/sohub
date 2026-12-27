@@ -11,7 +11,7 @@ module.exports=async function recentWindow(context,base) {
     const message=i=>({id:crypto.randomUUID(),direction:'incoming',contact_point_id:point.id,
         created_at:new Date().toISOString(),content:{text:'Row '+i+' '+('Line '.repeat(65))},deliveries:[{state:'received'}]});
     const rows=Array.from({length:500},(_,i)=>message(499-i));
-    let scope='original', expired=false, jumps=0;
+    let scope='original', expired=false, jumps=0, receiptDuringRead=false;
     let release;
     const opening=new Promise(resolve=>{release=resolve;});
     await page.route(base+'/app/v1/**',async route=>{
@@ -20,6 +20,12 @@ module.exports=async function recentWindow(context,base) {
         if (url.pathname.endsWith('contacts.list.v1')) result.items=[point];
         if (url.pathname.endsWith('messages.list.v1')) {
             const start=Number(params.get('cursor')), limit=Number(params.get('limit'));
+            if (start && receiptDuringRead) {
+                receiptDuringRead=false;
+                // A send confirmation advances this generation while an
+                // explicit history request is in flight.
+                await page.evaluate(()=>{active.change=(active.change||0)+1;});
+            }
             if (start && expired) {
                 expired=false;
                 return route.fulfill({status:400,json:{error:{code:'invalid_input'}}});
@@ -101,8 +107,10 @@ module.exports=async function recentWindow(context,base) {
         await refresh();
         assert(!(await ids()).includes(target));
         assert.equal((await ids()).length,5);
+        receiptDuringRead=true;
         await page.locator('#older').click();
-        await page.waitForFunction(()=>active.history.length===30 && !active.syncing);
+        await page.waitForFunction(()=>active.history.length===30 && !active.syncing,null,{timeout:3500});
+        assert.equal(receiptDuringRead,false);
         await page.locator('#history').evaluate(log=>log.scrollTop=180);
         await page.waitForFunction(()=>active.reading);
         const anchor=(await ids())[0];
@@ -151,7 +159,14 @@ module.exports=async function recentWindow(context,base) {
         assert.deepEqual(errors,[]);
         console.log('Bounded deltas, changed receipt, direct jump, reduced access, burst, reader and expired cursor passed');
     } finally {await page.close();}
-    await wakeAfterBacklog(context,base);
+    // Playwright shares the clock across every page of a browser context.
+    // Advancing it must not expire the next scenario's signed actions.
+    const isolated=await context.browser().newContext({
+        locale:'fr-FR',viewport:{width:320,height:760},isMobile:true,hasTouch:true,
+        extraHTTPHeaders:{'X-Fixture-Key':process.env.SOHUB_FIXTURE_KEY,Authorization:'Bearer test-web-phone'}
+    });
+    try {await wakeAfterBacklog(isolated,base);}
+    finally {await isolated.close();}
 };
 
 // Keep a read issued before sleep in flight. Its timeout can also sleep on

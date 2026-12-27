@@ -87,6 +87,8 @@ module.exports = async function archives(context, base) {
         await page.locator('#rows .row strong').tap();
         await page.getByText('Message 11',{exact:true}).first().waitFor();
         await failed;
+        await page.waitForFunction(()=>active.history.length===5 && !active.syncing);
+        assert.equal(await page.locator('#history article').count(),5);
         await page.locator('#back').tap();
         await page.locator('#directory').waitFor();
         await counters(page,4);
@@ -130,4 +132,64 @@ module.exports = async function archives(context, base) {
         assert.deepEqual(anchors,[point.id+' '+last.id,point.id+' '+last.id]);
         assert.deepEqual(errors,[]);
     } finally { release(); await Promise.all(pages.map(tab=>tab.close())); }
+    await filedWhileSleeping(context,base);
 };
+
+
+// Filed conversations do not participate in the global indicator. Even
+// behind five outgoing rows, later receipts must clear in this same visit.
+async function filedWhileSleeping(context,base) {
+    const page=await context.newPage();
+    page.setDefaultTimeout(5000);
+    const point={name:'Filed Studio',id:crypto.randomUUID(),filed:true,capabilities:['text.receive.v1']};
+    const last=Array.from({length:5},(_,i)=>({id:crypto.randomUUID(),contact_point_id:point.id,
+        direction:'outgoing', created_at:new Date(Date.now()-i*60000).toISOString(),
+        content:{text:'Latest '+i},deliveries:[{state:'transmitted'}]}));
+    let pending=null, unread=0;
+    const anchors=[],errors=[];
+    page.on('pageerror',err=>errors.push(err.message));
+    await page.route(base+'/app/v1/**',async route=>{
+        const req=route.request(), url=new URL(req.url()), q=url.searchParams;
+        const body=req.postDataJSON();
+        let result={items:[]};
+        if(url.pathname.includes('contacts.list') && q.get('filed')!=='false') result.items=[{...point,unread}];
+        if(url.pathname.includes('messages.list') && !q.has('category')) {
+            const start=Number(q.get('cursor')), end=start+Number(q.get('limit'));
+            result={items:last.slice(start,end),history_scope:'same-grant',next_cursor:String(end)};
+        }
+        if(url.pathname.includes('messages.inbox')) result={items:pending?[pending]:[],unopened:false};
+        if(url.pathname.includes('messages.receive')) {
+            assert.equal(body.input.delivery_id,pending.id);
+            assert.equal(body.input.presentation,'deferred');
+            result={id:pending.id};
+            pending=null;
+            unread++;
+        }
+        await route.fulfill({json:{request_id:body?.request_id,result}});
+    });
+    await page.route(base+'/app/opened',async route=>{
+        anchors.push(route.request().postData());
+        unread=0;
+        await route.fulfill({status:204});
+    });
+    try {
+        await page.goto(base+'/app/');
+        await page.locator('#sessionFilter button[value=true]').tap();
+        await page.locator('#rows .row strong').tap();
+        await page.waitForFunction(()=>active.initialized && !active.syncing && active.history.length===5);
+        for(let i=0;i<2;i++) {
+            pending={id:crypto.randomUUID(),message_id:crypto.randomUUID(),contact_point_id:point.id,revision:1,text:'Earlier receipt'};
+            const ack=page.waitForResponse(base+'/app/opened',{timeout:3500});
+            await page.evaluate(()=>document.dispatchEvent(new Event('sohub-change')));
+            await ack;
+            assert.equal(unread,0);
+            assert.equal(anchors.at(-1),point.id+' '+last[0].id);
+            assert.equal(await page.locator('#back[data-new]').count(),0);
+        }
+        await page.evaluate(()=>document.dispatchEvent(new Event('sohub-change')));
+        await page.waitForTimeout(700);
+        assert.equal(anchors.length,2);
+        assert.deepEqual(errors,[]);
+        console.log('Late filed receipts behind the same tail cleared once per arrival');
+    } finally { await page.close(); }
+}

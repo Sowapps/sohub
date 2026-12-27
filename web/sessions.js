@@ -207,12 +207,13 @@ const sessions = (() => {
     // message. Deduplicate only within this visit to the conversation.
     async function seen(chat) {
         const last = chat.history.findLast(item => item.id && typeof item.text === 'string'
-            && (item.direction === 'incoming' || chat.point.first_unread_id));
+            && (item.direction === 'incoming' || chat.point.first_unread_id || chat.deferredRead));
         if (!last || chat.seen === last.id || chat.pendingJump || chat.seeking || chat.syncing) return false;
         const {point,visit} = chat;
         await post('/app/opened', chat.point.id + ' ' + last.id);
         if (visit === chat.visit) {
             chat.seen = last.id;
+            chat.deferredRead = false;
             if (point === chat.point) chat.point = {...point, first_unread_id:undefined};
         }
         return true;

@@ -585,6 +585,7 @@ function select(point, previous = null, touch = false, firstUnread = null) {
     active.jumpMissing = false;
     active.seeking = false;
     active.seen = null;
+    active.deferredRead = false;
     active.highlight = null;
     active.syncing = false;
     active.refreshAfterRead = false;
@@ -667,6 +668,15 @@ async function syncHistory(older = false, background = false, supplement = false
         // outbox. The finally block schedules a current authorized read.
         if (!currentVisit() || lateRead(epoch)) return;
         if (generation !== (chat.change || 0)) {
+            // A concurrent send can invalidate the page a person requested.
+            // Keep the new receipt and repeat only that read on the same visit.
+            if (older && !supplement && !retrying && chat.cursor) {
+                const cursor = chat.cursor;
+                queueMicrotask(()=>{
+                    if (currentVisit() && !lateRead(epoch) && chat.cursor===cursor && !chat.syncing)
+                        void syncHistory(true,background,false,true);
+                });
+            }
             if (resumed) chat.refreshAfterRead = true;
             return;
         }
@@ -831,7 +841,8 @@ async function syncHistory(older = false, background = false, supplement = false
             if (id !== chat.point.first_unread_id) chat.pendingJump = null;
             queueMicrotask(()=>{ if (currentVisit() && !lateRead(epoch)) void revealMessage(chat,id,true); });
         }
-        if (first && !filled && cursor && cursor === result.next_cursor && rows.length === 1 && !chat.point.archived_at) {
+        if (first && !filled && cursor && cursor === result.next_cursor && rows.length === 1
+            && !(chat.point.archived_at && (result.successor_id || chat.pendingJump || chat.seeking))) {
             setTimeout(()=>{
                 if (currentVisit() && (resumed || !chat.sending) && !chat.syncing && !lateRead(epoch)
                     && chat.cursor === cursor && (!chat.expanded || chat.gap) && Date.now() >= retryAt)
