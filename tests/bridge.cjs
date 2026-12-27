@@ -290,6 +290,8 @@ async function wake(context, view, contact) {
     await page.locator('#older').click();
     await page.locator('#history article').nth(5).waitFor();
     await page.locator('#history').evaluate(log=>log.scrollTop=log.scrollHeight);
+    // Opening the keyboard may race the last scroll event after a notification.
+    await checkViewport(page, 360, 420);
     assert.equal(await page.locator('#binding .identifier').getAttribute('title'), contact);
     assert.equal(new URL(page.url()).hash, '');
     console.log('All app tabs closed, simulated push, private Chromium notification and correct conversation passed');

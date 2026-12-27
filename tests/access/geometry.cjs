@@ -67,6 +67,27 @@ module.exports = async function mobileGeometry(context,base) {
         await log.locator('.outgoing blockquote').waitFor();
         await page.waitForFunction(()=>!document.querySelector('#conversation').getAnimations().length);
         await check('opened');
+        // Simulate the keyboard shrinking the history in the same frame
+        // as a scroll. No pinch zoom and no intervening scroll event.
+        const offsets = await log.evaluate(async el=>{
+            const frames = async ()=>{for(let i=0;i<3;i++) await new Promise(requestAnimationFrame);};
+            await frames();
+            el.scrollTop = 42;
+            await frames();
+            el.style.maxHeight = '215px';
+            await frames();
+            const reading = el.scrollTop;
+            el.style.removeProperty('max-height');
+            await frames();
+            el.scrollTop = el.scrollHeight;
+            el.style.maxHeight = '215px';
+            await frames();
+            const bottom = el.scrollHeight-el.scrollTop-el.clientHeight;
+            el.style.removeProperty('max-height');
+            await frames();
+            return {reading,bottom};
+        });
+        assert(Math.abs(offsets.reading-42)<=2 && Math.abs(offsets.bottom)<=2, JSON.stringify(offsets));
         await log.locator('.outgoing .bubbleOptions').tap();
         await page.locator('#messageOptions').getByText(copy.reply,{exact:true}).tap();
         await page.locator('#quoteDraft').waitFor();

@@ -24,11 +24,12 @@
         }
     };
     let pinned = true;
-    let anchor, contact, sent, width, height;
+    let anchor, contact, sent, width, height, extent;
     function remember() {
         if (!active || !log.clientHeight) return;
         width = log.clientWidth;
         height = log.clientHeight;
+        extent = log.scrollHeight;
         pinned = log.scrollHeight - log.clientHeight - log.scrollTop <= 4;
         active.reading = !pinned;
         showJump();
@@ -51,6 +52,13 @@
     }
     function position() {
         if (!active || !log.clientHeight) return;
+        // A scroll to the end can share a frame with keyboard opening.
+        // The scroll event then sees the shorter box, before ResizeObserver
+        // has restored the old reading position. Recognize the previous end
+        // only if content and width stayed fixed and no clamping was possible.
+        if (!pinned && contact === active.point.id && width === log.clientWidth &&
+            height > log.clientHeight && extent === log.scrollHeight &&
+            extent - height - log.scrollTop <= 4) pinned = true;
         if (contact !== active.point.id) {
             firstNew = beforeBurst = null;
             anchor = positions.get(active);

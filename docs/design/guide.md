@@ -2,7 +2,7 @@
 
 ## [Visible chat area](chat-r22.html)
 
-Keep the heading and navigation inside the visible phone area after zoom, rotation and return from the keyboard. Preserve browser zoom. Let the thread scroll independently of the heading and the composer. If the keyboard leaves too little room for both, keep the controls reachable by scrolling. Never hide a reply menu beyond the right edge.
+Keep the heading and navigation inside the visible phone area after zoom, rotation and return from the keyboard. Preserve browser zoom. Check normal scale first. When the keyboard opens as the reader reaches the last row, keep that row in view. Otherwise preserve the reading position. Let the thread scroll independently of the heading and the composer. If the keyboard leaves too little room for both, keep the controls reachable by scrolling. Never hide a reply menu beyond the right edge.
 
 ## [Return after sleep](return-r21.html)
 
