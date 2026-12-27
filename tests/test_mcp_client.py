@@ -388,9 +388,10 @@ class Launch(unittest.TestCase):
         self.assertEqual('--mcp-config', option)
         self.assertEqual(sys.executable, json.loads(value)['mcpServers']['sohub-session']['command'])
         thread = str(uuid.uuid4())
-        with patch.dict(ADP['claude_terminal'].__globals__, claude_options=lambda *_: [],
-                        claude_socket=lambda _: '/tmp/s'), patch('shutil.which', return_value='/opt/claude'):
+        with patch.dict(ADP['claude_terminal'].__globals__, claude_options=lambda *_: []), patch('shutil.which', return_value='/opt/claude'):
             command = ADP['claude_terminal'](Path('/tmp'), thread)
+        self.assertNotIn('tmux', command)
+        self.assertEqual(command[:2], ['env','CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1'])
         start = command.index('/opt/claude')
         self.assertEqual([option, value, '--resume', thread], command[start+1:start+5])
 

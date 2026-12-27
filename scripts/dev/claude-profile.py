@@ -22,16 +22,14 @@ def resolve():
     if directory != ROOT/'local/supervisor':
         raise ValueError('Primary checkout required')
     thread = ADP['binding'](directory,'claude')
-    socket = ADP['claude_socket'](directory)
+    socket, pane, pid = LINK['locate'](ROOT,'ADP')
     binary = Path(shutil.which('claude')).resolve()
-    pane, pid = sp.check_output(['tmux','-S',socket,'display-message','-p',
-        '-t','=adp-sohub-claude:','#{pane_id} #{pane_pid}'], text=True, timeout=5).split()
     proc = Path('/proc',pid)
     if (proc/'cwd').resolve()!=ROOT or not ADP['running_claude'](proc,thread,ROOT,binary):
         raise ValueError('Different process')
     binary = (proc/'exe').resolve()
     args = (proc/'cmdline').read_bytes().split(b'\0')
-    if not any(k in (b'--session-id', b'--resume') and v==thread.encode()
+    if b'--fork-session' in args or not any(k in (b'--session-id', b'--resume') and v==thread.encode()
                for k,v in zip(args,args[1:])):
         raise ValueError('Different session')
     options = ADP['claude_options'](directory,thread)
@@ -52,9 +50,12 @@ def resolve():
             raise ValueError('First turn unfinished or model differs')
     _,_,_,_,actor,org,*_ = runpy.run_path(str(DEV/'diagnose.py'))['binding']()
     cfg = dict(client='claude',socket=socket,pane=pane,binary=str(binary),log=str(log),
-               bash_child=False,actor=actor,org=org,label='ADP SoHub Claude',
+               bash_child=True,actor=actor,org=org,label='ADP SoHub Claude',
                project='SoHub',server='FORGE')
-    return cfg, LINK['identity'](cfg)
+    pin = LINK['identity'](cfg)
+    if pin[5] != pid:
+        raise ValueError('Launcher changed')
+    return cfg, pin
 
 
 def prepare():
@@ -76,7 +77,9 @@ def prepare():
         json.dump(config,out)
     if LINK['load'](NAME)!=config:
         raise ValueError('Invalid profile')
-    print('New profile prepared. Start separately and approve on the intended device.')
+    with (directory/'launcher.json').open('x') as out:
+        json.dump(dict(root=str(ROOT),code='ADP'),out)
+    print('New profile prepared. Start separately and verify registration.')
 
 
 if __name__=='__main__':

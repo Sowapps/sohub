@@ -14,6 +14,7 @@ import re
 import runpy
 import signal
 import secrets
+import shutil
 import stat
 import subprocess as sp
 import sys
@@ -67,7 +68,7 @@ def profile_dir(name):
     return BASE / name
 
 
-def load(name, expiry=True):
+def load(name, expiry=True, *, retired=False):
     """Return the validated profile. Every field is checked before any process is launched."""
     directory = profile_dir(name)
     path = directory / 'config.json'
@@ -89,11 +90,11 @@ def load(name, expiry=True):
     client, binary, socket, log = cfg['client'], Path(cfg['binary']), Path(cfg['socket']), Path(cfg['log'])
     if client not in CLIENTS:
         raise ValueError('Unsupported client')
-    if not (binary.is_absolute() and binary.resolve() == binary and binary.is_file() and os.access(binary, os.X_OK)
+    if not (retired and not os.path.lexists(binary)) and not (binary.is_absolute() and binary.resolve() == binary and binary.is_file() and os.access(binary, os.X_OK)
             and (binary.name == client or (client == 'claude' and re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', binary.name)))
             and not binary.stat().st_mode & 0o022):
         raise ValueError('Invalid client executable')
-    if not (socket.is_absolute() and socket.resolve() == socket and stat.S_ISSOCK(os.lstat(socket).st_mode)
+    if not (retired and not os.path.lexists(socket)) and not (socket.is_absolute() and socket.resolve() == socket and stat.S_ISSOCK(os.lstat(socket).st_mode)
             and os.lstat(socket).st_uid == os.getuid() and PANE.fullmatch(cfg['pane'])):
         raise ValueError('Invalid socket or pane')
     if not (log.is_absolute() and log.resolve() == log and stat.S_ISREG(os.lstat(log).st_mode)
@@ -344,9 +345,24 @@ def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume
     signal.signal(signal.SIGHUP, stop)
     signal.signal(signal.SIGTERM, stop)
     def recheck():
-        if cfg != load(name, expiry=False) or identity(cfg) != pinned:
-            raise ValueError('Pending target changed')
+        if cfg != load(name, expiry=False):
+            raise ValueError('Profile changed')
+        try:
+            if identity(cfg) != pinned:
+                raise ValueError('Pending target changed')
+        except (OSError,ValueError,sp.SubprocessError):
+            if folder and (folder/'frame').is_file():
+                raise driver['Interrupted'](0)
+            raise
         exclusive(name, cfg, recovering=True)
+
+    def observe():
+        try:
+            monitor(cfg, pinned, messages)
+        except (OSError, ValueError, sp.SubprocessError):
+            if folder and (folder/'frame').is_file():
+                raise driver['Interrupted'](0)
+            raise
 
     def extend(previous, packet):
         renewed = driver['renew_lease'](compose,env,directory/'config.json',recheck,previous,packet)
@@ -360,7 +376,7 @@ def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume
             if folder is not None:
                 options['folder'] = folder
             code = supervise(offer_cmd, env, link, host, messages,
-                             lambda: monitor(cfg, pinned, messages), recheck, cfg['until'], renew=extend, resume_turns=resume_turns, **options)
+                             observe, recheck, cfg['until'], renew=extend, resume_turns=resume_turns, **options)
             if kept and code:
                 messages.write(b'Recovery refused. No new enrollment offered.\n')
             return code
@@ -811,6 +827,136 @@ def rotate(name, folder, cfg, pinned):
     return True
 
 
+def managed_terminal(directory):
+    """Only the project operator sets the project directory and code. Neither comes from a message."""
+    location = directory/'launcher.json'
+    if not os.path.lexists(location):
+        return None
+    owned(location,stat.S_ISREG,0o600)
+    spec = json.loads(location.read_bytes())
+    base = Path(spec['root'])
+    code = spec['code']
+    if (set(spec)!={'root','code'} or not re.fullmatch('[a-zA-Z0-9_-]{1,20}',code)
+            or base.resolve()!=base or not base.is_dir() or base.parent!=ROOT.parent):
+        raise ValueError('Invalid launcher selection')
+    return locate(base,code)
+
+
+def locate(base,code):
+    reply = sp.check_output(['forge','agent','where',code],cwd=base,text=True,timeout=15,stderr=sp.DEVNULL)
+    lines = reply.splitlines()
+    fields = dict(line.split('=',1) for line in lines)
+    if (len(lines)!=4 or set(fields)!={'socket','session','pane','pid'} or fields['session']!=base.name+'/'+code
+            or not fields['pid'].isdigit() or not PANE.fullmatch(fields['pane'])):
+        raise ValueError('Unexpected launcher response')
+    socket = Path(fields['socket'])
+    if (socket.resolve()!=socket or socket.lstat().st_uid!=os.getuid() or not stat.S_ISSOCK(socket.lstat().st_mode)
+            or Path('/proc',fields['pid'],'cwd').resolve()!=base):
+        raise ValueError('Different terminal owner')
+    return fields['socket'], fields['pane'], fields['pid']
+
+
+def resumed_client(cfg, previous, rows, endpoint=None):
+    """Match one explicit resume on the original server. A label, cwd or pane alone is never evidence."""
+    if len(previous) != 11 or Path('/proc',previous[5]).exists():
+        raise ValueError('Previous client still present')
+    log = Path(cfg['log'])
+    thread = log.stem[-36:]
+    probe = runpy.run_path(str(ROOT/'scripts/dev/diagnose.py'))
+    installed = shutil.which(cfg['client'])
+    binaries = {cfg['binary']}
+    if installed:
+        binary = Path(installed).resolve()
+        if (binary.is_file() and binary.stat().st_uid in (0, os.getuid()) and not binary.stat().st_mode & 0o022
+                and (binary.name == cfg['client'] or (cfg['client']=='claude' and re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+',binary.name)))):
+            binaries.add(str(binary))
+    candidates = []
+    for line in rows:
+        pane, pid, dead, sync = line.split('|')
+        if not PANE.fullmatch(pane) or not pid.isdigit() or (dead,sync)!=('0','0'):
+            continue
+        try:
+            shell = proc(pid)[1]=='(bash)'
+            foreground = proc(pid)[7] if shell else pid
+            binary = str(Path('/proc',foreground,'exe').resolve())
+            if binary not in binaries:
+                continue
+            proposed = dict(cfg,pane=pane,binary=binary,bash_child=shell)
+            if endpoint:
+                proposed['socket'] = endpoint[0]
+            pin = identity(proposed)
+            if pin[9:]!=tuple(previous[9:]):
+                continue
+            if endpoint and (pin[2],pin[5])!=endpoint[1:]:
+                continue
+            if not endpoint and (pin[0]!=previous[0] or pin[7:9]!=tuple(previous[7:9])):
+                continue
+            process = Path('/proc',pin[5])
+            args = (process/'cmdline').read_bytes().split(b'\0')
+            flags = (b'resume',) if cfg['client']=='codex' else (b'--resume', b'-r', b'--session-id')
+            if thread.encode() not in args or not any(arg in flags for arg in args):
+                continue
+            if cfg['client']=='codex':
+                if not probe['belongs_to_root'](log,probe['rollout_files'](process/'fd')):
+                    continue
+            elif (any(arg.split(b'=')[0]==b'--fork-session' for arg in args)
+                  or [b for a,b in zip(args,args[1:]) if a in flags] != [thread.encode()]):
+                continue
+            candidates.append((proposed,pin))
+        except (OSError,ValueError,sp.SubprocessError):
+            continue
+    candidate, = candidates
+    return candidate
+
+
+def follow_resume(name, folder, cfg):
+    """Recheck a dead foreground process before moving only its local endpoint."""
+    with (BASE/'.lock').open('rb') as guard:
+        fcntl.flock(guard,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        target = folder/'target'
+        owned(target,stat.S_ISREG,0o600)
+        previous, profile = json.loads(target.read_bytes())
+        # Both endpoints may differ after an interrupted config/target update.
+        # Always prove the replacement again from the original immutable scope.
+        immutable = lambda item: {k:v for k,v in item.items() if k not in ('until','pane','bash_child','socket','binary')}
+        if immutable(profile)!=immutable(cfg) or active(name):
+            raise ValueError('Changed profile')
+        ledger = profile_dir(name)/'ledger'
+        if any(str(p) in listening() for p in ledger.glob('*.sock')):
+            raise ValueError('Publisher still active')
+        if (folder/'rotation').exists() or not (folder/'frame').is_file():
+            raise ValueError('Incomplete pairing')
+        owned(folder/'frame',stat.S_ISREG,0o600)
+        if json.loads((folder/'frame').read_bytes())['resume_thread'] != thread_key(cfg):
+            raise ValueError('Different conversation')
+        endpoint = managed_terminal(profile_dir(name))
+        server = endpoint[0] if endpoint else profile['socket']
+        rows = sp.check_output(['tmux','-S',server,'list-panes','-a','-F',
+            '#{pane_id}|#{pane_pid}|#{pane_dead}|#{synchronize-panes}'],text=True,timeout=12).splitlines()
+        original = dict(profile,until=cfg['until'])
+        proposed, pin = resumed_client(original,previous,rows,endpoint)
+        if cfg not in (original,proposed):
+            raise ValueError('Unrelated endpoint')
+        exclusive(name,proposed)
+        path = profile_dir(name)/'config.json'
+        pending = path.with_name(str(uuid.uuid4()))
+        try:
+            with os.fdopen(os.open(pending,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'w') as stream:
+                json.dump(proposed,stream)
+            if (load(name,expiry=False,retired=True)!=cfg or active(name) or identity(proposed)!=pin
+                    or not (folder/'frame').is_file()):
+                raise ValueError('Replaced before adoption')
+            remember(folder,original,tuple(previous),True)
+            if managed_terminal(profile_dir(name))!=endpoint:
+                raise ValueError('Launcher changed')
+            os.replace(pending,path)
+            (folder/'target.new').unlink(missing_ok=True)
+            remember(folder,proposed,pin,False)
+        finally:
+            pending.unlink(missing_ok=True)
+        return proposed,pin
+
+
 def recover(name):
     """Resume the pinned live client only. Failed checks never create an offer."""
     if active(name):
@@ -820,9 +966,13 @@ def recover(name):
         return False
     if folder != driver['vault'](name):
         raise ValueError('Unexpected recovery folder')
-    cfg = load(name,expiry=False)
-    pinned = identity(cfg)
-    remember(folder,cfg,pinned,True)
+    try:
+        cfg = load(name,expiry=False)
+        pinned = identity(cfg)
+        remember(folder,cfg,pinned,True)
+    except (OSError,ValueError,sp.CalledProcessError):
+        cfg = load(name,expiry=False,retired=True)
+        cfg,pinned = follow_resume(name,folder,cfg)
     if not (folder/'rotation').exists():
         # A live renewal writes the profile first and the memory frame second.
         # Complete just that exact eight-hour step if the process died between them.
@@ -898,7 +1048,7 @@ def guard(action):
                 try:
                     if recover(name):
                         print(time.strftime('%H:%M:%S'), name, 'resumed', flush=True)
-                except (ValueError, OSError, sp.SubprocessError) as error:
+                except (KeyError,TypeError,ValueError, OSError, sp.SubprocessError) as error:
                     print(time.strftime('%H:%M:%S'), name, type(error).__name__, flush=True)
             try:
                 asked = sp.run([*compose, 'php', 'scripts/reopen.php'], env=env, stdin=sp.DEVNULL, capture_output=True, text=True, timeout=15)

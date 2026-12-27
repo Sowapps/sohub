@@ -6,4 +6,8 @@ set -eu
 script="$(realpath -- "${BASH_SOURCE[0]}")"
 cd -P -- "$(dirname -- "$script")/../.."
 
-exec python3 -IB scripts/dev/adp.py "$@"
+case "${1:-}" in
+    --*) exec python3 -IB scripts/dev/adp.py "$@" ;;
+    ""|codex|claude) exec forge agent start ADP -- python3 -IB scripts/dev/adp.py "$@" ;;
+    *) echo 'Expected codex, claude or a supervisor option.' >&2; exit 2 ;;
+esac

@@ -19,6 +19,7 @@ $transport = new class($f) implements DeliveryTransport {
     public bool $changed = false;
     public bool $delayed = false;
     public int $throttleAck = 0;
+    public int $ackLosses = 0;
     public array $ack = [];
 
     public function __construct(private Fixture $f) {}
@@ -51,6 +52,10 @@ $transport = new class($f) implements DeliveryTransport {
             'HTTP_AUTHORIZATION' => 'Bearer test-api-host', 'CONTENT_TYPE' => 'application/json',
         ], content: $send ? json_encode($parameters, JSON_THROW_ON_ERROR) : null);
         $result = $this->f->api->handle($request);
+        if ($operation === Operation::Acknowledge && $this->ackLosses > 0) {
+            --$this->ackLosses;
+            throw new Sowapps\SoHub\Link\LinkUnavailable('Lost again');
+        }
         // As the HTTPS transport does for a write prepared from an older state.
         if ($result->getStatusCode() === 409 && $operation === Operation::Dispatch) {
             throw new Sowapps\SoHub\Link\LinkOutdated('The state has changed.');
@@ -150,6 +155,17 @@ try {
     $link->poll();
     $f->check(count($prompt->writes)===2 && $f->api('phone','messages.get.v1?message_id='.$delayed['id'],200)
         ['result']['deliveries'][0]['state']==='transmitted','It is then typed exactly once');
+    $f->api('phone', 'messages.send.v1', 202, $f->write('double-loss'));
+    $transport->ackLosses = 2;
+    $transport->calls = [];
+    $before = count($prompt->writes);
+    try {
+        $link->poll();
+        throw new LogicException('Expected an unresolved acknowledgement');
+    } catch (Sowapps\SoHub\Link\LinkUnavailable) {
+        $f->check($transport->calls === [Operation::Poll,Operation::Dispatch,Operation::Acknowledge,Operation::Acknowledge]
+            && count($prompt->writes)===$before+1, 'Only one immediate retry, no second input');
+    }
     foreach ([Operation::Dispatch, Operation::Acknowledge, null] as $i => $drop) {
         $case = $f->api('phone', 'messages.send.v1', 202, $f->write('disruption-'.$i))['result'];
         $transport->drop = $drop;

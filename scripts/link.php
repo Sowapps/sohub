@@ -269,7 +269,12 @@ try {
         usleep(max(50000, min(500000, intdiv($pollAt - hrtime(true), 1000))));
     }
 } catch (Throwable $failure) {
-    if (!$checkpoint && ($resuming ?? false) && $managed && getenv('SOHUB_RECOVER_SIGNALS') === '1'
+    if (!$checkpoint && !isset($session) && ($managed ?? false) && getenv('SOHUB_RECOVER_SIGNALS') === '1'
+        && getenv('SOHUB_DRIVER_HANDOVER') === '1' && !($stop && !$interrupted)) {
+        // A stalled local pane probe can fail before the private handover is read.
+        // Only a controller with a complete frame can retry. No new enrollment.
+        $status = 76;
+    } elseif (!$checkpoint && ($resuming ?? false) && $managed && getenv('SOHUB_RECOVER_SIGNALS') === '1'
         && ($failure instanceof LinkUnavailable || $failure instanceof LinkThrottled)) {
         // Discovery can fail before the replacement publisher exists.
         $status = 76;

@@ -91,19 +91,10 @@ def codex_command(thread):
 
 
 def claude_terminal(directory, thread):
-    """Open the conversation in its dedicated terminal, the one the phone link is prepared for."""
-    dev = ROOT/'scripts/dev'
-    # Same choice as Codex below: outside full screen the history and the selection stay with the console.
-    return ['tmux','-S',claude_socket(directory),'-f',str(dev/'console.conf'),'new-session','-s','adp-sohub-claude','-c',str(ROOT),
-            '-e','CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1','-e','SOHUB_CONSOLE_COPY='+str(dev/'console.py'),
-            '-e','SOHUB_CONSOLE_THREAD='+thread,
-            shutil.which('claude'),*claude_mcp(),'--resume',thread,'--name','ADP SoHub Claude',*claude_options(directory,thread),*WINDOW]
-
-
-def claude_socket(directory):
-    if os.path.lexists(directory/'claude-lead.json'):
-        return str(directory/'claude-lead.sock')
-    return str(directory/'claude.sock')
+    """The host owns the only terminal. Supply the selected client and conversation."""
+    return ['env','CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1',
+            shutil.which('claude'),*claude_mcp(),'--resume',thread,'--name','ADP SoHub Claude',
+            *claude_options(directory,thread),*WINDOW]
 
 
 def binding(directory, client):
@@ -337,48 +328,20 @@ def paired_terminal(links, client, thread):
     return matches[0] if matches else None
 
 
-def attach(client, directory, thread):
-    links = runpy.run_path(str(ROOT/'scripts/dev/links.py')) if (ROOT/'local/forge').is_dir() else None
-    paired = paired_terminal(links, client, thread) if links else None
-    profile = pin = None
-    # Reuse a live pane instead of resuming the same transcript twice.
-    if paired:
-        profile, socket, pin = paired
-        target = pin[1]
-    elif client == 'codex':
-        probe = runpy.run_path(str(ROOT/'scripts/dev/diagnose.py'))
-        if not probe['SETTINGS'].exists():
-            return
-        socket = probe['SETTINGS'].read_text().splitlines()[1]
-        if not Path(socket).exists():
-            return
-        # Local attachment cannot renew a phone credential. Verify process and transcript even after expiry.
-        pin = probe['check_target'](allow_paused=True, local_attachment=True)
-        target = pin[1]
-    else:
-        socket = claude_socket(directory)
-        if not os.path.lexists(socket):
-            return
-        pid, target = sp.check_output(['tmux','-S',socket,'display-message','-p',
-                '-t','=adp-sohub-claude:','#{pane_pid} #{session_id}'], text=True).split()
-        proc = Path('/proc',pid)
-        args = (proc/'cmdline').read_bytes().split(b'\0')
-        if (not running_claude(proc,thread,ROOT,Path(shutil.which('claude')).resolve())
-                or (proc/'cwd').resolve() != ROOT or not any(
-                    k in (b'--session-id', b'--resume') and v == thread.encode()
-                    for k,v in zip(args,args[1:]))):
-            raise ValueError('Changed pane')
-    if pin and links and holder(directory) == client:
+def ensure_single(client, thread):
+    """During migration, refuse a second process even before its mobile link exists."""
+    for process in Path('/proc').glob('[0-9]*'):
         try:
-            if links['resume'](profile, pin):
-                raise ValueError('Binding unavailable')
-        except (ValueError, OSError, sp.SubprocessError):
-            print('Local terminal available. Mobile resume unconfirmed.', file=sys.stderr, flush=True)
-        if paired:
-            cfg = links['load'](profile, expiry=False)
-            if links['identity'](cfg) != pin or not same_conversation(cfg, pin, thread):
-                raise ValueError('Terminal changed')
-    os.execvp('tmux', ['tmux','-S',socket,'attach-session','-t',target])
+            if process.stat().st_uid != os.getuid() or (process/'cwd').resolve()!=ROOT:
+                continue
+            args = (process/'cmdline').read_bytes().split(b'\0')
+            if thread.encode() not in args:
+                continue
+            if (client == 'codex' and (process/'exe').resolve().name=='codex' and b'resume' in args
+                or client == 'claude' and running_claude(process,thread,ROOT,Path(shutil.which('claude')).resolve())):
+                raise ValueError('This conversation already runs outside the common launcher')
+        except (FileNotFoundError,ProcessLookupError):
+            continue
 
 
 def main(args):
@@ -402,9 +365,9 @@ def main(args):
     thread = binding(directory, client)
     if client != current:
         print('Standby only. Opening a conversation does not transfer authority.', flush=True)
-    attach(client, directory, thread)
+    ensure_single(client, thread)
     if client == 'claude':
-        os.execvp('tmux',claude_terminal(directory,thread))
+        os.execvp('env',claude_terminal(directory,thread))
     os.execvp('codex',codex_command(thread))
 
 

@@ -463,3 +463,40 @@ print('Relay reload waits for a submission in progress.')
 
 swept(links)
 print('Socket of a dead relay swept, others kept.')
+
+# A launcher may replace its process and pane, but never the thread, log or server.
+def resume_cases(client):
+    thread = str(uuid.uuid4())
+    name = 'rollout-t-'+thread if client=='codex' else thread
+    cfg = dict(client=client,binary='/clients/'+client,log='/logs/'+name+'.jsonl')
+    old = ['server','session','%1','100','born','999999999','born',1,2,3,4]
+    new = ('server','session','%4','101','now','101','now',1,2,3,4)
+    command = b'resume' if client=='codex' else b'--resume'
+    accepted = b'\0'.join([client.encode(),command,thread.encode(),b''])
+    def find(rows, cmd=accepted, pin=new, transcript=True, endpoint=None):
+        probe = dict(belongs_to_root=lambda *args:transcript,rollout_files=lambda folder:[])
+        with patch.dict(glob, identity=lambda item:pin,proc=lambda pid:(pid,'(client)')), \
+             patch('shutil.which',return_value=None), patch('runpy.run_path',return_value=probe), \
+             patch.object(Path,'resolve',return_value=Path(cfg['binary'])),patch.object(Path,'read_bytes',return_value=cmd):
+            return links['resumed_client'](cfg,old,rows,endpoint)
+    rows=['%4|101|0|0']
+    chosen, target = find(rows)
+    assert target==new and chosen['pane']=='%4' and cfg.get('pane') is None
+    refused(lambda:find(rows+rows),'ambiguous resume')
+    refused(lambda:find(['%4|101|0|1']),'synchronized panes')
+    refused(lambda:find(rows,b'resume\0different\0'),'another conversation')
+    refused(lambda:find(rows,pin=new[:-1]+(9,)),'different transcript inode')
+    refused(lambda:find(rows,pin=('other',)+new[1:]),'different server')
+    assert find(rows,pin=('other',)+new[1:],endpoint=('/managed','%4','101'))[0]['socket']=='/managed'
+    refused(lambda:find(rows,endpoint=('/managed','%4','202')),'different managed process')
+    if client=='codex':
+        refused(lambda:find(rows,transcript=False),'another foreground file')
+    else:
+        refused(lambda:find(rows,accepted+b'--fork-session\0'),'fork is another thread')
+    old[5]=str(os.getpid())
+    refused(lambda:find(rows),'old process alive')
+
+
+for client in ('claude','codex'):
+    resume_cases(client)
+print('Explicit same-thread resumes verified on both clients. Ambiguous and unrelated clients refused.')

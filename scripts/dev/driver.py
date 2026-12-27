@@ -205,7 +205,6 @@ def _drive(command, env, link, host, messages, monitor, recheck, until, package,
                 package = None
             os.set_blocking(read,False)
             while driver.poll() is None:
-                monitor()
                 now = time.time()
                 if folder is not None and not live_frame:
                     try:
@@ -214,6 +213,7 @@ def _drive(command, env, link, host, messages, monitor, recheck, until, package,
                         pass
                     if live_frame and checkpoint(live_frame,link[-3],until,live=True):
                         keep(folder,live_frame)
+                monitor()
                 if renew and now >= attempt_at and 75 < until-now <= 57600:
                     if not live_frame:
                         try:
