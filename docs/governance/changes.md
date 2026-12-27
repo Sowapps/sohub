@@ -1,6 +1,10 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 27 December 2026 · Check the actual session tools before unattended work
+
+After unexpected prompts on a resumed session, the operator requested verification on both clients. [Managed tool access](../clients.md#managed-tool-access) now checks the local bridge at startup and the running client's options through [preflight](../../scripts/dev/preflight.py). This replaces reliance on a static tool list alone. Keep explicit prompts and denials. Verify the [client exercise](../../tests/mcp-launch.py) and [policy cases](../../tests/mcp-policy.py) after launcher changes. A tool list cannot establish mobile receipt.
+
 ## 27 December 2026 · One proposal per mobile answer
 
 The operator asked for one plan card without repeated prose. For Codex and Claude, the [plan procedure](../agent.md#proposing-a-plan) replaces the general instruction to finish a proposal like an ordinary answer. Include separate commentary only when needed. Check the parent and return mode on the receipt. An independent proposal leaves automatic replies unchanged.

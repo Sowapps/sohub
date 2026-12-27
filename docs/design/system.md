@@ -1,5 +1,9 @@
 # Visual system · proposal
 
+## [Send timing](session-r24.html#modes)
+
+Use one 44 px target. A clock waits for idle, a filled orange bolt requests guidance, and a list sends to the client's own queue. Give each a spoken name and a text equivalent in session details. A two-state client skips the list. Keep the single override row and existing composer geometry.
+
 ## [Mobile session controls](session-r24.html)
 
 Use a double arrow and “Send now” during dictation, preserving the existing control box. Keep the compact bolt switch for one message separate from account preferences. The red cross is only for confirmed zero. Pair live terminal pause with a visible interval, offer both hold and direct selection. Use the same zoom and chrome as the snapshot. Session details fade and travel slightly in both directions. Respect reduced motion.

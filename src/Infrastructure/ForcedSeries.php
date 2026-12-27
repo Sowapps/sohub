@@ -30,6 +30,9 @@ final readonly class ForcedSeries
                     AND d.started_at IS NULL AND d.withheld_at IS NULL AND m.observed_as IS NULL
                     AND EXISTS (SELECT FROM host_binding b WHERE b.target_id=m.target_id
                         AND b.instance_id=m.target_instance_id AND b.revoked_at IS NULL)))
+                -- A later guidance message does not change an explicit native
+                -- choice. A direct force action on the series still can.
+                AND (last.id IS NOT NULL OR m.content->>'timing' IS DISTINCT FROM 'native')
                 AND m.withdrawn_at IS NULL AND m.expires_at > clock_timestamp()
             ORDER BY m.created_at, m.id FOR UPDATE OF d, m
             SQL, [$message, $caller->organization, $caller->source, $caller->actor, $target])->fetchAll(PDO::FETCH_ASSOC);

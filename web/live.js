@@ -33,9 +33,10 @@ function freshActivity(point) {
     return !point.archived_at && navigator.onLine && !document.hidden && age>=-2000 && age<15000;
 }
 
-function queueLabel(point) {
-    // Codex queues an ordinary message itself. Claude takes one only at rest, or as guidance.
-    const steering = point.capabilities?.includes('turn.steer.v1') && point.activity?.client?.toLowerCase() !== 'claude';
+function queueLabel(point,native=false) {
+    // Only the explicit choice enters the client queue on a three-mode relay.
+    const steering = native || (!point.capabilities?.includes('turn.native.v1')
+        && point.capabilities?.includes('turn.steer.v1') && point.activity?.client?.toLowerCase() !== 'claude');
     const reason = {draft:t.waitDraft, permission:t.waitPermission, paused:t.waitPaused,
         question:t.waitQuestion, error:t.waitError, working:steering ? '' : t.waitWorking, thinking:steering ? '' : t.waitWorking,
         // A fresh sample that says unknown means the relay runs but cannot read the terminal.
@@ -108,7 +109,7 @@ function showActivity() {
         heading.textContent = note.textContent = summary.textContent = '';
         delete heading.dataset.state;
         delete summary.dataset.state;
-        for (const receipt of document.querySelectorAll('#history [data-queued]:is([data-queued=true],[data-queued=guide])')) receipt.textContent = t.recorded;
+        for (const receipt of document.querySelectorAll('#history [data-queued]:is([data-queued=true],[data-queued=native],[data-queued=guide])')) receipt.textContent = t.recorded;
         return;
     }
     updateLabel(heading, active.point);
@@ -127,8 +128,8 @@ function showActivity() {
         const label = receipt.dataset.queued === 'forced' ? forcedLabel(active.point) : guideLabel(active.point);
         if (receipt.textContent !== label) receipt.textContent = label;
     }
-    for (const receipt of document.querySelectorAll('#history [data-queued=true]')) {
-        const label = queueLabel(active.point);
+    for (const receipt of document.querySelectorAll('#history :is([data-queued=true],[data-queued=native])')) {
+        const label = queueLabel(active.point,receipt.dataset.queued==='native');
         if (receipt.textContent !== label) receipt.textContent = label;
     }
     const detail = [locationLabel(data), heading.textContent, link, readiness,

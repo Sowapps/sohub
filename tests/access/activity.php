@@ -165,6 +165,44 @@ $shared = $f->id('busy-window');
 $f->sql('INSERT INTO request_budget (id, capacity, window_seconds) VALUES (?,180,60)',[$shared]);
 $hosts = [$host['id']=>$key,$otherHost['id']=>$otherHost['credential']];
 $f->sql('UPDATE access_context SET budget_id=? WHERE id IN (?,?,?)',[$shared,$ctx,...array_keys($hosts)]);
+require __DIR__.'/live-load.php';
+
+// Only the active instance can advertise a separate client queue. Discovery and
+// dispatch each opt in. A legacy poll cannot turn it into guidance or idle wait.
+(function () use ($f,$contact,$call,$key,$report,$text,$keep,$ctx): void {
+    $request = $f->id('native-send');
+    $content = ['target'=>['kind'=>'contact_point','id'=>$contact], 'content'=>$text('Follow up')+['timing'=>'native']];
+    $send = fn(int $expected) => $call(Operation::Send,$content,$expected,request:$request);
+    $send(409);
+    $report('working',0,200,['native_queue'=>true]);
+    $visible = fn() => in_array('turn.native.v1',array_column($call(Operation::Contacts,$keep)['items'],'capabilities','id')[$contact],true);
+    $f->check($visible(),'Live adapter offers a separate client queue');
+    $delivery = $send(202)['deliveries'][0]['id'];
+    $f->check(!$call(Operation::Poll,[],bearer:$key)['items'],'No offer to a legacy adapter');
+    $poll = $call(Operation::Poll,['native_queue'=>$contact],bearer:$key)['items'];
+    $f->check(count($poll)===1 && $poll[0]['native_queue'] && !isset($poll[0]['guide_at']),'Native mode does not request guidance');
+    $input = ['delivery_id'=>$delivery,'instance'=>$f->id('live.run')];
+    $call(Operation::Dispatch,$input,409,bearer:$key,revision:$poll[0]['revision']);
+    $row = $call(Operation::Dispatch,$input+['native_queue'=>true],202,bearer:$key,revision:$poll[0]['revision']);
+    $f->check($row['content']['timing']==='native','Queue intent survives dispatch');
+    $call(Operation::Acknowledge,['delivery_id'=>$row['id'],'attempt_id'=>$row['attempt_id'],
+        'evidence'=>'transmitted'],bearer:$key,revision:$row['revision']);
+    $next = $call(Operation::Send,$content,202);
+    $call(Operation::Send,['target'=>$content['target'],'content'=>$text('Later guidance')+['timing'=>'steer']],202);
+    $poll = $call(Operation::Poll,['native_queue'=>$contact],bearer:$key)['items'];
+    $f->check(count($poll)===1 && $poll[0]['native_queue'],'Later guidance does not convert an explicit native choice');
+    $f->registry->force($ctx,$next['id']);
+    $poll = $call(Operation::Poll,['native_queue'=>$contact],bearer:$key)['items'];
+    $f->check(count($poll)===1 && !isset($poll[0]['native_queue']) && isset($poll[0]['guide_at']),'Explicit force changes one pending choice');
+    $input['delivery_id'] = $next['deliveries'][0]['id'];
+    $call(Operation::Dispatch,$input+['native_queue'=>true],409,bearer:$key,revision:$poll[0]['revision']);
+    $forced = $call(Operation::Dispatch,$input,202,bearer:$key,revision:$poll[0]['revision']);
+    $f->check($forced['content']['timing']==='steer','Forced dispatch carries effective timing');
+    $f->sql("UPDATE session_activity SET observed_at=now()-interval '16 seconds' WHERE contact_id=?",[$contact]);
+    $f->check(!$visible() && $send(200)['deliveries'][0]['id']===$delivery,'Expired capability still permits identical receipt recovery');
+    $call(Operation::Send,$content,409);
+})();
+$f->sql("UPDATE request_budget SET used=0,resets_at=now()+interval '60 seconds' WHERE id=?",[$shared]);
 $at = array_fill_keys(array_keys($hosts),0);
 for ($second=0; $second<60; ++$second) {
     foreach ($hosts as $id=>$bearer) {

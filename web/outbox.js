@@ -25,7 +25,12 @@ const outbox = (() => {
             chat.notice = t.invalid;
             return controls();
         }
-        enqueue(chat, chat.text.trim() ? chat.text : t.image, chat.reply, chat.guide ?? timingPreferences.effective(chat), chat.files || []);
+        const mode=chat.guide ?? timingPreferences.effective(chat);
+        if (mode==='native' && !timingPreferences.native(chat)) {
+            chat.notice=t.nativeUnavailable;
+            return controls();
+        }
+        enqueue(chat, chat.text.trim() ? chat.text : t.image, chat.reply, mode, chat.files || []);
         dictation?.sent(chat);
         chat.text = chat.notice = '';
         chat.files = [];
@@ -54,7 +59,7 @@ const outbox = (() => {
         catch { again.delete(item.id); return touch.say(t.imageUnavailable); }
         if (active !== chat || blocked || !canWrite(chat.point)) { again.delete(item.id); return; }
         const known = chat.history.some(row => row.id === item.replyTo && !row.earlier);
-        enqueue(chat, item.text, known ? item.replyTo : null, item.timing === 'steer', files);
+        enqueue(chat, item.text, known ? item.replyTo : null, item.timing ?? 'queue', files);
         // The copy itself now prevents a second one, unless it holds pictures.
         if (!item.images?.length) again.delete(item.id);
         refresh(chat);
@@ -62,9 +67,9 @@ const outbox = (() => {
         void drain(chat);
     }
 
-    function enqueue(chat, text, reply, guide, files) {
+    function enqueue(chat, text, reply, mode, files) {
         const content = {type:'text', version:1, text};
-        if (chat.point.capabilities.includes('turn.steer.v1') && guide) content.timing = 'steer';
+        if (mode!=='queue') content.timing = mode;
         const now = Date.now();
         const intent = {
             request_id: crypto.randomUUID(),

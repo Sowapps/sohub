@@ -143,7 +143,7 @@ const attachments = (() => {
         const preference = $('#interrupt');
         const toggle = button(t.guideNext,()=>{
             if (!editable(chat) || !steerable(chat)) return;
-            const next = toggle.getAttribute('aria-checked') !== 'true';
+            const next = timingPreferences.cycle(chat, chat.guide ?? timingPreferences.effective(chat));
             chat.guide = next === timingPreferences.effective(chat) ? null : next;
             controls();
             refresh();
@@ -155,11 +155,22 @@ const attachments = (() => {
         toggle.append(element('i',''));
         function refresh() {
             toggle.disabled = !editable(chat) || !steerable(chat);
-            toggle.setAttribute('aria-checked',String(chat.guide ?? timingPreferences.effective(chat)));
+            const mode = chat.guide ?? timingPreferences.effective(chat);
+            if (timingPreferences.native(chat) || mode==='native') {
+                toggle.removeAttribute('role');
+                toggle.removeAttribute('aria-checked');
+                toggle.textContent=timingPreferences.nextLabel(mode);
+            } else {
+                if (!toggle.hasAttribute('role')) {
+                    toggle.setAttribute('role','switch');
+                    toggle.replaceChildren(preference.querySelector('svg').cloneNode(true),t.guideNext,element('i',''));
+                }
+                toggle.setAttribute('aria-checked',String(mode==='steer'));
+            }
         }
         // The account or conversation default may arrive while the menu is open.
         const changes = new MutationObserver(refresh);
-        changes.observe(preference,{attributeFilter:['aria-checked','hidden']});
+        changes.observe(preference,{attributeFilter:['data-mode','role','hidden']});
         dialog.addEventListener('close',()=>changes.disconnect(),{once:true});
         refresh();
         return toggle;
@@ -197,7 +208,7 @@ const attachments = (() => {
         timingPreferences.update();
         timing.hidden = chat.guide == null;
         timing.disabled = busy;
-        timing.textContent = (chat.guide ? t.nextGuide : t.nextQueue)+' ⌄';
+        timing.textContent = timingPreferences.nextLabel(chat.guide)+' ⌄';
         timing.onclick = () => choose(chat, true);
         plus.onclick = () => choose(chat);
         const tools = $('#shortcuts');

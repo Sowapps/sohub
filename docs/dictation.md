@@ -11,24 +11,50 @@ because it is too long, the recording and draft remain available.
 - **Path.** The browser records 16 kHz sound, hands it to `/app/dictation`, and the application passes it to the `speech` service of the same installation. The recording is not written, kept or logged anywhere, and no outside service takes part. The service sits on an internal network without a way out.
 - **Model.** Parakeet TDT 0.6B v3, NVIDIA, CC-BY-4.0, in the int8 build of the sherpa-onnx project. It covers 25 European languages, detects the language and writes the punctuation.
 - **Measured on the Forge on 25 December 2026**, four shared cores, two threads: 0.6 s for 5 s of French speech, 2.2 s for 20 s, just under 1 GB of memory. The French sample came back without a mistake. This is one sample: accuracy on the operator's own voice stays to be observed.
-- **Words while speaking.** The recording in progress is transcribed again about every second, and the last passage in the editor is replaced. It settles at a pause after six seconds, or after twenty. A word corrected meanwhile by the person is never overwritten. Measured with the real browser, voice and model: one to two seconds behind the voice, same final text as in one piece.
+- **Words while speaking.** The last passage is transcribed again as speech arrives, at most about once a second. A half-second pause can end a passage after six seconds. After ten seconds a shorter breath of 200 ms can suffice. At fifteen seconds the browser looks for the quietest remaining 100 ms. Continuous speech can still cross that boundary.
 - **Choice.** `SOHUB_DICTATION_LIVE=0` in the private environment of the installation switches it off for everyone. Otherwise each person chooses in the settings, on all their devices.
 - **On the phone.** An option of the [Android application](android.md) uses the same model on the phone itself.
-- **Limits.** One recording is transcribed at a time. Longer speech leaves in parts of about 45 seconds, cut in a quiet instant.
+- **Limits.** One recording is transcribed at a time. With live recognition off, speech leaves in parts of about 45 seconds.
+
+## Service access
+
+The installation creates an internal `sohub_dictation` network for the application and the optional
+speech service. Start the application stack before starting or replacing speech. When upgrading from
+the shared private network, deploy both Compose changes, rebuild speech and run its start command.
+Verify that only these two services are on the network and that the application gets HTTP 204 from
+`/ready`. The speech container can also check readiness on its own loopback interface.
+
+For transcription the service compares the connection's peer address with the single IPv4 address
+of `sohub` on this network. Missing or ambiguous resolution and other callers receive HTTP 403 before
+the audio is read. Forwarded headers have no authority. The boundary depends on trusted Docker network
+membership and name resolution. Administrators controlling the engine can change both.
+
+The application still requires an authenticated web identity, matching view, permission to send,
+admission within the request budget and bounded PCM16 input. A browser with that authority can supply
+prerecorded audio. Neither the PCM bytes nor access to the browser's microphone establish who spoke
+or when the recording was made.
 
 ## Long recordings
 
-The browser converts each microphone block to PCM16 once and keeps the remaining samples across a cut.
-Live recognition waits for queued passages. This keeps a slow result from competing with a newer preview when
-the recording crosses a segment boundary. A completed preview already covering the entire visible recording needs
-no second pass on stop. Sending cancels pending browser requests to the installation and skips queued work and
+The audio worklet accepts changes in block size, including a block straddling a 1024-sample batch.
+The browser converts each batch to PCM16 once and keeps the remaining samples across a cut.
+A cut preserves the samples behind the last visible preview in the same passage. Previews and final
+requests run in order even if an earlier recognition is slow. A matching preview can finish after
+the microphone stops without another pass. Sending cancels pending browser requests to the installation and skips queued work and
 retries. A phone request or model computation already underway may finish. Its late answer cannot edit the
 next draft or trigger a fallback.
 
-The browser `dictate` fixture feeds accelerated samples for 30, 60, 90 and 120 seconds, with a delayed or failing
-phone response and consecutive sends. A separate 90-second sequence checks nine passages separated by pauses,
-the size of each recognition request and the accumulated text. These simulated responses check client behavior.
-They cannot measure recognition accuracy, model throughput or speech lost on a physical phone.
+The browser `dictate` fixture feeds accelerated samples for 30, 60, 90, 120 and 180 seconds. A marker
+per spoken second checks order and loss under delayed recognition. Other cases cover consecutive sends,
+late answers, repeated phrases corrected manually, a short breath and nine passages with longer pauses.
+These simulated responses cannot establish recognition accuracy or phone latency.
+
+For a separate model measurement use `python3 -IB tests/speech-model.py` with FFmpeg's flite filter,
+Node, the local speech image and the installed model. Add `--prepare` to check synthesis alone.
+An isolated container without networking receives eighteen ten-second passages in memory. Three English
+sentences rotate through each passage. The editor removes silent edges. Cumulative word edits ignore
+case and punctuation. Timing covers model inference after loading. Fixed passages omit live previews,
+microphone capture, mobile transport and the operator's own voice.
 
 ## Commands
 

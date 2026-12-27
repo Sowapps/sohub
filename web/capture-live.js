@@ -85,7 +85,8 @@ function liveTerminal({frame,eligible,dialog,status,viewport,img,zoom,tool,close
         started = performance.now();
         minimum = 1;
         const read = job = new AbortController();
-        const limit = setTimeout(()=>read.abort(),30000);
+        const deadline = seconds => setTimeout(()=>read.abort(),seconds*1000);
+        let limit = deadline(30);
         controls(true);
         countdown();
         status.textContent = source ? t.terminalLive+stamp() : t.terminalWaiting;
@@ -97,7 +98,11 @@ function liveTerminal({frame,eligible,dialog,status,viewport,img,zoom,tool,close
                 countdown();
                 if (minimum>period) status.textContent = t.terminalSlower+stamp();
             };
-            const blob = await frame(current.contact,{signal:read.signal,valid,pace});
+            const defer = seconds => {
+                clearTimeout(limit);
+                limit = deadline(seconds+30);
+            };
+            const blob = await frame(current.contact,{signal:read.signal,valid,pace,defer});
             if (job!==read) return;
             // Decode off-screen so zoom and the scroll position survive the exchange.
             const preload = new Image();

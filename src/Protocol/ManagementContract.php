@@ -81,7 +81,7 @@ final class ManagementContract
         if ($op === Operation::Activity) {
             $request['input'] = self::object($fields, ['server'=>self::NAME,'project'=>self::NAME,'incident'=>self::ID,
                 'queued_messages'=>['type'=>'array','items'=>self::ID,'minItems'=>1,'maxItems'=>32],
-                'steer_blocked_message'=>self::ID,'steer_reason'=>['enum'=>['editor','queue','unsupported','unconfirmed']],
+                'native_queue'=>['const'=>true], 'steer_blocked_message'=>self::ID,'steer_reason'=>['enum'=>['editor','queue','unsupported','unconfirmed']],
                 'started_message'=>self::ID,'withheld_message'=>self::ID]);
         }
         if ($op === Operation::Register) {

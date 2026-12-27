@@ -4,6 +4,7 @@
 import json
 import os
 from pathlib import Path
+import runpy
 import shutil
 import subprocess as sp
 import sys
@@ -37,7 +38,35 @@ def policy(command, rules, run=sp.run, timeout=3):
         return 'unknown'
 
 
+def parent_client():
+    """Inspect only the nearest installed native client's arguments. Never print them."""
+    clients = {Path(path).resolve():name for name in ('codex','claude') if (path:=shutil.which(name))}
+    pid = os.getppid()
+    for _ in range(64):
+        if pid <= 1:
+            break
+        process = Path('/proc',str(pid))
+        client = clients.get((process/'exe').resolve(strict=True))
+        if client:
+            argv = (process/'cmdline').read_bytes().rstrip(b'\0').split(b'\0')
+            return client, [os.fsdecode(arg) for arg in argv]
+        pid = int((process/'stat').read_text().rpartition(')')[2].split()[1])
+    return None, []
+
+
+def session_tools():
+    try:
+        client, argv = parent_client()
+        if client:
+            runpy.run_path(str(ROOT/'scripts/dev/adp.py'))['mcp_permissions'](client, argv)
+            return
+    except (ValueError, OSError, IndexError):
+        pass
+    print('SoHub MCP · running client unavailable. Check access from inside the supervisor session.')
+
+
 def inspect():
+    session_tools()
     home = Path(os.environ.get('CODEX_HOME',Path.home()/'.codex'))
     try:
         rules = sorted((home/'rules').glob('*.rules')) if shutil.which('codex') else []
@@ -48,7 +77,7 @@ def inspect():
     for name, command in CALLS.items():
         remaining = end-time.monotonic()
         decisions[name] = policy(command, rules, timeout=min(remaining,3)) if remaining>0 else 'unknown'
-    print('Local Codex rules only. No command executed or permission granted.')
+    print('Local Codex rules only. No listed command executed or permission granted.')
     for decision in ('allow','prompt','forbidden','unknown'):
         names = [name for name, result in decisions.items() if result==decision]
         if names:

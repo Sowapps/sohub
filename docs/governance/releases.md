@@ -1,5 +1,11 @@
 # Release scope and deferred work
 
+## Send timing and dictation · v1.2.0-r25 development candidate · 27 December 2026
+
+[Preview](../design/session-r24.html#modes) and [acceptance](acceptance.md) cover the three send choices on compatible sessions, priority over live terminal refreshes, the launch checks and long dictation on the isolated speech network. Keep the existing account preference. A conversation may select a separate native queue when advertised. The Android package and web application advance together. The stable version and v1.1 implementation denominator are unchanged.
+
+Carry forward real mobile speech quality near 90 seconds, physical Android acceptance, the external workstation and the outstanding peer coordination from r24. The exact cause of an earlier unknown state cannot be inferred from a recovered heartbeat. Native queue acceptance and actual turn start remain distinct. A client with no separate queue must skip that choice.
+
 ## Session controls · v1.2.0-r24 development candidate · 27 December 2026
 
 Keep the existing chat layout. [Preview](../design/session-r24.html) and [acceptance](acceptance.md) cover immediate dictation, compact guidance, pending interactions, transitions, confirmed quota exhaustion, temporary terminal viewing, guarded draft retrieval and one plan per proposal. A separate project may still instruct its agent to send two messages. Coordinate through an authorized dialogue. The stable release and v1.1 implementation denominator are unchanged.

@@ -31,9 +31,11 @@ final readonly class TerminalImages
             }
             $access = new CurrentAccess($this->db);
             // Repeat viewers share the browser's budget with its connectors.
-            // Use the existing idle hint without changing admission or grants.
+            // A rejected refresh rolls back its charge before creating a ticket.
             $live = $web && $request->headers->get('X-SoHub-Live')==='1';
-            $idle = $this->db->transaction(fn () => $access->admit($id,$live));
+            $idle = $this->db->transaction(fn () => $live
+                ? $access->admitLive($id, $method==='POST')
+                : $access->admit($id));
             $headers = self::HEADERS;
             if ($live) $headers['SoHub-Idle-Seconds'] = (string) $idle;
             $key = substr($request->getPathInfo(),strlen($web ? '/app/terminal-image/' : '/api/v1/terminal-image/'));

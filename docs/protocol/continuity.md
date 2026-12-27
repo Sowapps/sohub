@@ -1,5 +1,13 @@
 # Session continuity
 
+## Choosing a separate next turn
+
+For a relay using the hub queue, an ordinary text has no timing field and waits for idle. `content.timing = steer` requests guidance during work. `content.timing = native` requests a separate turn in the client's own queue. At idle this can start immediately. Preserve the choice across retries, attachments and quoted messages. Exclude forms and mixed batches. Delivery evidence distinguishes registration, transmission, queuing and processing.
+
+A compatible adapter declares `native_queue: true` on its existing activity update. Only a fresh sample on the current binding lets an authorized sender with guidance access select `turn.native.v1`. The session preference is `native`. The account default remains `queue` or `steer`. A separate queue cannot be inferred from the client name. Losing it keeps a pending native input in order until the adapter returns, the owner explicitly forces delivery, or the input expires.
+
+Poll with `native_queue` set to the bound contact UUID. Only that reader receives an explicit native offer. Echo its `native_queue: true` in dispatch. A changed revision or mismatched mode refuses the claim. The relay checks the actual dispatch content again before any submission. A later guidance message cannot silently convert a preceding explicit native choice. An explicit force on a pending series can change its timing. An already transmitted input never gets a second attempt.
+
 An opted-in host declares observation support during registration. The registering browser controls sharing for that contact. Start with explicit publication until enabled. A host without observation support keeps the existing behavior. Explicit publication preserves linked replies and never reads the local log for sharing. On demand checks a bounded window of eligible visible messages on opening or refresh. Continuous additionally follows newly appended visible messages. All modes preserve the ordinary phone-to-session exchange.
 
 Use separate versioned reads for browser settings and host policy. A revision-checked configuration write requests a fresh check. The host publishes only against its exact contact, instance and policy revision. Derive the recipient from the original registration. Each observation carries a stable event identifier, visible category and text. Accept identical retries once. Never route an observed local input to the terminal. Skip already relayed turns, internal reasoning, commands, tool records, synthetic instructions and secrets outside the supported message fields. Local text may itself be sensitive. Enable sharing only for a trusted conversation.

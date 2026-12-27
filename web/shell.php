@@ -294,14 +294,15 @@ $connection = static function () use ($offers, $escape, $label) {
                     </label>
                 </section>
                 <div id="timingPreferences" hidden>
-                    <label><?= $label('interruptWork') ?>
+                    <label><?= $label('sendTiming') ?>
                         <select id="conversationTiming">
                             <option value="inherit"><?= $label('accountDefault') ?></option>
                             <option value="steer"><?= $label('interruptOn') ?></option>
+                            <option value="native" hidden disabled><?= $label('nativeMode') ?></option>
                             <option value="queue"><?= $label('interruptOff') ?></option>
                         </select>
                     </label>
-                    <p><?= $label('interruptChatHelp') ?></p>
+                    <p id="timingHelp"><?= $label('interruptChatHelp') ?></p>
                     <div class="preferenceFeedback" hidden></div>
                 </div>
                 <div id="timingUnavailable" class="unavailable" hidden><strong><?= $label('interruptWork') ?></strong><span></span></div>

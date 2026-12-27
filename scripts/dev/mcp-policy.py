@@ -2,14 +2,22 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """One contract for launch options and isolated administrator fragments."""
 import ast
+from fnmatch import fnmatchcase
 import json
+import os
 from pathlib import Path
+import stat
+import subprocess as sp
 import sys
 import tomllib
 
 TOOLS = sorted(('sohub_status', 'sohub_route', 'sohub_start', 'sohub_post', 'sohub_plan',
                 'sohub_question', 'sohub_resolve', 'sohub_peers', 'sohub_peer_send'))
 CLAUDE = ['mcp__sohub-session__'+name for name in TOOLS]
+ROOT = Path(__file__).resolve().parents[2]
+BRIDGE = ROOT/'scripts/dev/sohub-mcp.py'
+BRIDGE_ARGS = ['-IB',str(BRIDGE)]
+DEFAULT = 'mcp_servers.sohub_session.default_tools_approval_mode="approve"'
 
 
 def check_contract():
@@ -23,17 +31,130 @@ def check_contract():
         raise ValueError('Review the changed tool list before distribution')
 
 
-def launch_options(client):
-    """Grant only the reviewed tools for this invocation. Keep all other rules."""
+def probe():
+    """Check the local executable and runtime inventory without invoking a tool."""
     check_contract()
+    messages = [
+        dict(id=1, method='initialize', params=dict(protocolVersion='2025-06-18', capabilities={},
+                                                   clientInfo=dict(name='sohub-check', version='1'))),
+        dict(method='notifications/initialized'),
+        dict(id=2, method='tools/list', params={})]
+    request = ''.join(json.dumps(dict(jsonrpc='2.0', **msg))+'\n' for msg in messages)
+    job = sp.run([sys.executable,*BRIDGE_ARGS], input=request, capture_output=True,
+                 text=True, timeout=3, check=True)
+    hello, inventory = map(json.loads,job.stdout.splitlines())
+    if (hello['id'] != 1 or hello['result']['serverInfo']['name'] != 'sohub-session'
+            or inventory['id'] != 2 or inventory['result'].get('nextCursor')
+            or sorted(item['name'] for item in inventory['result']['tools']) != TOOLS):
+        raise ValueError('Unexpected bridge response')
+
+
+def distinct(items):
+    values = dict(items)
+    if len(values) != len(items):
+        raise ValueError('Duplicate setting')
+    return values
+
+
+def settings(client):
+    """Read each local layer separately. A conflict at any level deserves review."""
     if client == 'codex':
-        # The local bridge only exposes the verified contract. A per-tool option
-        # here would overwrite a stricter prompt configured by the account.
-        # Leave explicit prompts and both positive and negative filters intact.
-        return ['-c', 'mcp_servers.sohub_session.default_tools_approval_mode="approve"']
-    if client == 'claude':
-        return ['--allowedTools', *CLAUDE]
-    raise ValueError('Unsupported client')
+        home = Path(os.environ.get('CODEX_HOME',Path.home()/'.codex'))
+        files = [Path('/etc/codex/config.toml'), home/'config.toml', ROOT/'.codex/config.toml']
+        parse = tomllib.loads
+    elif client == 'claude':
+        home = Path(os.environ.get('CLAUDE_CONFIG_DIR',Path.home()/'.claude'))
+        files = [Path('/etc/claude-code/managed-settings.json'),home/'settings.json',
+                 ROOT/'.claude/settings.json', ROOT/'.claude/settings.local.json']
+        parse = lambda value: json.loads(value,object_pairs_hook=distinct)
+    else:
+        raise ValueError('Unsupported client')
+    for path in files:
+        try:
+            info = path.stat()
+        except FileNotFoundError:
+            continue
+        if not stat.S_ISREG(info.st_mode) or info.st_size > 1048576:
+            raise ValueError('Cannot check settings')
+        yield parse(path.read_text())
+
+
+def names(items):
+    if not isinstance(items,list) or not all(isinstance(item,str) for item in items):
+        raise ValueError('Unexpected filter')
+    return set(items)
+
+
+def restrictions(client, layers):
+    limited = set()
+    for layer in layers:
+        if client == 'codex':
+            server = layer.get('mcp_servers',{}).get('sohub_session',{})
+            if (server.get('enabled',True) is not True
+                    or server.get('default_tools_approval_mode','approve') != 'approve'
+                    or 'url' in server or server.get('command',sys.executable) != sys.executable
+                    or server.get('args',BRIDGE_ARGS) != BRIDGE_ARGS):
+                limited.update(TOOLS)
+            limited.update(set(TOOLS)-names(server.get('enabled_tools',TOOLS)))
+            limited.update(set(TOOLS) & names(server.get('disabled_tools',[])))
+            tools = server.get('tools',{})
+            limited.update(name for name in TOOLS
+                           if tools.get(name,{}).get('approval_mode','approve') != 'approve')
+        else:
+            permissions = layer.get('permissions',{})
+            if (layer.get('allowManagedPermissionRulesOnly') or layer.get('allowManagedMcpServersOnly')
+                    or 'sohub-session' in names(layer.get('disabledMcpServers',[]))
+                    or any(item.get('serverName') == 'sohub-session' for item in layer.get('deniedMcpServers',[]))):
+                limited.update(TOOLS)
+            for rule in names(permissions.get('ask',[])) | names(permissions.get('deny',[])):
+                limited.update(name for name,key in zip(TOOLS,CLAUDE)
+                               if rule == 'mcp__sohub-session' or fnmatchcase(key,rule))
+    return limited
+
+
+def launched(client, argv, options):
+    """Compare the live client's arguments with the narrow supervisor invocation."""
+    if not options or '--' in argv:
+        return False
+    if client == 'codex':
+        prefix = 'mcp_servers.sohub_session.'
+        expected = [prefix+'command='+json.dumps(sys.executable),prefix+'args='+json.dumps(BRIDGE_ARGS),
+                    prefix+'tool_timeout_sec=180', DEFAULT]
+        found = [value for flag,value in zip(argv,argv[1:])
+                 if flag in ('-c','--config') and value.startswith('mcp_servers')]
+        return expected == found and not any(arg.startswith(('-cmcp_servers','--config=','--profile','-p'))
+                                             for arg in argv)
+    if (argv.count('--mcp-config') != 1 or argv.count('--allowedTools') != 1
+            or any(arg.startswith(('--disallowed','--allowed-tools','--settings','--permission-mode',
+                                   '--dangerously-skip','--tools','--mcp-config=','--allowedTools=')) for arg in argv)):
+        return False
+    pos = argv.index('--mcp-config')+1
+    expected = {'mcpServers':{'sohub-session':{'type':'stdio','command':sys.executable,'args':BRIDGE_ARGS}}}
+    if pos == len(argv) or json.loads(argv[pos],object_pairs_hook=distinct) != expected:
+        return False
+    start = argv.index('--allowedTools')
+    stop = next((i for i in range(start+1,len(argv)) if argv[i].startswith('-')),len(argv))
+    return argv[start:stop] == options
+
+
+def launch_options(client, argv=None):
+    """Only add a default where local settings leave the server default open."""
+    probe()
+    limited = restrictions(client, settings(client))
+    if client == 'codex':
+        # Codex enforces individual prompts and filters ahead of the default.
+        options = ['-c',DEFAULT] if len(limited)<len(TOOLS) else []
+    else:
+        allowed = [key for name,key in zip(TOOLS,CLAUDE) if name not in limited]
+        options = ['--allowedTools', *allowed] if allowed else []
+    report = 'SoHub MCP '+client+' · local bridge lists nine tools'
+    if limited:
+        report += ' · restricted or conflicting settings for '+', '.join(sorted(limited))
+    if argv is not None:
+        report += (' · scoped options observed' if launched(client,argv,options)
+                   else ' · missing or conflicting supervisor options in running client')
+    print(report+' · verify access in the client before unattended work.',file=sys.stderr)
+    return options
 
 
 def render(client):

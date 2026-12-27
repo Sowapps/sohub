@@ -10,6 +10,8 @@ Record unresolved blockers under `review.blockers` as objects containing nonempt
 
 ## Unattended diagnostics
 
+Run `python3 -IB scripts/dev/preflight.py` inside the primary supervisor session. The SoHub MCP line distinguishes a local bridge inventory, options observed in the running process and tools with restrictions. Missing options, an unidentified process or a failed check leave access unverified. Confirm the required tools in that client and follow the [session procedure](../../docs/agent.md#session-tools) before depending on mobile delivery. Keep explicit refusals in force. See [coverage and limitations](../../docs/clients.md#managed-tool-access).
+
 - `python3 -IB scripts/dev/review.py plan` includes `python3 -IB scripts/dev/preflight.py`. It submits fixed argument lists to the installed Codex policy reader. It never executes the listed commands. An explicit local allow is an indication only. Environment rules, access and the active plan still apply. Unknown includes a missing reader or rules, and unmatched arguments. Claude must check its own permissions.
 - Use `python3 -IB scripts/dev/preflight.py --live` in the primary development checkout for the three bounded, read-only host observations. Missing access skips that observation without an interactive retry. A nonzero exit means at least one check was unavailable. For one check use the existing Forge command directly. Session output includes recent cancellation evidence when available. Missing evidence cannot establish delivery.
 - Use `bash scripts/dev/checks.sh permission` on a committed tree for the isolated Codex permission journey. The terminal suite includes it. No operator terminal participates.

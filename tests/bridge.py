@@ -39,6 +39,7 @@ def run(root, client):
         env['SOHUB_SESSION_OUTBOUND'] = '1'
         if client == 'codex':
             env['SOHUB_SESSION_STEERING'] = '1'
+            env['SOHUB_SESSION_HUB_QUEUE'] = '1'
     if os.getenv('SOHUB_TEST_RENEWAL') == '1':
         (root/'local').mkdir(mode=0o700)
         env.update(SOHUB_ENROLLMENT_DIR=str(root/'local'), TEST_RENEWAL='1')

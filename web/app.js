@@ -185,7 +185,7 @@ function blocker(item, chat) {
 function queuedKind(item, chat) {
     const before = blocker(item, chat);
     if (item.forcedAt && before?.state !== 'transmitted') return 'forced';
-    return before ? 'behind' : item.timing === 'steer' ? 'guide' : 'true';
+    return before ? 'behind' : item.timing === 'steer' ? 'guide' : item.timing === 'native' ? 'native' : 'true';
 }
 
 function byline(item, chat) {
@@ -225,7 +225,7 @@ function deliveryLabel(item, chat) {
     }
     if (item.state === 'recorded' && !item.earlier) {
         const kind = queuedKind(item, chat);
-        return kind === 'behind' ? t.guideBehind : kind === 'forced' ? forcedLabel(chat.point) : kind === 'guide' ? guideLabel(chat.point) : queueLabel(chat.point);
+        return kind === 'behind' ? t.guideBehind : kind === 'forced' ? forcedLabel(chat.point) : kind === 'guide' ? guideLabel(chat.point) : queueLabel(chat.point,kind==='native');
     }
     if (item.state !== 'transmitted') return fallback;
     if (item.startedAt) return t.clientStarted;

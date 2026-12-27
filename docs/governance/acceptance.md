@@ -1,5 +1,16 @@
 # Acceptance cases
 
+## Send timing and dictation · v1.2.0-r25
+
+| Scenario | Accept when | Counterexample and evidence |
+| --- | --- | --- |
+| [Launch each client](../../tests/mcp-launch.py) | A new supervisor checks the local inventory. The client exercise reaches a plan and question. | [Explicit restrictions](../../tests/mcp-policy.py) survive. A different server still prompts. |
+| [Cycle the composer](../../tests/access/preferences.cjs) | One target selects supported modes. The next-message override expires after one send. | A vanished separate queue leaves the text editable. A legacy contact does not gain a mode. |
+| [Deliver during work](../../tests/bridge.cjs) | Native guidance joins the current Codex turn. Three inputs with photos and a reference queue before local completion and retain their order across replacement. | [Stale or mismatched offers](../../tests/access/activity.php) cannot authorize native input. Explicit force changes the pending offer. [Ordinary sends](../../tests/terminal.py) wait on the hub relay. |
+| [Watch under load](../../tests/access/live-load.php) | Two simulated links, a browser and live frames leave room for six ordered sends. Retrying a lost receipt returns the same delivery. | [Live refusals](../../tests/access/capture.php) preserve budget. Restoring admission alone cannot refresh an expired idle report. |
+| [Dictate through 180 seconds](../../tests/access/dictate.cjs) | Simulated previews stay bounded. Send captures the text on screen, even during recording or finalization. | Slow or failed recognition cannot replace a new draft. [Processor checks](../../tests/test_speech.py) cover varying block lengths. |
+| [Transcribe offline](../../tests/speech-model.py) | The optional benchmark measures the installed model on synthetic English audio without using an account. | [Service checks](../../tests/test_speech.py) reject unrecognized peers before consuming sound. Verify the isolated deployment separately. An authorized browser can submit recorded samples. |
+
 ## Session controls · v1.2.0-r24
 
 | Scenario | Accept when | Counterexample and evidence |

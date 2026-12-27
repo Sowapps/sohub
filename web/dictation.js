@@ -20,7 +20,7 @@ function dictationAudio(sound, rate) {
 (() => {
     const button = document.querySelector('#dictate'), field = document.querySelector('#draft');
     if (!button || !field || !navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) return;
-    const RATE = 16000, PART = 45*RATE, LONGEST = 58*RATE;
+    const RATE = 16000, PART = 45*RATE, LIVE_PART = 15*RATE, LONGEST = 58*RATE;
     let session = null, known = 0, live = false;
     // Keep a single focusable control. Its name says what a tap does. The meter and seconds are visual only.
     const details = document.createElement('span'), elapsed = document.createElement('span');
@@ -79,11 +79,12 @@ function dictationAudio(sound, rate) {
         };
         step();
     }
-    // Long speech leaves in parts, cut in the quietest instant so that no word is split.
-    function cut(all) {
+    // Keep every sample already represented by the provisional text in this
+    // passage. Cutting earlier could erase that text if the final pass fails.
+    function cut(all, covered) {
         const step = RATE/10;
         let best = all.length, least = Infinity;
-        for (let at = Math.floor(all.length*.7); at+step <= all.length; at += step) {
+        for (let at = Math.max(covered,Math.floor(all.length*.7)); at+step <= all.length; at += step) {
             let sum = 0;
             for (let i = at; i < at+step; i++) sum += all[i]*all[i];
             if (sum < least) { least = sum; best = at+step/2; }
@@ -101,8 +102,9 @@ function dictationAudio(sound, rate) {
         job.tried = job.covered = 0;
         job.segment++;
     }
-    // Words that will not change any more end at a pause, or after twenty seconds without one.
-    function settled(all) {
+    // Prefer a clear pause. In continuous speech look for shorter breaths
+    // before repeating an increasingly expensive preview of the same words.
+    function settled(all, covered) {
         if (all.length < 6*RATE) return 0;
         const step = RATE/10, levels = [];
         for (let at = 0; at+step <= all.length; at += step) {
@@ -111,11 +113,14 @@ function dictationAudio(sound, rate) {
             levels.push(Math.sqrt(sum/step));
         }
         const loud = [...levels].sort((a,b) => a-b)[Math.floor(levels.length*.9)];
-        for (let at = levels.length, quiet = 0; at-- > 55;) {
-            quiet = levels[at] < loud*.12 ? quiet+1 : 0;
-            if (quiet === 5) return (at+2)*step;
+        const first = Math.max(55,Math.ceil(covered/step)-1);
+        for (const need of all.length >= 10*RATE ? [5,2] : [5]) {
+            for (let at = levels.length, quiet = 0; at-- > first;) {
+                quiet = levels[at] < loud*.12 ? quiet+1 : 0;
+                if (quiet === need) return (at+Math.floor(need/2))*step;
+            }
         }
-        return all.length >= 20*RATE ? cut(all) : 0;
+        return all.length >= LIVE_PART ? cut(all,covered) : 0;
     }
     // Words only enter an editor that the person sees and whose saved draft is back. Until then they wait here, so that
     // they never replace a draft. A session that opened again receives them in its new editor. A closed one gives them back
@@ -142,13 +147,21 @@ function dictationAudio(sound, rate) {
             else if (!job.stopped && covered > sound.length) keep(job,pcm(job.chunks,job.length).slice(covered-sound.length));
         }
     }
+    // Repeated phrases are common in long recordings. An earlier occurrence
+    // cannot stand in for the provisional words after a manual correction.
+    function provisional(job, value) {
+        if (value === job.before+job.after) return -1;
+        if (value.startsWith(job.tail,job.at)) return job.at;
+        const suffix = job.tail+job.after;
+        return value.endsWith(suffix) ? value.length-suffix.length : -1;
+    }
     // While a person speaks, the last passage is provisional: `tail` is its exact text in the editor, replaced each time.
     // False when the person corrected these words meanwhile: their text wins and nothing is written.
     function insert(job, chat, text, last) {
         const value = field.value;
         let from = field.selectionStart, to = field.selectionEnd, follows = true;
         if (job.tail && job.where === chat) {
-            const at = value.startsWith(job.tail,job.at) ? job.at : value.lastIndexOf(job.tail);
+            const at = provisional(job,value);
             if (at < 0) return false;
             follows = from === to && from === at+job.tail.length;
             from = at;
@@ -171,12 +184,13 @@ function dictationAudio(sound, rate) {
         job.where = chat;
         job.at = from;
         job.tail = last ? '' : added;
+        job.before = before;
         job.after = after;
         return true;
     }
     // Once the person has corrected the provisional words, the sound that gave them is done. Only what follows is still written.
     function corrected(job, all) {
-        if (!job.covered || !job.tail || !shown(job.where) || field.value.includes(job.tail)) return all;
+        if (!job.covered || !job.tail || !shown(job.where) || provisional(job,field.value) >= 0) return all;
         const rest = all.slice(job.covered);
         job.tail = '';
         job.covered = 0;
@@ -195,10 +209,16 @@ function dictationAudio(sound, rate) {
             if (job.stopped || job.ending || job.length < .8*RATE || job.length-job.tried < .9*RATE) continue;
             const whole = pcm(job.chunks,job.length), all = corrected(job,whole);
             if (all !== whole) { keep(job,all); continue; }
-            const place = settled(all);
+            const place = settled(all,job.covered);
             if (place) { split(job,all,place); continue; }
             job.tried = job.length;
-            const segment = job.segment, text = await ask(all,job.cancel.signal).catch(() => null);
+            // A stop or a hard cut can arrive before this request returns.
+            // Queue final passages behind it and reuse an exact match.
+            const segment = job.segment;
+            job.work = ask(all,job.cancel.signal).catch(() => null);
+            job.preview = {segment, length:all.length};
+            const text = await job.work;
+            job.preview = null;
             if (job.stopped) return;
             if (text && segment === job.segment && shown(job.chat) && canWrite(job.chat.point) && !recovery.pending(job.chat)) {
                 if (insert(job,job.chat,text,false)) job.covered = all.length;
@@ -237,12 +257,12 @@ function dictationAudio(sound, rate) {
         const all = corrected(job,sound);
         if (all.length <= RATE/4) return;
         const covered = job.tail ? job.covered : 0;
-        job.work = job.work.then(async () => {
+        const same = all === sound && job.preview?.segment === job.segment && job.preview.length === all.length;
+        job.work = job.work.then(async preview => {
             const {signal} = job.cancel;
             if (signal.aborted) return;
-            // The provisional words may cover less than this passage, or more after a cut at a pause.
             let text = '', failed = false;
-            try { text = await write(all,signal); } catch { failed = true; }
+            try { text = same && preview != null ? preview : await write(all,signal); } catch { failed = true; }
             if (signal.aborted) return;
             if (!text && covered && covered <= all.length) text = job.tail.trim();
             else if (failed) text = '';
@@ -292,8 +312,10 @@ function dictationAudio(sound, rate) {
                 job.chunks.push(chunk);
                 job.length += chunk.length;
                 job.level = Math.min(1,peak*3);
-                if (job.length < PART) return;
-                const all = pcm(job.chunks,job.length), place = Math.min(cut(all),LONGEST);
+                // This bound also applies while the previous recognition is slow.
+                if (job.length < (live ? LIVE_PART : PART)) return;
+                const all = pcm(job.chunks,job.length);
+                const place = Math.min(live ? settled(all,job.covered) : cut(all,job.covered),LONGEST);
                 split(job,all,place);
             };
             source.connect(node);

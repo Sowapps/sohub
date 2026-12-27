@@ -16,6 +16,18 @@ final readonly class CurrentAccess implements Access
 
     public function admit(string $contextId, bool $poll = false): int
     {
+        return $this->charge($contextId, $poll, 10);
+    }
+
+    // Leave room for chat and activity before starting another picture. An
+    // issued ticket can still finish, but never on the last tenth of the budget.
+    public function admitLive(string $contextId, bool $start): int
+    {
+        return $this->charge($contextId, true, $start ? 7 : 9);
+    }
+
+    private function charge(string $contextId, bool $poll, int $tenths): int
+    {
         $window = $this->db->run(<<<'SQL'
             UPDATE request_budget b SET
                 used = CASE WHEN b.resets_at <= statement_timestamp() THEN 1
@@ -25,10 +37,10 @@ final readonly class CurrentAccess implements Access
                             ELSE b.resets_at END
             FROM access_context a
             WHERE a.id = ? AND a.budget_id = b.id AND a.revoked_at IS NULL AND a.expires_at > statement_timestamp()
-            RETURNING CASE WHEN b.used > b.capacity
+            RETURNING CASE WHEN b.used::bigint * 10 > b.capacity::bigint * ?
                 THEN greatest(1, ceil(extract(epoch FROM b.resets_at - statement_timestamp()))::bigint) ELSE 0 END AS wait_seconds,
                 b.id, b.used, b.capacity
-            SQL, [$contextId])->fetch(PDO::FETCH_ASSOC);
+            SQL, [$contextId, $tenths])->fetch(PDO::FETCH_ASSOC);
         if ($window && $window['wait_seconds']) {
             throw new Fault('rate_limited', 429, 'Request limit reached.', (int) $window['wait_seconds']);
         }
@@ -46,8 +58,13 @@ final readonly class CurrentAccess implements Access
             JOIN contact_point p ON p.id=b.target_id AND p.ended_at IS NULL
             WHERE h.budget_id=? AND h.revoked_at IS NULL AND h.expires_at>statement_timestamp()
             SQL, [$window['id']])->fetchColumn();
-        // Leave headroom for the attached browser, explicit publications and
-        // image transfers. Only empty polls back off. Active batches still drain.
+        // A live frame also costs a host upload and at least one read. Slow
+        // the viewer first. Active message batches still drain immediately.
+        if ($tenths < 10) {
+            if ($hosts >= 3 || $window['used'] * 2 >= $window['capacity']) return 6;
+            if ($hosts === 2) return 4;
+            if ($window['used'] * 4 >= $window['capacity']) return 3;
+        }
         if ($window['used'] * 10 >= $window['capacity'] * 7) return 6;
         if ($hosts<=1 && $window['used'] * 2 >= $window['capacity']) return 2;
         return match (true) {
@@ -175,6 +192,17 @@ final readonly class CurrentAccess implements Access
         JOIN access_context owner ON owner.id = k.issuer_id
         WHERE b.revoked_at IS NULL AND owner.source_id = :guide_source AND owner.actor_id = :guide_actor
         SQL;
+
+    public const string NATIVE_TARGETS = <<<'SQL'
+        SELECT a.contact_id FROM session_activity a
+        JOIN host_binding h ON h.target_id=a.contact_id AND h.instance_id=a.instance_id AND h.revoked_at IS NULL
+        WHERE a.native_queue AND a.observed_at > statement_timestamp() - interval '15 seconds'
+        SQL;
+
+    public static function nativeQueue(Database $db, string $contact): bool
+    {
+        return (bool) $db->run(self::NATIVE_TARGETS.' AND a.contact_id=?', [$contact])->fetchColumn();
+    }
 
     public static function canGuide(Database $db, Context $caller, string $contact): bool
     {

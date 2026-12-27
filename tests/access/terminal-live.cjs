@@ -29,6 +29,7 @@ module.exports = async function terminalLive(context,base) {
             assert(request.url().endsWith(point.id));
             ticket = crypto.randomUUID();
             if (response==='deny') return route.fulfill({status:404});
+            if (response==='reserved') return route.fulfill({status:429,headers:{'Retry-After':'60'}});
             const headers = {'SoHub-Idle-Seconds': response==='slow' ? '6' : '1'};
             return route.fulfill({status:202,json:{ticket},headers});
         }
@@ -110,19 +111,30 @@ module.exports = async function terminalLive(context,base) {
         await menu.getByRole('button',{name:'10 s',exact:true}).tap();
         assert.equal(await interval.textContent(),'10 s');
         assert.equal(calls.length,6,'A refusal pauses playback');
-        response = 'ready';
+        await page.clock.install({time:new Date()});
+        response = 'reserved';
         await play.tap();
+        await page.getByText(t.terminalSlower,{exact:false}).first().waitFor();
+        await page.clock.fastForward(45000);
+        assert.equal(calls.length,7,'No early live retry or 30 s image timeout before a ticket');
+        response = 'ready';
+        await page.clock.fastForward(16000);
         await image.waitFor();
+        assert.deepEqual(calls.slice(6,9),['POST','POST','GET'],'One fresh request after admission reopens');
         await page.evaluate(()=>{
             Object.defineProperty(document,'hidden',{value:true,configurable:true});
             document.dispatchEvent(new Event('visibilitychange'));
             delete document.hidden;
         });
         await dismissed();
+        response = 'reserved';
         await live.tap();
+        await page.getByText(t.terminalSlower,{exact:false}).first().waitFor();
+        const stopped = calls.length;
         await page.evaluate(()=>document.dispatchEvent(new Event('sohub-contact')));
         await dismissed();
-        await page.waitForTimeout(1100);
+        await page.clock.fastForward(61000);
+        assert.equal(calls.length,stopped,'Conversation change cancels a deferred retry');
         assert.equal(calls.at(-1),'POST','No late read after a conversation change');
         assert.deepEqual(errors,[]);
         console.log('Live PNG viewer, intervals, zoom, refusal, throttling and no retained images passed.');

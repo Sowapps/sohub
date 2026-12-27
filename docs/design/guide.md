@@ -1,5 +1,9 @@
 # Interface guide
 
+## [Send timing](session-r24.html#modes)
+
+Cycle only through the modes offered by this session. Keep the saved choice separate from the next-send override. Explain a missing client queue in details. An input waiting in the hub can still be changed to guidance. A client queue receipt never means work has begun.
+
 ## [Mobile session controls](session-r24.html)
 
 While speech is provisional, send only the words on screen and discard late updates. Keep the next-message override in one row. Make pending actions reachable in the existing drawer. Show the terminal draft on request, never inside chat history. Recover into the composer without overwriting existing text. Clear only the same verified draft, with explicit intent. Stop the live viewer on departure. Keep a single incoming card and its optional report together.

@@ -19,7 +19,7 @@ services:
         bind: {create_host_path: false}
     # No way out: the recording and its text only travel between the application and this service.
     networks:
-      private:
+      dictation:
         aliases: [speech]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/ready', timeout=3)"]
@@ -28,6 +28,6 @@ services:
       timeout: 5s
     restart: unless-stopped
 networks:
-  private:
-    name: sohub_private
+  dictation:
+    name: sohub_dictation
     external: true

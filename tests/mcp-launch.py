@@ -1,7 +1,10 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Exercise scoped launch permissions in private native terminals against loopback models."""
+from contextlib import redirect_stderr
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import io
 import json
+import os
 from pathlib import Path
 import runpy
 import shlex
@@ -85,7 +88,7 @@ class Model(BaseHTTPRequestHandler):
             self.wfile.write(('event: '+event['type']+'\ndata: '+json.dumps(event)+'\n\n').encode())
 
 
-def command(client, root, work, url):
+def command(client, root, work, url, explicit):
     """Use the launcher's options with fresh threads and two harmless stdio bridges."""
     args = ['-IB', str(HERE)]
     other = dict(command=sys.executable, args=[*args,'other'])
@@ -113,6 +116,9 @@ args = {json.dumps(other['args'])}
 enabled_tools = ["sohub_plan", "sohub_question", "sohub_peer_send"]
 disabled_tools = ["sohub_peer_send"]
 """)
+            if explicit:
+                with (cfg/'config.toml').open('a') as config:
+                    config.write('\n[mcp_servers.sohub_session.tools.sohub_plan]\napproval_mode = "prompt"\n')
             return [shutil.which(client),'--no-daemon',*ADP['codex_command']('unused')[2:-1]]
         cfg = root/'.claude'
         cfg.mkdir()
@@ -144,10 +150,15 @@ def probe(client, explicit=False):
                    NO_PROXY='localhost,127.0.0.1', CLAUDE_CONFIG_DIR=name+'/.claude', CODEX_HOME=name+'/.codex',
                    ANTHROPIC_API_KEY='local-only', ANTHROPIC_BASE_URL=url, ENABLE_TOOL_SEARCH='false')
         sp.run(['git','-c','init.templateDir=','init','-q',str(work)], env=env, check=True, timeout=5)
-        launch = command(client, root, work, url)
-        if explicit:
-            with (root/'.codex/config.toml').open('a') as config:
-                config.write('\n[mcp_servers.sohub_session.tools.sohub_plan]\napproval_mode = "prompt"\n')
+        diagnostic = io.StringIO()
+        homes = {key:env[key] for key in ('HOME','CLAUDE_CONFIG_DIR','CODEX_HOME')}
+        with patch.dict(os.environ,homes), redirect_stderr(diagnostic):
+            launch = command(client, root, work, url, explicit)
+        assert 'sohub_peer_send' in diagnostic.getvalue()
+        assert ('sohub_plan' in diagnostic.getvalue()) == explicit
+        assert 'sohub_question' not in diagnostic.getvalue()
+        if client == 'claude':
+            assert 'mcp__sohub-session__sohub_peer_send' not in launch
 
         def mux(*args, check=True):
             return sp.run(['tmux','-S',name+'/socket','-f','/dev/null',*args], cwd=work, env=env, capture_output=True,

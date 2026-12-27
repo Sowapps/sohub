@@ -14,6 +14,8 @@ The original E10 requirement applies to every feature. Dependencies point inward
 | [Live terminal](protocol/continuity.md#temporary-terminal-image) | Existing CaptureRequests and authenticated single-use PNG transfer | The browser schedules one read at a time. The manual and live viewers share the request adapter. Only the manual viewer saves a picture. See `tests/access/capture.php` and `tests/access/terminal-live.cjs` for ownership, refused reads, throttling and disposal. |
 | Attachments | ImageStorage and optional HTTP ImageGateway | Filesystem and memory implementations share the same access checks. Run `tests/access.php --images`. |
 
+The optional [native queue port](../src/Link/NativeQueue.php) represents separate next-turn acceptance during work. The terminal adapter checks the pinned editor before advertising or accepting this mode. A plain or channel adapter remains ineligible. [Dispatch checks](../tests/access/activity.php) reject a different mode even after a valid offer.
+
 ## Add a connector
 
 1. Decide separately how to pin the instance, submit input, observe acceptance and publish replies. Support only capabilities for which the driver has evidence. See [activity](protocol/activity.md).

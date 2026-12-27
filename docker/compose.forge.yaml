@@ -150,7 +150,7 @@ services:
       MERCURE_SUBSCRIBER_JWT_KEY: ${MERCURE_SUBSCRIBER_JWT_KEY:-}
     # A request can be buffered on its way, a recording included. Keep that in memory, never on a disk.
     tmpfs: ["/tmp:size=96m,mode=1777"]
-    networks: [private, outbound]
+    networks: [private, outbound, dictation]
     healthcheck:
       test: ["CMD", "php", "scripts/health.php"]
       start_period: 12s
@@ -180,6 +180,9 @@ services:
     networks: [private, outbound]
 networks:
   private:
+    internal: true
+  # Only the web application calls the optional speech service.
+  dictation:
     internal: true
   outbound: {}
   live:

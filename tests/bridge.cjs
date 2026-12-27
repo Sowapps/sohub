@@ -467,22 +467,23 @@ async function sharing(phone, lines) {
     if (e.SOHUB_SESSION_STEERING) {
         const interrupt = phone.locator('#interrupt');
         await interrupt.waitFor();
+        await phone.waitForFunction(()=>active.point.capabilities.includes('turn.native.v1'));
         await interrupt.click();
-        await phone.waitForFunction(()=>document.querySelector('#interrupt[aria-checked=true]:not([data-pending]):enabled'));
+        await phone.waitForFunction(()=>document.querySelector('#interrupt[data-mode=steer]:not([data-pending]):enabled'));
         await details.click();
         const timing = phone.locator('#conversationTiming');
         assert.equal(await timing.inputValue(),'steer');
         await timing.selectOption('inherit');
-        await phone.waitForFunction(()=>document.querySelector('#interrupt[aria-checked=false]:not([data-pending]):enabled'));
+        await phone.waitForFunction(()=>document.querySelector('#interrupt[data-mode=queue]:not([data-pending]):enabled'));
         await phone.locator('#closeDetails').click();
         console.log('Real contact exception and inherited queue confirmed');
         await local('Active local task');
         await phone.waitForTimeout(1400);
         await draft.fill('Please review');
         await phone.locator('#attach').click();
-        const toggle = phone.locator('#mediaDialog').getByRole('switch',{name:copy.guideNext});
+        const toggle = phone.locator('#mediaDialog .modeSwitch');
         await toggle.click();
-        assert.equal(await toggle.getAttribute('aria-checked'),'true');
+        assert.equal(await toggle.textContent(),copy.nextGuide);
         await phone.keyboard.press('Escape');
         await phone.locator('#timing').waitFor();
         await phone.locator('button.primary').click();
@@ -494,6 +495,9 @@ async function sharing(phone, lines) {
         assert.equal(await articles.count(), 13);
         console.log('Guidance on active local work matched exactly one phone reply');
         if (e.SOHUB_SESSION_IMAGES) {
+            await interrupt.click();
+            await interrupt.click();
+            await phone.waitForFunction(()=>document.querySelector('#interrupt[data-mode=native]:not([data-pending]):enabled'));
             // Hold a private turn until three transmissions are proven in the hub.
             const barrier = e.TEST_LEDGER+'/../held';
             await local('Private browser barrier');
@@ -506,6 +510,10 @@ async function sharing(phone, lines) {
                 await (await gallery).setFiles(Array(3).fill('web/icon-192.png'));
                 await phone.locator('#imageRail img').nth(2).waitFor();
                 const batch=['Three images','queue 1','queue 2'];
+                const budget = () => execFileSync('psql',['-XAtq','-v','ON_ERROR_STOP=1','-c',
+                    'SELECT used,capacity,greatest(0,ceil(extract(epoch FROM resets_at-now()))) FROM request_budget '+
+                    'WHERE used>0 ORDER BY used DESC LIMIT 1'],{encoding:'utf8'}).trim();
+                console.log('Busy sample before burst · highest usage, capacity, reset seconds', budget());
                 const tapped=[];
                 for (const text of batch) {
                     // A reply in the middle must keep all three native turns separate.
@@ -531,19 +539,22 @@ async function sharing(phone, lines) {
                 const queued=await phone.evaluate(()=>active.history.filter(m=>m.direction==='outgoing' &&
                     m.state==='transmitted').map(m=>({text:m.text,id:m.id,images:m.images?.length||0})));
                 assert.deepEqual(queued.map(m=>m.text),batch);
+                assert(await phone.evaluate(()=>active.history.filter(m=>m.queuedAt).slice(-3).every(m=>m.timing==='native')));
                 assert.deepEqual(queued.map(m=>m.images),[3,0,0]);
+                console.log('Busy sample after burst · highest usage, capacity, reset seconds', budget());
                 const ids=queued.map(m=>m.id);
                 assert(ids.every(id=>/^[0-9a-f-]{36}$/.test(id)) && new Set(ids).size===3);
                 // Synthetic environment only. Use database precision, never rounded UI labels.
                 const timings=execFileSync('psql',['-XAtq','-v','ON_ERROR_STOP=1','-c',
-                    "SELECT round(extract(epoch from m.created_at)*1000),round(extract(epoch from d.queued_at)*1000) "+
-                    "FROM message m JOIN delivery d ON d.message_id=m.id WHERE d.started_at IS NULL AND "+
+                    "SELECT round(extract(epoch from m.created_at)*1000),round(extract(epoch from d.queued_at)*1000),round(extract(epoch from e.observed_at)*1000) "+
+                    "FROM message m JOIN delivery d ON d.message_id=m.id JOIN delivery_attempt a ON a.delivery_id=d.id "+
+                    "JOIN delivery_evidence e ON e.attempt_id=a.id AND e.evidence='transmitted' WHERE d.started_at IS NULL AND "+
                     "m.id IN ('"+ids.join("','")+"') ORDER BY m.created_at,m.id"],{encoding:'utf8'}).trim().split('\n')
                     .map(line=>line.split('|').map(Number));
                 assert.equal(timings.length,3);
-                assert(timings.every(([accepted,native],i)=>accepted>=tapped[i] && native>=accepted));
-                console.log('Busy batch ms to hub / native queue',JSON.stringify(
-                    timings.map(([accepted,native],i)=>[accepted-tapped[i],native-tapped[i]])));
+                assert(timings.every(([accepted,native,submitted],i)=>accepted>=tapped[i] && submitted>=accepted && native>=accepted));
+                console.log('Busy batch ms to hub / submission / native queue report',JSON.stringify(
+                    timings.map(([accepted,native,submitted],i)=>[accepted-tapped[i],submitted-tapped[i],native-tapped[i]])));
                 if (e.TEST_RENEWAL) {
                     const pending=e.TEST_LEDGER+'/../pending-turn';
                     fs.writeFileSync(pending,'',{flag:'wx'});

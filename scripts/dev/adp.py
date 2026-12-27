@@ -73,15 +73,15 @@ def mcp_server():
     return sys.executable, ['-IB', str(ROOT/'scripts/dev/sohub-mcp.py')]
 
 
-def mcp_permissions(client):
+def mcp_permissions(client, argv=None):
     try:
         path = ROOT/'scripts/dev/mcp-policy.py'
         if path.resolve() != path or not path.is_file():
             raise ValueError('Unexpected policy path')
         policy = runpy.run_path(str(path))
-        return policy['launch_options'](client)
-    except (OSError, ValueError, SyntaxError, AttributeError, KeyError, TypeError):
-        print('Cannot verify SoHub tools. Keeping normal client permissions.', file=sys.stderr)
+        return policy['launch_options'](client,argv)
+    except (OSError, ValueError, SyntaxError, AttributeError, KeyError, TypeError, RecursionError, sp.SubprocessError):
+        print('Cannot verify SoHub tools. Check the bridge and local settings before unattended work.', file=sys.stderr)
         return []
 
 

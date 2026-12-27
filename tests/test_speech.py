@@ -2,9 +2,12 @@
 """Check the real browser PCM preparation with synthetic sound and no microphone."""
 from math import pi, sin, sqrt
 from pathlib import Path
+import importlib.util
+import socket
 import struct
 import subprocess
 import unittest
+from unittest.mock import patch
 
 RATE = 16000
 EDITOR = Path(__file__).resolve().parents[1] / 'web/dictation.js'
@@ -49,6 +52,31 @@ def probe(transcribe):
 
 
 class Speech(unittest.TestCase):
+    def test_microphone_batches(self):
+        program = """
+const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');
+let Recorder, heard = 0;
+const context = {AudioWorkletProcessor:class {}, registerProcessor:(_,processor) => { Recorder = processor; }};
+vm.runInNewContext(fs.readFileSync(process.argv[1],'utf8'),context);
+const node = new Recorder();
+node.port = {postMessage(batch) {
+    assert.equal(batch.length,1024);
+    for (const sample of batch) assert.equal(sample,heard++);
+}};
+// Change block size mid-batch after a minute and a half, then run to three minutes.
+const half = 90*16000;
+for (let at=0; at<2*half;) {
+    const size = at < half ? 128 : Math.min(1536,2*half-at);
+    const data = Float32Array.from({length:size},(_,i) => at+i);
+    assert(node.process([[data]]));
+    at += size;
+}
+assert.equal(heard,Math.floor(2*half/1024)*1024);
+assert.equal(node.size,2*half-heard);
+for (let i=0; i<node.size; i++) assert.equal(node.held[i],heard+i);
+"""
+        subprocess.run(['node', '-e', program, str(EDITOR.with_name('recorder.js'))], check=True)
+
     def test_silence(self):
         for block in (QUIET, struct.pack('<hh', -8, 8) * RATE):
             self.assertEqual(prepare(block), b'')
@@ -73,6 +101,48 @@ class Speech(unittest.TestCase):
         self.assertGreater(level(tone), .0015)
         self.assertLess(level(padded), .0015)
         self.assertGreater(level(prepare(padded)), .0015)
+
+
+class SpeechAccess(unittest.TestCase):
+    """Run the HTTP adapter over a socket pair without a listener or a model."""
+
+    @classmethod
+    def setUpClass(cls):
+        path = EDITOR.parents[1] / 'docker/speech/server.py'
+        spec = importlib.util.spec_from_file_location('speech', path)
+        cls.server = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.server)
+
+    def request(self, peer, *, ready=False, mime='application/octet-stream'):
+        start = 'GET /ready' if ready else 'POST /text'
+        headers = (f'{start} HTTP/1.0\r\nHost: speech\r\nX-Forwarded-For: 192.0.2.1\r\n'
+                   f'Content-Type: {mime}\r\nContent-Length: 2\r\n\r\n')
+        left, right = socket.socketpair()
+        with left, right:
+            right.sendall(headers.encode() + b'\x08\x00')
+            self.server.Handler(left, (peer, 1234), None)
+            left.shutdown(socket.SHUT_WR)
+            with right.makefile('rb') as answer:
+                status = int(answer.readline().split()[1])
+                return status, answer.read().partition(b'\r\n\r\n')[2]
+
+    def test_service_boundary(self):
+        app = '192.0.2.1'
+        with patch.object(socket, 'gethostbyname_ex', return_value=('sohub', [], [app])) as resolve, \
+                patch.object(self.server, 'transcribe', return_value='bonjour') as model:
+            self.assertEqual(self.request('127.0.0.1', ready=True), (204,b''))
+            self.assertEqual(self.request(app, ready=True), (204,b''))
+            self.assertEqual(self.request(app), (200,b'{"text": "bonjour"}'))
+            model.assert_called_once_with(b'\x08\x00')
+            self.assertEqual(self.request(app, mime='text/plain'), (400,b''))
+            for peer in ('127.0.0.1','192.0.2.2'):
+                self.assertEqual(self.request(peer), (403,b''))
+            self.assertEqual(self.request('192.0.2.2', ready=True), (403,b''))
+            resolve.return_value = ('sohub', [], [app,'192.0.2.2'])
+            self.assertEqual(self.request(app), (403,b''))
+            resolve.side_effect = socket.gaierror()
+            self.assertEqual(self.request(app), (403,b''))
+            model.assert_called_once()
 
 
 if __name__ == '__main__':

@@ -1,10 +1,11 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Fake policy and host endpoints only."""
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import io
 from pathlib import Path
 import runpy
 import subprocess as sp
+from unittest.mock import patch
 
 tool = runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/dev/preflight.py'))
 policy = tool['policy']
@@ -37,3 +38,30 @@ with redirect_stdout(out):
 assert observed==['sessions','queue','revision']
 assert 'private' not in out.getvalue() and 'session status unavailable' in out.getvalue()
 print('Fixed policy checks and continuation after an optional timeout passed.')
+
+adp = runpy.run_path(str(tool['ROOT']/'scripts/dev/adp.py'))
+session_tools = tool['session_tools']
+
+
+def report(parent):
+    out = io.StringIO()
+    with patch.dict(session_tools.__globals__,parent_client=lambda:parent), redirect_stderr(out), redirect_stdout(out):
+        session_tools()
+    assert 'private' not in out.getvalue()
+    return out.getvalue()
+
+
+assert 'unavailable' in report((None,[]))
+with redirect_stderr(io.StringIO()):
+    codex = adp['codex_command']('private')
+    claude = ['claude',*adp['claude_mcp'](),'--resume','private',*adp['mcp_permissions']('claude')]
+for name, argv in (('codex',codex),('claude',claude)):
+    assert 'missing' in report((name,[name,'--resume','private']))
+    value = report((name,argv))
+    assert 'bridge lists nine tools' in value and 'missing' not in value and 'verify access' in value
+    redirected = [arg.replace('sohub-mcp.py','other.py') for arg in argv]
+    assert 'missing' in report((name,redirected))
+assert 'missing' in report(('codex',[*codex,'-c','mcp_servers.sohub_session.enabled=false']))
+assert 'missing' in report(('claude',[*claude,'--disallowedTools','mcp__sohub-session']))
+assert 'missing' in report(('claude',claude[:-1]))
+print('Supervisor launch, absent permission, redirected bridge and conflicting live arguments distinguished.')

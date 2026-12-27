@@ -78,6 +78,7 @@ final readonly class HostLink implements Link
         $params = ['org' => $host->organization, 'context' => $host->id, 'size' => $cursor->limit + 1];
         $sql = <<<'SQL'
             SELECT d.id, d.revision, h.instance_id AS instance, p.id AS contact_point_id, m.id AS steer_message,
+                (m.content->>'timing' = 'native' AND m.forced_at IS NULL) AS native_queue,
                 -- A held guide joins the work running now, not only the one it was written for.
                 CASE WHEN m.content->>'timing' = 'steer' OR m.forced_at IS NOT NULL
                     THEN to_char(clock_timestamp(), 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END AS guide_at,
@@ -126,11 +127,18 @@ final readonly class HostLink implements Link
         $next = $cursor->finish($items);
         foreach ($items as $index => $item) {
             $items[$index]['batch_limit'] = 5;
+            if (!$item['native_queue']) unset($items[$index]['native_queue']);
+            elseif (($filter->native_queue ?? null) !== $item['contact_point_id']) {
+                // Older clients cannot interpret a native offer. Preserve head-of-line order.
+                unset($items[$index]);
+                continue;
+            }
             if (($filter->hub_queue??null)!==$item['contact_point_id'] || $item['guide_at'] === null) unset($items[$index]['steer_message']);
             if ($item['guide_at'] === null) {
                 unset($items[$index]['guide_at']);
             }
         }
+        $items = array_values($items);
         // A previous client may already hold this input. Never open another attempt.
         if (!empty($filter->hub_queue)) {
             $queued = $this->db->run(<<<'SQL'
@@ -160,6 +168,9 @@ final readonly class HostLink implements Link
         $prior = $this->existing($host, $write, true);
         if ($prior) {
             return $this->status($row, $prior, $write);
+        }
+        if (((self::content($row)->timing ?? null) === 'native') !== isset($input->native_queue)) {
+            throw self::stale();
         }
         if (!$row['first_in_stream'] || $row['state'] !== 'recorded' || $row['revision'] !== $write->expected_revision
             || $this->db->run("SELECT 1 FROM delivery_attempt WHERE delivery_id = ? AND outcome IS DISTINCT FROM 'deferred'",

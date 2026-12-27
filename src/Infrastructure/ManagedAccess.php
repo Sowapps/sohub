@@ -220,6 +220,9 @@ final readonly class ManagedAccess implements Management
                 WHERE actor_id = ? AND contact_id IS NOT DISTINCT FROM ?', $key)->fetch(PDO::FETCH_ASSOC);
             return $row ?: ['mode' => $contact ? 'inherit' : 'queue', 'revision' => 0];
         }
+        if ($change->mode === 'native' && (!$contact || !CurrentAccess::nativeQueue($this->db, $contact))) {
+            throw new Fault('unsupported_capability', 409, 'Separate client queue unavailable.');
+        }
         // Separate creation and compare-and-swap. A stale nonzero revision
         // must never insert a new row after removal.
         if ($change->expected_revision === 0) {

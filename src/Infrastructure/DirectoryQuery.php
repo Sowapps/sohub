@@ -29,6 +29,8 @@ final readonly class DirectoryQuery implements Directory
                 $params['guide_source'] = $caller->source;
                 $params['guide_actor'] = $caller->actor;
                 $capabilities = 'CASE WHEN r.id IN ('.CurrentAccess::GUIDANCE_TARGETS.') THEN r.capabilities'
+                    ." || CASE WHEN r.capabilities @> '[\"turn.steer.v1\"]'::jsonb AND r.id IN (".CurrentAccess::NATIVE_TARGETS.")
+                        THEN '[\"turn.native.v1\"]'::jsonb ELSE '[]'::jsonb END"
                     ." ELSE r.capabilities - 'turn.steer.v1' END";
                 if (in_array(Operation::Configure,$caller->operations,true) && in_array(Operation::History,$caller->operations,true)) {
                     $capabilities = "($capabilities) || CASE WHEN r.id IN (".CurrentAccess::GUIDANCE_TARGETS.")

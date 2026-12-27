@@ -140,7 +140,7 @@ enum Operation: string
                     'content' => self::object([
                         'type' => ['const' => 'text'],
                         'version' => ['const' => 1],
-                        'timing' => ['const' => 'steer'],
+                        'timing' => ['enum' => ['steer','native']],
                         'images' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 4, 'items' => $uuid],
                         'parts' => ['type'=>'array','minItems'=>1,'maxItems'=>2,'items'=>['enum'=>['images','interaction']]],
                         'caption' => ['type'=>'boolean'],

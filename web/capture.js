@@ -7,7 +7,7 @@
 
     // Transport only. Saving a manual or automatic picture is a separate choice
     // made by the caller. A live frame never enters the picture store.
-    async function frame(contact,{signal,valid,episode,pace}) {
+    async function frame(contact,{signal,valid,episode,pace,defer}) {
         const check = () => { if (signal.aborted || !valid()) throw Error(); };
         const wait = seconds => new Promise((resolve,reject) => {
             check();
@@ -27,11 +27,15 @@
             });
             check();
             const response = await send();
-            // Retry an explicit admission delay once, within the ticket deadline.
-            // An automatic episode never gets a second attempt.
+            // Retry an explicit admission delay once. A live POST can wait
+            // one budget window before receiving a ticket. Never extend a
+            // ticket's deadline or retry an automatic episode.
             const pause = Number(response.headers.get('Retry-After'));
-            if (episode || response.status!==429 || !Number.isInteger(pause) || pause<1 || pause>=30) return response;
+            const beforeTicket = method==='POST' && defer;
+            if (episode || response.status!==429 || !Number.isInteger(pause)
+                || pause<1 || pause>(beforeTicket ? 60 : 29)) return response;
             check();
+            if (beforeTicket) defer(pause);
             pace?.(pause);
             await wait(pause);
             check();

@@ -74,7 +74,7 @@ final readonly class DirectMessages implements Mailbox
         // before the parent, as a host dispatch does.
         $forced = new ForcedSeries($this->db);
         $waiting = [];
-        if (isset($input->content->timing)) {
+        if (($input->content->timing ?? null) === 'steer') {
             $peer = $input->target->id ?? $this->byId($caller, $input->in_reply_to);
             if (is_array($peer)) {
                 $peer = $peer['source_id'] === $caller->source ? $peer['target_id'] : $peer['source_id'];
@@ -109,8 +109,9 @@ final readonly class DirectMessages implements Mailbox
             throw new Fault('unsupported_capability', 409, 'The contact does not accept plain text.');
         }
         if (isset($input->content->timing) && (!in_array('turn.steer.v1', $point['capabilities'], true)
-            || !CurrentAccess::canGuide($this->db, $caller, $target))) {
-            throw new Fault('unsupported_capability', 409, 'Guidance is unavailable for this sender or session.');
+            || !CurrentAccess::canGuide($this->db, $caller, $target)
+            || ($input->content->timing === 'native' && !CurrentAccess::nativeQueue($this->db, $target)))) {
+            throw new Fault('unsupported_capability', 409, 'The requested send mode is unavailable for this sender or session.');
         }
         if (isset($input->content->answers)) {
             $form = $this->openForm($parent);

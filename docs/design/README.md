@@ -1,5 +1,9 @@
 # Product design · 22 December 2026
 
+## [Send timing](session-r24.html#modes)
+
+Keep the mobile conversation, microphone and send row in place. Focus the field and cycle the existing timing control. Compare the next-send override under + with the saved session setting. Select the conversation name to review its choices.
+
 ## [Mobile session controls](session-r24.html)
 
 Send the visible draft without waiting for the recognizer. Use the same conversation for pending decisions, ephemeral terminal viewing and handling a draft. Keep one card with a single GO button per proposed plan.

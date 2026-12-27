@@ -7,11 +7,17 @@ registerProcessor('sohub-recorder', class extends AudioWorkletProcessor {
     process(inputs) {
         const [channel] = inputs[0];
         if (!channel) return true;
-        this.held.set(channel,this.size);
-        this.size += channel.length;
-        if (this.size === this.held.length) {
-            this.port.postMessage(this.held.slice(0));
-            this.size = 0;
+        // A render block can straddle the batch boundary or change size.
+        // A RangeError here would silence the worklet for the rest of the recording.
+        for (let at = 0; at < channel.length;) {
+            const take = Math.min(this.held.length-this.size,channel.length-at);
+            this.held.set(take === channel.length ? channel : channel.subarray(at,at+take),this.size);
+            this.size += take;
+            at += take;
+            if (this.size === this.held.length) {
+                this.port.postMessage(this.held);
+                this.size = 0;
+            }
         }
         return true;
     }

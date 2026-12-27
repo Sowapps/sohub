@@ -18,7 +18,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class Web
 {
-    private const string VERSION = 'v1.2.0-r24';
+    private const string VERSION = 'v1.2.0-r25';
     public const string RELEASE = self::VERSION;
     private const string ROOT = __DIR__.'/../../web/';
 
@@ -99,7 +99,7 @@ final readonly class Web
                 $change = Json::object(RequestBody::read($request));
                 if (!$dialogues && (count((array) $change) !== 2 || !is_int($change->expected_revision ?? null)
                     || $change->expected_revision < 0 || $change->expected_revision > 9007199254740991
-                    || !in_array($change->mode ?? null, $contact ? ['queue','steer','inherit'] : ['queue','steer'], true))) {
+                    || !in_array($change->mode ?? null, $contact ? ['queue','steer','native','inherit'] : ['queue','steer'], true))) {
                     throw Fault::invalid();
                 }
             } elseif ($request->getRealMethod() !== 'GET') {

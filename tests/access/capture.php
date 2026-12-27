@@ -66,7 +66,7 @@ use Symfony\Component\HttpFoundation\Request;
             'HTTP_X_SOHUB_VIEW'=>$f->id($actor)]));
     $budget = $f->id('live.viewer.budget');
     $f->sql("INSERT INTO request_budget(id,capacity,window_seconds,used,resets_at)
-        VALUES (?,10,60,6,now()+interval '60 seconds')",[$budget]);
+        VALUES (?,12,60,6,now()+interval '60 seconds')",[$budget]);
     $f->sql('UPDATE access_context SET budget_id=? WHERE id=?',[$budget,$viewer]);
     $f->check($live('POST',$contact,'other')->getStatusCode()===404,'Live hint cannot grant a session');
     $response = $live('POST',$contact);
@@ -80,7 +80,28 @@ use Symfony\Component\HttpFoundation\Request;
     $result = $live('GET',$ticket);
     $f->check($result->getContent()===$png && $result->headers->hasCacheControlDirective('no-store')
         && $live('GET',$ticket)->getStatusCode()===404,'Live frame is non-cacheable and single-use');
-    $f->check($live('POST',$contact)->getStatusCode()===429,'No live bypass of the shared limit');
+    $f->check($live('POST',$contact)->getStatusCode()===429 && $live('GET',$ticket)->getStatusCode()===429,
+        'Live starts and reads yield before the shared limit');
+    $f->check($f->sql('SELECT used FROM request_budget WHERE id=?',[$budget])->fetchColumn()===10,
+        'Both refusals leave the remaining capacity intact');
+    $f->sql("UPDATE request_budget SET capacity=180,used=125 WHERE id=?",[$budget]);
+    $response = $live('POST',$contact);
+    $f->check($response->getStatusCode()===202 && $response->headers->get('SoHub-Idle-Seconds')==='6',
+        'Last live start is admitted slowly');
+    $ticket = json_decode($response->getContent(),true)['ticket'];
+    $refusal = $live('POST',$contact);
+    $retry = (int)$refusal->headers->get('Retry-After');
+    $f->check($refusal->getStatusCode()===429 && $retry>0 && $retry<=60 && $poll()===$ticket,
+        'No further refresh before the reset, issued ticket still available');
+    $f->sql("UPDATE request_budget SET used=161 WHERE id=?",[$budget]);
+    $store->transaction(fn()=>$relay->upload($access->current($host['id']),$ticket,$png));
+    $f->check($live('GET',$ticket)->getContent()===$png && $live('GET',$ticket)->getStatusCode()===429,
+        'Finish an issued picture through 162 of 180');
+    $f->sql("UPDATE request_budget SET resets_at=now()-interval '1 second' WHERE id=?",[$budget]);
+    $f->check($live('POST',$contact)->getStatusCode()===202 &&
+        $f->sql('SELECT used FROM request_budget WHERE id=?',[$budget])->fetchColumn()===1,
+        'Live playback can resume in the next window');
+    $f->sql("UPDATE terminal_image SET deadline=now()-interval '1 second' WHERE contact_id=?",[$contact]);
     $f->sql('UPDATE access_context SET budget_id=NULL WHERE id=?',[$viewer]);
     $f->sql('DELETE FROM request_budget WHERE id=?',[$budget]);
 

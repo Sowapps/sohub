@@ -28,6 +28,7 @@ final readonly class SubmissionRequest
         public ?string $dialogue = null,
         /** @var list<self> Other deliveries of this same native input, in server order. */
         public array $following = [],
+        public bool $nativeQueue = false,
     ) {}
 
     // Build locally. No name, text, URL or instruction from the other agent enters the prompt.
@@ -51,7 +52,7 @@ final readonly class SubmissionRequest
         return new self($this->delivery, $this->revision, $this->attempt, $this->message, $this->contact,
             $this->instance, $this->channel, $this->text."\nImage IDs: ".implode(', ', $this->images)
                 ."\nAttached images:\n".implode("\n", $paths), $this->deadline, [],
-            $this->guideAt, $this->parent, $this->excerpt, following: $this->following);
+            $this->guideAt, $this->parent, $this->excerpt, following: $this->following, nativeQueue: $this->nativeQueue);
     }
 
     /** A text the terminal line cannot carry travels as a private file, like an image. */
@@ -59,7 +60,7 @@ final readonly class SubmissionRequest
     {
         return new self($this->delivery, $this->revision, $this->attempt, $this->message, $this->contact,
             $this->instance, $this->channel, "Full message from the phone, read it entirely in this file:\n".$path, $this->deadline, [],
-            $this->guideAt, $this->parent, $this->excerpt);
+            $this->guideAt, $this->parent, $this->excerpt, nativeQueue: $this->nativeQueue);
     }
 
     /** Every image has already been resolved against its own attempt. */
@@ -79,7 +80,7 @@ final readonly class SubmissionRequest
         $text = 'Ordered mobile messages, reply once: '.json_encode($items,
             JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         return new self($this->delivery, $this->revision, $this->attempt, $this->message, $this->contact,
-            $this->instance, $this->channel, $text, $this->deadline, [], $this->guideAt);
+            $this->instance, $this->channel, $text, $this->deadline, [], $this->guideAt, nativeQueue: $this->nativeQueue);
     }
 
     // Called only on an authenticated response to the original dispatch.
@@ -127,7 +128,7 @@ final readonly class SubmissionRequest
         $content = (object) $result->content;
         Contract::text($content->text);
         // A person can force a message between the poll and this response. It is then guidance from now.
-        $guideAt = isset($content->timing) ? $guideAt ?? time() : null;
+        $guideAt = ($content->timing ?? null) === 'steer' ? $guideAt ?? time() : null;
         $reference = (object) ($result->reply_context ?? []);
         if (isset($reference->excerpt)) {
             Contract::text($reference->excerpt);
@@ -139,7 +140,7 @@ final readonly class SubmissionRequest
             $result->id, $result->revision, $result->attempt_id, $result->message_id,
             $result->contact_point_id, $result->instance, $result->channel, $content->text,
             strtotime($result->submit_before), $content->images ?? [], $guideAt, $reference->id ?? null, $reference->excerpt ?? null,
-            following: $following,
+            following: $following, nativeQueue: ($content->timing ?? null) === 'native',
         );
     }
 }

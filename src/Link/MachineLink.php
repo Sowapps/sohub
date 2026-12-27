@@ -31,6 +31,9 @@ final readonly class MachineLink
         $parameters = $cursor === null ? [] : ['cursor' => $cursor];
         $status = $this->prompt instanceof SteeringStatus && $this->prompt->hubQueue() ? $this->prompt : null;
         if ($status && count($this->bindings)===1) $parameters['hub_queue'] = array_key_first($this->bindings);
+        if ($this->prompt instanceof NativeQueue && $this->prompt->nativeQueue() && count($this->bindings) === 1) {
+            $parameters['native_queue'] = array_key_first($this->bindings);
+        }
         // Recover a short outage during discovery only. Never repeat dispatch or
         // terminal input when evidence is missing.
         for ($attempt = 1; ; ++$attempt) {
@@ -54,11 +57,12 @@ final readonly class MachineLink
         $candidate = null;
         $status?->reviewQueue($page['steer_message'] ?? null);
         foreach ($page['items'] as $entry) {
+            $native = isset($entry['native_queue']);
             $guideAt = isset($entry['guide_at']) ? strtotime($entry['guide_at']) : null;
             $binding = $this->bindings[$entry['contact_point_id']] ?? null;
             if (!$binding) continue;
             $steer = $status && $guideAt !== null ? $entry['steer_message'] ?? null : null;
-            if (!$binding->supports($entry['contact_point_id'], $entry['instance'], $entry['id'], $guideAt)) {
+            if (!$binding->supports($entry['contact_point_id'], $entry['instance'], $entry['id'], $guideAt, $native)) {
                 // A held offer can become eligible between idle polls. A local
                 // change only wakes discovery. Never dispatch a cached offer.
                 if (isset($parameters['hub_queue'])) {
@@ -68,7 +72,7 @@ final readonly class MachineLink
                     // first second of a turn. Only its new timestamp counts.
                     $candidate ??= static fn (): bool => time() < $expires
                         && $binding->supports($entry['contact_point_id'], $entry['instance'], $entry['id'],
-                            $guideAt === null ? null : $guideAt + max(0, time() - $observed));
+                            $guideAt === null ? null : $guideAt + max(0, time() - $observed), $native);
                 }
                 // In particular, an observation alone cannot request the body.
                 if ($steer && strtotime($entry['expires_at']) > time()) {
@@ -83,6 +87,7 @@ final readonly class MachineLink
                 'expires_at' => gmdate('Y-m-d\TH:i:s\Z', $deadline),
                 'input' => ['delivery_id' => $entry['id'], 'instance' => $entry['instance']],
             ];
+            if ($native) $request['input']['native_queue'] = true;
             $batch = ($entry['batch_limit'] ?? null) === 5 && $binding->acceptsBatch($entry['id']);
             if ($batch) $request['input']['batch_limit'] = 5;
             try {
@@ -92,7 +97,7 @@ final readonly class MachineLink
                 continue;
             }
             $submission = SubmissionRequest::fromDispatch($payload, $request['request_id'], $guideAt, $batch);
-            if (!$submission || $submission->delivery !== $entry['id'] || $submission->instance !== $entry['instance']
+            if (!$submission || $submission->nativeQueue !== $native || $submission->delivery !== $entry['id'] || $submission->instance !== $entry['instance']
                 || $submission->contact !== $entry['contact_point_id'] || $submission->deadline > $deadline
                 || ($steer && $submission->message !== $steer) || $submission->revision !== 1 + $entry['revision']) {
                 throw new UnexpectedValueException('Unexpected dispatch response.');

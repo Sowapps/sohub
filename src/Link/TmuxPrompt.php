@@ -7,7 +7,7 @@ namespace Sowapps\SoHub\Link;
 use RuntimeException;
 use Symfony\Component\Uid\Uuid;
 
-final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEvidence, SteeringStatus
+final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEvidence, SteeringStatus, NativeQueue
 {
     /** @var list<array{turn: ClientTurn, files: int, queued: bool}> In exact native submission order. */
     private array $pending = [];
@@ -135,6 +135,16 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
         return $this->steering && $this->hubQueue;
     }
 
+    public function nativeQueue(): bool
+    {
+        return $this->hubQueue() && $this->log->editor->client === AgentClient::Codex;
+    }
+
+    public function readyForQueue(string $delivery): bool
+    {
+        return $this->ready($delivery, native: true);
+    }
+
     public function reviewQueue(?string $message): void
     {
         $this->requested = null;
@@ -219,7 +229,7 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
 
     private function download(SubmissionRequest $request): ?SubmissionRequest
     {
-        if (!$this->images || !$this->ready($request->delivery, $request->guideAt)) {
+        if (!$this->images || !$this->ready($request->delivery, $request->guideAt, $request->nativeQueue)) {
             return null;
         }
         $start = count($this->files);
@@ -242,13 +252,12 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
 
     // A guide changes the current answer. A normal message goes after that
     // answer, even when submitted during a locally initiated Codex task.
-    private function running(?int $guideAt): ?string
+    private function running(?int $guideAt, bool $native = false): ?string
     {
         // The server marks a message as guidance only for a session registered with it. This mark wins over the
         // option of a relay started earlier: refusing it would hold the message, and all the next ones, for ever.
-        // Tab is irreversible without removing an input. Keep ordinary messages
-        // available to an ordered force request at the hub until the turn ends.
-        if (((!$this->steering || $this->hubQueue()) && $guideAt === null) || $this->intent || $this->uncertain) {
+        // Only a separate, explicit native offer bypasses the hub's idle wait.
+        if (((!$this->steering || ($this->hubQueue() && !$native)) && $guideAt === null) || $this->intent || $this->uncertain) {
             return null;
         }
         $claude = $this->log->editor->client === AgentClient::Claude;
@@ -298,6 +307,7 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
             return $id ? ['steer_blocked_message'=>$id,'steer_reason'=>'unconfirmed'] : [];
         }
         $result = $this->obstruction();
+        if ($this->nativeQueue()) $result['native_queue'] = true;
         foreach ($this->withheld as $message => $until) {
             if ($until < time()) unset($this->withheld[$message]);
             else {
@@ -355,8 +365,9 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
         return $forgotten && ($this->log->running(time()+1) === null || time() - $this->still[1] >= 180) ? $draft : null;
     }
 
-    public function ready(?string $delivery = null, ?int $guideAt = null): bool
+    public function ready(?string $delivery = null, ?int $guideAt = null, bool $native = false): bool
     {
+        if ($native && ($guideAt !== null || !$this->nativeQueue())) return false;
         if ($this->peer || $this->late || $this->ack) return false;
         if ($delivery !== null && isset($this->unsupported[$delivery])) {
             return false;
@@ -377,7 +388,7 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
             if (!$protected) $draft = $this->leftDraft($guideAt);
         }
         // Do not scan the idle transcript window on every busy queue check.
-        $root = $this->running($guideAt);
+        $root = $this->running($guideAt, $native);
         if (!$root && !$this->pending && $this->log->idle()) {
             return $this->log->editor->matches() || isset($draft);
         }
@@ -451,7 +462,7 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
         }
         $literal = $fileOnly ? null : $this->log->editor->literal($request);
         if ($literal === null) {
-            $file = $this->ready($request->delivery, $request->guideAt) ? $this->store('txt', $request->text) : null;
+            $file = $this->ready($request->delivery, $request->guideAt, $request->nativeQueue) ? $this->store('txt', $request->text) : null;
             if (!$file) {
                 return Submission::Deferred;
             }
@@ -466,10 +477,10 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
             if (!$batch) $this->unsupported[$request->delivery] = true;
             return Submission::Deferred;
         }
-        if (!$this->ready($request->delivery, $request->guideAt)) {
+        if (!$this->ready($request->delivery, $request->guideAt, $request->nativeQueue)) {
             return Submission::Deferred;
         }
-        $running = $this->running($request->guideAt);
+        $running = $this->running($request->guideAt, $request->nativeQueue);
         if ($this->pending && !$running) {
             return Submission::Deferred;
         }

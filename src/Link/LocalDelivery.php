@@ -21,11 +21,13 @@ final readonly class LocalDelivery
         $this->identity = $this->directoryIdentity();
     }
 
-    public function supports(string $contact, string $instance, ?string $delivery = null, ?int $guideAt = null): bool
+    public function supports(string $contact, string $instance, ?string $delivery = null, ?int $guideAt = null, bool $native = false): bool
     {
         return $this->prompt !== null && $this->contact === $contact && $this->instance === $instance
             && $this->identity === $this->directoryIdentity()
-            && (!$this->prompt instanceof DeliveryReadiness || $this->prompt->ready($delivery, $guideAt));
+            && ($native
+                ? $guideAt === null && $delivery && $this->prompt instanceof NativeQueue && $this->prompt->readyForQueue($delivery)
+                : !$this->prompt instanceof DeliveryReadiness || $this->prompt->ready($delivery, $guideAt));
     }
 
     // A previous attempt, including a clean deferral, falls back to one delivery.
@@ -39,6 +41,9 @@ final readonly class LocalDelivery
 
     public function submit(SubmissionRequest $request): Submission
     {
+        if ($request->nativeQueue && (!$this->prompt instanceof NativeQueue || !$this->prompt->nativeQueue())) {
+            return Submission::Deferred;
+        }
         if ($request->contact !== $this->contact || $request->instance !== $this->instance) {
             return Submission::Deferred;
         }

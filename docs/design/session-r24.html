@@ -32,9 +32,7 @@
 #screen.big{font-size:19px}
 #pause{box-shadow:inset 0 0 0 2px #c2410c}
 #toggle{display:flex;align-items:center;gap:6px;font-size:.95rem;color:inherit;text-align:left}
-#toggle i{display:flex;width:38px;height:24px;padding:3px;border-radius:24px;background:#777;margin-left:auto}
-#toggle i:after{content:'';border-radius:50%;width:18px;background:white}
-#toggle[aria-checked=true] i{background:#c2410c;justify-content:end}
+#interrupt[data-mode="steer"] svg{fill:currentColor;color:var(--accent)}
 </style>
 <!-- Snapshot of the r23 local browser fixture with demonstration data. No external actions. -->
 <body>
@@ -87,14 +85,13 @@
 </label>
 </section>
 <div id="timingPreferences">
-<label>Interrupt ongoing work                        <select id="conversationTiming" disabled="">
-<option value="inherit">Account default · Off</option>
-<option value="steer">On</option>
-<option value="queue">Off</option>
-</select>
-</label>
-<p>The lightning button by the message field changes this conversation. Use + for just the next message.</p>
-<div class="preferenceFeedback" data-text="Setting unavailable"><span role="status">Setting unavailable</span></div>
+<label>Send timing <select id="conversationTiming">
+<option value="inherit">Account default · Wait for idle</option>
+<option value="steer">Guide current turn</option>
+<option value="native">Queue in client</option>
+<option value="queue">Wait for idle</option>
+</select></label>
+<p>Guide the running turn, pass the next turn to the client or wait in SoHub until idle. Use + for one message.</p>
 </div>
 <div id="timingUnavailable" class="unavailable" hidden=""><strong>Interrupt ongoing work</strong><span></span></div>
 <div id="sessionActions">
@@ -167,7 +164,7 @@ This estimate does not guarantee delivery. Check permission requests in the term
 <p id="localAttention" role="status">A draft in the terminal is holding up delivery.</p>
 <p id="syncStatus" role="status"></p>
 <dialog id="messageOptions" aria-label="Message"></dialog>
-<dialog id="mediaDialog" class="mediaActions" aria-label="More actions"><button class="" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 17l5-5 4 4 4-6 5 7M8 8h1"></path></svg>Choose from gallery</button><button class="" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5l2-3h4l2 3h5v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"></path></svg>Take a photo</button><button class="" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4"></path></svg>Paste an image</button><p class="">Select up to four JPEG, PNG or WebP images, 8 MiB each, up to 20 megapixels.</p><button id="toggle" type="button" role="switch" aria-checked="false">ϟ Guide next message<i></i></button><button class="" type="button">Close</button></dialog>
+<dialog id="mediaDialog" class="mediaActions" aria-label="More actions"><button class="" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 17l5-5 4 4 4-6 5 7M8 8h1"></path></svg>Choose from gallery</button><button class="" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5l2-3h4l2 3h5v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"></path></svg>Take a photo</button><button class="" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4"></path></svg>Paste an image</button><p class="">Select up to four JPEG, PNG or WebP images, 8 MiB each, up to 20 megapixels.</p><button id="toggle" type="button"></button><button class="" type="button">Close</button></dialog>
 <p id="emptySession" class="meta" role="status" hidden="">Session connected. No recent messages to display.</p><div id="history" tabindex="0" role="log" aria-label="Messages"><button id="older" type="button" hidden="">Show previous messages</button>
 <article class="outgoing" aria-label="You" tabindex="0" aria-haspopup="dialog"><div class="messageBody"><p class="">How did the tests go?</p></div><span class="byline"><bdi class="">You</bdi> · <time class="" datetime="2026-12-27T19:41:40.926Z">07:41 PM</time></span><small class="">Received</small><button class="bubbleOptions" type="button" aria-label="Message options" aria-haspopup="dialog">⋯</button></article><article class="incoming" aria-label="From contact" tabindex="0" aria-haspopup="dialog"><div class="messageBody"><p class="">The conversation stayed open and both tests passed.</p></div><span class="byline"><bdi class="">Studio · Codex</bdi> · <time class="" datetime="2026-12-27T19:42:40.926Z">07:42 PM</time></span><small class="">Received</small><button class="bubbleOptions" type="button" aria-label="Message options" aria-haspopup="dialog">⋯</button></article></div>
 <div class="jumpBar"><button type="button" id="jumpLatest" hidden="">↓ Latest message</button></div>
@@ -191,7 +188,7 @@ This estimate does not guarantee delivery. Check permission requests in the term
 <button id="dictate" type="button" aria-pressed="false" data-state="idle" title="Dictate" aria-label="Dictate">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21m-3.5 0h7"></path></svg>
 <span class="voiceDetails" aria-hidden="true"><span></span><span class="voiceLevel"><i></i><i></i><i></i><i></i><i></i><i></i></span><span>Writing</span></span></button>
-<button id="interrupt" class="modeSwitch" role="switch" type="button" aria-checked="false" aria-label="Interrupt in this conversation" title="Interrupt in this conversation · Off · Account default" aria-busy="false" disabled="">
+<button id="interrupt" class="modeSwitch" type="button">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4.5 13.5h6.9L10 22l9.5-11.5h-6.9Z"></path></svg>
 </button>
 </div>
@@ -244,7 +241,27 @@ $('showLive').onclick=()=>openPanel('live');
 $('showDraft').onclick=()=>openPanel('draftView');
 $('attach').onclick=()=>openPanel('mediaDialog');
 $('mediaDialog').lastElementChild.onclick=()=>$('mediaDialog').close();
-$('toggle').onclick=()=>{$('toggle').ariaChecked=String($('toggle').ariaChecked!=='true')};
+const timing=$('conversationTiming'), mode=$('interrupt'), nextMode=$('toggle');
+const choices=['queue','steer','native'],icons=["M12 7v5l3 2M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0","M14 2 4.5 13.5h6.9L10 22l9.5-11.5h-6.9Z","M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11"];
+let override;
+const rotate=x=>choices[(choices.indexOf(x)+1)%choices.length];
+function updateMode(){
+ const selected=timing.value==='inherit'?'queue':timing.value;
+ const label=x=>timing.querySelector('[value='+x+']').textContent;
+ mode.dataset.mode=selected;
+ mode.title=mode.ariaLabel=label(selected);
+ mode.querySelector('path').setAttribute('d',icons[choices.indexOf(selected)]);
+ nextMode.textContent='Next message · '+label(override||selected);
+ $('timing').hidden=!override;
+ $('timing').textContent=nextMode.textContent+' ⌄';
+}
+mode.onpointerdown=e=>e.preventDefault();
+mode.onclick=()=>{timing.value=rotate(mode.dataset.mode);timing.onchange();field.focus()};
+timing.onchange=()=>{override=null;updateMode()};
+nextMode.onclick=()=>{override=rotate(override||mode.dataset.mode);if(override===mode.dataset.mode)override=null;updateMode()};
+$('timing').onclick=$('attach').onclick;
+updateMode();
+if(location.hash==='#modes')field.focus();
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 const sync=()=>send.disabled=!field.value.trim();
 field.oninput=sync;
@@ -263,7 +280,7 @@ mic.onclick=()=>{if(mic.dataset.state==='idle'){
  field.value||='Please check the mobile layout too.';dictate('listening')
 }else{dictate('writing');timer=setTimeout(()=>dictate('idle'),2200)}};
 document.querySelectorAll('form').forEach(f=>f.onsubmit=e=>e.preventDefault());
-send.onclick=()=>{field.value='';dictate('idle')};
+send.onclick=()=>{override=null;updateMode();field.value='';dictate('idle')};
 let playing=true, interval=10, held=false, hold, next=10;
 function tick(){if(!$('live').open||document.hidden)return;
  if(playing&&!--next)next=interval;

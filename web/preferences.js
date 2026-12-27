@@ -11,12 +11,19 @@ const timingPreferences = (() => {
     const prefix = 'sohub.timing.v1/'+partition+'/'+document.body.dataset.scope+'/';
     const states = new Map();
     const account = 'account';
-    const validMode = (key,mode) => mode==='queue' || mode==='steer' || (key!==account && mode==='inherit');
+    const validMode = (key,mode) => mode==='queue' || mode==='steer' || (key!==account && ['inherit','native'].includes(mode));
     const validServer = (key,value) => validMode(key,value?.mode) && Number.isSafeInteger(value.revision) && value.revision>=0;
     const enabled = chat => !!chat && canWrite(chat.point) && chat.point.capabilities.includes('turn.steer.v1');
     const alive = () => partition && (managing ? !stopped : !blocked);
     const local = record => record.edit?.mode ?? record.server?.mode ?? (record.key===account?'queue':'inherit');
-    const label = mode => mode==='inherit'? t.accountDefault : mode==='steer'? t.interruptOn : t.interruptOff;
+    const label = mode => mode==='inherit'? t.accountDefault : mode==='native'? t.nativeMode : mode==='steer'? t.interruptOn : t.interruptOff;
+    const native = chat => enabled(chat) && chat.point.capabilities.includes('turn.native.v1');
+    const nextLabel = mode => mode==='native' ? t.nextNative : mode==='steer' ? t.nextGuide : t.nextQueue;
+    const icons = {queue:'M12 7v5l3 2M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',steer:'M14 2 4.5 13.5h6.9L10 22l9.5-11.5h-6.9Z',native:'M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11'};
+    function cycle(chat,mode) {
+        if (mode==='queue') return 'steer';
+        return mode==='steer' && native(chat) ? 'native' : 'queue';
+    }
     const readKey = key => prefix+key;
 
     document.addEventListener('sohub-before-update',event=>{
@@ -191,12 +198,12 @@ const timingPreferences = (() => {
     }
 
     function effective(chat) {
-        if (!partition || !enabled(chat)) return false;
+        if (!partition || !enabled(chat)) return 'queue';
         const contact = state(chat.point.id);
         const mode = local(contact);
-        if (mode!=='inherit') return mode==='steer';
+        if (mode!=='inherit') return mode;
         // Never interrupt by inference before learning an existing contact exception.
-        return !!(contact.server || contact.edit) && local(state(account))==='steer';
+        return contact.server || contact.edit ? local(state(account)) : 'queue';
     }
     // An open native list redraws on any write, even an identical one. Write real changes only.
     const put = (node,name,value) => { if (node[name]!==value) node[name]=value; };
@@ -225,17 +232,32 @@ const timingPreferences = (() => {
         }
         if (!visible) return;
         const record=state(active.point.id);
-        const on=effective(active);
+        const mode=effective(active);
+        const three=native(active);
         const parent=local(record)==='inherit';
         const pending = record.edit || parent && defaults.edit;
         const conflict = record.conflict || parent && defaults.conflict;
-        attribute(switcher,'aria-checked',String(on));
+        attribute(switcher,'data-mode',mode);
+        attribute(switcher.querySelector('path'),'d',icons[mode]);
+        if (three || mode==='native') {
+            switcher.removeAttribute('role');
+            switcher.removeAttribute('aria-checked');
+            attribute(switcher,'aria-label',t.sendTiming+' · '+label(mode));
+        } else {
+            attribute(switcher,'role','switch');
+            attribute(switcher,'aria-checked',String(mode==='steer'));
+            attribute(switcher,'aria-label',t.interruptChat);
+        }
         switcher.toggleAttribute('data-pending',!!pending);
         switcher.toggleAttribute('data-conflict',!!conflict);
         put(switcher,'disabled',!!record.denied);
-        put(switcher,'title',t.interruptChat+' · '+label(on?'steer':'queue')+(parent?' · '+t.accountDefault:'')
+        put(switcher,'title',t.sendTiming+' · '+label(mode)+(parent?' · '+t.accountDefault:'')
             +(conflict?' · '+t.preferenceConflict:pending?' · '+t.preferencePending:''));
         const select=find('#conversationTiming');
+        const option=select.querySelector('[value=native]');
+        put(option,'disabled',!three);
+        put(option,'hidden',!three && mode!=='native');
+        put(find('#timingHelp'),'textContent',three ? t.nativeHelp : t.interruptChatHelp+' '+t.nativeUnavailable);
         put(select.options[0],'textContent',t.accountDefault+' · '+(defaults.server || defaults.edit ? label(local(defaults)) : t.preferenceUnknown));
         attribute(switcher,'aria-busy',String(!record.server && !record.edit && !record.denied && !record.failed));
         put(select,'value',local(record));
@@ -275,9 +297,10 @@ const timingPreferences = (() => {
             const record=state(account);
             choose(record,local(record)==='steer'?'queue':'steer');
         });
+        find('#interrupt')?.addEventListener('pointerdown',event=>event.preventDefault());
         find('#interrupt')?.addEventListener('click',()=>{
             if (!enabled(active)) return;
-            const mode=effective(active)?'queue':'steer';
+            const mode=cycle(active,effective(active));
             active.guide=null;
             choose(state(active.point.id),mode);
             controls();
@@ -304,5 +327,5 @@ const timingPreferences = (() => {
         setInterval(()=>{if (!document.hidden && navigator.onLine) wake();},5000);
         wake();
     });
-    return {effective,update};
+    return {effective,update,native,cycle,nextLabel};
 })();
