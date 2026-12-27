@@ -140,6 +140,8 @@ $dispatch = $effect(Operation::Dispatch, ['delivery_id' => $delivery['id'], 'ins
     $delivery['revision'], $key);
 $f->check($dispatch['message_id'] === $sent['id'] && $dispatch['content']['text'] === $canonical
     && $dispatch['content']['answers'] == $good, 'The terminal reads the canonical text');
+$effect(Operation::Acknowledge, ['delivery_id'=>$delivery['id'],'attempt_id'=>$dispatch['attempt_id'],
+    'evidence'=>'transmitted'], $dispatch['revision'], $key);
 
 // An optional question may be left out.
 $two = $ask('two');
@@ -177,9 +179,12 @@ try {
 }
 $f->check($stored, 'The database refuses a form with timing');
 
+// Drain the previous answer through the host before exercising another dispatch.
+$simulate($partial, $f->id('outbound.run'), $key);
+require __DIR__.'/named-action.php';
+
 // Work plans use the same live session.
 require __DIR__.'/plan.php';
-require __DIR__.'/named-action.php';
 
 // A revoked session can no longer receive an answer.
 $closed = $ask('revoked');

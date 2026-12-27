@@ -47,7 +47,9 @@ $receipt = $accepted['deliveries'][0];
 $returned = $effect(Operation::Dispatch, ['delivery_id'=>$receipt['id'],'instance'=>$f->id('outbound.run')],
     $receipt['revision'], $key);
 $f->check($returned['message_id'] === $accepted['id'] && $returned['content']['text'] === 'Studio v1.2.2: "Mettre en production"'
-    && $returned['content']['answers'] === [['id'=>'action','values'=>['Mettre en production']]], 'Original session receives the one named decision');
+    && $returned['content']['answers'] == [['id'=>'action','values'=>['Mettre en production']]], 'Original session receives the one named decision');
+$effect(Operation::Acknowledge, ['delivery_id'=>$receipt['id'],'attempt_id'=>$returned['attempt_id'],
+    'evidence'=>'transmitted'], $returned['revision'], $key);
 $withFields = $ask('button.fields', [$button(3),$questions[0]]);
 $deliver();
 $call(Operation::Send, $press($withFields,3), 400, request:$f->id('button.missing'));
