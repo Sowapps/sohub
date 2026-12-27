@@ -1,5 +1,7 @@
 # Visual system · proposal
 
+The [named action](action.html) reuses the question surface, legend, required fields and full-width accent button. Keep the subject in bold. Leave the byte counter out when there are no editable fields. Keep the deadline and use the existing status region for expiry, replacement, uncertainty or a confirmed response. A long label wraps within the button. Plan cards retain GO only.
+
 Use the existing plan heading for the readable title with a revision suffix only after the initial proposal. Repeat that title in the drawer and review control. Keep delivery evidence in the single secondary text line under the bubble and reuse the detail sheet. For launch recovery, place one localized reason above the existing full-width button. Keep the version visible below it.
 
 [Plan and cancellation states](controls-ax.html) reuse the full-width accent GO button, the existing stop icon in Details and the inline status below it. Use a short text result, green only for a confirmed dismissal, amber for uncertainty. Keep a single decision control in both card locations. Do not add a second reply box or move the conversation.

@@ -1,0 +1,101 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Named action</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f1ed;color:#1d1d1f;font:16px/1.4 system-ui;overflow-wrap:anywhere}
+main{width:min(100%,480px);margin:auto;min-height:100dvh;background:white;padding:12px;border-top:4px solid #c2410c}
+header,li{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+header{padding-bottom:10px;border-bottom:1px solid #eee}
+article{width:94%;margin:16px 0;background:#f1eeea;border-radius:16px;padding:12px}
+h1,h2,p,ol,dl,dd{margin:0}h1,h2{font-size:1.0625rem}
+small,dt,li p{color:#605e5c;font-size:.84rem}
+fieldset{display:grid;min-width:0;gap:12px;background:#fff8f2;border:1px solid #c2410c;border-radius:14px;padding:14px;margin:0 0 8px}
+legend{font-weight:700;color:#c2410c;font-size:.9375rem;padding:0 6px}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr));gap:8px}
+dl div{padding:8px 10px;background:white;border-radius:10px}dd{font-weight:700}
+ol{list-style:none;padding:0;border-top:1px solid #f3d9c4}
+li{padding:8px 0;border-bottom:1px solid #f3d9c4;row-gap:2px}li p{width:100%;font-size:.9375rem}
+button{font:inherit;min-height:44px;background:white;color:#c2410c;border:0;border-radius:10px;padding:8px;cursor:pointer}
+.go{background:#c2410c;color:white;font-weight:700;font-size:1.0625rem}
+.review{display:block;margin:auto;border-left:3px solid currentColor;font-size:.9375rem}
+aside{margin:16px 0 16px auto;width:85%;border-radius:16px;background:#ffeddc;padding:12px}
+dialog{color:inherit;padding:18px;border:0;border-radius:20px 20px 0 0;width:min(480px,100%);max-width:100%;max-height:92dvh;margin:auto auto 0}
+dialog::backdrop{background:#0005}
+.row{width:100%;color:inherit;text-align:left;border-bottom:1px solid #eee}
+output{color:#176b3e;font-weight:600}
+[hidden]{display:none}
+
+main{padding:0 12px 12px}
+header{padding-top:8px}
+article{margin:12px 0}
+fieldset{margin:10px 0 0}
+fieldset>button{width:100%;overflow-wrap:anywhere}
+label{display:grid;gap:6px}
+input{font:inherit;width:100%;min-width:0;border:1px solid #8e8279;border-radius:10px;padding:10px}
+button:focus-visible{outline:2px solid #95310b;outline-offset:3px}
+output{font-size:.92rem}
+aside{margin:0 0 0 auto;font-size:.94rem}
+dialog article{width:100%;background:white;padding:0}
+footer{padding:14px 0;border-top:1px solid #ede5db}
+</style>
+<main lang="fr">
+<header><strong>ADP OS Claude</strong><button id="open">Interactions ›</button></header>
+<article id="release">
+<p>Les tests sont passés. La version est prête.</p>
+<fieldset>
+<legend>Réponse demandée</legend>
+<strong>Omniscenda v1.2.3</strong>
+<button class="go">Mettre en production</button>
+<small>Répondre avant le 28/12 à 11 h 30</small>
+<output hidden>Réponse envoyée</output>
+</fieldset>
+<small>ADP OS Claude · 11 h 30</small>
+</article>
+<aside id="answer" hidden>Omniscenda v1.2.3 · Mettre en production</aside>
+<article id="report">
+<p>À quelle équipe faut-il transmettre le compte rendu ?</p>
+<fieldset>
+<legend>Réponse demandée</legend>
+<strong>Compte rendu de la recette</strong>
+<label>Équipe (obligatoire)<input required autocomplete="off"></label>
+<button class="go">Transmettre</button>
+<small>Répondre avant le 28/12 à 11 h 32</small>
+<output hidden>Réponse envoyée</output>
+</fieldset>
+<small>ADP OS Claude · 11 h 32</small>
+</article>
+<footer><small>Maquette interactive · Données fictives · Aucune opération réelle</small></footer>
+<dialog>
+<header><strong>Interactions</strong><button id="close">Fermer</button></header>
+<button class="row" data-card="release">Omniscenda v1.2.3</button>
+<button class="row" data-card="report">Compte rendu de la recette</button>
+</dialog>
+</main>
+<script>
+const dialog=document.querySelector('dialog');
+document.getElementById('open').onclick=()=>dialog.showModal();
+document.getElementById('close').onclick=()=>dialog.close();
+for(const row of dialog.querySelectorAll('.row'))row.onclick=()=>{
+    const card=document.getElementById(row.dataset.card);
+    const place=document.createComment('card');
+    card.replaceWith(place);
+    for(const entry of dialog.querySelectorAll('.row'))entry.hidden=true;
+    dialog.append(card);
+    dialog.onclose=()=>{
+        place.replaceWith(card);
+        for(const entry of dialog.querySelectorAll('.row'))entry.hidden=false;
+        dialog.onclose=null;
+    };
+};
+for(const button of document.querySelectorAll('.go'))button.onclick=()=>{
+    const box=button.parentElement, input=box.querySelector('input');
+    if(input && !input.value.trim()){input.value='';input.reportValidity();return;}
+    if(input)input.disabled=true;
+    button.hidden=box.querySelector('small').hidden=true;
+    box.querySelector('output').hidden=false;
+    if(!input)document.getElementById('answer').hidden=false;
+};
+</script>
+</html>

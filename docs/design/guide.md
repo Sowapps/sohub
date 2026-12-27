@@ -1,5 +1,9 @@
 # Interface guide
 
+## One named action
+
+Use the [action study](action.html) for a request with one named outcome. Show its subject and release above the button. Put any requested fields between them. The thread and the interaction drawer use the same live card. A named action replaces the generic submit button. Only an explicit press submits it. Reading the request, pressing Enter in a field or closing the drawer makes no decision. Show receipt or closure in place of the action. Never claim that a deployment ran.
+
 ## Mobile control
 
 The existing review shortcut must work after a cold start with five visible messages. Use one bounded page of authorized interactions. Keep the history cursor and scroll position unchanged. Opening it uses the [same plan detail](plan-title.html) as the drawer. An expired question remains readable in the drawer with no active answer control.
