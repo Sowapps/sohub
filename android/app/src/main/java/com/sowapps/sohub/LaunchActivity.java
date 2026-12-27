@@ -10,6 +10,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
 import androidx.browser.customtabs.CustomTabsCallback;
+import androidx.browser.customtabs.CustomTabsSession;
 import androidx.browser.trusted.TrustedWebActivityIntentBuilder;
 import com.google.androidbrowserhelper.trusted.LauncherActivity;
 import com.google.androidbrowserhelper.trusted.SessionStore;
@@ -24,6 +25,8 @@ public final class LaunchActivity extends LauncherActivity {
     private static final String KEEP_ALIVE = "android.support.customtabs.extra.KEEP_ALIVE";
     private static final String PHASE = "sohub.launch";
     private static final String STARTED_AT = "sohub.startedAt";
+    private static final String REASON = "sohub.reason";
+    private String reason;
     private final LaunchState state = new LaunchState();
     private final Handler timer = new Handler(Looper.getMainLooper());
     private long startedAt = -1;
@@ -40,19 +43,32 @@ public final class LaunchActivity extends LauncherActivity {
         if (isFinishing()) return; // A duplicate launcher, or a redirect to the application task.
         String previous = saved == null ? null : saved.getString(PHASE);
         if (LaunchState.Phase.RECOVERY.name().equals(previous)) {
-            recover("restored");
+            recover(saved.getString(REASON, "restored"));
         } else if (LaunchState.Phase.STARTED.name().equals(previous)) {
             // Resume only the observation. The browser already received the original intent.
             observe(saved.getLong(STARTED_AT, -1));
+        } else if (LaunchState.uncertainShare(previous, Intent.ACTION_SEND.equals(getIntent().getAction())
+                || Intent.ACTION_SEND_MULTIPLE.equals(getIntent().getAction()))) {
+            recover("share-interrupted");
         } else if (previous != null && !LaunchState.Phase.WAITING.name().equals(previous)) {
             finish();
         } else {
+            // Draw the mark locally. Browser startup must not wait for a bitmap transfer.
+            android.widget.ImageView sign = new android.widget.ImageView(this);
+            sign.setImageResource(R.drawable.sign);
+            sign.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
+            setContentView(sign);
             timer.postDelayed(() -> recover("timeout"), 10_000);
-            try {
-                launchTwa();
-            } catch (RuntimeException unavailable) {
-                recover("launch-refused");
-            }
+            open();
+        }
+    }
+
+    private void open() {
+        if (isFinishing() || isDestroyed() || state.phase() != LaunchState.Phase.WAITING) return;
+        try {
+            launchTwa();
+        } catch (RuntimeException unavailable) {
+            recover("launch-refused");
         }
     }
 
@@ -64,8 +80,19 @@ public final class LaunchActivity extends LauncherActivity {
             @Override
             public void launch(TrustedWebActivityIntentBuilder builder, CustomTabsCallback callback,
                     SplashScreenStrategy splash, Runnable finishImmediately, FallbackStrategy fallback) {
-                // The default callback finishes even if the browser immediately closes.
-                super.launch(builder, callback, splash, LaunchActivity.this::started, fallback);
+                // Observe the two helper milestones without transferring a splash or any shared URI.
+                SplashScreenStrategy progress = new SplashScreenStrategy() {
+                    public void onTwaLaunchInitiated(String provider, TrustedWebActivityIntentBuilder intent) {
+                        state.connecting();
+                    }
+
+                    public void configureTwaBuilder(TrustedWebActivityIntentBuilder intent,
+                            CustomTabsSession session, Runnable ready) {
+                        state.preparing();
+                        ready.run();
+                    }
+                };
+                super.launch(builder, callback, progress, LaunchActivity.this::started, fallback);
             }
         };
     }
@@ -111,7 +138,15 @@ public final class LaunchActivity extends LauncherActivity {
     @Override
     protected TwaLauncher.FallbackStrategy getFallbackStrategy() {
         // Do not pass an unverified browser a dictation fragment or a share.
-        return (context, builder, provider, callback) -> recover("no-provider");
+        return (context, builder, provider, callback) -> {
+            boolean home = Intent.ACTION_MAIN.equals(getIntent().getAction()) && getIntent().getData() == null;
+            if (state.retryConnection(home)) {
+                pending.destroy();
+                timer.postDelayed(this::open, 350);
+            } else {
+                recover(state.failure());
+            }
+        };
     }
 
     @Override
@@ -126,8 +161,9 @@ public final class LaunchActivity extends LauncherActivity {
             // Stop delayed service and splash callbacks before they can grant access to shared URIs.
             if (pending != null) pending.destroy();
         })) return;
+        this.reason = reason;
         Log.w("SoHubLaunch", reason);
-        LaunchRecovery.show(this);
+        LaunchRecovery.show(this, reason);
     }
 
     @Override
@@ -135,6 +171,7 @@ public final class LaunchActivity extends LauncherActivity {
         super.onSaveInstanceState(saved);
         saved.putString(PHASE, state.phase().name());
         saved.putLong(STARTED_AT, startedAt);
+        if (reason != null) saved.putString(REASON, reason);
     }
 
     @Override
@@ -142,6 +179,17 @@ public final class LaunchActivity extends LauncherActivity {
         state.close();
         timer.removeCallbacksAndMessages(null);
         super.onDestroy();
+    }
+
+    @Override
+    protected Uri getUrlForIntent(Intent intent) {
+        // Browser Helper also reads the original launch URL after getLaunchingUrl().
+        Uri url = super.getUrlForIntent(intent);
+        if (url != null && "https".equalsIgnoreCase(url.getScheme()) && url.getFragment() != null
+                && url.getFragment().toLowerCase(Locale.ROOT).contains("phone")) {
+            return url.buildUpon().fragment(null).build();
+        }
+        return url;
     }
 
     @Override

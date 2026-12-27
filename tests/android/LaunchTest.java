@@ -16,6 +16,21 @@ public final class LaunchTest {
     });
 
     public static void main(String[] args) {
+        LaunchState binding = new LaunchState();
+        assert binding.failure().equals("no-provider") && !binding.retryConnection(true);
+        binding.connecting();
+        assert !binding.retryConnection(false);
+        assert binding.retryConnection(true);
+        binding.connecting();
+        assert !binding.retryConnection(true);
+        LaunchState committed = new LaunchState();
+        committed.connecting();
+        committed.preparing();
+        assert committed.failure().equals("preparation") && !committed.retryConnection(true);
+        assert LaunchState.uncertainShare("WAITING", true);
+        assert !LaunchState.uncertainShare("WAITING", false);
+        assert !LaunchState.uncertainShare(null, true);
+        assert !LaunchState.uncertainShare("STARTED", true);
         final String event = "quality_enforcement.crash";
         Bundle details = new Bundle();
         details.putString("crash_reason", "private fixture");

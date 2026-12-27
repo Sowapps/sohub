@@ -1,5 +1,7 @@
 # Visual system · proposal
 
+Use the existing plan heading for the readable title with a revision suffix only after the initial proposal. Repeat that title in the drawer and review control. Keep delivery evidence in the single secondary text line under the bubble and reuse the detail sheet. For launch recovery, place one localized reason above the existing full-width button. Keep the version visible below it.
+
 [Plan and cancellation states](controls-ax.html) reuse the full-width accent GO button, the existing stop icon in Details and the inline status below it. Use a short text result, green only for a confirmed dismissal, amber for uncertainty. Keep a single decision control in both card locations. Do not add a second reply box or move the conversation.
 
 The [session command](session-au.html) sits above timing and closing controls. Use the existing screen-capture row, with a square stop symbol inside a circle, a full-width touch target and a description of its scope. Pair a user-enabled client preference with the name of the client. Never show a destructive confirmation for an ordinary dismissal. Keep technical version information in Details. Distinguish temporary automatic pictures with an expiry label and keep manual pictures under the existing policy.

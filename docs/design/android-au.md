@@ -9,6 +9,8 @@ On 26 December 2026 a phone returned to its home screen as soon as SoHub opened.
 
 ## Visual system
 
+Differentiate provider selection, connection, preparation, refusal, timeout, navigation, early return and interrupted sharing in localized text. Retain the reason on rotation. Show no raw provider error, address, token or shared item. An interrupted or uncertain share never retries automatically. A safely repeatable cold launch may reconnect before a handoff.
+
 Use the [phone palette and sizes](system.md). A single white page centers a short, left-aligned message with 18 dp or more on each side. The two-tone wordmark sits above a 22 sp heading and 16 sp text. The orange action spans the column and is at least 48 dp high. Keep the version visible in secondary type. Allow scrolling with large text. The dark navigation in the study is for review only.
 
 ## Cases

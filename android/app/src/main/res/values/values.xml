@@ -5,7 +5,17 @@
     <string name="recovery_wordmark" translatable="false"><font color="#c2410c">So</font>Hub</string>
     <string name="recovery_version" translatable="false">Android · %1$s</string>
     <string name="recovery_title">Opening interrupted</string>
-    <string name="recovery_detail">Full screen did not open. You can open the SoHub home page in your browser. This will not repeat a share.</string>
+    <string name="recovery_detail">%1$s You can open the SoHub home page without repeating a share.</string>
+    <string name="failure_provider">No compatible full-screen browser was found.</string>
+    <string name="failure_connection">Could not connect to the browser. Check for browser updates.</string>
+    <string name="failure_preparation">The browser could not prepare the full-screen view.</string>
+    <string name="failure_timeout">The browser took too long to start.</string>
+    <string name="failure_returned">The browser closed or returned without displaying SoHub.</string>
+    <string name="failure_navigation">The page could not load. Check your connection.</string>
+    <string name="failure_browser">The browser reported a page error.</string>
+    <string name="failure_refused">Android could not open the browser window.</string>
+    <string name="failure_launch">The app could not start full-screen mode.</string>
+    <string name="failure_share">Sharing was interrupted. Check the conversation before sharing again.</string>
     <string name="recovery_action">Open in browser</string>
     <string name="missing_title">No browser available</string>
     <string name="missing_detail">Enable or install a browser on this phone, then reopen SoHub.</string>

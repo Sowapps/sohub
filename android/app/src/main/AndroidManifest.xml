@@ -10,10 +10,6 @@
             <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="@string/launch_url"/>
             <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR" android:resource="@color/accent"/>
             <meta-data android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR" android:resource="@color/paper"/>
-            <meta-data android:name="android.support.customtabs.trusted.SPLASH_IMAGE_DRAWABLE" android:resource="@drawable/sign"/>
-            <meta-data android:name="android.support.customtabs.trusted.SPLASH_SCREEN_BACKGROUND_COLOR" android:resource="@color/paper"/>
-            <meta-data android:name="android.support.customtabs.trusted.SPLASH_SCREEN_FADE_OUT_DURATION" android:value="150"/>
-            <meta-data android:name="android.support.customtabs.trusted.FILE_PROVIDER_AUTHORITY" android:value="com.sowapps.sohub.files"/>
             <meta-data android:name="android.support.customtabs.trusted.METADATA_SHARE_TARGET" android:resource="@string/share_target"/>
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -48,12 +44,20 @@
         <activity android:name="com.google.androidbrowserhelper.trusted.NotificationPermissionRequestActivity"/>
         <!-- The browser binds it while the application is on screen. It hands out nothing by itself. -->
         <service android:name=".SpeechService" android:exported="true"/>
-        <provider android:name="androidx.core.content.FileProvider" android:authorities="com.sowapps.sohub.files"
-                android:grantUriPermissions="true" android:exported="false">
-            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/files"/>
-        </provider>
     </application>
     <queries>
+        <!-- Browser Helper enumerates HTTP handlers before matching Custom Tabs providers.
+             The recovery route looks up HTTPS handlers independently. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <category android:name="android.intent.category.BROWSABLE"/>
+            <data android:scheme="http"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <category android:name="android.intent.category.BROWSABLE"/>
+            <data android:scheme="https"/>
+        </intent>
         <intent><action android:name="android.support.customtabs.action.CustomTabsService"/></intent>
     </queries>
 </manifest>

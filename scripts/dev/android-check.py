@@ -165,7 +165,8 @@ def diagnose(phone):
     try:
         events = phone.adb('logcat', '-d', '-v', 'raw', '-t', '200', 'SoHubLaunch:W', '*:S')
         allowed = {'early-return', 'navigation-failed', 'browser-error', 'activity-refused', 'launch-refused',
-                   'timeout', 'no-provider', 'restored', 'speech-unavailable'}
+                   'timeout', 'no-provider', 'restored', 'speech-unavailable', 'connection',
+                   'preparation', 'share-interrupted'}
         seen = [line for line in events.splitlines() if line in allowed]
         if seen:
             indicators.append('Recent launcher indicators: ' + ', '.join(seen[-5:]))

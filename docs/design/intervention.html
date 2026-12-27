@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Intervention dans le travail en cours</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f1ed;color:#1d1d1f;font:16px/1.45 system-ui}main{max-width:480px;padding:16px;margin:auto;background:white;border-top:4px solid #c2410c;min-height:100vh}
+header{border-bottom:1px solid #eee;padding-bottom:12px}
+article{margin:16px 0 16px auto;width:fit-content;max-width:94%;background:#ffeddc;border-radius:16px 16px 4px 16px;padding:10px 14px}
+small{display:block;color:#605e5c;margin-top:6px}button{border:none;background:#c2410c;color:white;border-radius:12px;padding:12px;font:inherit;width:100%;cursor:pointer}
+</style>
+<main><header><strong>ADP SoHub Codex</strong><small>Travail en cours</small></header>
+<article>Vérifie aussi le démarrage.<small>En file chez le destinataire</small></article>
+<article>Teste la reprise d’une photo.<small id="state" aria-live="polite">En attente chez SoHub</small></article>
+<button type="button">Forcer l’envoi</button><small>Simulation · Une étape par appui</small></main>
+<script>
+const labels=['Intervention demandée · En attente','Demande transmise au client','Pris en compte par le client'];
+document.querySelector('button').onclick=function(){
+ document.querySelector('#state').textContent=labels.shift();
+ this.textContent='Étape suivante';
+ this.hidden=!labels.length;
+};
+</script></html>

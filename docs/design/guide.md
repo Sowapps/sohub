@@ -1,5 +1,11 @@
 # Interface guide
 
+## Mobile control
+
+Use the [plan title](plan-title.html) as the visible name. Omit internal identifiers and the initial revision, including in history. Identify later revisions by number and keep approval bound to the exact proposal.
+
+For [active delivery](intervention.html), distinguish waiting in the hub, a native queue, an intervention request and confirmed client input. State when earlier messages have priority. Never imply interruption from a queue observation. For [Android recovery](android-au.html), state which step failed and offer a deliberate way to open the public home page. Never embed raw errors or private data.
+
 ## One plan decision and one cancellation per press
 
 The [AX study](controls-ax.html) supersedes every second plan action in the earlier studies. The operator requires GO alone. Use the normal composer for amendments. Keep historical answers readable and hide every decision on a superseded plan. Keep the same semantics in the drawer.

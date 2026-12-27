@@ -3,7 +3,17 @@
 <resources>
     <string name="model_title">SoHub · Dictée sur ce téléphone</string>
     <string name="recovery_title">Ouverture interrompue</string>
-    <string name="recovery_detail">Le mode plein écran ne s’est pas ouvert. Vous pouvez accéder à l’accueil de SoHub dans votre navigateur. Les partages ne sont pas repris ici.</string>
+    <string name="recovery_detail">%1$s Vous pouvez ouvrir l’accueil de SoHub sans reprendre les partages.</string>
+    <string name="failure_provider">Aucun navigateur compatible avec le plein écran n’a été trouvé.</string>
+    <string name="failure_connection">La connexion au navigateur a échoué. Vérifiez que votre navigateur est à jour.</string>
+    <string name="failure_preparation">Le navigateur n’a pas pu préparer le plein écran.</string>
+    <string name="failure_timeout">Le navigateur a mis trop de temps à démarrer.</string>
+    <string name="failure_returned">Le navigateur s’est fermé ou a rendu la main avant la fin de l’ouverture.</string>
+    <string name="failure_navigation">Le chargement de la page a échoué. Vérifiez votre connexion.</string>
+    <string name="failure_browser">Le navigateur a signalé une erreur sur la page.</string>
+    <string name="failure_refused">Android n’a pas pu ouvrir la fenêtre du navigateur.</string>
+    <string name="failure_launch">L’application n’a pas pu démarrer le plein écran.</string>
+    <string name="failure_share">Partage interrompu. Vérifiez la conversation avant de partager à nouveau.</string>
     <string name="recovery_action">Ouvrir dans le navigateur</string>
     <string name="missing_title">Aucun navigateur disponible</string>
     <string name="missing_detail">Activez ou installez un navigateur sur ce téléphone, puis rouvrez SoHub.</string>

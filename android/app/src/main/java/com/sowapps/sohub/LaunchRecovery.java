@@ -35,8 +35,23 @@ final class LaunchRecovery {
         return chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, choices.toArray(new Intent[0]));
     }
 
-    static void show(Activity activity) {
+    static void show(Activity activity, String reason) {
         activity.setContentView(R.layout.recovery);
+        int detail = switch (reason) {
+            case "no-provider" -> R.string.failure_provider;
+            case "connection" -> R.string.failure_connection;
+            case "preparation" -> R.string.failure_preparation;
+            case "timeout" -> R.string.failure_timeout;
+            case "early-return" -> R.string.failure_returned;
+            case "navigation-failed" -> R.string.failure_navigation;
+            case "browser-error" -> R.string.failure_browser;
+            case "activity-refused" -> R.string.failure_refused;
+            case "launch-refused" -> R.string.failure_launch;
+            case "share-interrupted" -> R.string.failure_share;
+            default -> R.string.recovery_title;
+        };
+        TextView explanation = activity.findViewById(R.id.recovery_detail);
+        explanation.setText(activity.getString(R.string.recovery_detail, activity.getString(detail)));
         TextView version = activity.findViewById(R.id.recovery_version);
         version.setText(activity.getString(R.string.recovery_version, BuildConfig.VERSION_NAME));
         Button action = activity.findViewById(R.id.recovery_action);

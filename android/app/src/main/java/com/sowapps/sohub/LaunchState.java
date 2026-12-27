@@ -6,6 +6,24 @@ final class LaunchState {
     enum Phase { WAITING, STARTED, RECOVERY, DONE }
     private Phase phase = Phase.WAITING;
     private boolean visible = true; // No proof of a handoff before the first pause.
+    private boolean retried;
+    private String failure = "no-provider";
+
+    void connecting() { failure = "connection"; }
+    void preparing() { failure = "preparation"; }
+    String failure() { return failure; }
+
+    // Never start a second activity after intent preparation or an uncertain share.
+    boolean retryConnection(boolean plainHome) {
+        if (!plainHome || retried || phase != Phase.WAITING || !"connection".equals(failure)) return false;
+        retried = true;
+        failure = "no-provider";
+        return true;
+    }
+
+    static boolean uncertainShare(String savedPhase, boolean sharing) {
+        return sharing && Phase.WAITING.name().equals(savedPhase);
+    }
 
     Phase phase() { return phase; }
 
