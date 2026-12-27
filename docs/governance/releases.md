@@ -1,5 +1,11 @@
 # Release scope and deferred work
 
+## Delivery and decisions · v1.2.0-r20 development candidate · 27 December 2026
+
+The [acceptance cases](acceptance.md) cover reversible deferred input, busy interventions, explicit external decisions, old views and message options during recovery. On the development host the terminal relay keeps deferred input available to the sender until it can be delivered. A request to intervene includes preceding pending messages in order. A pre-existing native queue cannot safely be rewritten. Upgrade the hub before the driver. This includes additive migrations for request resolution and transient session observations. See [the study](../design/delivery-r20.html) and [agent interface](../agent.md#closing-a-request).
+
+The operator confirmed the r19 Android launch without another sign-in and supplied an image showing the chat without a browser address bar. This verifies that combination on the tested phone only. Keep the r20 installation and return from Home as separate device checks. Workstation enrollment still needs the target host. Version 1.1 remains fully implemented and awaits stable approval.
+
 ## Named decisions and Android startup · v1.2.0-r19 development candidate · 27 December 2026
 
 The operator approved one named decision with optional fields for a proposed production release. The [same card](../design/action.html) works in the thread and in Interactions. Record the person's answer once and keep it bound to the exact version. Deployment belongs to the requesting project. Use a fictional release for acceptance.

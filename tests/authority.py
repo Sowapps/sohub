@@ -61,3 +61,24 @@ with tempfile.TemporaryDirectory() as tmp:
             continue
         raise AssertionError('Unnamed tag or different commit')
 print('Plan boundary passed.')
+
+adp = runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/dev/adp.py'))
+from unittest.mock import patch
+from uuid import uuid4
+import subprocess as sp
+card = dict(contact=str(uuid4()),message_id=str(uuid4()))
+sample = dict(approval='GO',scope=['mobile'],keyboard_card=card)
+assert adp['card_intent'](dict(approval='GO')) is None
+for case in [dict(sample,approval='pending'),dict(sample,scope=[]),dict(sample,keyboard_card={}),
+             dict(sample,keyboard_card=dict(card,message_id='latest'))]:
+    try:
+        adp['card_intent'](case)
+        raise AssertionError('Invalid closure intent')
+    except ValueError:
+        pass
+with patch.object(sp,'run',return_value=sp.CompletedProcess([],0)) as run:
+    intent = adp['card_intent'](sample)
+    adp['settle_card'](intent)
+    assert run.call_args.args[0][-4:]==['resolve',card['contact'],intent['request'],intent['expires_at']]
+    assert json.loads(run.call_args.kwargs['input'])==dict(message_id=card['message_id'],resolution='handled')
+print('Exact operator card and refusal of ambiguous keyboard decisions passed.')

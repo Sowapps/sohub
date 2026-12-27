@@ -21,6 +21,12 @@ For a requested file or important link, include a readable message and optional 
 
 Choose one of `inline`, `icon`, `full` or `card` for one action. `row` and `stack` hold up to six. An optional icon matches the action, `link` for `open` or `download` for `download`. Keep forms and images separate from this action group. See the [mobile protocol](protocol/mobile-au.md).
 
+### Closing a request
+
+For an operator decision on the keyboard, the holder checks the exact published request and records the external decision. If the approval starts a plan with a live mobile card, include its paired contact and original message ID in `keyboard_card` in the private opening record. The launcher requests `handled` for exactly that card. For other external decisions use `sohub_resolve` with `handled`. When the issuer withdraws an open request, use `closed`. Neither state creates an approval. Leave unrelated open requests alone. A phone answer already settles its own request. Do not send a second decision. If the mapping is unclear, stop that action and verify the original. If the receipt is missing, verify the existing request before retrying the same intent. Never relaunch work from a delayed GO for an already executed plan.
+
+Use the original session. Supply the usual `contact`, `request` and `expires_at` within five minutes, plus `message_id` and `resolution`. The hub rechecks both parties and the original question under lock. Never infer a decision from silence. Sessions that have not refreshed their tool list can use the one-shot adapter below.
+
 ### Custom response button
 
 Use `sohub_question` with the usual routing fields, `message` and `form`. The following example asks for a response about a fictional release. Pressing the button sends an answer. It cannot deploy software, approve a plan or grant a client permission. Keep the requested release in the subject. Check the returned parent against the original message before interpreting a decision. If the running client still advertises the old form schema, use the [one-shot call](#one-shot-call-without-native-tools) from the current checkout after checking the route. Do not start a second conversation.

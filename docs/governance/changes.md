@@ -1,5 +1,9 @@
 # How our working practices change
 
+## 27 December 2026 · Decisions taken outside the phone
+
+The operator reported actionable cards for already completed plans. [Closing a request](../agent.md#closing-a-request) replaces reliance on the mobile reply alone. The holder matches the external decision and records the exact card. The opening hook in [adp.py](../../scripts/dev/adp.py) checks the selected card format and mobile scope. The session endpoint checks ownership and authoritative state. Neither infers approval from text. [Authority](../../tests/authority.py), [simultaneous answers](../../tests/access/resolution.php) and [the drawer](../../tests/access/review-plan.cjs) cover the boundary. Human review still connects the original operator statement to that ID.
+
 ## 27 December 2026 · Progress updates and final reports
 
 The operator asked both supervisors to identify the plan in progress and reserve the next-step line for final reports. This supersedes requiring that line on every message and showing assignment counts or quota readings during execution. Follow the [shared rule](../../AGENTS.md#operator-communication) from the first approved operation onward. Plan estimates and final measurements remain required.

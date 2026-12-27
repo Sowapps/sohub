@@ -1,5 +1,15 @@
 # Acceptance cases
 
+## Delivery and decisions · v1.2.0-r20
+
+| Case | Expected observation | Counterexample and evidence |
+| --- | --- | --- |
+| RD1 · Intervene | During work, keep deferred inputs reversible. Request an intervention through a group of four with a picture. Preserve order and observe one receipt after driver replacement. | [Terminal](../../tests/terminal.py) checks drafts, replay and unrelated queued input. [Controller](../../tests/access/activity.php) forbids a second dispatch and cross-session reports. |
+| RD2 · Resolve | The exact issuing session can close one request or record a decision made elsewhere. Keep the original and the separate open request. | [Resolution](../../tests/access/resolution.php) blocks a stale answer across a concurrent commit. [Authority](../../tests/authority.py) refuses ambiguous keyboard decisions. |
+| RD3 · Read status | The phone distinguishes a request, a queued input and observed processing. Off-screen closure removes GO. | [Force](../../tests/access/force.cjs) separates withdrawal and steering. [Drawer](../../tests/access/review-plan.cjs) tests a distant stale card and lost receipt. |
+| RD4 · Inspect | Long press, context menu and overflow expose known time and delivery facts before text arrives. Keep the panel open across recovery. | [Pending menu](../../tests/access/pending-menu.cjs) withholds unavailable actions and checks photos, quotation and form controls. |
+| RD5 · Deliver | Compare the serving revision, both existing bindings and signed package with the previous version. | Separate release and recovery suites from the physical phone check. No real deployment decision for another project. |
+
 ## Named decisions and Android startup · v1.2.0-r19
 
 | Requirement | Scenario and acceptance criterion | Refusal or limit |

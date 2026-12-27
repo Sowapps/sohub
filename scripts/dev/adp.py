@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Select a bound conversation. Selection never transfers the project."""
+from datetime import datetime, timedelta, timezone
 import fcntl
 import hashlib
 import re
@@ -191,6 +192,34 @@ def locked(directory):
         yield
 
 
+def card_intent(record):
+    """Only an exact, previously reconciled card may be closed on keyboard approval."""
+    if 'keyboard_card' not in record:
+        return None
+    card = record['keyboard_card']
+    if (record['approval'] != 'GO' or 'mobile' not in record['scope'] or not isinstance(card, dict)
+            or set(card) != {'contact','message_id'}
+            or any(not isinstance(value,str) or str(uuid.UUID(value)) != value for value in card.values())):
+        raise ValueError('Verify the keyboard decision and its original mobile card')
+    return dict(card, request=str(uuid.uuid4()), resolution='handled',
+                expires_at=(datetime.now(timezone.utc)+timedelta(minutes=4)).strftime('%Y-%m-%dT%H:%M:%SZ'))
+
+
+def settle_card(intent):
+    # The same adapter checks the current process, bound contact and exact receipt.
+    cmd = [sys.executable,'-IB',str(ROOT/'scripts/dev/agent.py'),'resolve',
+           intent['contact'],intent['request'],intent['expires_at']]
+    try:
+        result = sp.run(cmd, input=json.dumps(dict(message_id=intent['message_id'],resolution='handled')),
+                        cwd=ROOT, timeout=22, text=True, capture_output=True)
+        if not result.returncode:
+            print('Keyboard decision acknowledged for the linked card.')
+            return
+    except (OSError,sp.SubprocessError):
+        pass
+    print('Plan active. Card closure unconfirmed. Verify the original request before retrying.', file=sys.stderr)
+
+
 def activate(directory, plan):
     with locked(directory):
         available(directory, plan)
@@ -200,9 +229,18 @@ def activate(directory, plan):
         if (record['plan'] != plan or record['approval'] != 'GO' or not record['evidence'].strip()
                 or not record['scope'] or record['base'] != git('rev-parse','HEAD')):
             raise ValueError('Unverified plan')
+        intent = card_intent(record)
+        if intent:
+            record['card_receipt_request'] = intent
+            pending = source.with_suffix('.decision')
+            with pending.open('x') as out:
+                json.dump(record,out)
+            pending.replace(source)
         # Link exclusively so a concurrent or unrelated approval cannot be replaced.
         os.link(source, directory/'active.json', follow_symlinks=False)
         source.unlink()
+    if intent:
+        settle_card(intent)
 
 
 def inventory(folder, create=False):

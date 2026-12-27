@@ -1,5 +1,7 @@
 # Resume here · 27 December 2026
 
+The [delivery and decisions candidate](../../docs/governance/releases.md) keeps waiting inputs available for intervention on the Forge. Check the serving revision and reload the two linked relays after migration. Keep the encrypted backup. Use the [exact card](../../docs/agent.md#closing-a-request) for a decision made at the keyboard. Mobile and terminal observations remain separate.
+
 Read this page and the head of the private log. Open other documents only when the task needs them.
 
 - **Documentation** covers [team introductions and terminal recovery](../../docs/governance/changes.md). No client memory is required. The last application revision is `4d5dc43c29`. Android reached the recovery screen on r16. Keep successful full-screen launch open alongside the [retained needs](../../docs/governance/releases.md).
