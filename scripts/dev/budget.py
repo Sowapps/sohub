@@ -42,12 +42,21 @@ def message(report, budget, action, eta=None, active=None):
     high = crossed(counts, budget)
     if action == 'alert' and not high:
         return None
-    alert = action == 'alert'
-    title = 'Seuil de consommation atteint' if alert else 'Bilan de consommation'
-    lines = [f"**{report['plan']} · {title}**"]
+    if action in ('alert','report'):
+        # Older callers may supply a private assignment count. Never send it.
+        if ((active is not None and (type(active) is not int or active < 0))
+                or not isinstance(eta,str) or not re.fullmatch(CLOCK+'(?:–'+CLOCK+')?',eta)):
+            raise ValueError()
+        next_step = ("Je vais limiter les lectures répétées et poursuivre la recette."
+                     if action == 'alert' else "Je vais terminer les vérifications de clôture.")
+        return (f"**Plan {report['plan']}** — J’ai vérifié les relevés de consommation. "
+                f"{next_step} Fin estimée à {eta.replace(':', ' h ')}.")
+    if action != 'preview':
+        raise ValueError()
+    lines = [f"**{report['plan']} · Bilan de consommation**"]
     if report['gaps']:
         lines.append("Valeurs observées uniquement.")
-    for field in high if alert else LABELS:
+    for field in LABELS:
         target = ' / '+number(budget[field]) if field in budget else ''
         measured = number(counts[field]) if counts[field] or not report['gaps'] else "inconnu"
         lines.append(f"- {LABELS[field].capitalize()} — {measured}{target}")
@@ -56,18 +65,7 @@ def message(report, budget, action, eta=None, active=None):
             lines.append("Les tokens de Claude sont inclus. Son nombre d’appels est inconnu.")
         else:
             lines.append("Relevé partiel. Les données manquantes restent inconnues.")
-    if action == 'preview':
-        lines.append("Seuil atteint — "+(', '.join(high) if high else 'aucun'))
-    if alert:
-        lines.append("Alerte à "+str(budget['percent'])+" % du budget du plan.")
-    if action in ('alert','report'):
-        if (type(active) is not int or active < 0 or not isinstance(eta,str)
-                or not re.fullmatch(CLOCK+'(?:–'+CLOCK+')?',eta)):
-            raise ValueError()
-        suffix = 's' if active > 1 else ''
-        lines.append(f"Fin estimée {eta.replace(':', ' h ')} · {active} mission{suffix} déléguée{suffix} active{suffix}.")
-        lines.append("**Suite —** Je réduis les lectures et vérifications répétées en conservant la recette."
-                     if alert else "**Suite —** Je termine les vérifications de clôture et transmets le résultat.")
+    lines.append("Seuil atteint — "+(', '.join(high) if high else 'aucun'))
     return '\n'.join(lines)
 
 
@@ -131,7 +129,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action',choices=['preview','alert','report'],nargs='?',default='preview')
     parser.add_argument('--eta',help='Estimated end, HH:MM or HH:MM–HH:MM')
-    parser.add_argument('--active',type=int,help='Current count of active assignments')
+    parser.add_argument('--active',type=int,help=argparse.SUPPRESS)
     args = parser.parse_args()
     os.umask(0o077)
     record = EFFORT['record_for'](ROOT)

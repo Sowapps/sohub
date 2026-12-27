@@ -1,5 +1,11 @@
 # How our working practices change
 
+## 27 December 2026 · Progress updates and final reports
+
+The operator asked both supervisors to identify the plan in progress and reserve the next-step line for final reports. This supersedes requiring that line on every message and showing assignment counts or quota readings during execution. Follow the [shared rule](../../AGENTS.md#operator-communication) from the first approved operation onward. Plan estimates and final measurements remain required.
+
+Review human messages against R7, S13–S14 and S28–S33 in the [blind comparison](authoring.md). The [budget helper](../../scripts/dev/budget.py) keeps counters in the local preview and sends only progress when authorized. Verify the [mobile and local outputs](../../tests/test_budget.py) and [case structure](../../tests/test_policy.py).
+
 ## 27 December 2026 · Cross-project introductions and terminal ownership
 
 The operator requires both clients to identify the sender before the subject. This replaces purpose-first guidance. For a draft the operator will forward, use third person and let the recipient propose how to meet the need. Review against [the shared rule](../../AGENTS.md#operator-communication) and R12, S26–S27 in [the writing guide](authoring.md). This is a review check. No script grants permission to contact another team.

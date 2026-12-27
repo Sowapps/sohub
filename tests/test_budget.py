@@ -39,10 +39,28 @@ class Budget(unittest.TestCase):
         self.assertIsNone(message(self.usage,self.budget,'alert'))
         for key in ('calls','output','fresh'):
             report = dict(self.usage, total={**self.usage['total'],key:self.budget[key]*8//10})
-            self.assertIn('80 %',message(report,self.budget,'alert','21:00–21:10',2))
+            self.assertIn('21 h 00–21 h 10',message(report,self.budget,'alert','21:00–21:10',2))
+            self.assertIn('Seuil atteint — '+key,message(report,self.budget,'preview'))
             with self.assertRaises(ValueError):
                 message(report,self.budget,'alert','tomorrow',0)
         self.assertFalse(self.posts)
+
+    def test_mobile_updates_keep_measurements_private(self):
+        self.usage['total']['calls'] = 8
+        self.usage['gaps'] = ['Claude helper call count unavailable']
+        for action in ('alert','report'):
+            text = api['message'](self.usage,self.budget,action,'14:30')
+            self.assertEqual(text,api['message'](self.usage,self.budget,action,'14:30',37))
+            self.assertIn('Plan EX',text)
+            self.assertIn('J’ai vérifié',text)
+            self.assertIn('Je vais',text)
+            self.assertIn('14 h 30',text)
+            self.assertNotRegex(text,r'Suite|mission|appel|cache|token|Claude|%|8 / 10')
+            with self.assertRaises(ValueError):
+                api['message'](self.usage,self.budget,action)
+        preview = api['message'](self.usage,self.budget,'preview')
+        self.assertIn('8 / 10',preview)
+        self.assertIn('Claude',preview)
 
     def test_unknown(self):
         self.usage.update(gaps=['no Codex responses'],total=dict.fromkeys(self.usage['total'],0))
