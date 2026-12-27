@@ -67,6 +67,20 @@ module.exports = async function mobileGeometry(context,base) {
         await log.locator('.outgoing blockquote').waitFor();
         await page.waitForFunction(()=>!document.querySelector('#conversation').getAnimations().length);
         await check('opened');
+        // A missing quote can arrive after the initial reader position was applied.
+        const lateQuote = await log.evaluate(async el=>{
+            const frame = async ()=>{await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame);};
+            const quote = el.querySelector('blockquote bdi');
+            const original = quote.textContent;
+            quote.textContent = '…';
+            await frame();
+            el.scrollTop = el.scrollHeight;
+            await frame();
+            quote.textContent = original;
+            await frame();
+            return el.scrollHeight-el.scrollTop-el.clientHeight;
+        });
+        assert(Math.abs(lateQuote)<=2,'Late quote displaced the latest message by '+lateQuote);
         // Simulate the keyboard shrinking the history in the same frame
         // as a scroll. No pinch zoom and no intervening scroll event.
         const offsets = await log.evaluate(async el=>{

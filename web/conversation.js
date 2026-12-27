@@ -94,7 +94,11 @@
     // A deliberate jump outranks the pre-keyboard reading position even
     // when the field loses focus before the resize callback.
     log.addEventListener('sohub-reveal',remember);
-    new MutationObserver(position).observe(log, {childList: true});
+    // A quote fetched outside the five recent messages can wrap after the
+    // articles have been placed. Only rows and quote changes need repositioning.
+    new MutationObserver(records => {
+        if (records.some(({target}) => target === log || target.closest('blockquote'))) position();
+    }).observe(log, {childList: true, subtree: true});
     new ResizeObserver(position).observe(log);
     new MutationObserver(() => {
         if (!active) {
