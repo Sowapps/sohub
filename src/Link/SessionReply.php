@@ -54,6 +54,15 @@ final readonly class SessionReply implements SessionPublisher
         return $this->call(Operation::Send, $intent)->id;
     }
 
+    public function resolve(\stdClass $args): \stdClass
+    {
+        $result = $this->call(Operation::Resolve, (array) $args);
+        if ($result->id !== $args->input->message_id || $result->resolution !== $args->input->resolution) {
+            throw new UnexpectedValueException('Unconfirmed closure.');
+        }
+        return $result;
+    }
+
     public function peers(\stdClass $args, bool $write): \stdClass
     {
         return $this->call($write ? Operation::PeerSend : Operation::Peers, (array) $args);

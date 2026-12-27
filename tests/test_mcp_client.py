@@ -55,7 +55,7 @@ class Protocol(unittest.TestCase):
         self.assertEqual([1, 2, 3], [item['id'] for item in answers])
         self.assertEqual('2025-06-18', answers[0]['result']['protocolVersion'])
         self.assertEqual({'sohub_post', 'sohub_plan', 'sohub_start', 'sohub_status',
-                          'sohub_peers', 'sohub_peer_send', 'sohub_question', 'sohub_route'},
+                          'sohub_peers', 'sohub_peer_send', 'sohub_question', 'sohub_resolve', 'sohub_route'},
                          {item['name'] for item in answers[1]['result']['tools']})
 
     def test_invalid_messages(self):
@@ -145,6 +145,16 @@ class Dispatch(unittest.TestCase):
         self.assertEqual({'dialogue_id':grant},json.loads(seen[3][1]))
         self.assertEqual(['peer-send',contact,args['request'],args['expires_at']],seen[4][0])
         self.assertEqual({'dialogue_id':grant,'text':'One message'},json.loads(seen[4][1]))
+
+    def test_resolution(self):
+        seen = []
+        args = route(message_id=str(uuid.uuid4()), resolution='handled')
+        with patch.dict(bridge, run=lambda argv, body: seen.append((argv, body)) or (0, 'ok')):
+            invoke('sohub_resolve', args)
+            self.assertTrue(invoke('sohub_resolve', dict(args, resolution='GO'))['isError'])
+        self.assertEqual(len(seen), 1)
+        self.assertEqual(seen[0][0], ['resolve',args['contact'],args['request'],args['expires_at']])
+        self.assertEqual(json.loads(seen[0][1]),dict(message_id=args['message_id'], resolution='handled'))
 
     def test_refused_before_adapter(self):
         with patch.dict(bridge, run=lambda *_: self.fail('Published')):

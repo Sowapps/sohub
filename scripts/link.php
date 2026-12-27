@@ -113,7 +113,9 @@ try {
     }
     $feed = $sharing && !$channel ? $log->feed($host, $session) : null;
     $unavailable = false;
-    $prompt = new TmuxPrompt($session, $log, $images ? $host : null, $steering, $recovered ?? null, $boundary ?? null);
+    $queue = getenv('SOHUB_SESSION_HUB_QUEUE');
+    $prompt = new TmuxPrompt($session, $log, $images ? $host : null, $steering, $recovered ?? null, $boundary ?? null,
+        hubQueue: $steering && ($queue === '1' || ($queue === false && $forge)));
     // A channel has no terminal writes and no automatic final reply. Select only once per registration.
     $input = $channel ? new Sowapps\SoHub\Link\ChannelPrompt($ledger, $session->contact, $session->instance,
         static function (?int $guideAt) use ($session, $log, $steering): bool {

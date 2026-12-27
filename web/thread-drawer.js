@@ -348,7 +348,9 @@ const threadDrawer = (() => {
         for (const {item,tag,answered} of state.badges) {
             const until = Date.parse(item.question_until);
             let name = 'drawerPending';
-            if (item.answered_by || answered) name = 'questionAnswered';
+            const resolution = item.resolution || state.chat.history.find(row=>row.id === item.id)?.resolution;
+            if (resolution) name = resolution === 'handled' ? 'interactionHandled' : 'interactionClosed';
+            else if (item.answered_by || answered) name = 'questionAnswered';
             else if (item.superseded) name = item.content.form[0].action ? 'actionAside' : 'planAside';
             else if (item.contact_point_id !== state.chat.point.id || state.chat.point.archived_at) name = 'closed';
             else if (until <= now) name = 'expired';
@@ -374,7 +376,7 @@ const threadDrawer = (() => {
         const [entry] = historyRows(state.chat,{items:[item],history_scope:state.scope});
         if (!entry) return;
         // A shortcut may already be showing this card when the list confirms its final state.
-        if (state.detail?.item.id === entry.id && (entry.answeredBy || entry.superseded)) {
+        if (state.detail?.item.id === entry.id && (entry.resolution || entry.answeredBy || entry.superseded)) {
             questionBoard.card(state.chat,entry);
         }
         const row = button('',()=>showDetail(state,entry,row),'drawerMessage');
@@ -387,7 +389,7 @@ const threadDrawer = (() => {
             if (plan && state.kind === 'interactions') {
                 // Latest first, even across pages. Keep independently answered decisions.
                 const key = JSON.stringify([item.contact_point_id,plan.key]);
-                if (!item.answered_by && state.plans.has(key)) return;
+                if (!item.answered_by && !item.resolution && state.plans.has(key)) return;
                 state.plans.add(key);
             }
             if (!rows.childElementCount && state.kind === 'interactions') {

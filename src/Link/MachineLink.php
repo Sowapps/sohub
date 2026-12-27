@@ -26,6 +26,8 @@ final readonly class MachineLink
             $advanced = true;
         }
         $parameters = $cursor === null ? [] : ['cursor' => $cursor];
+        $status = $this->prompt instanceof SteeringStatus && $this->prompt->hubQueue() ? $this->prompt : null;
+        if ($status) $parameters['hub_queue'] = true;
         // Recover a short outage during discovery only. Never repeat dispatch or
         // terminal input when evidence is missing.
         for ($attempt = 1; ; ++$attempt) {
@@ -45,17 +47,21 @@ final readonly class MachineLink
             $advanced = true;
             return null;
         }
+        $status?->reviewQueue($page['steer_message'] ?? null);
         foreach ($page['items'] as $entry) {
             $guideAt = isset($entry['guide_at']) ? strtotime($entry['guide_at']) : null;
             $binding = $this->bindings[$entry['contact_point_id']] ?? null;
-            if (!$binding || !$binding->supports($entry['contact_point_id'], $entry['instance'], $entry['id'], $guideAt)) {
+            if (!$binding) continue;
+            $steer = $status && $guideAt !== null ? $entry['steer_message'] ?? null : null;
+            if (!$binding->supports($entry['contact_point_id'], $entry['instance'], $entry['id'], $guideAt)) {
                 // In particular, an observation alone cannot request the body.
+                if ($steer && strtotime($entry['expires_at']) > time()) {
+                    $status->blocked($steer, $entry['contact_point_id'], $entry['instance']);
+                }
                 continue;
             }
             $deadline = min(time() + 30, strtotime($entry['expires_at']));
-            if ($deadline <= time()) {
-                continue;
-            }
+            if ($deadline <= time()) continue;
             $request = [
                 'request_id' => (string) Uuid::v4(), 'expected_revision' => $entry['revision'],
                 'expires_at' => gmdate('Y-m-d\TH:i:s\Z', $deadline),
@@ -72,10 +78,13 @@ final readonly class MachineLink
             $submission = SubmissionRequest::fromDispatch($payload, $request['request_id'], $guideAt, $batch);
             if (!$submission || $submission->delivery !== $entry['id'] || $submission->instance !== $entry['instance']
                 || $submission->contact !== $entry['contact_point_id'] || $submission->deadline > $deadline
-                || $submission->revision !== 1 + $entry['revision']) {
+                || ($steer && $submission->message !== $steer) || $submission->revision !== 1 + $entry['revision']) {
                 throw new UnexpectedValueException('Unexpected dispatch response.');
             }
             $outcome = $binding->submit($submission);
+            if ($steer && $outcome === Submission::Deferred) {
+                $status->blocked($steer, $submission->contact, $submission->instance);
+            }
             $ack = [
                 'request_id' => (string) Uuid::v4(), 'expected_revision' => $submission->revision,
                 'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 3600),

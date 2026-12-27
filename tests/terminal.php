@@ -63,6 +63,41 @@ $make = static function (string $text, ?int $guideAt = null, int $count = 0) use
 $pending = null;
 $waiting = [];
 while ($line = fgets(STDIN)) {
+    if (in_array(trim($line), ['hub-queue', 'native-queue'], true)) {
+        $checkpoint = new Sowapps\SoHub\Link\TurnBuffer(fopen('php://temp','w+b'), [$session->instance]);
+        $prompt->attach($checkpoint);
+        $prompt->preserve();
+        $prompt = new TmuxPrompt($session, new Sowapps\SoHub\Link\NativeTranscript($editor, $argv[6]), $images,
+            steering:true, hubQueue:trim($line) === 'hub-queue');
+        $prompt->attach($checkpoint);
+        $driver = new LocalDelivery($directory.'/ledger', $session->contact, $session->instance, $prompt);
+        echo "resumed\n";
+        continue;
+    }
+    if (trim($line) === 'review-queue') {
+        $message = $prompt->milestones()['queued_messages'][0] ?? throw new LogicException('Expected client queue');
+        $prompt->reviewQueue($message);
+        $status = $prompt->milestones();
+        if ($status['steer_blocked_message'] !== $message) throw new LogicException('Unrelated queue refusal');
+        echo $status['steer_reason'], "\n";
+        continue;
+    }
+    if (trim($line) === 'blocked') {
+        $request = $make('Please review', time());
+        $prompt->reviewQueue(null);
+        $prompt->blocked($request->message, $session->contact, (string) Uuid::v7());
+        if (isset($prompt->milestones()['steer_reason'])) throw new LogicException('Unrelated instance');
+        if ($driver->supports($session->contact, $session->instance, $request->delivery, $request->guideAt)) {
+            throw new LogicException('Unprotected editor');
+        }
+        $prompt->blocked($request->message, $session->contact, $session->instance);
+        $milestones = $prompt->milestones();
+        if ($milestones['steer_blocked_message'] !== $request->message) throw new LogicException('Unrelated blockage');
+        $prompt->reviewQueue(null);
+        if (isset($prompt->milestones()['steer_reason'])) throw new LogicException('Outdated blockage');
+        echo $milestones['steer_reason'], "\n";
+        continue;
+    }
     if (in_array(trim($line), ['cancel','widget'], true)) {
         $targetControl = new Sowapps\SoHub\Link\TmuxCancellation($session,
             new Sowapps\SoHub\Link\NativeTranscript($editor, $argv[6]), static fn () => false);
@@ -224,6 +259,8 @@ while ($line = fgets(STDIN)) {
         if (($prompt->milestones()['withheld_message'] ?? null) !== $last->message) {
             throw new LogicException('Lost the private guide status');
         }
+        if (array_column($waiting, 0) !== [$original, $last->message]) throw new LogicException('Unexpected mixed audience');
+        $waiting = [];
         echo "confirmed\n";
         continue;
     }
@@ -291,9 +328,16 @@ while ($line = fgets(STDIN)) {
         echo $sent <= 1 && $driver->supports($session->contact, $session->instance) ? "settled\n" : "blocked\n";
         continue;
     }
-    if (trim($line) === 'batch') {
+    if (in_array(trim($line), ['batch','force-batch'], true)) {
         require_once __DIR__.'/terminal-batch.php';
         $payload = terminalBatch($session->contact, $session->instance);
+        $force = trim($line) === 'force-batch';
+        if ($force) {
+            array_pop($payload['result']['following']);
+            $payload['result']['content']['timing'] = 'steer';
+            foreach ($payload['result']['following'] as &$item) $item['content']['timing'] = 'steer';
+            unset($item);
+        }
         $third = $payload['result']['following'][1];
         $images->downloads = [];
         $last = SubmissionRequest::fromDispatch($payload, $payload['request_id'], batch: true);
@@ -301,7 +345,9 @@ while ($line = fgets(STDIN)) {
         if ($images->downloads !== [[$third['content']['images'][0],$third['attempt_id']]]) {
             throw new LogicException('An image was fetched with the wrong attempt.');
         }
-        if ($result->value === 'transmitted') $waiting[] = [$last->message, 'Five messages received'];
+        if ($result->value === 'transmitted') {
+            $waiting[] = [$last->message, $force ? 'Four messages received' : 'Five messages received'];
+        }
         echo $result->value, "\n";
         continue;
     }

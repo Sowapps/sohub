@@ -84,3 +84,5 @@ $call(Operation::History, $cursor + ['category'=>'media'] + $interactions, 400);
 $call(Operation::History, $cursor + array_diff_key($interactions, ['category'=>true]), 400);
 $call(Operation::History, $cursor + ['query'=>'name'] + $interactions, 400);
 $f->check(!$call(Operation::History, $interactions, actor:'other')['items'], 'A different browser sees no plan');
+
+require __DIR__.'/resolution.php';

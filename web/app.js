@@ -216,6 +216,12 @@ function deliveryLabel(item, chat) {
     if (item.answered) return t.replyReceived;
     if (item.withheldAt) return t.replyWithheld;
     if (item.withdrawnAt) return t.withdrawn;
+    if (!item.earlier && item.steerReason && !item.startedAt && ['recorded','transmitted'].includes(item.state)
+        && freshActivity(chat.point)) {
+        const reason = {queue:t.steerQueue, unsupported:t.steerUnsupported,
+            editor:guideLabel(chat.point)===t.guidePending ? t.steerEditor : guideLabel(chat.point), unconfirmed:t.steerUnconfirmed}[item.steerReason];
+        if (reason) return reason;
+    }
     if (item.state === 'recorded' && !item.earlier) {
         const kind = queuedKind(item, chat);
         return kind === 'behind' ? t.guideBehind : kind === 'forced' ? forcedLabel(chat.point) : kind === 'guide' ? guideLabel(chat.point) : queueLabel(chat.point);
@@ -323,6 +329,7 @@ function historyRows(chat,result,head) {
                 && item.contact_point_id === chat.point.id && item.original_request_id === head.intent.request_id)).reverse().map(item => ({
             unopened:item.unopened ? item.deliveries[0] : undefined,
             earlier:item.contact_point_id === chat.point.id ? null : item.contact_point_id,
+            steerReason:item.steer_reason, resolution:item.resolution,
             queuedAt:item.queued_at, startedAt:item.started_at, withheldAt:item.withheld_at, withdrawnAt:item.withdrawn_at, forcedAt:item.forced_at, placedAt:item.placed_at, expiresAt:item.expires_at, answers:!!item.content?.answers, answered:item.answered,
             acceptedAt:item.created_at, transmittedAt:item.transmitted_at, receivedAt:item.received_at,
             recovered: item.recovered, timing: item.content?.timing, images: item.content?.images,
@@ -495,7 +502,7 @@ function renderChat() {
             bubble.querySelector('small').hidden = true;
         }
         if (!item.earlier && item.state === 'recorded' && item.direction !== 'incoming' && !item.observed) {
-            bubble.querySelector('small').dataset.queued = queuedKind(item, active);
+            bubble.querySelector('small').dataset.queued = item.steerReason && freshActivity(active.point) ? 'held' : queuedKind(item, active);
         }
         if (item.text !== undefined || (item.direction === 'incoming' && item.id)) {
             bubble.querySelector(':scope > small').before(byline(item, active));

@@ -22,6 +22,7 @@ $reader = new class implements SessionPublisher {
     public function publish(string $id, string $expires, string $text, ?array $form=null, ?string $reply=null,
         ?bool $caption=null, array $images=[], ?\stdClass $actions=null): string
     { throw new RuntimeException('Unexpected publication'); }
+    public function resolve(stdClass $args): stdClass { throw new RuntimeException(); }
     public function peers(stdClass $args, bool $write): stdClass
     {
         ++$this->calls;

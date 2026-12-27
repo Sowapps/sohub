@@ -67,7 +67,7 @@ class Handler(BaseHTTPRequestHandler):
                 break
             if match and match[2].startswith('Ordered mobile messages, reply once: '):
                 items = json.loads(match[2].partition(': ')[2])
-                assert len(items) == len({row['id'] for row in items}) == 5
+                assert len(items) == len({row['id'] for row in items}) and len(items) in (4,5)
                 assert items[0]['id'] == match[1]
                 for index, row in enumerate(items,1):
                     text, _, path = row['text'].partition('\nAttached images:\n')
@@ -83,7 +83,7 @@ class Handler(BaseHTTPRequestHandler):
                     else:
                         assert not path
                 self.server.references.append(match[1])
-                matched = 'Ordered batch'
+                matched = 'Forced batch' if len(items) == 4 else 'Ordered batch'
                 break
             if match and 'Full message from the phone' in match[2]:
                 # A text the line cannot carry. The model sees only a private file path.
@@ -153,6 +153,8 @@ class Handler(BaseHTTPRequestHandler):
             text = 'Synthetic decision received'
         if matched == 'Ordered batch':
             text = 'Five messages received'
+        if matched == 'Forced batch':
+            text = 'Four messages received'
         if matched and matched.startswith('queue '):
             text = 'Reply to '+matched
         if self.path.startswith('/v1/responses'):
@@ -679,6 +681,11 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                         check(command,'transmitted')
                         check('replay','transmitted')
                         check('answer','waiting')
+                    check('hub-queue','resumed')
+                    check('answer','waiting')
+                    check('review-queue','unsupported')
+                    check('review-queue','unsupported')
+                    check('blocked','queue')
                     check('guide','deferred')
                     assert server.receipts == expected + [SAMPLE]
                     assert 'Queued follow-up inputs' in screen()
@@ -697,6 +704,7 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     check('answer','sent')
                     check('answer','waiting')
                     check('ready','yes')
+                    check('native-queue','resumed')
                     assert len(set(server.references)) == len(expected)
                     print(client,'queued three inputs during a held reply with distinct ordered turns and private images')
                     # Queue during a local turn. No part of its answer can go to the phone.
@@ -714,6 +722,9 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     time.sleep(.4)
                     mux('send-keys','-t',target,'Tab')
                     until(lambda:'Queued follow-up inputs' in screen(),'unrelated local queue')
+                    check('hub-queue','resumed')
+                    check('blocked','queue')
+                    check('native-queue','resumed')
                     check('offer','no')
                     check('send','deferred')
                     server.release.set()
@@ -878,6 +889,49 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     check('answer','sent')
                     check('ready','yes')
                     print(client,'guidance through a relay started earlier, beginning with a question mark')
+                # With the hub queue selected, defer before dispatch, then
+                # receive one explicit ordered intervention in the active task.
+                check('hub-queue','resumed')
+                server.release.clear()
+                server.accepted.clear()
+                mux('send-keys','-t',target,'-l','--','Hold a private local turn')
+                time.sleep(.4)
+                mux('send-keys','-t',target,'Enter')
+                assert server.accepted.wait(5)
+                until(lambda:'esc to interrupt' in screen(),'held task')
+                time.sleep(1.05)
+                for _ in range(3):
+                    check('offer','no')
+                check('queue-count','0')
+                mux('send-keys','-t',target,'-l','--','DRAFT')
+                until(lambda:'DRAFT' in screen(),'existing draft')
+                check('blocked','editor')
+                check('guide','deferred')
+                assert 'DRAFT' in screen()
+                mux('send-keys','-t',target,*(['BSpace']*5))
+                until(lambda:'DRAFT' not in screen() and 'esc to interrupt' in screen(),'operator cleared draft')
+                time.sleep(.35)
+                check('force-batch','transmitted')
+                check('replay','transmitted')
+                assert 'Queued follow-up inputs' not in screen()
+                if client == 'codex' and 'Messages to be submitted' in screen():
+                    check('review-queue','unconfirmed')
+                check('hub-queue','resumed')
+                check('replay','transmitted')
+                server.release.set()
+                expected += ['Forced batch']
+                until(lambda:server.receipts == expected,'ordered forced batch')
+                time.sleep(1.1)
+                check('answer','sent')
+                check('answer','waiting')
+                check('ready','yes')
+                assert not server.batch_image.exists()
+                if client == 'codex':
+                    users = [json.loads(row).get('payload', {}) for row in logs[0].read_text().splitlines()]
+                    roots = [event['turn_id'] for event in users if event.get('type') == 'item_completed'
+                             and event['item']['type'] == 'UserMessage']
+                    assert roots[-1] == roots[-2], 'The intervention must join the held root'
+                print(client,'four ordered messages with image, draft protected, one intervention across driver restart')
                 print('race',file=adapter.stdin,flush=True)
                 until(lambda:'Racing draft' in screen(),'concurrent paste')
                 mux('send-keys','-t',target,'-l','--','RACE')

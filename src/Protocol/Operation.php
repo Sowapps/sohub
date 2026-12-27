@@ -43,6 +43,9 @@ enum Operation: string
 
     case Peers = 'agents.list.v1';
     case PeerSend = 'agents.send.v1';
+    case Resolve = 'agents.resolve.v1';
+
+    private const array RESOLUTION = ['enum' => ['handled', 'closed']];
 
     public const int PROTOCOL = 1;
 
@@ -69,7 +72,7 @@ enum Operation: string
     // Reachable only with the MCP credential of a registered session, never granted or delegated.
     public function sessionOnly(): bool
     {
-        return in_array($this, [self::Peers, self::PeerSend], true);
+        return in_array($this, [self::Peers, self::PeerSend, self::Resolve], true);
     }
 
     public function path(): string
@@ -98,7 +101,7 @@ enum Operation: string
     public function writes(): bool
     {
         return ($this->managed() && !in_array($this, [self::Preferences, self::Observe, self::Inbox, self::PairReview, self::Tokens, self::Members, self::Locks], true))
-            || in_array($this, [self::Send, self::Dispatch, self::Acknowledge, self::PeerSend], true);
+            || in_array($this, [self::Send, self::Dispatch, self::Acknowledge, self::PeerSend, self::Resolve], true);
     }
 
     public function input(): array
@@ -167,6 +170,11 @@ enum Operation: string
                 ], ['content']) + ['oneOf' => [['required' => ['target']], ['required' => ['in_reply_to']]]],
             ], ['request_id', 'expires_at', 'input']),
             self::Peers => self::object(['dialogue_id' => $uuid, 'notices' => ['const' => true]]),
+            self::Resolve => self::object([
+                'request_id' => $uuid,
+                'expires_at' => ['type' => 'string', 'format' => 'date-time', 'pattern' => 'Z$'],
+                'input' => self::object(['message_id' => $uuid, 'resolution' => self::RESOLUTION], ['message_id', 'resolution']),
+            ], ['request_id', 'expires_at', 'input']),
             self::PeerSend => self::object([
                 'request_id' => $uuid,
                 'expires_at' => ['type' => 'string', 'format' => 'date-time', 'pattern' => 'Z$'],
@@ -195,7 +203,9 @@ enum Operation: string
         $activity = self::object(['state'=>$string,'observed_at'=>$time,'client'=>$string,'server'=>$string,
             'project'=>$string,'capture_hint'=>$uuid], ['state','observed_at','client']);
         $object = ['id' => $uuid, 'revision' => $revision];
-        if ($this->sessionOnly()) {
+        if ($this === self::Resolve) {
+            $result = self::object(['id' => $uuid, 'resolution' => self::RESOLUTION], ['id', 'resolution']);
+        } elseif ($this->sessionOnly()) {
             $result = $this === self::PeerSend ? self::object(['id' => $uuid], ['id']) : self::object([
                 'items' => ['type' => 'array', 'maxItems' => 100, 'items' => self::object(
                     ['id' => $uuid, 'peer_id' => $uuid, 'name' => $string, 'notice_id' => $uuid], ['id', 'peer_id', 'name'])],
@@ -246,6 +256,7 @@ enum Operation: string
                 $fields['direction'] = ['enum' => ['incoming', 'outgoing']];
                 $fields['original_request_id'] = $uuid;
                 $fields['transmitted_at'] = $time;
+                $fields['steer_reason'] = ['enum'=>['editor','queue','unsupported','unconfirmed']];
                 $fields['queued_at'] = $fields['started_at'] = $fields['withheld_at'] = $fields['withdrawn_at'] = $fields['forced_at'] = $fields['placed_at'] = $time;
                 $fields['answered'] = ['const'=>true];
                 $fields['reply_sources'] = ['type'=>'array','minItems'=>2,'maxItems'=>5,'items'=>$uuid];
@@ -261,6 +272,7 @@ enum Operation: string
                 // Only on a form message: when it closes, and the answer once given.
                 $fields['question_until'] = $time;
                 $fields['answered_by'] = $uuid;
+                $fields['resolution'] = self::RESOLUTION;
             }
             $result = self::object($fields, $required);
             if ($this === self::History) {

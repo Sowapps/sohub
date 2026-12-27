@@ -188,7 +188,7 @@ const sessions = (() => {
         try {
             await post('/app/force', item.id);
             const now = new Date().toISOString();
-            for (const row of chat.history.slice(0, chat.history.findIndex(other => other.id === item.id) + 1)) if (waiting(row)) row.forcedAt ??= now;
+            for (const row of chat.history.slice(0, chat.history.findIndex(other => other.id === item.id) + 1)) if (canForce(row)) row.forcedAt ??= now;
             if (active === chat) renderChat();
             return true;
         } catch (error) {
@@ -198,6 +198,11 @@ const sessions = (() => {
     }
     const waiting = item => item.direction !== 'incoming' && !item.observed && item.state === 'recorded' && !item.withdrawnAt
         && !item.earlier && item.id && !item.answers;
+    // An answer may be expedited but cannot be withdrawn as a plain message.
+    const canForce = item => item.direction === 'outgoing' && item.id && !item.observed && !item.withdrawnAt
+        && !item.earlier && !item.startedAt && !item.withheldAt && !item.answered
+        && !(Date.parse(item.expiresAt)<=(Date.now()+clockOffset))
+        && (item.state === 'recorded' || (item.state === 'transmitted' && !!item.queuedAt));
     // A delayed receipt can appear in the gap before an unchanged last
     // message. Deduplicate only within this visit to the conversation.
     async function seen(chat) {
@@ -212,5 +217,5 @@ const sessions = (() => {
         }
         return true;
     }
-    return {filter, filed: () => !!bar && filed, withdraw, force, seen, waiting, entries};
+    return {filter, filed: () => !!bar && filed, withdraw, force, seen, waiting, canForce, entries};
 })();

@@ -113,23 +113,18 @@ final readonly class DirectMessages implements Mailbox
             throw new Fault('unsupported_capability', 409, 'Guidance is unavailable for this sender or session.');
         }
         if (isset($input->content->answers)) {
-            $this->checkAnswers($parent, $input->content);
+            $form = $this->openForm($parent);
+            // The terminal only reads text: it must be exactly the canonical rendering.
+            if ($input->content->text !== Form::render($form, $input->content->answers)) {
+                throw Fault::invalid();
+            }
         }
         $action = $input->content->form[0]->action ?? null;
         if (isset($input->content->form[0]->plan) || $action) {
             $this->lockDecisions($caller->source, $target);
             if ($action) $this->requireCurrentAction($caller->source, $target, $action, true);
         }
-        $seconds = $this->db->run(
-            'SELECT EXTRACT(epoch FROM (?::timestamptz - clock_timestamp()))',
-            [$write->expires_at],
-        )->fetchColumn();
-        if ($seconds <= 0) {
-            throw new Fault('expired', 410, 'The request has expired.');
-        }
-        if ($seconds > 86400) {
-            throw Fault::invalid();
-        }
+        $this->checkDeadline($write->expires_at);
         $conversation = $parent['conversation_id'] ?? $this->db->insert(
             'INSERT INTO conversation (id, organization_id) VALUES (:id, :org)',
             ['org' => $caller->organization],
@@ -202,18 +197,59 @@ final readonly class DirectMessages implements Mailbox
         }
     }
 
-    // The parent is locked and already known to be delivered to this exact browser.
-    private function checkAnswers(array $parent, stdClass $content): void
+    private function checkDeadline(string $deadline): void
+    {
+        $seconds = $this->db->run('SELECT EXTRACT(epoch FROM (?::timestamptz - clock_timestamp()))', [$deadline])->fetchColumn();
+        if ($seconds <= 0) throw new Fault('expired', 410, 'The request has expired.');
+        if ($seconds > 86400) throw Fault::invalid();
+    }
+
+    public function resolve(Context $caller, stdClass $write): Outcome
+    {
+        $input = $write->input;
+        $request = $write->request_id;
+        $this->db->run('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$caller->source.$request]);
+        // The same delivery lock protects answers, even when the phone still has an old page open.
+        $parent = $this->byId($caller, $input->message_id, true);
+        if (!$parent || $parent['source_id'] !== $caller->source || $parent['observed_as'] !== null
+            || !isset($parent['body']->form)) {
+            throw Fault::hidden();
+        }
+        $this->access->target($caller, $parent['target_id']);
+        if (!in_array(Operation::Send, $caller->operations, true)) throw Fault::denied();
+        if (!$parent['in_reply_to']) $this->checkInitiative($caller, $parent['target_id']);
+        $result = ['id' => $parent['id'], 'resolution' => $input->resolution];
+        $old = $this->db->run(<<<'SQL'
+            SELECT message_id = ? AND resolution = ? AND expires_at = ?::timestamptz AS identical
+            FROM form_resolution WHERE source_id = ? AND request_id = ?
+            SQL, [$parent['id'], $input->resolution, $write->expires_at, $caller->source, $request])->fetch(PDO::FETCH_ASSOC);
+        if ($old) {
+            if (!$old['identical']) throw new Fault('request_conflict', 409, 'This request already has a different intent.');
+            return new Outcome($result, $request);
+        }
+        if (!in_array($parent['state'], ['recorded','transmitted','received','read'], true)) throw Fault::hidden();
+        $this->openForm($parent);
+        $this->checkDeadline($write->expires_at);
+        $this->db->run(<<<'SQL'
+            INSERT INTO form_resolution (message_id, organization_id, source_id, request_id, expires_at, resolution)
+            VALUES (?, ?, ?, ?, ?, ?)
+            SQL, [$parent['id'], $caller->organization, $caller->source, $request, $write->expires_at, $input->resolution]);
+        return new Outcome($result, $request, true);
+    }
+
+    // Both answering and resolving read the current state after acquiring the parent delivery lock.
+    private function openForm(array $parent): array
     {
         $form = $parent['body']->form ?? null;
         if (!is_array($form)) {
             // Not a question, or erased.
             throw Fault::hidden();
         }
-        if ($this->db->run(
-            "SELECT 1 FROM message WHERE in_reply_to = ? AND jsonb_exists(content, 'answers')", [$parent['id']],
-        )->fetchColumn()) {
+        if ($parent['answered_by'] !== null) {
             throw new Fault('already_answered', 409, 'This question already has an answer.');
+        }
+        if ($parent['resolution'] !== null) {
+            throw new Fault('interaction_closed', 409, 'The sender has closed this question.');
         }
         $action = $form[0]->action ?? null;
         $plan = $form[0]->plan ?? null;
@@ -234,10 +270,7 @@ final readonly class DirectMessages implements Mailbox
             SQL, [$parent['created_at'], $parent['source_id'], $plan->key, $parent['target_id'], $parent['target_id']])->fetchColumn()) {
             throw new Fault('plan_set_aside', 409, 'A newer version replaces this approval request.');
         }
-        // The terminal only reads text: it must be exactly the canonical rendering.
-        if ($content->text !== Form::render($form, $content->answers)) {
-            throw Fault::invalid();
-        }
+        return $form;
     }
 
     // The request-id replay check has already handled an exact retry. A new
@@ -328,6 +361,10 @@ final readonly class DirectMessages implements Mailbox
                 to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline,
                 d.id AS delivery_id, d.revision AS delivery_revision, d.state,
                 p.id AS peer, m.channel, m.observed_as,
+                CASE WHEN m.source_id=s.source AND d.state IN ('recorded','transmitted') AND proof.started_at IS NULL
+                    AND proof.withheld_at IS NULL THEN (SELECT a.steer_reason FROM session_activity a
+                     WHERE a.contact_id=m.target_id AND a.instance_id=m.target_instance_id AND a.steer_blocked_message=m.id
+                        AND a.observed_at>statement_timestamp()-interval '15 seconds') END AS steer_reason,
                 to_char(proof.queued_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS queued_at,
                 to_char(proof.withheld_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS withheld_at,
                 to_char(proof.started_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS started_at,
@@ -360,6 +397,8 @@ final readonly class DirectMessages implements Mailbox
                 CASE WHEN m.source_id=s.source AND m.channel='web' THEN m.request_id END AS original_request_id,
                 CASE WHEN jsonb_exists(m.content, 'form') THEN to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END AS question_until,
                 (SELECT a.id FROM message a WHERE a.in_reply_to = m.id AND jsonb_exists(a.content, 'answers')) AS answered_by,
+                CASE WHEN jsonb_exists(m.content, 'form') THEN
+                    (SELECT r.resolution FROM form_resolution r WHERE r.message_id = m.id) END AS resolution,
                 CASE WHEN m.content #>> '{form,0,action,key}' IS NOT NULL THEN EXISTS (
                     SELECT 1 FROM message newer JOIN contact_point recipient ON recipient.id=newer.target_id
                     JOIN contact_point original ON original.id=m.target_id AND original.actor_id=recipient.actor_id
@@ -458,6 +497,7 @@ final readonly class DirectMessages implements Mailbox
             if ($caller->channel === 'web' && isset($row['original_request_id'])) {
                 $item['original_request_id'] = $row['original_request_id'];
             }
+            if (isset($row['steer_reason'])) $item['steer_reason']=$row['steer_reason'];
             if ($row['answered'] || $row['batch_answered']) $item['answered'] = true;
             foreach (['transmitted_at','queued_at','started_at','withheld_at','withdrawn_at','forced_at','placed_at','received_at'] as $timestamp) {
                 if (isset($row[$timestamp])) $item[$timestamp] = $row[$timestamp];
@@ -513,6 +553,7 @@ final readonly class DirectMessages implements Mailbox
             if ($row['answered_by'] !== null) {
                 $view['answered_by'] = $row['answered_by'];
             }
+            if ($row['resolution'] !== null) $view['resolution'] = $row['resolution'];
         }
         return $view;
     }
@@ -540,7 +581,9 @@ final readonly class DirectMessages implements Mailbox
             SELECT m.*, to_char(m.created_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS accepted, d.id AS delivery_id, d.revision AS delivery_revision, d.state,
                 to_char(coalesce(m.requested_until, m.expires_at), 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline,
                 CASE WHEN jsonb_exists(m.content, 'form') THEN to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END AS question_until,
-                (SELECT a.id FROM message a WHERE a.in_reply_to = m.id AND jsonb_exists(a.content, 'answers')) AS answered_by
+                (SELECT a.id FROM message a WHERE a.in_reply_to = m.id AND jsonb_exists(a.content, 'answers')) AS answered_by,
+                CASE WHEN jsonb_exists(m.content, 'form') THEN
+                    (SELECT r.resolution FROM form_resolution r WHERE r.message_id = m.id) END AS resolution
             FROM message m JOIN delivery_status d ON d.message_id = m.id AND d.organization_id = m.organization_id
             SQL;
         if ($lock) {

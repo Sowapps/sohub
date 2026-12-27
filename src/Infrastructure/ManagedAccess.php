@@ -182,7 +182,7 @@ final readonly class ManagedAccess implements Management
         }
         $forced = new ForcedSeries($this->db);
         $free = $forced->through($caller, $row['target_id'], $message);
-        // A message a session may already have is never handed over again.
+        // Only a pending input or an acknowledged native queue entry can be signalled.
         if (!in_array($message, $free, true)) {
             throw new Fault('already_sent', 409, 'The session may already have this message.');
         }

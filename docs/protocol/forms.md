@@ -104,6 +104,7 @@ The server locks the parent delivery before accepting a new answer. A repeat of 
 | Question not yet delivered to the browser (state `recorded`, `expired`, …), or the message is not a form, or has been erased | `404` |
 | Session ended, expired or revoked, device revoked, membership disabled | `404` |
 | Already answered, whatever the request ID | `409 already_answered` |
+| Closed by the sending session | `409 interaction_closed` |
 | Same request ID with another intent | `409 request_conflict` |
 | `now >= question_until` | `410 expired` |
 | Invalid answers or text | `400` |
@@ -112,16 +113,36 @@ One question has one answer. The database enforces it with a unique index, so tw
 
 The answer is a normal message: same conversation, `in_reply_to` set, same receipt, same delivery to the terminal through the host link (`content.text` is the canonical text and `content.answers` is also kept). Receipts and delivery states are unchanged.
 
+## Close without a phone answer
+
+Only the sending session can call the MCP operation `agents.resolve.v1` (`sohub_1_agents_resolve_v1`). Use the exact message ID from the original publication. The session still needs permission to send to that recipient.
+
+```json
+{
+  "request_id": "018eff9e-4bb1-728a-86fe-b9046269fe42",
+  "expires_at": "2026-12-27T14:00:00Z",
+  "input": {
+    "message_id": "018eff93-cba1-75f8-8249-c1f77b06ed1e",
+    "resolution": "handled"
+  }
+}
+```
+
+Use `handled` for a decision already made elsewhere, including at the keyboard. Use `closed` to withdraw a request. Neither status grants approval. Closing a form creates no answer, delivery or terminal input. The original form remains visible under its usual access rules. Closure may precede phone receipt.
+
+The result contains the original message `id` and `resolution`. An identical retry with the same request ID and deadline returns that receipt. A different intent with the same request ID conflicts. The answer and closure paths lock the same delivery. Only the first can succeed. Expired forms, answered forms and superseded revisions cannot be closed again. Unrelated requests and later revisions remain independent.
+
 ## History and get
 
-`messages.list.v1` items and `messages.get.v1` results add two optional fields to a form message, when its content is visible to the caller:
+`messages.list.v1` items and `messages.get.v1` results include optional fields on a form message when the caller can see its content.
 
 | Field | Meaning |
 | --- | --- |
 | `question_until` | UTC date-time (`…Z`) when the question closes (the form request's `expires_at`) |
 | `answered_by` | ID of the answer message, once there is one |
+| `resolution` | `handled` or `closed` when the sender closed the form |
 
-An absent `answered_by` before `question_until` means open. Absent after it means it closed unanswered. `content.form` and `content.answers` are returned in `content` as sent.
+An answer is available only before `question_until` on a current revision without `answered_by` or `resolution`. History marks superseded revisions with `superseded`. The server rechecks the revision on submission. `content.form` and `content.answers` are returned in `content` as sent.
 
 ## Replay
 
@@ -129,7 +150,7 @@ An absent `answered_by` before `question_until` means open. Absent after it mean
 
 ## Storage
 
-Nothing is stored outside `message.content`. Migration `026_forms.sql` adds a check constraint on `message` (a message never has both keys, each is a 1 to 8 element array, a form has no `in_reply_to`, an answer has one, neither has `timing` or `images`) and the unique index `message_one_answer` on `in_reply_to` for answers. Existing rows are untouched.
+Questions and answers live in `message.content`. Migration `026_forms.sql` adds the unique index `message_one_answer` on `in_reply_to` for answers. Migration `051_form_resolution.sql` adds a separate closure receipt keyed by message ID and signals the participants on commit. It leaves existing messages unchanged.
 
 For an active outbound link, pipe a JSON object with `text` and `form` to
 `php scripts/publish.php LEDGER CONTACT REQUEST_UUID EXPIRY --question`.

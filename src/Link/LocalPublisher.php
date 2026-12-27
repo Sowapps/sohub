@@ -119,6 +119,11 @@ final class LocalPublisher
             if (($data->contact ?? null) !== $this->session->contact) {
                 return;
             }
+            if (isset($data->resolve) && count((array) $data) === 2) {
+                $result = $this->reply->resolve($data->resolve);
+                @fwrite($client, json_encode($result, JSON_THROW_ON_ERROR)."\n");
+                return;
+            }
             if (isset($data->peer, $data->arguments) && count((array) $data) === 3
                 && in_array($data->peer, ['list', 'send'], true)) {
                 $result = $this->reply->peers($data->arguments, $data->peer === 'send');

@@ -167,6 +167,7 @@ final readonly class Registry
                     Operation::Dispatch => $this->link->dispatch($caller, $input),
                     Operation::Acknowledge => $this->link->acknowledge($caller, $input),
                     Operation::Send => $this->mailbox->send($caller, $input),
+                    Operation::Resolve => $this->mailbox->resolve($caller, $input),
                     Operation::History => new Outcome($this->mailbox->history($caller, $input)),
                     Operation::Message => new Outcome($this->mailbox->get($caller, $input)),
                     Operation::Peers => new Outcome($this->peers->peers($caller, $input)),

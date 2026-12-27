@@ -109,7 +109,7 @@ const questionBoard = (() => {
                 slots.set(row, first);
             }
             // Never fold an approved proposal or lose the means of verifying an uncertain GO.
-            if (row.answeredBy || state?.answeredId || state?.intent || state?.sending || state?.checking)
+            if (row.resolution || state?.resolution || row.answeredBy || state?.answeredId || state?.intent || state?.sending || state?.checking)
                 pending.delete(plan.key);
             else if (!first) pending.set(plan.key, row);
         }
@@ -137,6 +137,7 @@ const questionBoard = (() => {
     function mode(state) {
         const { chat, item } = state;
         if (item.answeredBy || state.answeredId) return 'answered';
+        if (state.resolution) return state.resolution;
         if (state.intent) return 'unconfirmed';
         if (item.earlier || chat.point?.archived_at) return 'archived';
         // The newer version can be on another device of the same person: only the server knows it.
@@ -356,6 +357,8 @@ const questionBoard = (() => {
             return copy(state.item.form[0].plan && known ? 'planApproved' : 'questionAnswered');
         }
         if (m === 'archived') return copy('archived');
+        if (m === 'handled') return copy('interactionHandled');
+        if (m === 'closed') return copy('interactionClosed');
         if (m === 'aside') return copy(state.item.form[0].action ? 'actionAside' : 'planAside');
         if (m === 'expired') return copy('questionExpired');
         if (m === 'unavailable') return copy('questionUnavailable');
@@ -367,7 +370,7 @@ const questionBoard = (() => {
     // Idempotent: only changes what differs, so polling never disturbs typing, focus or the live region.
     function apply(state) {
         const { node, chat } = state;
-        if (state.item.answeredBy && chat.formPending === state) {
+        if ((state.item.answeredBy || state.resolution) && chat.formPending === state) {
             chat.formPending = null;
             queueMicrotask(()=>outbox.drain(chat));
         }
@@ -449,7 +452,11 @@ const questionBoard = (() => {
         const code = error?.message;
         if (blocked || code === 'denied') return;
         let reread = false;
-        if (code === 'already_answered') {
+        if (code === 'interaction_closed') {
+            state.intent = null;
+            state.resolution = 'closed';
+            reread = true;
+        } else if (code === 'already_answered') {
             state.intent = null;
             state.answeredId = true;
             reread = true;
@@ -540,6 +547,11 @@ const questionBoard = (() => {
             cards.set(item.id, state);
         }
         state.item = item;
+        // A stale local row must never reopen a closed decision.
+        if (item.resolution) {
+            state.resolution = item.resolution;
+            state.intent = null;
+        }
         if (item.answeredBy) state.answeredId = item.answeredBy;
         if (item.superseded) state.replaced = true;
         apply(state);

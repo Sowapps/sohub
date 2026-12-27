@@ -77,7 +77,7 @@ final readonly class HostLink implements Link
         $cursor = new PageCursor($this->db, $host, Operation::Poll, $filter);
         $params = ['org' => $host->organization, 'context' => $host->id, 'size' => $cursor->limit + 1];
         $sql = <<<'SQL'
-            SELECT d.id, d.revision, h.instance_id AS instance, p.id AS contact_point_id,
+            SELECT d.id, d.revision, h.instance_id AS instance, p.id AS contact_point_id, m.id AS steer_message,
                 -- A held guide joins the work running now, not only the one it was written for.
                 CASE WHEN m.content->>'timing' = 'steer' OR m.forced_at IS NOT NULL
                     THEN to_char(clock_timestamp(), 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END AS guide_at,
@@ -126,9 +126,25 @@ final readonly class HostLink implements Link
         $next = $cursor->finish($items);
         foreach ($items as $index => $item) {
             $items[$index]['batch_limit'] = 5;
+            if (empty($filter->hub_queue) || $item['guide_at'] === null) unset($items[$index]['steer_message']);
             if ($item['guide_at'] === null) {
                 unset($items[$index]['guide_at']);
             }
+        }
+        // A previous client may already hold this input. Never open another attempt.
+        if (!empty($filter->hub_queue)) {
+            $queued = $this->db->run(<<<'SQL'
+                SELECT m.id FROM host_binding b
+                JOIN message m ON m.target_id=b.target_id AND m.target_instance_id=b.instance_id AND m.organization_id=b.organization_id
+                JOIN delivery d ON d.message_id=m.id
+                JOIN delivery_attempt a ON a.delivery_id=d.id AND a.context_id=b.context_id AND a.instance_id=b.instance_id
+                WHERE b.organization_id=? AND b.context_id=? AND b.revoked_at IS NULL
+                    AND d.state='transmitted' AND d.queued_at IS NOT NULL AND d.started_at IS NULL AND d.withheld_at IS NULL
+                    AND a.outcome='transmitted' AND a.batch_head IS NULL AND m.forced_at IS NOT NULL
+                    AND m.channel IN ('web','phone') AND m.expires_at>statement_timestamp()
+                ORDER BY m.created_at,m.id LIMIT 1
+                SQL, [$host->organization,$host->id])->fetchColumn();
+            if ($queued) $next['steer_message']=$queued;
         }
         return ['items' => $items] + $next;
     }

@@ -8,7 +8,7 @@ import sys
 import tomllib
 
 TOOLS = sorted(('sohub_status', 'sohub_route', 'sohub_start', 'sohub_post', 'sohub_plan',
-                'sohub_question', 'sohub_peers', 'sohub_peer_send'))
+                'sohub_question', 'sohub_resolve', 'sohub_peers', 'sohub_peer_send'))
 CLAUDE = ['mcp__sohub-session__'+name for name in TOOLS]
 
 

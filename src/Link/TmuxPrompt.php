@@ -7,7 +7,7 @@ namespace Sowapps\SoHub\Link;
 use RuntimeException;
 use Symfony\Component\Uid\Uuid;
 
-final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEvidence
+final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEvidence, SteeringStatus
 {
     /** @var list<array{turn: ClientTurn, files: int, queued: bool}> In exact native submission order. */
     private array $pending = [];
@@ -36,6 +36,8 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
     private ?array $peer = null;
     private ?ClientTurn $privateTurn = null;
     private ?int $idleSince = null;
+    private ?ClientTurn $requested = null;
+    private ?string $blocked = null;
 
     // Never submit from the checkpoint. Replay only the normal, pinned transcript
     // reader from its original boundary. An intervening local input still wins.
@@ -118,13 +120,67 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
 
     public function __construct(private readonly HostSession $session, private readonly NativeTranscript $log,
         private readonly ?ImageTransport $images = null,
-        private readonly bool $steering = false, ?ClientTurn $recovered = null, ?array $boundary = null)
+        private readonly bool $steering = false, ?ClientTurn $recovered = null, ?array $boundary = null,
+        private readonly bool $hubQueue = false)
     {
         if ($recovered) {
             $this->pending[] = ['turn' => $recovered, 'files' => 0, 'queued' => !$recovered->received(),
                 'message'=>$recovered->message, 'literal'=>$recovered->literal, 'running'=>null,
                 'offset'=>$boundary['offset'] ?? null, 'after'=>$boundary['after'] ?? null];
         }
+    }
+
+    public function hubQueue(): bool
+    {
+        return $this->steering && $this->hubQueue;
+    }
+
+    public function reviewQueue(?string $message): void
+    {
+        $this->requested = null;
+        $this->blocked = null;
+        if (!$this->hubQueue() || !$message) return;
+        foreach ($this->pending as $entry) {
+            if ($entry['turn']->message === $message) {
+                $this->requested = $entry['turn'];
+                return;
+            }
+        }
+        // The driver may have lost the reader. A screen alone cannot prove receipt.
+        $this->blocked = $message;
+    }
+
+    public function blocked(string $message, string $contact, string $instance): void
+    {
+        if ($this->hubQueue() && $contact === $this->session->contact && $instance === $this->session->instance) {
+            $this->blocked ??= $message;
+        }
+    }
+
+    // Advisory only. Never recall a queued draft, press a key or infer a receipt here.
+    private function obstruction(): array
+    {
+        $turn = $this->requested;
+        if ($turn && ($turn->received() || $turn->complete())) $turn = null;
+        $message = $turn?->message ?? $this->blocked;
+        if (!$message) return [];
+        $editor = $this->log->editor;
+        $reason = 'unconfirmed';
+        if (!$this->late && !$this->ack && !$this->peer && !$this->intent && ($frame = $editor->frame())) {
+            $queue = $this->queue();
+            $codex = $editor->client === AgentClient::Codex;
+            $plain = preg_replace('/\x1b\[[0-9;:]*m/', '', $frame[0]);
+            if ($codex && $queue && $editor->client->matches(...[...$frame, null, true, $queue])) {
+                // This Codex build offers only editing of the last Tab entry. That would remove it.
+                $reason = $turn ? 'unsupported' : 'queue';
+            } elseif ($codex && str_contains($plain, 'shift+← edit last queued message')) {
+                $reason = 'queue';
+            } elseif (!$turn && !$queue && !$editor->client->matches(...[...$frame, null, true])
+                && !$editor->client->matches(...[...$frame, null])) {
+                $reason = 'editor';
+            }
+        }
+        return ['steer_blocked_message'=>$message, 'steer_reason'=>$reason];
     }
 
     private function clearImages(int $from = 0): void
@@ -190,7 +246,9 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
     {
         // The server marks a message as guidance only for a session registered with it. This mark wins over the
         // option of a relay started earlier: refusing it would hold the message, and all the next ones, for ever.
-        if ((!$this->steering && $guideAt === null) || $this->intent || $this->uncertain) {
+        // Tab is irreversible without removing an input. Keep ordinary messages
+        // available to an ordered force request at the hub until the turn ends.
+        if (((!$this->steering || $this->hubQueue()) && $guideAt === null) || $this->intent || $this->uncertain) {
             return null;
         }
         $claude = $this->log->editor->client === AgentClient::Claude;
@@ -217,6 +275,7 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
     // guidance could replace a reader, let it catch up on local input first.
     private function protectEditor(?int $guideAt): bool
     {
+        if ($this->hubQueue()) return true;
         $head = $this->pending[0]['turn'] ?? null;
         return $head && $this->log->editor->client === AgentClient::Codex
             && ($head->requiresFollowUp() || ($guideAt !== null && !$this->log->settled()));
@@ -235,7 +294,7 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
     public function milestones(): array
     {
         if ($this->uncertain) return [];
-        $result = [];
+        $result = $this->obstruction();
         foreach ($this->withheld as $message => $until) {
             if ($until < time()) unset($this->withheld[$message]);
             else {
@@ -514,6 +573,9 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
                 $confirmed = $confirmed && $root === $this->log->running($at);
             }
             if ($confirmed) {
+                if ($this->hubQueue() && !$claude && !$turn->received()) {
+                    $this->pending[array_key_last($this->pending)]['queued'] = true;
+                }
                 $this->confirmed();
                 if ($introduce) $this->introduced = true;
                 $this->uncertain = false;

@@ -16,7 +16,7 @@ final class DeliveryContract
         if ($op === Operation::Poll) {
             return self::object([
                 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 25],
-                'cursor' => self::UUID,
+                'cursor' => self::UUID, 'hub_queue'=>['const'=>true],
             ], []);
         }
         $input = ['delivery_id' => self::UUID];
@@ -39,10 +39,10 @@ final class DeliveryContract
         $routing = ['instance' => self::UUID, 'contact_point_id' => self::UUID];
         if ($op === Operation::Poll) {
             $summary = $delivery + $routing + ['expires_at' => self::TIME];
-            $item = self::object($summary + ['guide_at' => self::TIME, 'batch_limit'=>['const'=>5]], array_keys($summary));
+            $item = self::object($summary + ['guide_at' => self::TIME, 'steer_message'=>self::UUID, 'batch_limit'=>['const'=>5]], array_keys($summary));
             return self::object(['result' => self::object([
                 'items' => ['type' => 'array', 'items' => $item, 'maxItems' => 100],
-                'next_cursor' => self::UUID,
+                'next_cursor' => self::UUID, 'steer_message'=>self::UUID,
             ], ['items'])]);
         }
         $reference = $delivery + ['attempt_id' => self::UUID];

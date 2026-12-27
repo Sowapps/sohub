@@ -73,10 +73,23 @@ final class SessionActivity
                 throw Fault::invalid();
             }
         }
+        $blocked = $data->steer_blocked_message ?? null;
+        $reason = $data->steer_reason ?? null;
+        if (($blocked === null) !== ($reason === null)) throw Fault::invalid();
+        if ($blocked !== null) {
+            if (!$db->run(<<<'SQL'
+                SELECT 1 FROM message m JOIN delivery d ON d.message_id=m.id
+                WHERE m.id=? AND m.organization_id=? AND m.target_id=? AND m.target_instance_id=?
+                    AND m.channel IN ('phone','web') AND m.observed_as IS NULL
+                SQL, [$blocked,$host->organization,$id,$data->instance])->fetchColumn()) throw Fault::hidden();
+            $fingerprint = hash('sha256',json_encode([$fingerprint,$blocked,$reason], JSON_THROW_ON_ERROR));
+        }
         $row = $db->run(<<<'SQL'
             INSERT INTO session_activity AS a (contact_id, instance_id, request_id, state, client, server_name,
-                project, observed_at, intervention, milestone_key) VALUES (?,?,?,?,?,?,?,?::timestamptz,?,?)
+                project, observed_at, intervention, milestone_key, steer_blocked_message, steer_reason)
+                VALUES (?,?,?,?,?,?,?,?::timestamptz,?,?,?,?)
             ON CONFLICT (contact_id) DO UPDATE SET
+                steer_blocked_message=excluded.steer_blocked_message, steer_reason=excluded.steer_reason,
                 state=excluded.state, milestone_key=excluded.milestone_key, request_id=excluded.request_id, observed_at=excluded.observed_at,
                 client=excluded.client, server_name=excluded.server_name, project=excluded.project,
                 intervention=CASE WHEN ?::uuid IS NOT NULL THEN excluded.intervention
@@ -88,7 +101,7 @@ final class SessionActivity
             RETURNING contact_id
             SQL, [$id,$data->instance,$write->request_id,$data->state,$data->client,$data->server??null,
                 $data->project??null,$data->observed_at,$data->state==='permission'?($data->incident??(string)Uuid::v7()):null,
-                $fingerprint,$data->incident??null])->fetchColumn();
+                $fingerprint,$blocked,$reason,$data->incident??null])->fetchColumn();
         if (!$row && !$db->run(<<<'SQL'
             SELECT 1 FROM session_activity WHERE contact_id=? AND instance_id=? AND request_id=? AND state=?
                 AND observed_at=?::timestamptz AND client=? AND server_name IS NOT DISTINCT FROM ?

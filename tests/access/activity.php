@@ -67,6 +67,14 @@ foreach ([[$key,$left,$right],[$otherHost['credential'],$right,$left]] as [$toke
     $f->check(str_contains($inbox,$own['deliveries'][0]['id']) && !str_contains($inbox,$otherMessage['deliveries'][0]['id']),
         'Concurrent recipients may only poll their own delivery');
 }
+// The host cannot report an obstruction against a neighbour or provide half an observation.
+$reason=['steer_reason'=>'queue','steer_blocked_message'=>$left['id']];
+$report('working',9,404,['steer_blocked_message'=>$right['id']]+$reason);
+$report('working',9,400,['steer_reason'=>'queue']);
+$report('working',9,400,['steer_blocked_message'=>$left['id']]);
+$report('working',8,200,$reason);
+$f->check(array_column($call(Operation::History,$filter)['items'],null,'id')[$left['id']]['steer_reason']==='queue',
+    'An observed queue hold is distinct from a start');
 // Milestones are scoped to this host, instance and acknowledged message.
 $queue = ['client'=>'codex','queued_messages'=>[$left['id']]];
 $start = ['client'=>'codex','started_message'=>$left['id']];
@@ -79,7 +87,19 @@ $latest = fn () => array_column($call(Operation::History,$filter)['items'],null,
 $queued = $latest();
 $f->check(isset($queued['queued_at']) && !isset($queued['started_at']) && !isset($queued['answered']),
     'Queue does not imply processing');
+$f->sql("UPDATE contact_point SET capabilities=capabilities || '[\"turn.steer.v1\"]'::jsonb WHERE id=?",[$contact]);
+$f->registry->force($ctx, $left['id']);
+$f->registry->force($ctx, $left['id']);
+$before=$call(Operation::Poll, [], bearer:$key);
+$after=$call(Operation::Poll, ['hub_queue'=>1], bearer:$key);
+$f->check(!isset($before['steer_message']) && ($after['steer_message']??null)===$left['id']
+    && !in_array($left['deliveries'][0]['id'],array_column($after['items'],'id'),true),
+    'Signal a queued input only to an opted-in host, without a second dispatch');
+$f->check(!isset($call(Operation::Poll, ['hub_queue'=>1], bearer:$otherHost['credential'])['steer_message']),
+    'Queue signals stay on the original binding');
 $report('working',6,200,$start);
+$f->check(!isset($call(Operation::Poll, ['hub_queue'=>1], bearer:$key)['steer_message']),
+    'Starting ends a queue intervention');
 $began = $latest();
 $f->check(isset($began['started_at']) && $began['queued_at']===$queued['queued_at']
     && $began['deliveries'][0]['state']==='transmitted','Start does not imply a reply');

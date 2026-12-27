@@ -218,7 +218,7 @@ function watchInbox(managing, visible, stale) {
         const previews = managing ? null : rows.map(item=>({
             id:item.id, direction:item.direction, text:item.content.text, form:item.content.form,
             caption:item.content.caption, decision:questionBoard.decision(item.content.answers),
-            replyTo:item.in_reply_to, answeredBy:item.answered_by
+            replyTo:item.in_reply_to, answeredBy:item.answered_by, resolution:item.resolution
         })).reverse();
         const record = {id,latest,until:Date.now()+60000,lines:rows.reverse().map((item,index)=>({
             text:(previews && questionBoard.summary(previews[index],previews) || item.content.text).slice(0,2048), date:item.created_at,

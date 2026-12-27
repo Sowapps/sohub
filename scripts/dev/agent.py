@@ -175,6 +175,20 @@ def dialogue(ledger, contact, data, request=None, expires=None):
     arguments = dict(request_id=request, expires_at=expires, input=data) if writing else data
     wire = json.dumps(dict(contact=contact, peer='send' if writing else 'list', arguments=arguments),
                       ensure_ascii=False).encode()+b'\n'
+    return exchange(ledger, contact, wire, {'id'} if writing else {'items','messages'})
+
+
+def finish_interaction(ledger, contact, data, request, expires):
+    if (not isinstance(data, dict) or set(data) != {'message_id', 'resolution'}
+            or data['resolution'] not in ('handled', 'closed')):
+        raise ValueError()
+    LINKS['uuid_of'](data['message_id'])
+    intent = dict(request_id=request, expires_at=expires, input=data)
+    wire = json.dumps(dict(contact=contact, resolve=intent)).encode()+b'\n'
+    return exchange(ledger, contact, wire, {'id','resolution'}, data)
+
+
+def exchange(ledger, contact, wire, expected, resolved=None):
     if len(wire) >= 65535:
         raise ValueError()
     with socket.socket(socket.AF_UNIX) as channel:
@@ -186,15 +200,17 @@ def dialogue(ledger, contact, data, request=None, expires=None):
     if not line.endswith(b'\n') or len(line)>131072:
         raise ValueError()
     if line == b'stop\n':
-        print('Dialogue unavailable or refused. Check the grant with sohub_peers before retrying.',file=sys.stderr)
+        print('Closure refused or already decided.' if resolved else 'Dialogue unavailable or refused. Check the grant with sohub_peers before retrying.',file=sys.stderr)
         return 3
     if line.startswith(b'wait ') and line[5:-1].isdigit():
         print('Rate limited. Wait',int(line[5:-1]),'seconds and check the original deadline.',file=sys.stderr)
         return 3
     answer = json.loads(line)
-    if not isinstance(answer,dict) or set(answer)!=({'id'} if writing else {'items','messages'}):
+    if not isinstance(answer,dict) or set(answer)!=expected:
         raise ValueError()
-    if writing:
+    if resolved and (answer['id']!=resolved['message_id'] or answer['resolution']!=resolved['resolution']):
+        raise ValueError()
+    if 'id' in expected:
         LINKS['uuid_of'](answer['id'])
     print(json.dumps(answer,ensure_ascii=False))
     return 0
@@ -243,6 +259,7 @@ def main(args):
         if json.loads(check.read_text()) != receipt or resolve() != (ledger,contact,client,pin):
             raise ValueError()
         return dialogue(ledger,contact,json.loads(sys.stdin.buffer.read(512)))
+    closing = len(args)==4 and args[:2]==['resolve',contact]
     writing = len(args)==4 and args[:2]==['peer-send',contact]
     question = len(args)==4 and args[:2]==['question',contact]
     actions = len(args)==4 and args[:2]==['actions',contact]
@@ -250,7 +267,7 @@ def main(args):
     planning = len(args)==4 and args[:2]==['plan',contact]
     # A fifth argument identifies an incoming channel message or continues our own update.
     reply = LINKS['uuid_of'](args[4]) if len(args)==5 and args[0]=='post' else None
-    if len(args)!=(5 if reply else 4) or (not any((starting, planning, writing, question, actions)) and args[:2]!=['post',contact]) or sys.stdin.isatty():
+    if len(args)!=(5 if reply else 4) or (not any((closing, starting, planning, writing, question, actions)) and args[:2]!=['post',contact]) or sys.stdin.isatty():
         raise ValueError()
     request = LINKS['uuid_of'](args[2])
     expires = datetime.datetime.strptime(args[3],'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
@@ -273,6 +290,8 @@ def main(args):
         body = proposal(body)
     if not body.strip() or len(body)>16384 or resolve() != (ledger,contact,client,pin):
         raise ValueError()
+    if closing:
+        return finish_interaction(ledger,contact,json.loads(body),request,args[3])
     if writing:
         return dialogue(ledger,contact,json.loads(body),request,args[3])
     if question:

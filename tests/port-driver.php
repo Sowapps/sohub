@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Sowapps\SoHub\Link\DeliveryTransport;
 use Sowapps\SoHub\Link\HostSession;
-use Sowapps\SoHub\Link\{DeliveryEvidence, LinkOutdated, MachineLink};
+use Sowapps\SoHub\Link\{DeliveryEvidence, LinkOutdated, LocalDelivery, MachineLink, SteeringStatus};
 use Sowapps\SoHub\Link\SessionBinding;
 use Sowapps\SoHub\Protocol\Operation;
 use Symfony\Component\Uid\Uuid;
@@ -88,3 +88,49 @@ $machine->poll();
 $machine->poll();
 if ($evidence->value || $conflict->writes !== 1) throw new LogicException('Rejected evidence retried.');
 echo "Stale evidence cleared without a second write.\n";
+
+// An independent driver can opt in, inspect an existing native entry on an
+// empty page and report a blocked offer without reading or resending its body.
+$observer = new class implements DeliveryEvidence, SteeringStatus {
+    public bool $enabled = false;
+    public array $events = [];
+    public function acknowledgement(): ?array { return null; }
+    public function evidence(?array $ack, ?int $revision = null): void { throw new LogicException('Unexpected receipt'); }
+    public function hubQueue(): bool { return $this->enabled; }
+    public function reviewQueue(?string $message): void { $this->events[] = $message; }
+    public function blocked(string $message, string $contact, string $instance): void {
+        $this->events[] = [$message, $contact, $instance];
+    }
+};
+$polls = new class implements DeliveryTransport {
+    public array $requests = [];
+    public array $page = ['items'=>[]];
+    public function exchange(Operation $operation, array $parameters): string {
+        if ($operation !== Operation::Poll) throw new LogicException('Observation requested a body');
+        $this->requests[] = $parameters;
+        return json_encode(['result'=>$this->page], JSON_THROW_ON_ERROR);
+    }
+};
+$directory = sys_get_temp_dir().'/sohub-observer-'.Uuid::v4();
+if (!mkdir($directory,0700)) throw new RuntimeException();
+try {
+    $target = $session->contact;
+    $instance = $session->instance;
+    $link = new MachineLink($polls, [$target=>new LocalDelivery($directory, $target, $instance, null)], $observer);
+    $link->poll();
+    $native = (string) Uuid::v7();
+    $held = (string) Uuid::v7();
+    $polls->page['steer_message'] = $native;
+    $observer->enabled = true;
+    $link->poll();
+    unset($polls->page['steer_message']);
+    $polls->page['items'][] = ['contact_point_id'=>$target, 'instance'=>$instance, 'revision'=>1,
+        'id'=>(string) Uuid::v7(), 'guide_at'=>gmdate('Y-m-d\TH:i:s\Z'), 'steer_message'=>$held,
+        'expires_at'=>gmdate('Y-m-d\TH:i:s\Z',time()+30)];
+    $link->poll();
+    if ($polls->requests !== [[],['hub_queue'=>true],['hub_queue'=>true]]
+        || $observer->events !== [$native, null, [$held,$target,$instance]]) throw new LogicException('Inexact steering report');
+} finally {
+    rmdir($directory);
+}
+echo "Negotiated queue reporting without authority to submit passed.\n";

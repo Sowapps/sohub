@@ -335,8 +335,8 @@ const messageView = (() => {
     function contentActions(item, chat, dialog, heading, action) {
         const choices = raw.get(chat);
         // What holds the message, and how to pass over it, come before everything else.
-        if (sessions.waiting(item) && rights.includes('messages.send')) {
-            const earlier = chat.history.slice(0, chat.history.indexOf(item)).filter(sessions.waiting), before = earlier.length;
+        if (sessions.canForce(item) && rights.includes('messages.send')) {
+            const earlier = chat.history.slice(0, chat.history.indexOf(item)).filter(sessions.canForce), before = earlier.length;
             const reasons = [deliveryLabel(item, chat)];
             // Behind another one: also name what holds the first.
             const first = !item.forcedAt && blocker(item, chat);
