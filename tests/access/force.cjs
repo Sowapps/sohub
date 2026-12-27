@@ -105,7 +105,10 @@ module.exports = async function force(context, base) {
         options = await menu('Troisième');
         assert.equal(await options.getByText(copy.withdrawMessage).count(),0);
         await options.locator('.force').tap();
-        assert.equal(posts.at(-1),held.id);
+        // A tap can finish before the request reaches the route. Wait for
+        // acceptance, then check the rejected attempt, retry and new target.
+        await options.waitFor({state:'hidden'});
+        assert.deepEqual(posts,[items[1].id,items[1].id,held.id]);
         held.steer_reason='unsupported';
         await page.evaluate(()=>syncHistory(false,true));
         await bubble('Troisième').getByText(copy.steerUnsupported,{exact:true}).waitFor();
