@@ -74,6 +74,14 @@ use Symfony\Component\Uid\Uuid;
     try {
         $viewer = $f->registry->view($f->id('phone'));
         $f->check($viewer->administrator && $viewer->source !== null, 'Fixture viewer is an administrator with a source');
+        $enroll = fn ($source, $org, $prior = null) =>
+            (new \Sowapps\SoHub\Application\LocalPairing($f->registry,$source))->enroll(
+                $viewer->id,$viewer->actor,$org,'Managed terminal',$until,$prior);
+        $f->check($denied(fn () => $enroll((string) Uuid::v4(), $viewer->organization)), 'Other source denied');
+        $f->check($denied(fn () => $enroll($viewer->source, (string) Uuid::v4())), 'Other organization denied');
+        $f->check($denied(fn () => $enroll($viewer->source, $viewer->organization, ['source_id'=>'other'])), 'Foreign renewal denied');
+        $f->check((bool) $enroll($viewer->source, $viewer->organization), 'Preauthorized local owner can register');
+
         $names = fn (array $list): array => array_map(fn ($info) => $info['name'], $list);
         $byName = function (array $list, string $name): ?array {
             foreach ($list as $info) {

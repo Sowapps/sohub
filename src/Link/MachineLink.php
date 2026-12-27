@@ -120,10 +120,17 @@ final readonly class MachineLink
 
     private function call(Operation $operation, array $parameters): array
     {
+        $retriedProof = false;
         while (true) {
             try {
                 $raw = $this->transport->exchange($operation, $parameters);
                 break;
+            } catch (LinkUnavailable $outage) {
+                // A lost ACK response is safe to resolve with its exact request ID.
+                // Dispatch and terminal writes never enter this retry path.
+                if ($operation !== Operation::Acknowledge || $retriedProof
+                    || strtotime($parameters['expires_at']) <= time()) throw $outage;
+                $retriedProof = true;
             } catch (LinkThrottled $refusal) {
                 // Retry only explicitly refused evidence, never terminal input.
                 if ($operation !== Operation::Acknowledge) throw $refusal;

@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Sowapps\SoHub\Infrastructure\{Database, LocalEnrollment, SessionWindow};
+use Sowapps\SoHub\Application\LocalPairing;
+use Sowapps\SoHub\Infrastructure\{Services, FilesystemImages, LocalAuditKeys};
 
 require dirname(__DIR__).'/vendor/autoload.php';
 
@@ -14,7 +16,8 @@ try {
     umask(0077);
     $prior = null;
     if ($argc >= 7) {
-        $db = new Database(new PDO(getenv('SOHUB_DSN'), getenv('PGUSER') ?: null, getenv('PGPASSWORD') ?: null));
+        $pdo = new PDO(getenv('SOHUB_DSN'), getenv('PGUSER') ?: null, getenv('PGPASSWORD') ?: null);
+        $db = new Database($pdo);
         $pair = [$argv[5], $argv[6]];
         if ($argv[5] === '--thread') {
             if ($argc !== 7 || !preg_match('/^[0-9a-f]{64}$/D', $argv[6])) {
@@ -29,6 +32,29 @@ try {
         if ($prior && $argv[5] === '--thread') $prior['optional'] = true;
         if ($argc === 8) {
             echo "Eligible pairing.\n";
+            exit(0);
+        }
+        // Only a locally provisioned installation may initiate this. A remote
+        // request, a phone wake-up and a bare offer cannot nominate the owner.
+        $source = getenv('SOHUB_LOCAL_PAIRING_SOURCE');
+        if ($source && $argv[5] === '--thread') {
+            $contexts = $db->run(<<<'SQL'
+                SELECT id FROM access_context
+                WHERE actor_id=? AND organization_id=? AND source_id=? AND channel IN ('web','phone')
+                  AND revoked_at IS NULL AND expires_at>statement_timestamp()
+                  AND represented_id IS NULL AND delegation_id IS NULL
+                ORDER BY expires_at DESC LIMIT 2
+                SQL, [$argv[1], $argv[2], $source])->fetchAll(PDO::FETCH_COLUMN);
+            if (count($contexts) !== 1 || $db->run(<<<'SQL'
+                SELECT 1 FROM session_thread t JOIN contact_point p ON p.id=t.contact_id
+                WHERE t.thread_key=? AND p.organization_id=? AND p.ended_at IS NULL
+                SQL, [$argv[6], $argv[2]])->fetchColumn()) throw new RuntimeException('Ambiguous binding');
+            if (!$prior && $db->run('SELECT 1 FROM session_thread WHERE thread_key=?', [$argv[6]])->fetchColumn()) {
+                throw new RuntimeException('Prior authorization required');
+            }
+            $policy = new LocalPairing(Services::registry($pdo,new LocalAuditKeys(),new FilesystemImages()),$source);
+            $secret = $policy->enroll($contexts[0],$argv[1],$argv[2],$argv[3],(int) strtotime($argv[4]),$prior);
+            fwrite(STDOUT, $secret."\n");
             exit(0);
         }
         unset($db);

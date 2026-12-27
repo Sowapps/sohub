@@ -12,7 +12,7 @@ use Sowapps\SoHub\Http\TerminalImages;
 use Sowapps\SoHub\Http\TerminalCancels;
 use Sowapps\SoHub\Identity\Browser;
 use Sowapps\SoHub\Identity\Issuer;
-use Sowapps\SoHub\Infrastructure\AuditKeys;
+use Sowapps\SoHub\Infrastructure\LocalAuditKeys;
 use Sowapps\SoHub\Infrastructure\BearerIdentity;
 use Sowapps\SoHub\Infrastructure\Database;
 use Sowapps\SoHub\Infrastructure\FilesystemImages;
@@ -56,16 +56,7 @@ function handleRequest(Request $request): Response
         }
     }
     $images = new FilesystemImages();
-    $registry = Services::registry($pdo, new class implements AuditKeys {
-        public function forOrganization(string $organization): string
-        {
-            $key = file_get_contents(getenv('SOHUB_AUDIT_KEY_FILE'));
-            if (strlen($key) !== 32) {
-                throw new RuntimeException('Audit key missing.');
-            }
-            return hash_hkdf('sha256', $key, 32, 'sohub.audit.v1.'.$organization);
-        }
-    }, $images);
+    $registry = Services::registry($pdo, new LocalAuditKeys(), $images);
     if ($origin === $mcp) {
         $metadata = '/.well-known/oauth-protected-resource/mcp';
         if ($path === $metadata) {

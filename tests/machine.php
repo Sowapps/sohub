@@ -60,6 +60,7 @@ $transport = new class($f) implements DeliveryTransport {
         }
         if ($operation === $this->drop) {
             $this->drop = null;
+            if ($operation === Operation::Acknowledge) $this->ack = $parameters;
             throw new Sowapps\SoHub\Link\LinkUnavailable('Lost reply');
         }
         if ($operation === Operation::Dispatch && $this->delayed) {
@@ -156,7 +157,8 @@ try {
         $before = count($prompt->writes);
         try {
             $link->poll(null, static fn () => throw new LogicException('Write replay attempted'));
-            throw new LogicException('Expected disruption');
+            $f->check($drop === Operation::Acknowledge && !$transport->ack,
+                'Lost acknowledgement resolved immediately with the same request and no second write');
         } catch (RuntimeException $error) {
             $f->check($drop === null ? $error instanceof UnexpectedValueException : $error->getMessage() === 'Lost reply',
                 'Disrupted response');

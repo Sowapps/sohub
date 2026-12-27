@@ -145,6 +145,7 @@ services:
     environment:
       <<: *environment
       SOHUB_FORGE_EDGE_AUTH: "1"
+      SOHUB_LOCAL_PAIRING_SOURCE: "${SOHUB_LOCAL_PAIRING_SOURCE:-}"
       SOHUB_MERCURE_PUBLIC_URL: https://sohub.forge.sowapps.com/.well-known/mercure
       MERCURE_SUBSCRIBER_JWT_KEY: ${MERCURE_SUBSCRIBER_JWT_KEY:-}
     # A request can be buffered on its way, a recording included. Keep that in memory, never on a disk.
