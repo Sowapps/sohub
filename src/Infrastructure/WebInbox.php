@@ -28,6 +28,9 @@ final readonly class WebInbox
         $after = $newest ? 'ffffffff-ffff-ffff-ffff-ffffffffffff' : '00000000-0000-0000-0000-000000000000';
         $direction = $newest ? 'DESC' : 'ASC';
         $comparison = $newest ? '<' : '>';
+        $origin = PendingReceipt::ORIGIN;
+        $available = PendingReceipt::AVAILABLE;
+        $recoverable = PendingReceipt::RECOVERABLE;
         $items = [];
         do {
             // The shared inbox starts at its newest page. Lock a page in the
@@ -40,26 +43,14 @@ final readonly class WebInbox
                 JOIN contact_point p ON p.id = m.target_id AND p.instance_id = m.target_instance_id
                 LEFT JOIN delivery_work w ON w.delivery_id = d.id
                 JOIN allowed_contact g ON g.context_id = ? AND g.contact_id = m.source_id
-                -- Do not let an expired session occupy the first page of the shared inbox.
-                -- The full authorization is checked again under lock below.
-                JOIN access_context origin ON origin.id=a.context_id AND origin.revoked_at IS NULL
-                    AND origin.expires_at>statement_timestamp() AND origin.source_id=m.source_id
-                JOIN allowed_contact destination ON destination.context_id=origin.id AND destination.contact_id=m.target_id
-                JOIN allowed_operation op ON op.context_id=origin.id AND op.operation=m.operation AND op.major=m.major
-                JOIN contact_point peer ON peer.id=m.source_id AND peer.ended_at IS NULL
-                JOIN membership author ON author.organization_id=peer.organization_id AND author.actor_id=peer.actor_id AND author.enabled
-                LEFT JOIN device host ON host.id=peer.device_id
+                $origin
                 WHERE m.organization_id = ? AND m.target_id = ? AND m.source_id = coalesce(?::uuid, m.source_id)
-                    AND host.revoked_at IS NULL
-                    AND NOT EXISTS (SELECT FROM unavailable_session WHERE contact_id=m.source_id)
-                    AND NOT EXISTS (SELECT FROM person_access WHERE actor_id IN (origin.actor_id, origin.represented_id) AND NOT usable)
+                    AND $available
                     AND d.id = coalesce(?::uuid, d.id) AND (NOT m.silent OR ?::boolean)
                     AND (
                         (w.delivery_id IS NOT NULL AND d.state = 'recorded' AND m.expires_at > statement_timestamp())
                         OR (?::boolean AND d.state IN ('recorded', 'expired') AND m.expires_at <= statement_timestamp()
-                            AND m.channel = 'session' AND m.content->>'type' = 'text'
-                            AND EXISTS (SELECT 1 FROM managed_credential k
-                                WHERE k.context_id = a.context_id AND k.kind = 'session' AND k.audience = 'mcp'))
+                            AND $recoverable)
                     )
                     AND NOT EXISTS (SELECT 1 FROM host_binding b WHERE b.target_id = p.id AND b.revoked_at IS NULL)
                     AND NOT EXISTS (SELECT 1 FROM delivery_attempt t WHERE t.delivery_id = d.id)

@@ -223,6 +223,18 @@ class QuestionCLI(unittest.TestCase):
                         send(form, seconds)
                 self.assertEqual(publish.call_count, 2)
 
+                def link(seconds):
+                    expiry = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now + seconds))
+                    actions = dict(layout='card',items=[dict(kind='download',label='Get build',url='https://example.org/build.apk')])
+                    with patch.object(sys, 'stdin', io.TextIOWrapper(io.BytesIO(json.dumps(dict(text='Build',actions=actions)).encode()))):
+                        return AGENT['main'](['actions', contact, args['request'], expiry])
+
+                self.assertEqual(link(7200), 0)
+                self.assertEqual(publish.call_args.args[0][-1], '--actions')
+                with self.assertRaises(ValueError):
+                    link(86401)
+                self.assertEqual(publish.call_count, 3)
+
 
 class OneShot(unittest.TestCase):
     """The real server runs as a child process, beside a recording stand-in for agent.py."""

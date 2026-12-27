@@ -11,6 +11,8 @@ Receipt is atomic. Recheck each revision and grant in delivery ID order. A stale
 
 An ordinary text message can carry the [action group](../agent.md#questions-plans-and-downloads) in `content.actions`. It remains searchable in interactions. Every layout uses the same destination checks and message identity. Only deliberate activation opens a new destination. A URL does not invoke a host operation. The server never fetches it. Keep message text readable if the client ignores the group. For external files, the destination controls the response headers. A mobile browser may require sign-in before downloading.
 
+The terminal MCP adapter accepts a declared group of links for up to 24 hours, matching plans and named actions. A simple update or question keeps the five-minute limit. Expiry never extends approval. Late delivery can recover a download or show a closed decision without issuing another alert. The inbox and directory share a sender prefilter. A directory count cannot authorize a receipt.
+
 ## Terminal images
 
 The [cancellation](cancel.md) and image paths are independent. Six seconds of fresh unknown observations enable one hint on a live session. An authorized open view requests it. One transactional claim survives reconnects and competing views. The host response header uses `auto/UUID` for automatic requests and the original UUID for manual ones. A host must check the rendered frame is still unknown before sending an automatic image. The prefix never enters the upload URL. An older host that only recognizes UUIDs ignores automatic tickets.

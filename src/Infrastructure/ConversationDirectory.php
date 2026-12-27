@@ -24,6 +24,9 @@ final class ConversationDirectory
                 UNION
                 SELECT p.id, f.contact, false FROM family f JOIN page p ON p.id=f.head WHERE f.contact<>f.head
             SQL : '';
+        $origin = PendingReceipt::ORIGIN;
+        $available = PendingReceipt::AVAILABLE;
+        $recoverable = PendingReceipt::RECOVERABLE;
         return <<<SQL
             {$family}page AS ($page), viewer AS (
                 SELECT id, organization_id AS org, instance_id
@@ -41,8 +44,14 @@ final class ConversationDirectory
                 WHERE :receiving::boolean AND m.target_instance_id=v.instance_id
                     AND NOT EXISTS (SELECT 1 FROM host_binding b WHERE b.target_id=v.id AND b.revoked_at IS NULL)
                     AND (d.unopened OR (p.current_open AND d.state IN ('recorded','expired')
-                        AND ((d.state='recorded' AND m.expires_at>statement_timestamp())
-                            OR (m.channel='session' AND m.expires_at<=statement_timestamp()))))
+                        AND EXISTS (
+                            SELECT FROM message_audit a
+                            $origin
+                            WHERE a.message_id=m.id AND $available
+                                AND ((d.state='recorded' AND m.expires_at>statement_timestamp()
+                                    AND EXISTS (SELECT FROM delivery_work w WHERE w.delivery_id=d.id))
+                                    OR (m.expires_at<=statement_timestamp() AND $recoverable))
+                        )))
                     AND NOT EXISTS (SELECT 1 FROM delivery_attempt a WHERE a.delivery_id=d.id)
                 GROUP BY p.head
             ), latest AS (

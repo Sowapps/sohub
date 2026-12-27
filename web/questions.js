@@ -593,25 +593,33 @@ const questionBoard = (() => {
 
     // A closure can arrive while a different part of the thread is visible.
     // Revalidate the open detail and shortcut only. Never fetch the missing history.
-    document.addEventListener('sohub-change', async () => {
+    async function revalidate() {
         const chat = active;
-        if (!chat?.authorized || blocked || !rights.includes('messages.get') || document.hidden) return;
+        if (!chat?.authorized || blocked || !rights.includes('messages.list') || document.hidden || !navigator.onLine || Date.now()<retryAt) return;
         const visit = chat.visit, epoch = startRead();
         for (const state of registry.get(chat)?.values() ?? []) {
-            if (state.revalidating || !state.node.isConnected && !state.jump?.isConnected
+            if (state.revalidating === epoch || !state.node.isConnected && !state.jump?.isConnected
                 || !['open','unconfirmed'].includes(mode(state))) continue;
             if (!state.placeholder && !state.jump?.isConnected) continue;
-            state.revalidating = true;
+            state.revalidating = epoch;
             try {
-                const item = await request('messages.get.v1?message_id='+encodeURIComponent(state.id));
+                // A receipt alone omits supersession. An exact history read
+                // also covers a replacement delivered to another device.
+                const query = new URLSearchParams({contact_point_id:chat.point.id, sessions:'continuous',
+                    message_id:state.id, limit:1});
+                const page = await request('messages.list.v1?'+query);
                 if (active!==chat || blocked || visit!==chat.visit || lateRead(epoch)) return;
-                if (item?.id!==state.id || (!item.resolution && !item.answered_by)) continue;
-                observe(state,{resolution:item.resolution,answeredBy:item.answered_by});
+                if (chat.historyScope!==page.history_scope || page.archived_at) continue;
+                const item = page.items.find(row=>row.id===state.id && row.contact_point_id===chat.point.id);
+                if (!item || (!item.resolution && !item.answered_by && !item.superseded)) continue;
+                observe(state,{resolution:item.resolution,answeredBy:item.answered_by,superseded:item.superseded});
                 apply(state);
             } catch { /* A failed lookup grants no extra action. The server rechecks every answer. */ }
-            finally { state.revalidating = false; }
+            finally { if (state.revalidating === epoch) delete state.revalidating; }
         }
-    });
+    }
+    for (const event of ['sohub-change','visibilitychange','resume']) document.addEventListener(event,revalidate);
+    window.addEventListener('online',revalidate);
 
     function forget(chat) {
         for (const state of registry.get(chat)?.values() ?? []) clearTimeout(state.timer);

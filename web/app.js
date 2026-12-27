@@ -634,15 +634,18 @@ async function replacement(id) {
 const waking = chat => chat.historyEpoch !== undefined && chat.historyEpoch !== readEpoch;
 async function syncHistory(older = false, background = false, supplement = false, retrying = false) {
     const chat = active;
-    if (!chat || !rights.includes('messages.list') || chat.syncing || !navigator.onLine) return;
-    chat.syncing = true;
+    if (!chat || !rights.includes('messages.list') || !navigator.onLine || document.hidden) return;
     const epoch = startRead();
+    // Browser timeouts may also freeze. A read from before suspension
+    // must not hold the current refresh or release its lock when it ends.
+    if (chat.syncing && (older || chat.syncEpoch === epoch)) return;
+    chat.syncing = true;
+    chat.syncEpoch = epoch;
     const generation = chat.change || 0;
     const visit = chat.visit;
     const currentVisit = () => active === chat && chat.visit === visit && !blocked;
     const resumed = !older && waking(chat);
-    const first = !older && ((!chat.updated && !chat.history.length)
-        || (resumed && !chat.expanded && !chat.reading && !chat.reply && !$('#history .questionCard:focus-within')));
+    const first = !older && ((!chat.updated && !chat.history.length) || resumed);
     const waiting = !older && recovery.pending(chat) && setTimeout(()=>{
         if (!currentVisit() || chat.authorized || lateRead(epoch)) return;
         chat.slowStart = true;
@@ -687,8 +690,15 @@ async function syncHistory(older = false, background = false, supplement = false
             filled = true;
         }
         if (!older || supplement) {
-            chat.recent = supplement && result.history_scope === chat.historyScope && result.recent
-                ? new Map([...(chat.recent || []),...result.recent].slice(0,5)) : result.recent;
+            // Keep the remaining stamps during the split read. The server
+            // still decides which rows are authorized and in what order.
+            const known = result.history_scope === chat.historyScope && chat.recent;
+            if (first && known && result.recent && result.next_cursor && !filled) {
+                const retained = [...known].filter(([key,item])=>!result.recent.has(key) && item.id!==result.items[0]?.id);
+                chat.recent = new Map([...result.recent,...retained].slice(0,5));
+            } else if (supplement && known && result.recent) {
+                chat.recent = new Map([...known].slice(0,1).concat([...result.recent]));
+            } else chat.recent = result.recent;
         }
         if (result.archived_at || (chat.point.session_until && !result.session_until)) {
             const newlyClosed = !chat.point.archived_at;
@@ -835,7 +845,7 @@ async function syncHistory(older = false, background = false, supplement = false
         else if (chat.initialized && active===chat) void recovery.revisit(chat);
     } catch (error) {
         // The next reads follow by themselves. Only a lasting failure is worth a word.
-        if (!currentVisit()) return;
+        if (!currentVisit() || chat.syncEpoch !== epoch) return;
         if (older && !retrying && error.status === 400 && chat.cursor) {
             chat.resetWindow = !supplement;
             chat.refreshAfterRead = true;
@@ -844,7 +854,7 @@ async function syncHistory(older = false, background = false, supplement = false
         if (!lateRead(epoch)) chat.syncNotice = background && chat.updated ? t.staleInbox : chat.missed < 4 ? '' : t.stillLoading;
     } finally {
         if (waiting) clearTimeout(waiting);
-        if (chat.visit !== visit) return;
+        if (chat.visit !== visit || chat.syncEpoch !== epoch) return;
         if (chat.syncNotice === t.loading) chat.syncNotice = '';
         chat.syncing = false;
         if (active === chat) {

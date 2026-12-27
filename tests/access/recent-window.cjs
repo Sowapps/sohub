@@ -59,18 +59,32 @@ module.exports=async function recentWindow(context,base) {
         await page.evaluate(()=>syncHistory(false,true));
         await page.waitForFunction(()=>active.initialized && active.history.length===5 && !active.syncing);
         const refresh=async()=>page.evaluate(async()=>{await syncHistory(false,true);await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))});
+        const wake=async (latest,count)=>{
+            await page.evaluate(()=>{
+                document.dispatchEvent(new Event('freeze'));
+                document.dispatchEvent(new Event('resume'));
+            });
+            await page.waitForFunction(([id,length])=>active.history.at(-1)?.id===id && !active.syncing &&
+                active.history.length===length && active.historyEpoch===readEpoch,[latest,count]);
+        };
         const ids=async()=>page.evaluate(()=>active.history.map(row=>row.id));
         await refresh();
         assert.equal(transfers.at(-1),0);
+        await wake(rows[0].id,5);
+        await refresh();
+        assert.deepEqual(transfers.slice(-2),[0,0]);
         rows[0].deliveries[0].state='read';
         await refresh();
         assert.equal(transfers.at(-1),1);
         assert.equal(await page.evaluate(()=>active.history.at(-1).state),'read');
         for (let i=0;i<24;i++) {
             rows.unshift(message(500+i));
-            await refresh();
+            if (!i) {
+                await wake(rows[0].id,5);
+                assert.deepEqual(transfers.slice(-2),[1,0]);
+            } else await refresh();
             assert((await ids()).length<=25);
-            if (!i) assert.equal((await ids()).length,6);
+            if (i===1) assert.equal((await ids()).length,6);
         }
         const target=rows[405].id;
         await page.evaluate(id=>revealMessage(active,id,true),target);
@@ -92,8 +106,17 @@ module.exports=async function recentWindow(context,base) {
         await page.locator('#history').evaluate(log=>log.scrollTop=180);
         await page.waitForFunction(()=>active.reading);
         const anchor=(await ids())[0];
+        await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+        const reader=()=>page.locator('#history').evaluate(log=>{
+            const top=log.getBoundingClientRect().top;
+            const i=[...log.querySelectorAll(':scope > article')].findIndex(row=>row.getBoundingClientRect().bottom>top);
+            return {id:active.history[i]?.id,offset:log.querySelectorAll(':scope > article')[i].getBoundingClientRect().top-top};
+        });
+        const position=await reader();
         for(let i=0;i<12;i++) rows.unshift(message(554+i));
-        await refresh();
+        await wake(rows[0].id,35);
+        assert.deepEqual(transfers.slice(-2),[1,4]);
+        assert.deepEqual(await reader(),position);
         const burst=await ids();
         await page.locator('#jumpLatest').filter({hasText:'Nouveaux messages'}).waitFor();
         assert.equal(burst[0],anchor);
@@ -128,4 +151,107 @@ module.exports=async function recentWindow(context,base) {
         assert.deepEqual(errors,[]);
         console.log('Bounded deltas, changed receipt, direct jump, reduced access, burst, reader and expired cursor passed');
     } finally {await page.close();}
+    await wakeAfterBacklog(context,base);
 };
+
+// Keep a read issued before sleep in flight. Its timeout can also sleep on
+// Android, so a fresh request must start without waiting for that answer.
+async function wakeAfterBacklog(context,base) {
+    const page=await context.newPage();
+    page.setDefaultTimeout(9000);
+    const errors=[], reads=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    const point={id:crypto.randomUUID(),name:'Wake',capabilities:['text.receive.v1']};
+    const row=i=>({id:crypto.randomUUID(),direction:'incoming',contact_point_id:point.id,
+        created_at:new Date().toISOString(),content:{text:'Wake '+i},deliveries:[{state:'received'}]});
+    const rows=[row(0)];
+    function gate() {
+        let release;
+        const wait=new Promise(resolve=>{release=resolve;});
+        return {wait,release};
+    }
+    const stale=gate(), latest=gate(), supplement=gate(), parked=gate(), resumed=gate();
+    async function intercepted(gate) {
+        let timeout;
+        try {
+            await Promise.race([gate.wait,new Promise((_,reject)=>{
+                timeout=setTimeout(()=>reject(new Error('Read was never intercepted')),3000);
+            })]);
+        } finally { clearTimeout(timeout); }
+    }
+    let hold;
+    await page.route(base+'/app/v1/**',async route=>{
+        const url=new URL(route.request().url()), query=url.searchParams;
+        const result={items:[]};
+        if (url.pathname.endsWith('contacts.list.v1')) result.items=[point];
+        if (url.pathname.endsWith('messages.list.v1') && !query.has('category')) {
+            const start=Number(query.get('cursor')), size=Number(query.get('limit'));
+            reads.push([start,size]);
+            result.items=rows.slice(start,start+size);
+            result.history_scope='current';
+            if (start+size<rows.length) result.next_cursor=String(start+size);
+            if (hold===stale) parked.release();
+            if (hold===latest) resumed.release();
+            if (hold) await (start?supplement:hold).wait;
+        }
+        await route.fulfill({json:{result}});
+    });
+    try {
+        await page.clock.install({time:new Date()});
+        await page.goto(base+'/app/');
+        await page.locator('#rows .row').first().click();
+        await page.waitForFunction(()=>active.initialized && !active.syncing);
+        hold=stale;
+        const pending=page.waitForRequest(req=>req.url().includes('/messages.list.v1?') && !req.url().includes('category='));
+        await page.evaluate(()=>{
+            // Browser timeouts use active time, which can stop while frozen.
+            const timeout=AbortSignal.timeout;
+            AbortSignal.timeout=()=>new AbortController().signal;
+            try {window.oldRead=syncHistory(false,true);}
+            finally {AbortSignal.timeout=timeout;}
+        });
+        await pending;
+        await intercepted(parked);
+        await page.evaluate(()=>{
+            Object.defineProperty(document,'hidden',{configurable:true,value:true});
+            document.dispatchEvent(new Event('visibilitychange'));
+            Object.defineProperty(navigator,'onLine',{configurable:true,value:false});
+            window.dispatchEvent(new Event('offline'));
+            document.dispatchEvent(new Event('freeze'));
+        });
+        reads.length=0;
+        rows.unshift(...Array.from({length:2000},(_,i)=>row(2000-i)));
+        await page.clock.fastForward(2*60*60*1000);
+        await page.evaluate(()=>{
+            delete document.hidden;
+            document.dispatchEvent(new Event('resume'));
+            document.dispatchEvent(new Event('visibilitychange'));
+        });
+        const log=page.locator('#history');
+        await log.getByText('Wake 0',{exact:true}).waitFor();
+        assert.deepEqual(reads,[]);
+        hold=latest;
+        const fresh=page.waitForRequest(req=>req.url().includes('/messages.list.v1?') && !req.url().includes('category='),
+            {timeout:3000});
+        await page.evaluate(()=>{
+            delete navigator.onLine;
+            window.dispatchEvent(new Event('online'));
+        });
+        await fresh;
+        await intercepted(resumed);
+        assert.deepEqual(reads,[[0,1]]);
+        assert(await log.getByText('Wake 0',{exact:true}).isVisible());
+        latest.release();
+        await log.getByText('Wake 2000',{exact:true}).waitFor();
+        await page.waitForFunction(()=>active.syncing);
+        stale.release();
+        await page.evaluate(()=>window.oldRead);
+        assert(await page.evaluate(()=>active.syncing && active.history.at(-1).text==='Wake 2000'));
+        supplement.release();
+        await page.waitForFunction(()=>!active.syncing);
+        assert.deepEqual(reads,[[0,1],[1,4]]);
+        assert.deepEqual(await page.evaluate(()=>active.history.map(item=>item.id)),rows.slice(0,5).reverse().map(item=>item.id));
+        assert.deepEqual(errors,[]);
+        console.log('Two-hour offline wake with a pending read and 2,000 arrivals fetched one row then four');
+    } finally {stale.release();latest.release();supplement.release();await page.close();}
+}

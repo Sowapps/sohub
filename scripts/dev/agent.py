@@ -273,7 +273,7 @@ def main(args):
     expires = datetime.datetime.strptime(args[3],'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
     # Validate a question's duration against its form before dispatch.
     now = time.time()
-    if not now < expires.timestamp() <= now + (86400 if planning or question else 300):
+    if not now < expires.timestamp() <= now + (86400 if planning or question or actions else 300):
         raise ValueError()
     LINKS['owned'](check,stat.S_ISREG,0o600)
     if json.loads(check.read_text()) != receipt:

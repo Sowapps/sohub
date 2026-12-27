@@ -1,4 +1,15 @@
 # Acceptance cases
+## Return after sleep · v1.2.0-r21
+
+| Case | Expected observation | Counterexample and evidence |
+| --- | --- | --- |
+| Wake a held delivery | With six seconds between empty polls, deliver a known blocked input in under five seconds after it becomes eligible. Measure text, three photos and intervention independently. | [Terminal timings](../../tests/terminal.py) and [withdrawal](../../tests/port-driver.php) require a fresh offer. A draft blocks input. No latency guarantee for a previously unseen message. |
+| Resume the thread | Simulate two hours offline and 2,000 arrivals. Keep the cached row, fetch the newest and then four. Preserve the reader's anchor on older pages. | [Recent window](../../tests/access/recent-window.cjs) holds the old response while the new page arrives. An old response cannot unlock or replace the new page. |
+| Resume receipts | A delayed inbox request cannot suppress the next receipt. Only eligible pending rows count. Previously received archived rows remain independently readable. | [Inbox](../../tests/access/inbox.cjs), [archives](../../tests/access/archives.cjs) and [late receipts](../../tests/access/late.php) cover a rejected page, a second device view and a withdrawn contact. |
+| Recover interactions | A delivered link appears in the open drawer outside the latest five. A live detail reconciles an answer or replacement made while asleep. | [Drawer](../../tests/access/thread-drawer.cjs), [plan](../../tests/access/review-plan.cjs) and [named decisions](../../tests/access/named-action.php) require deliberate use, no renewed deadline and no second decision. |
+| Reconnect the workstation | Recover the original receipt, question and linked response on renewal. Use at most one immediate transport retry of the same publication, before expiry. | [Offline](../../tests/workstation.py) and [isolated database](../../tests/access/workstation.php) exercises reject changed bindings and duplicate reports. Deployment on the workstation requires separate observation. |
+| Deliver | Compare the serving revision, both existing relay identities and signed Android update with the previous build. | A browser simulation never counts as a physical phone run. No deployment decision for any other project. |
+
 
 ## Delivery and decisions · v1.2.0-r20
 

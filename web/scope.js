@@ -92,7 +92,8 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
     // One device inbox, even while the directory or a different chat is visible.
     // Never put envelope content into the current conversation. Only a scoped
     // history response can render it, including forms, quotes and attachments.
-    let receiving = false, again = false, timer;
+    let receiving = null, again = false, timer;
+    const epochNow = () => managing ? adminEpoch : startRead();
     const managing = Boolean(document.querySelector('#access'));
     const visible = () => !document.hidden && navigator.onLine &&
         (managing ? !stopped && Date.now() >= adminRetryAt : !blocked && Date.now() >= retryAt);
@@ -123,7 +124,9 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
     }
     function wake() {
         if (!visible()) return;
-        if (receiving) { again = true; return; }
+        // Browser timeouts can freeze while sleeping. Replace only a stale
+        // inbox read. A receipt that has already been sent retains ownership.
+        if (receiving && (!receiving.reading || receiving.epoch === epochNow())) { again = true; return; }
         if (!timer) timer = setTimeout(receive, 100);
     }
     async function acknowledge([item,...tail], presentation) {
@@ -138,14 +141,16 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
     }
     async function receive() {
         timer = null;
-        if (receiving || !visible()) return;
-        receiving = true;
-        const epoch = managing ? adminEpoch : startRead();
+        if (!visible()) return;
+        const epoch = epochNow();
+        if (receiving && (!receiving.reading || receiving.epoch === epoch)) return;
+        const owner = receiving = {epoch,reading:true};
         let refresh = false;
         try {
             const result = managing ? await request('messages.inbox',null,{scope:'all'})
                 : await request('messages.inbox.v1?scope=all');
-            if (stale(epoch)) return;
+            if (owner !== receiving || stale(epoch)) return;
+            owner.reading = false;
             indicator(Boolean(result.unopened));
             const size = result.receipt_limit===5 ? 5 : 1;
             const current = managing ? null : active;
@@ -243,6 +248,7 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
                     && !chat.history.some(item => item.unopened) && await sessions.seen(chat)) again = refresh = true;
             }
         } catch {
+            if (owner !== receiving || epoch !== epochNow()) return;
             if (status && navigator.onLine && !document.hidden) status.hidden = false;
             // Nobody else brings this message: try again, further apart, until it is here.
             missed = Math.min(missed+1,6);
@@ -252,7 +258,8 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
                 renderChat();
             }
         } finally {
-            receiving = false;
+            if (receiving !== owner) return;
+            receiving = null;
             // A confirmed receipt remains valid after a tab goes into the
             // background. Notify its peers and defer its own list refresh.
             if (refresh && (managing ? !stopped : !blocked)) document.dispatchEvent(new Event('sohub-local-read'));

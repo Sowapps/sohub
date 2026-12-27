@@ -1,5 +1,11 @@
 # Release scope and deferred work
 
+## Return after sleep · v1.2.0-r21 development candidate · 27 December 2026
+
+The [approved scope](acceptance.md) covers rediscovery after local holds, recent history and inbox receipt recovery, archive counts, actions in an open drawer, and renewal of the standalone workstation channel. See the [interactive preview](../design/return-r21.html). The default chat window and the import depth of a newly linked contact remain separate. Keep five recent chat messages by default. A user-selectable chat window remains open for a future settings change.
+
+Keep the initial network discovery delay and a physical handset run open. Neither a synthetic local model nor a validated APK proves those observations. The workstation owner must still confirm channel enrollment and a round trip on the actual host. The last stable tag and the v1.1 implementation denominator are unchanged.
+
 ## Delivery and decisions · v1.2.0-r20 development candidate · 27 December 2026
 
 The [acceptance cases](acceptance.md) cover reversible deferred input, busy interventions, explicit external decisions, old views and message options during recovery. On the development host the terminal relay keeps deferred input available to the sender until it can be delivered. A request to intervene includes preceding pending messages in order. A pre-existing native queue cannot safely be rewritten. Upgrade the hub before the driver. This includes additive migrations for request resolution and transient session observations. See [the study](../design/delivery-r20.html) and [agent interface](../agent.md#closing-a-request).

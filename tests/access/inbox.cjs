@@ -20,6 +20,7 @@ module.exports = async function inbox(context,base) {
         return {resume,wait};
     };
     // Four failures in a row used to drop the alert for good.
+    let pausedInbox;
     let interrupt = 4, refuseKey = false, refusedKeys = 0, gate, prefetchGate, missing = false, foreign = false, revoked = false, paged = 0;
     page.on('pageerror',err=>errors.push(err.message));
     await page.route(base+'/app/v1/**',async route=>{
@@ -49,6 +50,11 @@ module.exports = async function inbox(context,base) {
         } else if (op==='messages.inbox.v1') {
             if (revoked) return route.fulfill({status:403});
             result={items:pending(),unopened:!!unopened().length};
+            if (pausedInbox && !pausedInbox.held) {
+                pausedInbox.held = true;
+                await pausedInbox.wait;
+                result = {items:[],unopened:false};
+            }
         } else if (op==='messages.list.v1') {
             const target = url.searchParams.get('contact_point_id');
             const preview = target===b && url.searchParams.get('limit')==='5'
@@ -237,6 +243,29 @@ module.exports = async function inbox(context,base) {
         assert.equal(await draft.inputValue(),'Private draft A');
         assert(unopened().length>0);
         console.log('Suspended preview reread after wake, draft and unread retained');
+        // One suspended inbox GET cannot hold the device-wide indicator after wake.
+        pausedInbox=pause();
+        await wake();
+        for(let i=0;!pausedInbox.held && i<60;i++) await page.waitForTimeout(50);
+        assert(pausedInbox.held);
+        await page.evaluate(()=>{
+            Object.defineProperty(document,'hidden',{value:true,configurable:true});
+            document.dispatchEvent(new Event('visibilitychange'));
+        });
+        add('Waiting on the other thread');
+        const arrived=page.waitForRequest(req=>req.url().endsWith('messages.receive.v1')
+            && req.postDataJSON().input.delivery_id===messages[0].id,{timeout:3500});
+        await page.evaluate(()=>{
+            delete document.hidden;
+            document.dispatchEvent(new Event('visibilitychange'));
+        });
+        await arrived;
+        await page.waitForFunction(()=>document.querySelector('#back').hasAttribute('data-new'));
+        pausedInbox.resume();
+        await page.waitForTimeout(180);
+        assert(await page.locator('#back[data-new]').count());
+        assert.equal(await draft.inputValue(),'Private draft A');
+        console.log('A pre-sleep inbox read cannot delay the new receipt or clear its indicator');
         // A delayed response must not reintroduce a notice or storage after revocation.
         missing=false;
         prefetchGate=pause();
@@ -257,5 +286,5 @@ module.exports = async function inbox(context,base) {
         assert.equal(events.length,new Set(events.map(event=>event.join('/'))).size);
         assert.deepEqual(errors,[]);
         console.log('Other conversations: filtered list, drafts, settings, devices, unread previews, silent imports and withdrawal passed.');
-    } finally { gate?.resume(); prefetchGate?.resume(); await page.close(); }
+    } finally { pausedInbox?.resume(); gate?.resume(); prefetchGate?.resume(); await page.close(); }
 };

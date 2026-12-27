@@ -333,6 +333,8 @@ async function actions(context,base) {
     const open={kind:'open',url:'https://guide.example.org/notes',label:'Release notes'};
     const download={kind:'download',url:'https://builds.example.org/app.apk',label:'Download APK',icon:'download',detail:'Android preview'};
     const apk=message('**Stable** Android',{layout:'card',items:[download]});
+    const update=message('Build available',{layout:'card',items:[{...download,label:'Update after sleep'}]});
+    let recovered=false;
     const plan=message('Mobile review');
     plan.content.form=[{id:'decision',label:'Plan M · version 1',kind:'single',required:true,options:['GO','À revoir'],
         plan:{key:'M',version:1,title:'New mobile plan',progress:'0–100%',duration:'10 min',lots:[{name:'Review',result:'Preview',duration:'10 min'}]}}];
@@ -345,7 +347,7 @@ async function actions(context,base) {
         let result={items:[]};
         if(url.pathname.endsWith('contacts.list.v1')) result.items=[point];
         if(url.pathname.endsWith('messages.list.v1')){
-            result.items=url.searchParams.has('query')?[apk]:url.searchParams.has('category')?[apk,plan]:items;
+            result.items=url.searchParams.has('query')?[apk]:url.searchParams.has('category')?(recovered?[update,apk,plan]:[apk,plan]):items;
         }
         if(request.method()==='GET') return route.fulfill({json:{result}});
         const {request_id,input}=request.postDataJSON();
@@ -413,6 +415,12 @@ async function actions(context,base) {
         await card.tap();
         assert.equal((await file).suggestedFilename(),'app.apk');
         await page.locator('#openDrawer').tap();
+        await panel.getByText('Download APK',{exact:true}).waitFor();
+        recovered=true;
+        await page.evaluate(()=>document.dispatchEvent(new Event('sohub-local-read')));
+        await panel.getByText('Update after sleep',{exact:true}).waitFor({timeout:3000});
+        assert.equal(downloads,1);
+        assert.deepEqual(sends,[]);
         await panel.getByRole('searchbox').fill('APK');
         await panel.getByText('Download APK',{exact:true}).click();
         const second=page.waitForEvent('download');

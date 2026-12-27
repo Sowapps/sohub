@@ -37,6 +37,9 @@ module.exports = async function reviewPlan(context,base) {
             result.history_scope='authorized';
             if (p.get('contact_point_id')===other.id) {
                 result.items=[{...rows[0],id:crypto.randomUUID(),contact_point_id:other.id,content:{text:'Other thread'}}];
+            } else if (p.has('message_id')) {
+                assert.equal(limit,1);
+                result.items=rows.filter(row=>row.id===p.get('message_id'));
             } else if (p.get('category')==='interactions') {
                 assert.deepEqual(history.slice(0,2),[[0,1],[1,4]]);
                 interactions.push([p.get('contact_point_id'),p.get('sessions'),start,limit]);
@@ -61,6 +64,8 @@ module.exports = async function reviewPlan(context,base) {
         assert.equal(await log.locator('.planCard').count(),0);
         assert.deepEqual(history.slice(0,2),[[0,1],[1,4]]);
         assert.deepEqual(interactions,[[point.id,'continuous',0,12]]);
+        // Wait for the inserted shortcut to be positioned before recording the anchor.
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
         const position=await log.evaluate(node=>node.scrollTop);
         await shortcut.tap();
         await detail.locator('.planCard[data-state=open]').waitFor();
@@ -120,6 +125,30 @@ module.exports = async function reviewPlan(context,base) {
         assert.equal(await shortcut.count(),0);
         assert.equal(writes.length,1);
         delete plan.resolution;
+        // The channel may be disconnected throughout sleep. With the detail
+        // visible, a newer revision must retire the action on wake as well.
+        await page.reload();
+        await page.waitForFunction(()=>active?.initialized && !active.syncing && active.history.length===5);
+        await shortcut.tap();
+        await detail.locator('.planCard[data-state=open]').waitFor();
+        await panel.locator('.drawerMessage').nth(2).waitFor({state:'attached'});
+        await page.evaluate(()=>{
+            Object.defineProperty(document,'hidden',{value:true,configurable:true});
+            document.dispatchEvent(new Event('visibilitychange'));
+        });
+        plan.superseded=true;
+        await page.evaluate(()=>{
+            delete document.hidden;
+            document.dispatchEvent(new Event('visibilitychange'));
+        });
+        await detail.locator('.planCard[data-state=aside]').waitFor({timeout:3000});
+        assert.equal(await detail.locator('button:visible').count(),0);
+        await panel.locator('.drawerBack').tap();
+        await panel.getByText(copy.planAside,{exact:true}).waitFor();
+        await page.keyboard.press('Escape');
+        await panel.waitFor({state:'hidden'});
+        assert.equal(writes.length,1);
+        delete plan.superseded;
         // Do not surface an active decision returned after switching contacts.
         plan.question_until=new Date(Date.now()+3600000).toISOString();
         hold=new Promise(resolve=>{release=resolve;});

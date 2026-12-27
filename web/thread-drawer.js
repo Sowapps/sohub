@@ -223,6 +223,7 @@ const threadDrawer = (() => {
         leaveDetail(false);
         clearTimeout(timer);
         clearTimeout(expiry);
+        clearTimeout(current?.recheck);
         if (current) delete current.chat.drawerImages;
         current = null;
         rows.replaceChildren();
@@ -274,17 +275,20 @@ const threadDrawer = (() => {
         const page = current?.detail;
         if (!page) return;
         delete current.detail;
-        const answered = detail.querySelector('.questionCard')?.dataset.state === 'answered';
+        const decision = detail.querySelector('.questionCard')?.dataset.state;
         page.restore?.();
         detail.replaceChildren();
         detail.hidden = source.hidden = back.hidden = true;
         viewport.hidden = tabs.hidden = search.hidden = false;
         if (restoreFocus) {
-            if (answered) {
-                const badge = current.badges.find(({item})=>item.id===page.item.id);
-                if (badge) badge.answered = true;
+            const badge = current.badges.find(({item})=>item.id===page.item.id);
+            if (badge) {
+                if (decision === 'answered') badge.answered = true;
+                if (decision === 'closed' || decision === 'handled') badge.item.resolution = decision;
+                if (decision === 'aside') badge.item.superseded = true;
             }
             updateBadges(current);
+            if (current.dirty) schedule(current);
             body.scrollTop = page.position;
             (page.trigger?.isConnected ? page.trigger : close).focus({preventScroll:true});
         }
@@ -380,6 +384,7 @@ const threadDrawer = (() => {
             questionBoard.card(state.chat,entry);
         }
         const row = button('',()=>showDetail(state,entry,row),'drawerMessage');
+        row.dataset.message = item.id;
         const detail = element('small',caption(item));
         if (state.kind === 'interactions' || item.content.form || item.content.actions) {
             const question = item.content.form?.[0];
@@ -413,29 +418,69 @@ const threadDrawer = (() => {
         rows.append(row);
     }
 
-    async function load(state) {
+    // A delivery may become readable after the drawer's first request.
+    // Wait for the receipt, keep the old list visible, and do not move a
+    // reader looking at an older page, an open form or a search result.
+    const signature = page => JSON.stringify([page.history_scope,page.archived_at,page.items,page.next_cursor]);
+    function schedule(state) {
+        if (!state || !valid(state) || state.kind !== 'interactions') return;
+        state.dirty = true;
+        if (state.recheck || state.detail || state.loading || document.hidden || !navigator.onLine || body.scrollTop>0) return;
+        state.recheck = setTimeout(()=>{
+            state.recheck = null;
+            if (valid(state) && !state.detail && !state.loading && !body.scrollTop && !gesture && !closing) {
+                void load(state,true);
+            }
+        },250);
+    }
+    for (const event of ['sohub-local-read','sohub-other-read']) {
+        document.addEventListener(event,()=>schedule(current));
+    }
+    body.addEventListener('scroll',()=>{ if (current?.dirty) schedule(current); });
+    async function load(state, checking = false) {
         if (!valid(state) || state.loading) return;
         clearTimeout(timer);
         if (document.hidden || !navigator.onLine || Date.now() < retryAt) {
             status.textContent = navigator.onLine ? t.stillLoading : t.offlineMessage;
-            if (navigator.onLine && !document.hidden) timer = setTimeout(()=>load(state),retryAt-Date.now()+30);
+            if (navigator.onLine && !document.hidden) timer = setTimeout(()=>load(state,checking),retryAt-Date.now()+30);
             return;
         }
         state.loading = true;
+        if (checking) state.dirty = false;
         more.disabled = true;
-        status.textContent = t.loading;
+        if (!checking) status.textContent = t.loading;
         const params = new URLSearchParams({contact_point_id:state.chat.point.id,sessions:'continuous',limit:12});
         if (state.query) params.set('query',state.query);
         else params.set('category',state.section);
-        if (state.cursor) params.set('cursor',state.cursor);
+        if (!checking && state.cursor) params.set('cursor',state.cursor);
         const epoch = startRead();
         try {
             const page = await request('messages.list.v1?'+params);
             if (!valid(state)) return;
             if (lateRead(epoch)) {
-                timer = setTimeout(()=>load(state),100);
+                timer = setTimeout(()=>load(state,checking),100);
                 return;
             }
+            if (checking) {
+                if (state.detail || body.scrollTop || gesture || closing) {
+                    state.dirty = true;
+                    return;
+                }
+                if (state.first === signature(page)) {
+                    state.failures = 0;
+                    if (rows.childElementCount || state.cursor) status.textContent = '';
+                    else status.textContent = t.drawerNoInteractions;
+                    return;
+                }
+                const focused = rows.querySelector(':focus')?.dataset.message;
+                rows.replaceChildren();
+                state.seen.clear();
+                state.plans.clear();
+                state.badges.length = 0;
+                state.cursor = null;
+                state.focus = focused;
+            }
+            if (!state.cursor && state.kind === 'interactions') state.first = signature(page);
             if (state.cursor && state.scope !== page.history_scope) return select(state.section);
             state.scope = page.history_scope;
             if (!state.cursor && state.kind === 'media') await savedPictures(state);
@@ -444,6 +489,10 @@ const threadDrawer = (() => {
                 if (item.contact_point_id === state.chat.point.id || page.history_scope) result(state,item);
             }
             updateBadges(state);
+            if (state.focus) {
+                Array.from(rows.children).find(row=>row.dataset.message===state.focus)?.focus({preventScroll:true});
+                state.focus = null;
+            }
             state.failures = 0;
             state.cursor = page.next_cursor;
             more.hidden = !state.cursor;
@@ -458,10 +507,13 @@ const threadDrawer = (() => {
                 return;
             }
             status.textContent = t.stillLoading;
-            timer = setTimeout(()=>load(state),Math.min(30000,1000 * 2 ** state.failures++));
+            timer = setTimeout(()=>load(state,checking),Math.min(30000,1000 * 2 ** state.failures++));
         } finally {
             state.loading = false;
-            if (valid(state)) more.disabled = false;
+            if (valid(state)) {
+                more.disabled = false;
+                if (state.dirty) schedule(state);
+            }
         }
     }
 

@@ -114,12 +114,34 @@ $group['presentation']='opened';
 foreach ($group['following'] as $i=>$entry) $group['following'][$i]['expected_revision']++;
 $call(Operation::Receive,$group,revision:$head['revision']+1);
 $f->check($summary()['unread']===0, 'One exact opening for the visible batch');
-// The first twenty fail the final sender audit, after the SQL prefilter.
+// The phone sleeps longer than the original alert. A download remains a link,
+// never a decision. A timed-out question stays readable and cannot be answered.
+foreach (['download','question'] as $kind) {
+    $intent = ['request_id'=>$f->id('sleep-'.$kind)] + $reply;
+    $intent['input']['content'] += $kind === 'download'
+        ? ['actions'=>['layout'=>'card','items'=>[['kind'=>'download','label'=>'Get build','url'=>'https://example.org/build.apk']]]]
+        : ['caption'=>true, 'parts'=>['interaction'], 'form'=>[['id'=>'action','kind'=>'single','label'=>'Studio','options'=>['Publish'],
+            'required'=>true,'action'=>['key'=>'studio','version'=>1]]]];
+    $sent = $tool($active['credential'],Operation::Send,$intent)['structuredContent']['result'];
+    $f->sql("UPDATE message SET created_at=now()-interval '2 hours', expires_at=now()-interval '115 minutes' WHERE id=?",[$sent['id']]);
+    $worker->reconcile();
+    $one = $call(Operation::Inbox,$all)['items'][0];
+    $f->check($one['message_id']===$sent['id'] && $summary()['unread']===1,'One delayed action');
+    $call(Operation::Receive,['delivery_id'=>$one['id'],'presentation'=>'deferred'],revision:$one['revision']);
+    $list = $call(Operation::History,$filter+['category'=>'interactions','limit'=>12]);
+    $item = array_column($list['items'],null,'id')[$sent['id']];
+    $f->check($item['recovered'] && ($kind==='download' ? $item['content']['actions']==$intent['input']['content']['actions']
+        : strtotime($item['question_until'])<time()), 'Recovered action retained with original deadline');
+    $f->registry->opened($ctx,$active['contact_point_id'],$sent['id']);
+    $f->check($summary()['unread']===0,'Recovered action cleared exactly once');
+}
+// The first twenty fail the final sender audit.
 for ($i=0; $i<20; $i++) {
     $invalid = $late('invalid-source-'.$i);
     $f->sql('UPDATE message_audit SET session_id=? WHERE message_id=?',[$f->id('changed-session'),$invalid['id']]);
 }
 $tail = $late('eligible-tail');
+$f->check($summary()['unread']===1, 'Only deliverable messages count, even behind an ineligible page');
 $f->check(array_column($call(Operation::Inbox,$all)['items'],'message_id')===[$tail['id']],
     'A full rejected page cannot hide a valid later delivery');
 $backlog = [];
