@@ -1,8 +1,8 @@
 # Release scope and deferred work
 
-## Retained for the next candidate review · 27 December 2026
+## Mobile control · v1.2.0-r17 development candidate · 27 December 2026
 
-These items await scope approval. Keep the current v1.1 denominator.
+The operator approved these four items. Keep the current v1.1 denominator and validation open. See [the launch cases](../android.md), [delivery evidence](../clients.md) and [plan presentation](../design/guide.md). A device launch and administrator rollout require separate proof.
 
 - Android r16 reached the interrupted-launch screen on a device. Establish the reason without collecting shared content. Verify normal launch, return from background and recovery on refusal. A browser fallback leaves full-screen acceptance open.
 - Distinguish hub waiting, native client queueing and intervention in the current turn. Verify a busy client with a prior queued message, and preserve order and drafts. Never report an intervention on the strength of a queue receipt. If unsupported, make the limitation clear. Test Codex and Claude separately.

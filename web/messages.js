@@ -222,6 +222,14 @@ const messageView = (() => {
         flush();
     }
 
+    function renderItem(body, item, chat, source) {
+        const label = !source && item.decision && questionBoard.summary(item,chat.history);
+        if (!label) return render(body,item.text,source);
+        // A plan title is plain text, even when it contains Markdown delimiters.
+        body.classList.remove('source');
+        body.replaceChildren(element('p',label));
+    }
+
     function show(item, chat, bubble, body, point) {
         const dialog = $('#messageOptions');
         if (active !== chat || dialog.open || !bubble.isConnected) return;
@@ -290,7 +298,7 @@ const messageView = (() => {
             const row = $('#history').querySelectorAll(':scope > article')[active.history.findIndex(other => other.id === item.id)];
             const target = (row?.planSlot ?? row)?.querySelector('.messageBody');
             if (target) {
-                render(target,item.text,choices.has(item.id));
+                renderItem(target,item,chat,choices.has(item.id));
                 const shown = row.planSlot ?? row;
                 shown.focus({preventScroll:true});
                 shown.scrollIntoView({block:'nearest'});
@@ -298,7 +306,7 @@ const messageView = (() => {
         });
         async function copy(source) {
             const formatted = element('div','');
-            render(formatted,item.text,false);
+            renderItem(formatted,item,chat,false);
             const value = source ? item.text : [...formatted.children].map(node =>
                 node.querySelector('table') ? [...node.querySelectorAll('tr')].map(tr =>
                     [...tr.cells].map(cell=>cell.textContent).join('\t')).join('\n') :
@@ -331,7 +339,7 @@ const messageView = (() => {
         action(t.copyText, () => copy(false),'copy');
         action(t.selectText, () => {
             const text = element('div','','messageBody selectable');
-            render(text,item.text,false);
+            renderItem(text,item,chat,false);
             text.tabIndex = 0;
             dialog.replaceChildren(heading,element('p',t.selectHint),text);
             action(t.copyText, () => copy(false),'copy');
@@ -356,7 +364,7 @@ const messageView = (() => {
             add(t.deliveryState,deliveryLabel(item, chat));
             if (!incoming && !item.observed && !item.withdrawnAt && !item.withheldAt) {
                 if (separateFollowUp(item)) add(t.guide,t.separateExplanation);
-                else if (item.state==='recorded' && item.timing==='steer'
+                else if (item.state==='recorded' && (item.timing==='steer' || item.forcedAt)
                     && chat.point.activity?.client?.toLowerCase()==='codex') add(t.guide,t.interruptionPending);
             }
             add(t.messageId,item.id);
@@ -394,7 +402,7 @@ const messageView = (() => {
         if (typeof item.text !== 'string' || !item.id) return;
         if (!raw.has(chat)) raw.set(chat,new Set());
         const body = element('div','','messageBody');
-        render(body,item.text,raw.get(chat).has(item.id));
+        renderItem(body,item,chat,raw.get(chat).has(item.id));
         bubble.querySelector(':scope > p').replaceWith(body);
         const group = item.actions && !item.form && actions(item.actions);
         if (group) body.after(group);
@@ -463,9 +471,9 @@ const messageView = (() => {
         },{passive:false});
     };
     view.actions = actions;
-    view.formatted = text => {
+    view.formatted = (item,chat) => {
         const body = element('div','','messageBody');
-        render(body,text,false);
+        renderItem(body,item,chat,false);
         return body;
     };
     view.preview = text => {

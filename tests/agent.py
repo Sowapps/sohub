@@ -135,6 +135,10 @@ with tempfile.TemporaryDirectory(prefix='sh-') as tmp:
             assert sender.wait(timeout=5)==0 and accepted.encode() in sender.stdout.read()
         plan = dict(key='T',version=1,title='T',duration='1 h',progress='0',
                     lots=[dict(name='A',result='B',duration='1 h')])
+        for revision,heading in [(1,'**Mobile launch**'),(2,'**Mobile launch · version 2**')]:
+            proposal=json.loads(module['proposal'](json.dumps(dict(plan,version=revision,title='Mobile launch')).encode()))
+            assert proposal['text'].splitlines()[0] == heading
+            assert proposal['form'][0]['label'] == 'Plan T · version '+str(revision)
         packed=module['proposal'](json.dumps(dict(plan=plan,reply=str(uuid.uuid4()),message='**Report**',
                                                 images=[str(uuid.uuid4())])).encode())
         command[4]=str(uuid.uuid4())

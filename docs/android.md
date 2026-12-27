@@ -1,6 +1,12 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # Android application
 
+## Launch on the development candidate
+
+Android Browser Helper 2.8.0 queries HTTP handlers and Custom Tabs services. The recovery screen queries HTTPS separately. Declare all three queries. Use the local mark until handoff, avoiding any dependency on exchanging a second splash file with the provider. The helper keeps its browser selection, origin checks and notification delegation. A plain home launch can retry a failed connection once before intent preparation. A failed selection, interrupted share, failed navigation or early return goes to the corresponding recovery explanation. Never retry a share after an uncertain handoff. Keep the reason after recreation.
+
+The previous candidate reached recovery on a physical device. The generic screen did not identify a specific failure. Verify full-screen launch and subsequent resume on the target device before closing that case.
+
 The application shows the same pages as the browser, full screen, with the browser engine of the phone. The person keeps their sign-in and their notifications. No store: one signed file.
 
 - **First screen.** The sign alone. When the start lasts, a thin line counts what is loaded. See `web/launch.js`.

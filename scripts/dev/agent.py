@@ -141,7 +141,8 @@ def proposal(raw):
             or set(plan)-{'key','version','title','objective','duration','progress','lots'}
             or not isinstance(plan['lots'],list) or not plan['lots']):
         raise ValueError('Incomplete plan')
-    lines = ['**Plan %s · version %d · %s**' % (plan['key'],plan['version'],plan['title'])]
+    suffix = ' · version %d' % plan['version'] if plan['version'] > 1 else ''
+    lines = ['**%s%s**' % (plan['title'], suffix)]
     lines += [plan['objective']] if plan.get('objective') else []
     lines += ['- **%s** · %s : %s' % (lot['name'],lot['duration'],lot['result']) for lot in plan['lots']]
     lines.append('**%s · %s**' % (plan['duration'],plan['progress']))

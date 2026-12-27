@@ -66,12 +66,23 @@ final class ConversationDirectory
                         (last.observed_as='local' AND d.state IN ('transmitted','received','read'))
                         THEN 'outgoing' ELSE 'incoming' END,
                     'text', CASE WHEN last.source_id=v.id OR d.state IN ('transmitted','received','read')
-                        THEN left(last.content->>'text',120) END
+                        THEN left(CASE
+                            WHEN last.content#>>'{form,0,plan,title}' IS NOT NULL
+                                THEN last.content#>>'{form,0,plan,title}'
+                            WHEN last.content#>>'{answers,0,id}'='decision'
+                                AND last.content#>>'{answers,0,values,0}'='GO'
+                                AND proposal.content#>>'{form,0,plan,title}' IS NOT NULL
+                                THEN 'GO · ' || (proposal.content#>>'{form,0,plan,title}')
+                            ELSE last.content->>'text' END,120) END
                 )) END AS preview
             FROM page p CROSS JOIN viewer v
             LEFT JOIN waiting w ON w.source_id=p.id
             LEFT JOIN latest ON latest.head=p.id
             LEFT JOIN message last ON last.organization_id=v.org AND last.id=latest.id
+            LEFT JOIN message proposal ON proposal.organization_id=v.org AND proposal.id=last.in_reply_to
+                AND proposal.source_id=last.target_id AND proposal.target_id=v.id AND last.source_id=v.id
+                AND EXISTS (SELECT 1 FROM delivery visible WHERE visible.message_id=proposal.id
+                    AND visible.organization_id=v.org AND visible.state IN ('transmitted','received','read'))
             LEFT JOIN delivery d ON d.organization_id=v.org AND d.message_id=last.id
             ORDER BY p.id DESC
             SQL;

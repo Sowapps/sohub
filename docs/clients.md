@@ -1,5 +1,9 @@
 # Client and host compatibility
 
+## Active delivery · 27 December 2026
+
+With Codex CLI 0.180.0 and an isolated model, explicit guidance with images after keyboard input joined the same root. A Tab would have created a separate turn. The running model request can close its stream when interrupted. Check the actual user input event, unique references and audience in [the terminal exercise](../tests/terminal.py). Timing still depends on the client and any pending tool. A queue receipt alone never proves intervention. Claude Code uses its own queue. Check for the exact queued command in its transcript or the separate input when a turn ends first. The same receipt cannot stand for both outcomes.
+
 ## Managed tool access
 
 On 27 December 2026 Codex CLI 0.180.0 accepted a server-specific approval mode and a closed tool list. Claude Code uses exact MCP permission names with the server name from the launcher. Produce both [reviewable fragments](../scripts/dev/README.md#managed-client-permissions) from the current contract. An administrator merges only the selected keys into the trusted server settings, preserving the executable, arguments, unrelated rules and all higher-level denials. Verify the executable and working tree first. Never authorize a wildcard or a different server using the same display name.

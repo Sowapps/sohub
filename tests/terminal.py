@@ -186,7 +186,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(('event: '+event['type']+'\ndata: '+json.dumps(event)+'\n\n').encode())
             except (BrokenPipeError, ConnectionResetError):
                 # The native client can cancel the first in-flight request on steering.
-                if (matched == SAMPLE or raw in ('Active local task', 'Hold a private local turn')) and self.server.guided.wait(2):
+                if (matched == SAMPLE or raw in ('Active local task', 'Hold a private local turn',
+                        'Local contribution to the phone task')) and self.server.guided.wait(2):
                     return
                 raise
 
@@ -765,27 +766,30 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     mux('send-keys','-t',target,*(['BSpace']*5))
                     until(lambda:'DRAFT' not in screen(),'clear mixed draft')
                     time.sleep(.35)
-                    for command in ['guide','guide-photos']:
-                        check(command,'transmitted')
-                        check('replay','transmitted')
-                        check('answer','waiting')
-                        assert 'Queued follow-up inputs' in screen()
-                    check('queue-count','2')
+                    # Intervene on the original turn. A native follow-up would run on a different root.
+                    check('guide-photos','transmitted')
+                    check('replay','transmitted')
+                    check('answer','waiting')
+                    assert 'Queued follow-up inputs' not in screen()
+                    check('queue-count','0')
                     assert server.receipts == expected
                     server.mixed.set()
-                    expected += ['Please review','Three images']
-                    until(lambda:server.receipts == expected,'mixed follow-up order')
+                    expected += ['Three images']
+                    until(lambda:server.receipts == expected,'mixed intervention')
                     time.sleep(.7)
+                    roots = []
+                    for line in logs[0].read_text().splitlines():
+                        event = json.loads(line).get('payload', {})
+                        if event.get('type') == 'item_completed' and event['item']['type'] == 'UserMessage':
+                            roots.append(event['turn_id'])
+                    assert len(roots) >= 3 and len(set(roots[-3:])) == 1, 'Expected one native turn'
                     check('answer','waiting')
                     check('milestone','withheld')
-                    check('answer','sent')
-                    assert all(p.exists() for p in server.queued_images[-3:])
-                    check('answer','sent')
                     check('answer','waiting')
                     check('ready','yes')
                     assert not any(p.exists() for p in server.queued_images)
                     assert len(set(server.references)) == len(expected)
-                    print(client,'mixed answer withheld, two guides queued and answered independently with images')
+                    print(client,'mixed intervention with images joined the same root once, final answer withheld')
                 if client == 'claude':
                     def hold():
                         server.release.clear()

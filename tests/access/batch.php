@@ -149,10 +149,13 @@ $f->check($publish($content,$ids[0],'valid-plan')['structuredContent']['result']
 $delivery = $call(Operation::Inbox,['contact_point_id'=>$target])['items'][0];
 $call(Operation::Receive,['delivery_id'=>$delivery['id']],revision:$delivery['revision']);
 $card = $history()[$planId];
+$preview = fn () => array_column($call(Operation::Contacts, ['sessions'=>'retained'])['items'], null, 'id')[$target]['preview'];
+$f->check($preview()['text']==='One decision', 'The incoming plan preview uses its readable title');
 $f->check($card['content']==$content && $card['in_reply_to']===$ids[0] && $card['reply_sources']===$ids,
     'The combined response cites all members and carries only one body');
 $decision = ['in_reply_to'=>$planId,'content'=>$text('Plan AT · version 2: "GO"')+['answers'=>[['id'=>'decision','values'=>['GO']]]]];
 $call(Operation::Send,$decision,202);
+$f->check($preview()['text']==='GO · One decision', 'The matching GO preview uses the received plan title');
 $call(Operation::Send,$decision,409);
 $item=['label'=>'Get Android','url'=>'https://example.test/a.apk','kind'=>'download'];
 $links=fn(array $link)=>$text('**Latest build**')+['actions'=>['layout'=>'card','items'=>[$link]]];

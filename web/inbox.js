@@ -214,8 +214,10 @@ function watchInbox(managing, visible, stale) {
             typeof item.content?.text==='string' && ['incoming','outgoing'].includes(item.direction));
         const latest = rows[0]?.id;
         if (latest!==point.preview.id || !rows.some(item=>item.unopened && item.direction==='incoming')) return forget(id);
-        const record = {id,latest,until:Date.now()+60000,lines:rows.reverse().map(item=>({
-            text:item.content.text.slice(0,2048), date:item.created_at,
+        // The management shell can transfer plain previews but has no conversation controls.
+        const previews = managing ? null : historyRows({point},{items:rows});
+        const record = {id,latest,until:Date.now()+60000,lines:rows.reverse().map((item,index)=>({
+            text:(previews && questionBoard.summary(previews[index],previews) || item.content.text).slice(0,2048), date:item.created_at,
             direction:item.observed_as==='local'?'outgoing':item.direction
         }))};
         remember(record);

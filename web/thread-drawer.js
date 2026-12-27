@@ -262,7 +262,7 @@ const threadDrawer = (() => {
         if (Number.isFinite(time)) detail.append(element('small',date.format(time)));
         if (item.form) page.restore = questionBoard.review(state.chat,item,detail);
         if (item.text && (!page.restore || item.caption || !item.form[0].plan)) {
-            detail.insertBefore(messageView.formatted(item.text),detail.querySelector('.questionCard'));
+            detail.insertBefore(messageView.formatted(item,state.chat),detail.querySelector('.questionCard'));
         }
         const group = !item.form && messageView.actions(item.actions);
         if (group) detail.append(group);
@@ -395,7 +395,7 @@ const threadDrawer = (() => {
                 row.append(element('b',t.drawerLatest+' ↗'));
             }
             const label = question?.label || actions.items.map(action=>action.label).join(' · ');
-            row.append(element('strong',plan ? plan.key+' · '+plan.title : label));
+            row.append(element('strong',plan ? questionBoard.title(plan) : label));
             const summary = plan ? plan.objective || plan.progress : item.content.text;
             if (summary && summary !== label) row.append(element('span',excerpt(summary,state.query)));
             if (question) {
@@ -404,7 +404,8 @@ const threadDrawer = (() => {
                 detail.append(' · ',tag);
             }
         } else {
-            row.append(element('span',excerpt(item.content.text || '',state.query)));
+            const text = questionBoard.summary(entry,state.chat.history) || item.content.text || '';
+            row.append(element('span',excerpt(text,state.query)));
         }
         row.append(detail);
         rows.append(row);

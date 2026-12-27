@@ -54,6 +54,29 @@ const questionBoard = (() => {
             && plan.lots.every(lot => lot && line(lot.name, 80) && line(lot.result, 240) && line(lot.duration, 40));
     }
 
+    function title(plan) {
+        return plan.version === 1 ? plan.title : plan.title + ' · ' + fill(copy('planVersion'), plan.version);
+    }
+
+    // Keep wire labels intact. Only summarize a structured reply to its exact, readable proposal.
+    function summary(item, history) {
+        if (item.form?.[0]?.plan && !item.caption && validForm(item.form)) return title(item.form[0].plan);
+        if (!item.decision || !item.replyTo) return null;
+        const source = history.find(row => row.id === item.replyTo && row.earlier === item.earlier);
+        const question = source?.form?.[0];
+        if (!question?.plan || source.direction !== 'incoming' || typeof source.text !== 'string'
+            || (source.answeredBy && source.answeredBy !== item.id)
+            || !validForm(source.form) || !question.options.includes(item.decision)
+            || item.text !== question.label + ': ' + JSON.stringify(item.decision)) return null;
+        return item.decision + ' · ' + title(question.plan);
+    }
+
+    function decision(answers) {
+        const answer = answers?.[0];
+        if (answers?.length === 1 && answer?.id === 'decision' && answer.values?.length === 1)
+            return answer.values[0];
+    }
+
     // Display the latest proposal at the original position. Keep the actual envelopes,
     // reply IDs and article indices intact for receipts, quotations and scrolling.
     function revisions(chat) {
@@ -188,7 +211,6 @@ const questionBoard = (() => {
 
     function describe(node, plan) {
         node.classList.add('planCard');
-        const head = element('p', plan.key + ' · ' + fill(copy('planVersion'), plan.version), 'questionMeta');
         const facts = element('dl', '', 'planFacts');
         for (const [label, value] of [['planDuration', plan.duration], ['planProgress', plan.progress]]) {
             const box = element('div', '');
@@ -201,7 +223,7 @@ const questionBoard = (() => {
             row.append(element('strong', lot.name), element('span', lot.duration, 'questionMeta'), element('p', lot.result));
             lots.append(row);
         }
-        node.append(head, element('h3', plan.title));
+        node.append(element('h3', title(plan)));
         if (plan.objective) node.append(element('p', plan.objective));
         node.append(facts, lots);
     }
@@ -380,7 +402,8 @@ const questionBoard = (() => {
         }
         chat.change = (chat.change || 0) + 1;
         if (!chat.history.some(row => row.id === result.id)) {
-            chat.history.push({ id: result.id, acceptedAt:result.created_at, text: content.text, replyTo: item.id, state: result.deliveries[0].state });
+            chat.history.push({ id: result.id, acceptedAt:result.created_at, text: content.text, replyTo: item.id,
+                earlier:item.earlier, decision:decision(content.answers), state: result.deliveries[0].state });
         }
         const held = state.node.contains(document.activeElement);
         if (chat.formPending === state) chat.formPending = null;
@@ -549,7 +572,7 @@ const questionBoard = (() => {
             if (!plan || !history.contains(slot) || mode(state) !== 'open') continue;
             const article = slot.closest('article');
             if (!article.matches(':has(~ article:not([hidden]))')) return;
-            const jump = element('button',fill(copy('reviewPlan'),plan.key,plan.version),'reviewPlan');
+            const jump = element('button',fill(copy('reviewPlan'),title(plan)),'reviewPlan');
             jump.type = 'button';
             jump.setAttribute('aria-haspopup','dialog');
             jump.onclick = () => {
@@ -562,7 +585,7 @@ const questionBoard = (() => {
         }
     }
 
-    return { card, review, refresh, forget, revisions, shortcut };
+    return { card, review, refresh, forget, revisions, shortcut, title, summary, decision };
 })();
 
 function questionCard(chat, item) { return questionBoard.card(chat, item); }

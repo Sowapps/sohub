@@ -60,6 +60,17 @@ module.exports = async function settings(context,base) {
         await page.waitForFunction(()=>active?.policy?.revision===1);
         assert.equal(await page.locator('#history article small').innerText(),copy.replyReceived);
         assert.deepEqual(await page.evaluate(()=>{
+            const first = {state:'transmitted',direction:'outgoing',queuedAt:1};
+            const forced = {state:'recorded',direction:'outgoing',forcedAt:1};
+            const chat = {point:active.point, history:[first,forced]};
+            const behind = deliveryLabel(forced,chat);
+            first.startedAt=2;
+            forced.state='transmitted';
+            const submitted = deliveryLabel(forced,chat);
+            forced.startedAt=3;
+            return [behind,submitted,deliveryLabel(forced,chat)];
+        }),[copy.guideBehind,copy.guideSent,copy.clientStarted]);
+        assert.deepEqual(await page.evaluate(()=>{
             const message = {state:'transmitted',direction:'outgoing'};
             const show = patch=>deliveryLabel({...message,...patch},active);
             return [show({}),show({queuedAt:1}),show({queuedAt:1,startedAt:2}),show({timing:'steer'}),

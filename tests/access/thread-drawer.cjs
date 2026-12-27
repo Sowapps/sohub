@@ -76,7 +76,7 @@ module.exports = async function drawer(context,base) {
         const panel=page.locator('#threadDrawer');
         const latestRow=panel.locator('.drawerLatest');
         await latestRow.getByText(copy.drawerLatest,{exact:false}).waitFor();
-        assert.match(await latestRow.innerText(),/New plan/);
+        assert.equal(await latestRow.locator('strong').innerText(),'New plan · version 2');
         await panel.getByText(copy.questionAnswered,{exact:true}).waitFor();
         await panel.getByRole('button',{name:copy.more}).tap();
         await panel.getByText(copy.expired,{exact:true}).waitFor();
@@ -389,14 +389,14 @@ async function actions(context,base) {
             await detail.waitFor();
             const description=await detail.innerText();
             await panel.locator('.drawerBack').click();
-            await panel.getByText('M · New mobile plan',{exact:true}).click();
+            await panel.getByText('New mobile plan',{exact:true}).click();
             assert.equal(await detail.innerText(),description);
             await page.keyboard.press('Escape');
             await panel.waitFor({state:'hidden'});
             assert.equal(await history.evaluate(el=>el.scrollTop),position);
             await history.evaluate(el=>{el.scrollTop=100});
             await page.locator('#openDrawer').click();
-            await panel.getByText('M · New mobile plan',{exact:true}).click();
+            await panel.getByText('New mobile plan',{exact:true}).click();
             assert.equal(await detail.innerText(),description);
             assert(await detail.evaluate(el=>el.scrollWidth<=el.clientWidth));
             if (process.env.SOHUB_TEST_SHOTS) {
@@ -422,7 +422,7 @@ async function actions(context,base) {
         assert.deepEqual(sends,[]);
         await panel.locator('.drawerBack').click();
         await panel.getByRole('searchbox').fill('');
-        await panel.getByText('M · New mobile plan',{exact:true}).click();
+        await panel.getByText('New mobile plan',{exact:true}).click();
         assert.deepEqual(await panel.locator('.planCard button:visible').allTextContents(),['GO']);
         await panel.getByRole('button',{name:'GO',exact:true}).click();
         await panel.locator('.planCard[data-state=answered]').waitFor();

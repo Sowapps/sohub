@@ -147,7 +147,9 @@ const previews = new WeakMap();
 const quotes = new Map();
 async function quoted(chat, id, node) {
     if (!quotes.has(id)) quotes.set(id,rights.includes('messages.get') ? request('messages.get.v1?message_id='+id)
-        .then(found => shortQuote({text:found.content?.text}))
+        .then(found => shortQuote({id:found.id, text:found.content?.text, form:found.content?.form, caption:found.content?.caption,
+            decision:questionBoard.decision(found.content?.answers), replyTo:found.in_reply_to,
+            earlier:found.contact_point_id === chat.point.id ? null : found.contact_point_id}, chat))
         .catch(error => {
             // An earlier part of the conversation cannot be read alone. Its text comes with the older messages, one touch away.
             const whole = error.message === 'not_found' && !chat.cursor;
@@ -158,8 +160,10 @@ async function quoted(chat, id, node) {
     const text = await quotes.get(id);
     if (text && node.isConnected && active === chat) node.textContent = text;
 }
-function shortQuote(item) {
+function shortQuote(item, chat = active) {
     if (!item?.text) return t.missingQuote;
+    const summary = questionBoard.summary(item,chat?.history || []);
+    if (summary) return summary;
     if (previews.has(item)) return previews.get(item);
     const chars = Array.from(messageView.preview(item.text).trim().replace(/\s+/gu, ' '));
     const preview = chars.slice(0, 72).join('') + (chars.length > 72 ? '…' : '');
@@ -170,7 +174,7 @@ function shortQuote(item) {
 // The first message that this one waits for. A forced message takes the earlier ones with it and passes over an uncertain one, and an uncertain one
 // stops holding the others at its own deadline.
 function blocker(item, chat) {
-    const guide = item.timing === 'steer';
+    const guide = item.timing === 'steer' || !!item.forcedAt;
     return chat.history.slice(0,chat.history.indexOf(item)).find(row=>!row.earlier && row.direction==='outgoing' && !row.observed
         && !row.answered && !row.withheldAt && !row.withdrawnAt
         && (row.state==='recorded' || (row.state==='unknown' && !guide && !(Date.parse(row.expiresAt) <= Date.now())) || (guide && row.state==='transmitted' && row.queuedAt && !row.startedAt)));
@@ -178,7 +182,9 @@ function blocker(item, chat) {
 
 // Why this message is still waiting: an earlier one, a person's decision, or the state of the session.
 function queuedKind(item, chat) {
-    return item.forcedAt ? 'forced' : blocker(item, chat) ? 'behind' : item.timing === 'steer' ? 'guide' : 'true';
+    const before = blocker(item, chat);
+    if (item.forcedAt && before?.state !== 'transmitted') return 'forced';
+    return before ? 'behind' : item.timing === 'steer' ? 'guide' : 'true';
 }
 
 function byline(item, chat) {
@@ -206,7 +212,7 @@ function deliveryLabel(item, chat) {
     const fallback = t[item.state] || t.unknown;
     if (item.observed || item.direction === 'incoming') return fallback;
     const separate = separateFollowUp(item);
-    const guide = item.timing === 'steer' && !separate;
+    const guide = (item.timing === 'steer' || item.forcedAt) && !separate;
     if (item.answered) return t.replyReceived;
     if (item.withheldAt) return t.replyWithheld;
     if (item.withdrawnAt) return t.withdrawn;
@@ -322,6 +328,7 @@ function historyRows(chat,result,head) {
             recovered: item.recovered, timing: item.content?.timing, images: item.content?.images,
             caption: item.content?.caption, parts: item.content?.parts, replySources: item.reply_sources,
             approval: item.content?.answers?.[0]?.id === 'decision' && item.content.answers[0].values?.[0] === 'GO',
+            decision:questionBoard.decision(item.content?.answers),
             actions:item.content?.actions, form: item.content?.form, questionUntil: item.question_until, answeredBy: item.answered_by,
             observed: item.observed_as, superseded:item.superseded,
             id: item.id, replyTo: item.in_reply_to, text: item.content?.text, state: item.deliveries[0].state, direction: item.direction,

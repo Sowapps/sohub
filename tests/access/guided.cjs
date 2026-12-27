@@ -63,6 +63,9 @@ module.exports = async function guided(context, base) {
         // The card replaces its own text. The ordinary composer remains available.
         const cards = page.locator('#history .planCard'), go = card => card.locator('.questionSend');
         await cards.first().waitFor();
+        const title = plan(1).title, revision = title+' · version 2';
+        assert.equal(await cards.first().locator('h3').innerText(),title);
+        assert.doesNotMatch(await cards.first().innerText(),/\bAB\b|\b(?:v|version )1\b/i);
         assert.equal(await go(cards.first()).innerText(),'GO');
         assert(await page.locator('#draft').isEnabled());
         assert.equal(await page.locator('article .messageBody:visible').count(),0);
@@ -77,6 +80,7 @@ module.exports = async function guided(context, base) {
         await reread();
         await page.waitForFunction(()=>document.querySelector('#history').innerText.includes('Change le premier lot'));
         assert(await go(cards.first()).isVisible());
+        assert.equal(await page.locator('#history .reviewPlan').innerText(),'Revoir le plan · '+title);
         await page.locator('#history .reviewPlan').click();
         const drawer = page.locator('#threadDrawer');
         const detail = drawer.locator('.drawerDetail .planCard');
@@ -99,6 +103,8 @@ module.exports = async function guided(context, base) {
         await page.reload();
         await page.waitForFunction(()=>/version 2/i.test(document.querySelector('.planCard')?.innerText));
         assert.equal(await cards.count(),1);
+        assert.equal(await cards.first().locator('h3').innerText(),revision);
+        assert.equal(await page.locator('#history .reviewPlan').innerText(),'Revoir le plan · '+revision);
         assert.match(await page.locator('#history').innerText(),/Change le premier lot/);
         await page.locator('#history .reviewPlan').click();
         await go(detail).dblclick();
@@ -111,6 +117,9 @@ module.exports = async function guided(context, base) {
         assert.deepEqual(sends[0].content.answers,[{id:'decision',values:['GO']}]);
         assert.equal(sends[0].content.text,'Plan AB · version 2: "GO"');
         assert.match(await cards.first().innerText(),/GO envoyé/);
+        const decision = page.locator('#history article.outgoing').last();
+        assert.equal(await decision.locator('.messageBody').innerText(),'GO · '+revision);
+        assert.equal(await decision.locator('blockquote bdi').innerText(),revision);
         const composite = proposal(3);
         Object.assign(composite.content,{text:'**Bilan** terminé',caption:true,parts:['images','interaction'],images:[crypto.randomUUID()]});
         composite.in_reply_to = items[0].id;
@@ -123,18 +132,25 @@ module.exports = async function guided(context, base) {
         const combined = page.locator('article.withCaption');
         assert.equal(await combined.locator('.messageBody strong').innerText(),'Bilan');
         assert.equal(await combined.locator('blockquote').count(),2);
+        assert.deepEqual(await combined.locator('blockquote bdi').allTextContents(),['GO · '+revision,revision]);
         assert.equal(await combined.locator('.imageRail button').count(),1);
         assert.equal(await combined.locator('.questionSend:visible').count(),1);
         await shot('composite');
+        // A pasted protocol line in an ordinary reply must keep its original words.
+        const pasted = text(sends[0].content.text,'received');
+        pasted.in_reply_to = revised.id;
         const review = text('Plan AB · version 3: "À revoir"','received');
         review.content.answers = [{id:'decision',values:['À revoir']}];
         review.in_reply_to = composite.id;
         composite.answered_by = review.id;
-        items.unshift(review);
+        items.unshift(review,pasted);
         await reread();
         await combined.locator('[data-state=answered]').waitFor();
         assert.doesNotMatch(await combined.innerText(),/GO envoyé/);
         assert.equal(await combined.locator('.questionSend:visible').count(),0);
+        const replies = page.locator('#history article.outgoing .messageBody');
+        assert.equal(await replies.nth(-2).innerText(),pasted.content.text);
+        assert.equal(await replies.last().innerText(),'À revoir · '+title+' · version 3');
 
         // The reason for waiting follows the observed state.
         const receipt = page.locator('#history article small[data-queued]').first();

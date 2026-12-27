@@ -200,12 +200,10 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
         if (!$root || ($head && !$head->acceptsGuidance($root) && !$head->waitingAfter($root))) {
             return null;
         }
-        // On this exact mixed root, every later input must go to the end of
-        // the verified queue. It cannot change the current private answer.
-        if ($head?->requiresFollowUp()) return $root;
         if ($guideAt !== null && $head && !$claude && !$this->log->settled()) return null;
-        // Never allow guidance to overtake a previously queued message.
-        return $guideAt && ($head?->superseded() || $this->queue()) ? null : $root;
+        // The current audience controls the reply, not the requested timing.
+        // Never overtake an earlier input already in the native client.
+        return $guideAt !== null && $this->queue() ? null : $root;
     }
 
     // Never move a local draft or scroll position for a mixed turn. When
@@ -406,7 +404,7 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
         if ($this->pending && !$running) {
             return Submission::Deferred;
         }
-        $followUp = $running && ($request->guideAt === null || ($this->pending[0]['turn'] ?? null)?->requiresFollowUp());
+        $followUp = $running && $request->guideAt === null;
         $queue = $this->queue();
         $intro = !$this->introduced ? $this->log->editor->literal($request, true) : $literal;
         $introduce = $intro !== $literal && (!$running || ($this->log->editor->client === AgentClient::Codex
@@ -430,11 +428,15 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
         $offset = $this->log->position();
         $previous = $this->pending;
         $files = count($this->files) - $from;
+        $private = false;
         if (!$followUp && !$claude && $this->pending) {
             // A guide replaces the active reply target. Keep its images.
-            $files += array_shift($this->pending)['files'];
+            $prior = array_shift($this->pending);
+            $files += $prior['files'];
+            // A phone intervention cannot turn an answer involving keyboard input into a public reply.
+            $private = ($prior['private'] ?? false) || $prior['turn']->requiresFollowUp();
         }
-        $this->pending[] = ['turn'=>$turn, 'files'=>$files, 'queued'=>(bool)$followUp,
+        $this->pending[] = ['turn'=>$turn, 'files'=>$files, 'queued'=>(bool)$followUp, 'private'=>$private,
             'offset'=>$offset,'message'=>$request->message,'literal'=>$literal,
             'running'=>$followUp ? null : $running, 'after'=>$followUp && !$this->pending ? $running : null];
         // If interrupted before the evidence is prepared, wait for the real
@@ -448,7 +450,7 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
                 $this->late['staged'] = $value;
                 $this->late['staged_at'] = time();
                 $this->save();
-            }, followUp: $followUp);
+            });
         if ($result->needsObservation(isset($this->late['staged']), $claude && $previous)) {
             // Keep both readers. Only the exact native input confirms it. Never send another key.
             $this->uncertain = false;
@@ -504,6 +506,7 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
                 $confirmed = $confirmed && $root === $this->log->running($at);
             }
             if ($confirmed) {
+                if ($private) $this->withheld[$prior['message']] = time() + 60;
                 $this->late = null;
                 if ($introduce) $this->introduced = true;
                 $this->uncertain = false;
@@ -677,9 +680,10 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
         if ($turn->merged() && !$turn->superseded() && isset($this->pending[1])) {
             // The next phone message joined this turn. Its single answer goes there.
             $skipped = true;
-        } elseif ($turn->superseded() || $turn->merged()) {
+        } elseif ($turn->superseded() || $turn->merged() || ($this->pending[0]['private'] ?? false)) {
             // Local input or a later envelope with no pinned reader. Never guess its audience.
             $this->withheld[$turn->message] = time() + 60;
+            $skipped = true;
         } else {
             if ($this->intent && strtotime($this->intent['expires_at']) <= time()) {
                 // Receipt unknown. Never change an expired reply into a new send.
