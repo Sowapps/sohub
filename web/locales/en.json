@@ -417,6 +417,7 @@
     "planUntil": "Approve before %s",
     "planApproved": "GO sent",
     "planAside": "Replaced by a newer version of this plan.",
+    "actionAside": "A newer request has replaced this one.",
     "questionTitle": "Answer requested",
     "questionRequired": "required",
     "questionChoose": "Choose…",

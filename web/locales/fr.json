@@ -418,6 +418,7 @@
     "planUntil": "À valider avant le %s",
     "planApproved": "GO envoyé",
     "planAside": "Remplacé par une version plus récente de ce plan.",
+    "actionAside": "Cette demande a été remplacée.",
     "questionRequired": "obligatoire",
     "questionChoose": "Choisir…",
     "questionSend": "Envoyer la réponse",

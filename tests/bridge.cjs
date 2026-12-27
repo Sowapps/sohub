@@ -729,6 +729,22 @@ async function exchange(phone, token, renewed=false) {
                 assert.equal(await phone.locator('#draft').inputValue(),'Unrelated draft');
                 assert.equal(await card.getAttribute('data-state'),'answered');
                 console.log(e.TEST_NAME,'activity, structured question, terminal answer, reply and draft passed');
+                const action = {text:'Synthetic release',form:[{id:'action',kind:'single',label:'Studio v1.2.3',
+                    required:true,options:['Mettre en production'],action:{key:'studio-main',version:3}}]};
+                const args = ['scripts/publish.php',e.TEST_LEDGER,target,require('node:crypto').randomUUID(),
+                    new Date(Date.now()+300000).toISOString().slice(0,19)+'Z','--question'];
+                execFileSync('php',args,{input:JSON.stringify(action),encoding:'utf8',timeout:92000});
+                const release = phone.locator('#history .questionCard').filter({hasText:'Studio v1.2.3'});
+                const button = release.getByRole('button',{name:'Mettre en production',exact:true});
+                await button.waitFor();
+                assert.equal(await release.locator('button:visible').count(),1);
+                assert.equal(await release.locator('select').count(),0);
+                await button.tap();
+                await phone.locator('#history article.incoming').getByText('Synthetic decision received',{exact:true}).waitFor();
+                assert.equal((await lines.next()).value,'Reply confirmed.');
+                assert.equal(await phone.locator('#draft').inputValue(),'Unrelated draft');
+                assert.equal(await release.getAttribute('data-state'),'answered');
+                console.log(e.TEST_NAME,'one named decision and linked response on a fictional release passed');
             }
             return phone;
         }

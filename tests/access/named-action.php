@@ -20,7 +20,8 @@ foreach ([
     'extra' => ['action'=>['key'=>'studio','version'=>2,'command'=>'deploy']],
     'key' => ['action'=>['key'=>'Not a key','version'=>2]],
     'zero' => ['action'=>['key'=>'studio','version'=>0]],
-    'plan' => ['plan'=>$planOf('Test',1)],
+    'plan' => ['plan'=>['key'=>'test','version'=>1,'title'=>'Test','duration'=>'5 min','progress'=>'0%',
+        'lots'=>[['name'=>'Check','result'=>'Proof','duration'=>'5 min']]]],
     'id' => ['id'=>'decision'],
     'text' => ['kind'=>'text'],
 ] as $case=>$badButton) {

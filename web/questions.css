@@ -21,7 +21,7 @@
 .questionCount.over { color: #ad2727; font-weight: 700 }
 
 .questionCard :is(.questionSend, .questionCheck) { width: 100%; min-height: 44px; margin: 0; border-radius: 10px }
-.questionCard .questionSend { background: var(--accent); color: #fff }
+.questionCard .questionSend { background: var(--accent); color: #fff; white-space: normal; overflow-wrap: anywhere }
 .questionCard .questionSend:not(:disabled):hover { background: #95310b }
 .questionCard .questionCheck { background: #fff; border: 1px solid var(--accent); color: var(--accent) }
 .questionCard .questionCheck:not(:disabled):hover { background: #fff1e8 }

@@ -349,7 +349,7 @@ const threadDrawer = (() => {
             const until = Date.parse(item.question_until);
             let name = 'drawerPending';
             if (item.answered_by || answered) name = 'questionAnswered';
-            else if (item.superseded) name = 'planAside';
+            else if (item.superseded) name = item.content.form[0].action ? 'actionAside' : 'planAside';
             else if (item.contact_point_id !== state.chat.point.id || state.chat.point.archived_at) name = 'closed';
             else if (until <= now) name = 'expired';
             else if (Number.isFinite(until)) next = Math.min(next,until);

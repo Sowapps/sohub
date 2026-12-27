@@ -30,17 +30,28 @@ const questionBoard = (() => {
         const ids = new Set();
         return form.every(q => {
             if (!q || typeof q !== 'object' || Array.isArray(q)) return false;
-            if (Object.keys(q).some(key => !['id', 'label', 'kind', 'required', 'options', 'plan'].includes(key))) return false;
+            if (Object.keys(q).some(key => !['id', 'label', 'kind', 'required', 'options', 'plan', 'action'].includes(key))) return false;
+            if ('action' in q && (q !== form[0] || !validAction(q))) return false;
             if ('plan' in q && (form.length !== 1 || !validPlan(q))) return false;
             if (typeof q.id !== 'string' || !FIELD_ID.test(q.id) || ids.has(q.id)) return false;
             ids.add(q.id);
             if (!oneLine(q.label) || size(q.label) < 1 || size(q.label) > 200) return false;
             if (typeof q.required !== 'boolean' || !['text', 'single', 'multiple'].includes(q.kind)) return false;
             if (q.kind === 'text') return !('options' in q);
-            return Array.isArray(q.options) && q.options.length >= (q.plan ? 1 : 2) && q.options.length <= 20
+            return Array.isArray(q.options) && q.options.length >= (q.plan || q.action ? 1 : 2) && q.options.length <= 20
                 && new Set(q.options).size === q.options.length
                 && q.options.every(option => oneLine(option) && size(option) >= 1 && size(option) <= 100);
         });
+    }
+
+    function validAction(q) {
+        const {action,options} = q;
+        return q.id === 'action' && !('plan' in q) && q.kind === 'single' && q.required === true
+            && action && typeof action === 'object' && Object.keys(action).length === 2
+            && typeof action.key === 'string' && /^[a-z][a-z0-9_-]{0,31}$/.test(action.key)
+            && Number.isInteger(action.version) && action.version >= 1 && action.version <= 9999
+            && Array.isArray(options) && options.length === 1 && oneLine(options[0])
+            && size(options[0]) <= 80 && !!options[0].trim() && options[0].trim().toUpperCase() !== 'GO';
     }
 
     // Same shape as src/Protocol/Plan.php. Anything else falls back to the plain text.
@@ -106,6 +117,10 @@ const questionBoard = (() => {
 
     // The server applies the same rule. History is in order, so only later rows count.
     function setAside(state) {
+        const action = state.item.form?.[0]?.action;
+        if (action) return state.chat.history.some(row => row.direction === 'incoming'
+            && row.earlier === state.item.earlier && row.form?.[0]?.action?.key === action.key
+            && row.form[0].action.version > action.version);
         const plan = state.item.form?.[0]?.plan;
         if (!plan) return false;
         const rows = state.chat.history, place = rows.findIndex(row => row.id === state.id);
@@ -143,10 +158,12 @@ const questionBoard = (() => {
         const state = { chat, item, id: item.id, key: JSON.stringify(item.form), fields: new Map(), focus: null,
             sending: false, checking: false, intent: null, answeredId: null, notice: '', timer: 0 };
         const node = element('fieldset', '', 'questionCard');
-        const plan = item.form[0].plan;
+        const [head] = item.form;
+        const {plan,action} = head;
         node.append(element('legend', copy(plan ? 'planTitle' : 'questionTitle')));
         if (plan) describe(node, plan);
-        for (const q of plan ? [] : item.form) {
+        if (action) node.append(element('strong', head.label));
+        for (const q of plan || action ? item.form.slice(1) : item.form) {
             const base = 'question' + (++serial);
             const error = element('div', '', 'questionError');
             error.id = base + '-error';
@@ -193,7 +210,7 @@ const questionBoard = (() => {
         state.count = element('div', '', 'questionCount');
         state.alert = element('div', '', 'questionError');
         state.alert.setAttribute('role', 'alert');
-        state.send = element('button', plan ? 'GO' : copy('questionSend'), 'questionSend');
+        state.send = element('button', action ? head.options[0] : plan ? 'GO' : copy('questionSend'), 'questionSend');
         state.check = element('button', copy('check'), 'questionCheck');
         state.send.type = state.check.type = 'button';
         state.meta = element('span', '', 'questionMeta');
@@ -238,7 +255,7 @@ const questionBoard = (() => {
             if (event.key === 'Enter' && !event.isComposing && !event.shiftKey && !event.ctrlKey && !event.altKey
                 && !event.metaKey && event.target.type === 'text') {
                 event.preventDefault();
-                submit(state);
+                if (!state.item.form[0].action) submit(state);
             }
         });
         // Keep long-press, swipe-to-reply and the message menu of the enclosing bubble away from the fields.
@@ -256,6 +273,10 @@ const questionBoard = (() => {
         const [approval] = state.item.form;
         if (approval.plan) return { answers: [{ id: approval.id, values: ['GO'] }],
             text: approval.label + ': ' + JSON.stringify('GO'), raw };
+        if (approval.action) {
+            answers.push({ id: approval.id, values: [approval.options[0]] });
+            lines.push(approval.label + ': ' + JSON.stringify(approval.options[0]));
+        }
         for (const { q, nodes } of state.fields.values()) {
             let values = [];
             if (q.kind === 'text') {
@@ -320,7 +341,7 @@ const questionBoard = (() => {
         else if (used > CAP) alert = fill(copy('questionTooLong'), used, CAP);
         state.alert.textContent = alert;
         if (first || alert) {
-            (first || [...state.fields.values()][0].nodes[0]).focus({ preventScroll: true });
+            (first || [...state.fields.values()][0]?.nodes[0] || state.send).focus({ preventScroll: true });
             return null;
         }
         return out;
@@ -334,7 +355,7 @@ const questionBoard = (() => {
             return copy(state.item.form[0].plan && known ? 'planApproved' : 'questionAnswered');
         }
         if (m === 'archived') return copy('archived');
-        if (m === 'aside') return copy('planAside');
+        if (m === 'aside') return copy(state.item.form[0].action ? 'actionAside' : 'planAside');
         if (m === 'expired') return copy('questionExpired');
         if (m === 'unavailable') return copy('questionUnavailable');
         if (m === 'unconfirmed') return state.checking ? copy('pending') : state.notice || copy('questionUnconfirmed');
@@ -361,7 +382,7 @@ const questionBoard = (() => {
         set(state.send, 'aria-disabled', String(state.sending || !navigator.onLine));
         state.check.hidden = !(m === 'unconfirmed' && rights.includes('messages.get'));
         set(state.check, 'aria-disabled', String(state.checking || !navigator.onLine));
-        state.count.hidden = m !== 'open' || !!state.item.form[0].plan;
+        state.count.hidden = m !== 'open' || !state.fields.size;
         if (!state.count.hidden) counter(state);
         const limit = until(state.item);
         const meta = limit !== null && m === 'open' ? fill(copy(state.item.form[0].plan ? 'planUntil' : 'questionUntil'),
@@ -431,7 +452,7 @@ const questionBoard = (() => {
             state.intent = null;
             state.answeredId = true;
             reread = true;
-        } else if (code === 'plan_set_aside') { state.replaced = true; reread = true; }
+        } else if (code === 'plan_set_aside' || code === 'action_set_aside') { state.replaced = true; reread = true; }
         else if (code === 'offline') state.notice = copy('offlineMessage');
         else if (code === 'rate_limited') state.notice = copy('throttled');
         else if (code === 'invalid_input') { state.notice = copy('invalid'); reread = true; }

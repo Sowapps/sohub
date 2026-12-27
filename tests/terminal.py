@@ -37,7 +37,7 @@ class Handler(BaseHTTPRequestHandler):
                 if hint in raw:
                     self.server.introduced = True
                     raw = raw.replace(hint,'')
-            quoted_reply = re.search(r' \[Reply to [a-f0-9-]{36} · quoted text "(?:Fixture metadata|Pick a priority|Guided result)"\](\x27?)$', raw)
+            quoted_reply = re.search(r' \[Reply to [a-f0-9-]{36} · quoted text "(?:Fixture metadata|Pick a priority|Guided result|Synthetic release)"\](\x27?)$', raw)
             if quoted_reply:
                 raw = raw[:quoted_reply.start()]+quoted_reply[1]
             match = re.fullmatch(r'\[SoHub ([a-f0-9-]{36})\] (.*)', raw)
@@ -111,8 +111,10 @@ class Handler(BaseHTTPRequestHandler):
                 matched = match[2]
                 self.server.references.append(match[1])
                 break
-            if match and match[2] == 'Priority: "High"':
+            if match and match[2] in ('Priority: "High"', 'Studio v1.2.3: "Mettre en production"'):
                 assert quoted_reply, 'Question reference missing'
+                if match[2].startswith('Studio '):
+                    assert 'Synthetic release' in quoted_reply.group(0)
                 matched = match[2]
                 self.server.references.append(match[1])
                 break
@@ -147,6 +149,8 @@ class Handler(BaseHTTPRequestHandler):
             if matched != 'Please review':
                 self.server.release.wait(20)
         text={SAMPLE:REPLY, 'Three images':'Photos received', ENCODED:SECOND, 'Please review':'Guided result', 'Text file':'Whole text received', 'After renewal':'Renewal confirmed', 'Priority: "High"':'Priority confirmed'}.get(matched, 'Fixture metadata')
+        if matched == 'Studio v1.2.3: "Mettre en production"':
+            text = 'Synthetic decision received'
         if matched == 'Ordered batch':
             text = 'Five messages received'
         if matched and matched.startswith('queue '):
@@ -429,6 +433,7 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     expected.append('After renewal')
                     if settings.get('SOHUB_SESSION_SHARING'):
                         expected.append('Priority: "High"')
+                        expected.append('Studio v1.2.3: "Mettre en production"')
                         assert len(getattr(server, 'peer_notices', [])) == 1, 'Expected exactly one private notice'
                 assert server.receipts == expected
                 assert len(set(server.references)) == len(expected)
