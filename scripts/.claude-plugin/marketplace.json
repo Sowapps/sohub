@@ -1,0 +1,15 @@
+{
+  "name": "sohub-workstation",
+  "description": "Workstation integration for the SoHub development service.",
+  "owner": {
+    "name": "Florent HAZARD",
+    "email": "f.hazard@sowapps.com"
+  },
+  "plugins": [
+    {
+      "name": "sohub",
+      "source": "./remote",
+      "description": "Channel for one enrolled SoHub workstation"
+    }
+  ]
+}

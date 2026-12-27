@@ -18,6 +18,7 @@ module.exports = async function recent(context,base) {
         let result={items:[]};
         if (url.pathname.endsWith('contacts.list.v1')) result.items=[point];
         if (url.pathname.endsWith('messages.list.v1')) {
+            if (query.get('category')==='interactions') return route.fulfill({json:{result}});
             const from=Number(query.get('cursor')), size=Number(query.get('limit'));
             reads.push([from,size]);
             result={items:messages.slice(from,from+size),next_cursor:String(from+size),history_scope:'current'};

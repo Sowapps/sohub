@@ -1,6 +1,8 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # Optional Claude channel
 
+For the [standalone workstation](workstation.md), use the dedicated MCP server instead. The connector instructions below apply only to the terminal-backed adapter.
+
 Use this path only with an enrolled Claude foreground session on Linux and a client that accepts the experimental `claude/channel` capability for this server. Keep the existing [session tools](agent.md) for ordinary sessions.
 
 ## Opt in on both sides

@@ -1,0 +1,233 @@
+# @author Florent HAZARD <f.hazard@sowapps.com>
+"""Outbound workstation adapter. The MCP client owns the only process."""
+import base64
+import fcntl
+import hashlib
+import http.client
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import stat
+import sys
+import tempfile
+import threading
+import time
+from urllib.parse import urlencode
+
+from exchange import Exchange, check, identifier, stamp, write
+
+HUB = 'sohub.forge.sowapps.com'
+MCP = 'sohub-mcp.forge.sowapps.com'
+VERSION = '2026-07-28'
+ROOT = Path.home() / '.local/state/sohub/claude'
+API = ('deliveries.poll.v1', 'deliveries.dispatch.v1', 'deliveries.ack.v1', 'sessions.activity.v1')
+
+
+def private(root):
+    check(root.is_absolute() and root.resolve() == root)
+    info = root.lstat()
+    check(info.st_uid == os.geteuid() and stat.S_ISDIR(info.st_mode) and stat.S_IMODE(info.st_mode) == 0o700)
+
+
+def read(path):
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, 'rb') as stream:
+        info = os.fstat(fd)
+        check(info.st_uid == os.geteuid() and stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+              and stat.S_IMODE(info.st_mode) == 0o600 and 0 < info.st_size <= 131072)
+        return stream.read(131073)
+
+
+def keys(root):
+    data = json.loads(read(root/'keys.json'))
+    check(set(data) == {'lease', 'host', 'session'} and len(set(data.values())) == 3)
+    for value in data.values():
+        check(re.fullmatch(r'sh_[0-9a-f]{64}', value))
+    return data
+
+
+def prepare(root=ROOT):
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    private(root)
+    path = root/'keys.json'
+    if not path.exists():
+        with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w') as stream:
+            json.dump({k: 'sh_'+secrets.token_hex(32) for k in ('host', 'session', 'lease')}, stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+    # Approved installation channel only. This document contains no bearer or account name.
+    return {k: hashlib.sha256(v.encode()).hexdigest() for k, v in keys(root).items()}
+
+
+class Gateway:
+    def __init__(self, root, factory=http.client.HTTPSConnection):
+        self.root, self.factory = root, factory
+        self.credentials = keys(root)
+        self.idle = 2
+
+    def request(self, name, path, body, headers=None):
+        host = MCP if name == 'session' else HUB
+        outer = read(self.root/'forge').decode('ascii').removesuffix('\n').removesuffix('\r')
+        check(re.fullmatch(r'Basic [a-zA-Z0-9+/]+=*', outer) and b':' in base64.b64decode(outer[6:], validate=True))
+        fields = {'Accept': 'application/json', 'Content-Type': 'application/json', 'Authorization': outer,
+                  'X-SoHub-Authorization': 'Bearer '+self.credentials[name]}
+        fields.update(headers or {})
+        connection = self.factory(host, timeout=8)
+        try:
+            connection.request('GET' if body is None else 'POST', path, body=body, headers=fields)
+            reply = connection.getresponse()
+            if reply.status in (401, 403):
+                raise PermissionError()
+            if reply.status == 429 or reply.status >= 500:
+                raise OSError()
+            check(reply.status in (200, 202) and reply.getheader('Content-Type','').split(';')[0] == 'application/json')
+            raw = reply.read(262145)
+            check(len(raw) <= 262144)
+            wait = reply.getheader('SoHub-Idle-Seconds')
+            if wait and wait.isdigit():
+                self.idle = min(12, max(1, int(wait)))
+            result = json.loads(raw)
+            check(isinstance(result, dict))
+            return result
+        finally:
+            connection.close()
+
+    def refresh(self):
+        return self.request('lease', '/api/v1/workstation/lease', b'')
+
+    def call(self, operation, params):
+        if operation in API:
+            path = '/api/v1/'+operation
+            if operation == API[0]:
+                return self.request('host', path+('?' + urlencode(params) if params else ''), None)
+            return self.request('host', path, json.dumps(params).encode())
+        check(operation in ('agents.list.v1', 'messages.send.v1'))
+        tool = 'sohub_1_'+operation.replace('.', '_')
+        method = 'tools/call'
+        rpc = params.get('request_id', 'list')
+        meta = {'io.modelcontextprotocol/protocolVersion': VERSION, 'io.modelcontextprotocol/clientCapabilities': {}}
+        body = dict(jsonrpc='2.0', id=rpc, method=method, params=dict(_meta=meta, name=tool, arguments=params))
+        result = self.request('session', '/mcp', json.dumps(body).encode(), {
+            'Accept': 'application/json, text/event-stream', 'Mcp-Protocol-Version': VERSION,
+            'Mcp-Method': method, 'Mcp-Name': tool})
+        check(result.get('jsonrpc') == '2.0' and result.get('id') == rpc and 'error' not in result
+              and not result['result'].get('isError'))
+        return result['result']['structuredContent']
+
+
+class Workstation:
+    require_confirmation = True
+
+    def __init__(self, root, gateway):
+        private(root)
+        self.owner = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            fcntl.flock(self.owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.root, self.gateway = root, gateway
+            self.path = root/'receipts.json'
+            self.state = json.loads(read(self.path)) if self.path.exists() else {}
+            self.exchange = None
+            self.lock = threading.Lock()
+            self.refresh_at = self.report_at = 0
+        except BaseException:
+            self.close()
+            raise
+
+    def save(self):
+        fd, tmp = tempfile.mkstemp(dir=self.root)
+        with os.fdopen(fd, 'w') as out:
+            json.dump(self.state, out)
+            out.flush()
+            os.fsync(out.fileno())
+        os.replace(tmp, self.path)
+        os.fsync(self.owner)
+
+    def refresh(self):
+        self.exchange = None
+        lease = self.gateway.refresh()
+        check(set(lease) == {'contact', 'instance', 'recipient', 'until'} and type(lease['until']) is int
+              and time.time() + 60 < lease['until'] <= time.time()+86500)
+        self.contact, self.instance, recipient = (identifier(lease[k]) for k in ('contact','instance','recipient'))
+        self.exchange = Exchange(self.gateway.call, self.contact, self.instance, recipient,
+                                 state=self.state.setdefault('exchange', {}), save=self.save)
+        self.save()
+        self.refresh_at = min(time.time()+3600, lease['until']-60)
+        self.report_at = 0
+
+    def step(self, emit):
+        with self.lock:
+            if time.time() >= self.refresh_at or self.exchange is None:
+                self.refresh()
+            if self.report_at <= time.time():
+                # MCP does not expose a trustworthy thinking/idle state.
+                now = time.time()
+                intent = write(now+12, dict(contact_point_id=self.contact, instance=self.instance,
+                                            observed_at=stamp(now), client='claude', state='unknown'))
+                response = self.gateway.call('sessions.activity.v1', intent)
+                check(response['result']['id'] == self.contact and response['request_id'] == intent['request_id'])
+                self.report_at = now+20
+
+            def once(event):
+                if event['kind'] == 'peer':
+                    notices = self.state.get('notices', [])
+                    if event['id'] in notices:
+                        return False
+                    if not emit(event):
+                        return False
+                    self.state['notices'] = notices[-255:]+[event['id']]
+                    self.save()
+                    return True
+                return emit(event)
+            return self.exchange.step(once)
+
+    def run(self, on_event, stop):
+        retry = 1
+        while not stop.is_set():
+            try:
+                delay = .1 if self.step(on_event) else self.gateway.idle
+                retry = 1
+            except (OSError, http.client.HTTPException, LookupError, TypeError, ValueError):
+                if retry == 1:
+                    print('Workstation unavailable. Retrying the pinned assignment.', file=sys.stderr)
+                if time.time() >= self.refresh_at:
+                    self.exchange = None
+                delay = retry
+                retry = min(60, retry*2)
+            stop.wait(delay)
+
+    def publish(self, kind, arguments):
+        with self.lock:
+            if self.exchange is None or time.time() >= self.refresh_at:
+                self.refresh()
+            return self.exchange.publish(kind, arguments)
+
+    def close(self):
+        if self.owner is not None:
+            os.close(self.owner)
+            self.owner = None
+
+
+class Standby:
+    """An ordinary MCP with its inbound channel disabled must not reserve the workstation."""
+    require_confirmation = True
+
+    def __init__(self, root):
+        self.root, self.link = root, None
+
+    def run(self, on_event, stop):
+        self.link = Workstation(self.root, Gateway(self.root))
+        self.link.run(on_event, stop)
+
+    def publish(self, kind, arguments):
+        check(self.link is not None)
+        return self.link.publish(kind, arguments)
+
+    def close(self):
+        if self.link:
+            self.link.close()
+
+
+def connect():
+    return Standby(ROOT)

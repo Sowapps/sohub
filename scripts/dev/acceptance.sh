@@ -36,6 +36,9 @@ if in_part core; then
     step python3 -IB tests/test_budget.py
     step python3 -IB tests/test_assignments.py
     step python3 -IB tests/test_channel.py
+    step python3 -IB tests/standalone-channel.py
+    step python3 -IB tests/workstation-exchange.py
+    step python3 -IB tests/workstation.py
     step python3 -IB tests/test_remote.py
     step python3 -IB tests/test_relay_check.py
     step python3 -IB tests/check-share.py

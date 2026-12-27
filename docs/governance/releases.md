@@ -1,6 +1,12 @@
 # Release scope and deferred work
 
-## Pending scope · Standalone Claude channel
+## Conversation continuity · v1.2.0-r18 development candidate · 27 December 2026
+
+The approved increment covers long-history background replies, recovery of needed messages from today only, visible access to pending plans and one [workstation MCP](../workstation.md). The operator subsequently clarified that routine historical imports are unwanted. Prioritize prevention. Version 1.1 remains implemented with its existing denominator and awaits publication approval.
+
+Keep the physical Android launch issue open. The r17 screenshot identifies the synchronous launcher failure before a confirmed handoff. No device evidence yet distinguishes the underlying exception. A server update alone cannot establish that the signed wrapper starts. Retain the r17 access fallback and require a verified launch on the target before closing this issue.
+
+### Standalone channel acceptance pending
 
 The workstation owner requires a single MCP integration for inbound messages, linked replies, questions and plans in an existing Claude Code conversation. No separate terminal relay, PHP installation, manual key copying or routine re-enrollment on that host. Keep outbound HTTPS and separate gateway and application credentials. The [existing channel](../channel.md) still depends on a local connector. Propose a release once an approved Claude channel can receive on the target client, renew access without user intervention and survive reconnection without duplicate delivery. Protected approval is a separate requirement. Do not equate any incoming text with authorization.
 

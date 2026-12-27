@@ -1,6 +1,8 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # Connect a running agent on WSL
 
+For Claude Code with an approved inbound channel, the [workstation MCP](workstation.md) has its own outbound transport and enrollment. It requires no PHP or separate relay on the workstation. The rest of this page describes the terminal adapter.
+
 ## Incoming text on the direct tmux link
 
 The local adapter puts `[SoHub <message UUID>] ` at the very beginning of the turn, including one trailing space. It wraps even a body that already begins with that text. Line feeds and tabs are escaped in one JSON string. For long or command-like content the same prefix precedes a local file reference. Treat the whole referenced file as mobile input too. The file itself holds the original text. With the optional `codex-bash` selection, the entire prompt is wrapped in a quoted Bash no-op.

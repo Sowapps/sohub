@@ -231,3 +231,20 @@ foreach (['window', 'invalid'] as $kind) {
     $check(end($host->sent)['input']['events'] === [], 'Background completion with unknown audience: '.$kind);
     fclose($stream);
 }
+
+// A long file alone does not turn a verified human conversation into a private peer exchange.
+foreach (['ordinary'=>null, 'private'=>$peerStart, 'queued'=>$folded, 'invalid'=>false] as $kind=>$prefix) {
+    $stream = tmpfile();
+    if ($prefix !== null) fwrite($stream, ($prefix ? json_encode($prefix) : '?')."\n");
+    fwrite($stream,json_encode(['type'=>'system','data'=>str_repeat('x',9*1024*1024)])."\n");
+    $padding = json_encode(['type'=>'system','data'=>str_repeat('x', 1024*1024)])."\n";
+    for ($i=0; $i<33; ++$i) fwrite($stream, $padding);
+    fwrite($stream, json_encode($notice)."\n".json_encode($two)."\n");
+    $host->policy = ['id'=>$contact,'mode'=>'continuous','detail'=>'progress','revision'=>1,'incomplete'=>false];
+    $feed = new SessionFeed($host, $contact, $uuid(), AgentClient::Claude, $thread, $stream, static fn () => true);
+    $feed->tick();
+    $check(array_column(end($host->sent)['input']['events'],'text') === ($kind==='ordinary' ? ['Reply'] : []),
+        'History window with '.$kind.' prefix');
+    fclose($stream);
+}
+echo "Long Claude snapshots preserve ordinary background replies and protect unknown or private origins.\n";

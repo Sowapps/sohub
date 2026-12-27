@@ -23,6 +23,25 @@ final class SessionFeed
     private int $heartbeat = 0;
     private ?string $profile = null;
     private readonly array $binding;
+    private int $checkedPrefix = 0;
+    private bool $privatePrefix = false;
+
+    /** Verify the omitted prefix once, including any record straddling the snapshot boundary. */
+    private function knownAudience(int $boundary): bool
+    {
+        if ($this->client !== AgentClient::Claude || $this->privatePrefix) return false;
+        if (fseek($this->stream, $this->checkedPrefix) !== 0) return false;
+        while ($this->checkedPrefix < $boundary) {
+            $line = fgets($this->stream, self::LINE * 2 + 1);
+            $record = $line && str_ends_with($line, "\n") ? json_decode($line, true, 64) : null;
+            if (!is_array($record) || VisibleEvents::privateNotice($record)) {
+                $this->privatePrefix = true;
+                return false;
+            }
+            $this->checkedPrefix += strlen($line);
+        }
+        return true;
+    }
 
     public function __construct(private readonly DeliveryTransport $host, string $contact, string $instance,
         private readonly AgentClient $client, private readonly string $thread, private readonly mixed $stream,
@@ -77,7 +96,7 @@ final class SessionFeed
                 $this->offset = max(0, $size - self::WINDOW);
                 $this->recent = [];
                 if ($this->offset > 0) {
-                    $this->reader->incompleteAudience();
+                    if (!$this->knownAudience($this->offset)) $this->reader->incompleteAudience();
                     fseek($this->stream, $this->offset - 1);
                     if (fgetc($this->stream) !== "\n") {
                         // Only skip a partial record, including one over the line budget.
@@ -93,9 +112,10 @@ final class SessionFeed
                 throw new RuntimeException('Unreadable transcript.');
             }
             while ($this->offset < $size && count($events) < 4) {
-                $line = fgets($this->stream, self::LINE + 1);
+                $limitBytes = $this->client === AgentClient::Claude ? 2 * self::LINE : self::LINE;
+                $line = fgets($this->stream, $limitBytes + 1);
                 if (!$line || !str_ends_with($line, "\n")) {
-                    if ($line && strlen($line) >= self::LINE) {
+                    if ($line && strlen($line) >= $limitBytes) {
                         $this->reader->gap = true;
                         $this->reader->incompleteAudience();
                         do {

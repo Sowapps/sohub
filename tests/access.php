@@ -96,6 +96,7 @@ try {
     }
     if (in_array('--offers', $argv, true)) {
         require __DIR__.'/offers.php';
+        require __DIR__.'/access/workstation.php';
         echo "Offer checks passed.\n";
         return;
     }

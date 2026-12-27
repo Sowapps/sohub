@@ -11,7 +11,7 @@ final readonly class BearerIdentity implements IdentityProvider
 {
     public function __construct(private Database $db, private string $resource = '') {}
 
-    public function authenticate(Request $request, string $audience): ?string
+    private static function headers(Request $request, string $audience): ?array
     {
         $headers = $request->headers->all('authorization');
         if ($request->headers->has('x-sohub-authorization')) {
@@ -30,6 +30,20 @@ final readonly class BearerIdentity implements IdentityProvider
             }
             $headers = $inner;
         }
+        return $headers;
+    }
+
+    public static function workstation(Request $request): ?string
+    {
+        $headers = self::headers($request, 'api');
+        return $headers && count($headers) === 1 && preg_match('/^Bearer (sh_[a-f0-9]{64})$/D', $headers[0], $match)
+            ? hash('sha256', $match[1]) : null;
+    }
+
+    public function authenticate(Request $request, string $audience): ?string
+    {
+        $headers = self::headers($request, $audience);
+        if (!$headers) return null;
         if ($this->resource && $audience === 'mcp' && count($headers) === 1
             && preg_match('/^Bearer ([a-zA-Z0-9_-]{43})$/D', $headers[0], $token)) {
             return $this->db->run("UPDATE assistant_consent a SET last_used_at = clock_timestamp()

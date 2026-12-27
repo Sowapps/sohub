@@ -33,6 +33,20 @@ final class VisibleEvents
         $this->local = $this->remote = false;
     }
 
+    /** Inspect only audience markers in skipped Claude records. Do not retain or import their dialogue. */
+    public static function privateNotice(array $entry): bool
+    {
+        foreach ([$entry['message']['content'] ?? null, $entry['attachment']['prompt'] ?? null] as $body) {
+            if (is_string($body) && self::peer($body)) return true;
+        }
+        return false;
+    }
+
+    private static function peer(string $text): bool
+    {
+        return preg_match("~^(?:\x3a ')?\\[SoHub peer notice\\] ~D", $text) === 1;
+    }
+
     public function append(array $entry, int $offset, string $detail): ?array
     {
         $this->relayed = false;
@@ -56,7 +70,7 @@ final class VisibleEvents
 
     private function user(string $id, string $text): ?array
     {
-        if (preg_match("~^(?:\x3a ')?\\[SoHub peer notice\\] ~D", $text)) {
+        if (self::peer($text)) {
             // Suppress progress as well as the final, even during later history imports.
             $this->local = $this->remote = false;
             $this->peerSeen = true;
@@ -143,7 +157,7 @@ final class VisibleEvents
         }
         if ($type === 'attachment' && ($note['type'] ?? '') === 'queued_command'
             && is_string($note['prompt'] ?? null)
-            && preg_match("~^(?:\x3a ')?\\[SoHub peer notice\\] ~D", $note['prompt'])) {
+            && self::peer($note['prompt'])) {
             // A background task can resume during the paste and fold this notice into a local turn.
             $this->local = $this->remote = false;
             $this->peerSeen = true;

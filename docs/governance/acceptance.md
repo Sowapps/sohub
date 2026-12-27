@@ -1,5 +1,16 @@
 # Acceptance cases
 
+## Conversation continuity · v1.2.0-r18
+
+| Requirement | Observation required | Counterexample |
+| --- | --- | --- |
+| Background responses survive long histories | [Feed](../../tests/feed.php) recovers a completion beyond 32 MiB with a 9 MiB prefix record | A folded private notice or unknown record prevents uncertain disclosure |
+| Review beyond the five recent messages | [Mobile browser](../../tests/access/review-plan.cjs) opens the plan at position 19 from the same shortcut | Expired questions at 11 and 33 stay closed. A late response cannot enter the next chat |
+| One workstation integration | [Stdio](../../tests/standalone-channel.py) and [workstation](../../tests/workstation.py) verify the probe, one reader and three reply tools | An ordinary MCP process without inbound delivery cannot poll the phone |
+| Delivery and resumption | [Exchange](../../tests/workstation-exchange.py) and [offers](../../tests/access/workstation.php) use dedicated access and restore the same contact after sleep | Refuse withdrawal, a second enrollment and unrelated IDs. Retry receipts without a second channel write |
+
+The isolated Claude client declined the channel. The deployment owner still needs to confirm the client receives the probe and a linked answer on the target workstation.
+
 ## Mobile control · v1.2.0-r17
 
 | Requirement | Observation required | Counterexample |

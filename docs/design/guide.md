@@ -2,6 +2,8 @@
 
 ## Mobile control
 
+The existing review shortcut must work after a cold start with five visible messages. Use one bounded page of authorized interactions. Keep the history cursor and scroll position unchanged. Opening it uses the [same plan detail](plan-title.html) as the drawer. An expired question remains readable in the drawer with no active answer control.
+
 Use the [plan title](plan-title.html) as the visible name. Omit internal identifiers and the initial revision, including in history. Identify later revisions by number and keep approval bound to the exact proposal.
 
 For [active delivery](intervention.html), distinguish waiting in the hub, a native queue, an intervention request and confirmed client input. State when earlier messages have priority. Never imply interruption from a queue observation. For [Android recovery](android-au.html), state which step failed and offer a deliberate way to open the public home page. Never embed raw errors or private data.

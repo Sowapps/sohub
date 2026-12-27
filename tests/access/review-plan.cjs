@@ -1,0 +1,123 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+const assert = require('node:assert/strict');
+const copy = require('../../web/locales/fr.json');
+
+module.exports = async function reviewPlan(context,base) {
+    const page = await context.newPage();
+    page.setDefaultTimeout(6000);
+    const errors=[], writes=[], history=[], interactions=[];
+    page.on('pageerror',err=>errors.push(err.message));
+    const point={id:crypto.randomUUID(),name:'Review studio',capabilities:['text.receive.v1']};
+    const other={...point,id:crypto.randomUUID(),name:'Other studio'};
+    let hold, release;
+    const rows=Array.from({length:50},(_,i)=>({id:crypto.randomUUID(),contact_point_id:point.id,
+        direction:'incoming',created_at:new Date(Date.now()-i*60000).toISOString(),
+        content:{text:'Update '+i+' '+ 'Text '.repeat(60)},deliveries:[{state:'received'}]}));
+    const plan=rows[18], expired=new Date(Date.now()-60000).toISOString();
+    for (const index of [10,32]) {
+        rows[index].content={text:'Question',form:[{id:'one',kind:'text',required:true,label:'Choice '+index}]};
+        rows[index].question_until=expired;
+    }
+    plan.content={text:'Proposal',form:[{id:'decision',kind:'single',required:true,label:'Plan Mobile · version 1',options:['GO'],
+        plan:{key:'Mobile',version:1,title:'Review a build',progress:'0–100%',duration:'10 min',
+            lots:[{name:'Review',result:'Preview',duration:'10 min'}]}}]};
+    plan.question_until=new Date(Date.now()+3600000).toISOString();
+    await page.route(base+'/app/v1/**',async route=>{
+        const request=route.request(), url=new URL(request.url()), p=url.searchParams;
+        if (request.method()!=='GET') {
+            writes.push(request.postDataJSON().input);
+            return route.abort(); // Lost response must never result in a second GO.
+        }
+        let result={items:[]};
+        if (url.pathname.endsWith('contacts.list.v1')) result.items=[point,other];
+        if (url.pathname.endsWith('messages.list.v1')) {
+            const start=Number(p.get('cursor')), limit=Number(p.get('limit'));
+            result.history_scope='authorized';
+            if (p.get('contact_point_id')===other.id) {
+                result.items=[{...rows[0],id:crypto.randomUUID(),contact_point_id:other.id,content:{text:'Other thread'}}];
+            } else if (p.get('category')==='interactions') {
+                interactions.push([p.get('contact_point_id'),p.get('sessions'),start,limit]);
+                if (hold) await hold;
+                result.items=rows.filter(item=>item.content.form).slice(start,start+limit);
+            } else {
+                history.push([start,limit]);
+                result.items=rows.slice(start,start+limit);
+                result.next_cursor=String(start+limit);
+            }
+        }
+        await route.fulfill({json:{result}});
+    });
+    try {
+        await page.goto(base+'/app/');
+        await page.getByText(point.name,{exact:true}).first().tap();
+        await page.waitForFunction(()=>active.initialized && !active.syncing && active.history.length===5);
+        const log=page.locator('#history'), shortcut=log.locator('.reviewPlan');
+        const panel=page.locator('#threadDrawer'), detail=panel.locator('.drawerDetail');
+        await shortcut.waitFor();
+        assert.equal(await shortcut.innerText(),'Revoir le plan · Review a build');
+        assert.equal(await log.locator('.planCard').count(),0);
+        assert.deepEqual(history.slice(0,2),[[0,1],[1,4]]);
+        assert.deepEqual(interactions,[[point.id,'continuous',0,12]]);
+        const position=await log.evaluate(node=>node.scrollTop);
+        await shortcut.tap();
+        await detail.locator('.planCard[data-state=open]').waitFor();
+        assert.deepEqual(await detail.locator('button:visible').allTextContents(),['GO']);
+        await panel.locator('.drawerBack').tap();
+        await panel.getByText(copy.expired,{exact:true}).nth(1).waitFor();
+        assert.equal(await panel.locator('.drawerMessage').count(),3);
+        await panel.getByText('Choice 10',{exact:true}).tap();
+        await detail.locator('[data-state=expired]').waitFor();
+        assert(await detail.locator('.questionSend').isHidden());
+        await page.keyboard.press('Escape');
+        await panel.waitFor({state:'hidden'});
+        assert.equal(await log.evaluate(node=>node.scrollTop),position);
+        assert.equal(await log.locator('article').count(),5);
+        assert.deepEqual(writes,[]);
+        await shortcut.tap();
+        await detail.getByRole('button',{name:'GO',exact:true}).tap();
+        await detail.locator('[data-state=unconfirmed]').waitFor();
+        await page.keyboard.press('Escape');
+        await panel.waitFor({state:'hidden'});
+        await page.evaluate(()=>syncHistory(false,true));
+        assert(await shortcut.isHidden());
+        await page.locator('#openDrawer').tap();
+        await panel.getByText('Review a build',{exact:true}).tap();
+        await detail.locator('[data-state=unconfirmed]').waitFor();
+        assert(await detail.locator('.questionSend').isHidden());
+        assert.equal(writes.length,1);
+        assert.equal(writes[0].in_reply_to,plan.id);
+        assert.deepEqual(writes[0].content.answers,[{id:'decision',values:['GO']}]);
+        assert(history.slice(2).every(([start,size])=>!start && size===5));
+
+        // A fresh visit cannot revive an expired decision. Opening the list
+        // and its detail is still possible and sends no new message.
+        plan.question_until=expired;
+        await page.reload();
+        await page.waitForFunction(()=>active?.initialized && !active.syncing && active.history.length===5);
+        await page.locator('#openDrawer').tap();
+        await panel.getByText('Review a build',{exact:true}).tap();
+        await detail.locator('.planCard[data-state=expired]').waitFor();
+        assert(await detail.locator('.questionSend').isHidden());
+        await page.keyboard.press('Escape');
+        await panel.waitFor({state:'hidden'});
+        assert.equal(await shortcut.count(),0);
+
+        // Do not surface an active decision returned after switching contacts.
+        plan.question_until=new Date(Date.now()+3600000).toISOString();
+        hold=new Promise(resolve=>{release=resolve;});
+        const probe=page.waitForRequest(req=>new URL(req.url()).searchParams.get('category')==='interactions');
+        await page.reload();
+        const pending=await probe;
+        await page.locator('#back').tap();
+        await page.getByText(other.name,{exact:true}).first().tap();
+        await log.getByText('Other thread',{exact:true}).waitFor();
+        release();
+        await (await pending.response()).finished();
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+        assert.equal(await shortcut.count(),0);
+        assert.equal(writes.length,1);
+        assert.deepEqual(errors,[]);
+        console.log('Five recent messages, off-page plan, expired questions and lost GO receipt passed');
+    } finally { release?.(); await page.close(); }
+};

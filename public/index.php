@@ -74,6 +74,10 @@ function handleRequest(Request $request): Response
         return $result;
     }
     if (str_starts_with($path, '/api/')) {
+        if ($path === '/api/v1/workstation/lease') {
+            $leases = new Sowapps\SoHub\Infrastructure\WorkstationGrant($db, (string)getenv('SOHUB_LOCAL_PAIRING_SOURCE'));
+            return (new Sowapps\SoHub\Http\Workstation($leases))->handle($request, BearerIdentity::workstation($request));
+        }
         if (str_starts_with($path, '/api/v1/images/')) {
             return (new Images($db, new BearerIdentity($db), 'api', $images))->handle($request);
         }

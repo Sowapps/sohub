@@ -1,5 +1,11 @@
 # Client and host compatibility
 
+## Claude Code 2.1.358 · 27 December 2026
+
+In the interactive, isolated HTTP-model fixture, Claude started the MCP process and accepted a local notification write but its expanded status reported channels unavailable. No event reached the model. The same is possible after an ordinary MCP installation. Local writes only establish transport. The [workstation adapter](workstation.md) verifies a control event before polling. See [Anthropic channel availability and managed policy](https://code.claude.com/docs/en/channels) and the [notification contract](https://code.claude.com/docs/en/channels-reference). The real workstation needs its own test. Version 2.1.358 validated both local manifests in strict mode.
+
+At resume, a Claude transcript can exceed the 32 MiB dialogue window. A task notification may start a new visible answer without a newly typed prompt. Check the skipped prefix once for prior private notices, including queued commands. If a record exceeds 16 MiB or cannot be decoded, retain uncertainty. Never convert transcript size alone into a permanent private-peer marker. Keep notification bodies, tools and internal reasoning private.
+
 ## Active delivery · 27 December 2026
 
 With Codex CLI 0.180.0 and an isolated model, explicit guidance with images after keyboard input joined the same root. A Tab would have created a separate turn. The running model request can close its stream when interrupted. Check the actual user input event, unique references and audience in [the terminal exercise](../tests/terminal.py). Timing still depends on the client and any pending tool. A queue receipt alone never proves intervention. Claude Code uses its own queue. Check for the exact queued command in its transcript or the separate input when a turn ends first. The same receipt cannot stand for both outcomes.

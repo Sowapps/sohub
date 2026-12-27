@@ -562,6 +562,19 @@ const questionBoard = (() => {
         });
     }
 
+    function showShortcut(state, history, page) {
+        const jump = element('button',fill(copy('reviewPlan'),title(state.item.form[0].plan)),'reviewPlan');
+        jump.type = 'button';
+        jump.setAttribute('aria-haspopup','dialog');
+        jump.onclick = () => {
+            if (page && (page!==state.chat.planPage || !currentPage(state.chat,page))) return;
+            if (history.contains(jump) && mode(state) === 'open') threadDrawer.review(state.chat,state.item);
+        };
+        state.jump = jump;
+        if (page) page.jump = jump;
+        history.append(jump);
+    }
+
     function shortcut(chat, history) {
         const cards = registry.get(chat);
         if (!cards) return;
@@ -572,20 +585,53 @@ const questionBoard = (() => {
             if (!plan || !history.contains(slot) || mode(state) !== 'open') continue;
             const article = slot.closest('article');
             if (!article.matches(':has(~ article:not([hidden]))')) return;
-            const jump = element('button',fill(copy('reviewPlan'),title(plan)),'reviewPlan');
-            jump.type = 'button';
-            jump.setAttribute('aria-haspopup','dialog');
-            jump.onclick = () => {
-                if (!history.contains(state.node) || mode(state) !== 'open') return;
-                threadDrawer.review(chat,state.item);
-            };
-            state.jump = jump;
-            history.append(jump);
-            return;
+            return showShortcut(state,history);
+        }
+        const page = chat.planPage;
+        if (page?.states && currentPage(chat,page) && history.querySelector('article:not([hidden])')) {
+            const next = page.states.find(state=>mode(state)==='open' && !chat.history.some(item=>item.id===state.id));
+            if (next) showShortcut(next,history,page);
         }
     }
 
-    return { card, review, refresh, forget, revisions, shortcut, title, summary, decision };
+    function currentPage(chat,page) {
+        return active===chat && !blocked && chat.authorized && chat.visit===page.visit && !lateRead(page.epoch)
+            && chat.historyScope===page.scope && chat.cursor && canWrite(chat.point);
+    }
+
+    // Read the drawer's first page once per authorized window, without adding a row,
+    // moving the history cursor or treating a preview as a message receipt.
+    async function discover(chat) {
+        const previous = chat.planPage;
+        if (previous && currentPage(chat,previous) && chat.history.some(row=>row.id===previous.anchor)) return;
+        if (previous) {
+            previous.jump?.remove();
+            delete chat.planPage;
+        }
+        if (!chat.cursor || !canWrite(chat.point) || !chat.history.length) return;
+        const page = chat.planPage = {visit:chat.visit,epoch:startRead(),scope:chat.historyScope,anchor:chat.history.at(-1).id};
+        const query = new URLSearchParams({contact_point_id:chat.point.id,sessions:'continuous',category:'interactions',limit:12});
+        try {
+            const result = await request('messages.list.v1?'+query);
+            if (page!==chat.planPage || !currentPage(chat,page)) return;
+            if (result.archived_at || result.history_scope!==page.scope) return;
+            const rows = historyRows(chat,result).reverse();
+            page.states = [];
+            for (const item of rows) {
+                if (!item.form?.[0]?.plan || item.earlier || chat.history.some(row=>row.id===item.id)) continue;
+                if (!card(chat,item)) continue;
+                const state = registry.get(chat).get(item.id);
+                if (mode(state)!=='open') continue;
+                page.states.push(state);
+            }
+            if (page.states.length && !$('#history .reviewPlan')) shortcut(chat,$('#history'));
+        } catch {
+            // Retry on the next authorized history refresh. Never delay the editor.
+            if (chat.planPage===page) delete chat.planPage;
+        }
+    }
+
+    return { card, review, refresh, forget, revisions, shortcut, discover, title, summary, decision };
 })();
 
 function questionCard(chat, item) { return questionBoard.card(chat, item); }
