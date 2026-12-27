@@ -9,6 +9,7 @@ import tempfile
 import threading
 import time
 import uuid
+from unittest.mock import patch
 
 REMOTE = Path(__file__).resolve().parents[1]/'scripts/remote'
 sys.path.insert(0, str(REMOTE))
@@ -51,13 +52,17 @@ def fixture(root):
     gateway = Gateway(root, Fixture)
     link = Workstation(root, gateway)
     events = []
-    check(link.step(lambda event: events.append(event) is None))
+    # Force both processes to report in the same server observation second.
+    sample = time.time()
+    with patch('workstation.time.time', return_value=sample):
+        check(link.step(lambda event: events.append(event) is None))
     check([event['id'] for event in events] == [message])
     answer = dict(reply=message, message='Linked answer')
     receipt = link.publish('reply', answer)
     link.close()
     link = Workstation(root, gateway)
-    check(not link.step(lambda event: events.append(event) is None) and len(events)==1)
+    with patch('workstation.time.time', return_value=sample):
+        check(not link.step(lambda event: events.append(event) is None) and len(events)==1)
     check(link.publish('reply', answer) == receipt)
     link.publish('question', dict(reply=message, message='Choose a color', form=[
         dict(id='color', kind='single', required=True, label='Color', options=['Red','Blue'])]))

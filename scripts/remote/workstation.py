@@ -14,6 +14,7 @@ import sys
 import tempfile
 import threading
 import time
+import uuid
 from urllib.parse import urlencode
 
 from exchange import Exchange, check, identifier, stamp, write
@@ -165,6 +166,10 @@ class Workstation:
                 now = time.time()
                 intent = write(now+12, dict(contact_point_id=self.contact, instance=self.instance,
                                             observed_at=stamp(now), client='claude', state='unknown'))
+                # The hub records one observation per second. Restarting in that
+                # second retries the exact same sample, including its request ID.
+                intent['request_id'] = str(uuid.uuid5(uuid.UUID(self.instance),
+                    'sessions.activity.v1/claude/unknown/' + self.contact + '/' + stamp(now)))
                 response = self.gateway.call('sessions.activity.v1', intent)
                 check(response['result']['id'] == self.contact and response['request_id'] == intent['request_id'])
                 self.report_at = now+20
