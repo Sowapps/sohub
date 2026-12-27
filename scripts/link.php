@@ -198,7 +198,11 @@ try {
     };
     $activity = getenv('SOHUB_SESSION_ACTIVITY') === '1' ? new \Sowapps\SoHub\Link\ActivityReporter(
         static fn (&$dialog) => \Sowapps\SoHub\Link\Activity::sample($log, $dialog),
-        static function ($state, $incident, $milestones) use ($session, $client, $prompt): void {
+        static function ($state, $incident, $milestones) use ($session, $client, $prompt, $input): void {
+            // Adapter capabilities belong to this live input, never to the recovered turn.
+            if ($input instanceof Sowapps\SoHub\Link\NativeQueue && $input->nativeQueue()) {
+                $milestones['native_queue'] = true;
+            }
             $session->report($client, $state, getenv('SOHUB_SESSION_SERVER') ?: null,
                 getenv('SOHUB_SESSION_PROJECT') ?: null, $incident, $milestones);
             $prompt->reported($milestones);

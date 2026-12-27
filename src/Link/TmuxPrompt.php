@@ -307,7 +307,6 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
             return $id ? ['steer_blocked_message'=>$id,'steer_reason'=>'unconfirmed'] : [];
         }
         $result = $this->obstruction();
-        if ($this->nativeQueue()) $result['native_queue'] = true;
         foreach ($this->withheld as $message => $until) {
             if ($until < time()) unset($this->withheld[$message]);
             else {
