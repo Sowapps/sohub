@@ -801,7 +801,8 @@ async function syncHistory(older = false, background = false, supplement = false
         chat.missed = 0;
         chat.slowStart = false;
         chat.authorized = true;
-        void questionBoard.discover(chat);
+        // Let the five recent rows and any interrupted send take priority on wake.
+        if ((!first || filled) && !chat.queue.length && !chat.sending) void questionBoard.discover(chat);
         if (result.activity?.capture_hint && !older && !lateRead(epoch))
             document.dispatchEvent(new Event('sohub-capture-hint'));
         if (chat.pendingJump && !chat.jumpMissing && !chat.seeking) {

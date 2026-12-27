@@ -37,6 +37,7 @@ module.exports = async function reviewPlan(context,base) {
             if (p.get('contact_point_id')===other.id) {
                 result.items=[{...rows[0],id:crypto.randomUUID(),contact_point_id:other.id,content:{text:'Other thread'}}];
             } else if (p.get('category')==='interactions') {
+                assert.deepEqual(history.slice(0,2),[[0,1],[1,4]]);
                 interactions.push([p.get('contact_point_id'),p.get('sessions'),start,limit]);
                 if (hold) await hold;
                 result.items=rows.filter(item=>item.content.form).slice(start,start+limit);
