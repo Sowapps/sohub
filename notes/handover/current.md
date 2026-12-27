@@ -1,7 +1,8 @@
-# Resume here · AY, 27 December 2026
+# Resume here · 27 December 2026
 
 Read this page and the head of the private log. Open other documents only when the task needs them.
 
+- **Documentation** covers [team introductions and terminal recovery](../../docs/governance/changes.md). No client memory is required. The last application revision is `4d5dc43c29`. Android reached the recovery screen on r16. Keep successful full-screen launch open alongside the [retained needs](../../docs/governance/releases.md).
 - **AY** covers [mobile continuity, the common launcher, delivery evidence and client recovery](../../docs/governance/releases.md#ay--v120-r16-development-candidate--27-december). Baseline AX at `f86c02bc6f`. Confirm the running revision and both relay identities. Keep the last working package.
 - **Development target** v1.2.0-r16. Compare with r15 (462). Verify the [device](../../docs/android.md), [external connector](../../docs/remote.md) and [client policy](../../docs/clients.md#managed-tool-access) separately. Stable release v1.0.0. Close the legacy client before the first common launch. Never open two copies.
 - **Progress:** [v1.1](../../docs/governance/v1.1.md) has 59 implemented criteria. Operator validation remains open. [v1.2](../../docs/governance/v1.2.md) is a target only.

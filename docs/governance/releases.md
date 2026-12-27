@@ -1,5 +1,14 @@
 # Release scope and deferred work
 
+## Retained for the next candidate review · 27 December 2026
+
+These items await scope approval. Keep the current v1.1 denominator.
+
+- Android r16 reached the interrupted-launch screen on a device. Establish the reason without collecting shared content. Verify normal launch, return from background and recovery on refusal. A browser fallback leaves full-screen acceptance open.
+- Distinguish hub waiting, native client queueing and intervention in the current turn. Verify a busy client with a prior queued message, and preserve order and drafts. Never report an intervention on the strength of a queue receipt. If unsupported, make the limitation clear. Test Codex and Claude separately.
+- Use descriptive plan names on cards, history, replies and prompts. Keep technical keys internal and omit the first revision label for a single proposal. Distinguish later revisions and preserve the exact approval target and single GO action.
+- A per-tool approval prompt remained on a running client. Verify the [managed settings](../clients.md#managed-tool-access) with the client administrator on both clients. Generated fragments alone do not prove rollout.
+
 ## AY · v1.2.0-r16 development candidate · 27 December
 
 Verify [managed enrollment and recovery](../links.md#managed-local-profiles), the [outbound connector](../remote.md), [MCP configuration](../clients.md#managed-tool-access), [unread visits](../design/archives-at.md), receipt loss and [Android recovery](../android.md). A signed build, JVM tests and local TLS exercises do not establish device launch, an external connection, effective client permissions or protected mobile approval. Keep those acceptance items open until each target reports a successful round trip. The v1.1 denominator and pending validation are unchanged. No stable publication.

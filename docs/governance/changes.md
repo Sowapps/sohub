@@ -1,5 +1,11 @@
 # How our working practices change
 
+## 27 December 2026 · Cross-project introductions and terminal ownership
+
+The operator requires both clients to identify the sender before the subject. This replaces purpose-first guidance. For a draft the operator will forward, use third person and let the recipient propose how to meet the need. Review against [the shared rule](../../AGENTS.md#operator-communication) and R12, S26–S27 in [the writing guide](authoring.md). This is a review check. No script grants permission to contact another team.
+
+The infrastructure maintainer's common launcher supersedes the project-specific terminal instructions for both clients. Check [the launcher](../../scripts/dev/adp.sh) and [profile identity](../links.md#managed-local-profiles) before recovery. A verified replacement may resume. A duplicate or different conversation cannot. Project instructions and the tracked handover must stand on their own when client memory is disabled.
+
 ## 27 December 2026 · AY · Blockers and handoffs
 
 The operator requires a concrete solution with every blocker. This replaces reports that stop at a symptom. Give the consequence, remedy, owner and recovery check. Record the private handoff in [review](../../scripts/dev/README.md#managed-client-permissions). Continue independent approved lots. See R11 and S24–S25 in [the writing guide](authoring.md) and [the refusal tests](../../tests/review.py). Codex and Claude independently classified all 25 cases as expected.
