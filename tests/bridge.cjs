@@ -328,12 +328,10 @@ async function sharing(phone, lines) {
         await phone.waitForFunction(mode=>active?.policy?.mode===mode,value);
     };
     await checkViewport(phone, 360, 460);
-    const space = await phone.evaluate(() => ({
-        header:document.querySelector('#conversation .heading').clientHeight,
-        history:document.querySelector('#history').clientHeight
-    }));
-    assert(space.header >= 56 && space.header <= 64 && space.history > 200, JSON.stringify(space));
-    console.log('Compact viewport', space);
+    // The empty-session explanation legitimately occupies part of the unpopulated log.
+    // Check the header now and measure the usable log once the five articles have arrived.
+    const header = await phone.locator('#conversation .heading').evaluate(node=>node.clientHeight);
+    assert(header>=56 && header<=64, JSON.stringify({header}));
     assert(await phone.locator('#binding').isHidden());
     assert(await phone.getByRole('button', {name:copy.backMessages}).isVisible());
     await mode('continuous');
@@ -345,6 +343,13 @@ async function sharing(phone, lines) {
         'Fixture metadata','Previous input 1','Fixture metadata','Previous input 2','Fixture metadata'
     ]);
     console.log('Five eligible pre-existing messages in source order, oldest input excluded');
+    await phone.locator('#emptySession').waitFor({state:'hidden'});
+    const space = await phone.evaluate(() => ({
+        header:document.querySelector('#conversation .heading').clientHeight,
+        history:document.querySelector('#history').clientHeight
+    }));
+    assert(space.header >= 56 && space.header <= 64 && space.history > 200, JSON.stringify(space));
+    console.log('Compact viewport', space);
     const draft = phone.locator('#draft');
     await draft.fill('Private');
     // Cross the real viewer, HTTP adapter, worker, bound host and editor once.
