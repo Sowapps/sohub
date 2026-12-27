@@ -12,8 +12,8 @@ module.exports = async function dictate(context, base) {
     const page = await browser.newPage({locale:'fr-FR', viewport:{width:360,height:780}, isMobile:true, hasTouch:true, permissions:['microphone'], bypassCSP:true,
         extraHTTPHeaders:{'X-Fixture-Key':process.env.SOHUB_FIXTURE_KEY, Authorization:'Bearer test-web-phone'}});
     page.setDefaultTimeout(20000);
-    const errors = [], sizes = [], shots = process.env.SOHUB_TEST_SHOTS;
-    let sends = 0, refuse = true, live = !!process.env.SOHUB_SPEECH_LIVE, down = false, sample = false;
+    const errors = [], sizes = [], sends = [], shots = process.env.SOHUB_TEST_SHOTS;
+    let refuse = true, live = !!process.env.SOHUB_SPEECH_LIVE, down = false, sample = false;
     page.on('pageerror', e => { errors.push(e.message); console.error(e.message); });
     const later = new Date(Date.now()+3600000).toISOString();
     const point = {name:'Orion Claude',id:crypto.randomUUID(),capabilities:['text.receive.v1','sync.session.v1'],session_until:later,
@@ -36,17 +36,32 @@ module.exports = async function dictate(context, base) {
             const code = await (await fetch(url)).text();
             return plain.call(this,URL.createObjectURL(new Blob([code],{type:'text/javascript'})));
         };
+        const stop = MediaStreamTrack.prototype.stop;
+        MediaStreamTrack.prototype.stop = function () { window.released = true; return stop.call(this); };
     });
     await page.route(base+'/app/v1/**', route => {
         const url = route.request().url(), body = route.request().postDataJSON();
-        if (url.includes('messages.send')) sends++;
+        if (url.includes('messages.send')) {
+            sends.push(body.input);
+            return route.fulfill({json:{request_id:body.request_id,result:{
+                id:crypto.randomUUID(),contact_point_id:point.id,created_at:new Date().toISOString(),
+                content:body.input.content,deliveries:[{state:'recorded'}],
+            }}});
+        }
         const result = url.includes('contacts.list') ? {items:[point]} : url.includes('messages.list') ? {items:[],activity:point.activity,session_until:later} : {items:[]};
         return route.fulfill({json:{request_id:body?.request_id,result}});
     });
     try {
         await page.goto(base+'/app/');
         await page.locator('#rows .row').first().tap();
-        const mic = page.locator('#dictate'), field = page.locator('#draft');
+        const mic = page.locator('#dictate'), field = page.locator('#draft'), send = page.locator('.primary');
+        const labels = require('../../web/locales/fr.json');
+        const size = () => send.evaluate(node => [node.offsetWidth,node.offsetHeight]);
+        const checkSendNow = async () => {
+            assert(await send.isEnabled());
+            assert.equal(await send.getAttribute('aria-label'),labels.sendNow);
+            assert.equal(await send.innerText(),labels.sendNow);
+        };
         await mic.waitFor();
         await field.fill('Avant après');
         await field.evaluate(node => node.setSelectionRange(5,5));
@@ -57,7 +72,7 @@ module.exports = async function dictate(context, base) {
         await page.waitForTimeout(sound ? 6500 : 1500);
         assert((await mic.boundingBox()).width > 2*compact);
         assert.equal(await field.evaluate(node => node.offsetWidth),writingWidth,'The microphone never takes space from the text');
-        assert.equal(await mic.getAttribute('aria-label'),require('../../web/locales/fr.json').dictateStop);
+        assert.equal(await mic.getAttribute('aria-label'),labels.dictateStop);
         assert(await mic.locator('.voiceLevel').isVisible());
         assert(await mic.evaluate(node => node.style.getPropertyValue('--level').length > 0));
         await page.waitForFunction(() => document.querySelector('.voiceDetails span').textContent !== '0:00');
@@ -68,7 +83,7 @@ module.exports = async function dictate(context, base) {
         await mic.tap();
         await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'writing');
         assert(await mic.isDisabled());
-        assert(await page.locator('.primary').isDisabled());
+        await checkSendNow();
         await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
         await page.waitForFunction(width => document.querySelector('#dictate').offsetWidth === width,compact);
         const text = await field.inputValue();
@@ -77,13 +92,13 @@ module.exports = async function dictate(context, base) {
         else assert.equal(text,'Avant SoHub, Sowapps, Codex, Omniscenda. moncodex et codex.fr après');
         assert.equal(sizes.length,2,'One recording, asked again after a refusal');
         assert(sizes[0] === sizes[1] && sizes[0] > 16000 && sizes[0] < 32000*12);
-        assert.equal(sends,0,'The person sends, never the dictation');
+        assert.equal(sends.length,0,'The person sends, never the dictation');
         // Back to the list: the microphone closes at once, and the words wait for their conversation without touching its draft.
-        await page.evaluate(() => { const plain = MediaStreamTrack.prototype.stop; MediaStreamTrack.prototype.stop = function () { window.released = true; return plain.call(this); }; });
+        await page.evaluate(() => { window.released = false; });
         const draft = await field.inputValue();
         await mic.tap();
         await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'listening');
-        assert(await page.locator('.primary').isDisabled());
+        await checkSendNow();
         await page.waitForTimeout(900);
         await page.locator('#back').tap();
         await page.waitForFunction(() => window.released);
@@ -123,7 +138,7 @@ module.exports = async function dictate(context, base) {
             }
             assert.deepEqual(sizes.slice(count),[2*(32000+2*5600)],'Preserve the pause, quiet ending and both 350 ms margins');
             assert.equal(await field.inputValue(),'Draft Le rapport est prêt. Ready to review.');
-            assert.equal(sends,0);
+            assert.equal(sends.length,0);
             sample = false;
         }
         // Live: the words appear while the person speaks, replace themselves, and respect a correction.
@@ -188,8 +203,12 @@ module.exports = async function dictate(context, base) {
             assert(await mic.evaluate(node => node.getBoundingClientRect().right <= innerWidth),'Dictate remains visible without image shortcuts');
             await mic.tap();
             await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'listening');
+            assert(await send.isDisabled(),'Silence alone provides nothing to send');
+            const emptySize = await size();
             await feed(1);
             await page.waitForFunction(() => document.querySelector('#draft').value === 'un deux');
+            await checkSendNow();
+            assert.deepEqual(await size(),emptySize,'Send now occupies the same space as Send');
             assert(await mic.evaluate(node => node.getBoundingClientRect().right <= innerWidth),'Stop remains visible without image shortcuts');
             down = true;
             const refusal = page.waitForResponse(r => r.url().endsWith('/app/dictation') && r.status()===400);
@@ -199,6 +218,120 @@ module.exports = async function dictate(context, base) {
             await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
             assert.match(await field.inputValue(),/^un deux( trois)? \[…\]$/);
             down = false;
+            // Ninety seconds, with a pause after each phrase. Each final request
+            // must contain just the new passage, with every word still in order.
+            await field.fill('');
+            await mic.tap();
+            await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'listening');
+            const first = sizes.length;
+            let transcript = '';
+            for (let phrase = 0; phrase < 9; phrase++) {
+                await page.evaluate(duration => { window.feed(duration,.1); window.feed(1,0); },phrase ? 9 : 8);
+                transcript += (phrase ? ' ' : '') + 'un deux trois SoHub cinq six';
+                await page.waitForFunction(expected => document.querySelector('#draft').value === expected,transcript);
+            }
+            assert.deepEqual(sizes.slice(first),[8.7,...Array(8).fill(9.65)].map(seconds => seconds*32000));
+            await feed(1);
+            await page.waitForFunction(expected => document.querySelector('#draft').value === expected,transcript + ' un deux');
+            await mic.tap();
+            await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
+            assert.equal(sizes.length,first+10,'No repeated recognition for an unchanged live preview');
+            assert.equal(await field.inputValue(),transcript + ' un deux');
+            // Hold one recognition across each send. Feed 16 kHz samples in accelerated time.
+            // The phone can still answer after a send, even when a fetch could have been aborted.
+            const startSpeech = async () => {
+                await mic.tap();
+                await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'listening');
+                await feed(1);
+                await page.waitForFunction(() => document.querySelector('#draft').value === 'un deux');
+            };
+            const sendVisible = async text => {
+                const sent = page.waitForRequest(r => r.url().endsWith('messages.send.v1'));
+                await send.tap();
+                assert.equal(await mic.getAttribute('data-state'),'idle');
+                assert(await page.evaluate(() => window.released),'The microphone closes at the press');
+                assert.equal(await field.inputValue(),'');
+                assert.equal(await send.getAttribute('aria-label'),labels.send);
+                assert(await send.isDisabled());
+                const {input} = (await sent).postDataJSON();
+                assert.equal(input.content.text,text);
+                assert.equal(input.target.id,point.id);
+            };
+            await field.fill('');
+            await startSpeech();
+            for (const seconds of [30,60,90,120]) {
+                const before = sizes.length;
+                await page.evaluate(() => {
+                    window.released = false;
+                    window.calls = 0;
+                    window.restorePhone = {...phone};
+                    phone.chosen = () => true;
+                    phone.write = () => new Promise((resolve,reject) => {
+                        window.calls++;
+                        window.complete = fail => {
+                            if (fail) reject(new Error('late failure'));
+                            else resolve('Too late');
+                        };
+                    });
+                });
+                // Two seconds already recorded, including the initial second of silence.
+                for (let left = seconds-2; left > 0; left -= 43) await feed(Math.min(left,43));
+                await page.waitForFunction(() => window.calls > 0,null,{timeout:2500});
+                assert.equal(await page.evaluate(() => window.calls),1,'One pending recognition at ' + seconds + ' seconds');
+                const text = '  Correction ' + seconds + '\n' + await field.inputValue() + ' ';
+                await field.fill(text);
+                if (seconds === 60) {
+                    await mic.tap();
+                    await page.waitForFunction(() => window.released);
+                    assert.equal(await mic.getAttribute('data-state'),'writing');
+                }
+                await checkSendNow();
+                await sendVisible(text);
+                await page.evaluate(() => Object.assign(phone,window.restorePhone));
+                if (seconds < 120) {
+                    // Begin the next recording before releasing the previous answer.
+                    await startSpeech();
+                } else await field.fill('Following draft');
+                await page.evaluate(fail => window.complete(fail),seconds === 60);
+                await page.waitForTimeout(400);
+                assert.equal(await field.inputValue(),seconds < 120 ? 'un deux' : 'Following draft');
+                assert.equal(await mic.getAttribute('data-state'),seconds < 120 ? 'listening' : 'idle');
+                assert.equal(sizes.length,before + Number(seconds < 120),'No final pass, queued work or fallback after sending');
+            }
+            assert.equal(sends.length,4,'One message per tap');
+            // A rejected draft must leave the microphone available for corrections.
+            await field.fill('é'.repeat(8200));
+            await mic.tap();
+            await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'listening');
+            await send.tap();
+            assert.equal(await mic.getAttribute('data-state'),'listening');
+            assert.equal((await field.inputValue()).length,8200);
+            assert.equal(sends.length,4);
+            // Stop normally keeps another 350 ms of sound. Send now takes precedence even in this window.
+            await field.fill('Dernière phrase');
+            await page.evaluate(() => {
+                window.released = false;
+                const original = window.fetch;
+                window.fetch = (url,options) => {
+                    if (url !== '/app/dictation' || options?.method !== 'POST') return original(url,options);
+                    window.fetch = original;
+                    window.recognition = options.signal;
+                    return new Promise((resolve,reject) => options.signal.addEventListener('abort',() => reject(options.signal.reason)));
+                };
+            });
+            await feed(1);
+            await page.waitForFunction(() => !!window.recognition);
+            const count = sizes.length;
+            const request = page.waitForRequest(r => r.url().endsWith('messages.send.v1'));
+            assert(await page.evaluate(() => {
+                document.querySelector('#dictate').click();
+                document.querySelector('.primary').click();
+                return window.released && window.recognition.aborted && !document.querySelector('#draft').value;
+            }),'The track and pending recognition stop in the submit handler');
+            assert.equal((await request).postDataJSON().input.content.text,'Dernière phrase');
+            await page.waitForTimeout(400);
+            assert.equal(sizes.length,count);
+            assert.equal(sends.length,5);
             // Permission still pending or revoked: do not pulse red or leave the control stuck.
             await page.evaluate(() => {
                 navigator.mediaDevices.getUserMedia = () => new Promise((resolve,reject) => {

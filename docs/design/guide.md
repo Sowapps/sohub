@@ -1,5 +1,9 @@
 # Interface guide
 
+## [Mobile session controls](session-r24.html)
+
+While speech is provisional, send only the words on screen and discard late updates. Keep the next-message override in one row. Make pending actions reachable in the existing drawer. Show the terminal draft on request, never inside chat history. Recover into the composer without overwriting existing text. Clear only the same verified draft, with explicit intent. Stop the live viewer on departure. Keep a single incoming card and its optional report together.
+
 ## [Shared quota in chat](quota-r23.html)
 
 Keep quota beside the agent identity within the existing details button. It replaces the chevron. Preserve the status, thread height, touch target and room for the client suffix. Show the most constrained current window. Details identify the shared account, individual windows, observation and renewal times. Match the reported server to the single shared account label for that provider. Show a neutral ring if any period is stale or the account cannot be determined. A reading describes a shared server account as of the displayed observation. Never attribute consumption to a conversation.

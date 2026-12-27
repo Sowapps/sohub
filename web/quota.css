@@ -29,6 +29,7 @@
 .quotaGauge[data-level="unknown"] circle + circle { display:none }
 .quotaGauge b { font:inherit }
 .quotaGauge b.full { font-size:10px }
+.quotaGauge b.exhausted { font-size:18px }
 .quotaGauge[hidden], #details #sessionChevron[hidden] { display:none }
 #sessionQuota { margin-block:12px; padding:12px; background:#f8f6f3; border-radius:14px; overflow-wrap:anywhere; font-size:.875rem }
 #sessionQuota .quotaBar { height:6px }

@@ -73,9 +73,10 @@ try {
     checkChannel($publish($publisher,['text'=>'Fallback','reply'=>$bare,'caption'=>false]+$plan)===$out->receipt,
         'Linked plan with generated text');
     checkChannel($publish($publisher,['text'=>'Update','reply'=>$other])===$out->receipt, 'Ordinary reply');
+    checkChannel($publish($publisher,['text'=>'Independent proposal']+$plan)===$out->receipt, 'Independent plan');
     unset($publisher);
     $publisher = new LocalPublisher($folder,$owner,$out);
-    foreach ([$parent,$bare,$other] as $source) $publisher->automatic($forward)(['input'=>['in_reply_to'=>$source]]);
+    foreach ([$parent,$bare,$parent,$other] as $source) $publisher->automatic($forward)(['input'=>['in_reply_to'=>$source]]);
     checkChannel($automatic===[$parent,$other], 'Only the confirmed parent is suppressed across a restart');
     echo "Linked publication, lost receipt, restart and independent final reply passed.\n";
     checkChannel(!$delivery->supports($contact, $instance), 'No receiver');

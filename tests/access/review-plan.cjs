@@ -128,6 +128,10 @@ module.exports = async function reviewPlan(context,base) {
         await panel.getByText('Review a build',{exact:true}).tap();
         await detail.locator('.planCard[data-state=expired]').waitFor();
         assert(await detail.locator('.questionSend').isHidden());
+        await panel.locator('.drawerBack').tap();
+        await panel.getByRole('checkbox',{name:copy.drawerPending}).check();
+        await panel.getByText(copy.drawerNoPending,{exact:true}).waitFor();
+        assert.equal(await panel.locator('.drawerMessage:visible').count(),0);
         await page.keyboard.press('Escape');
         await panel.waitFor({state:'hidden'});
         assert.equal(await shortcut.count(),0);
@@ -167,6 +171,8 @@ module.exports = async function reviewPlan(context,base) {
         assert.equal(await detail.locator('button:visible').count(),0);
         await panel.locator('.drawerBack').tap();
         await panel.getByText(copy.planAside,{exact:true}).waitFor();
+        await panel.getByRole('checkbox',{name:copy.drawerPending}).check();
+        await panel.getByText(copy.drawerNoPending,{exact:true}).waitFor();
         await page.keyboard.press('Escape');
         await panel.waitFor({state:'hidden'});
         assert.equal(writes.length,1);

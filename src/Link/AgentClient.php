@@ -103,6 +103,26 @@ enum AgentClient: string
         return $text;
     }
 
+    /** Read a single fully visible input row. Wrapping can hide word boundaries or an earlier line. */
+    public function visibleInput(string $screen, int $x, int $y, int $columns): ?string
+    {
+        if ($y<1 || $x<=2 || $x>=$columns-1) return null;
+        $rows = explode("\n", $screen);
+        $raw = $rows[$y] ?? '';
+        if (str_contains($raw, "\033[2m") || str_contains($screen, 'draft stashed')) return null;
+        $line = preg_replace('/\x1b\[[0-9;:]*m/', '', $raw);
+        $prefix = $this===self::Codex ? '› ' : "❯\u{00a0}";
+        if (!str_starts_with($line,$prefix)) return null;
+        if ($this===self::Claude && preg_match('/\x1b\[7m(?:\x1b\[[0-9;:]*m)* \x1b\[0m$/D',$raw)) {
+            $line = substr($line,0,-1);
+        }
+        // Unfocused terminals may drop typed spaces. Only use the native cursor at the end.
+        $text = substr($line,strlen($prefix)).str_repeat(' ',max(0,$x-mb_strwidth($line)));
+        if ($text==='' || strlen($text)>4096 || preg_match('/[\p{Cc}\p{Cf}]|^\s*(?:\[SoHub|\[Pasted|[!\/])/u',$text)
+            || !$this->matches($screen,$x,$y,$text,false,[],null,$columns)) return null;
+        return $text;
+    }
+
     // Read only the live editor between its rules. Ignore historic prompts.
     public function matches(string $screen, int $x, int $y, ?string $expected, bool $guiding = false,
         array $queue = [], ?string $guidance = null, ?int $columns = null): bool

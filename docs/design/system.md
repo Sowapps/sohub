@@ -1,5 +1,9 @@
 # Visual system · proposal
 
+## [Mobile session controls](session-r24.html)
+
+Use a double arrow and “Send now” during dictation, preserving the existing control box. Keep the compact bolt switch for one message separate from account preferences. The red cross is only for confirmed zero. Pair live terminal pause with a visible interval, offer both hold and direct selection. Use the same zoom and chrome as the snapshot. Session details fade and travel slightly in both directions. Respect reduced motion.
+
 ## [Shared quota in chat](quota-r23.html)
 
 A 28 px ring with a 3 px track shows remaining capacity clockwise from twelve. Use 12 px tabular digits, 10 px for 100 and no percent sign inside. At 20 and 5 percent use amber and red respectively. Retain digits independently of color. A dashed neutral circle with a dash means unavailable. Below one percent keep a positive fraction distinct from exhaustion. The entire identity button is at least 44 px high.

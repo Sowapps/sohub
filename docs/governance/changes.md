@@ -1,4 +1,11 @@
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
+
+## 27 December 2026 · One proposal per mobile answer
+
+The operator asked for one plan card without repeated prose. For Codex and Claude, the [plan procedure](../agent.md#proposing-a-plan) replaces the general instruction to finish a proposal like an ordinary answer. Include separate commentary only when needed. Check the parent and return mode on the receipt. An independent proposal leaves automatic replies unchanged.
+
+The [session tools](../../scripts/dev/sohub-mcp.py) and [Claude channel](../../scripts/remote/claude-channel.py) share a [check](../../scripts/remote/exchange.py) that rejects a commentary identical to the generated plan text. The agent still checks for paraphrases and chooses the intended parent. Only a confirmed link suppresses a terminal reply to that parent. Verify [linked and independent receipts](../../tests/test_mcp_client.py), [the first ID in a group](../../tests/access/batch.php), [repeated returns after restart](../../tests/channel.php) and [standalone replies](../../tests/standalone-channel.py).
 
 ## 27 December 2026 · Mobile operations without a keyboard
 

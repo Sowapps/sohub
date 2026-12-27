@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Sowapps\SoHub\Http;
 
-use Sowapps\SoHub\Application\{CancelRequests, Registry};
+use Sowapps\SoHub\Application\{CancelRequests, DraftRequests, Registry};
 use Sowapps\SoHub\Protocol\{Fault, Json};
 use Symfony\Component\HttpFoundation\{JsonResponse, Request, Response};
 use Symfony\Component\Uid\Uuid;
 
-final readonly class TerminalCancels
+final readonly class TerminalControls
 {
     private const array HEADERS = [
         'Cache-Control'=>'private, no-store', 'Referrer-Policy'=>'no-referrer',
@@ -17,11 +17,38 @@ final readonly class TerminalCancels
     ];
 
     public function __construct(private Registry $registry, private IdentityProvider $identity,
-        private string $channel, private CancelRequests $actions) {}
+        private string $channel, private CancelRequests $actions, private ?DraftRequests $drafts = null) {}
 
     private static function uuid(mixed $value): bool
     {
         return is_string($value) && strlen($value) === 36 && Uuid::isValid($value);
+    }
+
+    private function draft(Request $request, string $id, string $key, bool $web): Response
+    {
+        if (!$this->drafts || !self::uuid($key) || $request->server->get('QUERY_STRING','')!=='') {
+            throw Fault::invalid();
+        }
+        $raw = RequestBody::read($request);
+        if ($web && $request->getRealMethod()==='GET' && $raw==='') {
+            return new JsonResponse($this->drafts->result($id, $key), 200, self::HEADERS);
+        }
+        if ($request->getRealMethod()!=='POST' || $request->getContentTypeFormat()!=='json') throw Fault::invalid();
+        $body = (array) Json::object($raw);
+        if ($web) {
+            $read = $body === ['action'=>'read'];
+            if (!$read && (count($body)!==2 || ($body['action'] ?? null)!=='clear' || !self::uuid($body['preview'] ?? null))) {
+                throw Fault::invalid();
+            }
+            $ticket = $this->drafts->request($id, $key, $body['preview'] ?? null);
+            return new JsonResponse(['ticket'=>$ticket], 202, self::HEADERS);
+        }
+        if (!self::uuid($body['link'] ?? null) || !is_string($body['state'] ?? null)
+            || (array_key_exists('text',$body) && !is_string($body['text'])) || array_diff_key($body,array_flip(['link','state','text']))) {
+            throw Fault::invalid();
+        }
+        $this->drafts->report($id,$key,$body['link'],$body['state'],$body['text'] ?? null);
+        return new JsonResponse(['ok'=>true], 200, self::HEADERS);
     }
 
     public function handle(Request $request): Response
@@ -35,6 +62,10 @@ final readonly class TerminalCancels
                 throw Fault::denied();
             }
             $this->registry->admit($id);
+            $prefix = $web ? '/app/terminal-draft/' : '/api/v1/terminal-draft/';
+            if (str_starts_with($request->getPathInfo(), $prefix)) {
+                return $this->draft($request, $id, substr($request->getPathInfo(), strlen($prefix)), $web);
+            }
             $base = $web ? '/app/terminal-cancel/' : '/api/v1/terminal-cancel/';
             $key = substr($request->getPathInfo(), strlen($base));
             if ($web && $method === 'GET' && str_starts_with($key, 'preferences/')) {

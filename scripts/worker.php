@@ -31,6 +31,8 @@ try {
     $cancels = new Sowapps\SoHub\Infrastructure\TerminalCancel($db);
     $cancels->purge();
     $nextPurge = time() + 60;
+    $drafts = new Sowapps\SoHub\Infrastructure\TerminalDraft($db);
+    $drafts->purge();
     $captures = new Sowapps\SoHub\Infrastructure\TerminalImage($db);
     $captures->purge();
     $nextCapturePurge = time() + 5;
@@ -43,6 +45,7 @@ try {
             $worker->tick();
             if (time() >= $nextCapturePurge) {
                 $captures->purge();
+                $drafts->purge();
                 $nextCapturePurge = time() + 5;
             }
             if (time() >= $nextPurge) {

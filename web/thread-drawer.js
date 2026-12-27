@@ -43,11 +43,18 @@ const threadDrawer = (() => {
         tabs.append(tab);
     }
     const body = element('div','','drawerBody');
+    const filter = element('label',t.drawerPending,'drawerFilter');
+    const pending = element('input','');
+    pending.type = 'checkbox';
+    pending.onchange = filterRows;
+    filter.prepend(pending);
+    const empty = element('p',t.drawerNoPending);
+    empty.setAttribute('role','status');
     const rows = element('div','','drawerRows');
     const status = element('p','');
     status.setAttribute('role','status');
     const more = button(t.more,()=>{ if (current?.cursor) void load(current); },'drawerMore');
-    body.append(rows,status,more);
+    body.append(filter,rows,empty,status,more);
     // Each side can be visible during the drag. The neighboring shell uses
     // CSS placeholders only, so a tentative swipe cannot trigger a media read.
     const viewport = element('div','','drawerViewport');
@@ -110,6 +117,7 @@ const threadDrawer = (() => {
         stopMotion();
         title.textContent = active.point.name;
         search.value = '';
+        pending.checked = false;
         position(1,true);
         panel.showModal();
         select('interactions');
@@ -226,6 +234,7 @@ const threadDrawer = (() => {
         clearTimeout(current?.recheck);
         if (current) delete current.chat.drawerImages;
         current = null;
+        filter.hidden = empty.hidden = true;
         rows.replaceChildren();
         status.textContent = '';
         more.hidden = true;
@@ -290,7 +299,9 @@ const threadDrawer = (() => {
             updateBadges(current);
             if (current.dirty) schedule(current);
             body.scrollTop = page.position;
-            (page.trigger?.isConnected ? page.trigger : close).focus({preventScroll:true});
+            const target = page.trigger?.isConnected ? page.trigger : close;
+            if (target.hidden) pending.focus();
+            else target.focus({preventScroll:true});
         }
     }
 
@@ -345,6 +356,21 @@ const threadDrawer = (() => {
         }
     }
 
+    // Keep the original order, pagination and card instances. A later page
+    // can still contain an older question, even when this one has none.
+    function filterRows() {
+        if (current?.kind !== 'interactions') return;
+        filter.hidden = !rows.childElementCount;
+        let visible = false;
+        for (const row of rows.children) {
+            const hide = pending.checked && !row.querySelector('[data-state=drawerPending]');
+            if (hide && document.activeElement === row) pending.focus();
+            row.toggleAttribute('hidden',hide);
+            if (!hide) visible = true;
+        }
+        empty.hidden = filter.hidden || visible;
+    }
+
     function updateBadges(state) {
         clearTimeout(expiry);
         let next = Infinity;
@@ -364,6 +390,7 @@ const threadDrawer = (() => {
                 tag.textContent = t[name];
             }
         }
+        filterRows();
         if (next !== Infinity) expiry = setTimeout(()=>updateBadges(state),Math.min(2147483647,next-now));
     }
 

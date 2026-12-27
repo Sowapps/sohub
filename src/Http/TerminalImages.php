@@ -30,7 +30,12 @@ final readonly class TerminalImages
                 throw Fault::denied();
             }
             $access = new CurrentAccess($this->db);
-            $this->db->transaction(fn () => $access->admit($id));
+            // Repeat viewers share the browser's budget with its connectors.
+            // Use the existing idle hint without changing admission or grants.
+            $live = $web && $request->headers->get('X-SoHub-Live')==='1';
+            $idle = $this->db->transaction(fn () => $access->admit($id,$live));
+            $headers = self::HEADERS;
+            if ($live) $headers['SoHub-Idle-Seconds'] = (string) $idle;
             $key = substr($request->getPathInfo(),strlen($web ? '/app/terminal-image/' : '/api/v1/terminal-image/'));
             if ($request->query->count() || strlen($key)!==36 || !Uuid::isValid($key)) throw Fault::invalid();
             $images = new TerminalImage($this->db);
@@ -40,12 +45,12 @@ final readonly class TerminalImages
                     $hint = $request->headers->get('X-SoHub-Capture-Episode');
                     if ($hint!==null && !Uuid::isValid($hint)) throw Fault::invalid();
                     $ticket=$this->db->transaction(fn () => $images->request($access->current($id),$key,$hint));
-                    return new JsonResponse(['ticket'=>$ticket],202,self::HEADERS);
+                    return new JsonResponse(['ticket'=>$ticket],202,$headers);
                 }
                 if ($method!=='GET') throw Fault::denied();
                 $png=$this->db->transaction(fn () => $images->take($access->current($id),$key));
-                if (!$png) return new Response('',202,self::HEADERS+['Retry-After'=>'1']);
-                return new Response($png,200,self::HEADERS+['Content-Type'=>'image/png',
+                if (!$png) return new Response('',202,$headers+['Retry-After'=>(string) $idle]);
+                return new Response($png,200,$headers+['Content-Type'=>'image/png',
                     'Content-Disposition'=>'attachment; filename="terminal.png"']);
             }
             if ($method!=='POST' || $request->headers->get('Content-Type')!=='image/png') throw Fault::invalid();

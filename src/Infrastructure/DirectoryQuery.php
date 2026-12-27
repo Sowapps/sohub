@@ -38,11 +38,13 @@ final readonly class DirectoryQuery implements Directory
                         AND i.announced_at>clock_timestamp()-interval '20 seconds')
                         THEN '[\"terminal.capture.v1\"]'::jsonb ELSE '[]'::jsonb END";
                     $capabilities = "($capabilities) || CASE WHEN r.id IN (".CurrentAccess::GUIDANCE_TARGETS.")
-                        AND r.ended_at IS NULL AND EXISTS (SELECT FROM terminal_cancel c JOIN host_binding b
+                        AND r.ended_at IS NULL THEN coalesce((SELECT CASE WHEN c.draft_supported
+                            THEN '[\"terminal.cancel.v1\",\"terminal.draft.v1\"]'::jsonb
+                            ELSE '[\"terminal.cancel.v1\"]'::jsonb END FROM terminal_cancel c JOIN host_binding b
                         ON b.target_id=c.contact_id AND b.instance_id=c.instance_id AND b.context_id=c.host_id AND b.revoked_at IS NULL
                         WHERE c.contact_id=r.id AND c.instance_id=r.instance_id
-                        AND c.announced_at>clock_timestamp()-interval '10 seconds')
-                        THEN '[\"terminal.cancel.v1\"]'::jsonb ELSE '[]'::jsonb END";
+                        AND c.announced_at>clock_timestamp()-interval '10 seconds'), '[]'::jsonb)
+                        ELSE '[]'::jsonb END";
                 }
             }
         }

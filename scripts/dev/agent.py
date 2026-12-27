@@ -138,18 +138,8 @@ def proposal(raw):
             if ('reply' not in extra or not isinstance(images,list) or not 1 <= len(images) <= 4
                     or len({LINKS['uuid_of'](image) for image in images}) != len(images)):
                 raise ValueError('Expected distinct image IDs from the original message')
-    if (not isinstance(plan,dict) or not {'key','version','title','duration','progress','lots'} <= set(plan)
-            or set(plan)-{'key','version','title','objective','duration','progress','lots'}
-            or not isinstance(plan['lots'],list) or not plan['lots']):
-        raise ValueError('Incomplete plan')
-    suffix = ' · version %d' % plan['version'] if plan['version'] > 1 else ''
-    lines = ['**%s%s**' % (plan['title'], suffix)]
-    lines += [plan['objective']] if plan.get('objective') else []
-    lines += ['- **%s** · %s : %s' % (lot['name'],lot['duration'],lot['result']) for lot in plan['lots']]
-    lines.append('**%s · %s**' % (plan['duration'],plan['progress']))
-    question = dict(id='decision',label='Plan %s · version %d' % (plan['key'],plan['version']),
-                    kind='single',required=True,options=['GO'],plan=plan)
-    body = dict(text=extra.get('message','\n\n'.join(lines)),form=[question])
+    form, fallback = EXCHANGE['proposal'](plan, extra.get('message'))
+    body = dict(text=extra.get('message',fallback),form=form)
     if extra:
         body['caption'] = 'message' in extra
         body.update({key:extra[key] for key in ('reply','images') if key in extra})
@@ -220,7 +210,8 @@ def main(args):
     if args == ['startup']:
         print('When a [SoHub UUID] request arrives, read',GUIDE)
         print('Check sohub_status then sohub_route. For approved long mobile tasks use sohub_start once.')
-        print('Respond normally. The connector returns the matching final answer automatically.')
+        print('Answer ordinary terminal messages normally. The matching final is automatic.')
+        print(EXCHANGE['TERMINAL_PLAN'])
         return 0
     ledger, contact, client, pin = resolve()
     directory = ledger if 'SOHUB_REMOTE_LEDGER' in os.environ else ledger.parent
@@ -239,6 +230,9 @@ def main(args):
         print('Channel requests require an explicit linked reply. Separate update routing' if channel
               else 'Final reply automatic on a matching turn. Separate update routing',
               'confirmed.' if confirmed else 'requires the local check.')
+        if MCP:
+            print('Read', GUIDE, 'and confirm this contact with sohub_route using final=' + ('post.' if channel else 'automatic.'))
+        print(EXCHANGE['CHANNEL_PLAN' if channel else 'TERMINAL_PLAN'])
         return 0
     if args == ['check']:
         print(client, 'paired contact', contact)
@@ -324,6 +318,8 @@ def main(args):
             if 11 <= status <= 70:
                 print('Rate limited. Wait',status-10,'seconds and check the deadline.',file=sys.stderr)
                 return 3
+            if planning and status == 0:
+                print(EXCHANGE['plan_receipt'](json.loads(body).get('reply'), channel))
             return status
         time.sleep(delay)
         if expires.timestamp() <= time.time():

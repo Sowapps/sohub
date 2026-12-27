@@ -86,7 +86,9 @@
         const limiting = known && windows.reduce((a,b)=>a.remaining <= b.remaining ? a : b);
         const remaining = limiting ? limiting.remaining : null;
         const digits = gauge.querySelector('b');
-        digits.textContent = !limiting ? '–' : remaining > 0 && remaining < 1 ? '<1' : String(Math.floor(remaining));
+        digits.textContent = remaining === null ? '–' : remaining === 0 ? '×' :
+            remaining < 1 ? '<1' : String(Math.floor(remaining));
+        digits.classList.toggle('exhausted',remaining === 0);
         digits.classList.toggle('full',remaining === 100);
         gauge.dataset.level = !limiting ? 'unknown' : remaining <= 5 ? 'low' : remaining <= 20 ? 'short' : 'normal';
         gauge.querySelector('circle+circle').setAttribute('stroke-dasharray',(remaining ?? 0)+' 100');

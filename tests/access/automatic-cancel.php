@@ -2,7 +2,7 @@
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
 declare(strict_types=1);
 
-use Sowapps\SoHub\Http\TerminalCancels;
+use Sowapps\SoHub\Http\TerminalControls;
 use Sowapps\SoHub\Infrastructure\{Database, TerminalCancel};
 use Sowapps\SoHub\Protocol\Operation;
 use Symfony\Component\HttpFoundation\Request;
@@ -10,7 +10,7 @@ use Symfony\Component\HttpFoundation\Request;
 // The original phone message is waiting, before any dispatch or delivery receipt.
 (function () use ($f, $db, $host, $active, $message, $identity, $grant): void {
     $relay = new TerminalCancel(new Database($db));
-    $endpoint = new TerminalCancels($f->registry, $identity, 'api', $relay);
+    $endpoint = new TerminalControls($f->registry, $identity, 'api', $relay);
     $viewer = $f->id('phone');
     $contact = $active['contact_point_id'];
     $delivery = $message['deliveries'][0]['id'];

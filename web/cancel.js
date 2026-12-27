@@ -1,6 +1,16 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 
+async function terminalExchange(control,path,body) {
+    const response = await fetch('/app/terminal-'+control+'/'+path,{
+        method:body?'POST':'GET', body:body && JSON.stringify(body),
+        headers:{'X-SoHub-View':scope,...(body?{'Content-Type':'application/json'}:{})},
+        signal:AbortSignal.timeout(4500), redirect:'error',cache:'no-store'
+    });
+    if (!response.ok) throw Object.assign(new Error(),{status:response.status});
+    return response.json();
+}
+
 (() => {
     const sheet = $('#sessionDetails');
     if (!sheet) return;
@@ -21,15 +31,7 @@
         if (sheet.open && active===chat) show(text,confirmed);
     }
     let visit=0;
-    async function exchange(path,body) {
-        const response = await fetch('/app/terminal-cancel/'+path,{
-            method:body?'POST':'GET', body:body && JSON.stringify(body),
-            headers:{'X-SoHub-View':scope,...(body?{'Content-Type':'application/json'}:{})},
-            signal:AbortSignal.timeout(4500), redirect:'error',cache:'no-store'
-        });
-        if (!response.ok) throw Object.assign(new Error(),{status:response.status});
-        return response.json();
-    }
+    const exchange = (path,body) => terminalExchange('cancel',path,body);
     function preferences(data) {
         label.hidden=!data.auto_supported;
         if (label.hidden) return;

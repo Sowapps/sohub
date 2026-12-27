@@ -139,6 +139,32 @@ const attachments = (() => {
         input.click();
     }
 
+    function guidanceSwitch(chat) {
+        const preference = $('#interrupt');
+        const toggle = button(t.guideNext,()=>{
+            if (!editable(chat) || !steerable(chat)) return;
+            const next = toggle.getAttribute('aria-checked') !== 'true';
+            chat.guide = next === timingPreferences.effective(chat) ? null : next;
+            controls();
+            refresh();
+        });
+        toggle.className = 'modeSwitch';
+        toggle.setAttribute('role','switch');
+        toggle.setAttribute('aria-description',t.guideHint);
+        toggle.prepend(preference.querySelector('svg').cloneNode(true));
+        toggle.append(element('i',''));
+        function refresh() {
+            toggle.disabled = !editable(chat) || !steerable(chat);
+            toggle.setAttribute('aria-checked',String(chat.guide ?? timingPreferences.effective(chat)));
+        }
+        // The account or conversation default may arrive while the menu is open.
+        const changes = new MutationObserver(refresh);
+        changes.observe(preference,{attributeFilter:['aria-checked','hidden']});
+        dialog.addEventListener('close',()=>changes.disconnect(),{once:true});
+        refresh();
+        return toggle;
+    }
+
     function choose(chat, timingOnly = false) {
         const items = [];
         if (!timingOnly && allowed(chat) && !(chat.files?.length >= 4)) items.push(
@@ -150,23 +176,7 @@ const attachments = (() => {
             selecting(chat,()=>paste(chat));
         },'M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4'));
         if (items.length) items.push(element('p',t.imageLimit));
-        if (steerable(chat)) {
-            const guide = chat.guide ?? timingPreferences.effective(chat);
-            items.push(element('strong',guide ? t.nextGuide : t.nextQueue));
-            items.push(element('p',t.queueInfo));
-            items.push(button(guide ? t.idleDelivery : t.guide,()=>{
-                dialog.close();
-                if (!editable(chat) || !steerable(chat)) return;
-                chat.guide = !guide === timingPreferences.effective(chat) ? null : !guide;
-                controls();
-            },'M4 20L20 4M6 4h14v14'),element('p',t.guideHint));
-            if (chat.guide != null) items.push(button(t.preferenceCancel,()=>{
-                dialog.close();
-                if (!editable(chat)) return;
-                chat.guide = null;
-                controls();
-            }));
-        }
+        if (steerable(chat)) items.push(guidanceSwitch(chat));
         open(...items);
     }
 

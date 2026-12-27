@@ -4,12 +4,69 @@
 (() => {
     const sheet = document.querySelector('#sessionDetails');
     if (!sheet) return;
+
+    // Transport only. Saving a manual or automatic picture is a separate choice
+    // made by the caller. A live frame never enters the picture store.
+    async function frame(contact,{signal,valid,episode,pace}) {
+        const check = () => { if (signal.aborted || !valid()) throw Error(); };
+        const wait = seconds => new Promise((resolve,reject) => {
+            check();
+            const stop = () => { clearTimeout(timer); reject(Error()); };
+            const timer = setTimeout(()=>{
+                signal.removeEventListener('abort',stop);
+                resolve();
+            },seconds*1000);
+            signal.addEventListener('abort',stop,{once:true});
+        });
+        const load = async (id,method) => {
+            const headers = {'X-SoHub-View':scope};
+            if (method==='POST' && episode) headers['X-SoHub-Capture-Episode'] = episode;
+            if (pace) headers['X-SoHub-Live'] = '1';
+            const send = () => fetch('/app/terminal-image/'+id,{
+                method,headers,signal,cache:'no-store',redirect:'error'
+            });
+            check();
+            const response = await send();
+            // Retry an explicit admission delay once, within the ticket deadline.
+            // An automatic episode never gets a second attempt.
+            const pause = Number(response.headers.get('Retry-After'));
+            if (episode || response.status!==429 || !Number.isInteger(pause) || pause<1 || pause>=30) return response;
+            check();
+            pace?.(pause);
+            await wait(pause);
+            check();
+            return send();
+        };
+        const request = await load(contact,'POST');
+        if (request.status!==202) throw request;
+        const delay = response => {
+            const seconds = Number(response.headers.get('SoHub-Idle-Seconds'));
+            return pace && Number.isInteger(seconds) && seconds>0 && seconds<=6 ? seconds : 1;
+        };
+        let seconds = delay(request);
+        const {ticket} = await request.json();
+        if (!/^[\da-f-]{36}$/i.test(ticket)) throw Error();
+        while (true) {
+            pace?.(seconds);
+            await wait(seconds);
+            const response = await load(ticket,'GET');
+            seconds = delay(response);
+            if (response.status===202) continue;
+            if (response.status!==200 || response.headers.get('Content-Type')!=='image/png') throw response;
+            const blob = await response.blob();
+            check();
+            if (blob.size>1048576) throw Error();
+            pace?.(seconds);
+            return blob;
+        }
+    }
+
     // A server-side episode survives reconnects. A stale local timer alone
     // can never request a picture, and competing tabs cannot claim it twice.
     const requested=new WeakMap();
     document.addEventListener('sohub-capture-hint',async ()=>{
         const chat=active, point=chat?.point, hint=point?.activity?.capture_hint;
-        if (!chat?.authorized || !hint || requested.get(chat)===hint || point.archived_at ||
+        if (live.open() || !chat?.authorized || !hint || requested.get(chat)===hint || point.archived_at ||
             !point.capabilities?.includes('terminal.capture.v1') || !freshActivity(point) ||
             point.activity.state!=='unknown' || document.hidden || blocked || !navigator.onLine) return;
         const epoch=startRead(), visit=chat.visit;
@@ -17,23 +74,9 @@
             !lateRead(epoch) && chat.authorized && chat.point.id===point.id && !chat.point.archived_at;
         requested.set(chat,hint);
         const signal=AbortSignal.timeout(30000);
-        const path='/app/terminal-image/';
         try {
-            const response=await fetch(path+point.id,{method:'POST',signal,cache:'no-store',redirect:'error',
-                headers:{'X-SoHub-View':scope,'X-SoHub-Capture-Episode':hint}});
-            if (response.status!==202) return;
-            const {ticket}=await response.json();
-            if (!/^[\da-f-]{36}$/i.test(ticket)) return;
-            while (valid() && !signal.aborted) {
-                await new Promise(resolve=>setTimeout(resolve,1000));
-                if (!valid()) return;
-                const result=await fetch(path+ticket,{signal,cache:'no-store',redirect:'error',headers:{'X-SoHub-View':scope}});
-                if (result.status===202) continue;
-                if (result.status!==200 || result.headers.get('Content-Type')!=='image/png') return;
-                const blob=await result.blob();
-                if (valid() && blob.size<=1048576) await pictures.add(chat,blob,true);
-                return;
-            }
+            const blob = await frame(point.id,{signal,valid,episode:hint});
+            if (valid()) await pictures.add(chat,blob,true);
         } catch { /* No retry of an uncertain capture. Manual capture remains independent. */ }
     });
     const element = (tag,id,text='') => {
@@ -43,13 +86,19 @@
         if (tag==='button') node.type = 'button';
         return node;
     };
-    const open = element('button','terminalCapture');
-    open.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">'
-        +'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg><span><strong></strong><small></small></span>';
-    open.querySelector('strong').textContent = t.terminalCapture;
-    open.querySelector('small').textContent = t.terminalHelp;
-    open.hidden = true;
-    $('#technical').before(open);
+    const entry = (id,name,help,path) => {
+        const button = element('button',id);
+        button.className = 'terminalEntry';
+        button.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">'
+            +'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="'+path+'"/></svg><span><strong></strong><small></small></span>';
+        button.querySelector('strong').textContent = name;
+        button.querySelector('small').textContent = help;
+        button.hidden = true;
+        $('#technical').before(button);
+        return button;
+    };
+    const watch = entry('terminalLive',t.terminalLive,t.terminalLiveHelp,'M10 8l6 4-6 4z');
+    const open = entry('terminalCapture',t.terminalCapture,t.terminalHelp,'m7 9 3 3-3 3M13 15h4');
     const dialog = element('dialog','terminalViewer');
     const title = element('h2','terminalTitle');
     const status = element('p','terminalStatus');
@@ -76,10 +125,13 @@
     dialog.setAttribute('aria-labelledby',title.id);
     dialog.append(title,status,viewport,actions);
     document.body.append(dialog);
+    const eligible = point => point?.capabilities?.includes('terminal.capture.v1') && !point.archived_at;
+    const live = liveTerminal({frame,eligible,dialog,status,viewport,img,zoom,tool,close,dismiss});
 
     let controller, shown, selected;
     // Closing the viewer loses nothing: the picture stays in the conversation until the person deletes it.
     function clear() {
+        live.stop();
         controller?.abort();
         controller = shown = null;
         img.removeAttribute('src');
@@ -97,6 +149,7 @@
         shown = item;
         img.src = pictures.source(item);
         await img.decode();
+        if (shown!==item) return;
         const at = new Date(item.at);
         status.textContent = at.toLocaleString(document.documentElement.lang,{dateStyle:'short',timeStyle:'short'});
         viewport.hidden = download.hidden = zoom.hidden = erase.hidden = false;
@@ -106,44 +159,19 @@
         if (!selected || selected!==active || blocked || selected.point.archived_at) return dismiss();
         const job = controller = new AbortController();
         const limit = setTimeout(()=>job.abort(),30000);
-        const load = async (id,method) => {
-            const send = () => fetch('/app/terminal-image/'+id,{
-                method,headers:{'X-SoHub-View':scope},signal:job.signal,cache:'no-store',redirect:'error'
-            });
-            const response = await send();
-            // The server explicitly refused admission. A missing response
-            // never authorizes a second capture or second image download.
-            const pause = Number(response.headers.get('Retry-After'));
-            if (response.status!==429 || !Number.isInteger(pause) || pause<1 || pause>=30) return response;
-            await new Promise(resolve=>setTimeout(resolve,pause*1000));
-            if (controller!==job || job.signal.aborted || blocked || selected!==active) throw Error();
-            return send();
-        };
+        const chat = selected;
+        const valid = () => controller===job && !blocked && chat===active && !chat.point.archived_at && dialog.open;
         refresh.disabled = true;
         status.textContent = t.terminalWaiting;
         try {
-            const request = await load(selected.point.id,'POST');
-            if (request.status!==202) throw Error();
-            const {ticket} = await request.json();
-            if (!/^[\da-f-]{36}$/.test(ticket)) throw Error();
-            while (!job.signal.aborted) {
-                await new Promise(resolve=>setTimeout(resolve,1000));
-                const response = await load(ticket,'GET');
-                if (response.status===202) continue;
-                if (response.status!==200 || response.headers.get('Content-Type')!=='image/png') throw Error();
-                const blob = await response.blob();
-                if (controller!==job) return;
-                if (blob.size>1048576) throw Error();
-                const chat = selected;
-                const kept = await pictures.add(chat,blob);
-                if (controller!==job) return;
-                // Without room to keep it, the picture still shows, and says so.
-                await display(kept || {id:crypto.randomUUID(),at:Date.now(),blob,loose:true});
-                erase.hidden = !kept;
-                refresh.disabled = false;
-                return;
-            }
-            throw Error();
+            const blob = await frame(chat.point.id,{signal:job.signal,valid});
+            if (!valid()) return;
+            const kept = await pictures.add(chat,blob);
+            if (!valid()) return;
+            // Without room to keep it, the picture still shows, and says so.
+            await display(kept || {id:crypto.randomUUID(),at:Date.now(),blob,loose:true});
+            erase.hidden = !kept;
+            refresh.disabled = false;
         } catch {
             if (controller!==job) return;
             const expired = job.signal.aborted;
@@ -161,8 +189,7 @@
     }
     $('#details').addEventListener('click',async () => {
         const chat = active;
-        const eligible = point => point?.capabilities.includes('terminal.capture.v1') && !point.archived_at;
-        open.hidden = !eligible(chat?.point);
+        open.hidden = watch.hidden = !eligible(chat?.point);
         if (!chat || blocked || !chat.point.capabilities.includes('sync.session.v1') || !navigator.onLine) return;
         if (eligible(chat.point) || Date.now()<(chat.captureProbeAt || 0)) return;
         chat.captureProbeAt = Date.now()+10000;
@@ -173,11 +200,19 @@
             if (active!==chat || blocked || (!current && page.next_cursor)) return;
             if (eligible(current) && !eligible(chat.point))
                 chat.point = {...chat.point, capabilities:[...chat.point.capabilities,'terminal.capture.v1']};
-            if (sheet.open) open.hidden = !eligible(current);
+            if (sheet.open) open.hidden = watch.hidden = !eligible(current);
         } catch { /* The server rechecks the grant on every image operation. */ }
     });
+    watch.addEventListener('click',()=>{
+        if (blocked || !active?.authorized || !eligible(active.point) || dialog.open || !sheet.open) return;
+        clear();
+        title.textContent = active.point.name;
+        refresh.hidden = true;
+        dialog.showModal();
+        live.start(active);
+    });
     open.addEventListener('click',()=>{
-        if (blocked || !active) return;
+        if (blocked || !active || dialog.open) return;
         selected = active;
         title.textContent = t.computerScreen;
         refresh.hidden = false;
@@ -185,7 +220,7 @@
         void capture();
     });
     zoom.addEventListener('click',()=>zoom.setAttribute('aria-pressed',String(viewport.classList.toggle('zoomed'))));
-    refresh.addEventListener('click',()=>capture());
+    refresh.addEventListener('click',()=>{ if (selected) void capture(); });
     download.addEventListener('click',()=>{ if (shown && !pictures.expired(shown)) attachments.save(pictures.file(shown)); });
     erase.addEventListener('click',()=>{
         const item = shown;

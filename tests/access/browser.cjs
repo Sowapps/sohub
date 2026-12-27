@@ -20,6 +20,7 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         parts.push('archives','burst','session-control','review-plan','named-action');
         parts.push('pending-menu');
         parts.push('geometry','quota-gauge','receipt-send');
+        parts.push('terminal-live','terminal-draft');
         const [share, of] = (process.env.SOHUB_BROWSER_PART || '1/1').split('/').map(Number);
         assert(share >= 1 && share <= of && of <= 6);
         for (const [index, name] of parts.entries()) {

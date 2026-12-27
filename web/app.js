@@ -8,6 +8,7 @@ const scope = document.body.dataset.scope;
 const chats = new Map();
 let view = $('nav button')?.dataset.view;
 let active = null;
+let dictation = null;
 let generation = 0;
 let next = null;
 let directoryUpdate;
@@ -318,7 +319,16 @@ function controls() {
             try { navigator.virtualKeyboard?.show(); } catch { /* Native focus remains available. */ }
         }
     }
-    $('.primary').disabled = ['opening','listening','writing'].includes($('#dictate')?.dataset.state) || (recovery.eligible() && !chat.initialized) || !!chat.selecting || !navigator.onLine || (!chat.text.trim() && !attached);
+    const send = $('.primary'), hasText = !!chat.text.trim(), speaking = !!dictation?.owns(chat);
+    const immediate = speaking && hasText;
+    if (send.hasAttribute('data-now') !== immediate) {
+        const label = immediate ? t.sendNow : t.send;
+        send.toggleAttribute('data-now',immediate);
+        send.setAttribute('aria-label',label);
+        send.querySelector('span').textContent = label;
+    }
+    send.disabled = (recovery.eligible() && !chat.initialized) || !!chat.selecting || !navigator.onLine
+        || (!hasText && (speaking || !attached));
     $('#notice').textContent = chat.recoveryFailed ? t.recoveryFailed
         : chat.draftUnavailable ? t.draftUnavailable : chat.notice || (chat.draftFailed ? t.draftFailed : chat.memoryOnly ? t.memoryOnly : '');
 }

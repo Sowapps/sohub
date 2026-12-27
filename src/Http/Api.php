@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Sowapps\SoHub\Http;
 
 use Sowapps\SoHub\Application\CaptureRequests;
-use Sowapps\SoHub\Application\CancelRequests;
+use Sowapps\SoHub\Application\{CancelRequests, DraftRequests};
 use Sowapps\SoHub\Application\Registry;
 use Sowapps\SoHub\Protocol\Fault;
 use Sowapps\SoHub\Protocol\Json;
@@ -22,6 +22,7 @@ final readonly class Api
         private string $audience = 'api',
         private ?CaptureRequests $images = null,
         private ?CancelRequests $cancels = null,
+        private ?DraftRequests $drafts = null,
     ) {}
 
     public function handle(Request $request): JsonResponse
@@ -68,8 +69,16 @@ final readonly class Api
                     $control, $parts) && \Symfony\Component\Uid\Uuid::isValid($parts[1])
                     && \Symfony\Component\Uid\Uuid::isValid($parts[2]) && \Symfony\Component\Uid\Uuid::isValid($parts[3])) {
                     try {
-                        $action = $this->cancels->poll($context, $parts[1], $parts[2], $parts[3], $parts[4], (bool) $parts[5]);
+                        $enabled = $this->drafts && $request->headers->get('SoHub-Draft') === '1';
+                        $action = $this->cancels->poll($context, $parts[1], $parts[2], $parts[3], $parts[4], (bool) $parts[5], $enabled);
                         if ($action) $headers['SoHub-Cancel'] = $parts[3].'/'.$action;
+                        if ($enabled && (!$action || $action==='auto')) {
+                            $draft = $this->drafts->poll($context, $parts[1], $parts[2], $parts[3]);
+                            if ($draft) {
+                                $headers['SoHub-Draft'] = $parts[3].'/'.$draft;
+                                unset($headers['SoHub-Cancel']);
+                            }
+                        }
                     } catch (\Throwable) {
                         // Losing control authority cannot grant input or interrupt ordinary polling.
                     }

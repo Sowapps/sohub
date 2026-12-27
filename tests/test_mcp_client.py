@@ -54,6 +54,10 @@ class Protocol(unittest.TestCase):
                 request('tools/list', identifier=2), request('ping', identifier=3))))
         self.assertEqual([1, 2, 3], [item['id'] for item in answers])
         self.assertEqual('2025-06-18', answers[0]['result']['protocolVersion'])
+        guide = BRIDGE['EXCHANGE']['TERMINAL_PLAN']
+        self.assertIn(guide, answers[0]['result']['instructions'])
+        descriptions = {entry['name']:entry['description'] for entry in answers[1]['result']['tools']}
+        self.assertIn(guide, descriptions['sohub_plan'])
         self.assertEqual({'sohub_post', 'sohub_plan', 'sohub_start', 'sohub_status',
                           'sohub_peers', 'sohub_peer_send', 'sohub_question', 'sohub_resolve', 'sohub_route'},
                          {item['name'] for item in answers[1]['result']['tools']})
@@ -115,16 +119,68 @@ class Dispatch(unittest.TestCase):
                 self.assertFalse(invoke('sohub_plan',route(plan=plan,**extra))['isError'])
             self.assertTrue(invoke('sohub_plan',route(plan=plan,images=[image]))['isError'])
             self.assertTrue(invoke('sohub_plan',route(plan=dict(plan=plan,reply=source)))['isError'])
+            duplicate = invoke('sohub_plan', route(plan=plan, reply=source, message=seen[1]['text']))
+            self.assertTrue(duplicate['isError'])
+            self.assertIn('nothing sent', duplicate['content'][0]['text'])
         legacy, linked, spontaneous, complete = seen
         self.assertEqual(['GO'], legacy['form'][0]['options'])
         self.assertNotIn('caption',legacy)
         self.assertEqual(linked,dict(legacy,caption=False,reply=source))
         self.assertEqual(spontaneous,dict(legacy,caption=True,text='**Report**'))
         self.assertEqual(complete,dict(spontaneous,reply=source,images=[image]))
+        self.assertEqual(complete['text'], '**Report**')
         for extra in ({'reply':'bad'}, {'images':[image]}, {'reply':source,'images':[image,image]},
                       {'reply':source,'images':['/tmp/example.png']}, {'message':' '}, {'target':source}):
             with self.assertRaises(ValueError):
                 AGENT['proposal'](json.dumps(dict(plan=plan,**extra)).encode())
+
+    def test_plan_receipts_follow_the_verified_route(self):
+        source = str(uuid.uuid4())
+        plan = dict(key='K', title='Mobile', version=1, duration='1 h', progress='0',
+                    lots=[dict(name='A', result='B', duration='1 h')])
+        for client, channel in [('codex', False), ('claude', False), ('claude', True)]:
+            with self.subTest(client=client, channel=channel), tempfile.TemporaryDirectory() as folder, \
+                    patch('subprocess.run') as publish, patch.dict(os.environ, {}, clear=True):
+                ledger = Path(folder)/'ledger'
+                ledger.mkdir()
+                if channel:
+                    os.environ['SOHUB_REMOTE_LEDGER'] = str(ledger)
+                contact = str(uuid.uuid4())
+                pin = [1, 2, 'thread', 3, channel]
+                binding = (ledger, contact, client, pin)
+
+                def run(argv, body):
+                    with redirect_stdout(io.StringIO()) as out, patch.object(sys, 'stdin', io.TextIOWrapper(io.BytesIO(body))):
+                        code = AGENT['main'](argv)
+                    return code, out.getvalue()
+
+                def send(**extra):
+                    expiry = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time()+60))
+                    return invoke('sohub_plan', dict(route(), contact=contact, expires_at=expiry, plan=plan, **extra))
+
+                with patch.dict(agent, resolve=lambda:binding, MCP=True), patch.dict(bridge, run=run):
+                    status = invoke('sohub_status', {})['content'][0]['text']
+                    self.assertIn(AGENT['EXCHANGE']['PLAN_GUIDE'], status)
+                    final = 'post' if channel else 'automatic'
+                    self.assertIn('final='+final, status)
+                    confirmation = invoke('sohub_route', dict(contact=contact, final=final))
+                    self.assertFalse(confirmation['isError'])
+                    route_file = (ledger if channel else ledger.parent)/('agent-'+contact+'.json')
+                    route_file.chmod(0o600)
+                    publish.assert_not_called()
+                    publish.return_value.returncode = 0
+                    linked = send(reply=source)['content'][0]['text']
+                    self.assertIn('linked to '+source, linked)
+                    self.assertIn('no automatic final' if channel else 'suppressed for this parent only', linked)
+                    self.assertEqual(json.loads(publish.call_args.kwargs['input'])['reply'], source)
+                    independent = send()['content'][0]['text']
+                    self.assertIn('Unlinked plan', independent)
+                    self.assertIn('no automatic final' if channel else 'No automatic final suppressed', independent)
+                    self.assertNotIn('reply', json.loads(publish.call_args.kwargs['input']))
+                    publish.return_value.returncode = 3
+                    refused = send(reply=source)
+                    self.assertTrue(refused['isError'])
+                    self.assertNotIn('suppressed', refused['content'][0]['text'])
 
     def test_questions_and_dialogues(self):
         seen = []

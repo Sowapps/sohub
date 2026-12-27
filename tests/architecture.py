@@ -9,7 +9,7 @@ SESSION = re.compile(r'\b(?:Tmux\w*|AgentClient|ChannelPrompt|NativeTranscript|H
 WEB = re.compile(r'\b(?:WebPush|Realtime|TerminalImage|LocalEnrollment)\b')
 PROTECTED = ('MachineLink LocalDelivery HostSession LocalPublisher PeerNotices SubmissionRequest GuardedPrompt '
              'DeliveryReadiness DeliveryEvidence DeliveryTransport PublisherSession SessionPublisher SessionBinding BatchPrompt '
-             'CancelChannel CancelTarget Cancellation SteeringStatus').split()
+             'CancelChannel CancelTarget Cancellation DraftChannel DraftTarget SteeringStatus').split()
 
 
 def check():

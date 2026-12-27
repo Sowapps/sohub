@@ -172,14 +172,15 @@ try {
             throw $unrelated;
         }
     }
-    $cancel = null;
+    $draft = $cancel = null;
     if ($sharing && !$channel) {
-        $target = new Sowapps\SoHub\Link\TmuxCancellation($session, $log,
-            static function () use (&$stop): bool { return $stop; });
+        $stopping = static function () use (&$stop): bool { return $stop; };
+        $target = new Sowapps\SoHub\Link\TmuxCancellation($session, $log, $stopping);
+        $draft = new Sowapps\SoHub\Link\TmuxDraft($session, $log, $stopping);
         $host->enableCancellation($session, $editor->client->value, $target->supportsAutomatic());
         $cancel = new Sowapps\SoHub\Link\Cancellation($host, $target, $session->contact, $session->instance);
     }
-    $link = new MachineLink($host, [$session->contact => $driver], $channel ? null : $prompt, $cancel);
+    $link = new MachineLink($host, [$session->contact => $driver], $channel ? null : $prompt, $cancel, $draft);
     // Only discovery and an identical, unconfirmed reply can use this policy.
     $retryDelays ??= [300000, 750000, 1500000, 3000000, ...array_fill(0, 17, 5000000)];
     $connectionChanged ??= null;

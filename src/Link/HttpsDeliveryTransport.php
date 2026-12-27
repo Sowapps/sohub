@@ -12,7 +12,7 @@ use Symfony\Component\Uid\Uuid;
 
 // The local installation supplies one trusted origin and a host credential.
 // Delivery metadata and message text can never select a URL or header.
-final class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport, CancelChannel
+final class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport, CancelChannel, DraftChannel
 {
     private readonly HttpsEndpoint $endpoint;
     private int $idle = 1;
@@ -20,6 +20,7 @@ final class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport,
     private ?string $binding = null;
     private ?string $control = null;
     private ?string $link = null;
+    private ?array $draft = null;
     private ?array $cancel = null;
 
     public function enableCancellation(HostSession $session, string $client, bool $automatic): void
@@ -27,6 +28,22 @@ final class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport,
         if (!preg_match('/^[a-z][a-z0-9_-]{0,31}$/D', $client)) throw new InvalidArgumentException();
         $this->control = $session->contact.'/'.$session->instance.'/%s/'.$client.'/'.(int) $automatic;
         $this->link = (string) Uuid::v4();
+    }
+
+    public function handleDraft(DraftTarget $target): bool
+    {
+        $request = $this->draft;
+        $this->draft = null;
+        if (!$request || $request['link']!==$this->link) return false;
+        try {
+            $result = $target->handleDraft($request['ticket'],$request['preview'],$request['until']);
+            $body = json_encode(['link'=>$this->link]+$result, JSON_THROW_ON_ERROR);
+            $this->endpoint->request('/api/v1/terminal-draft/'.$request['ticket'], $body, ['Accept: application/json']);
+        } catch (\Throwable) {
+            // No replay on a lost response. In particular, never repeat a cut.
+            fwrite(STDERR,"Editor request unconfirmed.\n");
+        }
+        return true;
     }
 
     public function takeCancel(): ?array
@@ -123,16 +140,21 @@ final class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport,
         $poll = $operation === Operation::Poll && $this->control;
         if ($poll) {
             $this->cancel = null;
+            $this->draft = null;
+            $headers[] = 'SoHub-Draft: 1';
             $headers[] = 'SoHub-Cancel: '.sprintf($this->control, $this->link);
             $until = hrtime(true) + 2_000_000_000;
         }
         try {
             $raw = $this->endpoint->request($path, $operation->writes() ? $input : null, $headers,
-                idle: $idle, capture: $ticket, cancel: $action);
+                idle: $idle, capture: $ticket, cancel: $action, draft: $draft);
         } catch (\Throwable $error) {
             // A discovery retry after a broken connection must not inherit a queued press.
             if ($this->control) $this->link = (string) Uuid::v4();
             throw $error;
+        }
+        if ($poll && !$action && $draft && $draft['link']===$this->link) {
+            $this->draft = $draft + ['until'=>$until];
         }
         if ($poll && $action && str_starts_with($action, $this->link.'/')) {
             $this->cancel = ['action'=>substr($action, 37), 'until'=>$until];

@@ -26,6 +26,7 @@ const outbox = (() => {
             return controls();
         }
         enqueue(chat, chat.text.trim() ? chat.text : t.image, chat.reply, chat.guide ?? timingPreferences.effective(chat), chat.files || []);
+        dictation?.sent(chat);
         chat.text = chat.notice = '';
         chat.files = [];
         chat.reply = null;

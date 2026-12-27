@@ -52,13 +52,15 @@ function dictationAudio(sound, rate) {
         button.title = label;
         button.setAttribute('aria-label',label);
         button.disabled = state === 'writing';
-        // The message leaves with its last words, or not yet.
         if (active && !blocked) controls();
     }
+    // Audio arrives once, but live previews can read the same samples many times.
+    // Keep PCM16 blocks so those reads need only a contiguous copy.
     function pcm(chunks, length) {
+        if (chunks.length === 1) return chunks[0];
         const out = new Int16Array(length);
         let at = 0;
-        for (const chunk of chunks) for (const value of chunk) out[at++] = Math.max(-1,Math.min(1,value))*32767;
+        for (const chunk of chunks) { out.set(chunk,at); at += chunk.length; }
         return out;
     }
     // Quick to rise, slow to fall. Count samples across recognition segments, excluding permission and processing time.
@@ -89,12 +91,12 @@ function dictationAudio(sound, rate) {
         return best;
     }
     function split(job, all, place) {
-        hand(job,all.slice(0,place));
-        keep(job,all.subarray(place));
+        hand(job,all.subarray(0,place));
+        keep(job,all.slice(place));
     }
     // What stays to be written.
     function keep(job, all) {
-        job.chunks = [Float32Array.from(all,value => value/32767)];
+        job.chunks = [all];
         job.length = all.length;
         job.tried = job.covered = 0;
         job.segment++;
@@ -180,20 +182,25 @@ function dictationAudio(sound, rate) {
         job.covered = 0;
         return rest;
     }
+    // A long recording or correction can queue another passage during a pending one.
+    async function written(job) {
+        for (let work; work !== job.work;) await (work = job.work);
+    }
     // One pass after the other: a slow service only makes the words come later.
     async function speak(job) {
         const wait = time => new Promise(resolve => setTimeout(resolve,time));
         while (session === job && !job.stopped) {
-            await job.work;
             await wait(250);
+            await written(job);
             if (job.stopped || job.ending || job.length < .8*RATE || job.length-job.tried < .9*RATE) continue;
             const whole = pcm(job.chunks,job.length), all = corrected(job,whole);
             if (all !== whole) { keep(job,all); continue; }
             const place = settled(all);
             if (place) { split(job,all,place); continue; }
             job.tried = job.length;
-            const segment = job.segment, text = await ask(all).catch(() => null);
-            if (text && segment === job.segment && !job.stopped && shown(job.chat) && canWrite(job.chat.point) && !recovery.pending(job.chat)) {
+            const segment = job.segment, text = await ask(all,job.cancel.signal).catch(() => null);
+            if (job.stopped) return;
+            if (text && segment === job.segment && shown(job.chat) && canWrite(job.chat.point) && !recovery.pending(job.chat)) {
                 if (insert(job,job.chat,text,false)) job.covered = all.length;
             } else if (text === null) await wait(1500);
         }
@@ -204,21 +211,23 @@ function dictationAudio(sound, rate) {
         return text.replace(/(?<![\p{L}\p{M}\p{N}_@./-])(?:so[ -]?hub|sow[ -]?apps|codex|claude|omniscenda)(?![\p{L}\p{M}\p{N}_@/-]|\.[\p{L}\p{N}])/giu,
             name => spellings[name.toLowerCase().replace(/[ -]/g,'')]);
     }
-    async function ask(sound) {
+    async function ask(sound,signal) {
+        signal.throwIfAborted();
         sound = dictationAudio(sound,RATE);
         if (!sound.length) return '';
         // The phone first when the person chose it. Otherwise, or if it does not answer, the installation.
         if (phone.chosen()) try { return names(await phone.write(sound)); } catch {}
+        signal.throwIfAborted();
         const answer = await fetch('/app/dictation',{method:'POST',headers:{'X-SoHub-View':scope,'Content-Type':'audio/l16'},body:sound,
-            cache:'no-store',redirect:'error',signal:AbortSignal.timeout(30000)}).catch(() => null);
+            cache:'no-store',redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(30000)])}).catch(() => null);
         if (answer?.ok) return names((await answer.json()).text);
         throw Object.assign(new Error('unavailable'),{again:!answer || answer.status >= 500 || answer.status === 429});
     }
-    async function write(sound) {
+    async function write(sound,signal) {
         const begun = performance.now();
         for (let pause = 800, tries = 0;; pause *= 2, tries++) {
-            try { return await ask(sound); } catch (error) {
-                if (tries >= 4 || performance.now()-begun > 45000 || !error.again) throw error;
+            try { return await ask(sound,signal); } catch (error) {
+                if (signal.aborted || tries >= 4 || performance.now()-begun > 45000 || !error.again) throw error;
             }
             await new Promise(resolve => setTimeout(resolve,pause));
         }
@@ -229,9 +238,12 @@ function dictationAudio(sound, rate) {
         if (all.length <= RATE/4) return;
         const covered = job.tail ? job.covered : 0;
         job.work = job.work.then(async () => {
+            const {signal} = job.cancel;
+            if (signal.aborted) return;
             // The provisional words may cover less than this passage, or more after a cut at a pause.
             let text = '', failed = false;
-            try { text = await write(all); } catch { failed = true; }
+            try { text = await write(all,signal); } catch { failed = true; }
+            if (signal.aborted) return;
             if (!text && covered && covered <= all.length) text = job.tail.trim();
             else if (failed) text = '';
             // What could not be written leaves a visible mark in its place.
@@ -250,7 +262,7 @@ function dictationAudio(sound, rate) {
     async function start() {
         const chat = active;
         if (session || blocked || !chat || !canWrite(chat.point) || recovery.pending(chat)) return;
-        const job = session = {chat, chunks:[], length:0, samples:0, stopped:false, work:Promise.resolve(), lost:false,
+        const job = session = {chat, cancel:new AbortController(), chunks:[], length:0, samples:0, stopped:false, work:Promise.resolve(), lost:false,
             segment:0, tried:0, covered:0, tail:'', after:'', at:0};
         room();
         draw();
@@ -271,10 +283,14 @@ function dictationAudio(sound, rate) {
                 if (job.stopped) return;
                 job.samples += data.length;
                 if (!job.heard) { job.heard = true; draw(); follow(job); if (live) void speak(job); }
-                job.chunks.push(data);
-                job.length += data.length;
+                const chunk = new Int16Array(data.length);
                 let peak = 0;
-                for (const value of data) peak = Math.max(peak,Math.abs(value));
+                for (let i = 0; i < data.length; i++) {
+                    peak = Math.max(peak,Math.abs(data[i]));
+                    chunk[i] = Math.max(-1,Math.min(1,data[i]))*32767;
+                }
+                job.chunks.push(chunk);
+                job.length += chunk.length;
                 job.level = Math.min(1,peak*3);
                 if (job.length < PART) return;
                 const all = pcm(job.chunks,job.length), place = Math.min(cut(all),LONGEST);
@@ -290,26 +306,51 @@ function dictationAudio(sound, rate) {
         } catch (error) {
             // Ended by the person while it was opening: nothing went wrong.
             if (job.stopped) return;
-            job.stopped = true;
             touch.say(error?.name === 'NotAllowedError' ? t.dictateDenied : t.dictateAbsent);
             finish(job);
         }
     }
-    async function finish(job) {
+    function stop(job) {
+        if (job.stopped) return;
         job.stopped = true;
+        clearTimeout(job.timer);
         if (!job.heard) elapsed.textContent = '0:00';
         for (const track of job.stream?.getTracks() || []) track.stop();
         void job.context?.close().catch(() => {});
-        draw();
-        if (job.length > RATE/4) hand(job,pcm(job.chunks,job.length));
-        job.chunks = [];
-        // A correction can ask for the end of a passage again.
-        for (let work; work !== job.work;) await (work = job.work);
-        if (job.lost) touch.say(t.dictateFailed);
-        if (session === job) session = null;
+    }
+    function idle() {
+        session = null;
         button.style.removeProperty('--level');
         draw();
     }
+    async function finish(job) {
+        stop(job);
+        draw();
+        if (job.length > RATE/4 && (job.covered !== job.length || !shown(job.chat))) hand(job,pcm(job.chunks,job.length));
+        job.chunks = [];
+        await written(job);
+        if (session !== job) return;
+        if (job.lost) touch.say(t.dictateFailed);
+        idle();
+    }
+    function discard() {
+        stop(session);
+        session.cancel.abort();
+        session.chunks = [];
+        idle();
+    }
+    // Only the outbox can commit the visible words. Dropping the rest is synchronous,
+    // including during the last syllable, a retry, or an unanswered phone request.
+    const belongs = (job,chat) => job.chat === chat || job.chat === chat.previousDraft;
+    dictation = {
+        owns: chat => session && belongs(session,chat),
+        sent(chat) {
+            for (let i = words.length-1; i >= 0; i--) {
+                if (belongs(words[i].job,chat)) words.splice(i,1);
+            }
+            if (this.owns(chat)) discard();
+        },
+    };
     button.addEventListener('click',() => {
         const job = session;
         if (!job) return void start();
@@ -317,7 +358,7 @@ function dictationAudio(sound, rate) {
         // People touch the button on their last syllable. Listen a little longer so that it is not cut.
         job.ending = true;
         draw();
-        setTimeout(() => { if (!job.stopped) void finish(job); },job.heard ? 350 : 0);
+        job.timer = setTimeout(() => finish(job),job.heard ? 350 : 0);
     });
     // Leaving the page or the conversation ends the recording and keeps what was said.
     const leave = () => { if (session && !session.stopped) void finish(session); };
@@ -330,7 +371,7 @@ function dictationAudio(sound, rate) {
         if (session && !session.stopped && (!shown(session.chat) || !canWrite(session.chat.point))) leave();
         if (words.length) place();
     },300);
-    document.addEventListener('sohub-ended',() => { if (session) { session.stopped = true; for (const track of session.stream?.getTracks() || []) track.stop(); } });
+    document.addEventListener('sohub-ended',() => { if (session) discard(); words.length = 0; });
     draw();
     void look();
 })();

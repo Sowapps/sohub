@@ -9,7 +9,7 @@ interface CancelRequests
 {
     /** A single manual ticket, an automatic check, or no action on this poll. */
     public function poll(string $context, string $contact, string $instance, string $link,
-        string $client, bool $automatic): ?string;
+        string $client, bool $automatic, bool $drafts = false): ?string;
 
     public function inspect(string $context, string $contact): array;
     public function preferences(string $context, string $contact): array;

@@ -17,7 +17,7 @@ module.exports = async function drawer(context,base) {
     }]);
     const question = label => message(label,[{id:'one',kind:'text',required:true,label}]);
     const latest=plan(2,'New plan'), old=plan(1,'Superseded'), answered=question('First choice'), expired=question('Closed question');
-    const older=question('Old decision');
+    const older=question('Old decision'), pending=question('Still open');
     const choices=Array.from({length:10},(_,i)=>question('Choice '+i));
     answered.answered_by=crypto.randomUUID();
     expired.question_until=new Date(Date.now()-30000).toISOString();
@@ -40,7 +40,7 @@ module.exports = async function drawer(context,base) {
                 metrics.push([p.get('contact_point_id'),p.get('sessions'),p.get('limit')]);
             }
             if (p.get('category')==='interactions') {
-                result = p.get('cursor')===cursor ? {items:[old,expired]} : {items:[latest,answered],next_cursor:cursor};
+                result = p.get('cursor')===cursor ? {items:[old,expired,pending]} : {items:[latest,answered],next_cursor:cursor};
             } else if (p.get('category')==='media') result.items=media ? [item] : [];
             else if (p.get('query')==='slow') {
                 parked();
@@ -78,9 +78,16 @@ module.exports = async function drawer(context,base) {
         await latestRow.getByText(copy.drawerLatest,{exact:false}).waitFor();
         assert.equal(await latestRow.locator('strong').innerText(),'New plan · version 2');
         await panel.getByText(copy.questionAnswered,{exact:true}).waitFor();
+        const filter = panel.getByRole('checkbox',{name:copy.drawerPending});
+        const visible = panel.locator('.drawerMessage:visible strong');
+        await filter.check();
+        assert.deepEqual(await visible.allInnerTexts(),['New plan · version 2']);
         await panel.getByRole('button',{name:copy.more}).tap();
+        await panel.getByText('Still open',{exact:true}).waitFor();
+        assert.deepEqual(await visible.allInnerTexts(),['New plan · version 2','Still open']);
+        await filter.uncheck();
         await panel.getByText(copy.expired,{exact:true}).waitFor();
-        assert.equal(await panel.locator('.drawerMessage').count(),3);
+        assert.equal(await panel.locator('.drawerMessage').count(),4);
         assert.equal(await panel.getByText('Superseded',{exact:false}).count(),0);
         const back=panel.getByRole('button',{name:copy.drawerBack});
         const source=panel.getByRole('button',{name:copy.drawerConversation});
@@ -100,6 +107,9 @@ module.exports = async function drawer(context,base) {
         }
         await panel.getByRole('button',{name:copy.drawerMedia,exact:true}).tap();
         await panel.locator('.drawerTile img').waitFor();
+        // The departing tab retains an inert snapshot until its slide completes.
+        await panel.locator('[data-exiting]').waitFor({state:'detached'});
+        assert(await filter.isHidden());
         assert(await page.evaluate(()=>active.drawerImages.size===1));
         const input=panel.getByRole('searchbox');
         await input.fill('slow');
@@ -119,6 +129,7 @@ module.exports = async function drawer(context,base) {
         await input.fill('decisions');
         const oldRow=panel.getByText('Old decision',{exact:true});
         await oldRow.scrollIntoViewIfNeeded();
+        assert(await filter.isHidden());
         const position=()=>panel.locator('.drawerBody').evaluate(el=>el.scrollTop);
         const before=await position();
         assert(before>0);

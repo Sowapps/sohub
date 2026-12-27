@@ -1,0 +1,130 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const t = require('../../web/locales/fr.json');
+
+module.exports = async function terminalLive(context,base) {
+    const page = await context.newPage(), errors = [];
+    page.setDefaultTimeout(7500);
+    page.on('pageerror',error=>errors.push(error.message));
+    const point = {
+        id:crypto.randomUUID(), name:'Session · Codex', session_until:new Date(Date.now()+3600000).toISOString(),
+        capabilities:['sync.session.v1','terminal.capture.v1','text.receive.v1']
+    };
+    await page.route(base+'/app/v1/**',route=>{
+        const url = route.request().url();
+        const result = url.includes('contacts.list') ? {items:[point]} : {items:[],session_until:point.session_until};
+        return route.fulfill({json:{result}});
+    });
+    const calls = [];
+    let response = 'ready', release, ticket;
+    await page.route(base+'/app/terminal-image/**',async route=>{
+        const request = route.request();
+        assert.equal(request.headers()['x-sohub-live'],'1');
+        assert.equal(request.headers()['x-sohub-capture-episode'],undefined);
+        assert(request.headers()['x-sohub-view']);
+        calls.push(request.method());
+        if (request.method()==='POST') {
+            assert(request.url().endsWith(point.id));
+            ticket = crypto.randomUUID();
+            if (response==='deny') return route.fulfill({status:404});
+            const headers = {'SoHub-Idle-Seconds': response==='slow' ? '6' : '1'};
+            return route.fulfill({status:202,json:{ticket},headers});
+        }
+        assert(request.url().endsWith(ticket));
+        if (response==='wait') await new Promise(resolve=>{ release = resolve; });
+        return route.fulfill({contentType:'image/png',path:path.join(__dirname,'../../web/icon-192.png')});
+    });
+    const live = page.locator('#terminalLive'), play = page.locator('#terminalPlayback');
+    const interval = page.locator('#terminalInterval'), image = page.locator('#terminalImage');
+    const menu = page.locator('#itemMenu[open]');
+    const press = async () => {
+        await play.dispatchEvent('pointerdown',{isPrimary:true,pointerType:'touch'});
+        await menu.waitFor();
+        await play.dispatchEvent('pointerup',{isPrimary:true,pointerType:'touch'});
+    };
+    const album = () => page.evaluate(async ()=>(await pictures.album(active)).length);
+    const dismissed = async () => {
+        await page.locator('#terminalViewer').waitFor({state:'hidden'});
+        assert.equal(await image.getAttribute('src'),null);
+        assert.equal(await album(),0);
+        assert.equal(await page.locator('#history .screenShot').count(),0);
+    };
+    try {
+        await page.goto(base+'/app/');
+        await page.locator('#rows .row').first().tap();
+        await page.waitForFunction(()=>active?.authorized);
+        await page.locator('#details').tap();
+        await live.waitFor();
+        assert.deepEqual(calls,[],'Details alone cannot start any capture');
+        await live.tap();
+        await image.waitFor();
+        assert.equal(await interval.textContent(),'10 s');
+        assert.equal(await play.getAttribute('aria-label'),t.terminalPause);
+        assert.deepEqual(calls,['POST','GET']);
+        assert.equal(await album(),0);
+        for (const id of ['Save','Refresh','Delete']) assert(await page.locator('#terminal'+id).isHidden());
+        assert(await page.locator('#terminalViewer').evaluate(el=>el.scrollWidth<=el.clientWidth));
+        if (process.env.SOHUB_TEST_SHOTS)
+            await page.screenshot({path:path.join(process.env.SOHUB_TEST_SHOTS,'terminal-live.png')});
+        await page.locator('#terminalZoom').tap();
+        assert(await page.locator('#terminalViewport').evaluate(el=>el.scrollWidth>el.clientWidth));
+        await play.tap();
+        await press();
+        assert.deepEqual(await menu.locator('button').allTextContents(),['1 s','2 s','5 s','10 s ✓','20 s','30 s','60 s']);
+        await menu.getByRole('button',{name:'1 s',exact:true}).tap();
+        assert.equal(await play.getAttribute('aria-label'),t.terminalResume);
+        await page.waitForTimeout(1100);
+        assert.equal(calls.length,2,'A period change cannot resume playback');
+        const prior = await image.getAttribute('src');
+        response = 'wait';
+        await play.tap();
+        for (let i=0;i<60 && !release;i++) await page.waitForTimeout(50);
+        assert(release);
+        await page.waitForTimeout(1100);
+        assert.deepEqual(calls,['POST','GET','POST','GET'],'No overlap even after a missed interval');
+        response = 'slow';
+        release();
+        await page.getByText(t.terminalSlower,{exact:false}).first().waitFor();
+        assert.notEqual(await image.getAttribute('src'),prior);
+        assert(await page.evaluate(async url=>fetch(url).then(()=>false,()=>true),prior),'Old image released');
+        assert.equal(await page.locator('#terminalZoom').getAttribute('aria-pressed'),'true');
+        await page.waitForTimeout(1100);
+        assert.equal(calls.length,5,'A 6 s server hint takes priority over a 1 s request');
+        await page.locator('#terminalClose').tap();
+        await dismissed();
+        response = 'deny';
+        await page.reload();
+        await page.locator('#rows .row:visible, #details:visible').first().waitFor();
+        if (!(await page.locator('#details').isVisible())) await page.locator('#rows .row').first().tap();
+        await page.waitForFunction(()=>active?.authorized);
+        await page.locator('#details').tap();
+        assert.equal(calls.length,5,'A reload remembers only the interval');
+        await live.tap();
+        await page.getByText(t.terminalLiveFailed).waitFor();
+        assert.equal(await interval.textContent(),'1 s');
+        assert.equal(await play.getAttribute('aria-label'),t.terminalResume);
+        assert.equal(await image.getAttribute('src'),null);
+        await interval.tap();
+        await menu.getByRole('button',{name:'10 s',exact:true}).tap();
+        assert.equal(await interval.textContent(),'10 s');
+        assert.equal(calls.length,6,'A refusal pauses playback');
+        response = 'ready';
+        await play.tap();
+        await image.waitFor();
+        await page.evaluate(()=>{
+            Object.defineProperty(document,'hidden',{value:true,configurable:true});
+            document.dispatchEvent(new Event('visibilitychange'));
+            delete document.hidden;
+        });
+        await dismissed();
+        await live.tap();
+        await page.evaluate(()=>document.dispatchEvent(new Event('sohub-contact')));
+        await dismissed();
+        await page.waitForTimeout(1100);
+        assert.equal(calls.at(-1),'POST','No late read after a conversation change');
+        assert.deepEqual(errors,[]);
+        console.log('Live PNG viewer, intervals, zoom, refusal, throttling and no retained images passed.');
+    } finally { release?.(); await page.close(); }
+};

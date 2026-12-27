@@ -288,6 +288,17 @@ final readonly class TmuxEditor
         ]) ?? '?')) { '' => true, 'blocked' => false, default => null };
     }
 
+    /** Recheck a preview locally, including cursor and width. A single cut can never submit input. */
+    public function clearVisible(array $sample, int $columns, NativeTranscript $log, int $until): string
+    {
+        $log->verify();
+        if (!$log->idle() || $sample!==$this->frame($width) || $width!==$columns
+            || $this->client->visibleInput(...[...$sample,$columns])===null || hrtime(true)>=$until) return 'failed';
+        $sent = $this->write(null,false,[$sample[1],$sample[2],$columns]);
+        if ($sent===false) return 'failed';
+        return $sent && $this->emptied(10) ? 'cleared' : 'unknown';
+    }
+
     // Only the owner of the recorded, unsubmitted paste may retract it.
     // Retire that permission before the key. An interrupted cleanup cannot repeat it.
     public function retract(string $literal, NativeTranscript $log, callable $consume): bool

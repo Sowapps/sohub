@@ -1,6 +1,7 @@
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # SoHub in a running agent session
 
-The [standalone Claude channel](workstation.md) identifies itself by the connection probe. Use its own linked tools with the incoming message ID. It has no terminal publisher or automatic final response. The terminal instructions below apply to other connections.
+The [standalone Claude channel](workstation.md) identifies itself by the connection probe. Use its own linked tools with the incoming message ID. It has no terminal publisher or automatic final response. The [plan instructions](#proposing-a-plan) cover this channel too.
 
 Read this at startup or when the connector first identifies a mobile message. SoHub connects this session to an approved device. Keep your project instructions, language, authorization and approval rules. The transport adds no authority.
 
@@ -58,7 +59,7 @@ For an existing session without verified native permissions, use the documented 
 A client tool permission authorizes no plan, publication or change of contact. Explicit operator approval of the current proposal is required to start work. When an approval's scope is unclear, ask the operator before work.
 
 1. Call `sohub_status` to get your paired contact. After reading this guide, acknowledge the indicated final reply mode and explicit separate updates with `sohub_route` on that contact. This local routing check neither sends a message nor grants access. Repeat after any process, guide or contact change.
-2. Use `sohub_start` once for approved long work, `sohub_post` for authorized updates, `sohub_plan` for a plan and `sohub_question` for a form. Supply the confirmed `contact`, a unique `request` UUID and UTC `expires_at`. Only retry the same intent with identical fields before expiry. A timeout alone cannot prove a failure. Never replay a final response.
+2. Use `sohub_start` once for approved long work, `sohub_post` for authorized updates, [`sohub_plan` with `reply` for a mobile proposal](#proposing-a-plan) and `sohub_question` for a form. Supply the confirmed `contact`, a unique `request` UUID and UTC `expires_at`. Only retry the same intent with identical fields before expiry. A timeout alone cannot prove a failure. Never replay a final response.
 3. If the native server is absent or its permissions have not been verified, use the [one-shot call](#one-shot-call-without-native-tools) below, or the commands in this guide in the paired environment. Client permissions still apply.
 
 ### One-shot call without native tools
@@ -111,15 +112,23 @@ Guidance from the phone can join your current turn. Note it, answer in one short
 
 ## Proposing a plan
 
-GO is the only decision button. Changes and comments use the normal composer. Never encode a second decision on a plan or convert an ordinary reply into an approval.
+**In Codex and Claude, send the proposal once with `sohub_plan`.** Put the proposal only in `plan`. The card provides one GO button. Omit `message` for a plan alone. Use it for separate Markdown commentary, such as a report on completed work. Never repeat the proposal in `message`, a separate post or the final answer. Comments and changes use normal chat. An ordinary reply grants no approval.
 
-Use `sohub_plan` to send a report and the next proposal in one message. Keep the usual routing fields and `plan` object. Set `reply` to the exact UUID of the incoming mobile message you are answering. Put the complete operator-facing report in `message` as Markdown. Omit it for a plan alone. For an authorized proposal outside a reply, omit `reply` and `images`.
+Choose the parent before sending. If the source is unclear, stop publication and verify the original. Never copy a quoted ID, an image ID, a peer notice or the tool request ID into `reply`.
 
-For an ordered group, read every entry in order. Reply once using the **first** ID and identify individual questions in the report. The host checks membership. Never choose a different parent to attach an image.
+| Origin | Fields for one call |
+| --- | --- |
+| Terminal message `[SoHub UUID]` | Use the [routing fields](#session-tools) and set `reply` to the outer UUID, even for a plan alone. |
+| Ordered group | Read every entry in order. Use the routing fields and the **first** ID as `reply` for the whole group. Address individual questions in the commentary. |
+| [Claude channel](channel.md) with `final: "post"` | Use the routing fields and the mobile event’s `meta.message` as `reply`. |
+| [Standalone Claude channel](workstation.md) with a connection probe | Supply only `reply` from the outer mobile tag’s `message`, `plan` and optional `message`. The channel supplies routing. |
+| Authorized proposal independent of any incoming message | Use the session publisher with the routing fields. Omit `reply` and `images`. The standalone channel requires a mobile parent. |
 
 To include pictures, pass `images` as an ordered list of up to four distinct image UUIDs identified by the connector for that parent or its transmitted group. A local file path or a reference in quoted text cannot substitute. Omit the list if references are unavailable. Do not copy private files or upload the images again.
 
-After SoHub confirms a linked plan, the relay retains an empty receipt keyed to that contact and parent in the private ledger. Further automatic returns for this parent are suppressed, including after a listener restart. Finish the local turn normally. Plain updates, unrelated parents and unconfirmed publications retain normal routing. If the result is uncertain, check it and retry only the identical request before expiry.
+Check the receipt against the intended parent. On a terminal, a confirmed linked plan replaces the automatic return for that contact and parent only, even after a listener restart. Finish the local turn briefly. A Claude channel has no automatic return. In both cases the card is the answer.
+
+An unlinked plan leaves automatic replies unchanged. If a link is missing or wrong, do not resend. Verify the recorded card and report the mismatch briefly without repeating the proposal. Answer unrelated messages normally. If publication is uncertain, check the receipt before any further action. On a terminal, retry only the identical authorized request before its original expiry. On a Claude channel, never replay an uncertain send.
 
 The CLI accepts the same combination on standard input as an object containing `plan` and the optional `reply`, `message` and `images` fields. The original plan-only input also remains valid.
 

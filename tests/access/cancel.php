@@ -2,39 +2,42 @@
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
 declare(strict_types=1);
 
-use Sowapps\SoHub\Http\{Api, TerminalCancels};
-use Sowapps\SoHub\Infrastructure\{Database, TerminalCancel};
+use Sowapps\SoHub\Http\{Api, TerminalControls};
+use Sowapps\SoHub\Infrastructure\{Database, TerminalCancel, TerminalDraft};
 use Sowapps\SoHub\Protocol\Operation;
 use Symfony\Component\HttpFoundation\Request;
 
 (function () use ($f, $db, $host, $contact, $grant, $identity, $call): void {
     $relay = new TerminalCancel(new Database($db));
-    $web = new TerminalCancels($f->registry, $f, 'web', $relay);
-    $report = new TerminalCancels($f->registry, $identity, 'api', $relay);
-    $api = new Api($f->registry, $identity, cancels: $relay);
+    $drafts = new TerminalDraft(new Database($db));
+    $web = new TerminalControls($f->registry, $f, 'web', $relay, $drafts);
+    $report = new TerminalControls($f->registry, $identity, 'api', $relay, $drafts);
+    $api = new Api($f->registry, $identity, cancels: $relay, drafts: $drafts);
     $viewer = $f->id('phone');
     $instance = $f->id('live.run');
     $link = $f->id('link');
     $origin = 'https://hub.test';
     $request = function (string $path, ?array $input = null, int $status = 200, string $actor = 'phone',
-        array $overrides = []) use ($web, $report, $host, $origin, $f): array {
+        array $overrides = [], bool $draft = false) use ($web, $report, $host, $origin, $f): array {
         $system = $actor === 'host';
         $base = $system ? '/api/v1/terminal-cancel/' : '/app/terminal-cancel/';
+        if ($draft) $base = str_replace("cancel", "draft", $base);
         $headers = ['HTTP_AUTHORIZATION'=>'Bearer '.($system ? $host['credential'] : 'test-web-'.$actor),
             'HTTP_X_SOHUB_VIEW'=>$f->id($actor), 'HTTP_ORIGIN'=>$origin, 'CONTENT_TYPE'=>'application/json'];
         $response = ($system ? $report : $web)->handle(Request::create($origin.$base.$path, $input ? 'POST' : 'GET',
             server: $overrides+$headers, content: $input ? json_encode($input) : null));
         $f->check($response->getStatusCode() === $status,
-            'Terminal cancellation expected '.$status.', got '.$response->getStatusCode());
+            'Terminal control expected '.$status.', got '.$response->getStatusCode());
         return $status >= 400 ? [] : json_decode($response->getContent(), true, flags: JSON_THROW_ON_ERROR);
     };
-    $poll = function (string $suffix = 'claude/1', ?string $run = null) use ($api, $host, $instance, $contact, &$link, $f) {
+    $poll = function (string $suffix = 'claude/1', ?string $run = null, bool $draft = false) use ($api, $host, $instance, $contact, &$link, $f) {
         $response = $api->handle(Request::create(Operation::Poll->path(), server: [
             'HTTP_AUTHORIZATION'=>'Bearer '.$host['credential'],
+            'HTTP_SOHUB_DRAFT'=>$draft ? '1' : '0',
             'HTTP_SOHUB_CANCEL'=>$contact.'/'.($run ?? $instance).'/'.$link.'/'.$suffix,
         ]));
         $f->check($response->getStatusCode() === 200, 'Controls never interrupt polling');
-        return $response->headers->get('SoHub-Cancel');
+        return $response->headers->get($draft ? 'SoHub-Draft' : 'SoHub-Cancel');
     };
     $cool = fn () => $f->sql("UPDATE terminal_cancel SET next_press=NULL WHERE contact_id=?", [$contact]);
     $ask = fn () => ['action'=>'cancel','live'=>$request($contact)['live']];
@@ -48,6 +51,8 @@ use Symfony\Component\HttpFoundation\Request;
     $grant('other', Operation::Configure);
     $request($contact, status: 404, actor: 'other');
     $request($contact, status: 403, overrides: ['HTTP_X_SOHUB_VIEW'=>$f->id('other')]);
+    require __DIR__.'/draft.php';
+    $poll();
     $rows = array_column($call(Operation::Contacts, ['sessions'=>'retained'])['items'], null, 'id');
     $f->check(in_array('terminal.cancel.v1', $rows[$contact]['capabilities'], true), 'Live web capability');
     $view = $request($contact);

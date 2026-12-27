@@ -56,6 +56,8 @@
 .drawerBody button:focus-visible { outline-offset:-3px }
 .drawerBody p { text-align:center; color:var(--muted); font-size:.875rem; padding:14px 0 }
 .drawerBody p:empty { display:none }
+.drawerFilter { display:flex; align-items:center; gap:8px; min-height:44px; padding-inline:10px; cursor:pointer; font-size:.875rem; font-weight:600 }
+.drawerFilter input { flex:none; width:20px; height:20px; margin:0; accent-color:var(--accent) }
 .drawerMore { color:var(--accent); width:100% }
 .drawerMessage {
     display:grid; gap:5px; text-align:left; width:100%; overflow-wrap:anywhere;

@@ -39,6 +39,20 @@ module.exports = async function capture(phone) {
     await image.waitFor({timeout:18000});
     await phone.locator('#terminalClose').click();
     assert.equal(await image.getAttribute('src'),null);
+    const streamed = phone.waitForResponse(response=>response.url().includes('/app/terminal-image/')
+        && response.request().method()==='GET' && response.status()===200,{timeout:31000});
+    await phone.locator('#terminalLive').click();
+    const frame = await streamed;
+    assert.equal(frame.request().headers()['x-sohub-live'],'1');
+    assert.match(frame.headers()['cache-control'],/no-store/);
+    assert.match(frame.headers()['sohub-idle-seconds'],/^[1246]$/);
+    await image.waitFor();
+    assert(await image.evaluate(node=>node.naturalWidth>100 && node.naturalHeight>60));
+    await phone.locator('#terminalPlayback').click();
+    assert(await phone.locator('#terminalSave').isHidden());
+    await phone.locator('#terminalClose').click();
+    assert.equal(await image.getAttribute('src'),null);
+    assert.equal(await phone.locator('#history .screenShot').count(),2,'Only the two manual pictures remain');
     await phone.locator('#closeDetails').click();
     // Both stay in the conversation. Deleting one leaves the other.
     const kept = phone.locator('#history .screenShot');

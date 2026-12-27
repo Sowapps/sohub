@@ -18,7 +18,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class Web
 {
-    private const string VERSION = 'v1.2.0-r23';
+    private const string VERSION = 'v1.2.0-r24';
     public const string RELEASE = self::VERSION;
     private const string ROOT = __DIR__.'/../../web/';
 
@@ -305,8 +305,8 @@ final readonly class Web
         foreach (['network.js' => 'text/javascript', 'offer.js' => 'text/javascript', 'install.js' => 'text/javascript', 'scope.js' => 'text/javascript', 'app.css' => 'text/css', 'app.js' => 'text/javascript',
             'phone.js' => 'text/javascript', 'launch.js' => 'text/javascript', 'share.js' => 'text/javascript', 'spoken.js' => 'text/javascript', 'peers.js' => 'text/javascript', 'preferences.js' => 'text/javascript', 'preferences.css' => 'text/css',
             'personal.js' => 'text/javascript', 'inbox.js' => 'text/javascript', 'inbox.css' => 'text/css',
-            'capture.js' => 'text/javascript', 'capture.css' => 'text/css',
-            'cancel.js' => 'text/javascript',
+            'capture.js' => 'text/javascript', 'capture-live.js' => 'text/javascript', 'capture.css' => 'text/css',
+            'cancel.js' => 'text/javascript', 'terminal-draft.js' => 'text/javascript',
             'quota.js' => 'text/javascript', 'quota.css' => 'text/css', 'sessions.js' => 'text/javascript', 'sessions.css' => 'text/css', 'touch.js' => 'text/javascript', 'touch.css' => 'text/css', 'pictures.js' => 'text/javascript', 'dictation.js' => 'text/javascript', 'recorder.js' => 'text/javascript',
             'conversation.css' => 'text/css', 'conversation.js' => 'text/javascript', 'messages.js' => 'text/javascript',
             'thread-drawer.css' => 'text/css', 'thread-drawer.js' => 'text/javascript',

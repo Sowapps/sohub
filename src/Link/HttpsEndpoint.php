@@ -132,8 +132,20 @@ final readonly class HttpsEndpoint
         return @fopen($url, 'rb', false, $context);
     }
 
+    /** A clear carries the original preview ticket in addition to the fresh action ticket. */
+    public static function draftHeader(array $headers): ?array
+    {
+        $requests = preg_grep('/^sohub-draft:/i', $headers);
+        if (count($requests)!==1 || !preg_match('~^sohub-draft:\s*([0-9a-f-]{36})/([0-9a-f-]{36})(?:/([0-9a-f-]{36}))?$~iD',
+            reset($requests),$parts)) return null;
+        foreach (array_slice($parts,1) as $id) {
+            if (!\Symfony\Component\Uid\Uuid::isValid($id)) return null;
+        }
+        return ['link'=>$parts[1], 'ticket'=>$parts[2], 'preview'=>$parts[3] ?? null];
+    }
+
     public function request(string $path, ?string $body, array $headers, bool $binary = false, ?int &$idle = null,
-        ?string &$capture = null, bool $png = false, ?string &$cancel = null): string
+        ?string &$capture = null, bool $png = false, ?string &$cancel = null, ?array &$draft = null): string
     {
         $until = hrtime(true) + 4_000_000_000;
         $stream = $this->open($path, $body, $headers, $png);
@@ -160,6 +172,7 @@ final readonly class HttpsEndpoint
                     : '~^content-type:\s*application/json(?:;|$)~i', $headers)) {
                 throw new RuntimeException('Hub refused delivery exchange.');
             }
+            $draft = self::draftHeader($headers);
             $picture = preg_grep('/^sohub-capture:/i', $headers);
             $actions = preg_grep('/^sohub-cancel:/i', $headers);
             $cancel = count($actions) === 1

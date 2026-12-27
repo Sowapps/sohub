@@ -1,5 +1,9 @@
 # Product design · 22 December 2026
 
+## [Mobile session controls](session-r24.html)
+
+Send the visible draft without waiting for the recognizer. Use the same conversation for pending decisions, ephemeral terminal viewing and handling a draft. Keep one card with a single GO button per proposed plan.
+
 ## [Shared quota in chat](quota-r23.html)
 
 Tap the identity to see both windows. Compare zero with the [red cross study](quota-r23.html#zero). Only the study replaces the zero. The preview controls in the example dialog change the reading from empty through full and unavailable. They are workshop controls only.

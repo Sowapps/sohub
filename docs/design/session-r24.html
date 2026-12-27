@@ -1,0 +1,283 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>SoHub · Mobile session controls</title>
+<link rel="stylesheet" href="../../web/app.css">
+<link rel="stylesheet" href="../../web/manage.css">
+<link rel="stylesheet" href="../../web/conversation.css">
+<link rel="stylesheet" href="../../web/questions.css">
+<link rel="stylesheet" href="../../web/thread-drawer.css">
+<link rel="stylesheet" href="../../web/layout.css">
+<link rel="stylesheet" href="../../web/preferences.css">
+<link rel="stylesheet" href="../../web/inbox.css">
+<link rel="stylesheet" href="../../web/quota.css">
+<link rel="stylesheet" href="../../web/sessions.css">
+<link rel="stylesheet" href="../../web/touch.css">
+<link rel="stylesheet" href="../../web/capture.css">
+<style>
+#sessionDetails{transition:opacity .17s,transform .17s}
+#sessionDetails.leaving{opacity:0;transform:translateY(12px)}
+@starting-style{#sessionDetails[open]{opacity:0;transform:translateY(12px)}}
+@media(prefers-reduced-motion:reduce){#sessionDetails{transition:none}}
+#live,#draftView{border:0;border-radius:16px;width:min(94vw,560px);margin:auto;padding:16px}
+#live h2,#draftView h2{color:inherit;text-transform:none;font-size:1.05rem}
+#live button,#draftView button{min-height:44px;min-width:44px;padding:4px 10px;border-radius:22px;background:#fff1e8;color:#a43400}
+#draftView pre{padding:10px;background:#f4f1ed;border-radius:8px}
+.group{display:flex;align-items:center;justify-content:space-around;gap:4px;flex-wrap:wrap}
+.group button{border-radius:24px;background:#fff1e8}
+#screen{background:#16191f;color:#eee;font:13px/1.6 monospace;padding:14px;border-radius:10px;overflow:auto;min-height:180px}
+#screen b{color:#8edfc1}
+#screen.big{font-size:19px}
+#pause{box-shadow:inset 0 0 0 2px #c2410c}
+#toggle{display:flex;align-items:center;gap:6px;font-size:.95rem;color:inherit;text-align:left}
+#toggle i{display:flex;width:38px;height:24px;padding:3px;border-radius:24px;background:#777;margin-left:auto}
+#toggle i:after{content:'';border-radius:50%;width:18px;background:white}
+#toggle[aria-checked=true] i{background:#c2410c;justify-content:end}
+</style>
+<!-- Snapshot of the r23 local browser fixture with demonstration data. No external actions. -->
+<body>
+<div class="shell">
+<header>
+<a class="brand" aria-label="SoHub"><b>So</b><span>Hub</span></a>
+</header>
+<main><section id="conversation" class="">
+<div class="heading">
+<button id="back" aria-label="Back to Messages" title="Back to Messages">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+<path d="M20 12H4M11 5l-7 7 7 7"></path>
+</svg>
+</button>
+<h1 tabindex="-1"><button id="details" aria-haspopup="dialog" title="Conversation details">
+<span class="peer"><span id="recipient"><span>Studio ·</span> Codex</span><small id="activity" data-state="draft">Local draft</small></span>
+<span id="sourceStatus" role="status">Checking the session…</span>
+<span class="quotaGauge" id="quotaGauge" data-level="low" role="img" aria-label="Shared quota · Quota exhausted · 0% left · 7 days"><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12.5"></circle><circle cx="14" cy="14" r="12.5" pathLength="100" stroke-dasharray="0 100"></circle></svg><b style="font-size:18px">×</b></span>
+<svg id="sessionChevron" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" hidden=""><path d="m5 8 5 5 5-5"></path></svg>
+</button></h1>
+<button id="openDrawer" type="button" aria-haspopup="dialog" aria-label="Interactions, media and search" title="Interactions, media and search">
+<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+<rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M14 4v16"></path>
+</svg>
+</button>
+<button id="sync" title="Refresh · Checking the session…" aria-label="Refresh · Checking the session…" data-sync="delayed">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+<path d="M20 5v6h-6M20 11a8 8 0 1 0-2 7"></path>
+</svg>
+</button>
+</div>
+<dialog id="threadDrawer" aria-labelledby="threadDrawerTitle" style="--drawer-shade: 1; transform: translateX(0%);"><div class="drawerHeading"><button class="drawerBack" type="button" aria-label="Back to results" hidden="">←</button><h2 class="" id="threadDrawerTitle"></h2><button class="" type="button" aria-label="Close">×</button></div><input class="" type="search" autocomplete="off" maxlength="256" placeholder="Search this conversation" aria-label="Search this conversation"><div class="drawerTabs" style="--drawer-offset: 0%;"><button class="" type="button" data-section="interactions">Interactions</button><button class="" type="button" data-section="media">Media</button></div><div class="drawerViewport"><div class="drawerStrip" style="transform: translateX(0%);"><div class="drawerPage" data-section="interactions" inert=""></div><div class="drawerPage" data-section="media" inert=""></div></div></div><div class="drawerDetail" hidden=""></div><button class="drawerSource" type="button" hidden="">View in conversation</button></dialog>
+<dialog id="sessionDetails" aria-labelledby="detailTitle">
+<div class="handle"></div>
+<h2 id="detailTitle">Studio · Codex</h2>
+<small class="sessionState" id="detailState" data-state="draft">Local draft · STUDIO · Codex</small>
+<p id="detailExpiry">Access until 12/27/2026, 8:44:40 PM</p><p class="" id="detailHold">A draft in the terminal is holding up delivery. Messages stay queued meanwhile.</p>
+<section id="sessionQuota">
+<h3>Shared quota</h3>
+<div class="quotaList"><small>Codex · studio</small><small>Read Sun, Dec 27, 07:44 PM</small><div class="quotaRow"><span>7 days</span><strong>Quota exhausted · 0% left</strong></div><div class="quotaBar" aria-hidden="true" data-level="low"><i style="width: 0%;"></i></div><small>Renews Sun, Dec 27, 08:44 PM</small></div>
+</section>
+<section id="cancelPanel">
+<button id="terminalCancel" type="button">
+<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><rect x="8" y="8" width="8" height="8" rx="1"></rect></svg>
+<span><strong>Cancel</strong><small>Interrupt work or dismiss a prompt. Keep queued messages.</small></span>
+</button>
+<p role="status" id="cancelResult"></p>
+<label id="autoCancelLabel" hidden=""><input type="checkbox" id="autoCancel">
+<span><strong></strong><small>For your sessions in this client when messages are waiting. Never approves commands.</small></span>
+</label>
+</section>
+<div id="timingPreferences">
+<label>Interrupt ongoing work                        <select id="conversationTiming" disabled="">
+<option value="inherit">Account default · Off</option>
+<option value="steer">On</option>
+<option value="queue">Off</option>
+</select>
+</label>
+<p>The lightning button by the message field changes this conversation. Use + for just the next message.</p>
+<div class="preferenceFeedback" data-text="Setting unavailable"><span role="status">Setting unavailable</span></div>
+</div>
+<div id="timingUnavailable" class="unavailable" hidden=""><strong>Interrupt ongoing work</strong><span></span></div>
+<div id="sessionActions">
+<button id="fileSession" type="button">Archive</button>
+<button id="closeSession" type="button" class="danger">Close</button>
+<div id="closeConfirm" hidden="">
+<strong>Close this session?</strong>
+<p>No more messages will pass. History stays readable. The terminal can offer a new connection.</p>
+<div><button id="cancelClose" type="button">Cancel</button>
+<button id="confirmClose" type="button" class="danger">Close</button></div>
+</div>
+<p id="sessionStatus" role="status"></p>
+</div>
+<button id="showDraft">Local draft</button><button id="showLive">Live terminal</button><button id="terminalCapture" type="button"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="m7 9 3 3-3 3M13 15h4"></path></svg><span><strong>See the terminal</strong><small>Takes a picture of the terminal and keeps it in the conversation</small></span></button><details id="technical"><summary>Technical details</summary>
+<p>SoHub · v1.2.0-r23</p>
+<p id="observation">STUDIO · Codex
+Local draft
+Session active · Recent observation
+Messages wait for an available editor
+Last observation · 12/27/2026, 7:44:40 PM
+This estimate does not guarantee delivery. Check permission requests in the terminal.</p>
+<small>Contact ID</small>
+<p class="identifier" id="binding"><span class="identifier" title="00000000-0000-4000-8000-000000000001">00000000-0000-4000-8000-000000000001</span></p>
+</details>
+<div id="sharing">
+<label>Session sharing                        <select id="shareMode">
+<option value="explicit">Explicit only</option>
+<option value="demand">On demand</option>
+<option value="continuous">Continuous</option>
+</select>
+</label>
+<label>Include                        <select id="shareDetail">
+<option value="final">Final replies only</option>
+<option value="dialogue">Conversation</option>
+<option value="progress">Conversation and progress</option>
+</select>
+</label>
+<label hidden="">Recent messages to retrieve                        <select id="shareRecent" disabled="">
+<option value="1">1</option>
+<option value="2">2</option>
+<option value="3">3</option>
+<option value="4">4</option>
+<option value="5">5</option>
+<option value="6">6</option>
+<option value="7">7</option>
+<option value="8">8</option>
+<option value="9">9</option>
+<option value="10">10</option>
+</select>
+</label>
+<p id="shareHelp" class="meta"></p>
+<button id="saveSharing" type="button">Save</button>
+<button id="discardSharing" type="button" hidden="">Keep server settings</button>
+</div>
+<p id="sharingStatus" role="status">Checking the session…</p>
+<section id="peers" aria-labelledby="peersTitle" hidden="">
+<h3 id="peersTitle">Agent dialogue</h3>
+<p>Only messages addressed to the other agent are shared. An available agent may be notified. You can read the dialogue. No message grants approval.</p>
+<p id="peerStatus" role="status"></p>
+<div id="peerList"></div>
+<div id="peerForm" hidden="">
+<label hidden="">Other session<select id="peerChoice"><option value="">Choose…</option></select></label>
+<button id="allowPeer" type="button" disabled="" hidden="">Allow messages</button>
+<p id="peerNone">No other session is available.</p>
+</div>
+</section>
+<button id="closeDetails" type="button">Close</button>
+</dialog>
+<p id="archive" role="status" hidden=""></p>
+<p id="localAttention" role="status">A draft in the terminal is holding up delivery.</p>
+<p id="syncStatus" role="status"></p>
+<dialog id="messageOptions" aria-label="Message"></dialog>
+<dialog id="mediaDialog" class="mediaActions" aria-label="More actions"><button class="" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 17l5-5 4 4 4-6 5 7M8 8h1"></path></svg>Choose from gallery</button><button class="" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5l2-3h4l2 3h5v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"></path></svg>Take a photo</button><button class="" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4"></path></svg>Paste an image</button><p class="">Select up to four JPEG, PNG or WebP images, 8 MiB each, up to 20 megapixels.</p><button id="toggle" type="button" role="switch" aria-checked="false">ϟ Guide next message<i></i></button><button class="" type="button">Close</button></dialog>
+<p id="emptySession" class="meta" role="status" hidden="">Session connected. No recent messages to display.</p><div id="history" tabindex="0" role="log" aria-label="Messages"><button id="older" type="button" hidden="">Show previous messages</button>
+<article class="outgoing" aria-label="You" tabindex="0" aria-haspopup="dialog"><div class="messageBody"><p class="">How did the tests go?</p></div><span class="byline"><bdi class="">You</bdi> · <time class="" datetime="2026-12-27T19:41:40.926Z">07:41 PM</time></span><small class="">Received</small><button class="bubbleOptions" type="button" aria-label="Message options" aria-haspopup="dialog">⋯</button></article><article class="incoming" aria-label="From contact" tabindex="0" aria-haspopup="dialog"><div class="messageBody"><p class="">The conversation stayed open and both tests passed.</p></div><span class="byline"><bdi class="">Studio · Codex</bdi> · <time class="" datetime="2026-12-27T19:42:40.926Z">07:42 PM</time></span><small class="">Received</small><button class="bubbleOptions" type="button" aria-label="Message options" aria-haspopup="dialog">⋯</button></article></div>
+<div class="jumpBar"><button type="button" id="jumpLatest" hidden="">↓ Latest message</button></div>
+<form>
+<div class="draftContext">
+<button id="timing" type="button" aria-haspopup="dialog" hidden="">Next message · Queue ⌄</button>
+<div id="quoteDraft" hidden="">
+<span dir="auto" role="status"></span>
+<button id="cancelReply" type="button" aria-label="Cancel reply">×</button>
+</div>
+<div id="imageRail" class="imageRail" hidden=""></div>
+</div>
+<input hidden="" type="file" id="gallery" accept="image/png,image/jpeg,image/webp" multiple="">
+<input hidden="" type="file" id="camera" accept="image/png,image/jpeg,image/webp" capture="environment">
+<div class="compose">
+<div class="composeTools">
+<button id="attach" type="button" aria-haspopup="dialog" aria-label="More actions">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+</button>
+<div id="shortcuts"><button class="" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 17l5-5 4 4 4-6 5 7M8 8h1"></path></svg>Gallery</button><button class="" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5l2-3h4l2 3h5v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"></path></svg>Camera</button></div>
+<button id="dictate" type="button" aria-pressed="false" data-state="idle" title="Dictate" aria-label="Dictate">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21m-3.5 0h7"></path></svg>
+<span class="voiceDetails" aria-hidden="true"><span></span><span class="voiceLevel"><i></i><i></i><i></i><i></i><i></i><i></i></span><span>Writing</span></span></button>
+<button id="interrupt" class="modeSwitch" role="switch" type="button" aria-checked="false" aria-label="Interrupt in this conversation" title="Interrupt in this conversation · Off · Account default" aria-busy="false" disabled="">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4.5 13.5h6.9L10 22l9.5-11.5h-6.9Z"></path></svg>
+</button>
+</div>
+<textarea id="draft" rows="1" maxlength="16384" aria-label="Message" placeholder="Message…" required="" inputmode=""></textarea>
+<button class="primary" type="submit" disabled="" aria-label="Send">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"></path></svg>
+<span>Send</span>
+</button>
+</div>
+<p id="notice" role="status"></p>
+</form>
+</section>
+</main>
+<nav class="tabs" aria-label="Navigation">
+<button data-view="contacts" aria-current="page">
+<svg aria-hidden="true" viewBox="0 0 24 24">
+<rect x="2" y="5" width="20" height="14" rx="1"></rect><path d="m3 6 9 7 9-7"></path>
+</svg>Messages            </button>
+<button data-view="devices">
+<svg aria-hidden="true" viewBox="0 0 24 24">
+<rect x="6" y="2" width="12" height="20" rx="2"></rect><path d="M10 18h4"></path>
+</svg>Devices            </button>
+<a>
+<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"></path><circle cx="9" cy="7" r="3"></circle><circle cx="15" cy="17" r="3"></circle></svg>
+                Settings</a>
+</nav>
+</div>
+
+
+
+<dialog id="draftView"><h2>Terminal draft</h2><pre>k</pre><button id="recover">Copy to composer</button><button id="erase">Clear from terminal</button><button data-close>Close</button></dialog>
+<dialog id="live"><h2>Live terminal</h2><span id="counter"></span><pre id="screen"><b>✓</b> Conversation restored
+<b>✓</b> Tablet layout
+  Checking portrait mode…</pre>
+<div class="group"><button class="tool" id="pause" aria-label="Pause">Ⅱ</button><button class="tool" id="speed">10 s</button><button class="tool" id="zoom">Zoom</button><button class="tool" data-close>Close</button></div><div class="group" id="speeds"></div></dialog>
+<script>
+const $=id=>document.getElementById(id);
+function openPanel(id){
+ const box=$(id);if(!box?.showModal)return;
+ document.querySelector('dialog[open]')?.close();box.showModal();
+}
+
+const field=$('draft'),send=document.querySelector('.primary'),mic=$('dictate');
+const dismiss=box=>{box.classList.add('leaving');setTimeout(()=>{box.close();box.classList.remove('leaving')},matchMedia('(prefers-reduced-motion:reduce)').matches?0:170)};
+const sheet=$('sessionDetails');
+$('details').onclick=()=>openPanel('sessionDetails');
+$('closeDetails').onclick=()=>dismiss(sheet);
+sheet.oncancel=e=>{e.preventDefault();dismiss(sheet)};
+$('showLive').onclick=()=>openPanel('live');
+$('showDraft').onclick=()=>openPanel('draftView');
+$('attach').onclick=()=>openPanel('mediaDialog');
+$('mediaDialog').lastElementChild.onclick=()=>$('mediaDialog').close();
+$('toggle').onclick=()=>{$('toggle').ariaChecked=String($('toggle').ariaChecked!=='true')};
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+const sync=()=>send.disabled=!field.value.trim();
+field.oninput=sync;
+$('recover').onclick=()=>{field.value+=(field.value?' ':'')+'k';sync();$('draftView').close()};
+$('erase').onclick=()=>{$('draftView').querySelector('pre').textContent='Cleared';$('recover').disabled=$('erase').disabled=true};
+let timer;
+function dictate(state){
+ clearTimeout(timer);
+ mic.dataset.state=state;
+ mic.querySelector('.voiceDetails span').textContent='00:31';
+ send.querySelector('span').textContent=state==='idle'?'Send':'Send now';
+ send.querySelector('path').setAttribute('d',state==='idle'?'M12 20V4m-7 7 7-7 7 7':'M5 11l7-7 7 7M5 19l7-7 7 7');
+ sync();
+}
+mic.onclick=()=>{if(mic.dataset.state==='idle'){
+ field.value||='Please check the mobile layout too.';dictate('listening')
+}else{dictate('writing');timer=setTimeout(()=>dictate('idle'),2200)}};
+document.querySelectorAll('form').forEach(f=>f.onsubmit=e=>e.preventDefault());
+send.onclick=()=>{field.value='';dictate('idle')};
+let playing=true, interval=10, held=false, hold, next=10;
+function tick(){if(!$('live').open||document.hidden)return;
+ if(playing&&!--next)next=interval;
+ $('counter').textContent=playing?'Live · next refresh in '+next+' s':'Paused';
+}
+setInterval(tick,1000);
+$('pause').onclick=()=>{if(held){held=false;return}playing=!playing;$('pause').textContent=playing?'Ⅱ':'▷';$('pause').ariaLabel=playing?'Pause':'Play';tick()};
+$('speed').onclick=()=>{$('speeds').replaceChildren(...[1,2,5,10,20,30,60].map(sec=>{
+ const b=document.createElement('button');b.className='tool';b.textContent=sec+' s';b.onclick=()=>{interval=next=sec;$('counter').textContent='Live · next refresh in '+sec+' s';$('speed').textContent=b.textContent;$('speeds').replaceChildren()};return b;
+}))};
+$('pause').onpointerdown=()=>{held=false;hold=setTimeout(()=>{held=true;$('speed').click()},500)};
+$('pause').onpointerup=$('pause').onpointercancel=()=>clearTimeout(hold);
+$('zoom').onclick=()=>$('screen').classList.toggle('big');
+
+if(location.hash==='#voice')mic.click();
+else openPanel(location.hash.slice(1));
+</script></body></html>

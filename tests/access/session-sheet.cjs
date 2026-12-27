@@ -3,6 +3,47 @@
 const assert = require('node:assert/strict');
 const copy = require('../../web/locales/fr.json');
 
+async function sheetMotion(page) {
+    const sheet = page.locator('#sessionDetails');
+    const motion = await sheet.evaluate(node=>{
+        const opener = document.querySelector('#details');
+        opener.focus();
+        opener.click();
+        // Sample actual transitions on their own timeline, independent of host speed.
+        function halfway() {
+            const animations = node.getAnimations({subtree:true});
+            for (const animation of animations) {
+                animation.currentTime = animation.effect.getTiming().duration / 2;
+            }
+            const style = getComputedStyle(node);
+            const between = value => value>0 && value<1;
+            const y = new DOMMatrix(style.transform).m42;
+            return {sheet:between(style.opacity), backdrop:between(getComputedStyle(node,'::backdrop').opacity),
+                travel:y>0 && y<12};
+        }
+        const enter = halfway();
+        for (const animation of node.getAnimations({subtree:true})) animation.finish();
+        node.requestClose(); // Native cancel path also used for Android Back.
+        const exit = halfway();
+        const restored = !node.open && document.activeElement===opener;
+        opener.click();
+        const reverse = halfway();
+        return {enter,exit,restored,reverse};
+    });
+    const moving = {sheet:true,backdrop:true,travel:true};
+    assert.deepEqual(motion,{enter:moving,exit:moving,restored:true,reverse:moving});
+    await sheet.evaluate(node=>Promise.all(node.getAnimations({subtree:true}).map(animation=>animation.finished)));
+    assert(await sheet.evaluate(node=>node.matches(':modal') && node.contains(document.activeElement)));
+    await page.keyboard.press('Escape');
+    await sheet.waitFor({state:'hidden'});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.locator('#details').tap();
+    assert(await sheet.evaluate(node=>node.open && !node.getAnimations().length));
+    await page.touchscreen.tap(6,6);
+    assert(await sheet.evaluate(node=>!node.open && getComputedStyle(node).display==='none'));
+    await page.emulateMedia({reducedMotion:'no-preference'});
+}
+
 module.exports = async function settings(context,base) {
     const page = await context.newPage();
     page.setDefaultTimeout(20000);
@@ -58,6 +99,7 @@ module.exports = async function settings(context,base) {
         await shot('inbox');
         await page.getByText(contact.name,{exact:true}).tap();
         await page.waitForFunction(()=>active?.policy?.revision===1);
+        await sheetMotion(page);
         assert.equal(await page.locator('#history article small').innerText(),copy.replyReceived);
         assert.deepEqual(await page.evaluate(()=>{
             const first = {state:'transmitted',direction:'outgoing',queuedAt:1};
@@ -106,15 +148,26 @@ module.exports = async function settings(context,base) {
         assert.deepEqual(size,[0,true]);
         const dialog = page.locator('#mediaDialog');
         await plus.tap();
-        assert.equal(await dialog.getByText(copy.guide,{exact:true}).count(),0);
+        assert.equal(await dialog.getByRole('switch').count(),0);
         await page.keyboard.press('Escape');
         await page.evaluate(()=>{active.point.capabilities.push('turn.steer.v1'); showActivity(); controls()});
         await plus.tap();
-        await dialog.getByText(copy.nextQueue,{exact:true}).waitFor();
-        await page.locator('#mediaDialog').getByText(copy.guide,{exact:true}).tap();
+        const toggle = dialog.getByRole('switch',{name:copy.guideNext});
+        assert(!await toggle.isChecked());
+        assert.deepEqual(await toggle.evaluate(node=>({
+            bolt:!!node.querySelector('svg'), switch:!!node.querySelector('i'),
+            fits:node.scrollWidth<=node.clientWidth, height:node.offsetHeight
+        })),{bolt:true,switch:true,fits:true,height:48});
+        await toggle.tap();
+        assert(await toggle.isChecked());
+        assert.equal(await page.locator('#interrupt').getAttribute('aria-checked'),'false');
+        await dialog.getByRole('button',{name:copy.close}).tap();
         assert(await page.locator('#timing').isVisible());
         await page.locator('#timing').tap();
-        await page.getByText(copy.idleDelivery,{exact:true}).tap();
+        assert(await toggle.isChecked());
+        await toggle.tap();
+        assert(!await toggle.isChecked());
+        await page.keyboard.press('Escape');
         assert(await page.locator('#timing').isHidden());
         assert.equal(await page.locator('.draftContext').evaluate(node=>node.clientHeight),0);
         for (const state of ['permission','paused','error']) {

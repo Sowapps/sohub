@@ -86,8 +86,10 @@ $connection = static function () use ($offers, $escape, $label) {
     <script defer src="/app/quota.js"></script>
     <script defer src="/app/inbox.js"></script>
     <link rel="stylesheet" href="/app/capture.css">
+    <script defer src="/app/capture-live.js"></script>
     <script defer src="/app/capture.js"></script>
-    <?php if (!$managing): ?><script defer src="/app/cancel.js"></script><?php endif ?>
+    <?php if (!$managing): ?><script defer src="/app/cancel.js"></script>
+    <script defer src="/app/terminal-draft.js"></script><?php endif ?>
     <script defer src="/app/dictation.js"></script>
     <script defer src="/app/scope.js"></script>
     <script defer src="/app/install.js"></script>
@@ -263,6 +265,14 @@ $connection = static function () use ($offers, $escape, $label) {
                 <?php endif ?>
             </div>
             <dialog id="threadDrawer" aria-labelledby="threadDrawerTitle"></dialog>
+            <dialog id="draftView" aria-labelledby="draftTitle">
+                <h2 id="draftTitle"><?= $label('terminalDraft') ?></h2>
+                <p role="status"></p>
+                <pre dir="auto" hidden></pre>
+                <button type="button" id="recoverDraft" hidden><?= $label('recoverDraft') ?></button>
+                <button type="button" id="eraseDraft" hidden><?= $label('eraseDraft') ?></button>
+                <button type="button" id="closeDraft"><?= $label('close') ?></button>
+            </dialog>
             <dialog id="sessionDetails" aria-labelledby="detailTitle">
                 <div class="handle"></div>
                 <h2 id="detailTitle"></h2>
@@ -272,6 +282,7 @@ $connection = static function () use ($offers, $escape, $label) {
                     <h3><?= $label('quotaShared') ?></h3>
                     <div class="quotaList"></div>
                 </section>
+                <button type="button" id="showDraft" hidden><?= $label('terminalDraft') ?></button>
                 <section id="cancelPanel">
                     <button id="terminalCancel" type="button">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg>
@@ -389,7 +400,7 @@ $connection = static function () use ($offers, $escape, $label) {
                     <textarea id="draft" rows="1" maxlength="16384" aria-label="<?= $label('message') ?>"
                               placeholder="<?= $label('placeholder') ?>" required></textarea>
                     <button class="primary" type="submit" disabled aria-label="<?= $label('send') ?>">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/><path class="secondArrow" d="M5 17l7-7 7 7"/></svg>
                         <span><?= $label('send') ?></span>
                     </button>
                 </div>

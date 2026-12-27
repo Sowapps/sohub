@@ -1,5 +1,18 @@
 # Acceptance cases
 
+## Session controls · v1.2.0-r24
+
+| Scenario | Accept when | Counterexample and evidence |
+| --- | --- | --- |
+| [Dictate](../../tests/access/dictate.cjs) and send during listening or finalization | The double arrow queues the visible text immediately. The next draft stays independent. | Delayed recognition cannot reinsert words. Exercise 30, 60, 90 and 120 seconds with simulated recognition. |
+| [Choose guidance](../../tests/access/attachments.cjs) once | One switch takes one row. | The next message override cannot change account or chat defaults. |
+| [Open and close session details](../../tests/access/session-sheet.cjs) | Both directions animate, including rapid reversal. | Check reduced motion and a simulated system close. |
+| [Filter pending actions](../../tests/access/thread-drawer.cjs) | Keep pending choices on loaded pages and preserve pagination. | Decided, superseded or expired cards disappear from the filter. Media remain separate. |
+| [Read remaining quota](../../tests/access/quota-gauge.cjs) | Only confirmed zero has a red cross. | Fractional and unavailable values remain distinct. |
+| [Watch the terminal](../../tests/access/terminal-live.cjs) | Open at ten seconds, pause, adjust, resume and zoom. | A hidden, closed or revoked view cannot keep refreshing. Never put live frames in history. |
+| [Read an editor](../../tests/access/draft.php) and [recover text](../../tests/access/terminal-draft.cjs) | Append even a single character without replacing the mobile draft. Clearing requires a separate action. | Reject lost rights, expiry and replay. [Real editors](../../tests/terminal.py) reject a changed character at the same width. |
+| [Submit a plan](../../tests/test_mcp_client.py) | A single card carries the explanation and action. | A lost receipt or batch must not cause another copy. Preserve unrelated answers. Test [standalone routing](../../tests/standalone-channel.py) separately. |
+
 ## Shared quota and mobile receipt recovery · v1.2.0-r23
 
 | Case | Expected outcome | Evidence and counterexample |

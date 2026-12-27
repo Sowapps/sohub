@@ -308,6 +308,13 @@ class ExchangeTest(unittest.TestCase):
                                              required=True, options=['GO'], plan=plan)])
         self.assertIn('Message reçu', data['text'])
         self.assertNotIn('version 1', data['text'])
+        first = self.calls[-1]
+        self.exchange.publish('plan', dict(reply=self.message, plan=plan))
+        self.assertEqual(self.calls[-1], first)
+        before = len(self.calls)
+        with self.assertRaises(ValueError):
+            self.exchange.publish('plan', dict(reply=self.message, plan=plan, message=data['text']))
+        self.assertEqual(len(self.calls), before)
         for form in [[dict(question, plan=plan)], [dict(question, options=['GO'])], [question, question]]:
             with self.assertRaises(ValueError):
                 self.exchange.publish('question', dict(reply=self.message, message='Choix', form=form))

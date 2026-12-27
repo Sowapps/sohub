@@ -3,9 +3,11 @@
 declare(strict_types=1);
 
 use Sowapps\SoHub\Infrastructure\{Database, CurrentAccess, TerminalImage};
+use Sowapps\SoHub\Http\TerminalImages;
 use Sowapps\SoHub\Protocol\{Fault, Operation};
+use Symfony\Component\HttpFoundation\Request;
 
-(function () use ($f,$db,$host,$contact,$grant): void {
+(function () use ($f,$db,$host,$contact,$grant,$origin): void {
     $store = new Database($db);
     $relay = new TerminalImage($store);
     $access = new CurrentAccess($store);
@@ -56,6 +58,32 @@ use Sowapps\SoHub\Protocol\{Fault, Operation};
     $refuse(fn () => $take($viewer,$ticket));
     $relay->purge();
     $f->check(!$f->sql('SELECT 1 FROM terminal_image')->fetchColumn(),'Expired image purged');
+
+    $poll();
+    $http = new TerminalImages($store,$f,'web');
+    $live = fn ($method,$id,$actor='phone') => $http->handle(Request::create($origin.'/app/terminal-image/'.$id,$method,
+        server:['HTTP_ORIGIN'=>$origin,'HTTP_X_SOHUB_LIVE'=>'1','HTTP_AUTHORIZATION'=>'Bearer test-web-'.$actor,
+            'HTTP_X_SOHUB_VIEW'=>$f->id($actor)]));
+    $budget = $f->id('live.viewer.budget');
+    $f->sql("INSERT INTO request_budget(id,capacity,window_seconds,used,resets_at)
+        VALUES (?,10,60,6,now()+interval '60 seconds')",[$budget]);
+    $f->sql('UPDATE access_context SET budget_id=? WHERE id=?',[$budget,$viewer]);
+    $f->check($live('POST',$contact,'other')->getStatusCode()===404,'Live hint cannot grant a session');
+    $response = $live('POST',$contact);
+    $ticket = json_decode($response->getContent(),true)['ticket'];
+    $f->check($response->getStatusCode()===202 && $response->headers->get('SoHub-Idle-Seconds')==='6'
+        && $poll()===$ticket,'Live reader shares the idle delay and host claim');
+    $pending = $live('GET',$ticket);
+    $f->check($pending->getStatusCode()===202 && $pending->headers->get('Retry-After')==='6','Slow down a pending frame');
+    $store->transaction(fn()=>$relay->upload($access->current($host['id']),$ticket,$png));
+    $f->check($live('GET',$ticket,'other')->getStatusCode()===404,'No other reader can consume a live frame');
+    $result = $live('GET',$ticket);
+    $f->check($result->getContent()===$png && $result->headers->hasCacheControlDirective('no-store')
+        && $live('GET',$ticket)->getStatusCode()===404,'Live frame is non-cacheable and single-use');
+    $f->check($live('POST',$contact)->getStatusCode()===429,'No live bypass of the shared limit');
+    $f->sql('UPDATE access_context SET budget_id=NULL WHERE id=?',[$viewer]);
+    $f->sql('DELETE FROM request_budget WHERE id=?',[$budget]);
+
     $observe = function(string $state, int $age) use ($f,$contact,$instance) {
         $f->sql("INSERT INTO session_activity(contact_id,instance_id,request_id,state,client,observed_at)
             VALUES(?,?,gen_random_uuid(),?,'codex',now()-?::integer*interval '1 second')

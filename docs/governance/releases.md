@@ -1,5 +1,13 @@
 # Release scope and deferred work
 
+## Session controls · v1.2.0-r24 development candidate · 27 December 2026
+
+Keep the existing chat layout. [Preview](../design/session-r24.html) and [acceptance](acceptance.md) cover immediate dictation, compact guidance, pending interactions, transitions, confirmed quota exhaustion, temporary terminal viewing, guarded draft retrieval and one plan per proposal. A separate project may still instruct its agent to send two messages. Coordinate through an authorized dialogue. The stable release and v1.1 implementation denominator are unchanged.
+
+Retain for the next delivery review the operator's distinction between steering the current turn, placing input directly in a client's own queue and waiting at the hub until idle. Cycle only through supported choices. Explain unavailable modes in session details and demonstrate actual timing on each client before advertising it. This candidate keeps existing delivery semantics.
+
+Carry forward long dictation quality on a physical phone, including missing words and delays near 90 seconds. Measure with representative user-approved recordings. Review service-only speech access separately. An authenticated writer can still submit prerecorded sound. Also keep physical Android acceptance and external workstation enrollment open.
+
 ## Shared quota and mobile receipt recovery · v1.2.0-r23 development candidate · 27 December 2026
 
 Keep [one gauge in the session identity](../design/quota-r23.html), make interrupted receipts refresh the authorized history, and supply scoped permissions at [supervisor startup](../clients.md#managed-tool-access). The app, workstation plugin and signed Android update share one version. Verify [each outcome](acceptance.md) separately. The stable release and v1.1 implementation denominator are unchanged.

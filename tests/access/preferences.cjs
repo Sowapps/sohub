@@ -115,7 +115,13 @@ module.exports = async function preferences(context,base) {
         }
         await page.setViewportSize({width:320,height:760});
         await page.locator('#attach').tap();
-        await page.locator('#mediaDialog').getByText(copy.idleDelivery,{exact:true}).tap();
+        const toggle = page.locator('#mediaDialog').getByRole('switch',{name:copy.guideNext});
+        assert(await toggle.isChecked());
+        await toggle.press('Space');
+        assert(!await toggle.isChecked());
+        await page.keyboard.press('Escape');
+        await checked(true);
+        assert.deepEqual(writes,[]);
         assert(await page.locator('#timing').isVisible());
         await send('One queue');
         assert(await page.locator('#timing').isHidden());

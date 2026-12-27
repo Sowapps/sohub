@@ -11,6 +11,7 @@ The original E10 requirement applies to every feature. Dependencies point inward
 | Private dialogue hints | SessionPublisher, DeliveryReadiness and GuardedPrompt | [Notice tests](../tests/peer-notices.php) replace reader and editor independently. A public name or peer text never supplies terminal input. |
 | Instance and publication | SessionBinding, PublisherSession and SessionPublisher | HostSession owns the lease. A local socket carries explicit replies. `tests/port-driver.php` replaces both session binding and transport without a terminal. |
 | Browser | EnrollmentOffers, PushSubscriptions, LiveSubscriptions and CaptureRequests | The web entry point injects enrollment, push, live subscription and capture services. Test stale views and revoked access in `tests/ports.php` and `tests/offers.php`. |
+| [Live terminal](protocol/continuity.md#temporary-terminal-image) | Existing CaptureRequests and authenticated single-use PNG transfer | The browser schedules one read at a time. The manual and live viewers share the request adapter. Only the manual viewer saves a picture. See `tests/access/capture.php` and `tests/access/terminal-live.cjs` for ownership, refused reads, throttling and disposal. |
 | Attachments | ImageStorage and optional HTTP ImageGateway | Filesystem and memory implementations share the same access checks. Run `tests/access.php --images`. |
 
 ## Add a connector

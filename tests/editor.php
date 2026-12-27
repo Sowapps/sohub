@@ -39,6 +39,8 @@ use Sowapps\SoHub\Link\{Activity, AgentClient};
     $must($state($titled, $lead.'Two words', 12, 'Two words '), true, 'typed space at the end of a row');
     $must($state($titled, $lead.'Two words', 11, 'Two words '), false, 'missing space at the end of a row');
     $must($state($titled, $lead.'Two words', 12, 'Two words'), false, 'unexpected space at the end of a row');
+    $twoRows = implode("\n",['','',$plain,$lead.'k'.$cursor,'  another line',$plain,$footer,'']);
+    $must(AgentClient::Claude->visibleInput($twoRows,3,3,60)===null,true,'never read a partial draft');
     $full = $lead.str_repeat('x', 58);
     $wrapped = static fn (string $last, int $x, string $expected): bool => AgentClient::Claude->matches(
         implode("\n", ['', '', $titled, $full, $last, $plain, $footer, '']), $x, 4, $expected);

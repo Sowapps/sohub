@@ -45,6 +45,7 @@ html, body { overscroll-behavior-y: contain }
 #serviceState { position: fixed; inset: calc(6px + env(safe-area-inset-top)) auto auto 50%; translate: -50% 0; width: max-content; max-width: 92vw; padding: 8px 16px; border-radius: 20px;
     background: #fff6e2; color: #7a4c00; border: 1px solid #e8c98a; font-size: .875rem; font-weight: 600; z-index: 40; pointer-events: none }
 
+#conversation .primary:not([data-now]) .secondArrow { display: none }
 /* The whole pill stops dictation. It expands only once the microphone delivers audio. */
 #conversation #dictate { color: var(--accent); background: #fff1e8; opacity: 1; border-radius: 22px; overflow: hidden }
 #conversation #dictate[data-state=listening] { color: white; background: #ad2727 }

@@ -65,15 +65,24 @@ module.exports = async function quotaGauge(context,base) {
         await page.locator('#sessionDetails').waitFor({state:'hidden'});
         for(const value of [0,0.5,1,5,10,20,50,99,100]){
             await read([{...initial,remaining:value},weekly]);
-            await expect(value===0.5?'<1':String(value),value<=5?'low':value<=20?'short':'normal');
+            await expect(value===0?'×':value===0.5?'<1':String(value),value<=5?'low':value<=20?'short':'normal');
             assert.equal(await height(),before);
-            assert.equal(await gauge.locator('b').evaluate(el=>getComputedStyle(el).fontSize),value===100?'10px':'12px');
+            assert.equal(await gauge.locator('b').evaluate(el=>getComputedStyle(el).fontSize),
+                value===0?'18px':value===100?'10px':'12px');
             assert.equal(await gauge.locator('circle').last().getAttribute('stroke-dasharray'),value+' 100');
+            if (value===0) {
+                assert.equal(await gauge.locator('b').evaluate(el=>getComputedStyle(el).color),'rgb(176, 32, 39)');
+                assert.match(await gauge.getAttribute('aria-label'),/0\s*%/);
+                await gauge.tap();
+                assert.match(await details.locator('.quotaRow').first().innerText(),/0\s*%/);
+                await page.keyboard.press('Escape');
+                await page.locator('#sessionDetails').waitFor({state:'hidden'});
+            }
         }
         if(process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:path.join(process.env.SOHUB_TEST_SHOTS,'full-quota.png')});
         await read([initial,{...weekly,remaining:14}]);
         await expect('14','short');
-        for(const values of [[initial,{...weekly,observed:at-1600}],[{...initial,renews:at-1}],
+        for(const values of [[{...initial,remaining:0},{...weekly,observed:at-1600}],[{...initial,remaining:0,renews:at-1}],
             [{...initial,known:false}],[{...initial,account:'another'}],[initial,{...weekly,account:'Studio'}],[initial,{...weekly,account:'other'}],[]]){
             await read(values);
             await expect('–','unknown');

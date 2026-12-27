@@ -111,7 +111,34 @@ def lifetime(form):
     return 86400 if form and ('plan' in form[0] or 'action' in form[0]) else 300
 
 
-def proposal(plan):
+PLAN_GUIDE = (
+    'Use sohub_plan once. Put the proposal only in plan for one card and one GO. '
+    'Omit message unless adding separate commentary. Never repeat the plan in a post or final answer.'
+)
+TERMINAL_PLAN = (
+    PLAN_GUIDE + ' For a mobile answer set reply to the outer [SoHub UUID] (first ID of an ordered group), '
+    'never a quoted ID. A confirmed link suppresses the automatic final for that parent only. '
+    'Omit reply only for an authorized independent proposal.'
+)
+CHANNEL_PLAN = (
+    PLAN_GUIDE + ' For mobile answers set reply to the outer mobile event message UUID. '
+    'Check the linked receipt. This channel has no automatic final.'
+)
+
+
+def plan_receipt(parent, channel):
+    """Describe the verified return path only after the publisher has confirmed the card."""
+    link = f'Plan linked to {identifier(parent)}.' if parent else 'Unlinked plan.'
+    if channel:
+        route = 'This channel has no automatic final.'
+    elif parent:
+        route = 'Automatic final suppressed for this parent only.'
+    else:
+        route = 'No automatic final suppressed. Verify the card if you intended a mobile reply.'
+    return f'{link} {route} Do not send the plan again.'
+
+
+def proposal(plan, commentary=None):
     fields = dict(key=32, title=120, duration=40, progress=60)
     check(isinstance(plan, dict) and set(plan) - {'objective'} == set(fields) | {'version', 'lots'})
     if 'objective' in plan:
@@ -132,7 +159,10 @@ def proposal(plan):
     lines.append(f"**{plan['duration']} · {plan['progress']}**")
     field = dict(id='decision', label=f"Plan {plan['key']} · version {version}", kind='single',
                  required=True, options=['GO'], plan=plan)
-    return [field], '\n\n'.join(lines)
+    fallback = '\n\n'.join(lines)
+    if commentary is not None and text(commentary).strip() == fallback:
+        raise ValueError('The card already contains the plan. Omit message or add separate commentary.')
+    return [field], fallback
 
 
 def content(kind, args):
@@ -142,7 +172,7 @@ def content(kind, args):
     message = args.get('message')
     if kind == 'plan':
         check(set(args) - {'message'} == {'reply', 'plan'})
-        result['form'], fallback = proposal(args['plan'])
+        result['form'], fallback = proposal(args['plan'], message)
         message = args.get('message', fallback)
     elif kind == 'question':
         check(set(args) == fields | {'form'})

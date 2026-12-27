@@ -229,6 +229,15 @@ while ($line = fgets(STDIN)) {
         echo ($replacement->ready() ? 'cleared' : 'retained')."\n";
         continue;
     }
+    if (in_array(trim($line), ['preview','erase'], true)) {
+        $targetDraft ??= new Sowapps\SoHub\Link\TmuxDraft($session,
+            new Sowapps\SoHub\Link\NativeTranscript($editor,$argv[6]), static fn()=>false);
+        $ticket = (string) Uuid::v4();
+        $result = $targetDraft->handleDraft($ticket, trim($line)==='erase' ? $preview : null, hrtime(true)+2_000_000_000);
+        if (trim($line)==='preview') $preview=$ticket;
+        echo ($result['text'] ?? $result['state'])."\n";
+        continue;
+    }
     if (trim($line) === 'state') {
         echo Sowapps\SoHub\Link\Activity::sample(new Sowapps\SoHub\Link\NativeTranscript($editor,$argv[6]))."\n";
         continue;

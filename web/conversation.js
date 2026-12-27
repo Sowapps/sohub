@@ -453,6 +453,7 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
         }
     });
     mode.addEventListener('change',help);
+    dialog.setAttribute('closedby','any');
     $('#closeDetails').addEventListener('click', () => dialog.close());
     dialog.addEventListener('close', () => {
         if (!dialog.open) { ++sheet; selected = editing = null; }

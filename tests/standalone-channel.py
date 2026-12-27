@@ -111,6 +111,7 @@ def exercise(child, directory):
     send('tools/list')
     tools = read()['result']['tools']
     assert [tool['name'] for tool in tools] == ['sohub_post', 'sohub_question', 'sohub_plan']
+    assert 'sohub_plan' in init['instructions'] and 'sohub_plan' in tools[-1]['description']
     assert all('reply' in tool['inputSchema']['required'] for tool in tools)
     assert 'action' in tools[1]['inputSchema']['properties']['form']['items']['properties']
     send('tools/call', {'name': 'sohub_post', 'arguments': {'reply': PHONE, 'message': 'ignored'}}, key=None)
@@ -144,6 +145,14 @@ def exercise(child, directory):
         receipt = call(name, reply=OTHER, **extra)
         assert not receipt['isError']
         assert json.loads(receipt['content'][0]['text']) == [kind, dict(extra, reply=OTHER)]
+        if kind == 'plan':
+            info = receipt['content'][1]['text']
+            assert 'linked to '+OTHER in info and 'no automatic final' in info and PHONE not in info
+    fallback = runpy.run_path(str(SERVER.with_name('exchange.py')))['proposal'](PLAN)[1]
+    duplicate = call('sohub_plan', plan=PLAN, message=fallback)
+    assert duplicate['isError'] and 'nothing sent' in str(duplicate)
+    failed = call('sohub_plan', plan=PLAN, message='timeout')
+    assert failed['isError'] and 'linked to' not in str(failed)
     failed = call(message='timeout')
     assert failed['isError'] and 'private' not in str(failed)
     child.stdin.write(b'{"id":1,"id":2}\n' + b' '*262144 + b'{"jsonrpc":"2.0","id":9,"method":"ping"}\n')

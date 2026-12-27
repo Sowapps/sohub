@@ -109,6 +109,7 @@ class Channel(unittest.TestCase):
         reply = self.request('initialize')
         self.assertEqual(reply['capabilities'], {'tools': {}, 'experimental': {'claude/channel': {}}})
         self.assertIn('sohub_post', reply['instructions'])
+        self.assertIn('sohub_plan', reply['instructions'])
         self.request('notifications/initialized', notify=True)
 
     def wait(self, present=True):
@@ -165,6 +166,9 @@ class Channel(unittest.TestCase):
         args = dict(contact=self.contact, request=str(uuid.uuid4()), expires_at='2030-01-01T00:00:00Z',
                     reply=notice['message'], message='No forwarding')
         blocked = self.request('tools/call', dict(name='sohub_post', arguments=args))
+        self.assertTrue(blocked['isError'])
+        self.assertIn('peer notice', blocked['content'][0]['text'])
+        blocked = self.request('tools/call', dict(name='sohub_plan', arguments=args))
         self.assertTrue(blocked['isError'])
         self.assertIn('peer notice', blocked['content'][0]['text'])
         listing = self.request('tools/call', dict(name='sohub_peers', arguments=dict(
