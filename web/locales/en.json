@@ -193,6 +193,7 @@
     "pushTitle": "New message",
     "pushQuota": "A quota is close to its limit",
     "quota": "Quotas",
+    "quotaShared": "Shared quota",
     "quotaEmpty": "No reading yet.",
     "quotaHelp": "Visible to you only. Alerts at 20, 10, 5 and 1% left, in the app and as a notification if you enabled it on this device. SoHub never buys or resets anything.",
     "quotaRead": "Read %s",

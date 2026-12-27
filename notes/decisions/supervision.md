@@ -1,5 +1,9 @@
 # Supervision decisions · 25 December 2026
 
+## 27 December · Mobile quota and delivery
+
+The operator approved scoped startup permissions for new SoHub clients. The [current session procedure](../../docs/agent.md#session-tools) supersedes relying on administrator fragments alone. Existing clients retain their original settings. The [launch tests](../../tests/mcp-launch.py) cover both clients. Any change to other projects or the host launcher remains with their owners.
+
 ## 27 December · AY
 
 The operator requires every blocker to include a remedy, responsible party and recovery check. Preserve direct authorized handoffs and do not send private materials through a public repository. One administrator-reviewed configuration covers the exact SoHub MCP tools across clients. This does not constitute a tool approval or a grant to another conversation. The common host launcher now manages interactive terminals. [Procedure and tests](../../scripts/dev/README.md#supervisor-handover).

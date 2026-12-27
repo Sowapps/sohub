@@ -1,5 +1,9 @@
 # Visual system · proposal
 
+## [Shared quota in chat](quota-r23.html)
+
+A 28 px ring with a 3 px track shows remaining capacity clockwise from twelve. Use 12 px tabular digits, 10 px for 100 and no percent sign inside. At 20 and 5 percent use amber and red respectively. Retain digits independently of color. A dashed neutral circle with a dash means unavailable. Below one percent keep a positive fraction distinct from exhaustion. The entire identity button is at least 44 px high.
+
 ## [Visible chat area](chat-r22.html)
 
 Use the available visual width for the mobile shell, with the original 9 px thread gutters, 94% bubble limit and independent 12 px composer gutters. Respect safe areas. Keep 44 px tap targets, preserve text enlargement and reserve space for the heading. Do not animate geometry while the viewport changes.

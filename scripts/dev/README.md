@@ -2,7 +2,9 @@
 
 ## Managed client permissions
 
-Use `python3 -IB scripts/dev/mcp-policy.py render codex` or `render claude` to prepare a fragment for the administrator. Check an isolated fragment on standard input with `check codex` or `check claude`. These commands never change a running client. See [the rollout and refusal checks](../../docs/clients.md#managed-tool-access). Run `python3 -IB tests/mcp-policy.py` after any tool change.
+The SoHub supervisor [launcher](adp.py) loads the [reviewed tool set](mcp-policy.py) when it starts a client. Joining a live terminal preserves its configuration. Run `python3 -IB tests/mcp-launch.py` after a client or launcher change with both local clients and tmux installed. It exercises disposable clients with a local model and simulated publication. Check a plan, question, explicit restrictions and another server. Never include a real pairing. See [session tools](../../docs/agent.md#session-tools) for existing sessions.
+
+For separately administered launchers, use `python3 -IB scripts/dev/mcp-policy.py render codex` or `render claude` to prepare a fragment for the administrator. Check an isolated fragment on standard input with `check codex` or `check claude`. These commands never change a running client. See [the rollout and refusal checks](../../docs/clients.md#managed-tool-access). Run `python3 -IB tests/mcp-policy.py` after any tool change.
 
 Record unresolved blockers under `review.blockers` as objects containing nonempty `impact`, `remedy`, `owner` and `check`. The [review command](review.py) checks the structure. [Tests](../../tests/review.py) reject missing content. Review the words against the evidence before reporting.
 

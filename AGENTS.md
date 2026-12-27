@@ -52,6 +52,8 @@ Use the [rule writing guide](docs/governance/authoring.md) whenever you write, r
 
 ## Operator communication
 
+Follow the [session tool rules](docs/agent.md#session-tools) for both clients. Check the actual route before sending. A launcher setting does not establish that an already running process inherited it.
+
 Keep plans short. Show one outcome per lot and its duration in a single table. Keep the scenarios, internal process and evidence in the repository.
 
 At the start of an approved operation and while it runs, give only the plan name, what you have done, what you will do next and the estimated finish. Omit the **Suite —** line, assignment counts and quota readings from these updates.

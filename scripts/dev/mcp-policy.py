@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # @author Florent HAZARD <f.hazard@sowapps.com>
-"""Render or audit the scoped SoHub client policy. Never edit client settings."""
+"""One contract for launch options and isolated administrator fragments."""
 import ast
 import json
 from pathlib import Path
@@ -13,11 +13,27 @@ CLAUDE = ['mcp__sohub-session__'+name for name in TOOLS]
 
 
 def check_contract():
-    module = ast.parse(Path(__file__).with_name('sohub-mcp.py').read_text())
+    source = Path(__file__).with_name('sohub-mcp.py')
+    if source.resolve() != source.absolute():
+        raise ValueError('Unexpected bridge path')
+    module = ast.parse(source.read_text())
     table, = [node.value for node in module.body if isinstance(node, ast.Assign)
               and getattr(node.targets[0], 'id', None) == 'TOOLS']
     if sorted(key.value for key in table.keys) != TOOLS:
         raise ValueError('Review the changed tool list before distribution')
+
+
+def launch_options(client):
+    """Grant only the reviewed tools for this invocation. Keep all other rules."""
+    check_contract()
+    if client == 'codex':
+        # The local bridge only exposes the verified contract. A per-tool option
+        # here would overwrite a stricter prompt configured by the account.
+        # Leave explicit prompts and both positive and negative filters intact.
+        return ['-c', 'mcp_servers.sohub_session.default_tools_approval_mode="approve"']
+    if client == 'claude':
+        return ['--allowedTools', *CLAUDE]
+    raise ValueError('Unsupported client')
 
 
 def render(client):

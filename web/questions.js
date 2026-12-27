@@ -665,7 +665,7 @@ const questionBoard = (() => {
     }
 
     function currentPage(chat,page) {
-        return active===chat && !blocked && chat.authorized && chat.visit===page.visit && !lateRead(page.epoch)
+        return active===chat && !blocked && chat.authorized && !page.dirty && chat.visit===page.visit && !lateRead(page.epoch)
             && chat.historyScope===page.scope && chat.cursor && canWrite(chat.point);
     }
 

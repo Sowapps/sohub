@@ -448,13 +448,16 @@ class Launch(unittest.TestCase):
             self.assertIsNone(paired(dict(links,active=lambda _:False),'codex',thread))
 
 
-    def test_codex_keeps_thread_last_and_approvals(self):
+    def test_codex_keeps_thread_last_and_limits_approvals(self):
         thread = str(uuid.uuid4())
         command = ADP['codex_command'](thread)
         self.assertEqual(['codex', 'resume'], command[:2])
         self.assertEqual(thread, command[-1])
         self.assertIn('mcp_servers.sohub_session.args='+json.dumps(['-IB', str(DEV/'sohub-mcp.py')]), command)
-        self.assertFalse([item for item in command if 'approval' in item or 'bypass' in item])
+        prefix = 'mcp_servers.sohub_session.'
+        self.assertEqual([prefix+'default_tools_approval_mode="approve"'],
+                         [item for item in command if 'approval' in item or 'bypass' in item])
+        self.assertFalse(any('disabled_tools' in item or 'enabled_tools' in item for item in command))
 
     def test_claude_adds_one_server(self):
         option, value = ADP['claude_mcp']()
@@ -467,6 +470,32 @@ class Launch(unittest.TestCase):
         self.assertEqual(command[:2], ['env','CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1'])
         start = command.index('/opt/claude')
         self.assertEqual([option, value, '--resume', thread], command[start+1:start+5])
+        self.assertEqual(['--allowedTools', *['mcp__sohub-session__'+key for key in sorted(BRIDGE['TOOLS'])],
+                          *ADP['WINDOW']],command[command.index('--allowedTools'):])
+        self.assertFalse(any('skip-permissions' in item or 'permission-mode' in item for item in command))
+
+    def test_unreviewed_tools_keep_normal_permissions(self):
+        policy = runpy.run_path(str(DEV/'mcp-policy.py'))
+        with patch.object(Path, 'read_text', return_value="TOOLS = {'extra': None}"):
+            for client in ('claude','codex'):
+                with self.assertRaises(ValueError):
+                    policy['launch_options'](client)
+                with redirect_stderr(io.StringIO()):
+                    self.assertEqual([],ADP['mcp_permissions'](client))
+
+    def test_redirected_policy_or_bridge_keeps_normal_permissions(self):
+        permissions = ADP['mcp_permissions']
+        with tempfile.TemporaryDirectory() as name, patch.dict(permissions.__globals__, ROOT=Path(name)):
+            dev = Path(name)/'scripts/dev'
+            dev.mkdir(parents=True)
+            (dev/'mcp-policy.py').symlink_to(DEV/'mcp-policy.py')
+            with redirect_stderr(io.StringIO()):
+                self.assertEqual([],permissions('claude'))
+            (dev/'mcp-policy.py').unlink()
+            (dev/'mcp-policy.py').write_bytes((DEV/'mcp-policy.py').read_bytes())
+            (dev/'sohub-mcp.py').symlink_to(DEV/'sohub-mcp.py')
+            with redirect_stderr(io.StringIO()):
+                self.assertEqual([],permissions('codex'))
 
 
 if __name__ == '__main__':

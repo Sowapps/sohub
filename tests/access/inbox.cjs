@@ -77,6 +77,9 @@ module.exports = async function inbox(context,base) {
             item.state='received';
             item.unopened=mode==='deferred' && !item.silent;
             events.push([item.id,mode]);
+            // This contact is hidden by the search and already has an unread
+            // message. The global indicator cannot signal another arrival.
+            if (mode==='deferred' && item.text==='Second reply B') return route.abort();
             result={id:item.id};
         } else return route.continue();
         return route.fulfill({json:{request_id:body?.request_id,result}});
@@ -128,6 +131,7 @@ module.exports = async function inbox(context,base) {
         await notice.waitFor();
         // One refused key read does not disable previews for the rest of the page.
         await page.waitForFunction(()=>sessionStorage.getItem('sohub.inbox.v1'));
+        assert.deepEqual(events.map(([,mode])=>mode),['deferred','deferred']);
         assert.equal(await search.inputValue(),'filter');
         assert.equal(await rows.count(),1);
         gate=pause();

@@ -1,5 +1,9 @@
 # Interface guide
 
+## [Shared quota in chat](quota-r23.html)
+
+Keep quota beside the agent identity within the existing details button. It replaces the chevron. Preserve the status, thread height, touch target and room for the client suffix. Show the most constrained current window. Details identify the shared account, individual windows, observation and renewal times. Match the reported server to the single shared account label for that provider. Show a neutral ring if any period is stale or the account cannot be determined. A reading describes a shared server account as of the displayed observation. Never attribute consumption to a conversation.
+
 ## [Visible chat area](chat-r22.html)
 
 Keep the heading and navigation inside the visible phone area after zoom, rotation and return from the keyboard. Preserve browser zoom. Check normal scale first. When the keyboard opens as the reader reaches the last row, keep that row in view. Otherwise preserve the reading position. Let the thread scroll independently of the heading and the composer. If the keyboard leaves too little room for both, keep the controls reachable by scrolling. Never hide a reply menu beyond the right edge.

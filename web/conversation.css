@@ -26,6 +26,8 @@
 #conversation .heading #details { justify-content: start; width: 100%; gap: 6px; font: inherit; color: var(--ink) }
 #conversation .heading svg { flex: none }
 #recipient { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; text-align: left }
+#recipient:has(span) { display:flex; column-gap:.22em }
+#recipient > span { overflow:hidden; text-overflow:ellipsis }
 #details svg { color: var(--muted) }
 #sessionDetails { width: min(94vw, 430px); max-height: 88dvh; padding: 20px; border: 1px solid var(--line); border-radius: 16px; color: var(--ink) }
 #sessionDetails .unavailable:not([hidden]) { display: grid; gap: 2px; margin: 12px 0; padding: 10px 12px; background: #f8f6f3; border-radius: 10px; font-size: .875rem; color: var(--muted) }

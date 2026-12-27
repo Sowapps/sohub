@@ -7,6 +7,16 @@ const outbox = (() => {
     const present = (chat,job) => !blocked && chats.get(chat.point.id) === chat && chat.queue[0] === job;
     const current = (chat,job) => present(chat,job) && canWrite(chat.point);
     const refresh = chat => { if (!blocked && active === chat) renderChat(); };
+    // A receipt can commit while a send is waiting for its own answer.
+    // Read the authorized history when the write releases the thread.
+    function finishSend(chat) {
+        chat.sending = false;
+        if (!chat.refreshAfterSend) return;
+        chat.refreshAfterSend = false;
+        if (blocked || active !== chat) return;
+        if (chat.syncing) chat.refreshAfterRead = true;
+        else void syncHistory(false,true);
+    }
     function submit(event) {
         event.preventDefault();
         const chat = active;
@@ -112,7 +122,7 @@ const outbox = (() => {
             // A mismatch or failed local deletion still needs a lookup.
             return false;
         } finally {
-            chat.sending = false;
+            finishSend(chat);
             if (active !== chat) recovery.leave(chat);
             if (!blocked && chat.queue.length) queueMicrotask(()=>drain(chat));
         }
@@ -220,7 +230,7 @@ const outbox = (() => {
                 job.volatile = true;
             }
         } finally {
-            chat.sending = false;
+            finishSend(chat);
             refresh(chat);
             if (active !== chat) recovery.leave(chat);
             if (!blocked && chat.queue.length) void drain(chat);
@@ -237,7 +247,7 @@ const outbox = (() => {
             job.stop = 'heldSend';
             await recovery.checkpoint(job).catch(()=>{});
         }
-        chat.sending = false;
+        finishSend(chat);
         if (!present(chat,job)) return;
         if (removed) {
             for (const file of job.files) URL.revokeObjectURL(file.url);

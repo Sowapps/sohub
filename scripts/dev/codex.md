@@ -25,7 +25,7 @@ On 23 December 2026 the isolated 0.179.0 exercise passed with a direct foregroun
 
 ## Session tools
 
-The launcher (`adp.py`) passes the [stdio bridge](sohub-mcp.py) to the clients it starts: `-c mcp_servers.sohub_session.*` for Codex and `--mcp-config` for Claude. No saved client setting or approval rule changes. A live pane is attached as it is, so it gains the tools only at its next authorized launch. These options still need verification on the installed versions.
+The [launcher](adp.py) configures the session bridge and [scoped client defaults](../../docs/clients.md#managed-tool-access) at startup. Codex CLI 0.180.0 respects per-tool prompts with a server default. A command-line per-tool override would replace them. Use the [session procedure](../../docs/agent.md#session-tools) when rejoining an existing terminal. Verify both clients with [the local launch test](../../tests/mcp-launch.py).
 
 The bridge needs the paired foreground client as its closest client ancestor. A Codex daemon hosting MCP servers is refused. Use the direct mode described above. Run `python3 -IB tests/test_mcp_client.py` for the offline checks. A new Codex conversation opened inside the same process is not detected by the bridge: keep the paired conversation selected.
 

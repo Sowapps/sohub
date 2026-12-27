@@ -1,5 +1,11 @@
 # Release scope and deferred work
 
+## Shared quota and mobile receipt recovery · v1.2.0-r23 development candidate · 27 December 2026
+
+Keep [one gauge in the session identity](../design/quota-r23.html), make interrupted receipts refresh the authorized history, and supply scoped permissions at [supervisor startup](../clients.md#managed-tool-access). The app, workstation plugin and signed Android update share one version. Verify [each outcome](acceptance.md) separately. The stable release and v1.1 implementation denominator are unchanged.
+
+Retain for the next interaction review a clearer way to find and complete outstanding actions, including a comparison of the [red cross at zero](../design/quota-r23.html#zero) with the numeric gauge. The operator requested better interactions. Scope further changes from observed cases before scheduling them. Keep physical Android checks and workstation enrollment open until independently observed.
+
 ## Android conversation and first delivery · v1.2.0-r22 development candidate · 27 December 2026
 
 Keep chat controls visible during mobile zoom and wake, restore interrupted notification destinations and use an optional private signal to shorten the first idle wait for Forge links. [Preview](../design/chat-r22.html) and [acceptance](acceptance.md). The web client, signed update and workstation plugin share one version. The previously observed return without login confirms continuity, not layout correctness. The earlier phone screenshot showed a missing heading and clipped controls. A comparable browser failure is reproducible with a shifted visual viewport. The actual zoom on the phone is unknown.

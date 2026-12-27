@@ -93,6 +93,9 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
     // Never put envelope content into the current conversation. Only a scoped
     // history response can render it, including forms, quotes and attachments.
     let receiving = null, again = false, timer;
+    // A reply may be lost after commit. Keep only the identities of that
+    // one batch until the next successful inbox read, never its bodies.
+    let interrupted = [];
     const epochNow = () => managing ? adminEpoch : startRead();
     const managing = Boolean(document.querySelector('#access'));
     const visible = () => !document.hidden && navigator.onLine &&
@@ -159,6 +162,29 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
             // Prioritize the newest window of the active conversation. The
             // inbox text alone never authorizes rendering any part of a row.
             const here = item => item.contact_point_id===current?.point.id;
+            function reconcile(group) {
+                for (const item of group) inbox?.received(item);
+                if (!current || current!==active || !group.some(here)) return;
+                // A receipt can land behind the exact same visible tail.
+                // Personal archives do not set the global indicator.
+                if (current.point.filed) current.deferredRead = true;
+                current.seen = null;
+                if (current.sending) current.refreshAfterSend = true;
+                // An older plan may now be readable even though the last
+                // five IDs did not change. Only authorized history can show it.
+                if (current.planPage && group.some(item=>here(item) &&
+                    !current.history.slice(-5).some(row=>row.id===item.message_id))) {
+                    current.planPage.dirty = true;
+                }
+            }
+            // Still pending means the receipt itself needs a fresh attempt.
+            // Otherwise refresh the views, which verify their own evidence.
+            const retry = interrupted.filter(item=>!pending.some(next=>next.id===item.id));
+            interrupted = [];
+            if (retry.length) {
+                reconcile(retry);
+                refresh = true;
+            }
             const priority = pending.filter(here).slice(-size);
             const remaining = pending.filter(row=>!priority.includes(row));
             const batches = priority.length ? [priority] : [];
@@ -167,14 +193,11 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
             for (const group of batches) {
                 if (stale(epoch)) return;
                 try {
-                    if (await acknowledge(group, 'deferred') && !stale(epoch)) {
-                        for (const item of group) inbox?.received(item);
-                        // Personal archives do not set the global indicator.
-                        // A receipt can land behind the exact same visible tail.
-                        if (current?.point.filed && current===active && group.some(here)) {
-                            current.deferredRead = true;
-                            current.seen = null;
-                        }
+                    interrupted = group.map(({id,contact_point_id,message_id})=>({id,contact_point_id,message_id}));
+                    if (!await acknowledge(group, 'deferred')) throw new Error('unavailable');
+                    if (!stale(epoch)) {
+                        interrupted = [];
+                        reconcile(group);
                         if (group!==priority && group.some(here)) moreHere = true;
                         if (current && current===active && group===priority && !current.sending) {
                             startedRead = true;
@@ -206,7 +229,8 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
                 chat.receiptFailed = false;
                 renderChat();
             }
-            if (refresh && chat && (!startedRead || moreHere || current!==chat) && !chat.sending && result.items.some(item=>item.contact_point_id===chat.point.id)) {
+            if (refresh && chat && (!startedRead || moreHere || current!==chat) && !chat.sending
+                && [...result.items,...retry].some(item=>item.contact_point_id===chat.point.id)) {
                 if (chat.syncing) chat.refreshAfterRead = true;
                 else await syncHistory(false, true);
             }

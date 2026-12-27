@@ -1,5 +1,7 @@
 # Connect a running session
 
+On an interrupted mobile acknowledgment, retain the identities of one outstanding batch in memory. An omitted item on a subsequent inbox read is a reason to refresh its authorized views. Only history establishes content and read state. If a send is active, refresh when it finishes. See [receipt recovery](../tests/access/receipt-send.cjs).
+
 Run the link on the Linux host that owns the tmux server. Use a trusted private socket and terminal, one direct foreground executable per pane and one link per pane. The default mode requires starting the agent with exec, with no fallback shell. A separate opt-in for one foreground Codex job is described below. Do not select a shared session unless everyone involved authorizes the incoming prompts and outgoing final answers. This grants access to the agent in its current project and permission mode.
 
 1. In the web application, enroll a host from the device that should receive replies. Keep the one-time host credential in a private file outside the repository and web root.

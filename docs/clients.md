@@ -16,9 +16,11 @@ With Codex CLI 0.180.0 and an isolated model, explicit guidance with images afte
 
 ## Managed tool access
 
-On 27 December 2026 Codex CLI 0.180.0 accepted a server-specific approval mode and a closed tool list. Claude Code uses exact MCP permission names with the server name from the launcher. Produce both [reviewable fragments](../scripts/dev/README.md#managed-client-permissions) from the current contract. An administrator merges only the selected keys into the trusted server settings, preserving the executable, arguments, unrelated rules and all higher-level denials. Verify the executable and working tree first. Never authorize a wildcard or a different server using the same display name.
+The operator requested automatic access to the nine SoHub tools on new supervisor launches. On 27 December 2026 the [SoHub launcher](../scripts/dev/adp.py) supplied a server default to Codex CLI 0.180.0 and nine exact tool names to Claude Code 2.1.358. The [contract check](../scripts/dev/mcp-policy.py) compares names with the local bridge and rejects redirected paths. It cannot certify implementation behavior. Use a reviewed checkout. A contract mismatch leaves ordinary client approvals in place. Never overwrite another client's settings.
 
-On the next normal launch check status and routing on an isolated contact, send one authorized test and confirm the absence of individual prompts. Check a foreign contact and an unrelated tool remain unavailable. A fragment test establishes syntax and scope only. Record effective permissions separately per client and version. Roll back by restoring only the administrator's prior settings. Older dedicated terminal instructions describe historical releases. Forge owns the common terminal from AY onward.
+The [isolated launch exercise](../tests/mcp-launch.py) uses a local model, real client processes and a simulated outbound adapter. A plan and a question succeeded on each client. The same plan on a different server requested approval. Codex kept explicit prompts and positive and negative tool filters. Claude kept a denied tool unavailable. The disposable clients use a fresh configuration, Codex without its daemon and Claude in manual mode with isolated MCP configuration. These observations exclude existing sessions, live phone receipt and organization policy.
+
+Use the [session procedure](agent.md#session-tools) until a new authorized launch. The [administrator fragments](../scripts/dev/README.md#managed-client-permissions) remain available for other launchers. No global setting changes. The common host launcher continues to own the terminal.
 
 ## 26 December 2026 · Codex CLI 0.179.0, tmux 3.6
 

@@ -51,11 +51,15 @@ From the checkout containing **this guide**, run `python3 -IB scripts/dev/agent.
 
 ## Session tools
 
-Prefer the session MCP server when the client lists it. The launcher configures it for new processes. Attaching to an existing terminal leaves its configuration alone.
+On a new trusted SoHub launch, use the native MCP tools for an allowed task after verifying the contact and route. The client grants only the reviewed local SoHub contract. Other tools and any stricter restrictions remain in effect.
+
+For an existing session without verified native permissions, use the documented one-shot call on the same authorized route when permitted. After an uncertain send, verify the receipt before any retry. Reuse the identical approved intent, ID and expiry. Never work around a refusal.
+
+A client tool permission authorizes no plan, publication or change of contact. Explicit operator approval of the current proposal is required to start work. When an approval's scope is unclear, ask the operator before work.
 
 1. Call `sohub_status` to get your paired contact. After reading this guide, acknowledge the indicated final reply mode and explicit separate updates with `sohub_route` on that contact. This local routing check neither sends a message nor grants access. Repeat after any process, guide or contact change.
 2. Use `sohub_start` once for approved long work, `sohub_post` for authorized updates, `sohub_plan` for a plan and `sohub_question` for a form. Supply the confirmed `contact`, a unique `request` UUID and UTC `expires_at`. Only retry the same intent with identical fields before expiry. A timeout alone cannot prove a failure. Never replay a final response.
-3. Without the native server, use the [one-shot call](#one-shot-call-without-native-tools) below, or the commands in this guide in the paired environment. Client permissions still apply.
+3. If the native server is absent or its permissions have not been verified, use the [one-shot call](#one-shot-call-without-native-tools) below, or the commands in this guide in the paired environment. Client permissions still apply.
 
 ### One-shot call without native tools
 

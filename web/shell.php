@@ -244,7 +244,9 @@ $connection = static function () use ($offers, $escape, $label) {
                 </button>
                 <h1 tabindex="-1"><button id="details" aria-haspopup="dialog" title="<?= $label('contactDetails') ?>">
                     <span class="peer"><span id="recipient"></span><small id="activity" hidden></small></span>
-                    <span id="sourceStatus" role="status" hidden></span><svg width="16" height="16" viewBox="0 0 20 20" fill="none"
+                    <span id="sourceStatus" role="status" hidden></span>
+                    <span class="quotaGauge" id="quotaGauge" data-level="unknown" role="img" hidden><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12.5"/><circle cx="14" cy="14" r="12.5" pathLength="100"/></svg><b>–</b></span>
+                    <svg id="sessionChevron" width="16" height="16" viewBox="0 0 20 20" fill="none"
                         stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
                 </button></h1>
                 <?php if ($can(Operation::History)): ?>
@@ -266,6 +268,10 @@ $connection = static function () use ($offers, $escape, $label) {
                 <h2 id="detailTitle"></h2>
                 <small class="sessionState" id="detailState"></small>
                 <p id="detailExpiry" hidden></p>
+                <section id="sessionQuota" hidden>
+                    <h3><?= $label('quotaShared') ?></h3>
+                    <div class="quotaList"></div>
+                </section>
                 <section id="cancelPanel">
                     <button id="terminalCancel" type="button">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg>

@@ -145,7 +145,7 @@ async function filedWhileSleeping(context,base) {
     const last=Array.from({length:5},(_,i)=>({id:crypto.randomUUID(),contact_point_id:point.id,
         direction:'outgoing', created_at:new Date(Date.now()-i*60000).toISOString(),
         content:{text:'Latest '+i},deliveries:[{state:'transmitted'}]}));
-    let pending=null, unread=0;
+    let pending=null, unread=0, interrupted=false;
     const anchors=[],errors=[];
     page.on('pageerror',err=>errors.push(err.message));
     await page.route(base+'/app/v1/**',async route=>{
@@ -161,13 +161,21 @@ async function filedWhileSleeping(context,base) {
         if(url.pathname.includes('messages.receive')) {
             assert.equal(body.input.delivery_id,pending.id);
             assert.equal(body.input.presentation,'deferred');
+            // The first attempt for the third receipt fails before commit.
+            if (anchors.length===2 && !interrupted) {
+                interrupted=true;
+                return route.abort();
+            }
             result={id:pending.id};
             pending=null;
             unread++;
+            // The second receipt commits just as the connection drops.
+            if (anchors.length===1) return route.abort();
         }
         await route.fulfill({json:{request_id:body?.request_id,result}});
     });
     await page.route(base+'/app/opened',async route=>{
+        assert.equal(pending,null);
         anchors.push(route.request().postData());
         unread=0;
         await route.fulfill({status:204});
@@ -177,7 +185,7 @@ async function filedWhileSleeping(context,base) {
         await page.locator('#sessionFilter button[value=true]').tap();
         await page.locator('#rows .row strong').tap();
         await page.waitForFunction(()=>active.initialized && !active.syncing && active.history.length===5);
-        for(let i=0;i<2;i++) {
+        for(let i=0;i<3;i++) {
             pending={id:crypto.randomUUID(),message_id:crypto.randomUUID(),contact_point_id:point.id,revision:1,text:'Earlier receipt'};
             const ack=page.waitForResponse(base+'/app/opened',{timeout:3500});
             await page.evaluate(()=>document.dispatchEvent(new Event('sohub-change')));
@@ -188,7 +196,8 @@ async function filedWhileSleeping(context,base) {
         }
         await page.evaluate(()=>document.dispatchEvent(new Event('sohub-change')));
         await page.waitForTimeout(700);
-        assert.equal(anchors.length,2);
+        assert.equal(interrupted,true);
+        assert.equal(anchors.length,3);
         assert.deepEqual(errors,[]);
         console.log('Late filed receipts behind the same tail cleared once per arrival');
     } finally { await page.close(); }

@@ -1,0 +1,145 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>SoHub · Shared quota in a conversation</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#1d1d1f;background:#f4f1ed;font:100%/1.45 system-ui,sans-serif}
+main{position:fixed;left:var(--x,0px);top:var(--y,0px);width:var(--w,100%);height:var(--h,100dvh);max-width:660px;background:white;display:flex;flex-direction:column;border-top:4px solid #c2410c;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overflow:auto}
+@media(min-width:660px){main{left:50%;translate:-50% 0}}
+button,textarea{font:inherit;color:inherit;background:none;border:0;border-radius:14px;min-width:0}
+button{min-height:44px;min-width:44px;font-weight:600;cursor:pointer;display:grid;place-items:center}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+header,footer,nav{flex:none;display:flex;gap:6px;align-items:center}
+header{padding:6px 0;border-bottom:1px solid #e6e2dd}
+h1{font-size:1.125rem;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+h1 small{font-size:.8125rem;font-weight:500;display:block;color:#546655}
+section{padding:0 9px;min-height:30px;flex:1;overflow:auto;overscroll-behavior:contain}
+article{border-radius:14px;padding:10px 12px;color:#1d1d1f;max-width:94%;width:fit-content;background:#f1eeea;margin:8px 0;font-size:.9375rem;overflow-wrap:anywhere;position:relative}
+.mine{margin-left:auto;background:#ffe3cc}
+article small{display:block;color:#58585d;padding-right:32px;margin-top:8px;min-height:20px;font-size:.75rem}
+article button{position:absolute;bottom:0;right:0;color:#58585d}
+blockquote{border-left:3px solid #c2410c;background:#fffc;border-radius:6px;font-size:.8125rem;padding:8px;margin:0 0 8px}
+footer{padding:8px 12px;align-items:end}
+footer button{border-radius:24px;color:#a43400;background:#fff1e8}
+#send{background:#c2410c;color:white}
+textarea{flex:1;width:100%;height:44px;padding:10px 12px;resize:none;outline:1px solid #938d88;outline-offset:-1px}
+footer:focus-within:has(textarea:focus){display:grid;grid-template-columns:44px 44px auto}
+textarea:focus,#send:has(span){grid-column:1/-1}
+textarea:focus{height:68px;outline:2px solid #c2410c;outline-offset:-2px}
+#send span{display:none}
+textarea:focus+#send{display:flex;justify-content:center;gap:6px;border-radius:14px}
+textarea:focus+#send span{display:inline}
+nav{border-top:1px solid #e6e2dd}
+nav button{flex:1;font-size:.75rem;padding:9px 0;gap:3px;color:#625f5a;overflow-wrap:anywhere}
+nav button:first-child{color:#c2410c}
+main:has(textarea:focus) nav{display:none}
+dialog{max-width:min(90%,420px);border:0;border-radius:18px}
+dialog::backdrop{background:#0005}
+h1{font-size:1rem}
+#details{display:flex;width:100%;padding:0;gap:6px;align-items:center;text-align:left}
+#details>span:first-child{overflow:hidden;text-overflow:ellipsis}
+.label{display:flex;gap:.22em;align-items:center}
+.label span{overflow:hidden;text-overflow:ellipsis}
+#details small{font-size:.8125rem}
+.quotaGauge { --ring:#176b3e; display:grid; place-items:center; flex:none; width:28px; height:28px; color:var(--ink,#1d1d1f); font:700 12px/1 system-ui,sans-serif; font-variant-numeric:tabular-nums }
+.quotaGauge svg, .quotaGauge b { grid-area:1/1 }
+.quotaGauge svg { width:28px; height:28px; transform:rotate(-90deg); fill:none; stroke:#e9e6e1; stroke-width:3; stroke-linecap:butt }
+.quotaGauge circle + circle { stroke:var(--ring) }
+.quotaGauge[data-level="short"] { --ring:#a45a00 }
+.quotaGauge[data-level="low"] { --ring:#b02027; color:var(--ring) }
+.quotaGauge[data-level="low"] svg { stroke:#f5cecb }
+.quotaGauge[data-level="unknown"] svg { stroke:#827c77; stroke-dasharray:3 3 }
+.quotaGauge[data-level="unknown"] circle + circle { display:none }
+.quotaGauge b { font:inherit }
+.quotaGauge b.full { font-size:10px }
+#session{width:390px;padding:20px;color:inherit}
+#session h2{font-size:1.15rem;margin:0}
+#session small{color:#625f5a;display:block}
+#session h3{margin:18px 0 2px;font-size:1rem}
+#session strong{float:right}
+#session .line{height:6px;border-radius:4px;background:#eceae7;margin:6px 0}
+#session .line i{height:100%;display:block;border-radius:inherit;background:#176b3e}
+#session button{border:1px solid #d5ccc4;padding:0 10px}
+#examples{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 16px}
+#examples [aria-pressed=true]{background:#ffe3cc;border-color:#c2410c}
+#close{width:100%;color:#a43400}
+</style>
+<main>
+<header>
+<button aria-label="Messages"><svg viewBox="0 0 24 24"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></button>
+<h1><button id="details" aria-haspopup="dialog"><span><span class="label"><span>Studio project supervisor</span> Codex</span><small>Available</small></span><span class="quotaGauge" id="quotaGauge" data-level="unknown" role="img"><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12.5"/><circle cx="14" cy="14" r="12.5" pathLength="100"/></svg><b>–</b></span></button></h1>
+<button aria-label="Thread details"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/></svg></button>
+<button aria-label="Refresh"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg></button>
+</header>
+<section id="chat" aria-label="Conversation">
+<article>The latest build is ready. Could you check the conversation after reopening the app?<small>Studio Codex · 14:25</small></article>
+<article class="mine">I'll do that once the phone wakes up.<small>You · 14:26</small></article>
+<article>Try opening the last message, then increase the text size. The header should stay visible.<small>Studio Codex · 15:09</small></article>
+<article class="mine"><blockquote>Check the conversation after reopening the app</blockquote>I'm back in the same conversation.<small>You · 15:55 · Answered</small></article>
+<article><b>Your reply arrived once.</b><br>The last messages and the composer are visible. You can scroll up without losing the conversation controls.<small>Studio Codex · 15:56</small></article>
+</section>
+<footer>
+<button aria-label="Attach"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+<button aria-label="Dictate"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3"/></svg></button>
+<textarea aria-label="Message" placeholder="Message…" rows="1"></textarea>
+<button id="send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg><span>Send</span></button>
+</footer>
+<nav><button><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zm0 0 9 8 9-8"/></svg>Messages</button>
+<button><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 19h2"/></svg>Devices</button>
+<button><svg viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>Settings</button></nav>
+</main>
+<dialog><b>Message details</b><p></p><button>Close</button></dialog>
+<dialog id="session"><h2>Studio project supervisor Codex</h2><small>Available · Studio</small>
+<h3>Shared quota · Studio</h3><small id="read"></small><div id="windows"></div>
+<h3>Preview the header</h3><div id="examples"></div><button id="close">Close</button></dialog>
+<script>
+const session=document.querySelector('#session'), gauge=document.querySelector('#quotaGauge');
+function sample(choice){
+ const value=choice==='×'?0:choice;
+ const known=Number.isInteger(value);
+ gauge.querySelector('b').style.fontSize=choice==='×'?'17px':'';
+ gauge.dataset.level=!known?'unknown':value<=5?'low':value<=20?'short':'normal';
+ gauge.querySelector('b').classList.toggle('full',value===100);
+ gauge.querySelector('b').textContent=choice==='×'?'×':known?value:'–';
+ gauge.setAttribute('aria-label',known?value+'% remaining':'No current reading');
+ gauge.querySelector('circle+circle').setAttribute('stroke-dasharray',(known?value:0)+' 100');
+ document.querySelector('#read').textContent=known?'Last updated at 14:26':'No current reading';
+ document.querySelector('#windows').replaceChildren();
+ for(const [name,n,when] of [['5 hours',value,'Today at 16:00'],['7 days',known?Math.min(value+21,100):null,'Friday at 09:00']]){
+  const el=document.createElement('p');
+  el.innerHTML='<strong>'+(known?n+'% left':'Unknown')+'</strong>'+name+'<div class="line"><i style="width:'+(known?n:0)+'%;background:'+(n<=5?'#b02027':n<=20?'#a45a00':'#176b3e')+'"></i></div><small>Renews '+when+'</small>';
+  document.querySelector('#windows').append(el);
+ }
+ for(const b of document.querySelectorAll('#examples button')) b.setAttribute('aria-pressed',String(b.textContent===String(choice)));
+}
+for(const option of [0,'×',1,18,73,99,100,'Unknown']){
+ const b=document.createElement('button');b.textContent=option;b.onclick=()=>{sample(option);session.close()};document.querySelector('#examples').append(b);
+}
+sample(location.hash==='#zero'?'×':73);
+document.querySelector('#details').onclick=()=>session.showModal();
+document.querySelector('#close').onclick=()=>session.close();
+const main=document.querySelector('main'),chat=document.querySelector('section'),sheet=document.querySelector('dialog');
+function frame(){
+ const v=visualViewport;
+ for(const [name,n] of Object.entries({x:v.offsetLeft,y:v.offsetTop,w:v.width,h:v.height}))main.style.setProperty('--'+name,n+'px');
+}
+visualViewport.addEventListener('resize',frame);
+visualViewport.addEventListener('scroll',frame);
+frame();
+for(const article of chat.children){
+ const menu=document.createElement('button');
+ menu.setAttribute('aria-label','Message details');
+ menu.textContent='•••';
+ menu.onclick=()=>{sheet.querySelector('p').textContent=article.querySelector('small').textContent;sheet.showModal()};
+ article.append(menu);
+}
+sheet.querySelector('button').onclick=()=>sheet.close();
+let latest=true;
+chat.onscroll=()=>{latest=chat.scrollHeight-chat.clientHeight-chat.scrollTop<3};
+new ResizeObserver(()=>{if(latest)chat.scrollTop=chat.scrollHeight}).observe(chat);
+chat.scrollTop=chat.scrollHeight;
+</script>
+</html>

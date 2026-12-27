@@ -1,5 +1,9 @@
 # Product design · 22 December 2026
 
+## [Shared quota in chat](quota-r23.html)
+
+Tap the identity to see both windows. Compare zero with the [red cross study](quota-r23.html#zero). Only the study replaces the zero. The preview controls in the example dialog change the reading from empty through full and unavailable. They are workshop controls only.
+
 ## [Visible chat area](chat-r22.html)
 
 Keep the conversation in the visible area when resuming at a different scale or after closing the keyboard. Inspect the header, message actions and composer at the same time.

@@ -1,0 +1,100 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+const assert = require('node:assert/strict');
+const path = require('node:path');
+
+module.exports = async function quotaGauge(context,base) {
+    const page = await context.newPage(), errors = [];
+    page.setDefaultTimeout(6000);
+    page.on('pageerror',err=>errors.push(err.message));
+    const at = Math.floor(Date.now()/1000), point = {
+        id:crypto.randomUUID(), name:'Long project name with many parts · Claude',
+        session_until:new Date(Date.now()+3600000).toISOString(),
+        activity:{state:'idle',server:'STUDIO',client:'Claude',observed_at:new Date().toISOString()},
+        capabilities:['sync.session.v1','text.receive.v1']
+    };
+    const initial = {provider:'claude',account:'studio',minutes:300,observed:at,remaining:50,renews:at+7200,known:true};
+    const weekly = {...initial,minutes:10080,remaining:100,renews:at+90000};
+    let rows = [initial,weekly,{...initial,provider:'codex',remaining:3}];
+    const gauge = page.locator('#quotaGauge'), details = page.locator('#sessionQuota');
+    await page.route(base+'/app/quota',route=>route.fulfill(rows===null ? {status:403} : {json:{readings:rows}}));
+    await page.route(base+'/app/v1/**',route=>{
+        const url = route.request().url();
+        const result = url.includes('contacts.list') ? {items:[point]} : {items:[],activity:point.activity,session_until:point.session_until};
+        return route.fulfill({json:{result}});
+    });
+    const read = async values=>{
+        rows=values;
+        const seen=page.waitForResponse(r=>r.url().endsWith('/app/quota'));
+        await page.evaluate(()=>document.dispatchEvent(new Event('resume')));
+        await seen;
+    };
+    const expect = async (label,level)=>{
+        await page.waitForFunction(([text,level])=>{
+            const ring=document.querySelector('#quotaGauge');
+            return !ring.hidden && ring.textContent===text && ring.dataset.level===level;
+        },[label,level]);
+        assert.equal(await page.locator('#sessionChevron').isVisible(),false);
+        assert.equal(await page.evaluate(()=>{
+            const ring=document.querySelector('#quotaGauge'), rect=ring.getBoundingClientRect();
+            const parent=ring.closest('button');
+            return Math.round(rect.width)===28 && rect.right<=parent.getBoundingClientRect().right+1
+                && document.elementFromPoint(rect.x+14,rect.y+14)?.closest('button')===parent
+                && document.documentElement.scrollWidth<=innerWidth;
+        }),true);
+    };
+    try {
+        await page.goto(base+'/app/');
+        await page.locator('#rows .row').first().tap();
+        await expect('50','normal');
+        const height=()=>page.locator('#conversation .heading').evaluate(el=>el.offsetHeight);
+        const before=await height();
+        await page.waitForFunction(()=>document.querySelector('#recipient span'));
+        assert(await page.locator('#recipient').evaluate(el=>{
+            const range=document.createRange();
+            range.selectNodeContents(el.lastChild);
+            return el.lastChild.textContent.trim()==='Claude' && range.getBoundingClientRect().right<=el.getBoundingClientRect().right+1;
+        }));
+        await gauge.tap();
+        await details.waitFor();
+        const text=await details.innerText();
+        for(const label of ['5 heures','7 jours','50','100','Relevé','Se renouvelle']) assert(text.includes(label),text);
+        assert(!text.includes('Codex'));
+        if(process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:path.join(process.env.SOHUB_TEST_SHOTS,'shared-quota.png')});
+        await page.keyboard.press('Escape');
+        await page.locator('#sessionDetails').waitFor({state:'hidden'});
+        for(const value of [0,0.5,1,5,10,20,50,99,100]){
+            await read([{...initial,remaining:value},weekly]);
+            await expect(value===0.5?'<1':String(value),value<=5?'low':value<=20?'short':'normal');
+            assert.equal(await height(),before);
+            assert.equal(await gauge.locator('b').evaluate(el=>getComputedStyle(el).fontSize),value===100?'10px':'12px');
+            assert.equal(await gauge.locator('circle').last().getAttribute('stroke-dasharray'),value+' 100');
+        }
+        if(process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:path.join(process.env.SOHUB_TEST_SHOTS,'full-quota.png')});
+        await read([initial,{...weekly,remaining:14}]);
+        await expect('14','short');
+        for(const values of [[initial,{...weekly,observed:at-1600}],[{...initial,renews:at-1}],
+            [{...initial,known:false}],[{...initial,account:'another'}],[initial,{...weekly,account:'Studio'}],[initial,{...weekly,account:'other'}],[]]){
+            await read(values);
+            await expect('–','unknown');
+        }
+        await read([initial,{...weekly,provider:'codex',remaining:1}]);
+        await expect('50','normal');
+        // Change just the activity identity, without a new quota response.
+        await page.evaluate(()=>{active.point.activity.client='Codex';showActivity();});
+        await expect('1','low');
+        await page.evaluate(()=>{active.point.activity.server='Remote';showActivity();});
+        await expect('–','unknown');
+        await read([{...weekly,provider:'codex',account:'remote',remaining:29}]);
+        await expect('29','normal');
+        await read(null);
+        await expect('–','unknown');
+        assert.equal(await details.locator('.quotaRow').count(),0);
+        await page.evaluate(()=>{delete active.point.activity;showActivity();});
+        assert(await gauge.isHidden());
+        assert(await page.locator('#sessionChevron').isVisible());
+        assert.equal(await height(),before);
+        assert.deepEqual(errors,[]);
+        console.log('Quota at 320px, full and fractional labels, limiting period, stale and ambiguous readings, changed provider and human conversation passed');
+    } finally { await page.close(); }
+};

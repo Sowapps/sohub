@@ -69,8 +69,20 @@ WINDOW = ['--autocompact','1000000']
 
 
 def mcp_server():
-    """The session tools for one launch. No client setting or approval rule is changed."""
+    """Bind the reviewed tools to the local bridge for this launch only."""
     return sys.executable, ['-IB', str(ROOT/'scripts/dev/sohub-mcp.py')]
+
+
+def mcp_permissions(client):
+    try:
+        path = ROOT/'scripts/dev/mcp-policy.py'
+        if path.resolve() != path or not path.is_file():
+            raise ValueError('Unexpected policy path')
+        policy = runpy.run_path(str(path))
+        return policy['launch_options'](client)
+    except (OSError, ValueError, SyntaxError, AttributeError, KeyError, TypeError):
+        print('Cannot verify SoHub tools. Keeping normal client permissions.', file=sys.stderr)
+        return []
 
 
 def claude_mcp():
@@ -88,14 +100,14 @@ def codex_command(thread):
         '-c','tui.status_line_use_colors=true',
         '-c','mcp_servers.sohub_session.command='+json.dumps(command),
         '-c','mcp_servers.sohub_session.args='+json.dumps(args),
-        '-c','mcp_servers.sohub_session.tool_timeout_sec=180',thread]
+        '-c','mcp_servers.sohub_session.tool_timeout_sec=180',*mcp_permissions('codex'),thread]
 
 
 def claude_terminal(directory, thread):
     """The host owns the only terminal. Supply the selected client and conversation."""
     return ['env','CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1',
             shutil.which('claude'),*claude_mcp(),'--resume',thread,'--name','ADP SoHub Claude',
-            *claude_options(directory,thread),*WINDOW]
+            *mcp_permissions('claude'),*claude_options(directory,thread),*WINDOW]
 
 
 def binding(directory, client):

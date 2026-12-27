@@ -1,5 +1,9 @@
 # How our working practices change
 
+## 27 December 2026 · Mobile operations without a keyboard
+
+The operator reported a native plan prompt on an unattended client. The [shared session procedure](../agent.md#session-tools) replaces the assumption that listing a tool establishes unattended use. The [launcher](../../scripts/dev/adp.py) checks the local tool list for each new SoHub client. An already running client retains its settings. The operator's approval of a plan and individual client access restrictions still apply. The [launch exercise](../../tests/mcp-launch.py) verifies isolated behavior. Review routing and duplicate prevention separately. [Client evidence and limits](../clients.md#managed-tool-access).
+
 ## 27 December 2026 · Decisions taken outside the phone
 
 The operator reported actionable cards for already completed plans. [Closing a request](../agent.md#closing-a-request) replaces reliance on the mobile reply alone. The holder matches the external decision and records the exact card. The opening hook in [adp.py](../../scripts/dev/adp.py) checks the selected card format and mobile scope. The session endpoint checks ownership and authoritative state. Neither infers approval from text. [Authority](../../tests/authority.py), [simultaneous answers](../../tests/access/resolution.php) and [the drawer](../../tests/access/review-plan.cjs) cover the boundary. Human review still connects the original operator statement to that ID.

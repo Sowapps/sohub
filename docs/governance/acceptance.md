@@ -1,5 +1,15 @@
 # Acceptance cases
 
+## Shared quota and mobile receipt recovery · v1.2.0-r23
+
+| Case | Expected outcome | Evidence and counterexample |
+| --- | --- | --- |
+| New trusted supervisor launch | A mobile plan and a question pass through each client without a keyboard approval. | [Isolated clients](../../tests/mcp-launch.py) exercise each real UI with a simulated endpoint. Keep a second server under normal approval. [Contract tests](../../tests/test_mcp_client.py) reject a changed list or redirected bridge. |
+| Show the shared reading | Use the least remaining percentage across periods of a single matching account. Tap the identity for exact values, reading and renewal times. | [Mobile browser](../../tests/access/quota-gauge.cjs) covers zero, a positive fraction, one, thresholds, 99 and 100. Keep the header height and client suffix. Changing host, ambiguity, expiration or revoked access cannot retain a current figure. Hide the gauge for human contacts. |
+| Lose an acknowledgment after commit | Recover the latest plan shortcut outside the five recent rows, its open drawer and the correct counts. Never render envelope text. | [Review](../../tests/access/review-plan.cjs), [archive](../../tests/access/archives.cjs) and [list](../../tests/access/inbox.cjs) cover loss before and after acceptance, including an already lit global indicator. |
+| Receive while sending | Resume an authorized history read when the write completes. Each message appears once. | [Simultaneous send](../../tests/access/receipt-send.cjs) holds the outgoing response during a lost receipt. [Burst](../../tests/access/burst.cjs) checks the initial window. |
+| Mobile and workstation | Keep the composer, draft, keyboard, photos and both agent threads usable. Check the signed upgrade and same contact after deployment. | [Geometry](../../tests/access/geometry.cjs), [resume](../../tests/access/recent-window.cjs) and [workstation](../../tests/workstation-exchange.py). A simulated enrollment does not satisfy the workstation trial. A service receipt does not establish phone display. |
+
 ## Android conversation and first delivery · v1.2.0-r22
 
 | Scenario | Acceptance | Evidence and refusal |

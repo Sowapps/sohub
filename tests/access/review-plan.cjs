@@ -10,7 +10,8 @@ module.exports = async function reviewPlan(context,base) {
     page.on('pageerror',err=>errors.push(err.message));
     const point={id:crypto.randomUUID(),name:'Review studio',capabilities:['text.receive.v1']};
     const other={...point,id:crypto.randomUUID(),name:'Other studio'};
-    let hold, release;
+    let hold, release, recorded=false, envelope, unopened=false;
+    const receipts=[];
     const rows=Array.from({length:50},(_,i)=>({id:crypto.randomUUID(),contact_point_id:point.id,
         direction:'incoming',created_at:new Date(Date.now()-i*60000).toISOString(),
         content:{text:'Update '+i+' '+ 'Text '.repeat(60)},deliveries:[{state:'received'}]}));
@@ -25,6 +26,20 @@ module.exports = async function reviewPlan(context,base) {
     plan.question_until=new Date(Date.now()+3600000).toISOString();
     await page.route(base+'/app/v1/**',async route=>{
         const request=route.request(), url=new URL(request.url()), p=url.searchParams;
+        if (url.pathname.endsWith('messages.inbox.v1')) {
+            return route.fulfill({json:{result:{items:envelope?[envelope]:[],unopened}}});
+        }
+        if (url.pathname.endsWith('messages.receive.v1')) {
+            const body=request.postDataJSON();
+            receipts.push(body.input);
+            assert.equal(body.expected_revision,envelope.revision);
+            assert.equal(body.input.delivery_id,envelope.id);
+            assert.equal(body.input.presentation,'deferred');
+            recorded=false;
+            envelope=null;
+            unopened=true;
+            return route.abort();
+        }
         if (request.method()!=='GET') {
             writes.push(request.postDataJSON().input);
             return route.abort(); // Lost response must never result in a second GO.
@@ -44,7 +59,7 @@ module.exports = async function reviewPlan(context,base) {
                 assert.deepEqual(history.slice(0,2),[[0,1],[1,4]]);
                 interactions.push([p.get('contact_point_id'),p.get('sessions'),start,limit]);
                 if (hold) await hold;
-                result.items=rows.filter(item=>item.content.form).slice(start,start+limit);
+                result.items=rows.filter(item=>item.content.form && !(recorded && item===plan)).slice(start,start+limit);
             } else {
                 history.push([start,limit]);
                 result.items=rows.slice(start,start+limit);
@@ -52,6 +67,11 @@ module.exports = async function reviewPlan(context,base) {
             }
         }
         await route.fulfill({json:{result}});
+    });
+    await page.route(base+'/app/opened',async route=>{
+        assert.equal(route.request().postData(),point.id+' '+rows[0].id);
+        unopened=false;
+        await route.fulfill({status:204});
     });
     try {
         await page.goto(base+'/app/');
@@ -151,6 +171,30 @@ module.exports = async function reviewPlan(context,base) {
         await panel.waitFor({state:'hidden'});
         assert.equal(writes.length,1);
         delete plan.superseded;
+        // The interactions page and the open drawer both predate a receipt
+        // for an older plan. Its response is lost, with no second push.
+        recorded=true;
+        await page.reload();
+        await page.waitForFunction(()=>active?.planPage?.states && !active.syncing && active.history.length===5);
+        await page.locator('#openDrawer').tap();
+        await panel.getByText('Choice 10',{exact:true}).waitFor();
+        const title=panel.getByText('Review a build',{exact:true});
+        assert.equal(await title.count(),0);
+        assert.equal(await shortcut.count(),0);
+        envelope={id:crypto.randomUUID(),message_id:plan.id,contact_point_id:point.id,revision:1,text:'Private envelope'};
+        await page.evaluate(()=>document.dispatchEvent(new Event('sohub-change')));
+        await title.waitFor({timeout:3500});
+        await page.locator('#back[data-new]').waitFor({state:'attached'});
+        assert.equal(unopened,true);
+        assert.equal(await page.getByText('Private envelope',{exact:true}).count(),0);
+        await page.keyboard.press('Escape');
+        await panel.waitFor({state:'hidden'});
+        await shortcut.waitFor({timeout:3500});
+        await page.waitForFunction(()=>!document.querySelector('#back[data-new]'));
+        assert.equal(unopened,false);
+        assert.equal(receipts.length,1);
+        assert.equal(await log.locator('article').count(),5);
+        assert.equal(writes.length,1);
         // Do not surface an active decision returned after switching contacts.
         plan.question_until=new Date(Date.now()+3600000).toISOString();
         hold=new Promise(resolve=>{release=resolve;});

@@ -88,10 +88,16 @@ function explainHold(point) {
     if (node.textContent !== text) node.textContent = text;
 }
 
+let quotaIdentity;
 function showActivity() {
     if (!active || blocked) return;
     explainHold(active.point);
     const data = active.point.activity;
+    const identity = JSON.stringify([active.point.id,data?.client,data?.server]);
+    if (identity !== quotaIdentity) {
+        quotaIdentity = identity;
+        document.dispatchEvent(new Event('sohub-quota-identity'));
+    }
     const heading = $('#activity');
     const note = $('#observation');
     heading.hidden = note.hidden = !data;

@@ -41,6 +41,66 @@
             read, renewal(row)].filter(Boolean).join(' · ');
     };
 
+    function appendWindows(box, group, header = box) {
+        const first = group[0], stale = group.every(old);
+        const sharedTime = group.every(row => row.observed === first.observed);
+        if (sharedTime) header.append(node('small', fill(stale ? copy.quotaOld : copy.quotaRead, time(first.observed)), stale ? 'quotaOld' : ''));
+        if (stale) box.append(node('small', copy.quotaStale, 'quotaOld'));
+        for (const row of group) {
+            const line = node('div', '', 'quotaRow');
+            line.append(node('span', period(row.minutes)), node('strong', left(row)));
+            const bar = node('div', '', 'quotaBar'), level = node('i');
+            bar.setAttribute('aria-hidden', 'true');
+            level.style.width = (row.known ? row.remaining : 100) + '%';
+            if (!row.known) bar.dataset.level = 'unknown';
+            if (row.known && row.remaining <= 20) bar.dataset.level = row.remaining <= 5 ? 'low' : 'short';
+            bar.append(level);
+            const detail = [row.known ? '' : fill(copy.quotaLast, percent(row.remaining)), renewal(row)];
+            if (!sharedTime) detail.unshift(fill(old(row) ? copy.quotaOld : copy.quotaRead, time(row.observed)));
+            box.append(line, bar, node('small', detail.filter(Boolean).join(' · ')));
+        }
+    }
+
+    // The local reader labels a shared account with the server name.
+    // A provider name alone never identifies the account on another host.
+    const gauge = document.querySelector('#quotaGauge');
+    const session = document.querySelector('#sessionQuota');
+    let displayed;
+    function drawSession(rows) {
+        if (!gauge || !session || ended) return;
+        const client = conversation();
+        const provider = Object.hasOwn(names,client) ? client : null;
+        const server = provider && active.point.activity?.server?.toLowerCase();
+        const matched = !server ? [] : rows.filter(row => row.provider === provider);
+        const windows = new Set(matched.map(row=>row.account)).size === 1 &&
+            matched[0].account.toLowerCase() === server ? matched : [];
+        const snapshot = JSON.stringify([provider,server,windows]);
+        if (snapshot === displayed) return;
+        displayed = snapshot;
+        gauge.hidden = session.hidden = !provider;
+        document.querySelector('#sessionChevron').toggleAttribute('hidden',!!provider);
+        const list = session.querySelector('.quotaList');
+        list.replaceChildren();
+        const known = windows.length && windows.every(row => row.known && Number.isFinite(row.remaining)
+            && row.remaining >= 0 && row.remaining <= 100);
+        const limiting = known && windows.reduce((a,b)=>a.remaining <= b.remaining ? a : b);
+        const remaining = limiting ? limiting.remaining : null;
+        const digits = gauge.querySelector('b');
+        digits.textContent = !limiting ? '–' : remaining > 0 && remaining < 1 ? '<1' : String(Math.floor(remaining));
+        digits.classList.toggle('full',remaining === 100);
+        gauge.dataset.level = !limiting ? 'unknown' : remaining <= 5 ? 'low' : remaining <= 20 ? 'short' : 'normal';
+        gauge.querySelector('circle+circle').setAttribute('stroke-dasharray',(remaining ?? 0)+' 100');
+        gauge.setAttribute('aria-label',[copy.quotaShared,limiting ? left(limiting) : copy.quotaUnknown,
+            limiting && period(limiting.minutes)].filter(Boolean).join(' · '));
+        if (!provider) return;
+        if (!windows.length) {
+            list.append(node('small',copy.quotaUnknown));
+            return;
+        }
+        list.append(node('small',names[provider]+' · '+windows[0].account));
+        appendWindows(list, windows);
+    }
+
     function draw(rows) {
         if (!card) return;
         const snapshot = JSON.stringify(rows.map(row => [row,old(row),renewed(row)]));
@@ -50,26 +110,10 @@
         const groups = Map.groupBy(rows, row => row.provider + '\u0000' + row.account);
         list.replaceChildren(...[...groups.values()].map(group => {
             const [first] = group, box = node('section');
-            const stale = group.every(old);
-            const sharedTime = group.every(row => row.observed === first.observed);
             const head = node('div', '', 'quotaRow');
             head.append(node('h3', (names[first.provider] || first.provider) + ' · ' + first.account));
-            if (sharedTime) head.append(node('small', fill(stale ? copy.quotaOld : copy.quotaRead, time(first.observed)), stale ? 'quotaOld' : ''));
             box.append(head);
-            if (stale) box.append(node('small', copy.quotaStale, 'quotaOld'));
-            for (const row of group) {
-                const line = node('div', '', 'quotaRow');
-                line.append(node('span', period(row.minutes)), node('strong', left(row)));
-                const bar = node('div', '', 'quotaBar'), level = node('i');
-                bar.setAttribute('aria-hidden', 'true');
-                level.style.width = (row.known ? row.remaining : 100) + '%';
-                if (!row.known) bar.dataset.level = 'unknown';
-                if (row.known && row.remaining <= 20) bar.dataset.level = row.remaining <= 5 ? 'low' : 'short';
-                bar.append(level);
-                const detail = [row.known ? '' : fill(copy.quotaLast, percent(row.remaining)), renewal(row)];
-                if (!sharedTime) detail.unshift(fill(old(row) ? copy.quotaOld : copy.quotaRead, time(row.observed)));
-                box.append(line, bar, node('small', detail.filter(Boolean).join(' · ')));
-            }
+            appendWindows(box,group,head);
             box.append(node('small', fill(copy.quotaResets, first.resets ?? copy.quotaUnknownCount)));
             return box;
         }));
@@ -82,10 +126,12 @@
         if (!chat || chat.hidden || typeof active === 'undefined' || !active) return null;
         return (active.point.activity?.client || '').toLowerCase();
     }
+    document.addEventListener('sohub-quota-identity',()=>drawSession(aged()));
     document.addEventListener('sohub-contact', () => {
+        drawSession(aged());
         const notice = document.querySelector('#quotaNotice');
         if (notice && conversation() !== null && notice.dataset.provider !== conversation()) notice.remove();
-        else void read();
+        void read();
     });
 
     const chat = document.querySelector('#conversation');
@@ -152,6 +198,7 @@
         const next = Math.min(...rows.flatMap(row=>[row.observed + fresh, row.renews]).filter(deadline=>deadline>stamp));
         if (next - stamp <= 120) expiry = setTimeout(show, (next - stamp) * 1000 + 1);
         draw(rows);
+        drawSession(rows);
         const notice = document.querySelector('#quotaNotice');
         if (!notice) return;
         const row = rows.find(item => windowKey(item) === notice.dataset.window);
@@ -169,19 +216,25 @@
     let requestId = 0;
     async function read() {
         if (ended || document.hidden) return;
-        if (readings.length) show();
+        show();
         if (!navigator.onLine) return;
         const id = ++requestId;
         const current = () => !ended && !document.hidden && id === requestId;
         try {
             const response = await fetch('/app/quota', {headers: {'X-SoHub-View': scope}, cache: 'no-store',
                 redirect: 'error', signal: AbortSignal.timeout(6000)});
-            if (!current() || response.status !== 200) return;
+            if (!current()) return;
+            if ([401,403].includes(response.status)) {
+                readings = [];
+                show();
+                return;
+            }
+            if (response.status !== 200) return;
             const result = await response.json();
             if (!current()) return;
             const date = Date.parse(response.headers.get('Date'));
             offset = Number.isFinite(date) && Math.abs(date - Date.now()) > 2000 ? date - Date.now() : 0;
-            readings = result.readings;
+            readings = Array.isArray(result.readings) ? result.readings : [];
             show();
             // Serialize the read/mark pair between tabs of the same person.
             const alert = () => { if (current()) announce(aged()); };
@@ -192,6 +245,12 @@
     document.addEventListener('sohub-ended', () => {
         ended = true;
         clearTimeout(expiry);
+        readings = [];
+        displayed = undefined;
+        if (gauge && session) {
+            gauge.hidden = session.hidden = true;
+            session.querySelector('.quotaList').replaceChildren();
+        }
         remembered = {};
         document.querySelector('#quotaNotice')?.remove();
         // Leaving or reloading the page also ends it. Only a real sign-out forgets the alerts.
@@ -200,6 +259,8 @@
     document.addEventListener('sohub-suspending', () => { leaving = true; }, true);
     window.addEventListener('pageshow', () => { leaving = false; });
     document.addEventListener('visibilitychange', read);
+    window.addEventListener('online', read);
+    document.addEventListener('resume', read);
     setInterval(read, 120000);
     void read();
 })();

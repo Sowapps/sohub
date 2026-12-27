@@ -426,7 +426,15 @@ function renderChat() {
     if (!active || blocked) return;
     $('#directory').hidden = true;
     $('#conversation').hidden = false;
-    $('#recipient').textContent = active.point.name;
+    const recipient = $('#recipient'), name = active.point.name;
+    if (recipient.textContent !== name) {
+        const suffix = /\s(?:Codex|Claude)$/.exec(name)?.[0];
+        if (suffix) {
+            const prefix = document.createElement('span');
+            prefix.textContent = name.slice(0,-suffix.length);
+            recipient.replaceChildren(prefix,suffix);
+        } else recipient.textContent = name;
+    }
     showActivity();
     $('#binding').replaceChildren(displayId(active.point.id));
     if ($('#draft') && $('#draft').value !== active.text) $('#draft').value = active.text;
