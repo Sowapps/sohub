@@ -148,9 +148,13 @@ enum Operation: string
                             'kind' => ['enum' => ['text', 'single', 'multiple']],
                             'required' => ['type' => 'boolean'],
                             'options' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 20,
-                                'description' => 'Use ["GO"] for a plan. All other choice questions require at least two options.',
+                                'description' => 'One named action or plan GO. Ordinary choice questions require at least two options.',
                                 'items' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 100]],
                             'plan' => Plan::schema(),
+                            'action' => self::object([
+                                'key' => ['type'=>'string','minLength'=>1,'maxLength'=>32],
+                                'version' => ['type'=>'integer','minimum'=>1,'maximum'=>9999],
+                            ], ['key','version']),
                         ], ['id', 'label', 'kind', 'required'])],
                         'answers' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 8, 'items' => self::object([
                             'id' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 32],

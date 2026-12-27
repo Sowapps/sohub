@@ -18,6 +18,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 MAIN = runpy.run_path(str(HERE/'forge-link.py'))
 LINKS = runpy.run_path(str(HERE/'links.py'))
+EXCHANGE = runpy.run_path(str(HERE.parent/'remote/exchange.py'))
 GUIDE = ROOT/'docs/agent.md'
 # Set for calls from the MCP bridge, which a client or its daemon launches on its own.
 MCP = False
@@ -253,8 +254,9 @@ def main(args):
         raise ValueError()
     request = LINKS['uuid_of'](args[2])
     expires = datetime.datetime.strptime(args[3],'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
-    # A plan stays open for a decision. A plain update is short lived.
-    if not time.time() < expires.timestamp() <= time.time()+(86400 if planning else 300):
+    # Validate a question's duration against its form before dispatch.
+    now = time.time()
+    if not now < expires.timestamp() <= now + (86400 if planning or question else 300):
         raise ValueError()
     LINKS['owned'](check,stat.S_ISREG,0o600)
     if json.loads(check.read_text()) != receipt:
@@ -274,8 +276,11 @@ def main(args):
     if writing:
         return dialogue(ledger,contact,json.loads(body),request,args[3])
     if question:
-        fields = json.loads(body)['form']
-        if not isinstance(fields,list) or any(not isinstance(item,dict) or 'plan' in item for item in fields):
+        payload = json.loads(body)
+        if not isinstance(payload, dict) or 'plan' in payload:
+            raise ValueError()
+        fields = EXCHANGE['questions'](payload['form'])
+        if expires.timestamp() > now + EXCHANGE['lifetime'](fields):
             raise ValueError()
     command = ['bash','-ec','if [[ -f local/runtime/env.sh ]]; then source local/runtime/env.sh; fi; '
                'exec php scripts/publish.php "$@"','sohub-agent',str(ledger),contact,request,args[3],

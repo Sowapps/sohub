@@ -179,6 +179,7 @@ $f->check($stored, 'The database refuses a form with timing');
 
 // Work plans use the same live session.
 require __DIR__.'/plan.php';
+require __DIR__.'/named-action.php';
 
 // A revoked session can no longer receive an answer.
 $closed = $ask('revoked');

@@ -11,6 +11,7 @@ import runpy
 import subprocess as sp
 import sys
 import tempfile
+import time
 import unittest
 import uuid
 from unittest.mock import patch
@@ -22,6 +23,9 @@ ADP = runpy.run_path(str(DEV/'adp.py'))
 handle, serve = BRIDGE['handle'], BRIDGE['serve']
 bridge = handle.__globals__
 agent = AGENT['resolve'].__globals__
+ACTION = dict(id='action', label='OS v1.2.3', kind='single', required=True, options=['Mettre en production'],
+              action=dict(key='os-release', version=1))
+NOTE = dict(id='note', label='Note', kind='text', required=False)
 
 
 def request(method, params=None, identifier=1):
@@ -177,13 +181,50 @@ class Dispatch(unittest.TestCase):
         self.assertIn("['--mcp', 'status']", after['content'][0]['text'])
 
 
+class QuestionCLI(unittest.TestCase):
+    def test_deadlines_and_form_validation_before_publishing(self):
+        now = 1800000000
+        args = route()
+        contact = args['contact']
+        pin = [1, 2, 'thread', 3, False]
+
+        def send(form, lifetime):
+            expiry = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now + lifetime))
+            body = json.dumps(dict(text='Example', form=form)).encode()
+            with patch.object(sys, 'stdin', io.TextIOWrapper(io.BytesIO(body))):
+                return AGENT['main'](['question', contact, args['request'], expiry])
+
+        with tempfile.TemporaryDirectory() as raw, patch.dict(os.environ, {}, clear=True), \
+                patch('time.time', return_value=now), patch.object(sp, 'run') as publish:
+            ledger = Path(raw)/'ledger'
+            receipt = ledger.parent/('agent-'+contact+'.json')
+            receipt.write_text(json.dumps(dict(client='codex', contact=contact, process=pin,
+                                               guide=AGENT['GUIDE'].stat().st_mtime_ns)))
+            receipt.chmod(0o600)
+            publish.return_value.returncode = 0
+            with patch.dict(agent, resolve=lambda: (ledger, contact, 'codex', pin)):
+                self.assertEqual(send([NOTE], 300), 0)
+                self.assertEqual(send([ACTION, NOTE], 86400), 0)
+                self.assertEqual(publish.call_args.args[0][-1], '--question')
+                self.assertEqual(json.loads(publish.call_args.kwargs['input'])['form'], [ACTION, NOTE])
+                for form, seconds in [([NOTE], 301), ([ACTION], 86401), ([ACTION], 0), ([NOTE, ACTION], 60),
+                                      ([dict(ACTION, options=[' Go '])], 60), ([dict(ACTION, plan={})], 60)]:
+                    with self.assertRaises(ValueError):
+                        send(form, seconds)
+                self.assertEqual(publish.call_count, 2)
+
+
 class OneShot(unittest.TestCase):
     """The real server runs as a child process, beside a recording stand-in for agent.py."""
 
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.folder = Path(folder.name)
+        self.folder = Path(folder.name)/'dev'
+        self.folder.mkdir(mode=0o700)
+        remote = self.folder.parent/'remote'
+        remote.mkdir()
+        (remote/'exchange.py').write_bytes((DEV.parent/'remote/exchange.py').read_bytes())
         self.server = self.folder/'sohub-mcp.py'
         self.server.write_bytes((DEV/'sohub-mcp.py').read_bytes())
         self.log = self.folder/'calls'
@@ -228,6 +269,16 @@ class OneShot(unittest.TestCase):
         code, output = self.run_call(self.input(dict(tool='sohub_post', arguments=route(message='deny'))))
         self.assertEqual((1, 'Channel unconfirmed.'), (code, output))
         self.assertEqual(1, len(self.calls()))
+
+    def test_custom_response(self):
+        def send(form):
+            return self.run_call(self.input(dict(tool='sohub_question', arguments=route(message='Example', form=form))))
+        self.assertEqual(send([ACTION, NOTE])[0], 0)
+        self.assertEqual(send([dict(ACTION, options=['go'])])[0], 1)
+        self.assertEqual(send([dict(ACTION, action=dict(key='os-release', version=True))])[0], 1)
+        (argv, body), = self.calls()
+        self.assertEqual(argv[:2], ['--mcp', 'question'])
+        self.assertEqual(json.loads(body), dict(text='Example', form=[ACTION, NOTE]))
 
     def test_ambiguous_request_never_dispatched(self):
         for text in ('{"tool":"sohub_post","tool":"sohub_status","arguments":{}}',

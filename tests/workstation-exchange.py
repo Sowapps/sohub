@@ -7,6 +7,7 @@ from pathlib import Path
 import runpy
 import time
 import unittest
+from unittest.mock import patch
 import uuid
 
 
@@ -232,6 +233,41 @@ class ExchangeTest(unittest.TestCase):
             self.receipt = patch
             with self.assertRaises(ValueError):
                 self.reply()
+
+    def test_custom_response_and_deadline(self):
+        self.exchange.step(self.receive)
+        action = dict(id='action', label='OS v1.2.3', kind='single', required=True, options=['Mettre en production'],
+                      action=dict(key='os-release', version=1))
+        notes = [dict(id='note'+str(i), label='Note', kind='text', required=False) for i in range(8)]
+        now = int(time.time())
+
+        def send(form):
+            with patch('time.time', return_value=now):
+                self.exchange.publish('question', dict(reply=self.message, message='Example', form=form))
+            request = self.calls[-1][1]
+            self.assertEqual(request['input']['in_reply_to'], self.message)
+            self.assertEqual(request['input']['content']['form'], form)
+            return request['expires_at']
+
+        self.assertEqual(send(notes), stamp(now + 300))
+        self.assertEqual(send([action]), stamp(now + 86400))
+        maximum = dict(action, options=['é'*80], action=dict(key='a'+'_'*31, version=9999))
+        self.assertEqual(send([maximum, *notes[:7]]), stamp(now + 86400))
+        before = len(self.calls)
+        invalid = [[notes[0], action], [action, *notes], [action, action]]
+        invalid += [[dict(action, options=options)] for options in
+                    ([], [''], [' '], ['a', 'b'], ['GO'], [' gO '], ['é'*81], ['a\nb'], [True], 'ok')]
+        invalid += [[dict(action, **change)] for change in
+                    (dict(required=False), dict(required=1), dict(kind='text'), dict(kind='multiple'),
+                     dict(id='other'), dict(plan={}), dict(action=None), dict(action=dict(key='a')),
+                     dict(action=dict(key='a', version=1, command='run')))]
+        invalid += [[dict(action, action=dict(key=key, version=1))] for key in
+                    ('', '1a', 'A', 'a.', 'a'*33, 'a\n', 1)]
+        invalid += [[dict(action, action=dict(key='a', version=v))] for v in (0, 10000, 1.0, True, '1')]
+        for form in invalid:
+            with self.subTest(form=form), self.assertRaises(ValueError):
+                send(form)
+        self.assertEqual(len(self.calls), before)
 
     def test_question_and_plan(self):
         self.exchange.step(self.receive)

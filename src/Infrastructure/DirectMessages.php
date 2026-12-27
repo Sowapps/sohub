@@ -115,8 +115,10 @@ final readonly class DirectMessages implements Mailbox
         if (isset($input->content->answers)) {
             $this->checkAnswers($parent, $input->content);
         }
-        if (isset($input->content->form[0]->plan)) {
-            $this->lockPlans($caller->source, $target);
+        $action = $input->content->form[0]->action ?? null;
+        if (isset($input->content->form[0]->plan) || $action) {
+            $this->lockDecisions($caller->source, $target);
+            if ($action) $this->requireCurrentAction($caller->source, $target, $action, true);
         }
         $seconds = $this->db->run(
             'SELECT EXTRACT(epoch FROM (?::timestamptz - clock_timestamp()))',
@@ -213,14 +215,16 @@ final readonly class DirectMessages implements Mailbox
         )->fetchColumn()) {
             throw new Fault('already_answered', 409, 'This question already has an answer.');
         }
+        $action = $form[0]->action ?? null;
+        $plan = $form[0]->plan ?? null;
+        if ($plan || $action) $this->lockDecisions($parent['source_id'], $parent['target_id']);
+        if ($action) $this->requireCurrentAction($parent['source_id'], $parent['target_id'], $action, false);
         if ($this->db->run('SELECT ?::timestamptz <= clock_timestamp()', [$parent['expires_at']])->fetchColumn()) {
             throw new Fault('expired', 410, 'The question is closed.');
         }
         // Only a newer card for the same plan replaces this approval. The person can keep writing meanwhile.
-        $plan = $form[0]->plan ?? null;
         if ($plan) {
             if ($form[0]->label !== 'Plan '.$plan->key.' · version '.$plan->version) throw Fault::invalid();
-            $this->lockPlans($parent['source_id'], $parent['target_id']);
         }
         if ($plan && $this->db->run(<<<'SQL'
             SELECT 1 FROM message later WHERE later.created_at > ?::timestamptz
@@ -236,7 +240,22 @@ final readonly class DirectMessages implements Mailbox
         }
     }
 
-    private function lockPlans(string $session, string $person): void
+    // The request-id replay check has already handled an exact retry. A new
+    // publication must advance the revision, even if the previous one expired.
+    private function requireCurrentAction(string $session, string $person, stdClass $action, bool $publishing): void
+    {
+        $latest = $this->db->run(<<<'SQL'
+            SELECT max((m.content #>> '{form,0,action,version}')::int)
+            FROM message m JOIN contact_point recipient ON recipient.id=m.target_id
+            JOIN contact_point owner ON owner.id=? AND owner.actor_id=recipient.actor_id
+            WHERE m.source_id=? AND m.content #>> '{form,0,action,key}'=?
+            SQL, [$person, $session, $action->key])->fetchColumn();
+        if ($publishing ? $action->version <= (int) $latest : $action->version !== (int) $latest) {
+            throw new Fault('action_set_aside', 409, 'This action revision is no longer available.');
+        }
+    }
+
+    private function lockDecisions(string $session, string $person): void
     {
         // One lock for all the devices of this person: a revision can reach another one than the first card.
         $this->db->run('SELECT pg_advisory_xact_lock(hashtextextended(? || actor_id::text, 1)) FROM contact_point WHERE id = ?', [$session, $person]);
@@ -341,7 +360,13 @@ final readonly class DirectMessages implements Mailbox
                 CASE WHEN m.source_id=s.source AND m.channel='web' THEN m.request_id END AS original_request_id,
                 CASE WHEN jsonb_exists(m.content, 'form') THEN to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END AS question_until,
                 (SELECT a.id FROM message a WHERE a.in_reply_to = m.id AND jsonb_exists(a.content, 'answers')) AS answered_by,
-                CASE WHEN m.content #>> '{form,0,plan,key}' IS NOT NULL THEN EXISTS (
+                CASE WHEN m.content #>> '{form,0,action,key}' IS NOT NULL THEN EXISTS (
+                    SELECT 1 FROM message newer JOIN contact_point recipient ON recipient.id=newer.target_id
+                    JOIN contact_point original ON original.id=m.target_id AND original.actor_id=recipient.actor_id
+                    WHERE newer.source_id=m.source_id AND newer.organization_id=m.organization_id
+                        AND newer.content #>> '{form,0,action,key}'=m.content #>> '{form,0,action,key}'
+                        AND (newer.content #>> '{form,0,action,version}')::int > (m.content #>> '{form,0,action,version}')::int
+                ) WHEN m.content #>> '{form,0,plan,key}' IS NOT NULL THEN EXISTS (
                     SELECT 1 FROM message newer JOIN delivery known ON known.message_id=newer.id
                     WHERE newer.organization_id=m.organization_id AND newer.source_id=m.source_id
                         AND newer.target_id=m.target_id AND newer.created_at>m.created_at

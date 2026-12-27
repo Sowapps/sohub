@@ -11,6 +11,9 @@ import threading
 import unicodedata
 import uuid
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from exchange import FORM, questions
+
 VERSIONS = ('2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05')
 FRAME = 262144
 INSTRUCTIONS = (
@@ -38,13 +41,6 @@ def items(schema, low, high):
     return {'type': 'array', 'minItems': low, 'maxItems': high, 'items': schema}
 
 
-FORM = items(record({
-    'id': dict(line(32), pattern='^[a-z][a-z0-9_]{0,31}$'),
-    'label': line(200), 'required': {'type': 'boolean'},
-    'kind': {'type': 'string', 'enum': ['text', 'single', 'multiple']},
-    'options': dict(items(line(100), 2, 20), uniqueItems=True,
-                    description='Required for choices. Omit for text.'),
-}, ('options',)), 1, 8)
 PLAN = record({
     'key': line(32), 'version': {'type': 'integer', 'minimum': 1, 'maximum': 9999},
     'title': line(120), 'objective': line(300), 'duration': line(40), 'progress': line(60),
@@ -55,7 +51,7 @@ MESSAGE = dict(line(16384), description='Text for the person, up to 16384 UTF-8 
 TOOLS = {
     'sohub_post': ('reply', 'Send an authorized mobile reply or update.',
                    record({'reply': REPLY, 'message': MESSAGE})),
-    'sohub_question': ('question', 'Ask the person a structured question.',
+    'sohub_question': ('question', 'Ask a structured question, optionally with a custom response button.',
                        record({'reply': REPLY, 'message': MESSAGE, 'form': FORM})),
     'sohub_plan': ('plan', 'Propose a versioned plan with one GO button and an optional report.',
                    record({'reply': REPLY, 'message': MESSAGE, 'plan': PLAN}, ('message',))),
@@ -64,6 +60,12 @@ TOOLS = {
 
 def valid(schema, value):
     """Check the closed subset of JSON Schema used above and the SoHub line rules."""
+    if schema is FORM:
+        try:
+            questions(value)
+        except ValueError:
+            return False
+        return True
     kind = schema['type']
     if kind == 'object':
         fields = schema['properties']
@@ -87,12 +89,6 @@ def valid(schema, value):
         return len(value.encode('utf-8')) <= 16384
     return (('pattern' not in schema or re.fullmatch(schema['pattern'], value) is not None)
             and all(unicodedata.category(char) not in ('Cc', 'Cf', 'Cs', 'Zl', 'Zp') for char in value))
-
-
-def valid_form(form):
-    return (len({item['id'] for item in form}) == len(form)
-            and all((item['kind'] != 'text') == ('options' in item)
-                    and item['label'].lstrip()[0] not in '!/#?@' for item in form))
 
 
 def identifier(value):
@@ -184,7 +180,7 @@ class Channel:
     def call(self, name, args):
         kind, _, schema = TOOLS[name]
         try:
-            if not valid(schema, args) or not valid_form(args.get('form', [])):
+            if not valid(schema, args):
                 return result('Invalid arguments for ' + name, True)
         except UnicodeError:
             return result('Invalid text.', True)
@@ -224,7 +220,7 @@ class Channel:
             answer = {
                 'protocolVersion': asked if asked in VERSIONS else VERSIONS[0],
                 'capabilities': {'experimental': {'claude/channel': {}}, 'tools': {}},
-                'serverInfo': {'name': 'sohub', 'version': '1.2.0-r18'},
+                'serverInfo': {'name': 'sohub', 'version': '1.2.0-r19'},
                 'instructions': INSTRUCTIONS,
             }
             self.initialized = True
@@ -294,7 +290,6 @@ def serve(source, sink, link):
 if __name__ == '__main__':
     os.umask(0o077)
     signal.signal(signal.SIGTERM, signal.default_int_handler)
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
     try:
         from workstation import connect
         if sys.argv[1:] == ['--prepare']:

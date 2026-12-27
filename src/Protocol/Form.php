@@ -39,11 +39,22 @@ final class Form
             if (isset($input->in_reply_to) && !$composite) {
                 throw Fault::invalid();
             }
-            foreach ($form as $question) {
+            foreach ($form as $index => $question) {
                 self::id($question->id, $ids);
                 self::line($question->label);
                 if (preg_match('/^[\s\p{Z}]*[!\/#?@]/u',$question->label)) throw Fault::invalid();
                 $options = $question->options ?? null;
+                if (isset($question->action)) {
+                    if ($index !== 0 || $question->id !== 'action' || isset($question->plan)
+                        || $question->kind !== 'single' || !$question->required
+                        || !preg_match('/^[a-z][a-z0-9_-]{0,31}$/D', $question->action->key)
+                        || !$options || count($options) !== 1 || mb_strlen($options[0], 'UTF-8') > 80
+                        || preg_match('/^\s*GO\s*$/iuD', $options[0])) {
+                        throw Fault::invalid();
+                    }
+                    self::line($options[0]);
+                    continue;
+                }
                 if ($question->kind === 'text') {
                     if ($options !== null) {
                         throw Fault::invalid();

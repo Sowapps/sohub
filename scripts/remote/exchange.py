@@ -54,25 +54,61 @@ def line(value, limit):
           ('Cc', 'Cf', 'Zl', 'Zp') for c in value))
 
 
+ACTION_KEY = '^[a-z][a-z0-9_-]{0,31}$'
+FORM = {'type': 'array', 'minItems': 1, 'maxItems': 8, 'items': {
+    'type': 'object', 'additionalProperties': False, 'required': ['id', 'label', 'kind', 'required'],
+    'properties': {
+        'id': {'type': 'string', 'minLength': 1, 'maxLength': 32,
+               'pattern': '^[a-z][a-z0-9_]{0,31}$', 'description': 'Unique field name.'},
+        'label': {'type': 'string', 'minLength': 1, 'maxLength': 200},
+        'kind': {'type': 'string', 'enum': ['text', 'single', 'multiple']},
+        'required': {'type': 'boolean'},
+        'options': {'type': 'array', 'minItems': 1, 'maxItems': 20, 'uniqueItems': True,
+                    'items': {'type': 'string', 'minLength': 1, 'maxLength': 100},
+                    'description': 'Omit for text. Use at least two choices unless declaring an action.'},
+        'action': {'type': 'object', 'additionalProperties': False, 'required': ['key', 'version'],
+                   'description': 'First field only. Set id to action, kind to single, required to true and '
+                                  'one button label up to 80 characters in options. GO is reserved for plans.',
+                   'properties': {'key': {'type': 'string', 'pattern': ACTION_KEY},
+                                  'version': {'type': 'integer', 'minimum': 1, 'maximum': 9999}}},
+    }
+}}
+
+
 def questions(form):
     check(isinstance(form, list) and 1 <= len(form) <= 8)
     ids = set()
-    for field in form:
-        check(isinstance(field, dict) and set(field) - {'options'} == {'kind', 'id', 'label', 'required'})
+    for index, field in enumerate(form):
+        check(isinstance(field, dict) and set(field) - {'options', 'action'} == {'kind', 'id', 'label', 'required'})
         check(isinstance(field['id'], str) and re.fullmatch('[a-z][a-z0-9_]{0,31}', field['id'])
               and field['id'] not in ids and type(field['required']) is bool)
         ids.add(field['id'])
         line(field['label'], 200)
         check(field['label'].lstrip()[0] not in '!/#?@')
+        options = field.get('options')
+        if 'action' in field:
+            action = field['action']
+            check(index == 0 and field['id'] == 'action' and field['kind'] == 'single' and field['required'])
+            check(isinstance(action, dict) and set(action) == {'key', 'version'}
+                  and isinstance(action['key'], str) and re.fullmatch(ACTION_KEY, action['key'])
+                  and revision(action['version']) <= 9999)
+            check(isinstance(options, list) and len(options) == 1)
+            line(options[0], 80)
+            check(options[0].strip().casefold() != 'go')
+            continue
         if field['kind'] == 'text':
             check('options' not in field)
             continue
-        options = field.get('options')
         check(field['kind'] in ('single', 'multiple') and isinstance(options, list) and 2 <= len(options) <= 20)
         for option in options:
             line(option, 100)
         check(len(set(options)) == len(options))
     return form
+
+
+def lifetime(form):
+    """Only a validated plan or declared action can stay open for a day."""
+    return 86400 if form and ('plan' in form[0] or 'action' in form[0]) else 300
 
 
 def proposal(plan):
@@ -277,7 +313,7 @@ class Exchange:
         recent = {k: v for k, v in self.state.get('recent', {}).items() if seconds(v['expires_at']) > now}
         if key not in recent:
             check(len(recent) < 256)
-            intent = write(now + (86400 if kind == 'plan' else 300), payload)
+            intent = write(now + lifetime(data.get('form')), payload)
             recent[key] = dict(request_id=intent['request_id'], expires_at=intent['expires_at'])
         self.state['recent'] = recent
         self.save()

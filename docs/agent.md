@@ -21,6 +21,25 @@ For a requested file or important link, include a readable message and optional 
 
 Choose one of `inline`, `icon`, `full` or `card` for one action. `row` and `stack` hold up to six. An optional icon matches the action, `link` for `open` or `download` for `download`. Keep forms and images separate from this action group. See the [mobile protocol](protocol/mobile-au.md).
 
+### Custom response button
+
+Use `sohub_question` with the usual routing fields, `message` and `form`. The following example asks for a response about a fictional release. Pressing the button sends an answer. It cannot deploy software, approve a plan or grant a client permission.
+
+```json
+{
+  "message": "Simulation only. Confirm the proposed release?",
+  "form": [
+    {"id":"action","label":"OS v1.2.3","kind":"single","required":true,
+     "options":["Release to production"],"action":{"key":"os-release","version":1}},
+    {"id":"note","label":"Note","kind":"text","required":false}
+  ]
+}
+```
+
+Declare the action in the first field exactly as shown, with your own label, single button text, key and version. The button takes 1 to 80 characters. SoHub reserves `GO` for plans, ignoring case and surrounding whitespace. The key starts with a lowercase ASCII letter and uses up to 32 lowercase ASCII letters, digits, hyphens or underscores. Use an integer version from 1 to 9999. Up to seven ordinary fields may follow. Ordinary choice questions still require at least two options.
+
+After confirming routing, the CLI command `python3 -IB scripts/dev/agent.py question CONTACT REQUEST EXPIRES_AT` takes the same object on standard input with `text` in place of `message`. Choose an expiry within five minutes for ordinary questions or up to 24 hours for a declared action or a plan.
+
 ## First use on the development host
 
 From the checkout containing **this guide**, run `python3 -IB scripts/dev/agent.py check`. It identifies the foreground caller and the paired contact. Before posting, run the printed `confirm CONTACT FINAL UPDATE` command with your answers to the routing check. Repeat it after a guide, contact or process change. The check is local. It never sends a test message or modifies the project receiving messages. If unavailable or the active thread conflicts, stop explicit publication and report the limitation locally. Keep answering normally in the original conversation.
@@ -67,7 +86,7 @@ The tools are listed even without a link. A call then fails without sending anyt
 
 ## Starting approved work
 
-For an approved long task from a phone, send one explicit start message through MCP immediately after the routing check. Use `python3 -IB scripts/dev/agent.py start CONTACT REQUEST EXPIRES_AT` with the same arguments as a separate update. On standard input give the short operator-facing objective on the first line and the duration, local estimated finish and active assignments below it. Use the operator’s language. The launcher retries an unconfirmed start once while the same process, routing check and deadline remain valid. Keep the same request ID, deadline and input on any later uncertain retry. A status sample cannot identify the intended task. Do not send a second start if one has already been accepted. A question, a draft or an unapproved proposal alone does not start work.
+For an approved long task from a phone, send one explicit start message through MCP immediately after the routing check. Use `python3 -IB scripts/dev/agent.py start CONTACT REQUEST EXPIRES_AT` with the same arguments as a separate update. On standard input give the short operator-facing objective on the first line and the start details below it. The caller chooses the wording and format in the operator’s language. The launcher retries an unconfirmed start once while the same process, routing check and deadline remain valid. Keep the same request ID, deadline and input on any later uncertain retry. A status sample cannot identify the intended task. Do not send a second start if one has already been accepted. A question, a draft or an unapproved proposal alone does not start work.
 
 ## Separate update
 
