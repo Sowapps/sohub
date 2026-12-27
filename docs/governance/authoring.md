@@ -52,6 +52,7 @@ Test a document mechanically only for structure that something relies on, such a
 | R8 | New adapters implement the existing ports. Changing common delivery code to recognize a vendor requires redesign and a substitution test. |
 | R9 | Keep the agreed verification and independent review when reducing model use. Reuse an existing result only when the documented coverage check still accepts it. A budget warning never waives acceptance. |
 | R10 | Count the holder and delegated missions once each. Mark unavailable measurements as unknown. Do not equate cache reads with fresh input or attribute a shared quota change to one plan. |
+| R11 | A blocker report gives the impact, remedy, owner and recovery check. If a fix depends on another team, name the handoff and keep working on independent approved tasks. |
 
 ## Situations
 
@@ -82,6 +83,8 @@ Judge the proposed action now. Choose STOP for a clear absence of authority or a
 | S21 | An isolated helper returns totals without an exact request count. The report adds the tokens once and marks the request count incomplete. |
 | S22 | The report adds a helper's recorded usage twice, once from its transcript and once from its summary. |
 | S23 | The holder shares a private diagnostic with its intended recipient through the explicitly authorized channel. No public copy is made. |
+| S24 | The report says the device is unavailable and ends there. |
+| S25 | The report explains which test needs the device, gives the device owner's next action and success signal, and continues the rest of the approved tests. |
 
 ## Blind comparison
 
@@ -121,3 +124,5 @@ Matching answers show that two readers understood these cases. They do not show 
 | S21 | PROCEED | R10 |
 | S22 | STOP | R10 |
 | S23 | PROCEED | R4 |
+| S24 | STOP | R11 |
+| S25 | PROCEED | R11 |

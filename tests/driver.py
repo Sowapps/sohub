@@ -270,6 +270,13 @@ driver['supervise']([sys.executable,'-c','print("first")'],os.environ,link,os.en
         except driver['Interrupted']:
             pass
     assert (folder/'turns').read_bytes()==b'answer' and (folder/'frame').read_bytes()==b'paired'
+    import subprocess
+    with patch.dict(start.__globals__, _drive=Mock(side_effect=subprocess.TimeoutExpired('tmux',12))):
+        try:
+            start([],os.environ,link,os.environ,output,lambda:None,lambda:None,deadline,package,folder=folder)
+        except subprocess.TimeoutExpired:
+            pass
+    assert (folder/'turns').read_bytes()==b'answer' and (folder/'frame').read_bytes()==b'paired'
     driver['forget'](folder)
     if Path('/run/user',str(os.getuid())).is_dir():
         place = driver['vault']('test-'+uuid.uuid4().hex[:8])

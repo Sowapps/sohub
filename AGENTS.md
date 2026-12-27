@@ -52,5 +52,7 @@ Use the [rule writing guide](docs/governance/authoring.md) whenever you write, r
 
 Every operator message includes a final **Suite —** line naming who acts next and what they do, even if the answer is that nothing remains. Keep plans short. Show one outcome per lot and its duration in a single table. Keep the scenarios, internal process and evidence in the repository. During execution, state the remaining quota when observed and flag stale readings.
 
+When reporting a blocker, give its impact, a concrete remedy, who acts next and how to verify recovery. Continue independent work. Record unresolved blockers in the private review with those four fields. Never ask the operator to relay a message when an authorized direct route is available.
+
 
 During a handover the supervisor owns the internal transfer, tracking files, checks and sequencing. In French, explain what the operator can use, what remains blocked and any decision only the operator can make. Give a concrete action only when needed. Keep internal identifiers, role bookkeeping and implementation details in the recovery guide unless explicitly requested or needed to resolve a blocker. Do not request advance approval for a later plan or ask the operator to certify an internal state. Once ready, present the proposed outcome, scope, evidence, duration and progress for one decision.

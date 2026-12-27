@@ -150,7 +150,9 @@ def supervise(command, env, link, host, messages, monitor, recheck, until, packa
         try:
             with os.fdopen(fd, 'r+b') as turns:
                 return _drive(command, env, link, host, messages, monitor, recheck, until, package, turns.fileno(), renew, folder)
-        except Interrupted:
+        except (Interrupted, sp.TimeoutExpired):
+            # A stalled local probe says nothing about an authorized pairing.
+            # The guard still has to revalidate the process, server and frame.
             retain = (folder/'frame').is_file()
             raise
         finally:
@@ -294,7 +296,7 @@ def _drive(command, env, link, host, messages, monitor, recheck, until, package,
                 offer.stdin.close()
             for process in (driver, offer):
                 if process and process.poll() is None:
-                    if process is driver and folder is not None and not isinstance(sys.exception(), Interrupted):
+                    if process is driver and folder is not None and not isinstance(sys.exception(), (Interrupted, sp.TimeoutExpired)):
                         process.send_signal(signal.SIGINT)
                     else:
                         process.terminate()

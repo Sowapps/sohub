@@ -88,6 +88,18 @@ def changes(root,base,head):
     return names(base,head), names(head)
 
 
+def blockers(review):
+    """Check actionable private handoffs without disclosing their content."""
+    rows = review.get('blockers', [])
+    if not isinstance(rows, list) or any(
+        not isinstance(row, dict) or any(not isinstance(row.get(key), str) or not row[key].strip()
+        for key in ('impact', 'remedy', 'owner', 'check')) for row in rows
+    ):
+        raise ValueError('Each blocker needs impact, remedy, owner and recovery check.')
+    return len(rows)
+
+
+
 def decisions(review, root=ROOT):
     """Verify private locators and their public evidence without printing either."""
     rows = review.get('decisions')
@@ -137,6 +149,7 @@ def main(phase):
         print('Challenge the need, permissions, simpler alternative and measured baseline.')
         return
     record = json.loads(path.read_text())
+    print(blockers(record.get('review', {})), 'documented blockers')
     try:
         print(decisions(record.get('review',{})))
     except ValueError as error:

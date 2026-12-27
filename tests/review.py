@@ -4,6 +4,14 @@ import runpy
 import tempfile
 
 review = runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/dev/review.py'))
+issue = dict(impact="Device test pending", remedy="Open the app", owner="Tester", check="Chat visible")
+assert review['blockers']({'blockers':[issue]}) == 1
+for key in issue:
+    try:
+        review['blockers']({'blockers':[dict(issue, **{key:' '})]})
+    except ValueError:
+        continue
+    raise AssertionError('Incomplete blocker accepted')
 with tempfile.TemporaryDirectory() as work:
     folder=Path(work)
     head='a'*40
