@@ -67,6 +67,8 @@ final class LaunchRecovery {
             return;
         }
         action.setOnClickListener(view -> {
+            if (activity.isFinishing() || activity.isDestroyed()) return;
+            action.setOnClickListener(null);
             try {
                 activity.startActivity(browser);
                 activity.finish();
@@ -81,6 +83,8 @@ final class LaunchRecovery {
         ((TextView) activity.findViewById(R.id.recovery_detail)).setText(R.string.missing_detail);
         action.setText(R.string.missing_action);
         action.setOnClickListener(view -> {
+            if (activity.isFinishing() || activity.isDestroyed()) return;
+            action.setOnClickListener(null);
             try {
                 activity.startActivity(new Intent(Settings.ACTION_SETTINGS));
                 activity.finish();

@@ -7,7 +7,22 @@ final class LaunchState {
     private Phase phase = Phase.WAITING;
     private boolean visible = true; // No proof of a handoff before the first pause.
     private boolean retried;
+    private boolean launcherReturned;
     private String failure = "no-provider";
+
+    // LauncherActivity.launchTwa keeps working on shortcuts after TwaLauncher.launch has
+    // returned. A failure there must leave the pending connection, retry or recovery alone.
+    boolean request(Runnable launch) {
+        launcherReturned = false;
+        try {
+            launch.run();
+            return true;
+        } catch (RuntimeException unavailable) {
+            return launcherReturned;
+        }
+    }
+
+    void launcherReturned() { launcherReturned = true; }
 
     void connecting() { failure = "connection"; }
     void preparing() { failure = "preparation"; }

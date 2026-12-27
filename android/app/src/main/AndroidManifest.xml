@@ -42,6 +42,12 @@
             <meta-data android:name="android.support.customtabs.trusted.SMALL_ICON" android:resource="@drawable/notice"/>
         </service>
         <activity android:name="com.google.androidbrowserhelper.trusted.NotificationPermissionRequestActivity"/>
+        <!-- Browser Helper toggles this component after dispatch, even without site settings support. -->
+        <activity android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity"
+                android:enabled="false" android:exported="false">
+            <meta-data android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL"
+                    android:value="@string/launch_url"/>
+        </activity>
         <!-- The browser binds it while the application is on screen. It hands out nothing by itself. -->
         <service android:name=".SpeechService" android:exported="true"/>
     </application>

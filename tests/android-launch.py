@@ -1,9 +1,10 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
-"""Run production callback code against the cached Android Browser Helper. No device or signing."""
+"""Exercise the cached Android Browser Helper and production recovery. No device or signing."""
 import os
 from pathlib import Path
 import subprocess
 import tempfile
+import xml.etree.ElementTree as ET
 import zipfile
 
 
@@ -13,17 +14,117 @@ TOOLS = Path(os.environ['SOHUB_ANDROID_TOOLS']).resolve()
 CACHE = TOOLS / 'cache/caches/modules-2/files-2.1'
 # An immediate Handler makes the helper's posted exception observable by the calling test.
 FRAMEWORK = {
-    'Bundle': '''public class Bundle {
+    'android.os.Bundle': '''public class Bundle {
         public static final Bundle EMPTY = new Bundle();
         private final java.util.Map<String, String> values = new java.util.HashMap<>();
         public String getString(String key) { return values.get(key); }
         public void putString(String key, String value) { values.put(key, value); }
         public void putBoolean(String key, boolean value) { values.put(key, Boolean.toString(value)); }
     }''',
-    'Looper': 'public class Looper { public static Looper getMainLooper() { return new Looper(); } }',
-    'Handler': '''public class Handler {
+    'android.os.Looper': 'public class Looper { public static Looper getMainLooper() { return new Looper(); } }',
+    'android.os.Handler': '''public class Handler {
         public Handler(Looper looper) {}
         public boolean post(Runnable action) { action.run(); return true; }
+    }''',
+    'android.os.Build': '''public class Build {
+        public static class VERSION { public static int SDK_INT = 29; }
+    }''',
+    'android.content.Context': '''public class Context {
+        public final android.content.pm.PackageManager pm = new android.content.pm.PackageManager();
+        public android.content.pm.PackageManager getPackageManager() { return pm; }
+        public Object getSystemService(Class<?> type) { return new android.content.pm.ShortcutManager(); }
+        public String getPackageName() { return "test.sohub"; }
+        public String getString(int resource) { return "https://example.invalid/app/"; }
+        public String getString(int resource, Object... args) { return ""; }
+    }''',
+    'android.content.ComponentName': '''public class ComponentName {
+        public final String name;
+        public ComponentName(Context context, Class<?> type) { name = type.getName(); }
+    }''',
+    'android.content.pm.ShortcutManager': '''public class ShortcutManager {
+        public void removeDynamicShortcuts(java.util.List<String> ids) {}
+    }''',
+    'android.content.pm.PackageManager': '''import android.content.*;
+        import java.util.*;
+        public class PackageManager {
+            public static final int MATCH_DEFAULT_ONLY = 65536;
+            public final Set<String> declared = new HashSet<>();
+            public final List<ResolveInfo> browsers = new ArrayList<>();
+            public int setting;
+            public void setComponentEnabledSetting(ComponentName target, int state, int flags) {
+                if (!declared.contains(target.name)) throw new IllegalArgumentException(target.name);
+                setting = state;
+            }
+            public List<ResolveInfo> queryIntentServices(Intent intent, int flags) {
+                return List.of(new ResolveInfo("test.browser"));
+            }
+            public List<ResolveInfo> queryIntentActivities(Intent intent, int flags) { return browsers; }
+            public ResolveInfo resolveActivity(Intent intent, int flags) {
+                return browsers.isEmpty() ? null : browsers.get(0);
+            }
+        }''',
+    'android.content.pm.ResolveInfo': '''public class ResolveInfo {
+        public final ActivityInfo activityInfo = new ActivityInfo();
+        public ResolveInfo(String name) { activityInfo.packageName = name; }
+    }''',
+    'android.content.pm.ActivityInfo': '''public class ActivityInfo {
+        public String packageName;
+        public boolean exported = true;
+    }''',
+    'android.content.Intent': '''import android.net.Uri;
+        public class Intent {
+            public static final String ACTION_VIEW = "view", CATEGORY_BROWSABLE = "browse", EXTRA_INITIAL_INTENTS = "extra";
+            public String action, target;
+            public Uri data;
+            public Intent(String action) { this.action = action; }
+            public Intent(String action, Uri data) { this(action); this.data = data; }
+            public Intent(Context context, Class<?> type) { target = type.getName(); }
+            public Intent setAction(String name) { action = name; return this; }
+            public Intent setPackage(String name) { target = name; return this; }
+            public Intent addCategory(String category) { return this; }
+            public Intent putExtra(String name, Intent[] extra) { throw new AssertionError(); }
+            public static Intent createChooser(Intent first, String title) { throw new AssertionError(); }
+        }''',
+    'android.net.Uri': '''public record Uri(String value) {
+        public static Uri parse(String value) { return new Uri(value); }
+    }''',
+    'android.view.View': '''public class View {
+        public static final int GONE = 8;
+        public interface OnClickListener { void onClick(View view); }
+        private OnClickListener listener;
+        public void setOnClickListener(OnClickListener listener) { this.listener = listener; }
+        public void click() { if (listener != null) listener.onClick(this); }
+        public void setVisibility(int visibility) {}
+    }''',
+    'android.widget.TextView': '''public class TextView extends android.view.View {
+        public void setText(Object text) {}
+    }''',
+    'android.widget.Button': 'public class Button extends TextView {}',
+    'android.app.Activity': '''import android.content.*;
+        public class Activity extends Context {
+            public final android.widget.Button action = new android.widget.Button();
+            public final java.util.List<Intent> opened = new java.util.ArrayList<>();
+            public boolean refuse;
+            public boolean finished;
+            public void finish() { finished = true; }
+            public boolean isFinishing() { return finished; }
+            public boolean isDestroyed() { return false; }
+            public void setContentView(int layout) {}
+            public android.widget.Button findViewById(int id) { return action; }
+            public void startActivity(Intent intent) {
+                if (refuse) throw new IllegalStateException();
+                opened.add(intent);
+            }
+        }''',
+    'com.sowapps.sohub.BuildConfig': 'class BuildConfig { static final String VERSION_NAME = "test"; }',
+    'com.sowapps.sohub.R': '''class R {
+        static class layout { static int recovery; }
+        static class id { static int recovery_title, recovery_version, recovery_action, recovery_detail; }
+        static class string {
+            static int failure_provider, failure_connection, failure_preparation, failure_timeout, failure_returned,
+                failure_navigation, failure_browser, failure_refused, failure_launch, failure_share, recovery_title,
+                recovery_detail, recovery_version, launch_url, missing_action, missing_title, missing_detail;
+        }
     }''',
 }
 
@@ -47,9 +148,25 @@ with tempfile.TemporaryDirectory() as folder:
         *CACHE.glob('androidx.annotation/annotation-jvm/1.9.1/*/annotation-jvm-1.9.1.jar'),
         *CACHE.glob('org.jetbrains.kotlin/kotlin-stdlib/2.2.10/*/kotlin-stdlib-2.2.10.jar'),
     ]))
-    for name, body in FRAMEWORK.items():
-        (temp / (name + '.java')).write_text('package android.os; ' + body)
+    # The recovery policy depends on the ordering in the installed helper.
+    code = subprocess.check_output([TOOLS / 'jdk/bin/javap', '-classpath', classpath, '-c',
+                                    'com.google.androidbrowserhelper.trusted.LauncherActivity'], text=True)
+    launch = code.split('protected void launchTwa();', 1)[1].split('\n\n', 1)[0]
+    assert launch.index('TwaLauncher.launch:') < launch.index('ManageDataLauncherActivity.addSiteSettingsShortcut:')
+    for path, body in FRAMEWORK.items():
+        package, name = path.rsplit('.', 1)
+        (temp / (name + '.java')).write_text('package ' + package + '; ' + body)
     subprocess.run([TOOLS / 'jdk/bin/javac', '-proc:none', '-classpath', classpath, '-d', temp, *temp.glob('*.java'),
-                    SOURCES / 'LaunchState.java', SOURCES / 'LaunchCallback.java',
-                    ROOT / 'tests/android/LaunchTest.java'], check=True)
-    subprocess.run([TOOLS / 'jdk/bin/java', '-ea', '-classpath', classpath, 'com.sowapps.sohub.LaunchTest'], check=True)
+                    SOURCES / 'LaunchState.java', SOURCES / 'LaunchCallback.java', SOURCES / 'LaunchRecovery.java',
+                    ROOT / 'tests/android/LaunchTest.java', ROOT / 'tests/android/DispatchTest.java'], check=True)
+    java = [TOOLS / 'jdk/bin/java', '-ea', '-classpath', classpath]
+    subprocess.run([*java, 'com.sowapps.sohub.LaunchTest'], check=True)
+    android = '{http://schemas.android.com/apk/res/android}'
+    manifest = ET.parse(ROOT / 'android/app/src/main/AndroidManifest.xml')
+    declared = {item.attrib[android + 'name']: item for item in manifest.findall('application/activity')}
+    subprocess.run([*java, 'com.sowapps.sohub.DispatchTest', *declared], check=True)
+    settings = declared['com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity']
+    assert settings.get(android + 'exported') == settings.get(android + 'enabled') == 'false'
+    assert settings.find('intent-filter') is None
+    assert any(item.get(android + 'name') == 'android.support.customtabs.trusted.MANAGE_SPACE_URL'
+               and item.get(android + 'value') == '@string/launch_url' for item in settings.findall('meta-data'))

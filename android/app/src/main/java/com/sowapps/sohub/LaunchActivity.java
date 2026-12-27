@@ -65,11 +65,7 @@ public final class LaunchActivity extends LauncherActivity {
 
     private void open() {
         if (isFinishing() || isDestroyed() || state.phase() != LaunchState.Phase.WAITING) return;
-        try {
-            launchTwa();
-        } catch (RuntimeException unavailable) {
-            recover("launch-refused");
-        }
+        if (!state.request(this::launchTwa)) recover("launch-refused");
     }
 
     @Override
@@ -93,6 +89,7 @@ public final class LaunchActivity extends LauncherActivity {
                     }
                 };
                 super.launch(builder, callback, progress, LaunchActivity.this::started, fallback);
+                state.launcherReturned();
             }
         };
     }

@@ -5,7 +5,9 @@
 
 Android Browser Helper 2.8.0 queries HTTP handlers and Custom Tabs services. The recovery screen queries HTTPS separately. Declare all three queries. Use the local mark until handoff, avoiding any dependency on exchanging a second splash file with the provider. The helper keeps its browser selection, origin checks and notification delegation. A plain home launch can retry a failed connection once before intent preparation. A failed selection, interrupted share, failed navigation or early return goes to the corresponding recovery explanation. Never retry a share after an uncertain handoff. Keep the reason after recreation.
 
-The previous candidate reached recovery on a physical device. The generic screen did not identify a specific failure. Verify full-screen launch and subsequent resume on the target device before closing that case.
+The r17 recovery screen on a phone identified a synchronous launch exception. In Android Browser Helper 2.8.0, `LauncherActivity.launchTwa` updates the site settings shortcut after `TwaLauncher.launch` returns. Both enabling and disabling the shortcut involve changing the state of `ManageDataLauncherActivity`. The library manifest omits that component. SoHub now declares it disabled and private, with the public home URL for site settings. The helper can enable it for compatible browsers.
+
+An exception after the inner launcher returns leaves the pending connection, scheduled retry or recovery in place. The normal timeout still applies. An earlier exception still leads to recovery. The host test reproduces a refusal for an undeclared component. Only a device run can establish the actual cause on the phone and verify full-screen launch, Back and subsequent resume.
 
 The application shows the same pages as the browser, full screen, with the browser engine of the phone. The person keeps their sign-in and their notifications. No store: one signed file.
 
@@ -93,6 +95,6 @@ Use a test account and invented content only. Note the date, the phone model, th
 
 ## Device evidence
 
-After an Android build, run `python3 -IB tests/android-launch.py` with `SOHUB_ANDROID_TOOLS` set. It uses the two existing browser libraries and JDK from the build environment. A synthetic browser event reproduces the default helper exception on a host JVM. A simulated Android handler runs posted callbacks immediately. The test checks the replacement callback, early return, successful completion, errors and late notifications. It exercises no real Android lifecycle or browser.
+After an Android build, run `python3 -IB tests/android-launch.py` with `SOHUB_ANDROID_TOOLS` set. It uses the two cached browser libraries and the build JDK. The real shortcut method runs against a simulated package manager that rejects missing activities, then uses the declarations from the application manifest. The test covers both component state changes, the exception boundary across retries, a double tap on browser recovery and fallback to settings. An immediate handler also exercises the default helper exception, replacement callback, early return, successful completion, errors and late notifications. This host JVM test exercises no real Android lifecycle or browser.
 
 A development host may have neither a connected phone nor an emulator. Offline tests (`python3 tests/android-check.py`) use fixtures: they do not show that the commands of a real phone give those formats. A real phone is needed for the start, the address bar, sharing, notifications, the speed and download of speech and the update. The infrastructure owner provisions test resources. The device checks do not sign in or read private messages.
