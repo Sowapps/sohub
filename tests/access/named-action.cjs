@@ -76,6 +76,8 @@ module.exports = async function namedAction(context,base) {
         await drawer.locator('.drawerDetail [data-state=answered]').waitFor();
         await page.keyboard.press('Escape');
         await drawer.waitFor({state:'hidden'});
+        // The native close event restores the live card after the dialog disappears.
+        await page.locator('#history .questionCard[inert]').waitFor({state:'detached',timeout:1500});
         assert.equal(await card(2).getAttribute('data-state'),'answered');
         assert.equal(await card(2).locator('button:visible').count(),0);
         assert.equal(writes.length,2);

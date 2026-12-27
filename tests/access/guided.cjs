@@ -97,6 +97,8 @@ module.exports = async function guided(context, base) {
         assert(await detail.locator('.planAlternative').isHidden());
         await page.keyboard.press('Escape');
         await drawer.waitFor({state:'hidden'});
+        // The native close event restores the live card after the dialog disappears.
+        await page.locator('#history .questionCard[inert]').waitFor({state:'detached',timeout:1500});
         assert.equal(await cards.count(),1);
         assert.equal(await page.locator('#history article:visible').first().locator('.planCard').count(),1);
         assert.equal(sends.length,0);
@@ -111,7 +113,9 @@ module.exports = async function guided(context, base) {
         await drawer.locator('.planCard[data-state=answered]').waitFor();
         await page.keyboard.press('Escape');
         await drawer.waitFor({state:'hidden'});
-        await page.waitForFunction(()=>document.querySelector('.planCard')?.dataset.state==='answered');
+        // The native close event restores the live card after the dialog disappears.
+        await page.locator('#history .questionCard[inert]').waitFor({state:'detached',timeout:1500});
+        await page.waitForFunction(()=>document.querySelector('#history .planCard')?.dataset.state==='answered');
         assert.equal(sends.length,1);
         assert.equal(sends[0].in_reply_to,revised.id);
         assert.deepEqual(sends[0].content.answers,[{id:'decision',values:['GO']}]);
