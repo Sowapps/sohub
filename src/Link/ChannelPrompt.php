@@ -28,18 +28,6 @@ final readonly class ChannelPrompt implements GuardedPrompt, DeliveryReadiness
         return [$stat['dev'], $stat['ino']];
     }
 
-    // Query the connected descriptor. A private path alone cannot identify its receiver.
-    private function paired($peer): bool
-    {
-        $process = @proc_open(['python3', '-IB', __DIR__.'/../../scripts/dev/channel-peer.py'],
-            [0=>['file','/dev/null','r'], 1=>['pipe','w'], 2=>['file','/dev/null','w'], 3=>$peer], $pipes);
-        if (!is_resource($process)) return false;
-        $identity = trim(stream_get_contents($pipes[1]));
-        fclose($pipes[1]);
-        return proc_close($process) === 0 && preg_match('/^([1-9][0-9]*) ([01])$/D', $identity, $match)
-            && ($this->receiver)((int)$match[1], $match[2] === '1');
-    }
-
     public function ready(?string $delivery = null, ?int $guideAt = null): bool
     {
         return $this->listener() !== null && ($this->eligible)($guideAt);
@@ -72,7 +60,7 @@ final readonly class ChannelPrompt implements GuardedPrompt, DeliveryReadiness
         $peer = @stream_socket_client('unix://'.$this->path, timeout: 1);
         if (!$peer) return Submission::Deferred;
         try {
-            if (!stream_set_timeout($peer, 2) || !$this->paired($peer) || !($this->eligible)($notice ? null : $request->guideAt)
+            if (!stream_set_timeout($peer, 2) || !LocalPeer::paired($peer, $this->receiver) || !($this->eligible)($notice ? null : $request->guideAt)
                 || $socket !== $this->listener() || time() >= $request->deadline) return Submission::Deferred;
             return @fwrite($peer, $wire) === strlen($wire) && @fgets($peer, 8) === "ok\n"
                 ? Submission::Transmitted : Submission::Unknown;

@@ -83,6 +83,18 @@ final class HostSession implements PublisherSession
         return !$this->ended && !$this->closing && time() < $this->until;
     }
 
+    /** Recheck the exact contact, instance and current device grants before a private read. */
+    public function verifyContact(): void
+    {
+        $op = Operation::Observe;
+        $response = Json::object($this->host->exchange($op,
+            ['contact_point_id'=>$this->contact, 'instance'=>$this->instance]));
+        Contract::received($op, $response);
+        if ($response->result->id !== $this->contact || !$this->observe()) {
+            throw new UnexpectedValueException('Unconfirmed session.');
+        }
+    }
+
     // After recovery is armed an inconclusive probe must not retire the
     // remote contact. The supervisor independently checks the exact process.
     public function supervised(): void

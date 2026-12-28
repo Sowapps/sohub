@@ -21,8 +21,15 @@ try {
     }
 }
 $host = new class implements DeliveryTransport {
+    public bool $revoked = false;
+    public array $binding;
     public function exchange(Operation $operation, array $parameters): string
     {
+        if ($operation === Operation::Observe && $parameters === $this->binding) {
+            if ($this->revoked) throw new RuntimeException('Revoked fixture.');
+            return json_encode(['result'=>['id'=>$parameters['contact_point_id'], 'mode'=>'explicit', 'detail'=>'dialogue',
+                'revision'=>1, 'incomplete'=>false]], JSON_THROW_ON_ERROR);
+        }
         if ($operation !== Operation::Register) {
             throw new LogicException('Unexpected host operation');
         }
@@ -63,6 +70,10 @@ $make = static function (string $text, ?int $guideAt = null, int $count = 0) use
 $pending = null;
 $waiting = [];
 while ($line = fgets(STDIN)) {
+    if (str_starts_with($line, 'incoming-')) {
+        require __DIR__.'/terminal-incoming.php';
+        continue;
+    }
     if (in_array(trim($line), ['hub-queue', 'native-queue'], true)) {
         $checkpoint = new Sowapps\SoHub\Link\TurnBuffer(fopen('php://temp','w+b'), [$session->instance]);
         $prompt->attach($checkpoint);

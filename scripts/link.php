@@ -118,8 +118,9 @@ try {
     $unavailable = false;
     $queue = getenv('SOHUB_SESSION_HUB_QUEUE');
     $stopping = static function () use (&$stop): bool { return $stop; };
+    $incoming = $outbound && $session->recipient && !$channel;
     $prompt = new TmuxPrompt($session, $log, $images ? $host : null, $steering, $recovered ?? null, $boundary ?? null,
-        hubQueue: $steering && ($queue === '1' || ($queue === false && $forge)), stopping: $stopping);
+        hubQueue: $steering && ($queue === '1' || ($queue === false && $forge)), stopping: $stopping, incomingMcp: $incoming);
     // A channel has no terminal writes and no automatic final reply. Select only once per registration.
     $input = $channel ? new Sowapps\SoHub\Link\ChannelPrompt($ledger, $session->contact, $session->instance,
         static function (?int $guideAt) use ($session, $log, $steering): bool {
@@ -129,7 +130,8 @@ try {
         }, $editor->ownsChannel(...), $steering) : $prompt;
     $driver = new LocalDelivery($ledger, $session->contact, $session->instance, $input);
     $publisher = $outbound && $session->recipient
-        ? new Sowapps\SoHub\Link\LocalPublisher($ledger, $session, $reply) : null;
+        ? new Sowapps\SoHub\Link\LocalPublisher($ledger, $session, $reply, $incoming ? $prompt : null,
+            Sowapps\SoHub\Link\LocalPeer::messageReader(...)) : null;
     $automatic = $publisher?->automatic($reply) ?? $reply;
     // An experimental channel with steering cannot prove the audience of a joined turn.
     $notices = $publisher && !($channel && $steering) ? new Sowapps\SoHub\Link\PeerNotices(
@@ -160,11 +162,7 @@ try {
     unset($sessionKey,$credential);
     if ($resuming) {
         // Reconfirm the exact device and instance before reporting availability.
-        $op = Sowapps\SoHub\Protocol\Operation::Observe;
-        $result = Sowapps\SoHub\Protocol\Json::object($host->exchange($op,
-            ['contact_point_id'=>$session->contact,'instance'=>$session->instance]));
-        Sowapps\SoHub\Protocol\Contract::received($op,$result);
-        if ($result->result->id !== $session->contact) throw new RuntimeException();
+        $session->verifyContact();
         fwrite(STDERR, "Original session verified by server.\n");
     }
     $turns = getenv('SOHUB_TURNS_FD');

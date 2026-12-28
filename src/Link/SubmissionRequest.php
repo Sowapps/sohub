@@ -55,7 +55,42 @@ final readonly class SubmissionRequest
             $this->guideAt, $this->parent, $this->excerpt, following: $this->following, nativeQueue: $this->nativeQueue);
     }
 
-    /** A text the terminal line cannot carry travels as a private file, like an image. */
+    /** Preserve each original caption, separately from any local image paths. */
+    public function incomingPages(): array
+    {
+        // A client can truncate a large MCP result even when the bridge received every byte.
+        // Leave room for JSON escaping, image IDs and the client's own wrapper.
+        $pages = [];
+        $remaining = 0;
+        foreach ([$this, ...$this->following] as $part) {
+            $text = $part->text;
+            while ($text !== '') {
+                if ($remaining < 4) {
+                    $pages[] = [];
+                    $remaining = 4096;
+                }
+                $piece = mb_strcut($text, 0, $remaining, 'UTF-8');
+                $pages[array_key_last($pages)][] = ['id'=>$part->message, 'text'=>$piece, 'images'=>$part->images];
+                $remaining -= strlen($piece);
+                $text = substr($text, strlen($piece));
+            }
+        }
+        return $pages;
+    }
+
+    public function withMessageCue(array $paths): self
+    {
+        $images = array_merge($this->images, ...array_column($this->following, 'images'));
+        if (count($images) !== count($paths)) throw new \LogicException('Incomplete attachments.');
+        $cue = new self($this->delivery, $this->revision, $this->attempt, $this->message, $this->contact,
+            $this->instance, $this->channel,
+            'Read the full mobile text via sohub_message with message_id='.$this->message
+            .' and the contact from sohub_status after sohub_route. Read every page. Reply once. For older tools see the agent guide.',
+            $this->deadline, $images, $this->guideAt, $this->parent, $this->excerpt, nativeQueue: $this->nativeQueue);
+        return $images ? $cue->withPaths($paths) : $cue;
+    }
+
+    /** A terminal without a paired local publisher retains the private file fallback. */
     public function withTextFile(string $path): self
     {
         return new self($this->delivery, $this->revision, $this->attempt, $this->message, $this->contact,

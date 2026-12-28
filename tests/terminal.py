@@ -85,6 +85,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.server.references.append(match[1])
                 matched = 'Forced batch' if len(items) == 4 else 'Ordered batch'
                 break
+            if match and 'via sohub_message' in match[2]:
+                assert 'message_id='+match[1] in match[2] and '.txt' not in match[2] and '/private' not in match[2]
+                self.server.references.append(match[1])
+                matched = 'Message cue'
+                break
             if match and 'Full message from the phone' in match[2]:
                 # A text the line cannot carry. The model sees only a private file path.
                 body = match[2] if isinstance(match,tuple) else json.loads(match[2])
@@ -157,8 +162,14 @@ class Handler(BaseHTTPRequestHandler):
             text = 'Four messages received'
         if matched and matched.startswith('queue '):
             text = 'Reply to '+matched
+        tool = self.server.mobile_call(chat) if getattr(self.server, 'mobile_call', None) else None
+        if tool:
+            tool_id = tool[0]+'_'+str(tool[1].get('page', 0))
         if self.path.startswith('/v1/responses'):
             msg=dict(id='msg_1',type='message',role='assistant',status='completed',content=[dict(type='output_text',text=text,annotations=[])])
+            if tool:
+                msg = dict(id='fc_'+tool_id, type='function_call', namespace='mcp__sohub_session', name=tool[0],
+                           call_id='call_'+tool_id, arguments=json.dumps(tool[1]))
             if self.server.approval:
                 self.server.approval = False
                 msg=dict(id='fc_fixture',type='function_call',name='exec_command',call_id='call_demo',
@@ -178,6 +189,10 @@ class Handler(BaseHTTPRequestHandler):
               dict(type='message_stop')]
         else:
             return self.send_error(404)
+        if self.path.startswith('/v1/messages') and tool:
+            events[1]['content_block'] = dict(type='tool_use', id='toolu_'+tool_id, name='mcp__sohub-session__'+tool[0], input={})
+            events[2]['delta'] = dict(type='input_json_delta', partial_json=json.dumps(tool[1]))
+            events[4]['delta']['stop_reason'] = 'tool_use'
         if self.path.startswith('/v1/messages') and self.server.approval and obj.get('tools'):
             self.server.approval = False
             events[1]['content_block']=dict(type='tool_use',id='toolu_123',name='Write',input={})
@@ -208,7 +223,7 @@ def interruptible():
     for number in signals:
         signal.signal(number, stop)
 
-def probe(client, browser=False, full=False, left=False, shell=False, latency=False, discovery=False):
+def probe(client, browser=False, full=False, left=False, shell=False, latency=False, discovery=False, incoming=False):
     with tempfile.TemporaryDirectory(prefix='sohub-test-') as name, ThreadingHTTPServer(('127.0.0.1',0),Handler) as server:
         root=Path(name)
         work=root/'test'
@@ -259,6 +274,9 @@ trust_level = "trusted"
         else:
             # Anchor trust to this new, disposable directory even if a parent
             # looks like a Git worktree. Never approve a shared worktree root.
+            if incoming and Path(exe).resolve().name != 'claude':
+                # The isolated HOME cannot own the user's versioned Claude installation.
+                exe = str(shutil.copy2(exe, root/'claude'))
             sp.run(['git','-c','init.templateDir=','init','-q',str(work)],env=env,check=True,timeout=5)
             cfg=root/'.claude'
             cfg.mkdir()
@@ -267,6 +285,11 @@ trust_level = "trusted"
             if full:
                 # The operator's interactive layout: alternate screen, native cursor and titled rule.
                 args += ['--settings',json.dumps({'tui':'fullscreen'}),'--name','Orion · Claude']
+        if incoming:
+            import runpy
+            incoming = runpy.run_path('tests/terminal-incoming.py')
+            if client == 'claude':
+                incoming['launch'](client, root, args)
         if approval or mobile_cancel:
             if client == 'codex':
                 args += ['--ask-for-approval','on-request']
@@ -364,6 +387,8 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                 mux('kill-pane', '-t', target)
                 time.sleep(.65)
                 args = [exe, 'resume', '--no-daemon', '--sandbox', 'read-only', ident]
+                if incoming:
+                    incoming['launch'](client, root, args)
                 if os.getenv('SOHUB_CODEX_BASH_CHILD') == '1':
                     target = mux('new-window', '-d', '-P', '-F', '#{pane_id}', '-n', 'resume', 'exec bash --noprofile --norc -i')
                     time.sleep(.5)
@@ -456,6 +481,9 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     print(command,file=adapter.stdin,flush=True)
                     result=adapter.stdout.readline().strip()
                     assert result==expected,(client,command,result,expected,screen()[-420:])
+                if incoming:
+                    incoming['exercise'](client, root, server, adapter, check)
+                    return
                 if discovery:
                     check('hub-queue','resumed')
                     server.release.set()
@@ -1078,11 +1106,13 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
 if __name__ == '__main__':
     if len(sys.argv) < 2 or not all(c in ('codex', 'claude', 'claude-full', 'claude-left', 'claude-shell',
                                         'codex-latency', 'claude-latency', 'codex-discovery', 'claude-discovery',
-                                        'codex-wake', 'claude-wake') for c in sys.argv[1:]):
+                                        'codex-wake', 'claude-wake', 'codex-incoming', 'claude-incoming') for c in sys.argv[1:]):
         sys.exit('Usage: python3 -IB tests/terminal.py codex [claude] [claude-full] [claude-left] [claude-shell] '
-                 '[codex-latency] [claude-latency] [codex-discovery] [claude-discovery] [codex-wake] [claude-wake]')
+                 '[codex-latency] [claude-latency] [codex-discovery] [claude-discovery] [codex-wake] [claude-wake] '
+                 '[codex-incoming] [claude-incoming]')
     interruptible()
     for client in sys.argv[1:]:
         probe(client.partition('-')[0], full=client in ('claude-full', 'claude-left'), left=client == 'claude-left',
+              incoming=client.endswith('-incoming'),
               shell=client == 'claude-shell', latency=client.endswith('-latency'),
               discovery=client.partition('-')[2] if client.endswith(('-discovery','-wake')) else False)

@@ -190,6 +190,55 @@ def reaction(ledger, contact, kind, data):
     return exchange(ledger, contact, wire, None, reaction_call=intent)
 
 
+def incoming(binding, check, receipt, message_id, page):
+    """Read only the active envelope. Keep the socket until the complete response has passed the second pin check."""
+    ledger, contact, client, pin = binding
+    pid = int(pin[5])
+    process = [pid, LINKS['proc'](pid)[21]]
+    endpoint = ledger/(contact+'.sock')
+    original = LINKS['owned'](endpoint, stat.S_ISSOCK)
+
+    def verified():
+        LINKS['owned'](check, stat.S_ISREG, 0o600)
+        return (resolve() == binding and json.loads(check.read_text()) == receipt
+                and os.path.samestat(original, LINKS['owned'](endpoint, stat.S_ISSOCK)))
+
+    if not verified():
+        raise ValueError()
+    wire = json.dumps(dict(contact=contact, message_id=message_id, process=process, page=page)).encode()+b'\n'
+    with socket.socket(socket.AF_UNIX) as channel:
+        channel.settimeout(15)
+        channel.connect(str(endpoint))
+        channel.sendall(wire)
+        with channel.makefile('rb') as reply:
+            line = reply.readline(131073)
+        if not line.endswith(b'\n') or len(line) > 131072:
+            raise ValueError()
+        answer = json.loads(line.decode())
+        if (not isinstance(answer, dict) or set(answer) != {'id', 'messages', 'page', 'pages'}
+                or answer['id'] != message_id or type(answer['page']) is not int or answer['page'] != page
+                or type(answer['pages']) is not int or not 1 <= page <= answer['pages'] <= 5):
+            raise ValueError()
+        items = answer['messages']
+        if not isinstance(items, list) or not 1 <= len(items) <= 5:
+            raise ValueError()
+        seen = set()
+        for item in items:
+            if (not isinstance(item, dict) or set(item) != {'id', 'text', 'images'}
+                    or EXCHANGE['identifier'](item['id']) in seen or not isinstance(item['text'], str)
+                    or not item['text'] or not isinstance(item['images'], list)):
+                raise ValueError()
+            seen.add(item['id'])
+            for image in item['images']:
+                EXCHANGE['identifier'](image)
+        if ((page == 1 and items[0]['id'] != message_id) or sum(len(item['text'].encode()) for item in items) > 4096
+                or sum(len(item['images']) for item in items) > 4 or not verified()):
+            raise ValueError()
+        print(json.dumps(answer, ensure_ascii=False), flush=True)
+        channel.sendall(f'{message_id}/{page}\n'.encode())
+    return 0
+
+
 def exchange(ledger, contact, wire, expected, resolved=None, download=None, task_call=None, reaction_call=None):
     if len(wire) >= 65535:
         raise ValueError()
@@ -284,6 +333,8 @@ def main(args):
         os.replace(tmp,check)
         print('Routing confirmed for this process and contact. No message sent.')
         return 0
+    if MCP and not channel and len(args) == 4 and args[:2] == ['message', contact] and args[3] in ('1','2','3','4','5'):
+        return incoming((ledger,contact,client,pin), check, receipt, EXCHANGE['identifier'](args[2]), int(args[3]))
     if len(args) == 3 and args[:2] == ['form-file',contact]:
         file_id = EXCHANGE['identifier'](args[2])
         LINKS['owned'](check,stat.S_ISREG,0o600)

@@ -1,0 +1,63 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+use Sowapps\SoHub\Link\{LocalDelivery, LocalPublisher, NativeTranscript, SessionReply, Submission, SubmissionRequest, TmuxPrompt, TurnBuffer};
+
+require_once __DIR__.'/terminal-batch.php';
+
+switch (trim($line)) {
+    case 'incoming-single':
+    case 'incoming-group':
+    case 'incoming-native':
+        unset($publisher);
+        $host->binding = ['contact_point_id'=>$session->contact, 'instance'=>$session->instance];
+        $payload = terminalBatch($session->contact, $session->instance);
+        $group = trim($line) === 'incoming-group';
+        $native = trim($line) === 'incoming-native';
+        if (!$group) unset($payload['result']['following']);
+        $payload['result']['content']['text'] = $native
+            ? implode(array_map(static fn ($letter) => str_repeat($letter, 4096), ['w','x','y','z'])) : str_repeat('x', 16384);
+        if ($group) {
+            $payload['result']['content']['text'] = "/private\n".str_repeat("é\t", 1362).'!';
+            $payload['result']['following'][0]['content']['text'] = str_repeat('b', 4095).'🔔';
+        }
+        $last = SubmissionRequest::fromDispatch($payload, $payload['request_id'], batch: true);
+        $checkpoint = new TurnBuffer(fopen('php://temp','w+b'), [$session->instance]);
+        $open = static fn () => new TmuxPrompt($session, new NativeTranscript($editor, $argv[6]), $images, incomingMcp: true);
+        $prompt = $open();
+        $prompt->attach($checkpoint);
+        $driver = new LocalDelivery($directory.'/ledger', $session->contact, $session->instance, $prompt);
+        if ($driver->submit($last) !== Submission::Transmitted || $prompt->milestones()) {
+            throw new LogicException('Expected an exact cue without any start proof.');
+        }
+        $prompt->evidence(null);
+        // The anonymous checkpoint must survive a driver replacement before the tool call.
+        $prompt->preserve();
+        $prompt = $open();
+        $prompt->attach($checkpoint);
+        $driver = new LocalDelivery($directory.'/ledger', $session->contact, $session->instance, $prompt);
+        $prompt->relay(static fn () => throw new LogicException('Early reply.'));
+        $publisher = new LocalPublisher($directory.'/ledger', $session, new SessionReply('https://localhost:1', 'fake'), $prompt,
+            $native ? Sowapps\SoHub\Link\LocalPeer::messageReader(...) :
+                static fn (int $pid, bool $same) => $same && $pid === posix_getppid());
+        if ($native) $publisher->bindClient($editor->publisherProcess(), $name, $argv[6], false);
+        $waiting[] = [$last->message, 'Fixture metadata'];
+        echo json_encode([$session->contact, $editor->publisherProcess(), $last->message], JSON_THROW_ON_ERROR)."\n";
+        break;
+    case 'incoming-revoked':
+    case 'incoming-listen':
+        $host->revoked = trim($line) === 'incoming-revoked';
+        do {
+            $publisher->tick();
+            $read = [STDIN];
+            $write = $except = null;
+        } while (stream_select($read, $write, $except, 0, 10000) === 0);
+        break;
+    case 'incoming-status':
+        $started = $prompt->milestones()['started_message'] ?? null;
+        echo ($started === $last->message ? 'started' : 'absent')."\n";
+        break;
+    default:
+        throw new LogicException('Unknown incoming fixture command.');
+}

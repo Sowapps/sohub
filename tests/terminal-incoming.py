@@ -1,0 +1,152 @@
+# @author Florent HAZARD <f.hazard@sowapps.com>
+"""The fixture drives MCP on behalf of the local test model. Only its client ancestry is substituted."""
+from contextlib import redirect_stdout
+from io import StringIO
+import json
+import os
+from pathlib import Path
+import runpy
+import sys
+from threading import Event
+import time
+import uuid
+from unittest.mock import patch
+
+
+def launch(client, root, args):
+    # Disposable client settings and a private ledger. Exercise only these two fixture calls.
+    bridge = ['-IB', str(Path('scripts/dev/sohub-mcp.py').resolve())]
+    env = dict(SOHUB_REMOTE_LEDGER=str(root/'ledger'))
+    tools = ['sohub_route', 'sohub_message']
+    if client == 'claude':
+        config = dict(type='stdio', command=sys.executable, args=bridge, env=env)
+        args += ['--mcp-config', json.dumps({'mcpServers': {'sohub-session':config}}),
+                 '--allowedTools', *['mcp__sohub-session__'+name for name in tools]]
+    else:
+        for key, value in dict(command=sys.executable, args=bridge, enabled_tools=tools,
+                               default_tools_approval_mode='approve', **{'env.SOHUB_REMOTE_LEDGER':env['SOHUB_REMOTE_LEDGER']}).items():
+            args += ['-c', 'mcp_servers.sohub_session.'+key+'='+json.dumps(value)]
+
+
+def exercise(client, root, server, adapter, check):
+    agent = runpy.run_path('scripts/dev/agent.py')['main']
+    bridge = runpy.run_path('scripts/dev/sohub-mcp.py')['call']
+
+    def run(argv, body):
+        assert not body
+        out = StringIO()
+        try:
+            with redirect_stdout(out):
+                return agent(argv), out.getvalue()
+        except (ValueError, OSError):
+            return 1, out.getvalue()
+
+    def command(name):
+        print('incoming-'+name, file=adapter.stdin, flush=True)
+
+    def read(**changes):
+        return bridge('sohub_message', dict(args, **changes))
+
+    for kind in ('single', 'group'):
+        server.release.clear()
+        server.accepted.clear()
+        command(kind)
+        contact, (pid, start), message_id = json.loads(adapter.stdout.readline())
+        assert server.accepted.wait(5) and server.references[-1] == message_id
+        args = dict(contact=contact, message_id=message_id)
+        binding = (root/'ledger', contact, client, (1, 2, 3, 4, False, pid, start))
+        with patch.dict(bridge.__globals__, run=run), patch.dict(agent.__globals__, MCP=True, resolve=lambda: binding):
+            assert read(path='/tmp')['isError'] and read(message_id='invalid')['isError']
+            assert read(page=True)['isError'] and read(page=0)['isError']
+            assert read(contact=str(uuid.uuid4()))['isError']
+            if kind == 'single':
+                assert read()['isError']
+            mask = os.umask(0o077)
+            try:
+                assert not bridge('sohub_route', dict(contact=contact))['isError']
+            finally:
+                os.umask(mask)
+            command('revoked')
+            assert read()['isError']
+            check('incoming-status', 'absent')
+            command('listen')
+            assert read(message_id=str(uuid.uuid4()))['isError']
+            # A different process before the reply must never see the returned text or acknowledge it.
+            responses = iter([binding, binding, None])
+            with patch.dict(agent.__globals__, resolve=lambda: next(responses)):
+                denied = read()
+                assert denied['isError'] and '/private' not in str(denied) and 'xxxxx' not in str(denied)
+            check('incoming-status', 'absent')
+            command('listen')
+            assert read(page=2)['isError']
+            result = read()
+            assert not result['isError'], result
+            answer = json.loads(result['content'][0]['text'])
+            rows = answer['messages']
+            assert answer['id'] == rows[0]['id'] == message_id and '/tmp/' not in str(answer)
+            if kind == 'single':
+                assert answer['pages'] == 4 and rows == [dict(id=message_id, text='x'*4096, images=[])]
+                assert read(page=4)['isError']
+                for page in range(2, 5):
+                    check('incoming-status', 'absent')
+                    command('listen')
+                    assert json.loads(read(page=page)['content'][0]['text']) == dict(answer, page=page)
+            else:
+                assert answer['pages'] == 3 and [row['text'] for row in rows] == ['/private\n'+'é\t'*1362+'!']
+                second, = json.loads(read(page=2)['content'][0]['text'])['messages']
+                assert second['text'] == 'b'*4095 and second['id'] != message_id
+                assert read(message_id=second['id'])['isError']
+                tail = json.loads(read(page=3)['content'][0]['text'])['messages']
+                assert tail[0]['id'] == second['id']
+                assert [row['text'] for row in tail] == ['🔔', 'Part 3', 'Part 4', 'Part 5']
+                assert [len(row['images']) for row in tail] == [0, 1, 0, 0]
+            assert read() == result
+            check('incoming-status', 'started')
+            server.release.set()
+            time.sleep(1.2)
+            check('answer', 'sent')
+            check('ready', 'yes')
+            command('listen')
+            assert read()['isError']
+            check('incoming-status', 'absent')
+    print(client, 'complete active text, ordered captions, revoked access, pin loss, checkpoint and cleanup passed')
+
+    # One complete call from the real foreground process through the native stdio server and private socket.
+    server.release.clear()
+    server.accepted.clear()
+    command('native')
+    contact, _, message_id = json.loads(adapter.stdout.readline())
+    assert server.accepted.wait(5)
+    calls = [('sohub_route', dict(contact=contact))] + [
+        ('sohub_message', dict(contact=contact, message_id=message_id, page=i)) for i in range(1,5)]
+    seen = Event()
+    received = []
+
+    def mobile_call(chat):
+        if len(calls) < 4:
+            outputs = [record for record in chat if record.get('type') == 'function_call_output']
+            if client == 'claude':
+                outputs = [item for record in chat if isinstance(record.get('content'), list)
+                           for item in record['content'] if item.get('type') == 'tool_result']
+            received.append(json.dumps(outputs[-1] if outputs else {}))
+        if calls:
+            return calls.pop(0)
+        seen.set()
+        server.mobile_call = None
+
+    server.mobile_call = mobile_call
+    command('listen')
+    # Even a correct tuple on a foreign socket must fail the native process check.
+    with patch.dict(bridge.__globals__, run=run), patch.dict(agent.__globals__, MCP=True, resolve=lambda: binding):
+        assert read(message_id=message_id)['isError']
+    check('incoming-status', 'absent')
+    command('listen')
+    server.release.set()
+    assert seen.wait(18), 'No native tool result'
+    assert len(received) == 4
+    for i, response in enumerate(received, 1):
+        assert message_id in response and 'wxyz'[i-1]*4096 in response and f'sohub_message_{i}' in response, response[-240:]
+    check('incoming-status', 'started')
+    time.sleep(1.2)
+    check('answer', 'sent')
+    print(client, 'native MCP route, caller, complete result and correlated reply passed')

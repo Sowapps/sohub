@@ -7,7 +7,7 @@ namespace Sowapps\SoHub\Link;
 use RuntimeException;
 use Symfony\Component\Uid\Uuid;
 
-final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEvidence, SteeringStatus, NativeQueue
+final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEvidence, SteeringStatus, NativeQueue, IncomingMessageReader
 {
     /** @var list<array{turn: ClientTurn, files: int, queued: bool}> In exact native submission order. */
     private array $pending = [];
@@ -121,7 +121,8 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
     public function __construct(private readonly HostSession $session, private readonly NativeTranscript $log,
         private readonly ?ImageTransport $images = null,
         private readonly bool $steering = false, ?ClientTurn $recovered = null, ?array $boundary = null,
-        private readonly bool $hubQueue = false, private readonly ?\Closure $stopping = null)
+        private readonly bool $hubQueue = false, private readonly ?\Closure $stopping = null,
+        private readonly bool $incomingMcp = false)
     {
         if ($recovered) {
             $this->pending[] = ['turn' => $recovered, 'files' => 0, 'queued' => !$recovered->received(),
@@ -299,6 +300,36 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
         $this->save();
     }
 
+    public function readMessage(string $contact, string $message, array $process, int $page, callable $deliver): bool
+    {
+        $entry = $this->pending[0] ?? null;
+        $through = $entry['through'] ?? 0;
+        if (!$this->incomingMcp || $page < 1 || $page > $through + 1
+            || !isset($entry['incoming'][$page-1]) || $entry['message'] !== $message
+            || $contact !== $this->session->contact || $this->session->binding !== $this->log->editor->target
+            || !$this->session->active() || $this->uncertain || $this->intent
+            || ($this->stopping && ($this->stopping)()) || $process !== $this->log->editor->publisherProcess()) {
+            return false;
+        }
+        $this->session->verifyContact();
+        // Check for a newer native input or completion without consuming the reply reader's records.
+        $turn = clone $entry['turn'];
+        $cursor = $this->log->position();
+        try {
+            $this->log->read($turn);
+            if (!$turn->received() || $turn->superseded() || $turn->complete() || !$this->log->settled()
+                || ($this->stopping && ($this->stopping)()) || !$this->session->active()) return false;
+        } finally {
+            $this->log->resume($cursor);
+        }
+        $pages = count($entry['incoming']);
+        if (!$deliver($entry['incoming'][$page-1], $pages)) return false;
+        $this->pending[0]['through'] = max($through, $page);
+        $this->pending[0]['read'] = max($through, $page) === $pages;
+        $this->save();
+        return true;
+    }
+
     // Never infer an individual receipt from the activity of the session.
     public function milestones(): array
     {
@@ -318,6 +349,10 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
             $turn = $entry['turn'];
             if ($turn->complete() || $turn->superseded()) continue;
             if ($turn->received()) {
+                // A pointer alone proves only that the client received the reference.
+                // Older checkpoints have the private file cue but no explicit flag.
+                if (!($entry['read'] ?? true) || str_contains($turn->literal,
+                    '[SoHub '.$turn->message.'] "Full message from the phone, read it entirely in this file:\n/tmp/sohub-')) continue;
                 $result['started_message'] ??= $turn->message;
             } elseif ($entry['queued'] && ($this->late['message'] ?? null) !== $turn->message) {
                 $result['queued_messages'][] = $turn->message;
@@ -462,13 +497,13 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
 
     private function submitGuarded(SubmissionRequest $request, int $from): Submission
     {
+        $original = $request;
         $batch = (bool) $request->following;
-        $fileOnly = false;
+        $indirect = false;
         if ($batch) {
             $ordered = [];
             foreach ([$request, ...$request->following] as $part) {
-                // A command-like part or a long text still takes the private file route.
-                if ($this->log->editor->literal($part) === null) $fileOnly = true;
+                if ($this->log->editor->literal($part) === null) $indirect = true;
                 if ($part->images) $part = $this->download($part);
                 if (!$part || time() >= $request->deadline) return Submission::Deferred;
                 $ordered[] = $part;
@@ -478,13 +513,23 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
             $request = $this->download($request);
             if (!$request) return Submission::Deferred;
         }
-        $literal = $fileOnly ? null : $this->log->editor->literal($request);
+        $literal = $indirect ? null : $this->log->editor->literal($request);
+        $pointer = [];
         if ($literal === null) {
-            $file = $this->ready($request->delivery, $request->guideAt, $request->nativeQueue) ? $this->store('txt', $request->text) : null;
-            if (!$file) {
-                return Submission::Deferred;
+            if (!$this->ready($request->delivery, $request->guideAt, $request->nativeQueue)) return Submission::Deferred;
+            $pointer['read'] = false;
+            if ($this->incomingMcp) {
+                // Keep room for queue metadata and the reply in the bounded supervisor checkpoint.
+                $pointer['incoming'] = $original->incomingPages();
+                if (strlen(json_encode([...array_column($this->pending, 'incoming'), $pointer['incoming']], JSON_THROW_ON_ERROR)) > 524288) {
+                    return Submission::Deferred;
+                }
+                $request = $original->withMessageCue(array_slice($this->files, $from));
+            } else {
+                $file = $this->store('txt', $request->text);
+                if (!$file) return Submission::Deferred;
+                $request = $request->withTextFile($file);
             }
-            $request = $request->withTextFile($file);
             $literal = $this->log->editor->literal($request);
         }
         if ($literal === null) {
@@ -534,7 +579,7 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
             // A phone intervention cannot turn an answer involving keyboard input into a public reply.
             $private = ($prior['private'] ?? false) || $prior['turn']->requiresFollowUp();
         }
-        $this->pending[] = ['turn'=>$turn, 'files'=>$files, 'queued'=>(bool)$followUp, 'private'=>$private,
+        $this->pending[] = $pointer + ['turn'=>$turn, 'files'=>$files, 'queued'=>(bool)$followUp, 'private'=>$private,
             'offset'=>$offset,'message'=>$request->message,'literal'=>$literal,
             'running'=>$followUp ? null : $running, 'after'=>$followUp && !$this->pending ? $running : null];
         // If interrupted before the evidence is prepared, wait for the real

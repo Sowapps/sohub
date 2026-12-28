@@ -17,7 +17,8 @@ final class LocalPublisher
     /** @var array<int,array{handle:resource,until:int,size:int}> */
     private array $downloads = [];
 
-    public function __construct(string $ledger, private PublisherSession $session, private SessionPublisher $reply)
+    public function __construct(string $ledger, private PublisherSession $session, private SessionPublisher $reply,
+        private ?IncomingMessageReader $incoming = null, private ?\Closure $reader = null)
     {
         $this->path = $ledger.'/'.$session->contact.'.sock';
         if (strlen($this->path) >= 108 || !is_dir($ledger) || (fileperms($ledger) & 077) !== 0) {
@@ -154,6 +155,21 @@ final class LocalPublisher
             if (($data->contact ?? null) !== $this->session->contact) {
                 return;
             }
+            if (isset($data->message_id, $data->process, $data->page) && count((array) $data) === 4 && $this->incoming) {
+                $id = $data->message_id;
+                $page = $data->page;
+                if (!is_string($id) || !Uuid::isValid($id) || (string)Uuid::fromString($id) !== $id
+                    || !is_int($page) || !is_array($data->process) || !$this->reader || !LocalPeer::paired($client, $this->reader)) return;
+                $this->incoming->readMessage($data->contact, $id, $data->process, $page,
+                    function (array $messages, int $pages) use ($client, $id, $page): bool {
+                        $body = json_encode(compact('id', 'page', 'pages', 'messages'), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)."\n";
+                        if (!$this->session->observe() || @fwrite($client, $body) !== strlen($body)) return false;
+                        // The caller must parse the complete response and recheck its process before acknowledging.
+                        stream_set_timeout($client, 2);
+                        return @fgets($client, 42) === $id.'/'.$page."\n" && $this->session->observe();
+                    });
+                return;
+            }
             if (isset($data->form_file) && count((array) $data) === 2) {
                 $result = $this->download($data->form_file);
                 @fwrite($client, json_encode($result, JSON_THROW_ON_ERROR)."\n");
@@ -209,7 +225,11 @@ final class LocalPublisher
         } catch (\Throwable) {
             @fwrite($client,"stop\n");
             // Keep the rejection class observable without logging user data.
-            fwrite(STDERR, isset($data->form_file) ? "Form attachment unavailable.\n" : "Explicit publication unconfirmed.\n");
+            fwrite(STDERR, match (true) {
+                isset($data->message_id) => "Incoming message unavailable.\n",
+                isset($data->form_file) => "Form attachment unavailable.\n",
+                default => "Explicit publication unconfirmed.\n",
+            });
         } finally {
             fclose($client);
         }

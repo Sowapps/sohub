@@ -58,7 +58,7 @@ class Protocol(unittest.TestCase):
         self.assertIn(guide, answers[0]['result']['instructions'])
         descriptions = {entry['name']:entry['description'] for entry in answers[1]['result']['tools']}
         self.assertIn(guide, descriptions['sohub_plan'])
-        self.assertEqual({'sohub_post', 'sohub_plan', 'sohub_start', 'sohub_status', 'sohub_file',
+        self.assertEqual({'sohub_post', 'sohub_plan', 'sohub_start', 'sohub_status', 'sohub_file', 'sohub_message',
                           'sohub_declare', 'sohub_tasks', 'sohub_task_update', 'sohub_reactions', 'sohub_react',
                           'sohub_peers', 'sohub_peer_send', 'sohub_question', 'sohub_resolve', 'sohub_route'},
                          {item['name'] for item in answers[1]['result']['tools']})

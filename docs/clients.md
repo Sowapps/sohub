@@ -1,5 +1,13 @@
 # Client and host compatibility
 
+## Long mobile messages in paired terminals · 28 December 2026
+
+The [session guide](agent.md#reading-a-long-mobile-message) now covers `sohub_message` on Codex and Claude Code terminal links with a local publisher. This replaces a private text path for new indirect messages on those links. An older client can retain its previous tool list. The [nine automatic permissions](../scripts/dev/mcp-policy.py) are unchanged.
+
+Codex truncated a 16,384-character result before it reached the local model. To keep the text intact the bridge caps each page at 4,096 UTF-8 bytes. The paired reader has to confirm each page in order before the relay can report a start.
+
+Run `python3 -IB tests/terminal.py codex-incoming claude-incoming` with the [terminal prerequisites](../scripts/dev/README.md#repeatable-checks). The native fixture grants only the two tested MCP calls in a disposable client and checks the text at the local model and the correlated reply. The companion exercise supplies a test caller identity for five ordered messages including one image caption, recovery, loss of pairing during delivery, revocation and cleanup. Live client permissions and tool discovery still need verification on the intended session.
+
 ## Dictation at 30 and 90 seconds · 28 December 2026
 
 [Reproduce the measurements](dictation.md) with Chromium and Parakeet TDT 0.6B v3 int8 on two CPU cores. The French clip repeats every five seconds with almost no gap between repetitions. Compare to the same decoder on one complete clip. These are elapsed times from Stop to idle on a development host, including the last 350 ms of listening.

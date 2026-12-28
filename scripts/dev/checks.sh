@@ -115,6 +115,7 @@ case "$action" in
     permission|terminal)
         SOHUB_TEST_CANCEL=1 python3 -IBu tests/bridge.py codex
         if [[ "$action" == permission ]]; then exit 0; fi
+        python3 -IBu tests/terminal.py codex-incoming claude-incoming
         python3 -IB tests/interrupt.py
         php tests/editor.php
         # Independent private sockets and models. Every exit status counts.
