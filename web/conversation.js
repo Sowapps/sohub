@@ -220,8 +220,8 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
             chat.policy = policy;
             if (!dialog.open) display(policy);
             if (!policy.checked_at && policy.mode !== 'explicit') {
-                for (const delay of [1800,2300,3000,3500,4000]) {
-                    await new Promise(resolve => setTimeout(resolve, delay));
+                for (const delay of [2000,3200,4500,5000]) {
+                    await new Promise(resolve => setTimeout(resolve, Math.max(delay, retryAt - Date.now())));
                     if (sequence !== epoch || active !== chat || blocked || !navigator.onLine) return;
                     policy = await read(chat);
                     if (sequence !== epoch || active !== chat || policy.revision < chat.policy?.revision) return;
@@ -234,6 +234,14 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
         } catch (error) {
             if (sequence !== epoch || active !== chat) return;
             if (denied(chat,error)) return;
+            // A throttled status check resumes once after the server's deadline. Never
+            // repeat a configuration write to learn whether the original succeeded.
+            if (!again && error.message === 'rate_limited' && error.resumeAt > Date.now()) {
+                await new Promise(resolve => setTimeout(resolve, error.resumeAt - Date.now()));
+                if (sequence === epoch && active === chat && !blocked && !pending(chat))
+                    return refresh(chat, sequence, false, undefined, true);
+                return;
+            }
             // One touch must be enough. Read again before the only other attempt: the first one may have been recorded.
             if (demand && !again && navigator.onLine) {
                 await new Promise(resolve => setTimeout(resolve, Math.max(1200, retryAt - Date.now())));

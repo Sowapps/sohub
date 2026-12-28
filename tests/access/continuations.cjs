@@ -150,6 +150,12 @@ module.exports = async function continuations(context, origin) {
         await button(card,t.startSharing).click();
         await button(card,t.stopSharing).waitFor();
         assert.deepEqual(draft.draft.values.city,['Lille']);
+        const observed=reads.length;
+        await desktop.evaluate(()=>{
+            for (let i=0;i<8;i++) document.dispatchEvent(new Event('sohub-rows'));
+        });
+        await desktop.waitForTimeout(100);
+        assert.equal(reads.length,observed,'Contact redraws cannot flood draft discovery');
         await desktop.locator('#refresh').click();
         await list.getByText(draft.label,{exact:false}).click();
         assert.equal(await remote.inputValue(),'Lille');

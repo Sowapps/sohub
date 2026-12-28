@@ -1,5 +1,9 @@
 # Client and host compatibility
 
+## Shared mobile reads · 28 December 2026
+
+A simulated phone reached 164 of 180 shared requests with 13 seconds left before the final switch from on-demand to continuous updates. The connector received a rate limit and the phone could remain on Checking. Measure request counts separately from processor load. Limit passive form discovery to the visible list, reuse recent timing preferences when opening details and respect Retry-After when checking the configured revision. Preserve immediate user refresh and prompt delivery. Test the switch in [both clients](../tests/bridge.cjs) and repeat [contact refresh](../tests/access/continuations.cjs) while a form remains available.
+
 ## Claude Code channels · 28 December 2026
 
 The “sohub” channel label identifies the configured source. The [plugin](../scripts/remote/.claude-plugin/plugin.json) registers the MCP server under that name. Renaming that source affects the whole link and its registration. An individual message cannot choose its channel name. [Claude Code channel reference](https://code.claude.com/docs/en/channels-reference) describes channel metadata separately from visible content.

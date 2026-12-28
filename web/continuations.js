@@ -238,10 +238,15 @@ window.SoHubContinuations = (() => {
         finally { state.reading = false; }
     }
 
-    async function refreshList() {
+    // A redraw after every chat delta is not a change to the shared forms.
+    // Keep explicit refresh and resume immediate, and bound passive discovery.
+    let lastList = 0;
+    async function refreshList(passive = false) {
+        if (passive === true && (Date.now() - lastList < 10000 || typeof active !== 'undefined' && active)) return;
         if (!list || ended || reading || document.hidden || !navigator.onLine || view !== 'contacts') return;
         reading = true;
         try {
+            lastList = Date.now();
             const data = await requestDraft();
             if (ended || !Array.isArray(data.items)) return;
             entries = data.items.filter(item => typeof item.label === 'string' && window.SoHubFormSchema.file(item.id));
@@ -260,7 +265,7 @@ window.SoHubContinuations = (() => {
     document.querySelector('#refresh')?.addEventListener('click', refresh);
     for (const name of ['focus','online']) window.addEventListener(name,refresh);
     for (const name of ['resume','visibilitychange']) document.addEventListener(name,refresh);
-    document.addEventListener('sohub-rows',refreshList);
+    document.addEventListener('sohub-rows',()=>void refreshList(true));
     document.addEventListener('sohub-ended', () => {
         ended = true;
         clearTimeout(timer);

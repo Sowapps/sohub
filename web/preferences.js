@@ -312,7 +312,9 @@ const timingPreferences = (() => {
             choose(state(active.point.id),event.target.value);
             controls();
         });
-        find('#details')?.addEventListener('click',()=>wake(true));
+        // Opening the sheet does not invalidate two recently synchronized settings.
+        // Changes still synchronize immediately and the server rechecks every send.
+        find('#details')?.addEventListener('click',()=>wake());
         document.addEventListener('sohub-contact',()=>wake(true));
         document.addEventListener('visibilitychange',()=>{if (!document.hidden) wake(true);});
         window.addEventListener('online',()=>wake(true));

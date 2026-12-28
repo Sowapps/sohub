@@ -96,6 +96,10 @@ function fire(name, notification) {
     assert.equal(saved.size,1);
     const cached=saved.get('/app/push/rotation');
     assert(!cached.includes('some-new-endpoint') && !cached.includes('old'));
+    const metadata = JSON.parse(cached);
+    assert.deepEqual(Object.keys(metadata).sort(),['next','previous','until']);
+    assert.match(metadata.next,/^[0-9a-f]{64}$/);
+    assert(metadata.until>Date.now() && metadata.until<=Date.now()+86400000);
     assert.match(JSON.parse(cached).previous,/^sha256:[0-9a-f]{64}$/);
     context.fetch=async()=>({status:200,json:async()=>({enabled:false,replaceable:true})});
     await change();

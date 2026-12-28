@@ -87,7 +87,7 @@ function start({standalone = true, found = [], resources = [], status = 204, nex
     assert.match(web, /\$versioned && \$request->query->get\('v'\) !== self::VERSION\) \{\s*return new Response\('', 409, \$headers\);/);
     assert.match(web, /'Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff',\s*'Referrer-Policy'/);
     const worker = fs.readFileSync(__dirname + '/../../web/worker.js', 'utf8');
-    assert.doesNotMatch(worker, /caches\.open\((?!'sohub-share')/, 'The worker keeps no page and no conversation');
+    assert.doesNotMatch(worker, /caches\.open\((?!'sohub-(?:share|push-rotation)'\))/, 'The worker keeps no page and no conversation');
     console.log('Launch timing, release mismatch and private page checks passed');
 })().catch(error => {
     console.error(error);

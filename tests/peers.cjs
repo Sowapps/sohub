@@ -68,6 +68,10 @@ async function exchange(phone, token) {
         await phone.locator('#details').click();
         await phone.locator('#peerChoice').selectOption(second);
         await phone.locator('#allowPeer').click();
+        const pair = phone.locator('#peerList .peerShow[aria-expanded=false]');
+        await pair.waitFor();
+        assert.equal(await phone.locator('.peerRevoke').count(),0);
+        await pair.click();
         await phone.locator('.peerRevoke').waitFor();
         const [left,right] = await Promise.all([a(),b()]);
         const id = left.items[0].id;
@@ -120,6 +124,7 @@ async function exchange(phone, token) {
         // Reopening the sheet requests the latest exchange immediately.
         await phone.locator('#closeDetails').click();
         await phone.locator('#details').click();
+        await pair.click();
         const bubbles = phone.locator('#peerList .peerMessage p');
         await bubbles.nth(1).waitFor();
         assert.deepEqual(await bubbles.allTextContents(),[question.input.text,answer.input.text]);
