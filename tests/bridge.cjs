@@ -68,6 +68,10 @@ async function enroll(desk, phone) {
     await click(phone, copy.close);
     await phone.goto(hub+'/app/');
     await phone.locator('#directory').waitFor();
+    // Exercise the real front controller. A form resource prefix must never intercept static assets.
+    assert(await phone.evaluate(()=>Boolean(window.SoHubFormSchema && window.SoHubFilePicker && window.SoHubDrafts
+        && window.SoHubForms && window.SoHubContinuations
+        && [...document.styleSheets].some(sheet=>sheet.href?.includes('/app/form-files.css?')))));
     console.log('Isolated account, two sign-ins, pairing, approval and host enrollment passed');
     return token;
 }

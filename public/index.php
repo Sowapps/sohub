@@ -102,7 +102,8 @@ function handleRequest(Request $request): Response
     $client = $db->run("SELECT id FROM relying_party WHERE kind = 'hub' AND enabled AND redirect_uri = ?",
         [$hub.'/callback'])->fetchColumn();
     $browser = new Browser($db, $issuer, $hub, $client);
-    if (str_starts_with($path, '/app/form-')) {
+    if ($path === '/app/form-continuations' || str_starts_with($path, '/app/form-continuations/')
+        || str_starts_with($path, '/app/form-drafts/') || str_starts_with($path, '/app/form-files/')) {
         return (new Sowapps\SoHub\Http\FormResources($db, $browser, 'web', $images))->handle($request);
     }
     if (str_starts_with($path, '/app/images/')) {

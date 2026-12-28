@@ -151,7 +151,14 @@ module.exports = async function messages(context, base) {
         assert.match(await page.evaluate(()=>window.copied),/Chat\t10 min/);
         const late=page.locator('article').last();
         assert.doesNotMatch(await late.innerText(), /attente|expir/i);
-        assert.equal(await page.locator('#attach').isVisible(), false);
+        // A live text-only agent can offer actions without granting media or steering.
+        await page.locator('#attach').click();
+        const tools = page.locator('#mediaDialog');
+        await tools.getByRole('button',{name:copy.agentActions,exact:true}).waitFor();
+        for (const label of [copy.gallery,copy.camera,copy.pasteImage])
+            assert.equal(await tools.getByRole('button',{name:label,exact:true}).count(),0);
+        assert.equal(await tools.getByRole('switch').count(),0);
+        await page.keyboard.press('Escape');
         await page.locator('#draft').fill('Still writing');
         point.capabilities.push('image.receive.v1','turn.steer.v1');
         await page.evaluate(()=>{active.nextProbe=0});

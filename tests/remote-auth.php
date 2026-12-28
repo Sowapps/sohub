@@ -69,10 +69,11 @@ foreach (['https', 'http'] as $protocol) {
 class Lookup extends PDOStatement
 {
     public static string $audience;
+    public static bool $sessionOnly = false;
     public function __construct() {}
     public function execute(?array $params = null): bool
     {
-        check($params === [hash('sha256', TOKEN), self::$audience]);
+        check($params === [hash('sha256', TOKEN), self::$audience, self::$sessionOnly ? 'true' : 'false']);
         return true;
     }
     public function fetchColumn(int $column = 0): mixed { return 'accepted'; }
@@ -142,6 +143,14 @@ foreach ([[$hub, '/api/v1/deliveries.poll.v1', 'api'], [$mcp, '/mcp', 'mcp']] as
     check(!$accepts([$basic, $basic], [$inner]) && !$accepts([], [$inner, $inner]));
     check(!$accepts([], ["$inner, $inner"]) && !$accepts([], ['Bearer '.str_repeat('a', 43)]));
     check(!$accepts([], [$inner], 'https://other.test'.$route) && !$accepts([], [$inner], $origin.'/app/'));
+    if ($audience === 'api') {
+        Lookup::$audience = 'mcp';
+        Lookup::$sessionOnly = true;
+        check($accepts([], [$inner], $origin.'/api/v1/form-files/11111111-2222-4333-8444-555555555555'));
+        Lookup::$audience = 'api';
+        Lookup::$sessionOnly = false;
+        check($accepts([], [$inner], $origin.'/api/v1/form-files/invalid'));
+    }
     check(!$accepts([], [$inner], str_replace('https:', 'http:', $origin).$route));
 }
 // The existing Forge-only local adapter never sends an edge credential.

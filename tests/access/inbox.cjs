@@ -136,11 +136,12 @@ module.exports = async function inbox(context,base) {
         assert.equal(await rows.count(),1);
         gate=pause();
         await open.click();
-        await provisional.getByText('Second reply B').waitFor();
+        // Same document: the preloaded window is already a real history.
+        // A full navigation below must still use the encrypted text-only preview.
+        await page.locator('#history').getByText('Second reply B',{exact:true}).waitFor();
         assert.equal(await page.evaluate(()=>active.point.id),b);
-        assert.equal(await page.locator('#history article').count(),0);
-        assert.equal(await provisional.locator('img,button,a').count(),0);
-        assert.equal(await provisional.locator('article').count(),2);
+        assert.equal(await page.locator('#history article').count(),2);
+        assert.equal(await provisional.count(),0);
         assert.equal(unopened().length,2);
         gate.resume();
         await page.locator('#history article').last().waitFor();
@@ -196,6 +197,7 @@ module.exports = async function inbox(context,base) {
         refuseKey = true;
         await open.click();
         await provisional.getByText('Across settings').waitFor();
+        assert.equal(await provisional.locator('img,button,a').count(),0);
         assert.equal(await page.evaluate(()=>active.point.id),b);
         assert.equal(unopened().length,2);
         if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/inbox-preview.png'});

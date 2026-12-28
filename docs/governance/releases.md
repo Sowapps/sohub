@@ -10,6 +10,7 @@ One version for the web client, workstation and Android package. [Acceptance](ac
 | --- | --- |
 | Start a session from a server and folder | Confirm the common launcher's authorized interface with its owner. Test one start, reattachment and refusal on a second project. Keep the existing terminal and conversation intact. |
 | Workstation parity | Confirm the upgraded channel on a real workstation. Identify the sender from the verified binding, separately from the client’s channel label. Add chat photos and delivery controls only where the client can actually support them. Retain the protected decision requirement. |
+| Workstation dialogue | Expose peer discovery, reading and explicit sending on the direct channel. Verify an authorized pair, a third party refusal, revocation and absence of forwarding or implicit approval. Today a notice alone has no reply path on that channel. |
 | Android startup and background reception | Measure a physical cold launch, the system splash and the first usable conversation. Confirm the latest five entries are ready when opened, including after offline recovery. Preserve unread status until visible. |
 | Additional interaction components | Assess further visual controls against concrete use cases. Keep arbitrary code, remote execution and submission from a secondary device outside this candidate. |
 
