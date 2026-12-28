@@ -15,8 +15,8 @@ final class PaneImage
     public static function snapshot(NativeTranscript $log, bool $automatic = false): ?string
     {
         $log->verify();
-        if (!$log->editor->current()) return null;
-        $frame = $log->editor->frame($columns);
+        if (!$log->editor->readable()) return null;
+        $frame = $log->editor->liveFrame($columns);
         if (!$frame || !$columns) return null;
         if ($automatic) {
             $client = $log->editor->client;
@@ -26,7 +26,7 @@ final class PaneImage
         }
         $png = self::render($columns."\n".$frame[0]);
         $log->verify();
-        return $png && $log->editor->current() ? $png : null;
+        return $png && $log->editor->readable() ? $png : null;
     }
 
     private static function render(?string $data): ?string

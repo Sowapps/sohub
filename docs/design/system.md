@@ -302,3 +302,6 @@ Reuse the [single receipt line and detail list](delivery-ar.html) for an interru
 ## Selection and disclosure
 
 The [control examples](controls-r28.html) pair a 44 px native choice label with an inset border and a tinted selected surface. The radio or checkbox conveys state without color. Compact access rows use a single full-width disclosure, a chevron and a separator. Keep the accessible pair name even when it must truncate. Reveal the full names before removal. Group media by capture time, keeping source-specific labels.
+
+### Terminal controls
+A conditional secondary action in the session sheet uses the existing terminal panel spacing, title and short effect text. Use a screen with a play triangle for return to live. Keep the stop mark for agent cancellation. Feedback is an inline live region. A stale refusal never implies that input was sent.

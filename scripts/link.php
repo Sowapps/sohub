@@ -180,7 +180,7 @@ try {
         $stopping = static function () use (&$stop): bool { return $stop; };
         $target = new Sowapps\SoHub\Link\TmuxCancellation($session, $log, $stopping);
         $draft = new Sowapps\SoHub\Link\TmuxDraft($session, $log, $stopping);
-        $host->enableCancellation($session, $editor->client->value, $target->supportsAutomatic());
+        $host->enableCancellation($session, $editor->client->value, $target->supportsAutomatic(), resume: true);
         $cancel = new Sowapps\SoHub\Link\Cancellation($host, $target, $session->contact, $session->instance);
     }
     $link = new MachineLink($host, [$session->contact => $driver], $channel ? null : $prompt, $cancel, $draft);
@@ -227,6 +227,7 @@ try {
     if ($checkpoint && $forge && is_string($discovery) && ctype_digit($discovery) && (int)$discovery >= 3) {
         $hints = new Sowapps\SoHub\Link\DiscoverySignal(@fopen("php://fd/$discovery",'rb'));
     }
+    $nextHistoryCheck = 0;
     while (!$stop) {
         if ($lease && ($extension = fgets($lease,16)) !== false) {
             if (!preg_match('/^\d{10}\n$/D',$extension)) throw new RuntimeException();
@@ -267,6 +268,10 @@ try {
                     throw $error;
                 }
             }
+        }
+        if (!$stop && !$channel && time() >= $nextHistoryCheck) {
+            $prompt->readingHistory();
+            $nextHistoryCheck = time() + 5;
         }
         $activity?->tick(time(), $host->idleSeconds(), $prompt->milestones());
         if ($feed && !$stop && time() >= $feedAt && $session->active()) {

@@ -1,5 +1,5 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
-# Priority cancellation
+# Priority cancellation and return to live view
 
 A phone can request one cancellation on its current, paired terminal. This action never submits chat content, selects an answer, approves a command, recalls a delivered message or changes a queue record. A native client decides the effect of cancellation. It can interrupt an active turn or change a draft. The phone may request it even on an unknown screen.
 
@@ -10,12 +10,13 @@ A shared, writable link advertises `terminal.cancel.v1` to an eligible browser. 
 | Request | Result |
 | --- | --- |
 | GET `/app/terminal-cancel/preferences/{contact}` | Settings only. Opening Details neither issues nor replaces an action challenge. |
-| GET `/app/terminal-cancel/{contact}` | 200 with `live`, `client`, `automatic` and `auto_supported`. A fresh UUID challenge belongs to this view, contact and connection for at most ten seconds. |
+| GET `/app/terminal-cancel/{contact}` | 200 with `live`, `client`, `automatic`, `auto_supported` and `resume_supported`. A fresh UUID challenge belongs to this view, contact and connection for at most ten seconds. |
+| POST to the same contact with `{"action":"resume","live":"…"}` | 202 with a UUID `ticket` and state `pending`. Only a link advertising `terminal.resume.v1` accepts this action. It shares the single-use challenge, outstanding action limit and cooldown with cancellation. |
 | POST to the same contact with `{"action":"cancel","live":"…"}` | 202 with a UUID `ticket` and `state` equal to `pending`. The challenge is consumed. A second request with a fresh challenge during an outstanding action or the two-second cooldown receives 429. |
 | GET `/app/terminal-cancel/result/{ticket}` | 200 with the state, only for the requesting view. Read while pending. A newer ticket replaces this one. |
 | POST to the same contact with `{"action":"configure","live":"…","automatic":true}` | 200 with the updated inspection fields. The same request with false disables automatic dismissal. The server takes the client from the current host announcement. |
 
-Fetch a fresh challenge immediately before either write. A subsequent inspection replaces it. A stale challenge, lost grant or missing binding hides the action. Never retry a press on a timeout, lost response or reconnection. Missing evidence leaves the effect unknown.
+Fetch a fresh challenge immediately before each write. A subsequent inspection replaces it. A stale challenge, lost grant or missing binding hides the action. Never retry a press on a timeout, lost response or reconnection. Missing evidence leaves the effect unknown.
 
 | State | Evidence |
 | --- | --- |
@@ -23,6 +24,7 @@ Fetch a fresh challenge immediately before either write. A subsequent inspection
 | `failed` | Expired before claim or refused before a terminal write |
 | `unknown` | Possible write without conclusive evidence, including a lost host receipt |
 | `sent` | The terminal accepted one cancellation. The native effect remains unverified. |
+| `resumed` | The adapter confirmed return from terminal history to the live view. This gives no evidence of delivery or turn completion. |
 | `dismissed` | A recognized widget or permission was present before the press and the same pinned client showed an empty editor afterwards. This observation says nothing about completion of a turn. |
 
 ## Link
@@ -30,6 +32,8 @@ Fetch a fresh challenge immediately before either write. A subsequent inspection
 The authenticated delivery poll advertises `SoHub-Cancel: contact/instance/link/client/auto_supported`. The first three fields are UUIDs. The link generates a new connection identifier on startup and after a failed exchange. The final field is 0 or 1. Old links and clients without a matching capability continue ordinary delivery.
 
 A response may carry `SoHub-Cancel: link/ticket` or `SoHub-Cancel: link/auto`. The hub claims a manual ticket once, rechecking ownership, live instance, host and requesting context. The ticket expires after eight seconds or ten seconds from the last announcement, whichever comes first. A changed connection or missed heartbeat invalidates pending input. The link accepts only one matching response within two seconds of starting that poll. Local process, transcript, lease, pane and synchronization guards still apply. The adapter sends one Escape for Codex or Claude. A different adapter implements the same semantic operation without exposing its key map.
+
+For manual return to live view, the host also advertises `SoHub-Resume: 1` on each poll. Both inspection and preferences expose `resume_supported`. Changing support invalidates the challenge. A claim requires support on that poll and uses `SoHub-Cancel: link/resume/ticket`, which older links reject. Separate pending and claimed states prevent legacy poll handlers from issuing a cancellation for a resume ticket. The adapter may only leave history on the pinned terminal. It never sends Escape or any application input. A refusal gives `failed`. Lost evidence gives `unknown`. Only a confirmed return gives `resumed`.
 
 The host reports a manual result once via POST `/api/v1/terminal-cancel/{ticket}` with `link` and `state`. Only the claiming host and connection can report within five seconds. The browser may inspect a result until sixty seconds after its deadline. The worker purges announcements older than ninety seconds on its minute sweep. Transient rows are unlogged and excluded from backup.
 
@@ -50,6 +54,6 @@ Opening Details and pressing Cancel can overlap. Only the action read issues a c
 - `bash scripts/dev/checks.sh permission` verifies an isolated native Codex permission, a waiting mobile message, one cancellation, no approved command and one answer. A confirmed dismissal requires a recognized prompt followed by an empty editor on the same client. A sent command alone is insufficient.
 
 - `php tests/cancel.php` checks substitution, stale actions, lost evidence and positive and negative widget frames.
-- `php tests/terminal-batch.php` checks both cancellation paths before dispatch and subsequent ordered delivery of five messages.
+- `php tests/terminal-batch.php` checks both cancellation paths and return to live view before dispatch and subsequent ordered delivery of five messages.
 - `php tests/access.php --window` in the disposable database checks access, configuration, stale links, competing manual input, opt-out before automatic action, relay replacement, receipts, cooldown and cleanup.
 - `bash scripts/dev/checks.sh terminal` exercises the pinned clients with local model fixtures. Codex closes an unknown menu and Claude receives a manual request during work. Copy mode and synchronized panes refuse the press. The [terminal harness](../../tests/terminal.py) also checks permission refusal in its dialog mode. These checks do not establish native support for every widget layout.

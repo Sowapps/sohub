@@ -15,6 +15,7 @@ async function terminalExchange(control,path,body) {
     const sheet = $('#sessionDetails');
     if (!sheet) return;
     const manual = $('#terminalCancel'), toggle = $('#autoCancel'), label = $('#autoCancelLabel');
+    const resume = $('#terminalResume');
     const status = $('#cancelResult');
     const valid = value=>typeof value==='string' && /^[a-f0-9-]{36}$/i.test(value);
     const busy = new Set();
@@ -25,7 +26,7 @@ async function terminalExchange(control,path,body) {
         status.classList.toggle('confirmed',confirmed);
     }
     function feedback(chat,text) {
-        const confirmed=text===t.cancelDismissed;
+        const confirmed=text===t.cancelDismissed || text===t.resumeDone;
         if (blocked) return;
         results.set(chat,{id:chat.point.id,text,confirmed,until:Date.now()+60000});
         if (sheet.open && active===chat) show(text,confirmed);
@@ -33,6 +34,8 @@ async function terminalExchange(control,path,body) {
     let visit=0;
     const exchange = (path,body) => terminalExchange('cancel',path,body);
     function preferences(data) {
+        resume.dataset.linked=data.resume_supported===true ? active.point.id : '';
+        reflectResume();
         label.hidden=!data.auto_supported;
         if (label.hidden) return;
         label.querySelector('strong').textContent=t.autoCancel.replace('{client}',data.client);
@@ -41,13 +44,19 @@ async function terminalExchange(control,path,body) {
         toggle.dataset.client=data.client;
         toggle.disabled=manual.disabled;
     }
+    function reflectResume() {
+        resume.hidden=!active || resume.dataset.linked!==active.point.id
+            || activityState(active.point)!=='paused' || blocked || !!active.point.archived_at;
+    }
+    new MutationObserver(reflectResume).observe($('#detailState'),{attributes:true,attributeFilter:['data-state']});
     function reflect(id) {
-        manual.disabled=busy.has(id);
+        resume.disabled=manual.disabled=busy.has(id);
         toggle.disabled=manual.disabled || toggle.indeterminate;
     }
     $('#details').addEventListener('click',async ()=>{
         const token=++visit, chat=active;
-        label.hidden=true;
+        resume.hidden=label.hidden=true;
+        delete resume.dataset.linked;
         show();
         if (!chat) return;
         const last=results.get(chat);
@@ -59,7 +68,7 @@ async function terminalExchange(control,path,body) {
             if (visit===token && active===chat && !blocked && sheet.open) preferences(data);
         } catch { /* The manual control stays available in every state. */ }
     });
-    async function perform(configure) {
+    async function perform(configure,returning=false) {
         const chat=active, id=chat?.point.id;
         if (!id || busy.has(id)) return;
         const token=++visit, epoch=startRead();
@@ -68,11 +77,11 @@ async function terminalExchange(control,path,body) {
         busy.add(id);
         reflect(id);
         if (configure) show();
-        else feedback(chat,t.cancelPending);
+        else feedback(chat,returning ? t.resumeWait : t.cancelPending);
         let submitted=false,accepted=false;
         try {
             if (!here() || !navigator.onLine || chat.point.archived_at) throw Error();
-            const {live,client,auto_supported}=await exchange(id);
+            const {live,client,auto_supported,resume_supported}=await exchange(id);
             if (!valid(live) || blocked || active!==chat || chat.point.id!==id || chat.point.archived_at
                 || lateRead(epoch) || (configure && !here())) throw Error();
             if (configure) {
@@ -82,8 +91,9 @@ async function terminalExchange(control,path,body) {
                 return;
             }
             // Never put this intent in the text outbox, including after a lost response.
+            if (returning && (!resume_supported || !here() || resume.hidden)) throw Error();
             submitted=true;
-            const {ticket}=await exchange(id,{live,action:'cancel'});
+            const {ticket}=await exchange(id,{live,action:returning?'resume':'cancel'});
             if (!valid(ticket)) throw Error();
             accepted=true;
             const deadline=Date.now()+12000;
@@ -100,7 +110,11 @@ async function terminalExchange(control,path,body) {
                 }
                 if (state==='pending') continue;
                 if (chat.point.id!==id) return;
-                feedback(chat,{sent:t.cancelSent,dismissed:t.cancelDismissed,
+                if (returning) {
+                    if (state==='resumed' && active===chat) delete resume.dataset.linked;
+                    reflectResume();
+                    feedback(chat,state==='resumed'?t.resumeDone:state==='failed'?t.resumeRefused:t.resumeUnknown);
+                } else feedback(chat,{sent:t.cancelSent,dismissed:t.cancelDismissed,
                     failed:t.cancelFailed}[state] || t.cancelUnknown);
                 if (here()) refreshVisible();
                 return;
@@ -117,6 +131,7 @@ async function terminalExchange(control,path,body) {
                     if (here() && !lateRead(epoch)) preferences(data);
                 } catch { /* Reopen the sheet to verify. Never retry a configuration write. */ }
             }
+            else if (returning) feedback(chat,submitted ? t.resumeUnknown : t.resumeRefused);
             else feedback(chat,accepted ? t.cancelUnknown :
                 error.status===429 ? t.cancelBusy :
                 [401,403,404].includes(error.status) || (!submitted && chat.point.archived_at) ? t.cancelUnavailable :
@@ -126,6 +141,7 @@ async function terminalExchange(control,path,body) {
             if (active?.point.id===id) reflect(id);
         }
     }
+    resume.onclick=()=>perform(false,true);
     manual.onclick=()=>perform(false);
     toggle.onchange=()=>perform(true);
     sheet.addEventListener('close',()=>{ if (!sheet.open) visit++; });

@@ -144,8 +144,22 @@ final readonly class HttpsEndpoint
         return ['link'=>$parts[1], 'ticket'=>$parts[2], 'preview'=>$parts[3] ?? null];
     }
 
+    /** The extra path component keeps a resume ticket outside the legacy cancellation grammar. */
+    public static function cancelHeader(array $headers): ?array
+    {
+        $actions = preg_grep('/^sohub-cancel:/i', $headers);
+        if (count($actions) !== 1 || !preg_match(
+            '~^(?i:sohub-cancel):\s*([0-9a-f-]{36})/(auto|(?:resume/)?[0-9a-f-]{36})$~D', reset($actions), $parts)
+            || !\Symfony\Component\Uid\Uuid::isValid($parts[1])) return null;
+        if ($parts[2] === 'auto') return ['link'=>$parts[1], 'action'=>'auto', 'ticket'=>null];
+        $resume = str_starts_with($parts[2], 'resume/');
+        $ticket = $resume ? substr($parts[2], 7) : $parts[2];
+        if (!\Symfony\Component\Uid\Uuid::isValid($ticket)) return null;
+        return ['link'=>$parts[1], 'action'=>$resume ? 'resume' : 'cancel', 'ticket'=>$ticket];
+    }
+
     public function request(string $path, ?string $body, array $headers, bool $binary = false, ?int &$idle = null,
-        ?string &$capture = null, bool $png = false, ?string &$cancel = null, ?array &$draft = null,
+        ?string &$capture = null, bool $png = false, ?array &$cancel = null, ?array &$draft = null,
         ?array &$responseHeaders = null): string
     {
         $until = hrtime(true) + 4_000_000_000;
@@ -175,12 +189,7 @@ final readonly class HttpsEndpoint
             }
             $draft = self::draftHeader($headers);
             $picture = preg_grep('/^sohub-capture:/i', $headers);
-            $actions = preg_grep('/^sohub-cancel:/i', $headers);
-            $cancel = count($actions) === 1
-                && preg_match('~^sohub-cancel:\s*([0-9a-f-]{36})/(auto|[0-9a-f-]{36})$~iD', reset($actions), $parts)
-                && \Symfony\Component\Uid\Uuid::isValid($parts[1])
-                && ($parts[2] === 'auto' || \Symfony\Component\Uid\Uuid::isValid($parts[2]))
-                ? $parts[1].'/'.$parts[2] : null;
+            $cancel = self::cancelHeader($headers);
             $capture = count($picture)===1 && preg_match('~^sohub-capture:\s*((?:auto/)?([0-9a-f-]{36}))$~iD',reset($picture),$match)
                 && \Symfony\Component\Uid\Uuid::isValid($match[2]) ? strtolower($match[1]) : null;
             $hint = preg_grep('/^sohub-idle-seconds:/i', $headers);

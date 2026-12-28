@@ -711,6 +711,14 @@ async function exchange(phone, token, renewed=false) {
             const button=phone.locator('#terminalCancel');
             await phone.locator('#activity[data-state=permission]').waitFor();
             assert(screen().includes('esc to cancel'));
+            execFileSync('tmux',['-S',e.TEST_SOCKET,'copy-mode','-t',e.TEST_PANE]);
+            await phone.locator('#activity[data-state=paused]').waitFor();
+            await phone.locator('#details').click();
+            await phone.locator('#terminalResume').tap();
+            await phone.locator('#cancelResult').filter({hasText:copy.resumeDone}).waitFor();
+            assert(screen().includes('esc to cancel'),'Returning to live must not dismiss a permission');
+            await phone.locator('#sessionDetails').evaluate(node => node.close());
+            await phone.locator('#activity[data-state=permission]').waitFor();
             await phone.locator('#draft').fill(e.TEST_SAMPLE);
             await phone.locator('button.primary').click();
             await phone.locator('article.outgoing').filter({hasText:e.TEST_SAMPLE}).waitFor();

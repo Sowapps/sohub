@@ -7,7 +7,7 @@ namespace Sowapps\SoHub\Link;
 use Closure;
 
 /** Only the local, pinned terminal adapter maps cancel to a key. */
-final readonly class TmuxCancellation implements CancelTarget
+final readonly class TmuxCancellation implements CancelTarget, ResumeTarget
 {
     public function __construct(private HostSession $session, private NativeTranscript $log,
         private Closure $stopping) {}
@@ -22,6 +22,19 @@ final readonly class TmuxCancellation implements CancelTarget
         $this->log->verify();
         return !($this->stopping)() && $this->session->active()
             && $this->session->binding === $this->log->editor->target && $this->log->editor->current();
+    }
+
+    public function resumeHistory(int $until): bool
+    {
+        $editor = $this->log->editor;
+        try {
+            $this->log->verify();
+            if (!$editor->readable() || ($this->stopping)() || !$this->session->active()
+                || $this->session->binding !== $editor->target || hrtime(true) >= $until) return false;
+        } catch (\Throwable) {
+            return false;
+        }
+        return $editor->resumeHistory($until);
     }
 
     /** The hint classifier alone grants nothing. Require the complete, live native question. */

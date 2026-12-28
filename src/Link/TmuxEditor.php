@@ -169,14 +169,30 @@ final readonly class TmuxEditor
     /** @return array{string,int,int}|null */
     public function frame(?int &$columns = null): ?array
     {
-        // Read nothing from a paused or replaced pane.
-        if (!$this->current()) return null;
+        return $this->capture(false, $columns);
+    }
+
+    /** The authorization to inspect the live grid is independent of permission to send keys. */
+    public function readable(): bool
+    {
+        return $this->target->current($this->socket, $this->pane, true) && $this->foreground() === $this->process;
+    }
+
+    public function liveFrame(?int &$columns = null): ?array
+    {
+        return $this->capture(true, $columns);
+    }
+
+    private function capture(bool $readOnly, ?int &$columns): ?array
+    {
+        $valid = $readOnly ? $this->readable(...) : $this->current(...);
+        if (!$valid()) return null;
         $frame = TmuxCommand::run($this->socket, [
             'display-message', '-p', '-t', $this->pane, '#{cursor_x} #{cursor_y} #{pane_width}', ';',
             'capture-pane', '-p', '-e', '-t', $this->pane,
         ]);
         if ($frame === null || !mb_check_encoding($frame, 'UTF-8')
-            || !preg_match('/^(\d+) (\d+) (\d+)\n/', $frame, $cursor) || !$this->current()) {
+            || !preg_match('/^(\d+) (\d+) (\d+)\n/', $frame, $cursor) || !$valid()) {
             return null;
         }
         $columns = (int) $cursor[3];
@@ -248,19 +264,36 @@ final readonly class TmuxEditor
         return false;
     }
 
-    /** Someone left the terminal in its history. Return to the live screen only if it is still at the same place. */
+    // Never use copy-mode key bindings on a synchronized pane, selection or search.
+    private const string HISTORY = '#{pane_in_mode}|#{pane_mode}|#{synchronize-panes}|#{selection_present}|#{search_present}|#{scroll_position}|#{copy_cursor_x}|#{copy_cursor_y}|#{session_attached}';
+
     public function scrolled(): ?string
     {
-        $mode = trim(TmuxCommand::run($this->socket, ['display-message', '-p', '-t', $this->pane,
-            '#{pane_in_mode}|#{pane_mode}|#{scroll_position}|#{copy_cursor_x}|#{copy_cursor_y}|#{selection_present}']) ?? '');
+        $mode = trim(TmuxCommand::run($this->socket, ['display-message', '-p', '-t', $this->pane, self::HISTORY]) ?? '');
         return str_starts_with($mode, '1|copy-mode|') ? $mode : null;
     }
 
-    public function unscroll(): void
+    public static function abandoned(?string $place): bool
     {
-        if ($this->target->attached() && $this->scrolled() !== null) {
-            TmuxCommand::run($this->socket, ['send-keys', '-t', $this->pane, '-X', 'cancel']);
-        }
+        return $place !== null && preg_match('/^1\|copy-mode\|0\|0?\|0?\|\d+\|\d+\|\d+\|0$/D', $place) === 1;
+    }
+
+    /** No Escape or text reaches the client. A failed receipt is not a refusal. */
+    public function resumeHistory(int $until, ?string $automatic = null): bool
+    {
+        if (!$this->readable()) return false;
+        $mode = $this->scrolled();
+        if ($mode === null || !preg_match('/^1\|copy-mode\|0\|0?\|0?\|\d+\|\d+\|\d+\|\d+$/D', $mode)
+            || ($automatic !== null && ($mode !== $automatic || !self::abandoned($mode)))
+            || hrtime(true) >= $until) return false;
+        [, , $leader] = explode('/', $this->process);
+        $guard = '#{==:#{pane_pid}|#{pane_dead}|#{pane_current_command}|'.self::HISTORY.','
+            .$leader.'|0|'.$this->client->value.'|'.$mode.'}';
+        $receipt = TmuxCommand::run($this->socket, ['if-shell', '-F', '-t', $this->pane, $guard,
+            'send-keys -t '.$this->pane.' -X cancel', 'display-message -p blocked']);
+        if (trim($receipt ?? '') === 'blocked') return false;
+        if ($receipt !== '' || !$this->current()) throw new \RuntimeException('Live screen not confirmed');
+        return true;
     }
 
     /** One semantic press, independent of the text editor's readiness. */

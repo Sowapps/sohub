@@ -22,11 +22,13 @@ final class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport,
     private ?string $link = null;
     private ?array $draft = null;
     private ?array $cancel = null;
+    private bool $resume = false;
 
-    public function enableCancellation(HostSession $session, string $client, bool $automatic): void
+    public function enableCancellation(HostSession $session, string $client, bool $automatic, bool $resume = false): void
     {
         if (!preg_match('/^[a-z][a-z0-9_-]{0,31}$/D', $client)) throw new InvalidArgumentException();
         $this->control = $session->contact.'/'.$session->instance.'/%s/'.$client.'/'.(int) $automatic;
+        $this->resume = $resume;
         $this->link = (string) Uuid::v4();
     }
 
@@ -50,7 +52,7 @@ final class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport,
     {
         $request = $this->cancel;
         $this->cancel = null;
-        return $request;
+        return $request && $request['link'] === $this->link ? $request : null;
     }
 
     public function confirmAutomatic(string $delivery): bool
@@ -142,6 +144,7 @@ final class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport,
             $this->cancel = null;
             $this->draft = null;
             $headers[] = 'SoHub-Draft: 1';
+            if ($this->resume) $headers[] = 'SoHub-Resume: 1';
             $headers[] = 'SoHub-Cancel: '.sprintf($this->control, $this->link);
             $until = hrtime(true) + 2_000_000_000;
         }
@@ -156,8 +159,8 @@ final class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport,
         if ($poll && !$action && $draft && $draft['link']===$this->link) {
             $this->draft = $draft + ['until'=>$until];
         }
-        if ($poll && $action && str_starts_with($action, $this->link.'/')) {
-            $this->cancel = ['action'=>substr($action, 37), 'until'=>$until];
+        if ($poll && $action && $action['link'] === $this->link && ($action['action'] !== 'resume' || $this->resume)) {
+            $this->cancel = $action + ['until'=>$until];
         }
         if ($operation === Operation::Poll && $this->binding) $this->capture = $ticket;
         if ($operation === Operation::Poll) $this->idle = $idle;

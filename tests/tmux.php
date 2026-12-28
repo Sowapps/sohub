@@ -135,15 +135,25 @@ try {
     $check($editor->publisherProcess()[0] > 0, 'The verified client stays identified');
     $check(!$editor->current() && $editor->frame() === null && $editor->draft() === null
         && !$editor->matches() && $editor->cancel(null, hrtime(true) + 1_000_000_000) === false,
-        'No capture and no key while reading history');
+        'No input frame and no key while reading history');
     $check($history() === $place, 'History left exactly where it was');
-    $tmux('send-keys', '-t', $live, '-X', 'cancel');
+    $check(str_contains($editor->liveFrame()[0] ?? '', 'Ready') && $history() === $place, 'Live grid leaves the reader alone');
+    $mode = $editor->scrolled();
+    $check($editor::abandoned($mode), 'Detached history with no selection: '.$mode);
+    $until = hrtime(true) + 2_000_000_000;
+    $check(!$editor->resumeHistory($until, $mode.'0') && !$editor->resumeHistory(0), 'Moved or expired');
+    $tmux('send-keys', '-t', $live, '-X', 'begin-selection');
+    $tmux('send-keys', '-t', $live, '-X', 'cursor-left');
+    $selection = $editor->scrolled();
+    $check(!$editor->resumeHistory($until) && !$editor::abandoned($editor->scrolled()), 'Selection preserved: '.$selection);
+    $tmux('send-keys', '-t', $live, '-X', 'clear-selection');
+    $check($editor->resumeHistory($until) && !$editor->resumeHistory($until), 'Exactly one return');
     $check($editor->current() && str_contains($editor->frame()[0] ?? '', 'Ready'),
         'The same client resumes by itself');
     $tmux('copy-mode', '-t', $live);
     $tmux('respawn-pane', '-k', '-t', $live, 'exec '.escapeshellarg($agent)." -n -r 'sleep(60);'");
     usleep(300000);
-    $check(!$paused->attached() && !$editor->current() && $editor->frame() === null, 'A replacement never resumes');
+    $check(!$paused->attached() && !$editor->current() && $editor->frame() === null && $editor->liveFrame() === null, 'A replacement never resumes');
     try {
         $editor->publisherProcess();
         throw new LogicException('A replaced client was identified');

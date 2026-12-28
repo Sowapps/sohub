@@ -238,6 +238,11 @@ while ($line = fgets(STDIN)) {
         echo ($result['text'] ?? $result['state'])."\n";
         continue;
     }
+    if (trim($line) === 'live-grid') {
+        $png = Sowapps\SoHub\Link\PaneImage::snapshot(new Sowapps\SoHub\Link\NativeTranscript($editor,$argv[6]));
+        echo (str_starts_with($png ?? '', "\x89PNG") ? 'rendered' : 'missing')."\n";
+        continue;
+    }
     if (trim($line) === 'state') {
         echo Sowapps\SoHub\Link\Activity::sample(new Sowapps\SoHub\Link\NativeTranscript($editor,$argv[6]))."\n";
         continue;

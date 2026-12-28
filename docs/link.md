@@ -216,6 +216,20 @@ Open conversation details on the registering device. **Live terminal** requests 
 
 The browser and connectors share 180 requests per 60 seconds. The viewer slows to a minimum interval of three seconds at 25% usage and six seconds at 50%. Two active connectors impose a minimum of four seconds from the start. Three or more impose six seconds. The stricter interval applies. New live pictures stop after request 126 in the shared count. Reads of issued tickets stop after request 162. Refused admissions cost no further slot. Ordinary traffic shares the remaining capacity, including messages, acknowledgements, activity reports and host uploads. Other traffic can still exhaust the budget.
 
+### When terminal input is paused
+
+Closing the desktop viewer, browsing terminal history and ending an agent are three different events. A detached viewer alone does not stop the agent. Inspect the live grid without moving a local reader. Each operation still requires its own live authorization and the exact original foreground process.
+
+| Operation | Attached agent with input paused |
+| --- | --- |
+| Read shared chat or request a live image | Available with the corresponding grant. Images show current output, never the reader's history. |
+| Preview a local draft | Only from the same verified idle editor with two identical observations. |
+| Send, clear text, cancel or answer a client prompt | No keys during copy mode or synchronized input. A queued chat waits for a verified input path. |
+| Return to live from session details | Requires `terminal.resume.v1`, copy mode and no active selection, search or synchronized input. Leaves the reader's position without interrupting the agent. |
+| Automatic return | Only with no attached session viewer and a stationary copy position for 60 seconds, or 10 seconds while immediate delivery is pending. Recheck the editor before delivery. |
+
+A plain read-only connection with no input capability never acquires one by requesting a picture. An ended, revoked or replaced binding cannot supply a new image. A recorded activity label is advisory. [Terminal controls](protocol/cancel.md) describe one-use requests.
+
 Before receiving a ticket the viewer honors one retry delay of up to 60 seconds. An issued ticket still expires in 30 seconds. Check [admission and recovery](../tests/access/capture.php) and [cancellation during the wait](../tests/access/terminal-live.cjs). Run `bash scripts/dev/checks.sh activity` for a compressed minute with two links, browser fallback and the admission cost of live frames. It measures six local API sends through simulated acknowledgements, including replay after a lost receipt. The exercise excludes network travel, rendering and model latency.
 
 **See the terminal** takes a separate manual picture and keeps it in the conversation on this device until deleted. Use that action to download a copy. A downloaded copy is independent. The server allows only a single read and excludes temporary image rows from application backups. See the [transfer contract](protocol/continuity.md#temporary-terminal-image).

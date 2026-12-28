@@ -337,6 +337,25 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
         return $items;
     }
 
+    /** Only an unchanged, unobserved history qualifies. Never submit in the poll that closes it. */
+    public function readingHistory(int $delay = 60): bool
+    {
+        $editor = $this->log->editor;
+        $place = $editor->scrolled();
+        if ($this->forgotten($this->place, $editor::abandoned($place) ? $place : null, $delay)) {
+            $this->place = null;
+            if ($this->session->active() && $this->session->binding === $editor->target) {
+                $this->log->verify();
+                try {
+                    $editor->resumeHistory(hrtime(true) + 500_000_000, $place);
+                } catch (\RuntimeException) {
+                    // Reobserve on a later poll. A missing receipt never authorizes a key.
+                }
+            }
+        }
+        return $place !== null;
+    }
+
     // A text or a scroll position left at the computer must never hold the phone for ever. It counts as left once
     // nothing has changed there, the cursor included, for a minute, or ten seconds for an immediate delivery.
     private function forgotten(?array &$left, ?string $what, int $seconds): bool
@@ -376,13 +395,8 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
             return false;
         }
         if ($delivery !== null) {
-            $place = $this->log->editor->scrolled();
+            if ($this->readingHistory($guideAt !== null ? 10 : 60)) return false;
             $protected = $this->protectEditor($guideAt);
-            if (!$protected && $this->forgotten($this->place, $place, $guideAt !== null ? 10 : 60)) {
-                $this->log->editor->unscroll();
-                $this->place = null;
-            }
-            if ($place !== null) return false;
             // Follow the text during a turn as well, so that a series does not start its wait again each time.
             if (!$protected) $draft = $this->leftDraft($guideAt);
         }

@@ -21,9 +21,9 @@ final readonly class TerminalCancel implements CancelRequests
     }
 
     public function poll(string $context, string $contact, string $instance, string $link,
-        string $client, bool $automatic, bool $drafts = false): ?string
+        string $client, bool $automatic, bool $drafts = false, bool $resume = false): ?string
     {
-        return $this->db->transaction(function () use ($context, $contact, $instance, $link, $client, $automatic, $drafts) {
+        return $this->db->transaction(function () use ($context, $contact, $instance, $link, $client, $automatic, $drafts, $resume) {
             $host = $this->access->current($context);
             if (!in_array(Operation::Poll, $host->operations, true)) throw Fault::hidden();
             $binding = $this->db->run(<<<'SQL'
@@ -39,21 +39,31 @@ final readonly class TerminalCancel implements CancelRequests
 
             // A failed exchange, process handover or missed heartbeat invalidates all unclaimed input.
             $row = $this->db->run(<<<'SQL'
-                INSERT INTO terminal_cancel AS t (contact_id, instance_id, host_id, link, client, auto_supported, draft_supported)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO terminal_cancel AS t (contact_id, instance_id, host_id, link, client,
+                    auto_supported, draft_supported, resume_supported)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (contact_id) DO UPDATE SET
+                    resume_supported=excluded.resume_supported,
                     announced_at=clock_timestamp(), draft_supported=excluded.draft_supported, link=excluded.link, client=excluded.client,
                     auto_supported=excluded.auto_supported, host_id=excluded.host_id, instance_id=excluded.instance_id,
                     challenge=CASE WHEN t.link=excluded.link AND t.client=excluded.client
+                        AND t.resume_supported=excluded.resume_supported
                         AND t.instance_id=excluded.instance_id AND t.host_id=excluded.host_id
                         AND t.announced_at>clock_timestamp()-interval '10 seconds' THEN t.challenge END,
                     state=CASE WHEN t.link=excluded.link AND t.client=excluded.client
                         AND t.instance_id=excluded.instance_id AND t.host_id=excluded.host_id
                         AND t.announced_at>clock_timestamp()-interval '10 seconds' THEN t.state
-                        WHEN t.state='pending' THEN 'failed' WHEN t.state='claimed' THEN 'unknown' ELSE t.state END
+                        WHEN t.state IN ('pending','resume_pending') THEN 'failed'
+                        WHEN t.state IN ('claimed','resume_claimed') THEN 'unknown' ELSE t.state END
                 RETURNING *, deadline>clock_timestamp() AS fresh, next_press>clock_timestamp() AS cooling
-                SQL, [$contact, $instance, $context, $link, $client, (int) $automatic, (int) $drafts])->fetch(PDO::FETCH_ASSOC);
-            if ($row['state'] === 'pending' && $row['fresh']) {
+                SQL, [$contact, $instance, $context, $link, $client, (int) $automatic, (int) $drafts,
+                    (int) $resume])->fetch(PDO::FETCH_ASSOC);
+            $returning = $row['state'] === 'resume_pending';
+            if ($returning && !$resume) {
+                $this->db->run("UPDATE terminal_cancel SET state='failed' WHERE ticket=?", [$row['ticket']]);
+                return null;
+            }
+            if (($row['state'] === 'pending' || $returning) && $row['fresh']) {
                 try {
                     $this->control->viewer($this->access->current($row['viewer_id']), $row);
                 } catch (Fault $error) {
@@ -62,13 +72,13 @@ final readonly class TerminalCancel implements CancelRequests
                     return null;
                 }
                 $claimed = $this->db->run(<<<'SQL'
-                    UPDATE terminal_cancel SET state='claimed', deadline=clock_timestamp()+interval '5 seconds'
+                    UPDATE terminal_cancel SET state=?, deadline=clock_timestamp()+interval '5 seconds'
                     WHERE ticket=? AND deadline>clock_timestamp() RETURNING ticket
-                    SQL, [$row['ticket']])->fetchColumn();
-                return $claimed ?: null;
+                    SQL, [$returning ? 'resume_claimed' : 'claimed', $row['ticket']])->fetchColumn();
+                return $claimed ? ($returning ? 'resume/' : '').$claimed : null;
             }
             if (!$automatic || !$binding['enabled'] || $row['cooling']
-                || ($row['state'] === 'claimed' && $row['fresh'])) return null;
+                || (in_array($row['state'], ['claimed','resume_claimed'], true) && $row['fresh'])) return null;
             $this->control->viewer($this->access->current($binding['id']), $row);
             return 'auto';
         });
@@ -78,7 +88,8 @@ final readonly class TerminalCancel implements CancelRequests
     {
         $row = $this->db->run(<<<'SQL'
             SELECT *, valid_until>clock_timestamp() AS valid,
-                (state IN ('pending','claimed') AND deadline>clock_timestamp()) OR next_press>clock_timestamp() AS busy
+                (state IN ('pending','claimed','resume_pending','resume_claimed') AND deadline>clock_timestamp())
+                    OR next_press>clock_timestamp() AS busy
             FROM terminal_cancel WHERE contact_id=? AND announced_at>clock_timestamp()-interval '10 seconds' FOR UPDATE
             SQL, [$contact])->fetch(PDO::FETCH_ASSOC);
         if (!$row) throw Fault::hidden();
@@ -101,7 +112,8 @@ final readonly class TerminalCancel implements CancelRequests
         $enabled = $row['auto_supported'] && $this->db->run('SELECT 1 FROM automatic_cancel
             WHERE organization_id=? AND actor_id=? AND client=?',
             [$viewer->organization, $viewer->actor, $row['client']])->fetchColumn();
-        return ['client'=>$row['client'], 'automatic'=>$enabled, 'auto_supported'=>$row['auto_supported']];
+        return ['client'=>$row['client'], 'automatic'=>$enabled, 'auto_supported'=>$row['auto_supported'],
+            'resume_supported'=>$row['resume_supported']];
     }
 
     public function preferences(string $context, string $contact): array
@@ -134,18 +146,24 @@ final readonly class TerminalCancel implements CancelRequests
         });
     }
 
-    public function request(string $context, string $contact, string $live): string
+    public function request(string $context, string $contact, string $live, string $action = 'cancel'): string
     {
-        return $this->db->transaction(function () use ($context, $contact, $live) {
+        $state = match ($action) {
+            'cancel' => 'pending',
+            'resume' => 'resume_pending',
+            default => throw Fault::invalid(),
+        };
+        return $this->db->transaction(function () use ($context, $contact, $live, $state) {
             $viewer = $this->access->current($context);
             $row = $this->live($viewer, $contact, $live);
-            if ($row['busy']) throw new Fault('rate_limited', 429, 'Cancellation already requested.', 2);
+            if ($state === 'resume_pending' && !$row['resume_supported']) throw Fault::hidden();
+            if ($row['busy']) throw new Fault('rate_limited', 429, 'Terminal control busy.', 2);
             $ticket = (string) Uuid::v4();
             $this->db->run(<<<'SQL'
-                UPDATE terminal_cancel SET challenge=NULL, viewer_id=?, ticket=?, state='pending',
+                UPDATE terminal_cancel SET challenge=NULL, viewer_id=?, ticket=?, state=?,
                     deadline=least(announced_at+interval '10 seconds',clock_timestamp()+interval '8 seconds'),
                     next_press=clock_timestamp()+interval '2 seconds' WHERE contact_id=?
-                SQL, [$viewer->id, $ticket, $contact]);
+                SQL, [$viewer->id, $ticket, $state, $contact]);
             return $ticket;
         });
     }
@@ -167,7 +185,8 @@ final readonly class TerminalCancel implements CancelRequests
                     AND m.channel IN ('web','phone')
                     AND m.expires_at>clock_timestamp() AND t.announced_at>clock_timestamp()-interval '3 seconds'
                     AND (t.next_press IS NULL OR t.next_press<=clock_timestamp())
-                    AND (t.state IS NULL OR t.state NOT IN ('pending','claimed') OR t.deadline<=clock_timestamp())
+                    AND (t.state IS NULL OR t.state NOT IN ('pending','claimed','resume_pending','resume_claimed')
+                        OR t.deadline<=clock_timestamp())
                     AND EXISTS (SELECT FROM delivery_work q WHERE q.delivery_id=d.id)
                     AND NOT EXISTS (SELECT FROM delivery_attempt x WHERE x.delivery_id=d.id
                         AND x.outcome IS DISTINCT FROM 'deferred')
@@ -184,15 +203,17 @@ final readonly class TerminalCancel implements CancelRequests
 
     public function report(string $context, string $ticket, string $link, string $state): void
     {
-        if (!in_array($state, ['sent','failed','unknown','dismissed'], true)) throw Fault::invalid();
+        if (!in_array($state, ['sent','failed','unknown','dismissed','resumed'], true)) throw Fault::invalid();
         $this->db->transaction(function () use ($context, $ticket, $link, $state) {
             $host = $this->access->current($context);
             if (!in_array(Operation::Poll, $host->operations, true)) throw Fault::hidden();
             $row = $this->db->run(<<<'SQL'
                 UPDATE terminal_cancel SET state=?, next_press=clock_timestamp()+interval '2 seconds'
-                WHERE ticket=? AND host_id=? AND link=? AND state='claimed' AND deadline>clock_timestamp()
+                WHERE ticket=? AND host_id=? AND link=? AND deadline>clock_timestamp()
+                    AND ((state='claimed' AND ? IN ('sent','dismissed','failed','unknown'))
+                        OR (state='resume_claimed' AND ? IN ('resumed','failed','unknown')))
                 RETURNING *
-                SQL, [$state, $ticket, $context, $link])->fetch(PDO::FETCH_ASSOC);
+                SQL, [$state, $ticket, $context, $link, $state, $state])->fetch(PDO::FETCH_ASSOC);
             if (!$row) throw Fault::hidden();
             $this->control->viewer($this->access->current($row['viewer_id']), $row);
         });
@@ -214,8 +235,8 @@ final readonly class TerminalCancel implements CancelRequests
             if (!$row) throw Fault::hidden();
             $this->control->viewer($viewer, $row);
             return match ($row['state']) {
-                'pending' => $row['fresh'] ? 'pending' : 'failed',
-                'claimed' => $row['fresh'] ? 'pending' : 'unknown',
+                'pending', 'resume_pending' => $row['fresh'] ? 'pending' : 'failed',
+                'claimed', 'resume_claimed' => $row['fresh'] ? 'pending' : 'unknown',
                 default => $row['state'],
             };
         });

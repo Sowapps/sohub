@@ -163,3 +163,7 @@ Run `python3 -IB scripts/dev/check-share.py NAME.html REVIEWED_FILE` on the actu
 ## Informed consent for peer messages
 
 Before a grant, explain who is notified, what is shared, who can review it and whether the notice authorizes anything. Keep the existing revoke action reachable.
+
+## Inspecting a paused terminal
+
+Keep the session sheet and its existing order. Separate returning to the live terminal from cancelling an agent request. State what is still available while input is paused. See [return to live](terminal-r29.html).

@@ -17,7 +17,10 @@ final class Cancellation
     {
         $request = $this->channel->takeCancel();
         if (!$request) return false;
-        $manual = $request['action'] !== 'auto';
+        $action = $request['action'];
+        $manual = $action !== 'auto';
+        if (!in_array($action, ['auto','cancel','resume'], true)
+            || ($manual && !is_string($request['ticket'] ?? null)) || (!$manual && isset($request['ticket']))) return true;
         $state = 'failed';
         $attempted = false;
         try {
@@ -34,7 +37,10 @@ final class Cancellation
                 if ($widget === null) return false;
                 if (!$this->channel->confirmAutomatic($waiting['id'])) return false;
             }
-            if (hrtime(true) < $request['until']) {
+            if ($action === 'resume') {
+                if ($this->target instanceof ResumeTarget && hrtime(true) < $request['until']
+                    && $this->target->resumeHistory($request['until'])) $state = 'resumed';
+            } elseif (hrtime(true) < $request['until']) {
                 $this->awaitingEditor = true;
                 $attempted = true;
                 $state = $this->target->cancel($widget, $request['until']);
@@ -45,7 +51,7 @@ final class Cancellation
         }
         if ($manual) {
             try {
-                $this->channel->reportCancel($request['action'], $state);
+                $this->channel->reportCancel($request['ticket'], $state);
             } catch (\Throwable) {
                 // The server exposes uncertainty after a lost receipt. Never send another press.
             }

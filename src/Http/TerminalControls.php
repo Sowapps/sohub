@@ -93,7 +93,7 @@ final readonly class TerminalControls
             }
             if (!$web) {
                 if (count($body) !== 2 || !self::uuid($body['link'] ?? null)
-                    || !in_array($body['state'] ?? null, ['failed','sent','unknown','dismissed'], true)) throw Fault::invalid();
+                    || !in_array($body['state'] ?? null, ['failed','sent','unknown','dismissed','resumed'], true)) throw Fault::invalid();
                 $this->actions->report($id, $key, $body['link'], $body['state']);
                 return new JsonResponse(['ok'=>true], 200, self::HEADERS);
             }
@@ -102,8 +102,8 @@ final readonly class TerminalControls
                 $data = $this->actions->configure($id, $key, $body['live'], $body['automatic']);
                 return new JsonResponse($data, 200, self::HEADERS);
             }
-            if (($body['action'] ?? null) !== 'cancel' || count($body) !== 2) throw Fault::invalid();
-            $ticket = $this->actions->request($id, $key, $body['live']);
+            if (!in_array($body['action'] ?? null, ['cancel','resume'], true) || count($body) !== 2) throw Fault::invalid();
+            $ticket = $this->actions->request($id, $key, $body['live'], $body['action']);
             return new JsonResponse(['ticket'=>$ticket, 'state'=>'pending'], 202, self::HEADERS);
         } catch (Fault $error) {
             $headers = self::HEADERS;

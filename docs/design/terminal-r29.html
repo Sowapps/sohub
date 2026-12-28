@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Terminal en pause</title>
+<link rel="stylesheet" href="../../web/capture.css">
+<style>
+:root{--accent:#ac421d;--ink:#271e19;--line:#e4dcd7;--paper:#fff;--soft:#faf7f5}
+*{box-sizing:border-box}body{margin:0;background:#e6e1de;color:var(--ink);font:16px/1.45 system-ui}main{max-width:470px;margin:6vh auto;background:white;border-radius:22px;padding:20px}h1{font-size:19px;margin:0}small{display:block;color:#675d58;font-size:14px}button{background:white;border:1px solid var(--line);border-radius:14px;padding:12px;font:inherit;color:inherit;cursor:pointer;text-align:left;width:100%}#go{display:flex;align-items:center;gap:12px;margin:16px 0;padding:12px 14px}#go svg{flex:none;width:26px;height:26px;stroke:var(--accent);stroke-width:1.8;fill:none}#go[hidden]{display:none}output{color:var(--accent);font-size:14px}section{border-top:1px solid var(--line);padding-top:12px;margin-top:18px}pre{padding:14px;background:#232228;color:#faf8f8;border-radius:12px;white-space:pre-wrap}summary{cursor:pointer}
+</style><main id="sessionDetails">
+<h1>Atelier Claude</h1><small id="state">Saisie en pause · Le terminal reste visible.</small>
+<button id="go" onclick="this.hidden=true;state.textContent='Disponible';result.textContent='Retour au direct confirmé.'"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="15" rx="3"/><path d="M10 8l5 3.5-5 3.5Z"/></svg><span><strong>Revenir au direct</strong><small>Quitter l’historique sans interrompre l’agent.</small></span></button>
+<button id="terminalCancel" onclick="result.textContent='Simulation · Annulation demandée.'"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg><span><strong>Annuler</strong><small>Demander à l’agent d’annuler.</small></span></button>
+<output id="result"></output>
+<section><details open><summary>Voir le terminal</summary><pre>✓ Vérifications terminées
+❯ </pre></details><small>Maquette · <a href="">Rejouer la pause</a></small></section></main></html>

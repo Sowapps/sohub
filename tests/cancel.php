@@ -2,9 +2,9 @@
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
 declare(strict_types=1);
 
-use Sowapps\SoHub\Link\{AgentClient, CancelChannel, Cancellation, CancelTarget, TmuxCancellation};
+use Sowapps\SoHub\Link\{AgentClient, CancelChannel, Cancellation, CancelTarget, ResumeTarget, TmuxCancellation};
 
-foreach (['AgentClient','Activity','CancelChannel','Cancellation','CancelTarget','TmuxCancellation'] as $name) {
+foreach (['AgentClient','Activity','CancelChannel','Cancellation','CancelTarget','ResumeTarget','TmuxCancellation'] as $name) {
     require_once dirname(__DIR__).'/src/Link/'.$name.'.php';
 }
 
@@ -67,7 +67,8 @@ foreach (['AgentClient','Activity','CancelChannel','Cancellation','CancelTarget'
     $action = new Cancellation($channel, $client, 'here', 'now');
     $items = [['id'=>'queued', 'contact_point_id'=>'here', 'instance'=>'now', 'expires_at'=>gmdate('c', time()+60)]];
     $press = static function ($ticket, $queue = null, $ttl = 1_000_000_000) use ($channel, $action, $items) {
-        $channel->instruction = ['action'=>$ticket, 'until'=>hrtime(true)+$ttl];
+        $channel->instruction = ['action'=>$ticket === 'auto' ? 'auto' : 'cancel',
+            'ticket'=>$ticket === 'auto' ? null : $ticket, 'until'=>hrtime(true)+$ttl];
         return $action->beforeDelivery($queue ?? $items);
     };
     $check($press('manual', []) && $client->commands === ['abortModal']
@@ -99,5 +100,36 @@ foreach (['AgentClient','Activity','CancelChannel','Cancellation','CancelTarget'
     $client->widget = 'other';
     $client->changed = true;
     $check($press('auto') && count($client->commands) === 4, 'Last-moment change withholds input');
-    echo "Manual and automatic cancellation, refusal, alternate adapter and lost evidence passed.\n";
+    $channel->lose = false;
+    $resume = static function (Cancellation $guard, string $ticket, int $ttl = 1_000_000_000, string $action = 'resume')
+        use ($channel, $items) {
+        $channel->instruction = ['action'=>$action, 'ticket'=>$ticket, 'until'=>hrtime(true)+$ttl];
+        return $guard->beforeDelivery($items);
+    };
+    $check($resume($action, 'old') && $channel->receipts['old'] === 'failed' && count($client->commands) === 4,
+        'An unsupported resume cannot fall back to cancellation');
+    $history = new class implements CancelTarget, ResumeTarget {
+        public int $calls = 0;
+        public int $writes = 0;
+        public function widget(): ?string { return 'native'; }
+        public function emptyEditor(): bool { return false; }
+        public function cancel(?string $widget, int $until): string { ++$this->writes; return 'sent'; }
+        public function resumeHistory(int $until): bool
+        {
+            return match (++$this->calls) {
+                1 => true,
+                2 => false,
+                default => throw new RuntimeException(),
+            };
+        }
+    };
+    $guard = new Cancellation($channel, $history, 'here', 'now');
+    $check($resume($guard, 'success') && $channel->receipts['success'] === 'resumed'
+        && !$guard->beforeDelivery($items), 'One resume before dispatch');
+    $check($resume($guard, 'refusal') && $channel->receipts['refusal'] === 'failed'
+        && $resume($guard, 'uncertain') && $channel->receipts['uncertain'] === 'unknown', 'Resume outcomes');
+    $check($resume($guard, 'expired', -1) && $channel->receipts['expired'] === 'failed'
+        && $resume($guard, 'malformed', action:'restore') && $history->calls === 3 && !$history->writes,
+        'No stale resume and no fallback to cancellation');
+    echo "Manual and automatic cancellation, history resume, refusal, alternate adapter and lost evidence passed.\n";
 })();

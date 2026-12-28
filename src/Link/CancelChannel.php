@@ -7,7 +7,7 @@ namespace Sowapps\SoHub\Link;
 interface CancelChannel
 {
     /** Consume at most one instruction from the current successful poll.
-     * @return array{action:string,until:int}|null Manual ticket or 'auto', with a monotonic deadline.
+     * @return array{action:'cancel'|'resume'|'auto',ticket:?string,until:int}|null Only automatic checks omit a ticket.
      */
     public function takeCancel(): ?array;
 

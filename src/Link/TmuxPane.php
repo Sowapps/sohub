@@ -18,7 +18,7 @@ final readonly class TmuxPane implements SessionBinding
 
     // The local host supplies both coordinates. Never bind to a name or to
     // whichever pane happens to be selected when a delivery arrives.
-    // Only a driver resuming an existing link may pin a paused pane. It grants no write or capture.
+    // Only a driver resuming an existing link may pin a paused pane. Pinning alone grants neither input nor a live display.
     public static function pin(string $socket, string $pane, bool $paused = false): ?self
     {
         if (!str_starts_with($socket, '/') || !preg_match('/^%[0-9]+$/D', $pane)) {

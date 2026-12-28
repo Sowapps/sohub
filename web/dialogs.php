@@ -23,6 +23,10 @@ declare(strict_types=1);
                 </section>
                 <button type="button" id="showDraft" hidden><?= $label('terminalDraft') ?></button>
                 <section id="cancelPanel">
+                    <button id="terminalResume" type="button" hidden>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="15" rx="3"/><path d="M10 8l5 3.5-5 3.5Z"/></svg>
+                        <span><strong><?= $label('resumeTerminal') ?></strong><small><?= $label('resumeHelp') ?></small></span>
+                    </button>
                     <button id="terminalCancel" type="button">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg>
                         <span><strong><?= $label('cancel') ?></strong><small><?= $label('cancelExplain') ?></small></span>

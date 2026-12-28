@@ -28,10 +28,11 @@ final class TmuxDraft implements DraftTarget
         $fail = ['state'=>'failed'];
         if (!$this->current() || hrtime(true)>=$until) return $fail;
         $editor = $this->log->editor;
-        $frame = $editor->frame($width);
+        $read = $preview === null ? $editor->liveFrame(...) : $editor->frame(...);
+        $frame = $read($width);
         if (!$frame || ($text=$editor->client->visibleInput(...[...$frame,$width]))===null) return $fail;
         usleep(100000);
-        if (!$this->current() || $frame!==$editor->frame($columns) || $columns!==$width || hrtime(true)>=$until) return $fail;
+        if (!$this->current() || $frame!==$read($columns) || $columns!==$width || hrtime(true)>=$until) return $fail;
         $identity = [hash('sha256',$text),$frame[1],$frame[2],$width];
         if ($preview===null) {
             $this->last = [$ticket,$identity,hrtime(true)+20_000_000_000];

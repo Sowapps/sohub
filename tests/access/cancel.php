@@ -30,9 +30,11 @@ use Symfony\Component\HttpFoundation\Request;
             'Terminal control expected '.$status.', got '.$response->getStatusCode());
         return $status >= 400 ? [] : json_decode($response->getContent(), true, flags: JSON_THROW_ON_ERROR);
     };
-    $poll = function (string $suffix = 'claude/1', ?string $run = null, bool $draft = false) use ($api, $host, $instance, $contact, &$link, $f) {
+    $poll = function (string $suffix = 'claude/1', ?string $run = null, bool $draft = false, bool $resume = false)
+        use ($api, $host, $instance, $contact, &$link, $f) {
         $response = $api->handle(Request::create(Operation::Poll->path(), server: [
             'HTTP_AUTHORIZATION'=>'Bearer '.$host['credential'],
+            ...($resume ? ['HTTP_SOHUB_RESUME'=>'1'] : []),
             'HTTP_SOHUB_DRAFT'=>$draft ? '1' : '0',
             'HTTP_SOHUB_CANCEL'=>$contact.'/'.($run ?? $instance).'/'.$link.'/'.$suffix,
         ]));
@@ -52,6 +54,7 @@ use Symfony\Component\HttpFoundation\Request;
     $request($contact, status: 404, actor: 'other');
     $request($contact, status: 403, overrides: ['HTTP_X_SOHUB_VIEW'=>$f->id('other')]);
     require __DIR__.'/draft.php';
+    require __DIR__.'/resume.php';
     $poll();
     $rows = array_column($call(Operation::Contacts, ['sessions'=>'retained'])['items'], null, 'id');
     $f->check(in_array('terminal.cancel.v1', $rows[$contact]['capabilities'], true), 'Live web capability');
@@ -77,6 +80,7 @@ use Symfony\Component\HttpFoundation\Request;
         && $poll() === null, 'Single claim, no replay');
     $proof = ['state'=>'sent','link'=>$link];
     $request($ticket, ['state'=>'approved']+$proof, 400, 'host');
+    $request($ticket, ['state'=>'resumed']+$proof, 404, 'host');
     $request($ticket, ['link'=>$f->id('other')]+$proof, 404, 'host');
     $request($ticket, $proof, 200, 'host');
     $request($ticket, $proof, 404, 'host');

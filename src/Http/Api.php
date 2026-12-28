@@ -71,7 +71,8 @@ final readonly class Api
                     && \Symfony\Component\Uid\Uuid::isValid($parts[2]) && \Symfony\Component\Uid\Uuid::isValid($parts[3])) {
                     try {
                         $enabled = $this->drafts && $request->headers->get('SoHub-Draft') === '1';
-                        $action = $this->cancels->poll($context, $parts[1], $parts[2], $parts[3], $parts[4], (bool) $parts[5], $enabled);
+                        $action = $this->cancels->poll($context, $parts[1], $parts[2], $parts[3], $parts[4],
+                            (bool) $parts[5], $enabled, $request->headers->all('SoHub-Resume') === ['1']);
                         if ($action) $headers['SoHub-Cancel'] = $parts[3].'/'.$action;
                         if ($enabled && (!$action || $action==='auto')) {
                             $draft = $this->drafts->poll($context, $parts[1], $parts[2], $parts[3]);
