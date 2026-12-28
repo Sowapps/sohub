@@ -1,5 +1,20 @@
 # Acceptance cases
 
+## Actions and instant access · v1.2.0-r27
+
+| Exercise | Accept | Counterexample |
+| --- | --- | --- |
+| [Open a workstation](../../tests/access/workstation.php) | The phone receives one introduction before sending, then sees the declared action. | Reopening or renewing does not duplicate the introduction. Check a real remote plugin separately. |
+| [Repeat a launch](../../tests/access/launch-structure.cjs) | Reuse the versioned structure and JavaScript for the current language. | Never cache the previous account inside the shell. A browser trace cannot measure the Android system splash. |
+| [Warm a conversation](../../tests/access/warm-recent.cjs) | Opening uses the recent messages already received. | Preparation cannot consume unread state or restore revoked data. |
+| [Filter sessions](../../tests/access/locations.cjs) | Find an existing session by server and folder, including pagination. | A delayed response cannot overwrite the current selection. |
+| [Submit a typed form](../../tests/forms-r27.php) | Validate stable values, bounds and conditional requirements across transports. | Reject cycles, hidden values, forged choices and duplicate file IDs. |
+| [Complete the visible steps](../../tests/access/forms-r27.cjs) | Use the keyboard or touch, filter choices and inspect the submission. | Skip inapplicable steps. Never send a hidden field. |
+| [Upload evidence](../../tests/access/form-resources.cjs) | Show attachments, remove a selection and resume an incomplete upload. | [Storage checks](../../tests/access/form-resources.php) refuse a different recipient, invalid content and expired references. |
+| [Edit on another device](../../tests/access/continuations.cjs) | Share explicitly, save and review on the source. | A stale editor cannot overwrite another revision. Check expiry and withdrawal with separate device identities. |
+| [Track an action](../../tests/access/actions.cjs) | Declare, find, request, answer, follow progress and reopen the result. | [Server checks](../../tests/access/actions.php) reject stale revisions and duplicate claims. Preserve uncertainty after interruption. |
+| [Guide the agent](../agent.md) | Two clients choose a question for one-off data, a plan for approval and an action for a recurring request. | No second prose copy, execution on a peer notice or repeat after a lost claim. |
+
 ## Mobile controls and workstation requests · v1.2.0-r26
 
 | Requirement and exercise | Success criterion | Counterexample |

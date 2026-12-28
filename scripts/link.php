@@ -97,7 +97,7 @@ try {
     }
     $accept = static function ($secret, $recipient) use (&$reply, &$sessionKey, $forge) {
         $sessionKey = $secret;
-        $reply = new SessionReply(getenv('SOHUB_MCP_ORIGIN'), $secret, $forge, $recipient);
+        $reply = new SessionReply(getenv('SOHUB_MCP_ORIGIN'), $secret, $forge, $recipient, getenv('SOHUB_ORIGIN'));
     };
     $resuming = isset($pin['resume_thread']);
     if ($pin !== null) {

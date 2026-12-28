@@ -1,0 +1,13 @@
+/* @author Florent HAZARD <f.hazard@sowapps.com> */
+.formFile, .formFiles { display:grid; min-width:0; gap:6px; grid-template-columns:minmax(0,1fr) }
+.formFile .formChoose { position:relative; border:1px solid currentColor; border-radius:12px; display:grid;
+    background:white; color:var(--accent); font-weight:600; padding:8px;
+    place-items:center; min-height:44px; cursor:pointer; overflow:hidden; }
+.formFile .formChoose input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer }
+.formFile .formChoose:focus-within { outline:2px solid currentColor; outline-offset:2px }
+.formChoose:has(:disabled) { opacity:.55 }
+.formFileRow { display:flex; flex-wrap:wrap; gap:4px; align-items:center; border-block-start:1px solid currentColor; padding-block-start:6px }
+.formFileRow :is(span,progress,.formSample) { width:100%; overflow-wrap:anywhere; min-width:0 }
+.formFileRow button { min-height:44px; flex:1 }
+.formSample img { max-width:100%; max-height:96px; border-radius:8px }
+.formSample pre { max-height:6em; overflow:auto; white-space:pre-wrap; font-size:.875em }

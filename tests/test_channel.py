@@ -137,6 +137,10 @@ class Channel(unittest.TestCase):
         tools = {t['name']: t for t in self.request('tools/list')['tools']}
         self.assertIn('reply', tools['sohub_post']['inputSchema']['properties'])
         self.assertIn('sohub_status', tools)
+        self.assertIn('sohub_file', tools)
+        self.assertIn('sohub_declare', tools)
+        self.assertIn('sohub_tasks', tools)
+        self.assertIn('sohub_task_update', tools)
         status = self.request('tools/call', dict(name='sohub_status'))
         self.assertIn('sohub_post', status['content'][-1]['text'])
         args = dict(contact=self.contact, request=str(uuid.uuid4()), expires_at='2030-01-01T00:00:00Z',

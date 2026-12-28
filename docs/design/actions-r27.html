@@ -1,0 +1,58 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Actions et suivi</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f1ed;color:#1d1d1f;font:15px/1.45 system-ui}
+nav{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;padding:12px;background:#1d1d1f}
+nav a{color:white}
+main{width:min(100%,760px);margin:auto;height:81dvh;min-height:320px;background:white;border-top:4px solid #c2410c;position:relative}
+h1,h2,h3,p{margin:0}h1{font-size:20px;padding:16px;border-bottom:1px solid #e6e2dd}
+main p{background:#f1eeea;border-radius:14px;max-width:80%;padding:12px;margin:18px}
+footer{position:absolute;bottom:0;padding:16px;display:flex;align-items:center;gap:16px;color:#605e5c}
+footer a{color:#c2410c;font-size:26px;text-decoration:none}
+aside{inset:0;position:fixed;top:var(--bar);background:#1d1d1f66;display:flex;align-items:center;justify-content:center}
+aside[hidden]{display:none}
+article{background:white;border-radius:20px;padding:16px;width:min(100%,480px);max-height:92%;overflow:auto}
+header{display:flex;align-items:center;gap:12px}
+header div{flex:1}
+h2{font-size:18px}h3{margin-top:16px;font-size:15px}small{display:block;color:#605e5c;font-size:13px;font-weight:400}
+article a,select{display:block;color:inherit;padding:12px;min-height:44px;text-decoration:none;font:600 16px system-ui}
+section>a{border-bottom:1px solid #e6e2dd}article a:hover{background:#fff1e8}
+select{display:block;width:100%;margin-top:8px;background:white;border:1px solid #bbb;border-radius:10px;font-weight:400}
+label,section p{display:block;padding:14px;margin-top:12px;background:#fff8f2;border-radius:14px}
+a.primary{margin-top:12px;background:#c2410c;color:white;border:0;text-align:center;border-radius:10px}
+a.primary:hover{background:#943308}
+@media(max-width:600px){aside{align-items:flex-end}article{border-radius:20px 20px 0 0;padding-bottom:max(18px,env(safe-area-inset-bottom))}article:before{content:'';display:block;width:36px;border:2px solid #e6e2dd;border-radius:8px;margin:0 auto 8px}}
+</style>
+<nav><a href="#chat">Fil</a><a href="#interactions">Interactions</a><a href="#menu">Menu +</a><a href="#actions">Actions</a><a href="#request">Demande</a><a href="#recorded">Reçu</a><a href="#question">Question</a><a href="#result">Résultat</a><a href="#unknown">Sans reçu</a></nav>
+<main><h1>Atelier · Codex</h1><p>Le catalogue des rapports est prêt.</p><p style="margin-left:auto;background:#ffe3cc">Préparer un rapport · v3<br>Demande enregistrée<br><a style="color:#9e330b;display:inline-block;padding-block:12px" href="#recorded">Voir le suivi</a></p><p>Préparer un rapport · v3<br>Réponse attendue<br><a style="color:#9e330b;display:inline-block;padding-block:12px" href="#question">Voir le suivi</a></p><footer><a href="#menu">＋</a>Écrire un message…</footer></main>
+<aside><article>
+<header><a href="#actions" aria-label="Retour">←</a><div><h2>Actions</h2><small>Atelier · Codex</small></div><a href="#chat" aria-label="Fermer">×</a></header>
+<section id="menu"><a href="#actions">Actions</a><a href="#chat">Photothèque</a><a href="#chat">Appareil photo</a></section>
+<section id="interactions"><h3>Interactions</h3><a href="#question">Préparer un rapport · v3<small>14 h 20 · Réponse attendue</small></a><a href="#result">Préparer un rapport · v2<small>Hier à 17 h 15 · Terminée</small></a></section>
+<section id="actions"><h3>Disponibles</h3><a href="#request">Préparer un rapport · v3<small>Regrouper les observations d’une période</small></a>
+<h3>Suivi</h3><a href="#question">Préparer un rapport · v3<small>14 h 20 · Réponse attendue</small></a><a href="#result">Préparer un rapport · v2<small>Hier à 17 h 15 · Terminée</small></a></section>
+<section id="request"><h3>Préparer un rapport · v3</h3><p>Regrouper les observations d’une période</p><label>Période<select><option>Semaine dernière</option><option>Ce mois</option></select></label><a class="primary" href="#recorded">Demander</a></section>
+<section id="recorded"><h3>Préparer un rapport · v3</h3><small>14 h 20 · Demande enregistrée</small><p>Période · Semaine dernière</p><a href="#question">Actualiser</a><a href="#cancel">Demander l’annulation</a></section>
+<section id="question"><h3>Préparer un rapport · v3</h3><small>14 h 20 · Réponse attendue</small><label>Quel niveau de détail souhaitez-vous ?<select><option>Synthèse</option><option>Rapport complet</option></select></label><a class="primary" href="#running">Répondre</a><a href="#cancel">Demander l’annulation</a></section>
+<section id="running"><h3>Préparer un rapport · v3</h3><small>14 h 20 · En cours</small><p>Préparation de la synthèse</p><a href="#result">Actualiser</a><a href="#cancel">Demander l’annulation</a></section>
+<section id="cancel"><h3>Préparer un rapport · v3</h3><small>14 h 20 · Annulation demandée</small><a href="#cancel">Actualiser</a></section>
+<section id="result"><h3>Préparer un rapport · v2</h3><small>Hier à 17 h 15 · Terminée</small><p>Rapport prêt. 12 observations sur la période.</p></section>
+<section id="unknown"><h3>Préparer un rapport · v3</h3><p>Envoi incertain. Vérifiez le suivi avant toute nouvelle demande.</p><a href="#actions">Vérifier le suivi</a></section>
+</article></aside>
+<script>
+function show(){
+    const key=location.hash.slice(1)||'actions';
+    document.querySelector('aside').hidden=key==='chat';
+    document.querySelector('header a').hidden=['menu','actions'].includes(key);
+    for (const section of document.querySelectorAll('section')) section.hidden=key!==section.id;
+    document.documentElement.style.setProperty('--bar',document.querySelector('nav').offsetHeight+'px');
+}
+window.onhashchange=window.onresize=show;
+show();
+</script>
+</html>

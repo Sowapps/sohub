@@ -1,0 +1,117 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Infrastructure;
+
+use PDO;
+use Sowapps\SoHub\Application\{Context, FormAttachment, ImageStorage};
+use Sowapps\SoHub\Protocol\{Fault, Operation};
+use Symfony\Component\Uid\Uuid;
+
+final readonly class FormFiles
+{
+    public function __construct(private Database $db, private ImageStorage $files) {}
+
+    private static function recipient(Database $db, Context $caller, string $target): string
+    {
+        if (!$caller->canChooseTiming()) throw Fault::denied();
+        $point = (new CurrentAccess($db))->target($caller,$target);
+        if (!in_array('send.device.v1',$point['capabilities'],true)
+            || !$db->run("SELECT 1 FROM host_binding b JOIN managed_credential k ON k.issuer_id=b.context_id
+                JOIN access_context s ON s.id=k.context_id AND s.source_id=b.target_id
+                WHERE b.target_id=? AND b.instance_id=? AND b.revoked_at IS NULL AND k.kind='session'
+                AND s.revoked_at IS NULL AND s.expires_at>now() FOR SHARE OF b,s",[$target,$point['instance_id']])->fetchColumn()) {
+            throw Fault::hidden();
+        }
+        return $point['instance_id'];
+    }
+
+    public function append(Context $caller, string $id, string $target, FormAttachment $file, int $offset, string $chunk): int
+    {
+        $instance = self::recipient($this->db,$caller,$target);
+        if ($offset<0 || $chunk==='' || strlen($chunk)>1048576 || $offset+strlen($chunk)>$file->size) throw Fault::invalid();
+        $org=$caller->organization;
+        $this->db->run('SELECT pg_advisory_xact_lock(hashtextextended(?,0))',['form_files:'.$org]);
+        $row=$this->db->run('SELECT *,expires_at>now() AS fresh FROM form_file WHERE id=? FOR UPDATE',[$id])->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
+            if ($offset!==0) throw Fault::invalid();
+            $full=$this->db->run('SELECT count(*)>=1024 OR coalesce(sum(size_bytes),0)+?>268435456
+                FROM form_file WHERE organization_id=?',[$file->size,$org])->fetchColumn();
+            if ($full) throw new Fault('file_capacity',409,'Attachment capacity reached.');
+            $storage=(string)Uuid::v4();
+            $this->db->run('INSERT INTO form_file
+                (id,organization_id,owner_id,source_id,target_id,instance_id,storage_id,filename,size_bytes,digest,media)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?)',[$id,$org,$caller->actor,$caller->source,$target,$instance,$storage,
+                    $file->name,$file->size,$file->digest,$file->media]);
+        } else {
+            if ($row['organization_id']!==$org || $row['owner_id']!==$caller->actor || $row['source_id']!==$caller->source
+                || $row['target_id']!==$target || $row['instance_id']!==$instance || !$row['fresh'] || $row['reference_id']
+                || $row['digest']!==$file->digest || $row['size_bytes']!==$file->size || $row['filename']!==$file->name
+                || $row['media']!==$file->media || $offset>$row['received']) throw Fault::hidden();
+            if ($offset<$row['received']) return $row['received'];
+            $storage=$row['storage_id'];
+        }
+        $end=$offset+strlen($chunk);
+        $this->files->write($storage,$offset,$chunk,!$row);
+        try {
+            if ($end===$file->size) $file->verify($this->files->read($storage));
+            $this->db->run('UPDATE form_file SET received=? WHERE id=?',[$end,$id]);
+        } catch (\Throwable $error) {
+            if (!$row) $this->files->delete($storage);
+            throw $error;
+        }
+        return $end;
+    }
+
+    public static function claim(Database $db, Context $caller, string $target, string $instance,
+        array $form, array $answers, string $reference): void
+    {
+        $ids=FormAttachment::references($form,$answers);
+        if (!$ids) return;
+        if (self::recipient($db,$caller,$target)!==$instance) throw Fault::hidden();
+        foreach ($ids as $id) {
+            if ($db->run("UPDATE form_file SET reference_id=?,source_id=?,expires_at=now()+interval '24 hours'
+                WHERE id=? AND organization_id=? AND owner_id=? AND target_id=? AND instance_id=?
+                AND received=size_bytes AND expires_at>now() AND reference_id IS NULL",
+                [$reference,$caller->source,$id,$caller->organization,$caller->actor,$target,$instance])->rowCount()!==1) throw Fault::hidden();
+        }
+    }
+
+    public function get(Context $caller, string $id, bool $remove=false): array
+    {
+        $r=$this->db->run('SELECT * FROM form_file WHERE id=? AND organization_id=? AND expires_at>now() FOR UPDATE',
+            [$id,$caller->organization])->fetch(PDO::FETCH_ASSOC);
+        if (!$r) throw Fault::hidden();
+        if ($caller->channel==='session') {
+            if ($remove || !$r['reference_id'] || $caller->source!==$r['target_id']
+                || !in_array(Operation::Send,$caller->operations,true)
+                || !$this->db->run("SELECT 1 FROM managed_credential k JOIN host_binding b ON b.context_id=k.issuer_id
+                    WHERE k.context_id=? AND k.kind='session' AND b.revoked_at IS NULL AND b.target_id=? AND b.instance_id=?
+                    FOR SHARE OF b",[$caller->id,$caller->source,$r['instance_id']])->fetchColumn()) throw Fault::hidden();
+            (new CurrentAccess($this->db))->target($caller,$r['source_id']);
+        } elseif ($caller->actor!==$r['owner_id'] || self::recipient($this->db,$caller,$r['target_id'])!==$r['instance_id']) {
+            throw Fault::hidden();
+        }
+        if ($remove) {
+            if ($r['reference_id']) throw Fault::denied();
+            $this->db->run('UPDATE form_file SET expires_at=now() WHERE id=?',[$id]);
+            return [];
+        }
+        if ($r['received']!==$r['size_bytes']) throw Fault::hidden();
+        $bytes=$this->files->read($r['storage_id']);
+        if (hash('sha256',$bytes)!==$r['digest']) throw Fault::unavailable();
+        return ['name'=>$r['filename'],'media'=>$r['media'],'bytes'=>$bytes];
+    }
+
+    public function purge(): void
+    {
+        $this->db->transaction(function () {
+            $this->db->run('DELETE FROM form_draft WHERE expires_at<=now()');
+            if (!$this->files->enabled()) return;
+            foreach ($this->db->run('SELECT id,storage_id FROM form_file WHERE expires_at<=now() LIMIT 50 FOR UPDATE SKIP LOCKED') as $row) {
+                if ($this->files->delete($row['storage_id'])) $this->db->run('DELETE FROM form_file WHERE id=?',[$row['id']]);
+            }
+        });
+    }
+}

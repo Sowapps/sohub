@@ -1,5 +1,11 @@
 # Client and host compatibility
 
+## Claude Code channels · 28 December 2026
+
+The “sohub” channel label identifies the configured source. The [plugin](../scripts/remote/.claude-plugin/plugin.json) registers the MCP server under that name. Renaming that source affects the whole link and its registration. An individual message cannot choose its channel name. [Claude Code channel reference](https://code.claude.com/docs/en/channels-reference) describes channel metadata separately from visible content.
+
+The [adapter](../scripts/remote/claude-channel.py) sends a mobile origin, message ID and optional quoted ID. It supplies no human name. A peer notification also carries an author contact ID. Neither a visible label nor a name typed into a message establishes authority. A future attribution display needs a verified sender supplied by the binding.
+
 ## Idle delivery · 27 December 2026
 
 Codex CLI 0.180.0 and Claude Code 2.1.358 were exercised against a local model. With a six-second idle interval and twenty staggered arrivals per client, 7 Codex and 6 Claude attempts began in under two seconds without a wake signal. The observer input raised this to 20 for each. The 95th percentile in both signal runs was 518 ms. These are terminal adapter measurements. A separate [disposable database test](../tests/discovery-latency.py) checks the source of the signal. Neither observation includes the phone network, model response time or operator approval. See [the reproduction procedure](link.md).
@@ -16,9 +22,9 @@ With Codex CLI 0.180.0 and an isolated model, explicit guidance with images afte
 
 ## Managed tool access
 
-The operator requested automatic access to the nine SoHub tools on new supervisor launches. On 27 December 2026 the [SoHub launcher](../scripts/dev/adp.py) supplied a server default to Codex CLI 0.180.0 and nine exact tool names to Claude Code 2.1.358. The [contract check](../scripts/dev/mcp-policy.py) compares names with the local bridge and rejects redirected paths. It cannot certify implementation behavior. Use a reviewed checkout. A contract mismatch leaves ordinary client approvals in place. Never overwrite another client's settings.
+On 27 December 2026 the operator requested automatic access to nine SoHub tools on new supervisor launches. To preserve this scope when the inventory grew on 28 December, the [launcher](../scripts/dev/adp.py) replaced the Codex server default with individual approvals for those same nine tools. Claude retains its exact list. The four additions `sohub_file`, `sohub_declare`, `sohub_tasks` and `sohub_task_update` use ordinary client permissions. The [contract check](../scripts/dev/mcp-policy.py) rejects redirected paths. Use a reviewed checkout and preserve local restrictions.
 
-On 27 December 2026 the operator requested an access check before unattended work. The launcher now starts a separate local bridge for up to three seconds, checks its identity and requires the exact set of nine reviewed names in its advertised inventory. It only initializes and lists tools. A failed check or unreadable settings suppress the extra permissions. Codex retains explicit server-level prompt settings, per-tool restrictions and filters. Claude excludes tools covered by local ask or deny rules from the launch allowance.
+For the operator's requested access check before unattended work, the launcher starts a separate local bridge for up to three seconds, checks its identity and requires all 13 reviewed names exactly. It only initializes and lists tools. A failed check or unreadable settings suppress the extra permissions. Codex retains explicit prompts and filters. Claude excludes tools covered by local ask or deny rules from the launch allowance. [Offline tests](../tests/mcp-policy.py) check these options and refusals. Repeat the native launch exercise after changing the inventory. Earlier native observations on Codex CLI 0.180.0 and Claude Code 2.1.358 cover the previous nine-tool inventory.
 
 Count the bridge inventory before any client filtering. A shorter list inside the client can be the intended result of those filters. A Claude denial on `mcp__sohub-session__sohub_plan` excludes that tool even when the remaining tools are allowed. The client default never cancels individual restrictions. These checks cover supervisor launches only. The operator controls the launch and publication scope. Passing tests or permission to call a tool alone never authorizes publishing a proposal.
 

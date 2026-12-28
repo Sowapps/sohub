@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoHub · Accès et premier contact</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f1ed;color:#201c1a;font:16px/1.45 system-ui,sans-serif}
+main{width:min(100%,520px);margin:auto;min-height:100dvh;background:white;border-top:4px solid #ff5f00;padding:12px}
+header,nav,.file{display:flex;align-items:center;gap:8px}header{border-bottom:1px solid #ede5df;padding-bottom:10px}
+h1{font-size:1.08rem;flex:1;margin:0}small{display:block;color:#65615e;font:.88rem/1.5 system-ui}
+nav{margin:12px auto;width:min(95%,520px);flex-wrap:wrap}a,button{font:inherit;color:#ae3c09;cursor:pointer;background:white;border:1px solid #e1d6cb;border-radius:12px;min-height:44px;padding:10px;text-decoration:none}
+header a{border:none;font-size:1.4rem}article{width:94%;margin:16px 0;padding:14px;background:#f4f1ed;border-radius:16px}
+.note{text-align:center;color:#706660;font-size:.88rem;margin:18px auto}.file{margin:8px 0;background:white;border-radius:10px;padding:6px 10px}.file span{flex:1;overflow-wrap:anywhere}select{font:inherit;min-height:44px;width:100%;border:1px solid #cbbeb5;border-radius:10px;background:white;padding:6px}label{display:block;margin:10px 0}article button{width:100%}.file button{width:auto}progress{max-width:100%;accent-color:#bd420b}
+</style>
+<nav><a href="#start">Ouverture</a><a href="#hello">Premier contact</a><a href="#lost">Hors ligne</a><a href="#find">Dossiers</a><a href="#file">Fichiers</a></nav>
+<main><header><a href="#find" aria-label="Retour">‹</a><h1>Studio Claude<small id="state">Connecté</small></h1><a href="#hello" aria-label="Actualiser">↻</a></header>
+<section id="start"><p class="note">Connexion en cours…</p></section>
+<section id="hello"><article>Bonjour, Studio Claude est connecté. Tu peux écrire ici.<small>09 h 15</small></article></section>
+<section id="lost"><p class="note">En attente de connexion</p></section>
+<section id="find"><h2>Messages</h2><details open><summary>Serveur et dossier</summary><label>Serveur<select><option>Atelier</option><option>Tous</option></select></label><label>Dossier<select><option>Studio</option><option>Tous</option></select></label></details>
+<article><a href="#hello">Studio Claude</a><p>Connecté · Atelier</p></article></section>
+<section id="file"><article><b>Signaler un incident</b><label>Pièces jointes</label><small>4 fichiers maximum · 8 Mo chacun</small><div class="file"><span>capture.png<small>Aperçu disponible</small></span><button aria-label="Retirer la capture">×</button></div><div class="file"><span>journal.txt<progress max="100" value="65"></progress></span><button aria-label="Annuler">×</button></div><button>Ajouter des fichiers</button><p><small>Brouillon repris</small></p></article></section>
+</main>
+<script>
+function show(){const id=location.hash.slice(1)||'hello';for(const panel of document.querySelectorAll('section'))panel.hidden=panel.id!==id;
+document.querySelector('#state').textContent=({start:'Initialisation',lost:'Connexion interrompue'})[id]||'Connecté';
+document.querySelector('header').style.display=id==='find'?'none':''}
+window.onhashchange=show;show();for(const b of document.querySelectorAll('.file button'))b.onclick=()=>b.parentElement.remove();
+</script></html>

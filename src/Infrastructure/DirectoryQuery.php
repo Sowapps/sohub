@@ -65,6 +65,7 @@ final readonly class DirectoryQuery implements Directory
                 SELECT r.id, r.revision, $name AS name, $capabilities AS capabilities, r.availability, $filed AS filed,
                     CASE WHEN a.contact_id IS NOT NULL THEN json_strip_nulls(json_build_object(
                         'client', a.client, 'server', a.server_name, 'project', a.project,
+                        'workstation', (SELECT true FROM workstation_lease l WHERE l.contact_id=a.contact_id AND l.instance_id=a.instance_id),
                         'observed_at', to_char(a.observed_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
                         'state', CASE WHEN w.closed IS NOT NULL THEN 'offline'
                             WHEN a.observed_at + interval '15 seconds' > statement_timestamp() THEN a.state

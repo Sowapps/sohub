@@ -72,7 +72,7 @@ The pair `operation` and `version` selects the transmission contract. Its descri
 | Send a message | `messages.send` | `content.type` and `content.version` select an allowed representation |
 | Ask for an answer | `questions.ask` | Text or a declared form with an answer schema bound to the question |
 | Answer a question, future proposal | `questions.answer` | Original question revision and declared answer type |
-| Invoke a declared action, future example | `actions.execute` | Target, action name, action major and pinned declaration revision select the parameter and result schemas |
+| [Invoke a session action](actions.md) | `actions.execute` | One live contact, action ID, version, current selection revision and validated parameter values |
 
 These are examples, not a closed list. The proposed dialect is [JSON Schema 2020-12](https://json-schema.org/draft/2020-12/json-schema-validation) to describe data. SoHub owns the envelope and standard contracts. A point declares its own actions under its own authority. SoHub validates declarations and binds them to the target. A caller supplies values. It cannot replace a registered schema. Resolve a form answer against the original question and revision. Validate results as well as inputs. Unknown required versions and invalid values cannot trigger effects.
 

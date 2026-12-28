@@ -148,6 +148,8 @@ After a session is closed from the phone, `python3 -IB scripts/dev/links.py star
 
 ## Repeatable checks
 
+Use `bash scripts/dev/checks.sh interactions` for the working copy's form schemas, launch behavior, draft continuation, uploads, agent actions and receipts against disposable PostgreSQL. `bash scripts/dev/checks.sh browser` includes the corresponding rendered flows. For a narrow observation set `SOHUB_BROWSER_ONLY` to an entry from `tests/access/browser.cjs`. Archive checks use the committed revision.
+
 After GO, run one command per step. See [model use](../../docs/governance/effort.md) for private settings, authorized mobile alerts and reconciliation.
 
 | Command | Result |

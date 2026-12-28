@@ -1,5 +1,16 @@
 # Visual system · proposal
 
+Form selects reserve 36 px on the right, with a centered arrow inset 13 px. Use a labeled file button with a native focusable picker and display the selected files below it. Preserve forced color controls.
+<!-- First contact · r27 -->
+Reuse the existing neutral caption, focusable controls and full-width picker for [workstation states, location filters and attached files](access-r27.html). Keep a 44 px touch target. Long filenames wrap within the available width.
+
+
+## [Agent actions](actions-r27.html)
+
+Use one row in the existing + menu. Center the action sheet on desktop and anchor it to the bottom on phones. Keep the session name and a close control visible. Pair the action name with its version and each tracked request with its time and written status. Use the existing question surface for a follow-up and reserve the solid accent button for the next deliberate submission.
+
+Use the existing bubble colors and one text button for [tracking in chat](actions-r27.html#chat). In Interactions use the same event title and status as the corresponding bubble.
+
 ## [Gesture and timing feedback](session-r26.html)
 
 Use the existing handle on sheets. While dragging, the surface moves with the pointer. Release or cancel settles it without trapping scroll. Keep centered dialogs independent. Place the single playback control below the frame, keep dismissal at the top, and use the frame for zoom. Describe a changed timing icon with a transient status message and a localized accessible label. Keep the 44 px target and the existing composer width.

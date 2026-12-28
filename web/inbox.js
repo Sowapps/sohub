@@ -3,9 +3,17 @@
 
 // Delivery, a short preview and an opened receipt are independent. In
 // particular, envelope text and preview rows never enter a chat's history.
+// Only the authorized history page read for a preview can, through takeWarm.
+
+// Hands the page preloaded for a conversation to its opening, once.
+let takeWarm = () => null;
+
 function watchInbox(managing, visible, stale) {
     if (!rights.includes('contacts.list')) return;
     const recent = new Map(), pending = new Map();
+    // Full history pages stay in memory, bound to their preview record: they
+    // expire, rotate and vanish with it and never reach the saved excerpt.
+    const pages = new WeakMap();
     const current = () => !managing && active?.point.id;
     const read = (name, query) => managing ? request(name,null,query)
         : request(name+'.v1?'+new URLSearchParams(query));
@@ -207,9 +215,13 @@ function watchInbox(managing, visible, stale) {
         update(point);
         if (!point.preview || !point.unread || point.archived_at) return forget(id);
         if (id===current()) return;
-        const result = await read('messages.list',{contact_point_id:id,sessions:'continuous',limit:5});
+        const query = {contact_point_id:id,sessions:'continuous',limit:5}, started = Date.now();
+        // Ask for the row stamps too, so that the opening read stays incremental.
+        const result = await (managing ? read('messages.list',query)
+            : request('messages.list.v1?'+new URLSearchParams(query),undefined,new Map()));
         if (stale(epoch) || ended || id===current() || pending.has(id)) return;
-        if (result.archived_at || result.items[0]?.id!==point.preview.id) return forget(id);
+        if (result.archived_at || (point.session_until && !result.session_until)
+            || result.items[0]?.id!==point.preview.id) return forget(id);
         const rows = result.items.slice(0,5).filter(item=>item.contact_point_id===id &&
             typeof item.content?.text==='string' && ['incoming','outgoing'].includes(item.direction));
         const latest = rows[0]?.id;
@@ -225,6 +237,7 @@ function watchInbox(managing, visible, stale) {
             direction:item.observed_as==='local'?'outgoing':item.direction
         }))};
         remember(record);
+        if (!managing) pages.set(record,{result,started,epoch});
         const saved = save(record);
         if (managing) await saved;
         if (!ended && !stale(epoch) && !pending.has(id) && recent.get(id)===record && deliveries &&
@@ -324,11 +337,23 @@ function watchInbox(managing, visible, stale) {
         keyRequest = null;
         if (!navigating) erase();
     });
+    if (!managing) takeWarm = (point, since = 0) => {
+        const record = recent.get(point.id), page = record && pages.get(record);
+        if (!page) return null;
+        pages.delete(record);
+        // Refuse anything the page already knows to be behind: a newer arrival,
+        // another preview, a closed instance, a suspension or a later own read.
+        if (ended || stale(page.epoch) || record.until<=Date.now() || pending.has(point.id)
+            || point.archived_at || !point.unread || point.preview?.id!==record.latest
+            || (point.session_until && !page.result.session_until) || since>=page.started) return null;
+        return page;
+    };
     void restore();
     return {
         received(item) {
             const id = item.contact_point_id;
             if (id===current()) return;
+            pages.delete(recent.get(id));
             if (!pending.get(id)) pending.set(id,new Set());
             pending.get(id).add(item.message_id);
         },

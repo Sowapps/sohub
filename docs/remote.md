@@ -89,6 +89,10 @@ export SOHUB_FORGE_AUTH_FILE="$HOME/.config/sohub/forge-auth"
 
 The file holds one infrastructure Authorization value, including its Basic or Bearer scheme. No header name, cookies, other fields or additional lines. Use a separate, owner-only regular file (0600) at its absolute path, outside the checkout, without symlinks or other hard links. Never put either credential in an argument, environment value, command history or diagnostic output. Forge mode fixes both origins and rejects unexpected routes. The separate Forge-local adapter is unchanged.
 
+## Received form files
+
+The [session file tool](agent.md#reading-a-submitted-file) uses the bound API origin and the receiving session's authorization for a single upload. Keep the two HTTPS origins distinct. No credential, URL or local destination is supplied by the caller. A terminal relay or standalone Claude workstation owns the [private temporary copy](protocol/forms.md#reading-a-submitted-file) until expiry or normal shutdown. Check the reviewed version of both the client and the running relay before relying on this capability.
+
 ## Check, then start
 
 In the same shell set the selected values for binary, socket, pane and log. Use a short display name and a future UTC expiry within the authorized host lifetime. For example, choose an hour only when the host grant covers it.

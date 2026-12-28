@@ -1,6 +1,10 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 28 December 2026 · Guide agents at the point of choice
+
+The operator asked how agents would discover the richer controls. The [agent guide](../agent.md) and tool descriptions now explain when to choose a single question, plan, recurring action or plain reply. Offer only authorized actions. A declaration gives no execution authority. Without an explicit claim receipt, stop and inspect status. Check the same examples independently on both clients, including a duplicate plan, an uncertain claim, a peer notice and a file from the wrong message. See [the bridge tests](../../tests/task-bridges.py). Existing client permission grants keep their original scope.
+
 ## 28 December 2026 · Open the next decision at closure
 
 The operator found that a short next-step line kept recent defects visible while earlier product goals disappeared. The [opening review](planning.md#opening-review) replaces deferring the investigation to a later proposal. Both supervisors apply it at every closure. Keep the final next-step line and the separate approval boundary. Evidence is reviewed by the holder, with blind reading cases S34 and S35 in the [authoring guide](authoring.md). The structural test checks coverage, not compliance.

@@ -45,6 +45,13 @@ enum Operation: string
     case PeerSend = 'agents.send.v1';
     case Resolve = 'agents.resolve.v1';
 
+    case Declare = 'actions.declare.v1';
+    case Tasks = 'tasks.list.v1';
+    case UpdateTask = 'tasks.update.v1';
+    case Actions = 'actions.list.v1';
+    case Execute = 'actions.execute.v1';
+    case Respond = 'tasks.respond.v1';
+
     private const array RESOLUTION = ['enum' => ['handled', 'closed']];
 
     public const int PROTOCOL = 1;
@@ -69,10 +76,15 @@ enum Operation: string
         return in_array($this, [self::Activity, self::Observe, self::Publish, self::Register, self::End, self::Poll, self::Dispatch, self::Acknowledge], true);
     }
 
-    // Reachable only with the MCP credential of a registered session, never granted or delegated.
+    // Reachable only with the credential of a registered session, never granted or delegated.
     public function sessionOnly(): bool
     {
-        return in_array($this, [self::Peers, self::PeerSend, self::Resolve], true);
+        return in_array($this, [self::Peers, self::PeerSend, self::Resolve, self::Declare, self::Tasks, self::UpdateTask], true);
+    }
+
+    public function action(): bool
+    {
+        return in_array($this, [self::Declare, self::Tasks, self::UpdateTask, self::Actions, self::Execute, self::Respond], true);
     }
 
     public function path(): string
@@ -95,17 +107,19 @@ enum Operation: string
 
     public function humanOnly(): bool
     {
-        return $this->managed() && !$this->hostOnly();
+        return ($this->managed() && !$this->hostOnly()) || ($this->action() && !$this->sessionOnly());
     }
 
     public function writes(): bool
     {
         return ($this->managed() && !in_array($this, [self::Preferences, self::Observe, self::Inbox, self::PairReview, self::Tokens, self::Members, self::Locks], true))
-            || in_array($this, [self::Send, self::Dispatch, self::Acknowledge, self::PeerSend, self::Resolve], true);
+            || in_array($this, [self::Send, self::Dispatch, self::Acknowledge, self::PeerSend, self::Resolve,
+                self::Declare, self::UpdateTask, self::Execute, self::Respond], true);
     }
 
     public function input(): array
     {
+        if ($this->action()) return ActionContract::input($this);
         if ($this->managed()) {
             return ManagementContract::input($this);
         }
@@ -145,25 +159,8 @@ enum Operation: string
                         'parts' => ['type'=>'array','minItems'=>1,'maxItems'=>2,'items'=>['enum'=>['images','interaction']]],
                         'caption' => ['type'=>'boolean'],
                         'actions' => MessageActions::schema(),
-                        'form' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 8, 'items' => self::object([
-                            'id' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 32],
-                            'label' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 200],
-                            'kind' => ['enum' => ['text', 'single', 'multiple']],
-                            'required' => ['type' => 'boolean'],
-                            'options' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 20,
-                                'description' => 'One named action or plan GO. Ordinary choice questions require at least two options.',
-                                'items' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 100]],
-                            'plan' => Plan::schema(),
-                            'action' => self::object([
-                                'key' => ['type'=>'string','minLength'=>1,'maxLength'=>32],
-                                'version' => ['type'=>'integer','minimum'=>1,'maximum'=>9999],
-                            ], ['key','version']),
-                        ], ['id', 'label', 'kind', 'required'])],
-                        'answers' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 8, 'items' => self::object([
-                            'id' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 32],
-                            'values' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 20,
-                                'items' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 1000]],
-                        ], ['id', 'values'])],
+                        'form' => Form::schema(),
+                        'answers' => Form::answersSchema(),
                         'text' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 16384,
                             'description' => 'Nonblank plain text, at most 16384 UTF-8 bytes.'],
                     ], ['type', 'version', 'text']),
@@ -190,6 +187,7 @@ enum Operation: string
 
     public function output(): array
     {
+        if ($this->action()) return ActionContract::output($this);
         if ($this->managed()) {
             return ManagementContract::output($this);
         }
@@ -201,7 +199,7 @@ enum Operation: string
         $string = ['type' => 'string'];
         $time = ['type' => 'string', 'format' => 'date-time', 'pattern' => 'Z$'];
         $activity = self::object(['state'=>$string,'observed_at'=>$time,'client'=>$string,'server'=>$string,
-            'project'=>$string,'capture_hint'=>$uuid], ['state','observed_at','client']);
+            'project'=>$string,'capture_hint'=>$uuid,'workstation'=>['type'=>'boolean']], ['state','observed_at','client']);
         $object = ['id' => $uuid, 'revision' => $revision];
         if ($this === self::Resolve) {
             $result = self::object(['id' => $uuid, 'resolution' => self::RESOLUTION], ['id', 'resolution']);
@@ -255,6 +253,7 @@ enum Operation: string
                 $fields['contact_point_id'] = $uuid;
                 $fields['direction'] = ['enum' => ['incoming', 'outgoing']];
                 $fields['original_request_id'] = $uuid;
+                $fields['task'] = ActionContract::notice();
                 $fields['transmitted_at'] = $time;
                 $fields['steer_reason'] = ['enum'=>['editor','queue','unsupported','unconfirmed']];
                 $fields['queued_at'] = $fields['started_at'] = $fields['withheld_at'] = $fields['withdrawn_at'] = $fields['forced_at'] = $fields['placed_at'] = $time;

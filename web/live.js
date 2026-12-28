@@ -40,7 +40,7 @@ function queueLabel(point,native=false) {
     const reason = {draft:t.waitDraft, permission:t.waitPermission, paused:t.waitPaused,
         question:t.waitQuestion, error:t.waitError, working:steering ? '' : t.waitWorking, thinking:steering ? '' : t.waitWorking,
         // A fresh sample that says unknown means the relay runs but cannot read the terminal.
-        unknown:freshActivity(point) ? t.waitUnread : ''};
+        unknown:!point.activity?.workstation && freshActivity(point) ? t.waitUnread : ''};
     return reason[activityState(point)] || t.recorded;
 }
 
@@ -58,7 +58,10 @@ function forcedLabel(point) {
 function updateLabel(node, point) {
     const data = point.activity;
     const state = activityState(point);
-    const key = 'activity' + state.charAt(0).toUpperCase() + state.slice(1);
+    // Channel liveness is observable. A terminal's idle state is not.
+    const key = data?.workstation && state==='unknown'
+        ? (freshActivity(point) && !suspendedActivity.has(data) ? 'activityConnected' : 'activityWaiting')
+        : 'activity' + state.charAt(0).toUpperCase() + state.slice(1);
     // The open chat may lose its sample before the next directory refresh.
     const location = data && node.classList.contains('sessionState')
         ? [data.server,data.project].filter(value=>value && !point.name.includes(value)) : [];
@@ -83,7 +86,9 @@ function explainHold(point) {
         const working = queueLabel(point) === t.waitWorking ? t.explainWorkingQueued : t.explainWorking;
         text = {permission:t.explainPermission, question:t.explainQuestion, draft:t.explainDraft, paused:t.explainPaused,
             error:t.explainError, working, thinking:working, offline:t.explainOffline,
-            unknown:freshActivity(point) ? t.explainUnread : t.explainStale}[state] || '';
+            unknown:point.activity.workstation
+                ? (freshActivity(point) && !suspendedActivity.has(point.activity) ? '' : t.activityWaiting)
+                : freshActivity(point) ? t.explainUnread : t.explainStale}[state] || '';
     }
     node.hidden = !text;
     if (node.textContent !== text) node.textContent = text;

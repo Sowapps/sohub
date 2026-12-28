@@ -1,0 +1,133 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SoHub · Préparer la visite</title>
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color:#1d1d1f;background:#f4f1ed;font:16px/1.4 system-ui,sans-serif;overflow-wrap:anywhere}
+main{width:min(100%,480px);margin:auto;min-height:100dvh;background:white;padding:12px;border-top:4px solid #ff5f00}
+header,nav,.row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px}
+header{border-bottom:1px solid #e6e2dd;padding-bottom:12px}
+article{background:#f1eeea;border-radius:16px;margin:12px 0;padding:12px;width:94%}
+h1,p,dd,dl{margin:0}h1{font-size:1.0625rem}
+small,dt,output{color:#605e5c;font-size:.875rem}
+fieldset,section,label{display:grid;gap:12px}
+fieldset{background:#fff8f2;border:1px solid #c2410c;border-radius:14px;padding:14px;margin:10px 0}
+legend{padding:0 6px;color:#c2410c;font-weight:700;font-size:.9375rem}
+label{gap:6px;font-size:.9375rem;font-weight:600}
+button,select,input,textarea{font:400 1rem system-ui;min-height:44px;background:white;color:inherit;width:100%;border:1px solid #8e8279;border-radius:10px;padding:8px;accent-color:#c2410c}
+button{font-weight:700;color:#c2410c;border-color:currentColor;cursor:pointer;width:auto}
+button:disabled{opacity:.55;cursor:default}
+select{appearance:none;padding-right:36px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-size:6px 6px;background-position:right 19px center,right 13px center;background-repeat:no-repeat}
+.filePick{position:relative;display:grid;place-items:center;min-height:44px;background:white;color:#ae3a0c;border:1px solid currentColor;border-radius:12px;padding:8px;overflow-wrap:anywhere;overflow:hidden}
+.filePick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.filePick:focus-within{outline:2px solid currentColor;outline-offset:2px}
+nav button{flex:auto}
+[type=submit]{background:#c2410c;color:white;border:0}
+:focus-visible{outline:3px solid #c2410c;outline-offset:2px}
+aside{border-left:3px solid #c2410c;padding-left:10px;font-size:.9375rem}
+.card,dl{background:white;border-radius:10px;padding:10px}
+.card{touch-action:pan-y pinch-zoom}
+.card .row{margin-top:8px}
+.card button{width:44px;font-size:1.25rem}
+dd{margin-bottom:6px;white-space:pre-wrap}
+#done{color:#176b3e;font-weight:700}
+[hidden]{display:none}
+</style>
+<main>
+<header><strong>Atelier Codex</strong><small>Exemple interactif</small></header>
+<article id="visit">
+<h1>Préparer la visite</h1>
+<form>
+<fieldset>
+<legend>Réponse demandée</legend>
+<strong id="step" tabindex="-1" aria-live="polite">Étape 1 sur 3</strong>
+<section>
+<p>Réservez <strong>une heure</strong> avec l’équipe.</p>
+<div class="card" tabindex="0" aria-label="Conseils">
+<div aria-live="polite" id="tip">Sur place, apportez une pièce d’identité.</div>
+<div class="row"><button id="prev" type="button" aria-label="Conseil précédent" disabled>‹</button><small id="count">1 / 2</small><button id="next" type="button" aria-label="Conseil suivant">›</button></div>
+</div>
+<label>Rendez-vous<select id="type"><option>Sur place</option><option>Par téléphone</option></select></label>
+<label id="location">Site<input aria-label="Rechercher un site" type="search" placeholder="Rechercher" id="query"><select required id="site"><option value="">Choisir</option><option>Angers</option><option>Lille</option><option>Rennes</option></select></label>
+<label id="contact" hidden>Téléphone<input type="tel" id="phone" required disabled></label>
+</section>
+<section hidden>
+<aside>Les créneaux seront confirmés par l’équipe.</aside>
+<label>Date souhaitée<input type="date" id="day" required></label>
+<label>Participants <output id="total">2</output><input type="range" min="1" max="6" value="2" id="people"></label>
+<label>Précisions (facultatif)<textarea id="notes" rows="2"></textarea></label>
+<label>Document (facultatif)<span class="filePick"><span id="fileName">Joindre un fichier</span><input type="file" id="doc" accept="image/jpeg,image/png,image/webp,application/pdf,text/plain,.log"></span><small>Photo, PDF ou texte · 8 Mo maximum</small></label>
+</section>
+<section hidden>
+<dl></dl>
+</section>
+<nav><button type="button" id="back" hidden>Retour</button><button type="submit" id="send">Continuer</button></nav>
+<output hidden id="done">Réponse simulée</output>
+</fieldset>
+</form>
+<small>Atelier Codex · 11 h 30</small>
+</article>
+</main>
+<script>
+const $ = selector => document.querySelector(selector);
+const pages = [...document.querySelectorAll('section')];
+let page = 0, start;
+const slide = second => {
+    $('#prev').disabled = !second;
+    $('#next').disabled = second;
+    $('#count').textContent = second ? '2 / 2' : '1 / 2';
+    $('#tip').textContent = second ? 'Par téléphone, restez joignable pendant une heure.' : 'Sur place, apportez une pièce d’identité.';
+};
+$('#prev').onclick = () => slide(false);
+$('#next').onclick = () => slide(true);
+$('.card').onkeydown = event => {
+    if (['ArrowLeft', 'ArrowRight'].includes(event.key)) slide(event.key === 'ArrowRight');
+};
+$('.card').onpointerdown = event => {start = event.clientX};
+$('.card').onpointercancel = () => {start = undefined};
+$('.card').onpointerup = event => {if (Math.abs(event.clientX - start) > 48) slide(event.clientX < start)};
+$('#type').onchange = () => {
+    const call = $('#type').selectedIndex === 1;
+    $('#location').hidden = $('#site').disabled = call;
+    $('#contact').hidden = $('#phone').disabled = !call;
+};
+$('#query').oninput = () => {
+    for (const option of $('#site').options) option.hidden = !option.selected && !option.text.toLowerCase().includes($('#query').value.toLowerCase());
+};
+$('#people').oninput = () => {$('#total').textContent = $('#people').value};
+$('#doc').onchange = () => {$('#fileName').textContent=$('#doc').files[0]?.name || 'Joindre un fichier'};
+const navigate = number => {
+    page = number;
+    pages.forEach((section, index) => {
+        section.hidden = index !== page;
+        for (const input of section.querySelectorAll('input, textarea, select')) input.disabled = section.hidden || input.parentElement.hidden;
+    });
+    $('#step').textContent = ['Étape 1 sur 3', 'Étape 2 sur 3', 'Vérifier la réponse'][page];
+    $('#step').focus();
+    $('#back').hidden = !page;
+    $('#send').textContent = ['Continuer', 'Vérifier', 'Envoyer'][page];
+    if (page !== 2) return;
+    $('dl').replaceChildren();
+    for (const id of ['type', 'site', 'phone', 'day', 'people', 'notes', 'doc']) {
+        const field = $('#' + id);
+        if (field.parentElement.hidden || !field.value) continue;
+        const dt = document.createElement('dt'), dd = document.createElement('dd');
+        dt.textContent = field.closest('label').firstChild.textContent;
+        dd.textContent = id === 'doc' ? field.files[0].name : field.value;
+        $('dl').append(dt, dd);
+    }
+};
+$('#back').onclick = () => navigate(page - 1);
+$('form').onsubmit = event => {
+    event.preventDefault();
+    if (page < 2) return navigate(page + 1);
+    $('nav').hidden = true;
+    $('#step').hidden = true;
+    $('#done').hidden = false;
+};
+navigate(0);
+</script>
+</html>

@@ -55,6 +55,12 @@ For deployments using direct transfer, the existing `python3 -IB scripts/dev/enr
 
 A grant is bound to the initial organization, owner, device, host, contact and instance. The host can only poll, dispatch, acknowledge and report activity. It cannot register other agents. The session can reply through the MCP service. The long-lived renewal credential can only refresh this binding. No credential is returned by refresh. The grant checks the authorized viewer and both endpoints at renewal, including after sleep. Revoking the device, ending the contact or removing access prevents further renewal. The lease lasts up to 24 hours, with an hourly check and renewal during its last eight hours. Protect all local files as a unit. Do not clone a workstation's state.
 
+## Opening a conversation
+
+Update the plugin and restart its process in the original conversation to receive new capabilities. Keep its enrollment directory. The workstation posts a single introduction to its pinned recipient after the channel probe succeeds. The phone needs no initial message. A cached introduction alone cannot establish that the workstation is still available.
+
+Use the [agent guide](agent.md) to choose between a reply, a question, a plan and a reusable action. The [action contract](protocol/actions.md) also applies to the direct channel. The adapter limits the gateway to the three specific task routes in addition to discovery and messages. A file received through a form is available through the scoped file tool. Free-form image messages and terminal guidance require a separate capability.
+
 ## After sleep or a lost response
 
 The running MCP process checks its original contact, instance and recipient when it renews access. An access refusal forces another check before the next operation. An expired or changed binding stops delivery until the original assignment is valid again. Restarting the process requires a fresh probe. A new process cannot address mobile events from the previous process.

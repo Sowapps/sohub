@@ -223,6 +223,10 @@ const messageView = (() => {
     }
 
     function renderItem(body, item, chat, source) {
+        if (item.task) {
+            body.replaceChildren(element('p',item.text));
+            return;
+        }
         const label = !source && item.decision && questionBoard.summary(item,chat.history);
         if (!label) return render(body,item.text,source);
         // A plan title is plain text, even when it contains Markdown delimiters.

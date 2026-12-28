@@ -153,6 +153,7 @@ final class SessionActivity
     {
         $row = $db->run(<<<'SQL'
             SELECT client, server_name AS server, project,
+                (SELECT true FROM workstation_lease w WHERE w.contact_id=a.contact_id AND w.instance_id=a.instance_id) AS workstation,
                 CASE WHEN a.state='unknown' AND NOT a.capture_issued AND a.observed_at-a.episode_since>=interval '6 seconds'
                     AND a.observed_at>statement_timestamp()-interval '15 seconds' THEN a.capture_episode END AS capture_hint,
                 CASE WHEN a.observed_at + interval '15 seconds' > statement_timestamp() THEN state ELSE 'unknown' END AS state,
@@ -161,6 +162,7 @@ final class SessionActivity
             WHERE contact_id=?
             SQL, [$contact])->fetch(PDO::FETCH_ASSOC);
         if (!$row) return [];
+        if ($row['workstation']) unset($row['capture_hint']);
         if ($closed) {
             $row['state']='offline';
             unset($row['capture_hint']);

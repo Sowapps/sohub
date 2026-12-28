@@ -348,7 +348,9 @@ function historyRows(chat,result,head) {
             decision:questionBoard.decision(item.content?.answers),
             actions:item.content?.actions, form: item.content?.form, questionUntil: item.question_until, answeredBy: item.answered_by,
             observed: item.observed_as, superseded:item.superseded,
-            id: item.id, replyTo: item.in_reply_to, text: item.content?.text, state: item.deliveries[0].state, direction: item.direction,
+            id: item.id, replyTo: item.in_reply_to, task:item.task,
+            text:item.task && window.SoHubActions ? window.SoHubActions.summary(item.task) : item.content?.text,
+            state: item.deliveries[0].state, direction: item.direction,
         }));
 }
 
@@ -526,6 +528,13 @@ function renderChat() {
             bubble.querySelector(':scope > small').before(byline(item, active));
         }
         messageView(bubble, item, active);
+        if (item.task && !item.earlier && window.SoHubActions?.available(active)) {
+            const chat = active;
+            const track = element('button',t.actionTrack,'taskLink');
+            track.type = 'button';
+            track.onclick = ()=>window.SoHubActions.open(chat,item.task);
+            bubble.querySelector('.messageBody')?.after(track);
+        }
         attachments.show(bubble, item, active);
         const question = questionCard(active, item);
         if (question) {
@@ -575,6 +584,29 @@ function renderChat() {
     controls();
 }
 
+// Show the page preloaded for an unread conversation while its first read runs.
+// It authorizes nothing: receipts, drafts and jumps still wait for that read.
+function warmHistory(chat) {
+    // A held reading position, reply or send must not move.
+    if (typeof takeWarm !== 'function' || chat.sending || chat.queue.length || chat.reply
+        || chat.reading || chat.expanded || chat.gap) return;
+    const page = takeWarm(chat.point,chat.updated);
+    if (!page || (chat.history.length && chat.historyScope !== page.result.history_scope)) return;
+    const rows = historyRows(chat,page.result);
+    if (!rows.length) return;
+    const known = new Set(chat.history.map(item=>item.id));
+    // Keep earlier rows only when they join the new page without a hole.
+    const start = chat.history.findIndex(item=>item.id===rows[0].id);
+    const prefix = start > 0 && start + rows.length <= 25 ? chat.history.slice(0,start) : [];
+    chat.history = [...prefix,...rows];
+    chat.cursor = prefix.length ? chat.cursor : page.result.next_cursor;
+    chat.historyScope = page.result.history_scope;
+    chat.recent = page.result.recent;
+    chat.confirmedTail = rows.at(-1).id;
+    chat.updated = page.started;
+    chat.warm = new Set(rows.filter(item=>!known.has(item.id)).map(item=>item.id));
+}
+
 // Keep the contact out of URLs. History alone never authorizes a conversation.
 // One short move tells where the new screen comes from. Side by side on a large screen, nothing moves.
 let listScroll = 0;
@@ -610,6 +642,7 @@ function select(point, previous = null, touch = false, firstUnread = null) {
     active.point = point;
     active.previousScope = null;
     active.previousDraft = previous?.point?.archived_at ? previous : null;
+    warmHistory(active);
     renderChat();
     network();
     // Only entry moves focus. A silent replacement must not open the keyboard.
@@ -736,6 +769,7 @@ async function syncHistory(older = false, background = false, supplement = false
                 $('#sessionDetails')?.close();
                 $('#messageOptions')?.close();
                 $('#mediaDialog')?.close();
+                $('#agentActions')?.close();
                 document.dispatchEvent(new Event('sohub-contact'));
             }
             changed = newlyClosed;
@@ -768,6 +802,7 @@ async function syncHistory(older = false, background = false, supplement = false
             $('#threadDrawer')?.close();
             $('#messageOptions')?.close();
             $('#mediaDialog')?.close();
+            $('#agentActions')?.close();
             if (chat.reply && chat.history.some(row=>row.id === chat.reply && row.earlier)) chat.reply = null;
         }
         if (older && !sameScope) {
@@ -789,6 +824,8 @@ async function syncHistory(older = false, background = false, supplement = false
         }
         if (chat.previousDraft) chat.previousScope = result.history_scope;
         chat.historyScope = result.history_scope;
+        // The server has now spoken for this conversation.
+        chat.warm = null;
         const rows = historyRows(chat,result,chat.queue[0]);
         // The only row may be the still-unconfirmed POST. Keep the last
         // visible messages until the outbox settles its exact receipt.
@@ -875,6 +912,13 @@ async function syncHistory(older = false, background = false, supplement = false
     } catch (error) {
         // The next reads follow by themselves. Only a lasting failure is worth a word.
         if (!currentVisit() || chat.syncEpoch !== epoch) return;
+        // A refused read withdraws the rows that only the preload had shown.
+        if (chat.warm && error.status >= 400 && error.status < 500 && error.status !== 429) {
+            chat.history = chat.history.filter(item=>!chat.warm.has(item.id));
+            chat.warm = chat.recent = chat.cursor = null;
+            if (!chat.history.length) chat.updated = undefined;
+            changed = true;
+        }
         if (older && !retrying && error.status === 400 && chat.cursor) {
             chat.resetWindow = !supplement;
             chat.refreshAfterRead = true;
@@ -1051,11 +1095,15 @@ function present() {
     $('#rows').replaceChildren();
     const known = knownLists.get(name);
     if (known) fill(known.items);
+    sessions.places(view === 'contacts', false);
     $('#feedback').textContent = known ? directoryNotice(known.items.some(item => !item.archived_at)) : connectionNotice() || t.loading;
 }
 // One read at a time for the same list. A touch, a pull or the regular refresh joins the one already running.
 function load(append = false, background = false, pages = 1) {
     if (blocked || !view) return Promise.resolve();
+    // Every fresh read already uses the latest search. An older debounce must
+    // not replace a page appended or refreshed in the meantime.
+    clearTimeout(typing);
     present();
     if (!navigator.onLine) {
         if ($('#feedback').textContent === t.loading) $('#feedback').textContent = '';
@@ -1117,6 +1165,7 @@ async function readList(append, background, name, pages) {
             if (!late && background && snapshot === directorySnapshot) {
                 next = page.next_cursor;
                 $('#more').hidden = !next;
+                sessions.places(view === 'contacts', !!next);
                 $('#feedback').textContent = directoryNotice(visible);
                 return;
             }
@@ -1136,7 +1185,8 @@ async function readList(append, background, name, pages) {
         }
         next = page.next_cursor;
         $('#more').hidden = !next;
-        $('#feedback').textContent = directoryNotice(append ? $('#rows').childElementCount : visible);
+        sessions.places(view === 'contacts', !!next);
+        $('#feedback').textContent = directoryNotice(append? $('#rows').childElementCount : visible);
     } catch {
         if (revision !== generation) return;
         directoryMissed++;
@@ -1157,6 +1207,7 @@ function directory(name) {
     $('#messageOptions')?.close();
     recovery.leave(active);
     $('#threadDrawer')?.close();
+    $('#agentActions')?.close();
     active = null;
     view = name;
     if ($('#conversation') && !$('#conversation').hidden) {
@@ -1177,7 +1228,7 @@ function directory(name) {
     }
     network();
     // Returning to known rows is immediate, even when revalidation is slow.
-    load(false, !change && !!directoryUpdate && directoryPages === 1 && !!$('#rows').childElementCount);
+    load(false, !change && !!directoryUpdate && !!$('#rows').childElementCount, change ? 1 : directoryPages);
 }
 
 function navigate(name) {

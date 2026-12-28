@@ -33,10 +33,10 @@ $deliver = function () use ($call, $room): void {
 // Shape and combination refusals, before anything is stored.
 $bad = [
     'empty form' => [],
-    'nine questions' => array_map(fn ($i) => ['id' => 'q'.$i, 'label' => 'Q', 'kind' => 'text', 'required' => false], range(1, 9)),
+    'too many questions' => array_map(fn ($i) => ['id' => 'q'.$i, 'label' => 'Q', 'kind' => 'text', 'required' => false], range(1, 33)),
     'duplicate id' => [$questions[0], $questions[0]],
     'uppercase id' => [['id' => 'Bad Id'] + $questions[0]],
-    'unknown kind' => [['kind' => 'date'] + $questions[0]],
+    'unknown kind' => [['kind' => 'custom'] + $questions[0]],
     'required not boolean' => [['required' => 'yes'] + $questions[0]],
     'missing required' => [array_diff_key($questions[0], ['required' => 1])],
     'extra key' => [$questions[0] + ['default' => 'x']],
@@ -185,6 +185,7 @@ require __DIR__.'/named-action.php';
 
 // Work plans use the same live session.
 require __DIR__.'/plan.php';
+require __DIR__.'/form-resources.php';
 
 // A revoked session can no longer receive an answer.
 $closed = $ask('revoked');

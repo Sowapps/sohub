@@ -18,7 +18,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class Web
 {
-    private const string VERSION = 'v1.2.0-r26';
+    private const string VERSION = 'v1.2.0-r27';
     public const string RELEASE = self::VERSION;
     private const string ROOT = __DIR__.'/../../web/';
 
@@ -136,6 +136,21 @@ final readonly class Web
         return $response;
     }
 
+    // This immutable asset has no user, permissions, enrollment or request in scope.
+    private static function interfaceAsset(string $language): string
+    {
+        $copy = json_decode(file_get_contents(self::ROOT.'locales/'.$language.'.json'), true, flags: JSON_THROW_ON_ERROR);
+        $escape = static fn (string $text) => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $label = static fn (string $key) => $escape($copy[$key]);
+        ob_start();
+        require self::ROOT.'dialogs.php';
+        $html = ob_get_clean();
+        return "/* @author Florent HAZARD <f.hazard@sowapps.com> */\n"
+            .'document.body.dataset.copy='.json_encode(json_encode($copy, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE).";\n"
+            .'(() => { const slot = document.getElementById("sessionTemplates"); if (!slot) return;'
+            .'slot.innerHTML='.json_encode($html, JSON_THROW_ON_ERROR).'; slot.replaceWith(slot.content); })();';
+    }
+
     private function respond(Request $request): Response
     {
         if ($request->getPathInfo() === '/app/share') {
@@ -236,6 +251,7 @@ final readonly class Web
         if ($request->getRealMethod() !== 'GET') {
             return new Response('', 405);
         }
+        $started = hrtime(true);
         $headers = [
             'Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff',
             'Referrer-Policy' => 'same-origin',
@@ -310,12 +326,26 @@ final readonly class Web
             'quota.js' => 'text/javascript', 'quota.css' => 'text/css', 'sessions.js' => 'text/javascript', 'sessions.css' => 'text/css', 'touch.js' => 'text/javascript', 'touch.css' => 'text/css', 'pictures.js' => 'text/javascript', 'dictation.js' => 'text/javascript', 'recorder.js' => 'text/javascript',
             'conversation.css' => 'text/css', 'conversation.js' => 'text/javascript', 'messages.js' => 'text/javascript',
             'thread-drawer.css' => 'text/css', 'thread-drawer.js' => 'text/javascript',
+            'form-schema.js' => 'text/javascript', 'forms.js' => 'text/javascript', 'forms.css' => 'text/css',
+            'ui-fr.js' => 'text/javascript', 'ui-en.js' => 'text/javascript',
+            'form-files.js' => 'text/javascript', 'form-files.css' => 'text/css', 'form-drafts.js' => 'text/javascript',
+            'continuations.js' => 'text/javascript',
+            'actions.css' => 'text/css', 'actions.js' => 'text/javascript',
             'questions.js' => 'text/javascript', 'questions.css' => 'text/css', 'live.js' => 'text/javascript', 'recovery.js' => 'text/javascript', 'outbox.js' => 'text/javascript', 'attachments.js' => 'text/javascript',
             'layout.css' => 'text/css', 'manage.css' => 'text/css', 'manage.js' => 'text/javascript'] as $name => $type) {
             if ($request->getPathInfo() === '/app/'.$name) {
                 // The page names each file with its version. That exact file never changes, so the device keeps it.
-                $kept = $request->query->get('v') === self::VERSION ? ['Cache-Control' => 'private, max-age=31536000, immutable'] : [];
-                return new Response(file_get_contents(self::ROOT.$name), 200, $kept + $headers + ['Content-Type' => $type]);
+                $versioned = $request->query->has('v');
+                // A page of another release never receives a file of this one.
+                if ($versioned && $request->query->get('v') !== self::VERSION) {
+                    return new Response('', 409, $headers);
+                }
+                $kept = $versioned ? ['Cache-Control' => 'private, max-age=31536000, immutable'] : [];
+                $bytes = match ($name) {
+                    'ui-fr.js', 'ui-en.js' => self::interfaceAsset(substr($name,3,2)),
+                    default => file_get_contents(self::ROOT.$name),
+                };
+                return new Response($bytes, 200, $kept + $headers + ['Content-Type' => $type]);
             }
         }
         $management = (bool) array_filter($visible, static fn ($op) => $op->humanOnly());
@@ -352,6 +382,8 @@ final readonly class Web
         ob_start();
         require self::ROOT.'shell.php';
         $page = preg_replace('~("/app/[a-z-]+\.(?:js|css))"~', '$1?v='.self::VERSION.'"', ob_get_clean());
+        // Tells the launch measure how long the page took to prepare here.
+        $headers['Server-Timing'] = 'app;dur='.intdiv(hrtime(true) - $started, 1_000_000);
         return new Response($page, 200, $headers);
     }
 }

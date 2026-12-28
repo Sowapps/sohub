@@ -143,6 +143,10 @@ final readonly class DirectMessages implements Mailbox
                 'channel' => $caller->channel, 'operation' => Operation::Send->operation(), 'major' => Operation::Send->major(),
                 'content' => json_encode($input->content, JSON_THROW_ON_ERROR), 'expires' => $write->expires_at,
             ]);
+        if (isset($input->content->answers)) {
+            FormFiles::claim($this->db, $caller, $target, $point['instance_id'], $form, $input->content->answers, $id);
+            $this->db->run("DELETE FROM form_draft WHERE resource_type='message' AND resource_id=?", [$parent['id']]);
+        }
         foreach ($input->content->images ?? [] as $image) {
             if (isset($input->content->parts)) {
                 if (!$session || !$parent || $own) throw Fault::hidden();
@@ -239,6 +243,19 @@ final readonly class DirectMessages implements Mailbox
     }
 
     // Both answering and resolving read the current state after acquiring the parent delivery lock.
+    public function draftTarget(Context $caller, string $id): array
+    {
+        if (!$caller->canChooseTiming() || !in_array(Operation::History, $caller->operations, true)) throw Fault::hidden();
+        $parent = $this->byId($caller, $id, true);
+        if (!$parent || $parent['target_id'] !== $caller->source
+            || !in_array($parent['state'], ['transmitted', 'received', 'read'], true)) throw Fault::hidden();
+        $this->access->target($caller, $parent['source_id']);
+        $form = $this->openForm($parent);
+        if (isset($form[0]->plan) || isset($form[0]->action)) array_shift($form);
+        if (!$form) throw Fault::hidden();
+        return [$form, $parent['expires_at']];
+    }
+
     private function openForm(array $parent): array
     {
         $form = $parent['body']->form ?? null;
@@ -418,6 +435,10 @@ final readonly class DirectMessages implements Mailbox
                         AND actual.changed_at>=m.expires_at)) AS recovered,
                 (m.target_id=s.source AND proof.unopened) AS unopened,
                 CASE WHEN m.source_id = s.source THEN 'outgoing' ELSE 'incoming' END AS direction,
+                (SELECT json_build_object('id',t.id,'title',t.data->>'title','version',t.version,'state',n.state,
+                    'expires_at',to_char(t.expires_at,'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+                    FROM agent_task_notice n JOIN agent_task t ON t.id=n.task_id
+                    WHERE n.message_id=m.id AND t.source_id=s.source AND t.organization_id=m.organization_id) AS task,
                 CASE WHEN m.source_id = s.source OR d.state IN ('transmitted','received','read')
                     THEN m.content END AS body
             FROM $source CROSS JOIN scope s
@@ -467,7 +488,8 @@ final readonly class DirectMessages implements Mailbox
         if (isset($filter->category)) {
             $sql .= match ($filter->category) {
                 // Answers link back via answered_by. Keep the question, even after its decision deadline.
-                'interactions' => " AND (jsonb_exists(m.content, 'form') OR jsonb_exists(m.content, 'actions'))",
+                'interactions' => " AND (jsonb_exists(m.content, 'form') OR jsonb_exists(m.content, 'actions')
+                    OR EXISTS (SELECT 1 FROM agent_task_notice n WHERE n.message_id=m.id))",
                 // Match ImageStore::authorized. An archived transcript grants no ticket for its images.
                 'media' => <<<'SQL'
                      AND m.source_id=s.source AND p.ended_at IS NULL
@@ -509,6 +531,9 @@ final readonly class DirectMessages implements Mailbox
             }
             if ($row['body'] !== null) {
                 $item['content'] = json_decode($row['body'], flags: JSON_THROW_ON_ERROR);
+                if ($row['task'] && in_array(Operation::Actions,$caller->operations,true)) {
+                    $item['task'] = json_decode($row['task'],flags:JSON_THROW_ON_ERROR);
+                }
                 if ($row['superseded']) $item['superseded'] = true;
                 $item['channel'] = $row['channel'];
                 if (isset($row['followers'])) {

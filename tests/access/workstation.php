@@ -45,17 +45,26 @@ use Symfony\Component\HttpFoundation\Request;
     $again=$load();
     $f->check($again['contact']===$pin['contact'] && $again['instance']===$pin['instance']
         && $identity->authenticate($request($keys['host']),'api')===$host && $again['until']>time()+86000,'Automatic renewal after sleep');
-    $mobile=$call(Operation::Send, [
-        'target'=>['kind'=>'contact_point','id'=>$pin['contact']], 'content'=>$text('Synthetic phone message')],202);
     // The test transport replaces TLS only. Exercise the real edge header, API, MCP, DB and receipts.
     $previous=getenv('SOHUB_FORGE_EDGE_AUTH');
     putenv('SOHUB_FORGE_EDGE_AUTH=1');
     $proc=proc_open(['python3','-IB','tests/workstation.py','--fixture'],[['pipe','r'],['pipe','w'],STDERR],$pipes);
     try {
-        fwrite($pipes[0],json_encode([$keys,$mobile['id']])."\n");
+        fwrite($pipes[0],json_encode($keys)."\n");
         while (($line=fgets($pipes[1]))!==false) {
             $frame=json_decode($line,true,32,JSON_THROW_ON_ERROR);
+            if ($frame===['opened']) {
+                $first=$call(Operation::Inbox,['contact_point_id'=>$pin['contact']])['items'];
+                $f->check(count($first)===1 && str_starts_with($first[0]['text'],'Bonjour'),
+                    'Phone receives a first contact without ever sending a mobile message');
+                $mobile=$call(Operation::Send, [
+                    'target'=>['kind'=>'contact_point','id'=>$pin['contact']], 'content'=>$text('Synthetic phone message')],202);
+                fwrite($pipes[0],json_encode($mobile['id'])."\n");
+                continue;
+            }
             if ($frame===['answer']) {
+                $catalog=$call(Operation::Actions,['contact_point_id'=>$pin['contact']]);
+                $f->check(array_column($catalog['actions'],'key')===['report'],'The phone sees the workstation action');
                 $question=null;
                 foreach ($call(Operation::Inbox,['contact_point_id'=>$pin['contact']])['items'] as $item) {
                     $call(Operation::Receive,['delivery_id'=>$item['id']],revision:$item['revision']);
@@ -97,6 +106,8 @@ use Symfony\Component\HttpFoundation\Request;
         'One message, one reply and two interactive responses');
     $f->check(isset($selected) && (int)$f->sql('SELECT count(*) FROM message WHERE in_reply_to=? AND source_id=?',
         [$selected['id'],$pin['contact']])->fetchColumn()===1,'One reply to the answer from the same workstation after wake');
+    $f->check((int)$f->sql('SELECT count(*) FROM message WHERE source_id=? AND target_id=? AND in_reply_to IS NULL',
+        [$pin['contact'],$viewer->source])->fetchColumn()===1,'Exactly one unprompted introduction through restart and renewal');
     $f->sql("UPDATE access_context SET revoked_at=now() WHERE id=?",[$session]);
     $f->check($refresh($keys['lease'])->getStatusCode()===403,'Withdrawal prevents renewal');
     echo "Dedicated workstation enrollment and lease renewal passed.\n";

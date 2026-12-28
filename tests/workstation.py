@@ -61,7 +61,7 @@ class Fixture:
 
 
 def fixture(root):
-    secrets, message = json.loads(input())
+    secrets = json.loads(input())
     for name, value in [('forge','Basic dGVzdDprZXk=\n'), ('keys.json', json.dumps(secrets))]:
         file = root/name
         file.write_text(value)
@@ -71,6 +71,9 @@ def fixture(root):
     check(review == gateway.request_enrollment())
     link = Workstation(root, gateway)
     events = []
+    check(not link.step(lambda event: events.append(event) is None) and not events)
+    print(json.dumps(['opened']), flush=True)
+    message = json.loads(input())
     # Force both processes to report in the same server observation second.
     sample = time.time()
     Fixture.truncate = '/api/v1/deliveries.ack.v1'
@@ -89,6 +92,10 @@ def fixture(root):
     with patch('workstation.time.time', return_value=sample):
         check(not link.step(lambda event: events.append(event) is None) and len(events)==1)
     check(link.publish('reply', answer) == receipt)
+    declared = link.publish('declare', dict(reply=message, request=str(uuid.uuid4()),
+        expires_at=stamp(int(time.time())+120), key='report', version=1, title='Prepare report',
+        description='Read the current observations', cancellable=True))
+    check(json.loads(declared)['key'] == 'report')
     Fixture.truncate = '/mcp'
     link.publish('question', dict(reply=message, message='Choose a color', form=[
         dict(id='color', kind='single', required=True, label='Color', options=['Red','Blue'])]))

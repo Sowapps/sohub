@@ -109,11 +109,13 @@ def exercise(child, directory):
     assert notice['meta'] == {'type': 'peer', 'message': PEER, 'author': OTHER, 'dialogue_id': PHONE}
     assert 'private' not in notice['content']
     send('tools/list')
-    tools = read()['result']['tools']
-    assert [tool['name'] for tool in tools] == ['sohub_post', 'sohub_question', 'sohub_plan']
-    assert 'sohub_plan' in init['instructions'] and 'sohub_plan' in tools[-1]['description']
-    assert all('reply' in tool['inputSchema']['required'] for tool in tools)
-    assert 'action' in tools[1]['inputSchema']['properties']['form']['items']['properties']
+    tools = {item['name']: item for item in read()['result']['tools']}
+    assert set(tools) == {'sohub_post', 'sohub_question', 'sohub_plan', 'sohub_file',
+                          'sohub_declare', 'sohub_tasks', 'sohub_task_update'}
+    assert 'sohub_plan' in init['instructions'] and 'sohub_plan' in tools['sohub_plan']['description']
+    for name in ('sohub_post', 'sohub_question', 'sohub_plan', 'sohub_file'):
+        assert 'reply' in tools[name]['inputSchema']['required']
+    assert 'action' in tools['sohub_question']['inputSchema']['properties']['form']['items']['properties']
     send('tools/call', {'name': 'sohub_post', 'arguments': {'reply': PHONE, 'message': 'ignored'}}, key=None)
     send('tools/call', {'name': 'sohub_start'})
     assert read()['error']['code'] == -32602

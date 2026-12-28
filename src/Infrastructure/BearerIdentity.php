@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Sowapps\SoHub\Infrastructure;
 
 use Sowapps\SoHub\Http\IdentityProvider;
+use Sowapps\SoHub\Protocol\Operation;
 use Symfony\Component\HttpFoundation\Request;
 
 final readonly class BearerIdentity implements IdentityProvider
@@ -57,15 +58,21 @@ final readonly class BearerIdentity implements IdentityProvider
         if (count($headers) !== 1 || !preg_match('/^Bearer (sh_[a-f0-9]{64})$/D', $headers[0], $match)) {
             return null;
         }
-        // Every operation checks current membership and grants again inside its transaction.
+        // Only the action routes and the exact file read share the session's MCP identity.
+        // All other MCP credentials and all other API routes retain their original audience.
+        $actions = $audience === 'api' && (in_array($request->getPathInfo(), [
+            Operation::Declare->path(), Operation::Tasks->path(), Operation::UpdateTask->path(),
+        ], true) || ($request->getRealMethod() === 'GET' && preg_match(
+            '~^/api/v1/form-files/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$~D',$request->getPathInfo()
+        )));
         $id = $this->db->run(<<<'SQL'
             SELECT k.context_id FROM managed_credential k
             JOIN access_context c ON c.id = k.context_id
             JOIN organization o ON o.id = c.organization_id AND o.enabled
             JOIN membership m ON m.organization_id = o.id AND m.actor_id = c.actor_id AND m.enabled
-            WHERE k.fingerprint = ? AND k.audience = ? AND c.revoked_at IS NULL
+            WHERE k.fingerprint = ? AND k.audience = ? AND (NOT ?::boolean OR k.kind='session') AND c.revoked_at IS NULL
                 AND c.expires_at > clock_timestamp()
-            SQL, [hash('sha256', $match[1]), $audience])->fetchColumn();
+            SQL, [hash('sha256', $match[1]), $actions ? 'mcp' : $audience, $actions ? 'true' : 'false'])->fetchColumn();
         return $id ?: null;
     }
 }

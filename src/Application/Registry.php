@@ -20,6 +20,7 @@ final readonly class Registry
         private AuditLog $audit,
         private Management $management,
         private Peers $peers,
+        private Actions $actions,
     ) {}
 
     // Only the person, on their own browser or phone, grants a dialogue between two of their sessions.
@@ -172,6 +173,8 @@ final readonly class Registry
                     Operation::Message => new Outcome($this->mailbox->get($caller, $input)),
                     Operation::Peers => new Outcome($this->peers->peers($caller, $input)),
                     Operation::PeerSend => $this->peers->send($caller, $input),
+                    Operation::Declare, Operation::Actions, Operation::Execute, Operation::Tasks,
+                    Operation::UpdateTask, Operation::Respond => $this->actions->call($caller,$operation,$input),
                 };
                 Contract::output($operation, $result->payload());
                 // Do not return or commit a result if the context expired during the call.

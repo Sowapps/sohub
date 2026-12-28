@@ -6,14 +6,11 @@
 // Cards are cached per chat object and message id so drafts survive every renderChat().
 const questionBoard = (() => {
     const serverNow = () => Date.now() + (typeof clockOffset === 'number' ? clockOffset : 0);
-    const CAP = 850;                // Terminal payload cap, encoded bytes.
-    const SHELL_QUOTE = '\\u0027'; // JSON_HEX_APOS on the terminal adapter.
-    const FIELD_ID = /^[a-z][a-z0-9_]{0,31}$/;
+    const CAP = 8192;
     const CONTROLS = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\p{Cf}]/u;
     const ANSWERABLE = ['received', 'read', 'transmitted'];
     const encoder = new TextEncoder();
     const registry = new WeakMap();
-    let serial = 0;
     let pressedAt = -Infinity;
 
     // The pointer is recorded so a deliberate click-away is told apart from a re-render that removed the field.
@@ -23,25 +20,23 @@ const questionBoard = (() => {
     const fill = (template, ...values) => { let i = 0; return template.replace(/%s/g, () => values[i++] ?? ''); };
     const size = value => Array.from(value).length;
     const oneLine = value => typeof value === 'string' && !CONTROLS.test(value);
-    const bytes = value => encoder.encode(JSON.stringify(value).replaceAll("'", SHELL_QUOTE)).length;
+    const bytes = value => encoder.encode(value).length;
 
     function validForm(form) {
-        if (!Array.isArray(form) || form.length < 1 || form.length > 8) return false;
-        const ids = new Set();
-        return form.every(q => {
-            if (!q || typeof q !== 'object' || Array.isArray(q)) return false;
-            if (Object.keys(q).some(key => !['id', 'label', 'kind', 'required', 'options', 'plan', 'action'].includes(key))) return false;
-            if ('action' in q && (q !== form[0] || !validAction(q))) return false;
-            if ('plan' in q && (form.length !== 1 || !validPlan(q))) return false;
-            if (typeof q.id !== 'string' || !FIELD_ID.test(q.id) || ids.has(q.id)) return false;
-            ids.add(q.id);
-            if (!oneLine(q.label) || size(q.label) < 1 || size(q.label) > 200) return false;
-            if (typeof q.required !== 'boolean' || !['text', 'single', 'multiple'].includes(q.kind)) return false;
-            if (q.kind === 'text') return !('options' in q);
-            return Array.isArray(q.options) && q.options.length >= (q.plan || q.action ? 1 : 2) && q.options.length <= 20
-                && new Set(q.options).size === q.options.length
-                && q.options.every(option => oneLine(option) && size(option) >= 1 && size(option) <= 100);
-        });
+        if (!Array.isArray(form) || !form.length || form.length > 32) return false;
+        const [head] = form;
+        if (!head || typeof head !== 'object') return false;
+        if ('plan' in head || 'action' in head) {
+            const plan = 'plan' in head;
+            const allowed = ['id','label','kind','required','options', ...(plan ? ['plan'] : ['action','review'])];
+            if (Object.keys(head).some(key => !allowed.includes(key)) || !Array.isArray(head.options)
+                || !head.options.length || new Set(head.options).size !== head.options.length
+                || !head.options.every(item => oneLine(item) && size(item) >= 1 && size(item) <= 100)) return false;
+            if (plan) return form.length === 1 && head.options.length <= 20 && validPlan(head);
+            return validAction(head) && size(head.label) <= 200 && (!('review' in head) || typeof head.review === 'boolean')
+                && (form.length === 1 || window.SoHubFormSchema.valid(form.slice(1), true));
+        }
+        return window.SoHubFormSchema.valid(form);
     }
 
     function validAction(q) {
@@ -152,12 +147,8 @@ const questionBoard = (() => {
         if (node.getAttribute(name) !== value) node.setAttribute(name, value);
     }
 
-    function mark(q) {
-        return q.required ? element('span', '(' + copy('questionRequired') + ')', 'questionMark') : '';
-    }
-
     function build(chat, item) {
-        const state = { chat, item, id: item.id, key: JSON.stringify(item.form), fields: new Map(), focus: null,
+        const state = { chat, item, id: item.id, key: JSON.stringify(item.form), focus: null,
             sending: false, checking: false, intent: null, answeredId: null, notice: '', timer: 0 };
         const node = element('fieldset', '', 'questionCard');
         const [head] = item.form;
@@ -165,49 +156,19 @@ const questionBoard = (() => {
         node.append(element('legend', copy(plan ? 'planTitle' : 'questionTitle')));
         if (plan) describe(node, plan);
         if (action) node.append(element('strong', head.label));
-        for (const q of plan || action ? item.form.slice(1) : item.form) {
-            const base = 'question' + (++serial);
-            const error = element('div', '', 'questionError');
-            error.id = base + '-error';
-            let wrap, nodes;
-            if (q.kind === 'multiple') {
-                wrap = element('fieldset', '', 'questionField questionGroup');
-                const legend = element('legend', q.label + (q.required ? ' ' : ''));
-                legend.append(mark(q));
-                wrap.append(legend);
-                nodes = q.options.map(option => {
-                    const box = document.createElement('input');
-                    box.type = 'checkbox';
-                    const row = element('label', '', 'questionChoice');
-                    row.append(box, element('span', option));
-                    wrap.append(row);
-                    return box;
-                });
-                wrap.setAttribute('aria-describedby', error.id);
-            } else {
-                wrap = element('div', '', 'questionField');
-                const label = element('label', q.label + (q.required ? ' ' : ''), 'questionLabel');
-                label.htmlFor = base;
-                label.append(mark(q));
-                let control;
-                if (q.kind === 'single') {
-                    control = document.createElement('select');
-                    control.append(new Option(copy('questionChoose'), ''));
-                    q.options.forEach((option, index) => control.append(new Option(option, String(index))));
-                } else {
-                    control = document.createElement('input');
-                    control.type = 'text';
-                    control.autocomplete = 'off';
+        const schema = plan || action ? item.form.slice(1) : item.form;
+        if (schema.length) {
+            state.form = window.SoHubForms.mount(node, {
+                schema, action: !!action, review: head.review, chat, messageId: item.id,
+                disabled: mode(state) !== 'open',
+                onChange() {
+                    state.alert.textContent = '';
+                    state.notice = '';
+                    apply(state);
+                    if (mode(state) === 'open' && !state.sending)
+                        window.SoHubDrafts?.save(state.id, state.form.snapshot());
                 }
-                control.id = base;
-                control.required = q.required;
-                control.setAttribute('aria-describedby', error.id);
-                nodes = [control];
-                wrap.append(label, control);
-            }
-            wrap.append(error);
-            node.append(wrap);
-            state.fields.set(q.id, { q, nodes, error });
+            });
         }
         state.count = element('div', '', 'questionCount');
         state.alert = element('div', '', 'questionError');
@@ -223,6 +184,16 @@ const questionBoard = (() => {
         foot.append(state.meta, state.status);
         node.append(state.count, state.alert, state.send);
         node.append(state.check, foot);
+        state.draftStatus = element('small','','questionDraft');
+        state.draftStatus.hidden = true;
+        state.draftStatus.setAttribute('role','status');
+        if (state.form) {
+            node.append(state.draftStatus);
+            state.sharing = window.SoHubContinuations?.offer(node, state.id, state.form, () => {
+                state.alert.textContent = '';
+                apply(state);
+            });
+        }
         state.node = node;
         wire(state);
         return state;
@@ -251,13 +222,11 @@ const questionBoard = (() => {
         const { node } = state;
         state.send.addEventListener('click', () => submit(state));
         state.check.addEventListener('click', () => verify(state));
-        node.addEventListener('input', event => edited(state, event));
-        node.addEventListener('change', event => edited(state, event));
         node.addEventListener('keydown', event => {
             if (event.key === 'Enter' && !event.isComposing && !event.shiftKey && !event.ctrlKey && !event.altKey
                 && !event.metaKey && event.target.type === 'text') {
                 event.preventDefault();
-                if (!state.item.form[0].action) submit(state);
+                if (!state.item.form[0].action && state.form?.ready()) submit(state);
             }
         });
         // Keep long-press, swipe-to-reply and the message menu of the enclosing bubble away from the fields.
@@ -271,37 +240,14 @@ const questionBoard = (() => {
     }
 
     function collect(state) {
-        const answers = [], lines = [], raw = new Map();
-        const [approval] = state.item.form;
-        if (approval.plan) return { answers: [{ id: approval.id, values: ['GO'] }],
-            text: approval.label + ': ' + JSON.stringify('GO'), raw };
-        if (approval.action) {
-            answers.push({ id: approval.id, values: [approval.options[0]] });
-            lines.push(approval.label + ': ' + JSON.stringify(approval.options[0]));
+        const [head] = state.item.form;
+        const out = state.form?.payload() || {answers: [], text: ''};
+        if (head.plan || head.action) {
+            const value = head.plan ? 'GO' : head.options[0];
+            out.answers.unshift({id: head.id, values: [value]});
+            out.text = head.label + ': ' + JSON.stringify(value) + (out.text ? '\n' + out.text : '');
         }
-        for (const { q, nodes } of state.fields.values()) {
-            let values = [];
-            if (q.kind === 'text') {
-                const value = nodes[0].value.trim();
-                raw.set(q.id, value);
-                if (value) values = [value];
-            } else if (q.kind === 'single') {
-                if (nodes[0].value !== '') values = [q.options[Number(nodes[0].value)]];
-            } else {
-                values = q.options.filter((option, index) => nodes[index].checked);
-            }
-            if (values.length) answers.push({ id: q.id, values });
-            lines.push(q.label + ': ' + (values.length ? values.map(value => JSON.stringify(value)).join(', ') : '(no answer)'));
-        }
-        return { answers, text: lines.join('\n'), raw };
-    }
-
-    function problem(field, message) {
-        field.error.textContent = message;
-        for (const control of field.nodes) {
-            if (message) control.setAttribute('aria-invalid', 'true');
-            else control.removeAttribute('aria-invalid');
-        }
+        return out;
     }
 
     function counter(state) {
@@ -312,41 +258,16 @@ const questionBoard = (() => {
         return used;
     }
 
-    function edited(state, event) {
-        for (const field of state.fields.values()) {
-            if (field.nodes.includes(event.target)) problem(field, '');
-        }
-        state.alert.textContent = '';
-        state.notice = '';
-        apply(state);
-    }
-
     function validate(state) {
+        if (state.form && !state.form.validate()) return null;
         const out = collect(state);
-        let first = null;
-        for (const field of state.fields.values()) {
-            const { q } = field;
-            const present = out.answers.some(answer => answer.id === q.id);
-            let message = '';
-            if (q.required && !present) message = copy('questionMissing');
-            else if (q.kind === 'text' && present) {
-                const value = out.raw.get(q.id);
-                if (!oneLine(value)) message = copy('questionLine');
-                else if (size(value) > 1000) message = fill(copy('questionLong'), 1000);
-            }
-            problem(field, message);
-            if (message && !first) first = field.nodes[0];
-        }
-        let alert = '';
         const used = bytes(out.text);
-        if (!out.answers.length && !first) alert = copy('questionNone');
-        else if (used > CAP) alert = fill(copy('questionTooLong'), used, CAP);
-        state.alert.textContent = alert;
-        if (first || alert) {
-            (first || [...state.fields.values()][0]?.nodes[0] || state.send).focus({ preventScroll: true });
-            return null;
-        }
-        return out;
+        state.alert.textContent = !out.answers.length ? copy('questionNone')
+            : used > CAP ? fill(copy('questionTooLong'), used, CAP) : '';
+        if (!state.alert.textContent) return out;
+        state.alert.tabIndex = -1;
+        state.alert.focus();
+        return null;
     }
 
     function text(state, m) {
@@ -378,15 +299,20 @@ const questionBoard = (() => {
         const m = mode(state);
         const locked = m !== 'open' || state.sending;
         node.dataset.state = m;
-        for (const field of state.fields.values()) {
-            for (const control of field.nodes) if (control.disabled !== locked) control.disabled = locked;
+        const closed = ['answered','expired','handled','closed','archived','aside'].includes(m);
+        state.form?.setDisabled(locked, closed);
+        state.sharing?.update();
+        if (state.form && !state.cleared && closed) {
+            state.cleared = true;
+            state.sharing?.destroy();
+            window.SoHubDrafts?.clear(state.id);
         }
-        state.send.hidden = m !== 'open';
+        state.send.hidden = m !== 'open' || !!state.form && !state.form.ready();
         if (state.send.hidden) state.jump?.remove();
         set(state.send, 'aria-disabled', String(state.sending || !navigator.onLine));
         state.check.hidden = !(m === 'unconfirmed' && rights.includes('messages.get'));
         set(state.check, 'aria-disabled', String(state.checking || !navigator.onLine));
-        state.count.hidden = m !== 'open' || !state.fields.size;
+        state.count.hidden = m !== 'open' || !state.form;
         if (!state.count.hidden) counter(state);
         const limit = until(state.item);
         const meta = limit !== null && m === 'open' ? fill(copy(state.item.form[0].plan ? 'planUntil' : 'questionUntil'),
@@ -541,6 +467,14 @@ const questionBoard = (() => {
         if (item.superseded) state.replaced = true;
     }
 
+    async function loadDraft(state) {
+        const draft = await window.SoHubDrafts.load(state.id,state.draftStatus);
+        // The card may have closed, been replaced, or acquired a local edit
+        // while storage was opening. Never displace a living control.
+        if (draft && registry.get(state.chat)?.get(state.id) === state && mode(state) === 'open'
+            && !state.sending && state.form.restore(draft)) apply(state);
+    }
+
     function card(chat, item) {
         if (!item || item.direction !== 'incoming' || item.observed === 'local' || !item.id
             || typeof item.text !== 'string' || !validForm(item.form)) return null;
@@ -549,6 +483,8 @@ const questionBoard = (() => {
         let state = cards.get(item.id);
         if (state && state.key !== JSON.stringify(item.form)) {
             clearTimeout(state.timer);
+            state.sharing?.destroy();
+            state.form?.destroy();
             state = null;
         }
         if (!state) {
@@ -558,6 +494,10 @@ const questionBoard = (() => {
         state.item = item;
         observe(state, item);
         apply(state);
+        if (state.form && !state.draftRead && window.SoHubDrafts && mode(state) === 'open') {
+            state.draftRead = true;
+            void loadDraft(state);
+        }
         restoreFocus(state);
         return state.placeholder || state.node;
     }
@@ -622,7 +562,11 @@ const questionBoard = (() => {
     window.addEventListener('online',revalidate);
 
     function forget(chat) {
-        for (const state of registry.get(chat)?.values() ?? []) clearTimeout(state.timer);
+        for (const state of registry.get(chat)?.values() ?? []) {
+            clearTimeout(state.timer);
+            state.sharing?.destroy();
+            state.form?.destroy();
+        }
         registry.delete(chat);
     }
 

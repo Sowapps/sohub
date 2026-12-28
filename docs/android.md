@@ -28,6 +28,15 @@ The host test in `tests/android-launch.py` reproduces the callback ordering with
 
 Recovery opens the configured home page only after a tap, in a browser other than SoHub. Shared items, deep links, the phone fragment and the speech binding are omitted. Return to the source to share again. If no browser can open the address, the person can open Android settings. An optional local speech listener starts off the activity thread.
 
+## Launch timing and caching
+
+A cold start has successive screens: the launch screen of Android, the local sign of `LaunchActivity`, the browser window until its first paint, then the cover of `web/launch.js` until the first list. The launcher gives the browser no splash picture, so its window can be blank while the page and its styles arrive. Only measures on a phone can say which step is long.
+
+- **Android.** `adb logcat -v time -s SoHubLaunch:I` shows `timing <step> activity=<ms> process=<ms>` for `create`, `sign`, `connecting`, `preparing`, `handoff`, `covered` and `navigation-finished`. A small `process` value at `create` means a cold start. Some browsers report no navigation. These lines hold no address and no content.
+- **Page.** With remote debugging, `performance.getEntriesByName('sohub-launch')[0].detail` gives the response, server preparation, cover, first paint and ready times, what made the page ready, and how many scripts and styles were downloaded. It exists only for a first screen of the installed application.
+
+Scripts and styles are named with the release and kept by the browser. A second launch of the same release downloads none, unless the browser emptied its cache. The page itself is private and never kept: every launch asks for it, and there is no offline page. A file asked for another release is refused with 409. If a script fails to load and the server confirms another release, the page reloads once. A change to a web file therefore needs a new release identifier.
+
 ## Product and source versions
 
 The Android build takes the common product version from `src/Http/Web.php`. Android also needs an increasing installation code. The build uses the commit count of the complete history. Always compare this code and the signing certificate with the previous distributed APK.

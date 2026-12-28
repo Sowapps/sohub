@@ -14,6 +14,8 @@ final class LocalPublisher
     private readonly string $path;
     private $listener;
     private ?array $registration = null;
+    /** @var array<int,array{handle:resource,until:int,size:int}> */
+    private array $downloads = [];
 
     public function __construct(string $ledger, private PublisherSession $session, private SessionPublisher $reply)
     {
@@ -59,6 +61,7 @@ final class LocalPublisher
 
     public function __destruct()
     {
+        foreach ($this->downloads as $item) fclose($item['handle']);
         if ($this->registration) {
             $route = $this->path.'.route';
             clearstatcache(true, $route);
@@ -104,8 +107,40 @@ final class LocalPublisher
         }
     }
 
+    // The relay owns these private, randomly named files across short-lived CLI calls.
+    private function download(string $id): array
+    {
+        if (!$this->reply instanceof FormFileReader || strlen($id) !== 36
+            || !Uuid::isValid($id) || strtolower($id) !== $id || count($this->downloads) >= 32) {
+            throw new RuntimeException('File unavailable.');
+        }
+        ['name'=>$name,'media'=>$media,'digest'=>$digest,'bytes'=>$bytes] = $this->reply->formFile($id);
+        $size = strlen($bytes);
+        if (!$this->session->observe() || !$size || $size > 8388608
+            || array_sum(array_column($this->downloads, 'size')) + $size > 67108864
+            || !hash_equals(hash('sha256', $bytes), $digest)) {
+            throw new RuntimeException('File transfer refused.');
+        }
+        $handle = tmpfile();
+        if (!$handle) throw new RuntimeException('No private file available.');
+        $path = stream_get_meta_data($handle)['uri'];
+        if ((fstat($handle)['mode'] & 0777) !== 0600 || fwrite($handle, $bytes) !== $size || !fflush($handle)) {
+            fclose($handle);
+            throw new RuntimeException('Incomplete file transfer.');
+        }
+        $until = time() + 600;
+        $this->downloads[] = compact('handle','until','size');
+        return compact('id','name','media','digest','size','path','until');
+    }
+
     public function tick(): void
     {
+        foreach ($this->downloads as $i=>$item) {
+            if ($item['until'] <= time()) {
+                fclose($item['handle']);
+                unset($this->downloads[$i]);
+            }
+        }
         if (!$client = @stream_socket_accept($this->listener, 0)) {
             return;
         }
@@ -119,6 +154,11 @@ final class LocalPublisher
             if (($data->contact ?? null) !== $this->session->contact) {
                 return;
             }
+            if (isset($data->form_file) && count((array) $data) === 2) {
+                $result = $this->download($data->form_file);
+                @fwrite($client, json_encode($result, JSON_THROW_ON_ERROR)."\n");
+                return;
+            }
             if (isset($data->resolve) && count((array) $data) === 2) {
                 $result = $this->reply->resolve($data->resolve);
                 @fwrite($client, json_encode($result, JSON_THROW_ON_ERROR)."\n");
@@ -128,6 +168,12 @@ final class LocalPublisher
                 && in_array($data->peer, ['list', 'send'], true)) {
                 $result = $this->reply->peers($data->arguments, $data->peer === 'send');
                 @fwrite($client, json_encode($result, JSON_THROW_ON_ERROR)."\n");
+                return;
+            }
+            if ($this->reply instanceof TaskPublisher && isset($data->task,$data->arguments)
+                && count((array) $data) === 3 && in_array($data->task,['declare','tasks','task-update'],true)) {
+                $result = $this->reply->task($data->task,$data->arguments);
+                @fwrite($client,json_encode($result,JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)."\n");
                 return;
             }
             if (array_diff(array_keys((array) $data), ['contact', 'request_id', 'expires_at', 'text','form','reply','caption','images','actions'])
@@ -155,7 +201,7 @@ final class LocalPublisher
         } catch (\Throwable) {
             @fwrite($client,"stop\n");
             // Keep the rejection class observable without logging user data.
-            fwrite(STDERR,"Explicit publication unconfirmed.\n");
+            fwrite(STDERR, isset($data->form_file) ? "Form attachment unavailable.\n" : "Explicit publication unconfirmed.\n");
         } finally {
             fclose($client);
         }

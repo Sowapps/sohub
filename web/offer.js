@@ -84,7 +84,7 @@
         log.before(note);
         new MutationObserver(()=>{
             const point = active?.point;
-            note.hidden = !(active?.authorized && point.session_until && !point.archived_at
+            note.hidden = !(active?.authorized && point.session_until && !point.archived_at && !point.activity?.workstation
                 && !active.cursor && !log.querySelector(':scope > article'));
         }).observe(log,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','disabled']});
     }

@@ -58,7 +58,8 @@ class Protocol(unittest.TestCase):
         self.assertIn(guide, answers[0]['result']['instructions'])
         descriptions = {entry['name']:entry['description'] for entry in answers[1]['result']['tools']}
         self.assertIn(guide, descriptions['sohub_plan'])
-        self.assertEqual({'sohub_post', 'sohub_plan', 'sohub_start', 'sohub_status',
+        self.assertEqual({'sohub_post', 'sohub_plan', 'sohub_start', 'sohub_status', 'sohub_file',
+                          'sohub_declare', 'sohub_tasks', 'sohub_task_update',
                           'sohub_peers', 'sohub_peer_send', 'sohub_question', 'sohub_resolve', 'sohub_route'},
                          {item['name'] for item in answers[1]['result']['tools']})
 
@@ -511,7 +512,8 @@ class Launch(unittest.TestCase):
         self.assertEqual(thread, command[-1])
         self.assertIn('mcp_servers.sohub_session.args='+json.dumps(['-IB', str(DEV/'sohub-mcp.py')]), command)
         prefix = 'mcp_servers.sohub_session.'
-        self.assertEqual([prefix+'default_tools_approval_mode="approve"'],
+        approved = runpy.run_path(str(DEV/'mcp-policy.py'))['APPROVED']
+        self.assertEqual([prefix+'tools.'+name+'.approval_mode="approve"' for name in approved],
                          [item for item in command if 'approval' in item or 'bypass' in item])
         self.assertFalse(any('disabled_tools' in item or 'enabled_tools' in item for item in command))
 
@@ -526,7 +528,8 @@ class Launch(unittest.TestCase):
         self.assertEqual(command[:2], ['env','CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1'])
         start = command.index('/opt/claude')
         self.assertEqual([option, value, '--resume', thread], command[start+1:start+5])
-        self.assertEqual(['--allowedTools', *['mcp__sohub-session__'+key for key in sorted(BRIDGE['TOOLS'])],
+        approved = runpy.run_path(str(DEV/'mcp-policy.py'))['APPROVED']
+        self.assertEqual(['--allowedTools', *['mcp__sohub-session__'+key for key in approved],
                           *ADP['WINDOW']],command[command.index('--allowedTools'):])
         self.assertFalse(any('skip-permissions' in item or 'permission-mode' in item for item in command))
 

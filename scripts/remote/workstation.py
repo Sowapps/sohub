@@ -14,10 +14,11 @@ import sys
 import tempfile
 import threading
 import time
+import unicodedata
 import uuid
-from urllib.parse import urlencode
+from urllib.parse import quote, unquote, urlencode
 
-from exchange import Exchange, check, identifier, seconds, stamp, write
+from exchange import Exchange, TASK_ROUTES, check, identifier, seconds, stamp, write
 
 HUB = 'sohub.forge.sowapps.com'
 MCP = 'sohub-mcp.forge.sowapps.com'
@@ -63,6 +64,23 @@ def prepare(root=ROOT):
     return {k: hashlib.sha256(v.encode()).hexdigest() for k, v in keys(root).items()}
 
 
+def attachment(reply):
+    """Validate metadata independently of the untrusted upload name. Never use it as a path."""
+    check(reply.status == 200 and reply.getheader('Content-Type', '').lower() == 'application/octet-stream')
+    media = reply.getheader('X-SoHub-Media')
+    check(media in ('image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'text/plain'))
+    encoded = reply.getheader('X-SoHub-Name', '')
+    name = unquote(encoded, errors='strict')
+    check(name.strip() and quote(name, safe='') == encoded and len(name.encode()) <= 1024
+          and name not in ('.', '..') and all(c not in '/\\' and unicodedata.category(c)[0] != 'C'
+          and unicodedata.category(c) not in ('Zl','Zp') for c in name))
+    digest = reply.getheader('X-SoHub-Digest')
+    body = reply.read(8388609)
+    check(0 < len(body) <= 8388608 and hashlib.sha256(body).hexdigest() == digest)
+    check(reply.getheader('Content-Length') in (None, str(len(body))))
+    return dict(name=name, media=media, digest=digest), body
+
+
 class Gateway:
     def __init__(self, root, factory=http.client.HTTPSConnection):
         self.root, self.factory = root, factory
@@ -81,7 +99,12 @@ class Gateway:
         outer = read(self.root/'forge').decode('ascii').removesuffix('\n').removesuffix('\r')
         check(re.fullmatch(r'Basic [a-zA-Z0-9+/]+=*', outer) and b':' in base64.b64decode(outer[6:], validate=True))
         fields = {'Accept': 'application/json', 'Content-Type': 'application/json', 'Authorization': outer}
-        if name == 'intake':
+        if name == 'attachment':
+            check(body is None and headers is None and path.startswith('/api/v1/form-files/'))
+            identifier(path.removeprefix('/api/v1/form-files/'))
+            fields['Accept'] = 'application/octet-stream'
+            fields['X-SoHub-Authorization'] = 'Bearer '+self.credentials['session']
+        elif name == 'intake':
             check(path == INTAKE and body is not None and headers is None)
         else:
             check(path != INTAKE)
@@ -97,6 +120,8 @@ class Gateway:
                 raise BlockingIOError()
             if reply.status >= 500:
                 raise OSError()
+            if name == 'attachment':
+                return attachment(reply)
             check(reply.status in ((202,) if name == 'intake' else (200, 202))
                   and reply.getheader('Content-Type','').split(';')[0] == 'application/json')
             raw = reply.read(262145)
@@ -123,7 +148,7 @@ class Gateway:
             if operation == API[0]:
                 return self.request('host', path+('?' + urlencode(params) if params else ''), None)
             return self.request('host', path, json.dumps(params).encode())
-        check(operation in ('agents.list.v1', 'messages.send.v1'))
+        check(operation in ('agents.list.v1', 'messages.send.v1') or operation in TASK_ROUTES.values())
         tool = 'sohub_1_'+operation.replace('.', '_')
         method = 'tools/call'
         rpc = params.get('request_id', 'list')
@@ -140,12 +165,14 @@ class Gateway:
 class Workstation:
     require_confirmation = True
 
-    def __init__(self, root, gateway):
+    def __init__(self, root, gateway, introduction=None):
         private(root)
+        self.downloads = []
         self.owner = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
             fcntl.flock(self.owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
             self.root, self.gateway = root, gateway
+            self.introduction = introduction or 'Bonjour, la connexion avec Claude est établie.'
             self.path = root/'receipts.json'
             self.state = json.loads(read(self.path)) if self.path.exists() else {}
             self.exchange = None
@@ -193,8 +220,62 @@ class Workstation:
                         self.refresh_at, seconds(params['expires_at'])):
                     raise
 
+    def introduce(self):
+        # A first contact has no mobile parent. The endpoint is pinned by
+        # refresh(), never taken from an event, argument or agent text.
+        if self.state.get('introduced'):
+            return
+        pending = self.state.get('opening')
+        if not pending:
+            pending = write(time.time()+3600, dict(
+                target=dict(kind='contact_point', id=self.exchange.recipient),
+                content=dict(type='text', version=1, text=self.introduction)))
+            pending['request_id'] = str(uuid.uuid5(uuid.UUID(self.instance), 'sohub.workstation.opening'))
+            self.state['opening'] = pending
+            self.save()
+        check(pending['input']['target'] == dict(kind='contact_point', id=self.exchange.recipient))
+        if seconds(pending['expires_at']) <= time.time():
+            # An ambiguous outcome never justifies a second greeting.
+            self.state['introduced'] = 'unconfirmed'
+        else:
+            result = self.call('messages.send.v1', pending)
+            check(result.get('request_id') == pending['request_id'] and result['result']['state'] == 'recorded')
+            self.state['introduced'] = identifier(result['result']['id'])
+        self.state.pop('opening')
+        self.save()
+
+    def expire(self, close=False):
+        kept = []
+        for handle, size, until in self.downloads:
+            if close or time.time() >= until:
+                handle.close()
+            else:
+                kept.append((handle, size, until))
+        self.downloads = kept
+
+    def download(self, file_id):
+        with self.lock:
+            self.expire()
+            check(self.exchange and time.time() < self.refresh_at and len(self.downloads) < 32)
+            path = '/api/v1/form-files/' + identifier(file_id)
+            metadata, body = self.gateway.request('attachment', path, None)
+            check(time.time() < self.refresh_at and 0 < len(body) <= 8388608
+                  and len(body) + sum(size for _, size, _ in self.downloads) <= 67108864
+                  and hashlib.sha256(body).hexdigest() == metadata['digest'])
+            handle = tempfile.NamedTemporaryFile(prefix='sohub-form-', dir='/tmp')
+            try:
+                check(handle.write(body) == len(body))
+                handle.flush()
+                until = int(time.time()) + 600
+                self.downloads.append((handle, len(body), until))
+                return dict(metadata, id=file_id, path=handle.name, size=len(body), until=until)
+            except BaseException:
+                handle.close()
+                raise
+
     def step(self, emit):
         with self.lock:
+            self.expire()
             if time.time() >= self.refresh_at or self.exchange is None:
                 self.refresh()
             if self.report_at <= time.time():
@@ -208,7 +289,12 @@ class Workstation:
                     'sessions.activity.v1/claude/unknown/' + self.contact + '/' + stamp(now)))
                 response = self.call('sessions.activity.v1', intent)
                 check(response['result']['id'] == self.contact and response['request_id'] == intent['request_id'])
-                self.report_at = now+20
+                self.report_at = now+10
+                try:
+                    self.introduce()
+                except (OSError, http.client.HTTPException, LookupError, TypeError, ValueError):
+                    # The normal poll and linked replies are independent of this receipt.
+                    print('First contact unconfirmed.', file=sys.stderr)
 
             def once(event):
                 if event['kind'] == 'peer':
@@ -243,6 +329,7 @@ class Workstation:
             return self.exchange.publish(kind, arguments)
 
     def close(self):
+        self.expire(close=True)
         if self.owner is not None:
             os.close(self.owner)
             self.owner = None
@@ -256,12 +343,16 @@ class Standby:
         self.root, self.link = root, None
 
     def run(self, on_event, stop):
-        self.link = Workstation(self.root, Gateway(self.root))
+        self.link = Workstation(self.root, Gateway(self.root), getattr(self,'introduction',None))
         self.link.run(on_event, stop)
 
     def publish(self, kind, arguments):
         check(self.link is not None)
         return self.link.publish(kind, arguments)
+
+    def download(self, file_id):
+        check(self.link is not None)
+        return self.link.download(file_id)
 
     def close(self):
         if self.link:

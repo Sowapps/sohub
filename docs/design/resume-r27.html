@@ -1,0 +1,107 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SoHub · Reprendre un formulaire</title>
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color:#1d1d1f;background:#f4f1ed;font:16px/1.4 system-ui,sans-serif;overflow-wrap:anywhere}
+main{width:min(100%,480px);margin:auto;min-height:100dvh;background:white;padding:14px;border-top:4px solid #ff5f00}
+nav,header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;border-bottom:1px solid #e6e2dd}
+header{padding-block:14px}nav{margin-bottom:8px}a{padding-block:10px}
+article{background:#f1eeea;border-radius:16px;margin:12px 0;padding:12px;width:94%}
+h1,p{margin:0}h1{font-size:1.0625rem}
+small,output{color:#605e5c;font-size:.875rem}
+fieldset,label,aside,dialog[open]{display:grid;gap:10px}
+fieldset{background:#fff8f2;border:1px solid #c2410c;border-radius:14px;padding:14px;margin:10px 0}
+legend{padding:0 6px;color:#c2410c;font-weight:700;font-size:.9375rem}
+label{gap:6px;font-size:.9375rem;font-weight:600}
+button,input{font:400 1rem system-ui;min-height:44px;background:white;color:inherit;width:100%;border:1px solid #8e8279;border-radius:10px;padding:8px}
+button,a{color:#a5380c;cursor:pointer;font-size:.9rem;font-weight:600}
+button{border:none;background:none;overflow-wrap:anywhere}
+.primary{background:#c2410c;color:white}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #c2410c;outline-offset:2px}
+aside{border-top:1px solid #e6e2dd;padding-top:8px;gap:2px}
+dialog{margin:auto auto 0;width:min(480px,100%);max-width:100%;max-height:92dvh;border:0;border-radius:18px 18px 0 0;padding:16px}
+dialog::backdrop{background:#0005}
+#resume{background:#fff8f2;text-align:left;margin-top:12px}
+[hidden]{display:none}
+</style>
+<main>
+<small>Simulation locale sur deux appareils</small>
+<nav><a href="#source">Téléphone</a><a href="#messages">Autre appareil</a></nav>
+<section id="source">
+<header><strong>Atelier Codex</strong></header>
+<article>
+<h1>Préparer la visite</h1>
+<fieldset>
+<legend>Réponse demandée</legend>
+<label>Lieu de visite<input id="original" value="Lille"></label>
+<small>Document · plan.pdf</small>
+<button class="primary" disabled>Envoyer la réponse</button>
+<aside>
+<button id="start">Continuer sur mes appareils</button>
+<div id="confirm" hidden>
+<small>Pendant 15 minutes, tes appareils associés pourront modifier ce brouillon. Seul cet appareil peut envoyer la réponse.</small>
+<button id="share">Partager pendant 15 min</button><button id="cancel">Annuler</button>
+</div>
+<div id="sharing" hidden>
+<output>Partage actif · 15 min</output>
+<button id="check">Vérifier les modifications</button>
+<div id="replace" hidden><small>La copie partagée a changé. La récupérer remplacera ta saisie sur cet appareil.</small>
+<button id="get">Récupérer la copie partagée</button><button id="keep">Garder ma saisie</button></div>
+<button id="stop">Arrêter le partage</button>
+</div>
+</aside>
+</fieldset>
+</article>
+</section>
+<section id="messages" hidden>
+<header><strong>Messages</strong></header>
+<button id="resume" hidden>Reprendre · Lieu de visite</button>
+<p>Mes conversations</p>
+<dialog>
+<header><strong>Reprendre le brouillon</strong><button id="close">Fermer</button></header>
+<small>Tu peux modifier les réponses ici. L’envoi se fait sur l’appareil d’origine.</small>
+<label>Lieu de visite<input id="copy"></label>
+<small>Document · Fichiers sélectionnés (1)</small>
+<button class="primary" id="save">Enregistrer le brouillon</button>
+<output id="saved"></output>
+</dialog>
+</section>
+</main>
+<script>
+const $ = selector => document.querySelector(selector);
+function view() {
+    $('dialog').close();
+    $('#source').hidden = location.hash === '#messages';
+    $('#messages').hidden = !$('#source').hidden;
+}
+window.onhashchange = view;
+view();
+let shared;
+$('#start').onclick = () => {$('#start').hidden = true; $('#confirm').hidden = false};
+$('#cancel').onclick = () => {$('#start').hidden = false; $('#confirm').hidden = true};
+$('#share').onclick = () => {
+    shared = $('#original').value;
+    $('#confirm').hidden = true;
+    $('#sharing').hidden = $('#resume').hidden = false;
+};
+$('#resume').onclick = () => {$('#copy').value = shared; $('#saved').textContent = ''; $('dialog').showModal()};
+$('#close').onclick = () => $('dialog').close();
+$('#save').onclick = () => {
+    shared = $('#copy').value;
+    $('#saved').textContent = 'Brouillon enregistré';
+    $('#replace').hidden = false;
+};
+$('#check').onclick = () => {$('#replace').hidden = shared === $('#original').value};
+$('#get').onclick = () => {$('#original').value = shared; $('#replace').hidden = true};
+$('#keep').onclick = () => {$('#replace').hidden = true};
+$('#stop').onclick = () => {
+    $('#sharing').hidden = $('#resume').hidden = $('#replace').hidden = true;
+    $('#start').hidden = false;
+};
+</script>
+</html>

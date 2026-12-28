@@ -65,6 +65,14 @@ fi
 if in_part access1; then
     step php tests/access.php
     step php tests/access.php --agents
+    step php tests/access.php --actions
+    step node tests/access/launch-cache.cjs
+    step node tests/access/form-schema.cjs
+    step php tests/forms-r27.php
+    step python3 -IB tests/forms-r27.py
+    step python3 -IB tests/task-bridges.py
+    step php tests/task-publisher.php
+    step python3 -IB tests/form-files-r27.py
     step php tests/access/receipt-report.php
     step php tests/access.php --late
     step php tests/access.php --sharing

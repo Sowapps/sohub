@@ -1,0 +1,300 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+
+// Discovery and tracking share the current conversation. No action enters the chat outbox.
+window.SoHubActions = (() => {
+    const panel = document.querySelector('#agentActions');
+    if (!panel) return;
+    const available = chat => !!chat && rights.includes('actions.list') && canWrite(chat.point)
+        && Date.parse(chat.point.session_until) > Date.now() + clockOffset;
+    const pending = new WeakMap();
+    let current, timer, fields, sharing;
+    function cleanup() {
+        clearTimeout(timer);
+        sharing?.destroy();
+        sharing = null;
+        fields?.destroy();
+        fields = null;
+    }
+    function dismiss() {
+        if (panel.open) return;
+        cleanup();
+        current = null;
+        panel.oncancel = null;
+        panel.replaceChildren();
+    }
+    panel.addEventListener('close',dismiss);
+    document.addEventListener('sohub-ended',()=>panel.close());
+
+    function button(label, run, style='taskControl') {
+        const node = element('button',label,style);
+        node.type = 'button';
+        node.onclick = run;
+        return node;
+    }
+
+    const title = entry => entry.title + ' · v' + entry.version;
+    const label = task => ({
+        recorded:t.taskRecorded, running:t.taskRunning, question:t.taskQuestion, answered:t.taskAnswered,
+        cancel_requested:t.taskCancelling, cancelled:t.taskCancelled, completed:t.taskCompleted,
+        failed:t.taskFailed, expired:t.taskExpired, superseded:t.taskSuperseded, unknown:t.taskUnknown,
+    })[task.state] ?? t.taskUnknown;
+    const summary = task => title(task) + '\n' + label(task);
+
+    function open(chat, notice) {
+        if (active !== chat || !available(chat) || blocked) return;
+        const contact = chat.point.id;
+        const state = current = {};
+        let epoch = 0, busy = false;
+        const valid = n => !blocked && current === state && panel.open && epoch === n && active === chat
+            && chat.point.id === contact && available(chat);
+        const date = new Intl.DateTimeFormat(document.documentElement.lang,{dateStyle:'medium',timeStyle:'short'});
+        const status = task => date.format(new Date(task.created_at)) + ' · ' + label(task);
+        const heading = element('div','','actionHeading');
+        const name = element('div','');
+        name.append(element('h2',t.agentActions),element('small',chat.point.name));
+        const close = button('×',()=>panel.close(),'');
+        close.setAttribute('aria-label',t.close);
+        const back = button('←',()=>notice ? panel.close() : list(),'');
+        back.setAttribute('aria-label',t.drawerBack);
+        heading.append(back,name,close);
+        const note = element('p','');
+        note.setAttribute('role','status');
+        const content = element('div','');
+        touch.fillSheet(panel,heading,note,content);
+
+        function reset(detail=true) {
+            cleanup();
+            content.replaceChildren();
+            back.hidden = !detail;
+            back.disabled = busy = false;
+            note.textContent = '';
+            panel.scrollTop = 0;
+            return ++epoch;
+        }
+
+        function read(filter={}) {
+            return request('actions.list.v1?' + new URLSearchParams({contact_point_id:contact,...filter}));
+        }
+
+        function failure(retry, text=t.actionReadFailed) {
+            reset();
+            note.textContent = text;
+            content.append(button(t.refresh,retry));
+        }
+
+        function row(entry, subtitle, choose) {
+            const node = button('',choose,'row');
+            node.append(element('strong',title(entry)),element('small',subtitle));
+            return node;
+        }
+
+        async function list(cursor) {
+            const n = cursor ? ++epoch : reset(false);
+            note.textContent = t.loading;
+            try {
+                const page = await read(cursor ? {cursor} : {});
+                if (!valid(n)) return;
+                note.textContent = '';
+                if (!cursor) {
+                    const missing = pending.get(chat);
+                    if (missing) {
+                        note.textContent = t.actionLost;
+                        content.append(button(t.actionCheck,()=>verify(missing)));
+                    }
+                    content.append(element('h3',t.actionChoices));
+                    if (!page.actions.length) content.append(element('p',t.actionNone));
+                    for (const action of page.actions) {
+                        content.append(row(action,action.description,()=>select(action)));
+                    }
+                    if (page.items.length) content.append(element('h3',t.actionHistory));
+                }
+                for (const task of page.items) {
+                    content.append(row(task,status(task),()=>track(task.id)));
+                }
+                if (page.next_cursor) {
+                    const more = button(t.more,()=>{ more.remove(); list(page.next_cursor); });
+                    content.append(more);
+                }
+                if (!cursor) content.append(button(t.refresh,()=>list()));
+            } catch {
+                if (valid(n)) failure(()=>list());
+            }
+        }
+
+        async function select(item) {
+            const n = reset();
+            note.textContent = t.loading;
+            try {
+                const result = await read({action_id:item.id});
+                if (!valid(n)) return;
+                const action = result.actions[0];
+                if (action?.id !== item.id || action.version !== item.version || action.revision !== item.revision) {
+                    return failure(()=>list(),t.actionRefused);
+                }
+                note.textContent = '';
+                content.append(element('h3',title(action)),element('p',action.description));
+                editor(action,false);
+            } catch {
+                if (valid(n)) failure(()=>list());
+            }
+        }
+
+        const draftKey = (entry,answering) => entry.id+'?'+new URLSearchParams({
+            kind:answering?'task':'action',contact,revision:entry.revision
+        });
+        function editor(entry, answering) {
+            const card = element('div','','questionCard');
+            card.dataset.state = 'open';
+            const send = button(answering ? t.questionSend : t.actionRequest,()=>{
+                if (busy || (fields && !fields.validate())) return;
+                const values = fields?.payload();
+                if (fields && !values?.answers?.length) {
+                    note.textContent = t.questionNone;
+                    return;
+                }
+                if (values) {
+                    const bytes = new TextEncoder().encode(values.text).length;
+                    if (bytes > 8192) {
+                        note.textContent = t.questionTooLong.replace('%s',bytes).replace('%s',8192);
+                        return;
+                    }
+                }
+                submit(entry,answering,values ? {answers:values.answers} : {});
+            },'questionSend');
+            if (entry.form) {
+                const key=draftKey(entry,answering);
+                const notice=element('small','','questionDraft');
+                notice.hidden=true;
+                notice.setAttribute('role','status');
+                const update = ()=>{
+                    send.hidden = !fields.ready();
+                    sharing?.update();
+                };
+                const onChange = ()=>{
+                    update();
+                    window.SoHubDrafts.save(key,fields.snapshot());
+                };
+                fields = window.SoHubForms.mount(card,{schema:entry.form,chat,messageId:entry.id,onChange});
+                card.append(send,notice);
+                sharing = window.SoHubContinuations?.offer(card,key,fields,update);
+                send.hidden=!fields.ready();
+                const form=fields;
+                window.SoHubDrafts.load(key,notice).then(draft=>{
+                    if (draft && !busy && form===fields && form.restore(draft)) update();
+                });
+            } else if (answering) {
+                throw new Error('Missing question');
+            }
+            if (!entry.form) card.append(send);
+            content.append(card);
+        }
+
+        function show(task) {
+            const n = reset();
+            const value = element('small',status(task),'actionState');
+            value.dataset.state = task.state;
+            value.setAttribute('role','status');
+            content.append(element('h3',title(task)),value);
+            for (const text of [task.input_text,task.answer_text,task.detail,task.result]) {
+                if (text) content.append(element('p',text,text===task.result ? 'taskResult' : ''));
+            }
+            const open = ['recorded','running','answered','cancel_requested','question'].includes(task.state);
+            if (task.state === 'question') editor(task,true);
+            if (open && task.state !== 'question') {
+                content.append(button(t.refresh,()=>track(task.id,task)));
+                const check = () => {
+                    if (!valid(n)) return;
+                    if (document.hidden || !navigator.onLine || Date.now()<retryAt) timer = setTimeout(check,5000);
+                    else track(task.id,task);
+                };
+                timer = setTimeout(check,5000);
+            }
+            if (open && task.cancellable && task.state !== 'cancel_requested') {
+                content.append(button(t.actionCancel,()=>submit(task,true,{cancel:true})));
+            }
+        }
+
+        async function track(id, displayed) {
+            clearTimeout(timer);
+            const n = displayed ? ++epoch : reset();
+            if (!displayed) note.textContent = t.loading;
+            try {
+                const result = await read({task_id:id});
+                if (!valid(n)) return;
+                const task = result.items[0];
+                if (task?.id !== id) throw new Error('Task mismatch');
+                show(task);
+            } catch (error) {
+                if (!valid(n)) return;
+                failure(()=>track(id,displayed));
+                const last = displayed || (notice?.id===id && notice);
+                if (last && ![401,403,404].includes(error.status)) {
+                    content.prepend(element('p',summary(last)));
+                }
+            }
+        }
+
+        async function verify(id) {
+            const n = reset();
+            note.textContent = t.loading;
+            try {
+                const result = await read({original_request_id:id});
+                if (!valid(n)) return;
+                show(result.items[0]);
+                if (pending.get(chat) === id) pending.delete(chat);
+            } catch {
+                if (valid(n)) failure(()=>verify(id),t.actionLost);
+            }
+        }
+
+        async function submit(entry, respond, values) {
+            if (busy || !valid(epoch)) return;
+            const n = ++epoch;
+            clearTimeout(timer);
+            busy = back.disabled = true;
+            fields?.setDisabled(true);
+            for (const control of content.querySelectorAll('button')) control.disabled = true;
+            const intent = {
+                request_id:crypto.randomUUID(),expected_revision:entry.revision,
+                expires_at:new Date(Date.now()+clockOffset+23*3600000).toISOString().replace(/\.\d+Z$/,'Z'),
+                input:{contact_point_id:contact,...(respond ? {task_id:entry.id} : {action_id:entry.id,version:entry.version}),...values},
+            };
+            note.textContent = t.loading;
+            pending.set(chat,intent.request_id);
+            try {
+                const task = await request(respond ? 'tasks.respond.v1' : 'actions.execute.v1',intent);
+                if (!task.id || task.version !== entry.version || (respond ? task.id : task.action_id) !== entry.id) {
+                    throw new Error('Task mismatch');
+                }
+                if (pending.get(chat) === intent.request_id) pending.delete(chat);
+                window.SoHubDrafts.clear(draftKey(entry,respond));
+                if (!valid(n)) return;
+                show(task);
+                void syncHistory();
+            } catch (error) {
+                if ([400,404,409,410,413].includes(error.status)) {
+                    if (pending.get(chat) === intent.request_id) pending.delete(chat);
+                    if (valid(n)) failure(()=>list(),t.actionRefused);
+                } else if (valid(n)) {
+                    reset();
+                    note.textContent = t.actionLost;
+                    content.append(button(t.actionCheck,()=>verify(intent.request_id)));
+                }
+            }
+        }
+
+        panel.oncancel = event => {
+            if (!notice && !back.hidden && !busy) {
+                event.preventDefault();
+                list();
+            }
+        };
+        back.hidden = true;
+        panel.showModal();
+        if (notice) track(notice.id);
+        else list();
+    }
+
+    return {available,open,summary,label,title};
+})();

@@ -1,5 +1,20 @@
 # Release scope and deferred work
 
+## Actions and instant access · v1.2.0-r27 development candidate · 28 December 2026
+
+One version for the web client, workstation and Android package. [Acceptance](acceptance.md) covers first contact, startup reuse, recent conversations, server and folder selection, [forms](../protocol/forms-r27.md), [continuations](../protocol/forms.md#continue-on-another-screen) and [declared actions](../protocol/actions.md). The previous v1.1 implementation denominator stays unchanged. No stable publication decision. The controls guide existing agents. They do not start a new process.
+
+### Remaining work and assignment criteria
+
+| Need | Evidence required for delivery |
+| --- | --- |
+| Start a session from a server and folder | Confirm the common launcher's authorized interface with its owner. Test one start, reattachment and refusal on a second project. Keep the existing terminal and conversation intact. |
+| Workstation parity | Confirm the upgraded channel on a real workstation. Identify the sender from the verified binding, separately from the client’s channel label. Add chat photos and delivery controls only where the client can actually support them. Retain the protected decision requirement. |
+| Android startup and background reception | Measure a physical cold launch, the system splash and the first usable conversation. Confirm the latest five entries are ready when opened, including after offline recovery. Preserve unread status until visible. |
+| Additional interaction components | Assess further visual controls against concrete use cases. Keep arbitrary code, remote execution and submission from a secondary device outside this candidate. |
+
+Earlier entries below record their original scope. Reconcile open items with this table and the acceptance cases at the next review.
+
 ## Mobile controls and workstation requests · v1.2.0-r26 development candidate · 28 December 2026
 
 Scope covers the [session preview](../design/session-r26.html), delivery wake-up, immediate dictation, [workstation requests](../workstation.md), and the [opening review](planning.md#opening-review). Use one version across the web, workstation and Android package. No stable release decision or change to the v1.1 denominator. A staged request does not establish a working external session. Keep workstation activation, an actual reply, protected operator decisions and physical phone checks separate.

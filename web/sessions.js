@@ -71,6 +71,69 @@ const sessions = (() => {
         find('#search').addEventListener('input', () => { bar.classList.toggle('searching', !!find('#search').value.trim()); });
     }
 
+    // Narrows the loaded rows by server, then project folder. Rows are only hidden: the list itself is not touched.
+    const place = find('#placeFilter');
+    let contactsShown = false, morePages = false;
+    function places(contacts = contactsShown, more = morePages) {
+        if (!place) return;
+        contactsShown = contacts;
+        morePages = more;
+        const server = find('#placeServer'), project = find('#placeProject');
+        const rows = contacts ? [...document.querySelectorAll('#rows .row:not(.leaving)')] : [];
+        const known = rows.map(row => row.point.activity || {});
+        // Options never change under a select in use. They catch up when it loses focus.
+        if (rows.length && document.activeElement !== server && document.activeElement !== project) {
+            offer(server, known.map(item => item.server));
+            offer(project, known.filter(item => !server.value || item.server === server.value).map(item => item.project));
+        }
+        const chosen = [server.value, project.value].filter(Boolean);
+        let matches = 0;
+        for (const row of rows) {
+            const at = row.point.activity || {};
+            row.hidden = (!!server.value && at.server !== server.value) || (!!project.value && at.project !== project.value);
+            if (!row.hidden) matches++;
+        }
+        for (const group of document.querySelectorAll('#rows section')) {
+            group.hidden = contacts && !group.querySelector('.row:not([hidden])');
+        }
+        // A list still being read keeps the control as it was.
+        if (!contacts) place.hidden = true;
+        else if (rows.length) place.hidden = !chosen.length && server.options.length < 2 && project.options.length < 2;
+        find('#placeChosen').textContent = chosen.length ? '· ' + chosen.join(' / ') : '';
+        find('#placeReset').disabled = !chosen.length;
+        const status = !rows.length || (!chosen.length && !(more && place.open)) ? ''
+            : !matches ? (more ? t.placeMore : t.placeNone) : more ? t.placePartial : '';
+        if (find('#placeStatus').textContent !== status) find('#placeStatus').textContent = status;
+    }
+    // A chosen value stays listed even when no loaded session has it any more.
+    function offer(select, values) {
+        const chosen = select.value;
+        const list = [...new Set([...values, chosen].filter(Boolean))].sort((a, b) => a.localeCompare(b));
+        if (JSON.stringify(list) === JSON.stringify([...select.options].slice(1).map(option => option.value))) return;
+        select.replaceChildren(select.options[0], ...list.map(value => new Option(value, value)));
+        select.value = chosen;
+    }
+    if (place) {
+        const server = find('#placeServer'), project = find('#placeProject');
+        server.addEventListener('change', () => {
+            // A project that the new server does not have goes back to All.
+            const kept = [...document.querySelectorAll('#rows .row:not(.leaving)')].some(row => row.point.activity?.project === project.value
+                && (!server.value || row.point.activity?.server === server.value));
+            if (!kept) project.value = '';
+            offer(project, [...document.querySelectorAll('#rows .row:not(.leaving)')]
+                .filter(row => !server.value || row.point.activity?.server === server.value).map(row => row.point.activity?.project));
+            places();
+        });
+        project.addEventListener('change', () => places());
+        for (const select of [server, project]) select.addEventListener('blur', () => setTimeout(() => places(), 0));
+        place.addEventListener('toggle', () => places());
+        find('#placeReset').addEventListener('click', () => {
+            server.value = project.value = '';
+            places();
+            place.querySelector('summary').focus();
+        });
+    }
+
     const mine = point => point?.capabilities && (point.archived_at || point.capabilities.includes('sync.session.v1'));
     // The same actions everywhere: long press, swipe and details.
     async function act(point, action, done) {
@@ -219,5 +282,5 @@ const sessions = (() => {
         }
         return true;
     }
-    return {filter, filed: () => !!bar && filed, withdraw, force, seen, waiting, canForce, entries};
+    return {filter, places,filed: () => !!bar && filed, withdraw, force, seen, waiting, canForce, entries};
 })();

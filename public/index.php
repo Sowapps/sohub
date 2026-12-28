@@ -83,6 +83,9 @@ function handleRequest(Request $request): Response
             $leases = new Sowapps\SoHub\Infrastructure\WorkstationGrant($db, (string)getenv('SOHUB_LOCAL_PAIRING_SOURCE'));
             return (new Sowapps\SoHub\Http\Workstation($leases))->handle($request, BearerIdentity::workstation($request));
         }
+        if (str_starts_with($path, '/api/v1/form-files/')) {
+            return (new Sowapps\SoHub\Http\FormResources($db, new BearerIdentity($db), 'api', $images))->handle($request);
+        }
         if (str_starts_with($path, '/api/v1/images/')) {
             return (new Images($db, new BearerIdentity($db), 'api', $images))->handle($request);
         }
@@ -99,6 +102,9 @@ function handleRequest(Request $request): Response
     $client = $db->run("SELECT id FROM relying_party WHERE kind = 'hub' AND enabled AND redirect_uri = ?",
         [$hub.'/callback'])->fetchColumn();
     $browser = new Browser($db, $issuer, $hub, $client);
+    if (str_starts_with($path, '/app/form-')) {
+        return (new Sowapps\SoHub\Http\FormResources($db, $browser, 'web', $images))->handle($request);
+    }
     if (str_starts_with($path, '/app/images/')) {
         return (new Images($db, $browser, 'web', $images))->handle($request);
     }

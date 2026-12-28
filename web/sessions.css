@@ -1,4 +1,13 @@
 /* @author Florent HAZARD <f.hazard@sowapps.com> */
+#placeFilter { margin: 6px 0; overflow-wrap: anywhere }
+#placeFilter summary { min-height: 44px; padding: 11px 4px; box-sizing: border-box; font-weight: 600; cursor: pointer }
+#placeChosen { color: var(--accent) }
+#placeFilter label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin-bottom: 8px; font-size: .875rem; color: var(--muted) }
+#placeFilter select { width: 100%; min-width: 0; min-height: 44px; padding: 0 8px; font: inherit; font-size: 1rem; color: var(--ink); background: white; border: 1px solid #bdb8b2; border-radius: 10px }
+#placeReset { min-height: 44px; width: 100%; background: white; border: 1px solid var(--line); border-radius: 10px; color: var(--ink) }
+#placeReset:disabled { opacity: .5 }
+#placeStatus { margin: 4px 0; font-size: .875rem; color: var(--muted) }
+#placeStatus:empty { display: none }
 #sessionFilter:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 12px 0; background: #f1eeea; border-radius: 12px }
 #sessionFilter button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 6px; background: none; border: 0; border-radius: 9px; font-weight: 600; color: var(--ink) }
 #sessionFilter button[aria-pressed=true] { background: white; color: var(--accent); box-shadow: 0 1px 4px #20160a29 }

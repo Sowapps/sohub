@@ -1,17 +1,23 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # Questions and answers in a text message
 
-A session can ask its original browser up to 8 questions. The browser answers once. The terminal reads the answer as ordinary text. This extends `messages.send.v1` without a new operation, a new major or a new `content.type`: `content.type` stays `text`, `content.version` stays `1`, and `content.text` stays required. Both new fields are optional. A client that ignores them still shows `text`.
+A session can ask up to 32 questions. The recipient answers once. The terminal reads the answer as ordinary text. This extends `messages.send.v1` without a new operation, a new major or a new `content.type`. The message keeps `content.type` set to `text`, `content.version` set to `1` and `content.text` required. Both new fields are optional. A client that ignores them still shows `text`.
 
-No user supplied code or markup is accepted. Everything below is data.
+See [declarative questions](forms-r27.md) for all field kinds, bounds, conditional steps, localized choices and presentation blocks. User-supplied code and HTML are excluded.
+
+## Continue on another screen
+
+The original browser reads and saves `/app/form-drafts/{id}` with a revision, step and values. Action and task drafts also identify the contact and version. A stale revision yields a conflict. The saved draft lasts at most 24 hours within the lifetime of the resource.
+
+The source can post its current revision and `share: true` to open a 15-minute editing window, or `share: false` to close it. Another authorized device of the same account and organization lists `/app/form-continuations` and uses the returned ID at `/app/form-continuations/{id}`. Each read and write checks access again. This grants access to the form and draft only. It never gives access to the conversation, file bytes or submission. The source refreshes the draft, reviews it and sends the answer. Losing the acknowledgment of a save must not overwrite edits from another device.
 
 ## Named response button
 
-The first field may declare a named action. See the [MCP request](../agent.md#custom-response-button). Its exact attributes are `id: "action"`, a visible subject in `label`, `kind: "single"`, `required: true`, one entry in `options` and an `action` object containing only `key` and `version`. The button label is a nonblank single line of up to 80 characters. Reserve GO for the plan control, ignoring case and surrounding spaces. A name describes an answer. It grants no permissions and carries no executable instruction.
+The first field may declare a named action. See the [MCP request](../agent.md#custom-response-button). Its attributes are `id: "action"`, a visible subject in `label`, `kind: "single"`, `required: true`, one entry in `options` and an `action` object containing only `key` and `version`. It may also request `review`. The button label is a nonblank single line of up to 80 characters. Reserve GO for the plan control, ignoring case and surrounding spaces. A name describes an answer. It grants no permissions and carries no executable instruction.
 
 Use the same key for replacements and increase the version. The key matches `^[a-z][a-z0-9_-]{0,31}$` and the integer version ranges from 1 to 9999. The session and recipient identify the scope. A different session can use the same key independently. Keep the actual release in the subject and the explanation in the message so a reader can identify the decision without rendering the control.
 
-One press submits the single option and any other validated answers, linked by `in_reply_to` to that exact message. Up to seven ordinary fields may follow. An older client can show the fallback text. An ordinary reply never completes the action. The service serializes replacement and acceptance. A new request for an equal or older revision, or a stale response, receives `action_set_aside` (409). A duplicate request with the original identifier and payload returns the original receipt. Expiration and one answer per parent follow the question rules. Older answers remain attached to their own request.
+The button submits the single option and any other validated answers, linked by `in_reply_to` to that exact message. Up to 31 ordinary fields may follow. An older client can show the fallback text. An ordinary reply never completes the action. The service serializes replacement and acceptance. A new request for an equal or older revision, or a stale response, receives `action_set_aside` (409). A duplicate request with the original identifier and payload returns the original receipt. Expiration and one answer per parent follow the question rules. Older answers remain attached to their own request.
 
 ## Work plan and GO
 
@@ -37,7 +43,7 @@ The session sends it as an explicit outbound message: `input.target` is the rece
     ]}}}
 ```
 
-`form` is an array of 1 to 8 objects. Each field requires `id`, `label`, `kind` and `required`. Only the two special cases above allow `action` or `plan` and a single option. Ordinary fields follow this table. Other attributes are refused.
+`form` is an array of 1 to 32 objects. Each field requires `id`, `label`, `kind` and `required`. Only the two special cases above allow `action` or `plan` and a single option. This table covers the original field types. For extensions see the [complete contract](forms-r27.md#field-contract).
 
 | Key | Rule |
 | --- | --- |
@@ -45,7 +51,7 @@ The session sends it as an explicit outbound message: `input.target` is the rece
 | `label` | 1 to 200 characters, one nonblank line. Leading prompt characters ! / # ? @ are refused |
 | `kind` | `text`, `single` or `multiple` |
 | `required` | Boolean |
-| `options` | Forbidden for `text`. Required for `single` and `multiple`: 2 to 20 distinct strings of 1 to 100 characters, one line |
+| `options` | Forbidden for `text`. Use 2 to 100 distinct strings of 1 to 100 characters on one line each for `single` and `multiple`, or supply `choices` |
 
 `text` is the fallback for a client without form support. Its normal rules apply (nonblank, at most 16384 bytes).
 
@@ -71,11 +77,11 @@ The browser sends a reply linked to the question: `input.in_reply_to` is the que
     ]}}}
 ```
 
-`answers` is an array of 1 to 8 objects with exactly `id` and `values`. `values` holds 1 to 20 distinct strings of 1 to 1000 characters, one line each. It is refused with `400` when:
+`answers` is an array of 1 to 32 objects with exactly `id` and `values`. `values` holds 1 to 20 distinct strings subject to the [field limits](forms-r27.md#field-contract). The following cases receive `400`.
 
 - an `id` is repeated, unknown to the question, or a required question has no answer. An optional question is either absent or has at least one value, never an empty list;
 - `text` and `single` have not exactly one value, or `multiple` has none;
-- a `single` or `multiple` value is not one of that question's `options`;
+- a `single` or `multiple` value is missing from that question's available options or choices;
 - it is combined with `form`, `timing` or `images`, or sent without `in_reply_to`;
 - `text` is not the canonical text below.
 
@@ -83,15 +89,23 @@ The browser sends a reply linked to the question: `input.in_reply_to` is the que
 
 `content.text` must equal the server rendering exactly. The server does not rewrite it, so what the person confirmed is what the terminal gets, and replay compares it normally.
 
-- One line per question, in the form's order: `<label>: <value>[, <value>…]`.
+- One line per visible and enabled question in the form's order, formatted as `<label>: <value>[, <value>…]`.
 - Each value is a JSON string (double quotes, `\"` and `\\` escaped, no escaping of non-ASCII or `/`).
-- For `multiple`, values follow the order of the question's `options`, whatever order `values` used.
+- For `multiple`, values follow the order of the question's `options` or `choices`, whatever order `values` used.
 - An omitted optional question reads `<label>: (no answer)`.
 - Lines are joined with a single `\n`, with no trailing newline.
 
 Example above: `Your name: "Ada"`, `Color: "blue"`, `Tags: "a", "c"`.
 
-The JSON-encoded terminal answer must fit 850 bytes including double quotes, with apostrophes escaped as Unicode. This leaves space for message and parent identifiers. A very long answer is refused with `400`.
+The rendered answer must fit 8,192 UTF-8 bytes before JSON encoding of the enclosing message. A longer answer is refused with `400`.
+
+## Reading a submitted file
+
+The target session reads an accepted file with `GET /api/v1/form-files/{id}`. The [file tool](../agent.md#reading-a-submitted-file) accepts an exact UUID. The local bridge verifies the caller's current pairing and routing receipt. The standalone channel checks that the original mobile answer supplied this candidate ID. The server verifies session access on each request. Text alone cannot grant access.
+
+The adapter accepts HTTP 200 with `application/octet-stream` and checks `X-SoHub-Name` (percent-encoded display name), `X-SoHub-Media` (JPEG, PNG, WebP, PDF or plain text) and `X-SoHub-Digest` (lowercase hexadecimal SHA-256 of the bytes). Redirects, malformed metadata, empty files, digest mismatches and bodies over 8 MiB fail. The returned object has `id`, `name`, `media`, `digest`, `size` in bytes, a random local `path` and `until` in Unix seconds. The display name never selects a filesystem path.
+
+Each relay or workstation holds at most 32 copies and 64 MiB total, with mode 0600. It removes an expired copy at the next service check after ten minutes, or when the process closes normally. A stalled or abruptly killed process can delay cleanup or leave a copy behind. Removal cannot revoke bytes already read. The offline exercise `python3 -IB tests/form-files-r27.py` uses a local TLS fixture and a substitute channel transport to check both readers, denials, metadata, size, expiry and normal cleanup.
 
 ## Who may answer, and when
 

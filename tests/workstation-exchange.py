@@ -257,7 +257,7 @@ class ExchangeTest(unittest.TestCase):
         self.exchange.step(self.receive)
         action = dict(id='action', label='OS v1.2.3', kind='single', required=True, options=['Mettre en production'],
                       action=dict(key='os-release', version=1))
-        notes = [dict(id='note'+str(i), label='Note', kind='text', required=False) for i in range(8)]
+        notes = [dict(id='note'+str(i), label='Note', kind='text', required=False) for i in range(32)]
         now = int(time.time())
 
         def send(form):
@@ -271,7 +271,7 @@ class ExchangeTest(unittest.TestCase):
         self.assertEqual(send(notes), stamp(now + 300))
         self.assertEqual(send([action]), stamp(now + 86400))
         maximum = dict(action, options=['é'*80], action=dict(key='a'+'_'*31, version=9999))
-        self.assertEqual(send([maximum, *notes[:7]]), stamp(now + 86400))
+        self.assertEqual(send([maximum, *notes[:31]]), stamp(now + 86400))
         before = len(self.calls)
         invalid = [[notes[0], action], [action, *notes], [action, action]]
         invalid += [[dict(action, options=options)] for options in

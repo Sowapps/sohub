@@ -53,15 +53,22 @@ $connection = static function () use ($offers, $escape, $label) {
     <?php if ($management): ?>
     <link rel="stylesheet" href="/app/manage.css">
     <?php endif ?>
+    <script defer src="/app/ui-<?= $escape($language) ?>.js"></script>
     <script defer src="/app/phone.js"></script>
     <script defer src="/app/network.js"></script>
     <script defer src="/app/spoken.js"></script>
     <script defer src="/app/preferences.js"></script>
     <?php if (!$managing): ?><script defer src="/app/messages.js"></script>
     <script defer src="/app/live.js"></script>
+    <script defer src="/app/form-schema.js"></script>
+    <script defer src="/app/form-files.js"></script>
+    <script defer src="/app/form-drafts.js"></script>
+    <script defer src="/app/forms.js"></script>
+    <script defer src="/app/continuations.js"></script>
     <script defer src="/app/questions.js"></script>
     <script defer src="/app/recovery.js"></script>
     <script defer src="/app/outbox.js"></script>
+    <script defer src="/app/actions.js"></script>
     <script defer src="/app/attachments.js"></script>
     <script defer src="/app/sessions.js"></script>
     <script defer src="/app/touch.js"></script>
@@ -71,9 +78,12 @@ $connection = static function () use ($offers, $escape, $label) {
     <?php if (!$managing): ?>
     <link rel="stylesheet" href="/app/conversation.css">
     <link rel="stylesheet" href="/app/questions.css">
+    <link rel="stylesheet" href="/app/forms.css">
+    <link rel="stylesheet" href="/app/form-files.css">
     <script defer src="/app/conversation.js"></script>
     <script defer src="/app/peers.js"></script>
     <link rel="stylesheet" href="/app/thread-drawer.css">
+    <link rel="stylesheet" href="/app/actions.css">
     <script defer src="/app/thread-drawer.js"></script>
     <?php endif ?>
     <link rel="stylesheet" href="/app/layout.css">
@@ -95,7 +105,7 @@ $connection = static function () use ($offers, $escape, $label) {
     <script defer src="/app/install.js"></script>
     <?php if ($can(Operation::Enroll) && $viewer->source): ?><script defer src="/app/offer.js"></script><?php endif ?>
 </head>
-<body data-preference-scope="<?= $escape($preferenceScope ?? '') ?>" data-version="<?= self::VERSION ?>" data-scope="<?= $escape($context) ?>" data-owner="<?= $viewer->source ? hash('sha256', 'sohub.pictures.v1/'.$viewer->actor) : '' ?>" data-copy="<?= $escape(json_encode($copy, JSON_THROW_ON_ERROR)) ?>"
+<body data-preference-scope="<?= $escape($preferenceScope ?? '') ?>" data-version="<?= self::VERSION ?>" data-scope="<?= $escape($context) ?>" data-owner="<?= $viewer->source ? hash('sha256', 'sohub.pictures.v1/'.$viewer->actor) : '' ?>"
       data-operations="<?= $escape(json_encode($operations, JSON_THROW_ON_ERROR)) ?>">
 <div id="launch" aria-hidden="true">
     <svg viewBox="0 0 100 100"><path d="M41 32C20 20 9 44 31 50S42 81 18 68"/><path d="M59 29V71M82 29V71M59 50H82"/></svg>
@@ -219,6 +229,10 @@ $connection = static function () use ($offers, $escape, $label) {
                 </button>
             </div>
             <?php $connection() ?>
+            <?php if ($can(Operation::Contacts)): ?>
+            <div id="continuations" hidden></div>
+            <dialog id="continuationEditor" aria-label="<?= $label('resumeDraft') ?>"></dialog>
+            <?php endif ?>
             <label id="searchBox">
                 <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
                     <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
@@ -226,6 +240,13 @@ $connection = static function () use ($offers, $escape, $label) {
                 <input id="search" type="search" autocomplete="off" maxlength="256" aria-label="<?= $label('search') ?>"
                        placeholder="<?= $label('search') ?>">
             </label>
+            <details id="placeFilter" hidden>
+                <summary><span><?= $label('placeFilter') ?></span> <span id="placeChosen"></span></summary>
+                <label><?= $label('placeServer') ?><select id="placeServer"><option value=""><?= $label('placeAll') ?></option></select></label>
+                <label><?= $label('placeProject') ?><select id="placeProject"><option value=""><?= $label('placeAll') ?></option></select></label>
+                <button type="button" id="placeReset" disabled><?= $label('placeReset') ?></button>
+            </details>
+            <p id="placeStatus" role="status"></p>
             <?php if ($can(Operation::History)): ?>
             <div id="sessionFilter" role="group" aria-label="<?= $label('sessionLists') ?>" hidden>
                 <button type="button" value="false" aria-pressed="true"><?= $label('activeSessions') ?></button>
@@ -264,110 +285,13 @@ $connection = static function () use ($offers, $escape, $label) {
                 </button>
                 <?php endif ?>
             </div>
-            <dialog id="threadDrawer" aria-labelledby="threadDrawerTitle"></dialog>
-            <dialog id="draftView" aria-labelledby="draftTitle">
-                <h2 id="draftTitle"><?= $label('terminalDraft') ?></h2>
-                <p role="status"></p>
-                <pre dir="auto" hidden></pre>
-                <button type="button" id="recoverDraft" hidden><?= $label('recoverDraft') ?></button>
-                <button type="button" id="eraseDraft" hidden><?= $label('eraseDraft') ?></button>
-                <button type="button" id="closeDraft"><?= $label('close') ?></button>
-            </dialog>
-            <dialog id="sessionDetails" aria-labelledby="detailTitle">
-                <div class="handle"></div>
-                <h2 id="detailTitle"></h2>
-                <small class="sessionState" id="detailState"></small>
-                <p id="detailExpiry" hidden></p>
-                <section id="sessionQuota" hidden>
-                    <h3><?= $label('quotaShared') ?></h3>
-                    <div class="quotaList"></div>
-                </section>
-                <button type="button" id="showDraft" hidden><?= $label('terminalDraft') ?></button>
-                <section id="cancelPanel">
-                    <button id="terminalCancel" type="button">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg>
-                        <span><strong><?= $label('cancel') ?></strong><small><?= $label('cancelExplain') ?></small></span>
-                    </button>
-                    <p role="status" id="cancelResult"></p>
-                    <label id="autoCancelLabel" hidden><input type="checkbox" id="autoCancel">
-                        <span><strong></strong><small><?= $label('autoCancelHelp') ?></small></span>
-                    </label>
-                </section>
-                <div id="timingPreferences" hidden>
-                    <label><?= $label('sendTiming') ?>
-                        <select id="conversationTiming">
-                            <option value="inherit"><?= $label('accountDefault') ?></option>
-                            <option value="steer"><?= $label('interruptOn') ?></option>
-                            <option value="native" hidden disabled><?= $label('nativeMode') ?></option>
-                            <option value="queue"><?= $label('interruptOff') ?></option>
-                        </select>
-                    </label>
-                    <p id="timingHelp"><?= $label('interruptChatHelp') ?></p>
-                    <div class="preferenceFeedback" hidden></div>
-                </div>
-                <div id="timingUnavailable" class="unavailable" hidden><strong><?= $label('interruptWork') ?></strong><span></span></div>
-                <div id="sessionActions" hidden>
-                    <button id="fileSession" type="button"></button>
-                    <button id="closeSession" type="button" class="danger"><?= $label('closeSession') ?></button>
-                    <div id="closeConfirm" hidden>
-                        <strong><?= $label('closeQuestion') ?></strong>
-                        <p><?= $label('closeHelp') ?></p>
-                        <div><button id="cancelClose" type="button"><?= $label('cancel') ?></button>
-                        <button id="confirmClose" type="button" class="danger"><?= $label('closeSession') ?></button></div>
-                    </div>
-                    <p id="sessionStatus" role="status"></p>
-                </div>
-                <details id="technical"><summary><?= $label('technical') ?></summary>
-                <p>SoHub · <?= $escape(self::VERSION) ?></p>
-                <p id="observation" hidden></p>
-                <small><?= $label('contactIdentifier') ?></small>
-                <p class="identifier" id="binding"></p>
-                </details>
-                <div id="sharing" hidden>
-                    <label><?= $label('shareMode') ?>
-                        <select id="shareMode">
-                            <option value="explicit"><?= $label('shareExplicit') ?></option>
-                            <option value="demand"><?= $label('shareDemand') ?></option>
-                            <option value="continuous"><?= $label('shareContinuous') ?></option>
-                        </select>
-                    </label>
-                    <label><?= $label('shareDetail') ?>
-                        <select id="shareDetail">
-                            <option value="final"><?= $label('shareFinal') ?></option>
-                            <option value="dialogue"><?= $label('shareDialogue') ?></option>
-                            <option value="progress"><?= $label('shareProgress') ?></option>
-                        </select>
-                    </label>
-                    <label hidden><?= $label('shareRecent') ?>
-                        <select id="shareRecent">
-                            <?php foreach (range(1,10) as $count): ?>
-                                <option value="<?= $count ?>"><?= $count ?></option>
-                            <?php endforeach ?>
-                        </select>
-                    </label>
-                    <p id="shareHelp" class="meta"></p>
-                    <button id="saveSharing" type="button"><?= $label('saveRights') ?></button>
-                    <button id="discardSharing" type="button" hidden><?= $label('discardSharing') ?></button>
-                </div>
-                <p id="sharingStatus" role="status"></p>
-                <section id="peers" aria-labelledby="peersTitle" hidden>
-                    <h3 id="peersTitle"><?= $label('peerTitle') ?></h3>
-                    <p><?= $label('peerHelp') ?></p>
-                    <p id="peerStatus" role="status"></p>
-                    <div id="peerList"></div>
-                    <div id="peerForm" hidden>
-                        <label><?= $label('peerChoice') ?><select id="peerChoice"></select></label>
-                        <button id="allowPeer" type="button" disabled><?= $label('peerAllow') ?></button>
-                        <p id="peerNone" hidden><?= $label('peerNone') ?></p>
-                    </div>
-                </section>
-                <button id="closeDetails" type="button"><?= $label('close') ?></button>
-            </dialog>
+            <template id="sessionTemplates"></template>
             <p id="archive" role="status" hidden></p>
             <p id="localAttention" role="status" hidden></p>
             <p id="syncStatus" role="status"></p>
             <dialog id="messageOptions" aria-label="<?= $label('message') ?>"></dialog>
             <dialog id="mediaDialog" class="mediaActions" aria-label="<?= $label('moreActions') ?>"></dialog>
+            <dialog id="agentActions" aria-label="<?= $label('agentActions') ?>"></dialog>
             <div id="history" tabindex="0" role="log" aria-label="<?= $label('messages') ?>">
                 <button id="older" type="button" hidden><?= $label('older') ?></button>
             </div>

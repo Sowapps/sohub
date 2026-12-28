@@ -82,6 +82,7 @@
     #conversation #notice:not(:empty), #network { padding: 4px }
     .shell:has(#conversation:not([hidden])) .tabs svg { display: none }
 }
+#emptySession.meta { align-self: center; margin: 12px auto; font-size: .875rem; text-align:center; color:var(--muted) }
 
 #history article { min-width: 0; overflow-wrap: anywhere; -webkit-touch-callout: none }
 .messageBody { font-size: .9375rem; line-height: 1.45; min-width: 0 }

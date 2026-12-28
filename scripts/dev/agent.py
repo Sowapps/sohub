@@ -178,7 +178,13 @@ def finish_interaction(ledger, contact, data, request, expires):
     return exchange(ledger, contact, wire, {'id','resolution'}, data)
 
 
-def exchange(ledger, contact, wire, expected, resolved=None):
+def task(ledger, contact, kind, data, request=None, expires=None):
+    intent = EXCHANGE['task_request'](kind,data,request,expires)
+    wire = json.dumps(dict(contact=contact,task=kind,arguments=intent),ensure_ascii=False).encode()+b'\n'
+    return exchange(ledger,contact,wire,None,task_call=(kind,intent))
+
+
+def exchange(ledger, contact, wire, expected, resolved=None, download=None, task_call=None):
     if len(wire) >= 65535:
         raise ValueError()
     with socket.socket(socket.AF_UNIX) as channel:
@@ -190,18 +196,35 @@ def exchange(ledger, contact, wire, expected, resolved=None):
     if not line.endswith(b'\n') or len(line)>131072:
         raise ValueError()
     if line == b'stop\n':
+        if download:
+            print('File unavailable for this session.', file=sys.stderr)
+            return 3
+        if task_call:
+            print('Task operation unconfirmed. Verify the task. Do not execute or replay.',file=sys.stderr)
+            return 3
         print('Closure refused or already decided.' if resolved else 'Dialogue unavailable or refused. Check the grant with sohub_peers before retrying.',file=sys.stderr)
         return 3
     if line.startswith(b'wait ') and line[5:-1].isdigit():
         print('Rate limited. Wait',int(line[5:-1]),'seconds and check the original deadline.',file=sys.stderr)
         return 3
     answer = json.loads(line)
+    if task_call:
+        EXCHANGE['task_receipt'](*task_call,answer)
+        print(json.dumps(answer,ensure_ascii=False))
+        return 0
     if not isinstance(answer,dict) or set(answer)!=expected:
         raise ValueError()
     if resolved and (answer['id']!=resolved['message_id'] or answer['resolution']!=resolved['resolution']):
         raise ValueError()
     if 'id' in expected:
         LINKS['uuid_of'](answer['id'])
+    if download:
+        file_id, binding = download
+        if answer['id'] != file_id or resolve() != binding:
+            raise ValueError()
+        info = LINKS['owned'](Path(answer['path']), stat.S_ISREG, 0o600)
+        if info.st_nlink != 1 or info.st_size != answer['size'] or not 0 < info.st_size <= 8388608:
+            raise ValueError()
     print(json.dumps(answer,ensure_ascii=False))
     return 0
 
@@ -248,11 +271,27 @@ def main(args):
         os.replace(tmp,check)
         print('Routing confirmed for this process and contact. No message sent.')
         return 0
+    if len(args) == 3 and args[:2] == ['form-file',contact]:
+        file_id = EXCHANGE['identifier'](args[2])
+        LINKS['owned'](check,stat.S_ISREG,0o600)
+        binding = (ledger,contact,client,pin)
+        if json.loads(check.read_text()) != receipt or resolve() != binding:
+            raise ValueError()
+        wire = json.dumps(dict(contact=contact, form_file=file_id)).encode()+b'\n'
+        return exchange(ledger, contact, wire, {'id','name','media','digest','size','path','until'},
+                        download=(file_id, binding))
     if args == ['peers',contact]:
         LINKS['owned'](check,stat.S_ISREG,0o600)
         if json.loads(check.read_text()) != receipt or resolve() != (ledger,contact,client,pin):
             raise ValueError()
         return dialogue(ledger,contact,json.loads(sys.stdin.buffer.read(512)))
+    if (args==['tasks',contact] or (len(args)==4 and args[0] in ('declare','task-update') and args[1]==contact)):
+        LINKS['owned'](check,stat.S_ISREG,0o600)
+        raw = sys.stdin.buffer.read(65536)
+        if (len(raw)>=65536 or json.loads(check.read_text()) != receipt
+                or resolve() != (ledger,contact,client,pin)):
+            raise ValueError()
+        return task(ledger,contact,args[0],json.loads(raw),*args[2:])
     closing = len(args)==4 and args[:2]==['resolve',contact]
     writing = len(args)==4 and args[:2]==['peer-send',contact]
     question = len(args)==4 and args[:2]==['question',contact]

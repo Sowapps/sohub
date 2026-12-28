@@ -43,7 +43,12 @@ with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, CODEX_HO
     assert not diagnostic('codex')[0]
     toml.write_text('[mcp_servers.sohub_session]\ndisabled_tools = ["sohub_plan"]\n')
     options, message = diagnostic('codex')
-    assert options == ['-c',policy['DEFAULT']] and 'sohub_plan' in message and 'sohub_question' not in message
+    assert 'sohub_plan' in message and 'sohub_question' not in message
+    assert len(options) == 16 and 'sohub_plan' not in str(options) and 'sohub_question' in str(options)
+    assert 'default_tools_approval_mode' not in str(options)
+    for tool in set(policy['TOOLS']) - set(policy['APPROVED']):
+        for client in ('claude','codex'):
+            assert tool not in str(diagnostic(client)[0]) and tool not in policy['render'](client)
     settings.write_text(json.dumps({'permissions':{'ask':['mcp__sohub-session__sohub_plan'],
                                                  'deny':['mcp__other','mcp__sohub-session__sohub_peer_*']}}))
     options, message = diagnostic('claude')

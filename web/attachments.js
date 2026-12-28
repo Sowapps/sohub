@@ -189,6 +189,12 @@ const attachments = (() => {
             selecting(chat,()=>paste(chat));
         },'M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4'));
         if (items.length) items.push(element('p',t.imageLimit));
+        if (!timingOnly && window.SoHubActions?.available(chat)) {
+            items.unshift(button(t.agentActions,()=>{
+                dialog.close();
+                window.SoHubActions.open(chat);
+            },'M8 5h13M8 12h13M8 19h13M2 4l1 2 3-4M2 11l1 2 3-4M2 18l1 2 3-4'));
+        }
         if (steerable(chat)) items.push(guidanceSwitch(chat));
         open(...items);
     }
@@ -203,8 +209,9 @@ const attachments = (() => {
 
     function sync(chat,busy) {
         const plus = $('#attach');
-        plus.hidden = !allowed(chat) && !steerable(chat);
-        plus.disabled = busy || (!steerable(chat) && chat.files?.length >= 4);
+        const actions = window.SoHubActions?.available(chat);
+        plus.hidden = !allowed(chat) && !steerable(chat) && !actions;
+        plus.disabled = busy || (!steerable(chat) && !actions && chat.files?.length >= 4);
         const timing = $('#timing');
         if (!steerable(chat)) chat.guide = null;
         timingPreferences.update();

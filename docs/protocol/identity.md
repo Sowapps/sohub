@@ -6,7 +6,7 @@ A separate HTTPS origin hosts the account pages. The hub and other registered ap
 | --- | --- | --- |
 | Registered app | Public client, code, openid, S256, RS256, refresh | App permission and current membership. Reject a changed callback, invalid grant or verifier. [Refresh reuse](https://www.rfc-editor.org/rfc/rfc9700.html#section-4.14) withdraws the grant. |
 | Web | Secure HttpOnly cookies scoped to distinct hosts | A login and a recognized personal device or reviewed association. Browser view IDs cannot authenticate. |
-| API and MCP | Previously issued service, host, direct session or personal bearer with exact audience | Reject an application access token and never expose human administration as a tool. |
+| API and MCP | Previously issued service, host, direct session or personal bearer with exact audience. Only the [explicit session routes](actions.md) also accept the registered session's MCP identity over HTTP. | Reject an application access token and never expose human administration as a tool. |
 | Registered assistant | Exact operator-configured callback, mcp scope and resource, S256 code, rotating refresh | Consent per organization from an active SoHub login. Device and contact listing only, selected individually. Withdrawal ends live sessions. |
 | CIMD and dynamic client registration | Unavailable | No outbound metadata lookup and no implied access. |
 

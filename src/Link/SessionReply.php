@@ -10,15 +10,50 @@ use Sowapps\SoHub\Protocol\Operation;
 use UnexpectedValueException;
 
 // Keep the session credential inside the adapter. Never accept a caller-selected device.
-final readonly class SessionReply implements SessionPublisher
+final readonly class SessionReply implements SessionPublisher, FormFileReader, TaskPublisher
 {
     private const VERSION = '2026-07-28';
     private HttpsEndpoint $endpoint;
+    private ?HttpsEndpoint $files;
 
     public function __construct(string $origin, #[\SensitiveParameter] string $credential, bool $forge = false,
-        private ?string $recipient = null)
+        private ?string $recipient = null, ?string $apiOrigin = null)
     {
         $this->endpoint = new HttpsEndpoint($origin, $credential, $forge);
+        $this->files = $apiOrigin ? new HttpsEndpoint($apiOrigin, $credential, $forge) : null;
+    }
+
+    public function formFile(string $id): array
+    {
+        Contract::declaration(['type'=>'string','format'=>'uuid'], $id);
+        if (!$this->files) throw new UnexpectedValueException('File service unavailable.');
+        $bytes = $this->files->request('/api/v1/form-files/'.$id, null, ['Accept: application/octet-stream'],
+            binary: true, responseHeaders: $headers);
+        return self::attachment($headers, $bytes);
+    }
+
+    /** Validate response metadata before a single byte is exposed to the local reader. */
+    private static function attachment(array $headers, string $bytes): array
+    {
+        $read = static function (string $key) use ($headers): string {
+            $found = preg_grep('/^'.$key.':/i', $headers);
+            if (count($found) !== 1) throw new UnexpectedValueException('Missing or repeated attachment header.');
+            return trim(substr(reset($found), strlen($key)+1));
+        };
+        $encoded = $read('X-SoHub-Name');
+        $name = rawurldecode($encoded);
+        $media = $read('X-SoHub-Media');
+        $digest = $read('X-SoHub-Digest');
+        if (!preg_match('~^HTTP/1\.[01] 200(?: |$)~D', $headers[0] ?? '')
+            || strtolower($read('Content-Type')) !== 'application/octet-stream'
+            || !in_array($media, ['image/jpeg','image/png','image/webp','text/plain','application/pdf'], true)
+            || rawurlencode($name) !== $encoded || strlen($name) > 1024 || !preg_match('/\S/u', $name)
+            || preg_match('~[\p{C}\p{Zl}\p{Zp}/\\\\]~u', $name) || in_array($name, ['.','..'], true)
+            || $bytes === '' || strlen($bytes) > 8388608 || !hash_equals(hash('sha256', $bytes), $digest)
+            || (preg_grep('/^Content-Length:/i', $headers) && $read('Content-Length') !== (string) strlen($bytes))) {
+            throw new UnexpectedValueException('Invalid form attachment.');
+        }
+        return compact('name', 'media', 'digest', 'bytes');
     }
 
     public function __invoke(array $intent): void
@@ -66,6 +101,14 @@ final readonly class SessionReply implements SessionPublisher
     public function peers(\stdClass $args, bool $write): \stdClass
     {
         return $this->call($write ? Operation::PeerSend : Operation::Peers, (array) $args);
+    }
+
+    public function task(string $kind, \stdClass $args): \stdClass
+    {
+        return $this->call(match ($kind) {
+            'declare' => Operation::Declare, 'tasks' => Operation::Tasks, 'task-update' => Operation::UpdateTask,
+            default => throw new UnexpectedValueException('Unsupported task operation.'),
+        }, (array) $args);
     }
 
     private function call(Operation $op, array $intent): \stdClass

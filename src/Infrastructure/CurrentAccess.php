@@ -165,10 +165,13 @@ final readonly class CurrentAccess implements Access
             WHERE organization_id = ? AND actor_id = ? FOR SHARE', [$row['organization_id'], $row['actor_id']])->fetchColumn();
         $super = $human && $this->db->run('SELECT 1 FROM person_access
             WHERE actor_id = ? AND usable AND super_administrator FOR SHARE', [$row['actor_id']])->fetchColumn();
+        $actions = $human && $row['source_id'] && in_array(Operation::Send, $rights, true)
+            && in_array(Operation::History, $rights, true) && in_array(Operation::Contacts, $rights, true);
         $operations = array_values(array_filter(Operation::cases(), static fn ($op) =>
             $op->hostOnly() === $host
             // Peer tools come from being a registered session, never from a stored grant.
-            && ($op->sessionOnly() ? $kind === 'session' : in_array($op, $rights, true))
+            && ($op->action() ? ($op->sessionOnly() ? $kind === 'session' && in_array(Operation::Send, $rights, true) : $actions)
+                : ($op->sessionOnly() ? $kind === 'session' : in_array($op, $rights, true)))
             && (!$op->humanOnly() || $human)
             && ($op !== Operation::PairOffer || $row['source_id'] === null)
             && ($row['source_id'] !== null || !in_array($op,

@@ -1,5 +1,19 @@
 # Interface guide
 
+## [Continue on another device](resume-r27.html#source)
+
+Keep sharing below the original form as a quiet 44 px action. Explain which paired devices can edit and the 15 minute limit before sharing. Show [Resume in Messages](resume-r27.html#messages) only while a draft is available. The destination shows the fields and attachment counts. Keep conversation history, files, approval and delivery controls on the original device. When both copies change, let the person choose before replacing their work.
+
+## [First contact, folders and uploads](access-r27.html#hello)
+
+Use the existing header. A recent workstation heartbeat confirms connectivity only. Never infer that an agent is idle. Avoid a technical empty-history sentence. Keep the directory filters collapsed until requested, with an explicit reset. A file belongs to its field. Show a short name, progress, preview, removal and retry in that field. Keep form errors and draft conflicts close to their controls.
+
+## [Agent actions](actions-r27.html)
+
+Separate a new request from tracking. Show the selected session and version before submission. A receipt means the request was recorded. Report a cancellation as requested until confirmed. When a receipt is missing, offer a read-only check. Never resubmit or silently switch versions. A new task leaves the draft and the terminal alone.
+
+Open the same tracking view from the [thread](actions-r27.html#chat) and [Interactions](actions-r27.html#interactions). Localize each recorded event. Only an authenticated task reference can open tracking. Preserve the last visible receipt across a network interruption.
+
 ## [Session gestures and playback](session-r26.html#sessionDetails)
 
 Keep the conversation layout. Give the active send mode a short localized name on change, without persistent extra height. Use the same drag behavior on bottom sheets: follow the finger, allow reversal, dismiss only on a deliberate pull. Keep scrolling, text selection, horizontal gestures and Back independent. Honor reduced motion.

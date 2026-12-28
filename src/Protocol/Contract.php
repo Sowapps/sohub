@@ -13,6 +13,7 @@ final class Contract
     public static function input(Operation $operation, stdClass $input): void
     {
         self::validate($operation->input(), $input);
+        if ($operation->action()) ActionContract::check($operation, $input);
         if ($operation === Operation::History && (isset($input->category) || isset($input->message_id))
             && !isset($input->contact_point_id)) {
             throw Fault::invalid();
@@ -85,6 +86,12 @@ final class Contract
         } catch (Fault | \JsonException $error) {
             throw new \UnexpectedValueException('Invalid operation result.', previous: $error);
         }
+    }
+
+    // Validate a standalone domain value with the same closed rules as a write.
+    public static function declaration(array $schema, mixed $value): void
+    {
+        self::validate($schema, $value);
     }
 
     // Only the closed set of contract keywords used by the built-in operations.

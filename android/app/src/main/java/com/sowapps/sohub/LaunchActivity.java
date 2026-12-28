@@ -30,7 +30,15 @@ public final class LaunchActivity extends LauncherActivity {
     private final LaunchState state = new LaunchState();
     private final Handler timer = new Handler(Looper.getMainLooper());
     private long startedAt = -1;
+    private long createdAt;
     private TwaLauncher pending;
+
+    /** Fixed step names and durations only. "process" tells a cold start from a launch in a running process. */
+    private void mark(String step) {
+        long now = SystemClock.elapsedRealtime();
+        Log.i("SoHubLaunch", "timing " + step + " activity=" + (now - createdAt)
+                + " process=" + (now - android.os.Process.getStartElapsedRealtime()));
+    }
 
     @Override
     protected boolean shouldLaunchImmediately() {
@@ -39,6 +47,8 @@ public final class LaunchActivity extends LauncherActivity {
 
     @Override
     protected void onCreate(Bundle saved) {
+        createdAt = SystemClock.elapsedRealtime();
+        mark("create");
         super.onCreate(saved);
         if (isFinishing()) return; // A duplicate launcher, or a redirect to the application task.
         String previous = saved == null ? null : saved.getString(PHASE);
@@ -58,6 +68,7 @@ public final class LaunchActivity extends LauncherActivity {
             sign.setImageResource(R.drawable.sign);
             sign.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
             setContentView(sign);
+            sign.post(() -> mark("sign"));
             timer.postDelayed(() -> recover("timeout"), 10_000);
             open();
         }
@@ -80,11 +91,13 @@ public final class LaunchActivity extends LauncherActivity {
                 SplashScreenStrategy progress = new SplashScreenStrategy() {
                     public void onTwaLaunchInitiated(String provider, TrustedWebActivityIntentBuilder intent) {
                         state.connecting();
+                        mark("connecting");
                     }
 
                     public void configureTwaBuilder(TrustedWebActivityIntentBuilder intent,
                             CustomTabsSession session, Runnable ready) {
                         state.preparing();
+                        mark("preparing");
                         ready.run();
                     }
                 };
@@ -95,6 +108,7 @@ public final class LaunchActivity extends LauncherActivity {
     }
 
     private void started() {
+        mark("handoff");
         observe(SystemClock.elapsedRealtime());
     }
 
@@ -128,6 +142,7 @@ public final class LaunchActivity extends LauncherActivity {
 
     @Override
     protected void onPause() {
+        mark("covered");
         state.visibilityChanged(false);
         super.onPause();
     }
@@ -148,7 +163,10 @@ public final class LaunchActivity extends LauncherActivity {
 
     @Override
     protected CustomTabsCallback getCustomTabsCallback() {
-        return new LaunchCallback(() -> runOnUiThread(this::complete),
+        return new LaunchCallback(() -> runOnUiThread(() -> {
+            mark("navigation-finished");
+            complete();
+        }),
                 reason -> runOnUiThread(() -> recover(reason)));
     }
 

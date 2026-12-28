@@ -28,6 +28,8 @@ try {
     $worker->reconcile();
     $images = new ImageStore($db, new FilesystemImages());
     $images->purge();
+    $files = new Sowapps\SoHub\Infrastructure\FormFiles($db, new FilesystemImages());
+    $files->purge();
     $cancels = new Sowapps\SoHub\Infrastructure\TerminalCancel($db);
     $cancels->purge();
     $nextPurge = time() + 60;
@@ -50,6 +52,7 @@ try {
             }
             if (time() >= $nextPurge) {
                 $images->purge();
+                $files->purge();
                 $cancels->purge();
                 $held->tick();
                 $nextPurge = time() + 60;

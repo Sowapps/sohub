@@ -413,7 +413,18 @@ const threadDrawer = (() => {
         const row = button('',()=>showDetail(state,entry,row),'drawerMessage');
         row.dataset.message = item.id;
         const detail = element('small',caption(item));
-        if (state.kind === 'interactions' || item.content.form || item.content.actions) {
+        if (entry.task && window.SoHubActions) {
+            const task = entry.task, service = window.SoHubActions;
+            const key = 'task:' + task.id;
+            if (state.seen.has(key)) return;
+            state.seen.add(key);
+            const badge = element('span',service.label(task));
+            row.append(element('strong',service.title(task)),badge);
+            if (!entry.earlier && service.available(state.chat)) {
+                row.onclick = ()=>service.open(state.chat,task);
+                if (task.state==='question') state.badges.push({item:{...item,question_until:task.expires_at},tag:badge});
+            }
+        } else if (state.kind === 'interactions' || item.content.form || item.content.actions) {
             const question = item.content.form?.[0];
             const actions = item.content.actions;
             if (!question && !messageView.actions(actions)) return;

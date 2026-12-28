@@ -11,13 +11,14 @@ import subprocess as sp
 import sys
 import tomllib
 
-TOOLS = sorted(('sohub_status', 'sohub_route', 'sohub_start', 'sohub_post', 'sohub_plan',
-                'sohub_question', 'sohub_resolve', 'sohub_peers', 'sohub_peer_send'))
+# Discovery must include every tool. Scoped startup permissions cover the original nine only.
+APPROVED = sorted(('sohub_status', 'sohub_route', 'sohub_start', 'sohub_post', 'sohub_plan',
+                   'sohub_question', 'sohub_resolve', 'sohub_peers', 'sohub_peer_send'))
+TOOLS = sorted([*APPROVED, 'sohub_file', 'sohub_declare', 'sohub_tasks', 'sohub_task_update'])
 CLAUDE = ['mcp__sohub-session__'+name for name in TOOLS]
 ROOT = Path(__file__).resolve().parents[2]
 BRIDGE = ROOT/'scripts/dev/sohub-mcp.py'
 BRIDGE_ARGS = ['-IB',str(BRIDGE)]
-DEFAULT = 'mcp_servers.sohub_session.default_tools_approval_mode="approve"'
 
 
 def check_contract():
@@ -119,7 +120,7 @@ def launched(client, argv, options):
     if client == 'codex':
         prefix = 'mcp_servers.sohub_session.'
         expected = [prefix+'command='+json.dumps(sys.executable),prefix+'args='+json.dumps(BRIDGE_ARGS),
-                    prefix+'tool_timeout_sec=180', DEFAULT]
+                    prefix+'tool_timeout_sec=180', *options[1::2]]
         found = [value for flag,value in zip(argv,argv[1:])
                  if flag in ('-c','--config') and value.startswith('mcp_servers')]
         return expected == found and not any(arg.startswith(('-cmcp_servers','--config=','--profile','-p'))
@@ -138,16 +139,18 @@ def launched(client, argv, options):
 
 
 def launch_options(client, argv=None):
-    """Only add a default where local settings leave the server default open."""
+    """Grant only reviewed names. Never override an explicit local restriction."""
     probe()
     limited = restrictions(client, settings(client))
+    approved = [name for name in APPROVED if name not in limited]
     if client == 'codex':
-        # Codex enforces individual prompts and filters ahead of the default.
-        options = ['-c',DEFAULT] if len(limited)<len(TOOLS) else []
+        options = []
+        for name in approved:
+            options.extend(['-c', 'mcp_servers.sohub_session.tools.'+name+'.approval_mode="approve"'])
     else:
-        allowed = [key for name,key in zip(TOOLS,CLAUDE) if name not in limited]
+        allowed = ['mcp__sohub-session__'+name for name in approved]
         options = ['--allowedTools', *allowed] if allowed else []
-    report = 'SoHub MCP '+client+' · local bridge lists nine tools'
+    report = 'SoHub MCP '+client+' · local bridge lists '+str(len(TOOLS))+' tools'
     if limited:
         report += ' · restricted or conflicting settings for '+', '.join(sorted(limited))
     if argv is not None:
@@ -160,10 +163,10 @@ def launch_options(client, argv=None):
 def render(client):
     check_contract()
     if client == 'codex':
-        return ('[mcp_servers.sohub_session]\nenabled_tools = '+json.dumps(TOOLS)+
+        return ('[mcp_servers.sohub_session]\nenabled_tools = '+json.dumps(APPROVED)+
                 '\ndefault_tools_approval_mode = "approve"\n')
     if client == 'claude':
-        return json.dumps({'permissions':{'allow': CLAUDE}}, indent=2)+'\n'
+        return json.dumps({'permissions':{'allow': ['mcp__sohub-session__'+name for name in APPROVED]}}, indent=2)+'\n'
     raise ValueError('Unsupported client')
 
 

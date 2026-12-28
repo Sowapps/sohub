@@ -145,7 +145,8 @@ final readonly class HttpsEndpoint
     }
 
     public function request(string $path, ?string $body, array $headers, bool $binary = false, ?int &$idle = null,
-        ?string &$capture = null, bool $png = false, ?string &$cancel = null, ?array &$draft = null): string
+        ?string &$capture = null, bool $png = false, ?string &$cancel = null, ?array &$draft = null,
+        ?array &$responseHeaders = null): string
     {
         $until = hrtime(true) + 4_000_000_000;
         $stream = $this->open($path, $body, $headers, $png);
@@ -200,6 +201,7 @@ final readonly class HttpsEndpoint
                 }
                 $body .= $part;
             }
+            $responseHeaders = $headers;
             return $body;
         } finally {
             fclose($stream);

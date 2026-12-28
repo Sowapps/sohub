@@ -1,5 +1,15 @@
 # Product design · 22 December 2026
 
+## Forms and access
+
+Choose a [server and folder](access-r27.html), then try the [multi-step form](forms-r27.html#visit). Check the inset chevron, file picker, selection summary and conditional fields at a narrow width. Compare the [source device](resume-r27.html#source) with the paired editor. Only the source confirms the result.
+
+## [Agent actions and tracking](actions-r27.html)
+
+Open + in the current conversation and choose Actions. Review the version, fill the requested fields and submit. Reopen the same menu to check the status, answer the agent or read the result. Compare an unanswered question, a cancellation request and an uncertain receipt in the preview.
+
+Open a recorded request from the [thread](actions-r27.html#chat) or [Interactions](actions-r27.html#interactions) to check its current state.
+
 ## [One terminal and direct manipulation](session-r26.html#sessionDetails)
 
 Open the conversation name, drag the sheet down and back up, then choose the terminal. In the [viewer](session-r26.html#live) hold the playback button to change the interval. From the [composer](session-r26.html#modes) change the icon to read its meaning without resizing the editor.
