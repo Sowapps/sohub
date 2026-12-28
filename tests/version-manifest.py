@@ -1,6 +1,8 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Offline version history. Inputs stand in for Git trees, independent of the checkout depth."""
 from pathlib import Path
+import json
+import re
 import runpy
 
 
@@ -52,4 +54,9 @@ for value in (None, product(5, product(6)[1]), entry):
     except ValueError:
         continue
     raise AssertionError('Missing or ambiguous product version accepted')
+# A workstation may cache the plugin by manifest version. Exercise the actual archive as well.
+root = Path(__file__).resolve().parents[1]
+plugin = json.loads((root/'scripts/remote/.claude-plugin/plugin.json').read_text())
+release, = re.findall(r"private const string VERSION = 'v([^']+)';", (root/'src/Http/Web.php').read_text())
+assert plugin['version'] == release, 'The installed channel must identify the same release as the server'
 print('Version manifest checks passed')

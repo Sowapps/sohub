@@ -68,6 +68,11 @@ use Symfony\Component\HttpFoundation\Request;
     $f->sql("INSERT INTO request_budget(id,capacity,window_seconds,used,resets_at)
         VALUES (?,12,60,6,now()+interval '60 seconds')",[$budget]);
     $f->sql('UPDATE access_context SET budget_id=? WHERE id=?',[$budget,$viewer]);
+    // A single viewer backs off at a quarter of capacity, before the half-full reserve.
+    foreach ([1=>1, 2=>3, 5=>6] as $used=>$seconds) {
+        $f->sql('UPDATE request_budget SET used=? WHERE id=?',[$used,$budget]);
+        $f->check($access->admitLive($viewer,true)===$seconds,'Live viewer delay matches its actual admission band');
+    }
     $f->check($live('POST',$contact,'other')->getStatusCode()===404,'Live hint cannot grant a session');
     $response = $live('POST',$contact);
     $ticket = json_decode($response->getContent(),true)['ticket'];

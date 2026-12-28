@@ -53,7 +53,7 @@ module.exports = async function capture(phone) {
     const frame = await streamed;
     assert.equal(frame.request().headers()['x-sohub-live'],'1');
     assert.match(frame.headers()['cache-control'],/no-store/);
-    assert.match(frame.headers()['sohub-idle-seconds'],/^[1246]$/);
+    assert.match(frame.headers()['sohub-idle-seconds'],/^[1346]$/);
     await phone.waitForFunction(src=>document.querySelector('#terminalImage').src!==src,previous);
     assert(await image.evaluate(node=>node.naturalWidth>100 && node.naturalHeight>60));
     await play.click();

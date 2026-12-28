@@ -1,6 +1,10 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## Candidate checks · 28 December 2026
+
+The project lead applied the operator's shared version decision to the channel manifest. A candidate still advertised the previous plugin release. The offline version test now compares the two names in the delivered tree. A terminal capture test also rejected a supported three-second delay under moderate pressure. The client matrix now reruns on changes to that scenario, including when a prior client receipt exists. Run [the release checks](../../scripts/dev/README.md) and verify the actual installed plugin separately.
+
 ## 28 December 2026 · Reconcile the approved outcomes before reporting completion
 
 The operator required durable tracking after a candidate with passing suites lacked an approved control. For both supervisors, [R14](planning.md#approved-outcomes) supersedes reliance on the overall suite verdict and the sum of concurrent estimates. The approval, publication, deployment and close checks now consult the private baseline or its observations. [Cases S36–38](authoring.md) and [the executable examples](../../tests/evidence.py) distinguish incomplete work from a fully accepted plan. The independent reviewer still compares the meaning of the original request with the evidence.
