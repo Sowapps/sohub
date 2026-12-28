@@ -26,6 +26,9 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
     /** What someone left at the computer, by digest, since when, and when last seen. @var array{string,int,int}|null */
     private ?array $draft = null;
     private ?array $place = null;
+    private ?string $historyState = null;
+    /** @var list<int> Monotonic times of the last minute's local diagnostics. */
+    private array $historyEvents = [];
     /** @var array{int,int}|null Size of the transcript and since when. */
     private ?array $still = null;
     private int $sampled = 0;
@@ -372,11 +375,26 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
         return $items;
     }
 
+    // Keep only the last label and at most twelve timestamps. A noisy pane cannot fill the relay log.
+    private function traceHistory(string $state): void
+    {
+        if ($state === $this->historyState) return;
+        $now = hrtime(true);
+        while ($this->historyEvents && $this->historyEvents[0] <= $now - 60_000_000_000) {
+            array_shift($this->historyEvents);
+        }
+        if (count($this->historyEvents) >= 12) return;
+        $this->historyEvents[] = $now;
+        $this->historyState = $state;
+        @fwrite(STDERR, 'Terminal history '.time().' '.$state."\n");
+    }
+
     /** Only an unchanged, unobserved history qualifies. Never submit in the poll that closes it. */
     public function readingHistory(bool $immediate = false): bool
     {
         $editor = $this->log->editor;
-        $place = $editor->scrolled();
+        $place = $editor->scrolled($state);
+        $this->traceHistory($state);
         if ($place !== null) {
             // The editor was hidden. Neither draft age nor transcript inactivity carries across that gap.
             $this->draft = $this->still = null;
@@ -384,14 +402,17 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
         if ($this->forgotten($this->place, $editor::abandoned($place) ? $place : null, $immediate ? 10 : 60)) {
             $this->place = null;
             $allowed = fn () => (!$this->stopping || !($this->stopping)()) && $this->session->active();
+            $result = 'refused';
             if ($allowed() && $this->session->binding === $editor->target) {
                 $this->log->verify();
                 try {
-                    $editor->resumeHistory(hrtime(true) + 500_000_000, $place, $allowed);
+                    if ($editor->resumeHistory(hrtime(true) + 500_000_000, $place, $allowed)) $result = 'resumed';
                 } catch (\RuntimeException) {
                     // Reobserve on a later poll. A missing receipt never authorizes a key.
+                    $result = 'unconfirmed';
                 }
             }
+            $this->traceHistory('automatic '.$result);
         }
         return $place !== null;
     }

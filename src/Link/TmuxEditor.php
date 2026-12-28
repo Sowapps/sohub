@@ -267,10 +267,29 @@ final readonly class TmuxEditor
     // Never use copy-mode key bindings on a synchronized pane, selection or search.
     private const string HISTORY = '#{pane_in_mode}|#{pane_mode}|#{synchronize-panes}|#{selection_present}|#{selection_active}|#{search_present}|#{scroll_position}|#{copy_cursor_x}|#{copy_cursor_y}|#{session_attached}|#{window_active_clients}';
 
-    public function scrolled(): ?string
+    public function scrolled(?string &$state = null): ?string
     {
         $mode = trim(TmuxCommand::run($this->socket, ['display-message', '-p', '-t', $this->pane, self::HISTORY]) ?? '');
+        $state = self::historyState($mode);
         return str_starts_with($mode, '1|copy-mode|') ? $mode : null;
+    }
+
+    // Only fixed labels may leave this probe. Never log the format expansion or a position.
+    private static function historyState(string $mode): string
+    {
+        $parts = explode('|', $mode);
+        if (count($parts) !== 11 || !ctype_digit($parts[9]) || !ctype_digit($parts[10])) return 'unavailable';
+        [$inMode, $name, $sync, $selection, $anchor, $search] = $parts;
+        $screen = match (true) {
+            $sync === '1' => 'synchronized',
+            $inMode === '0' => 'live',
+            $name !== 'copy-mode' => 'other-mode',
+            $selection === '1' || $anchor === '1' => 'selection',
+            $search === '1' => 'search',
+            self::resumable($mode) => 'history',
+            default => 'protected',
+        };
+        return $screen.(str_ends_with($mode, '|0|0') ? ' detached' : ' attached');
     }
 
     private static function resumable(?string $mode): bool

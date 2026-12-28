@@ -152,6 +152,19 @@ try {
         'A stop during automatic recovery preserves history');
     $check($draft->getValue($prompt) === null && $still->getValue($prompt) === null,
         'Reading history interrupts both observations of a local draft');
+    $events = new ReflectionProperty($prompt, 'historyEvents');
+    $check(count($events->getValue($prompt)) === 2, 'Detached and automatic refusal recorded');
+    $prompt->readingHistory();
+    $prompt->readingHistory();
+    $check(count($events->getValue($prompt)) === 3, 'No repeated observations in the trace');
+    $events->setValue($prompt, array_fill(0, 12, hrtime(true)));
+    $tmux('send-keys', '-t', $live, '-X', 'begin-selection');
+    $prompt->readingHistory();
+    $check(count($events->getValue($prompt)) === 12, 'Trace bounded even when the state changes');
+    $events->setValue($prompt, array_fill(0, 12, hrtime(true)-61_000_000_000));
+    $prompt->readingHistory();
+    $check(count($events->getValue($prompt)) === 1, 'Trace resumes with the current state');
+    $tmux('send-keys', '-t', $live, '-X', 'clear-selection');
     unset($manual, $prompt, $log, $process);
     $check(TmuxPane::pin($socket, $live) === null, 'A new link cannot start in history');
     $paused = TmuxPane::pin($socket, $live, true);
@@ -169,6 +182,28 @@ try {
     $check($editor::abandoned($mode), 'Detached history with no selection: '.$mode);
     $check(!$editor::abandoned(substr($mode, 0, -3).'1|0') && !$editor::abandoned(substr($mode, 0, -1).'1'),
         'A client attached to the session or viewing a linked window protects history');
+    // Reattach between the last driver probe and the atomic tmux guard, in another window of the same session.
+    $viewer = null;
+    $join = static function () use (&$viewer, &$pipes, $socket, $directory, $live, $tmux): bool {
+        $viewer = proc_open(['tmux', '-S', $socket, '-C', 'attach-session', '-f', 'ignore-size,read-only', '-t', 'sample'], [
+            0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w'],
+        ], $pipes, $directory);
+        $limit = hrtime(true) + 1_000_000_000;
+        do {
+            if ($tmux('display-message', '-p', '-t', $live, '#{session_attached}') === '1') return true;
+            usleep(10000);
+        } while (hrtime(true) < $limit);
+        throw new RuntimeException('Private viewer did not attach');
+    };
+    try {
+        $check(!$editor->resumeHistory(hrtime(true)+2_000_000_000, $mode, $join)
+            && is_resource($viewer) && $history() === $place, 'A last-minute reader prevents automatic return');
+    } finally {
+        if (is_resource($viewer)) {
+            fclose($pipes[0]);
+            proc_close($viewer);
+        }
+    }
     $until = hrtime(true) + 2_000_000_000;
     $check(!$editor->resumeHistory($until, $mode.'0') && !$editor->resumeHistory(0), 'Moved or expired');
     $tmux('send-keys', '-t', $live, '-X', 'begin-selection');

@@ -476,7 +476,7 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
             shell_child = shell or (client == 'codex' and os.getenv('SOHUB_CODEX_BASH_CHILD') == '1')
             adapter_env = dict(os.environ, SOHUB_CODEX_BASH_CHILD='1' if shell_child else '0')
             with sp.Popen(['php','-d','display_errors=stderr','tests/terminal.php',name,target,client,exe,SAMPLE,str(logs[0]),LONG],
-                          stdin=sp.PIPE,stdout=sp.PIPE,text=True,env=adapter_env) as adapter:
+                          stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.PIPE if left else None,text=True,env=adapter_env) as adapter:
                 def check(command,expected):
                     print(command,file=adapter.stdin,flush=True)
                     result=adapter.stdout.readline().strip()
@@ -607,25 +607,53 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     check('left-ready','yes')
                     # A human viewer (isolated control client) protects even an unmoving history.
                     attached = lambda: mux('display-message','-p','-t',target,'#{session_attached}')
+                    position = lambda: mux('display-message','-p','-t',target,
+                                           '#{pane_in_mode}|#{copy_cursor_x}|#{copy_cursor_y}|#{scroll_position}|#{selection_present}')
+                    mux('send-keys','-t',target,'-l','--','Unsent text')
+                    until(lambda:'Unsent text' in editor(),'draft before scroll')
                     with sp.Popen(['tmux','-S',name+'/socket','-C','attach-session','-f','ignore-size,read-only',
                                    '-t','test'],cwd=work,env=env,stdin=sp.PIPE,stdout=sp.DEVNULL) as reader:
                         until(lambda:attached()=='1','reader joined')
                         mux('copy-mode','-t',target)
+                        before = position()
+                        mux('send-keys','-t',target,'-X','page-up')
+                        scrolled = position()
+                        assert scrolled != before
                         check('left-ready','no')
                         time.sleep(11)
                         check('left-ready','no')
                         check('watch-history','reading')
-                        assert mux('display-message','-p','-t',target,'#{pane_in_mode}') == '1'
+                        assert position()==scrolled
+                        mux('send-keys','-t',target,'-X','begin-selection')
+                        mux('send-keys','-t',target,'-X','cursor-down')
+                        selection = position()
+                        assert selection.endswith('|1')
                         reader.communicate(b'\n',timeout=5)
                     until(lambda:attached()=='0','reader left')
+                    check('left-ready','no')
+                    time.sleep(11)
+                    check('left-ready','no')
+                    assert position()==selection and 'Unsent text' in editor()
+                    mux('send-keys','-t',target,'-X','clear-selection')
                     # No queued delivery. The idle monitor starts a new interval and recovers on its own.
                     for _ in range(6):
                         check('watch-history','reading')
                         time.sleep(10)
                     check('watch-history','reading')
                     check('watch-history','live')
+                    check('left-ready','no')
+                    assert 'Unsent text' in editor() and server.receipts == [SAMPLE,SAMPLE]
+                    _, diagnostics = adapter.communicate(timeout=5)
+                    assert adapter.returncode == 0
+                    trace = []
+                    for line in diagnostics.splitlines():
+                        event = re.fullmatch(r'Terminal history [0-9]+ (live detached|history detached|history attached|'
+                                             r'selection detached|automatic resumed)',line)
+                        assert event, 'Unexpected terminal diagnostic'
+                        trace.append(event[1])
+                    assert trace[-5:]==['history attached','selection detached','history detached','automatic resumed','live detached'],trace
                     print(client,'active reader protected and unattended terminal recovered without a message')
-                    print(client,'PASS forgotten draft kept and restored, operator stash and typing respected, history left open')
+                    print(client,'PASS draft, stash, selection, attached reader and content-free history transitions')
                     return
                 check('ready','yes')
                 check('state','idle')
