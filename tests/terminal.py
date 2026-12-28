@@ -538,6 +538,13 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     time.sleep(10.5)
                     check('left-later','no')
                     check('left-ready','yes')
+                    # Visiting history breaks continuous observation even when the draft is unchanged.
+                    mux('copy-mode','-t',target)
+                    check('left-ready','no')
+                    mux('send-keys','-t',target,'-X','cancel')
+                    check('left-ready','no')
+                    time.sleep(11)
+                    check('left-ready','yes')
                     assert 'Mon brouillon suite' in editor() and not server.receipts
                     check('left','transmitted')
                     time.sleep(1.5)

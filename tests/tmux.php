@@ -8,6 +8,7 @@ use Sowapps\SoHub\Protocol\Operation;
 use Symfony\Component\Uid\Uuid;
 use Sowapps\SoHub\Link\GuardedPrompt;
 use Sowapps\SoHub\Link\TmuxPane;
+use Sowapps\SoHub\Link\{NativeTranscript, TmuxCancellation, TmuxPrompt};
 
 if (PHP_SAPI !== 'cli') {
     exit(1);
@@ -116,16 +117,42 @@ try {
     // A disposable interpreter named like the client stands for its foreground process.
     $agent = $directory.'/codex';
     $check(copy(PHP_BINARY, $agent) && chmod($agent, 0700), 'Private client fixture');
+    $logPath = $directory.'/rollout-test-'.Uuid::v7().'.jsonl';
+    touch($logPath);
     $live = $tmux('new-window', '-d', '-P', '-F', '#{pane_id}',
-        'exec '.escapeshellarg($agent)." -n -r 'echo \"Ready\"; sleep(60);'");
+        'exec '.escapeshellarg($agent).' -n -r '.escapeshellarg('$log = fopen($argv[1], "r"); echo "Ready"; sleep(60);')
+        .' -- '.escapeshellarg($logPath));
     usleep(300000);
     $open = TmuxPane::pin($socket, $live);
     $check($open !== null, 'Client fixture pinned');
+    $active = TmuxSession::register(clone $host, $open, 'History test', gmdate('Y-m-d\TH:i:s\Z', time() + 60),
+        static function () {});
+    $process = $open->editor(Sowapps\SoHub\Link\AgentClient::Codex, $agent);
+    $log = new NativeTranscript($process, $logPath);
     $tmux('copy-mode', '-t', $live);
     $history = static fn (): string => $tmux('display-message', '-p', '-t', $live,
         '#{pane_in_mode}|#{scroll_position}|#{copy_cursor_x}|#{copy_cursor_y}');
     $place = $history();
     $check(str_starts_with($place, '1|'), 'History opened');
+    // The operator stops the relay after its first check, before the final tmux command.
+    $probes = 0;
+    $stopping = static function () use (&$probes): bool { return ++$probes >= 2; };
+    $manual = new TmuxCancellation($active, $log, $stopping);
+    $check(!$manual->resumeHistory(hrtime(true) + 2_000_000_000) && $history() === $place,
+        'A stop during manual recovery preserves history');
+    $probes = 0;
+    $prompt = new TmuxPrompt($active, $log, stopping: $stopping);
+    $age = new ReflectionProperty($prompt, 'place');
+    $age->setValue($prompt, [hash('sha256', $process->scrolled()), time()-60, time()]);
+    $draft = new ReflectionProperty($prompt, 'draft');
+    $still = new ReflectionProperty($prompt, 'still');
+    $draft->setValue($prompt, [hash('sha256', 'Draft'), time()-12, time()]);
+    $still->setValue($prompt, [0, time()-180]);
+    $check($prompt->readingHistory() && $probes >= 2 && $history() === $place,
+        'A stop during automatic recovery preserves history');
+    $check($draft->getValue($prompt) === null && $still->getValue($prompt) === null,
+        'Reading history interrupts both observations of a local draft');
+    unset($manual, $prompt, $log, $process);
     $check(TmuxPane::pin($socket, $live) === null, 'A new link cannot start in history');
     $paused = TmuxPane::pin($socket, $live, true);
     $check($paused !== null && $paused->attached() && $paused->snapshot() === null && !$paused->canRegister(),
@@ -193,6 +220,7 @@ try {
     if (file_exists($directory.'/codex')) {
         unlink($directory.'/codex');
     }
+    if (isset($logPath) && file_exists($logPath)) unlink($logPath);
     rmdir($directory);
 }
 

@@ -128,24 +128,33 @@ function dictationAudio(sound, rate) {
     // to be copied, all together.
     const words = [];
     const shown = chat => active === chat && !blocked && !document.querySelector('#conversation').hidden;
+    const belongs = (job,chat) => job.chat === chat || job.chat === chat.previousDraft;
     function place() {
-        for (const item of [...words]) {
-            const {text} = item, chat = active?.previousDraft === item.chat ? active : item.chat;
-            if (!shown(chat) || (canWrite(chat.point) && recovery.pending(chat))) continue;
-            if (!canWrite(chat.point)) {
-                if (session?.chat === chat) continue;
-                const all = words.filter(other => other.chat === chat).map(other => other.text).filter(Boolean).join(' ');
-                for (const other of words.filter(other => other.chat === chat)) words.splice(words.indexOf(other),1);
-                if (all) touch.menu(t.dictate,[{icon:'copy',label:t.copyText,run:() => touch.copy(all)}],all);
-                return;
+        const chat = active;
+        if (!chat || !shown(chat) || (canWrite(chat.point) && recovery.pending(chat))) return;
+        const waiting = words.filter(item => belongs(item.job,chat));
+        if (!canWrite(chat.point)) {
+            if ((session && belongs(session,chat)) || waiting.some(item => item.pending)) return;
+            const all = waiting.map(item => item.text).filter(Boolean).join(' ');
+            for (const item of waiting) words.splice(words.indexOf(item),1);
+            if (all) touch.menu(t.dictate,[{icon:'copy',label:t.copyText,run:() => touch.copy(all)}],all);
+            return;
+        }
+        for (const item of waiting) {
+            if (item.pending) return;
+            const {job,sound,covered,text} = item;
+            if (!insert(job,chat,text,true)) {
+                // Keep this slot while rewriting only what followed a manual
+                // correction. Later passages and a send must still see it.
+                job.tail = '';
+                if (covered < sound.length) {
+                    if (hand(job,sound.slice(covered),item)) return;
+                    // A failed ending too short to retry still needs its mark.
+                    if (item.lost) insert(job,chat,'[…]',true);
+                }
+                if (!job.stopped && covered > sound.length) keep(job,pcm(job.chunks,job.length).slice(covered-sound.length));
             }
             words.splice(words.indexOf(item),1);
-            if (insert(item.job,chat,text,true)) continue;
-            // Corrected while the last passage was being written: only the sound after the corrected words is written again.
-            const {job,sound,covered} = item;
-            job.tail = '';
-            if (covered < sound.length) hand(job,sound.slice(covered));
-            else if (!job.stopped && covered > sound.length) keep(job,pcm(job.chunks,job.length).slice(covered-sound.length));
         }
     }
     // Repeated phrases are common in long recordings. An earlier occurrence
@@ -230,7 +239,8 @@ function dictationAudio(sound, rate) {
             const text = await job.work;
             if (text === null && job.preview === sound) job.preview = null;
             if (job.stopped) return;
-            if (text && segment === job.segment && shown(job.chat) && canWrite(job.chat.point) && !recovery.pending(job.chat)) {
+            if (text && segment === job.segment && shown(job.chat) && canWrite(job.chat.point) && !recovery.pending(job.chat)
+                && !words.some(item => belongs(item.job,job.chat))) {
                 if (insert(job,job.chat,text,false)) job.covered = all.length;
             } else if (text === null) await wait(1500);
         }
@@ -262,13 +272,14 @@ function dictationAudio(sound, rate) {
         }
     }
     // Parts are written in their order, even when one takes longer.
-    function hand(job, sound) {
-        const all = corrected(job,sound);
-        if (all.length <= RATE/4) return;
-        const covered = job.tail ? job.covered : 0;
+    function hand(job, sound, repair = null) {
+        const all = repair ? sound : corrected(job,sound);
+        if (all.length <= RATE/4) return false;
+        const covered = !repair && job.tail ? job.covered : 0;
         const input = dictationAudio(all,RATE);
-        const same = all === sound && matches(job.preview,input);
-        job.preview = null;
+        const same = !repair && all === sound && matches(job.preview,input);
+        if (repair) repair.pending = true;
+        else job.preview = null;
         job.work = job.work.then(async preview => {
             const {signal} = job.cancel;
             if (signal.aborted) return;
@@ -278,10 +289,18 @@ function dictationAudio(sound, rate) {
             if (!text && covered && covered <= all.length) text = job.tail.trim();
             else if (failed) text = '';
             // What could not be written leaves a visible mark in its place.
-            if (failed && (!text || all.length-covered > RATE/2)) { job.lost = true; text = (text+' […]').trim(); }
-            if (text || covered) words.push({job,chat:job.chat,text,sound:all,covered});
+            const lost = failed && (!text || dictationAudio(all.subarray(covered),RATE).length > 0);
+            if (lost) {
+                job.lost = true;
+                text = (text+' […]').trim();
+            }
+            if (repair) {
+                if (text) Object.assign(repair,{text,sound:all,covered:0,pending:false});
+                else words.splice(words.indexOf(repair),1);
+            } else if (text || covered) words.push({job,text,sound:all,covered,lost});
             place();
         });
+        return true;
     }
     // The editor opens wide so that the words can be read, without the keyboard. A touch in the text brings it.
     function room() {
@@ -376,15 +395,18 @@ function dictationAudio(sound, rate) {
     }
     // Only the outbox can commit the visible words. Dropping the rest is synchronous,
     // including during the last syllable, a retry, or an unanswered phone request.
-    const belongs = (job,chat) => job.chat === chat || job.chat === chat.previousDraft;
+    function abandon(chat) {
+        for (let i = words.length-1; i >= 0; i--) {
+            const {job} = words[i];
+            if (chat && !belongs(job,chat)) continue;
+            job.cancel.abort();
+            words.splice(i,1);
+        }
+        if (session && (!chat || belongs(session,chat))) discard();
+    }
     dictation = {
         owns: chat => session && belongs(session,chat),
-        sent(chat) {
-            for (let i = words.length-1; i >= 0; i--) {
-                if (belongs(words[i].job,chat)) words.splice(i,1);
-            }
-            if (this.owns(chat)) discard();
-        },
+        sent: abandon,
     };
     button.addEventListener('click',() => {
         const job = session;
@@ -406,7 +428,7 @@ function dictationAudio(sound, rate) {
         if (session && !session.stopped && (!shown(session.chat) || !canWrite(session.chat.point))) leave();
         if (words.length) place();
     },300);
-    document.addEventListener('sohub-ended',() => { if (session) discard(); words.length = 0; });
+    document.addEventListener('sohub-ended',() => abandon());
     draw();
     void look();
 })();

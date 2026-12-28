@@ -213,6 +213,7 @@ enum Operation: string
         $object = ['id' => $uuid, 'revision' => $revision];
         if ($this === self::Reactions || $this === self::React) {
             $result = self::object(['id'=>$uuid,'reactions'=>Reaction::list()], ['id','reactions']);
+            if ($this === self::React) $result['properties']['superseded'] = ['const'=>true];
         } elseif ($this === self::Resolve) {
             $result = self::object(['id' => $uuid, 'resolution' => self::RESOLUTION], ['id', 'resolution']);
         } elseif ($this->sessionOnly()) {

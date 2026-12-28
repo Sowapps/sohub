@@ -337,6 +337,7 @@ def _reaction(entry):
     emojis = entry.get('emojis')
     check(isinstance(emojis, list) and all(isinstance(item, str) and _EMOJI.fullmatch(item) for item in emojis)
           and len(set(emojis)) == len(emojis))
+    check(len(json.dumps(emojis, ensure_ascii=True, separators=(',', ':'))) <= 16384)
     if 'comment' in entry:
         comment = entry['comment']
         check(emojis and isinstance(comment, str) and comment.strip() and len(comment) <= 120
@@ -360,7 +361,11 @@ def reaction_request(kind, args):
 
 def reaction_receipt(request, answer):
     data = request.get('input', request)
-    check(isinstance(answer, dict) and set(answer) == {'id', 'reactions'} and answer['id'] == data['message_id']
+    check(isinstance(answer, dict))
+    superseded = 'superseded' in answer
+    if superseded:
+        check('input' in request and answer['superseded'] is True)
+    check(set(answer) - {'superseded'} == {'id', 'reactions'} and answer['id'] == data['message_id']
           and isinstance(answer['reactions'], list))
     seen = set()
     for entry in answer['reactions']:
@@ -371,7 +376,9 @@ def reaction_receipt(request, answer):
         revision(entry.get('revision'))
         _reaction(entry)
         check(mine or entry['emojis'])
-        if mine and 'input' in request:
+        if mine and superseded:
+            check(entry['revision'] > request['expected_revision']+1)
+        elif mine and 'input' in request:
             check(entry['revision'] == request['expected_revision']+1 and entry['emojis'] == data['emojis']
                   and entry.get('comment') == data.get('comment'))
     check('input' not in request or True in seen)

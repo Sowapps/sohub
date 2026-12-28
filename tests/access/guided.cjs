@@ -300,4 +300,51 @@ module.exports = async function guided(context, base) {
     } finally { await desk.close(); }
     console.log('Notice ring, pause, visible client suffix and reduced motion passed.');
     await require('./quota.cjs')(context.browser());
+    // An obsolete request must never release the next answer's queue slot.
+    const race=await context.browser().newPage(options);
+    const earlier=proposal(2), later=proposal(2);
+    later.content.form[0].plan.key='CD';
+    later.content.form[0].label='Plan CD · version 2';
+    later.content.form[0].plan.title='Nouvelle demande';
+    const holds=new Map(), livePlans=[earlier];
+    race.setDefaultTimeout(7500);
+    try {
+        await race.route(base+'/app/v1/**',async route=>{
+            const url=route.request().url();
+            if (url.includes('messages.send')) {
+                const id=route.request().postDataJSON().input.in_reply_to;
+                await new Promise(resolve=>holds.set(id,resolve));
+                return route.fulfill({status:409,json:{error:{code:'interaction_closed'}}});
+            }
+            const result=url.includes('contacts.list')?{items:[point]}:
+                url.includes('messages.list')?{items:livePlans,session_until:point.session_until}:{items:[]};
+            return route.fulfill({json:{result}});
+        });
+        await race.goto(base+'/app/');
+        await race.locator('#rows button').first().click();
+        const buttons=race.locator('#history .planCard[data-state=open] .questionSend');
+        await buttons.first().waitFor();
+        await race.waitForFunction(()=>active.initialized);
+        const send=async ()=>{
+            const sent=race.waitForRequest(req=>req.url().includes('messages.send'));
+            await buttons.last().click();
+            return (await sent).postDataJSON().input.in_reply_to;
+        };
+        assert.equal(await send(),earlier.id);
+        earlier.resolution='closed';
+        livePlans.unshift(later);
+        await race.evaluate(()=>syncHistory(false,true));
+        await race.waitForFunction(()=>!active.formPending);
+        assert.equal(await send(),later.id);
+        const refused=race.waitForResponse(res=>res.status()===409);
+        holds.get(earlier.id)();
+        await (await refused).finished();
+        await race.waitForFunction(()=>!active.syncing);
+        assert.equal(await race.evaluate(()=>active.formPending?.id),later.id);
+        holds.get(later.id)();
+        await race.waitForFunction(()=>!active.formPending);
+    } finally {
+        for(const resume of holds.values()) resume();
+        await race.close();
+    }
 };

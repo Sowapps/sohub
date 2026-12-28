@@ -121,7 +121,7 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
     public function __construct(private readonly HostSession $session, private readonly NativeTranscript $log,
         private readonly ?ImageTransport $images = null,
         private readonly bool $steering = false, ?ClientTurn $recovered = null, ?array $boundary = null,
-        private readonly bool $hubQueue = false)
+        private readonly bool $hubQueue = false, private readonly ?\Closure $stopping = null)
     {
         if ($recovered) {
             $this->pending[] = ['turn' => $recovered, 'files' => 0, 'queued' => !$recovered->received(),
@@ -342,12 +342,17 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
     {
         $editor = $this->log->editor;
         $place = $editor->scrolled();
+        if ($place !== null) {
+            // The editor was hidden. Neither draft age nor transcript inactivity carries across that gap.
+            $this->draft = $this->still = null;
+        }
         if ($this->forgotten($this->place, $editor::abandoned($place) ? $place : null, $immediate ? 10 : 60)) {
             $this->place = null;
-            if ($this->session->active() && $this->session->binding === $editor->target) {
+            $allowed = fn () => (!$this->stopping || !($this->stopping)()) && $this->session->active();
+            if ($allowed() && $this->session->binding === $editor->target) {
                 $this->log->verify();
                 try {
-                    $editor->resumeHistory(hrtime(true) + 500_000_000, $place);
+                    $editor->resumeHistory(hrtime(true) + 500_000_000, $place, $allowed);
                 } catch (\RuntimeException) {
                     // Reobserve on a later poll. A missing receipt never authorizes a key.
                 }

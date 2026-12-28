@@ -49,7 +49,13 @@ module.exports = async function namedAction(context,base) {
         assert.equal(await card(1).getAttribute('data-state'),'aside');
         assert.equal(await card(3).getAttribute('data-state'),'expired');
         assert.equal(await card(5).count(),0);
-        for(const n of [1,3])assert.equal(await card(n).locator('button:visible').count(),0);
+        const inactive=async n=>{
+            assert.equal(await card(n).locator('button:visible:enabled').count(),0);
+            assert.equal(await card(n).locator('.questionSend:visible:disabled').count(),1);
+            await card(n).locator('.questionSend').evaluate(button=>button.click());
+        };
+        for(const n of [1,3])await inactive(n);
+        assert.equal(writes.length,0);
         assert.deepEqual(await card(2).locator('button:visible').allTextContents(),['Mettre en production']);
         assert.equal(await card(2).locator('select,input,.questionCount:visible').count(),0);
         const send=card(4).locator('.questionSend');
@@ -79,7 +85,7 @@ module.exports = async function namedAction(context,base) {
         // The native close event restores the live card after the dialog disappears.
         await page.locator('#history .questionCard[inert]').waitFor({state:'detached',timeout:1500});
         assert.equal(await card(2).getAttribute('data-state'),'answered');
-        assert.equal(await card(2).locator('button:visible').count(),0);
+        await inactive(2);
         assert.equal(writes.length,2);
         assert.deepEqual(errors,[]);
         console.log('Named action and fields, expiry, replacement, double click, lost receipt and shared drawer passed');

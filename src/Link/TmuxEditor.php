@@ -284,7 +284,7 @@ final readonly class TmuxEditor
     }
 
     /** No Escape or text reaches the client. A failed receipt is not a refusal. */
-    public function resumeHistory(int $until, ?string $automatic = null): bool
+    public function resumeHistory(int $until, ?string $automatic = null, ?\Closure $allowed = null): bool
     {
         if (!$this->readable()) return false;
         $mode = $this->scrolled();
@@ -294,6 +294,8 @@ final readonly class TmuxEditor
         [, , $leader] = explode('/', $this->process);
         $guard = '#{==:#{pane_pid}|#{pane_dead}|#{pane_current_command}|'.self::HISTORY.','
             .$leader.'|0|'.$this->client->value.'|'.$mode.'}';
+        // The relay can stop or lose its lease during the pane and process probes.
+        if (($allowed && !$allowed()) || hrtime(true) >= $until) return false;
         $receipt = TmuxCommand::run($this->socket, ['if-shell', '-F', '-t', $this->pane, $guard,
             'send-keys -t '.$this->pane.' -X cancel', 'display-message -p blocked']);
         if (trim($receipt ?? '') === 'blocked') return false;

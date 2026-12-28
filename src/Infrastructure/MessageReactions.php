@@ -51,6 +51,7 @@ final readonly class MessageReactions
             ), sessions AS MATERIALIZED (
                 $owned
                 AND owner.actor_id=:actor AND owner.source_id=:phone AND p.organization_id=:org
+                AND hp.actor_id=h.actor_id
                 AND p.id IN (SELECT peer FROM selected) AND p.ended_at IS NULL
                 AND (:session::uuid IS NULL OR s.id=:session)
                 AND least(h.expires_at,s.expires_at)>clock_timestamp()
@@ -58,30 +59,44 @@ final readonly class MessageReactions
                     AND g.operation='messages.send' AND g.major=1 FOR SHARE)
                 AND EXISTS (SELECT FROM allowed_contact g WHERE g.context_id=s.id AND g.contact_id=:phone FOR SHARE)
                 FOR SHARE
+            ), people AS MATERIALIZED (
+                SELECT p.id AS contact, other.expires_at AS deadline
+                FROM contact_point p
+                JOIN person_access person ON person.actor_id=p.actor_id AND person.usable
+                JOIN access_context other ON other.actor_id=person.actor_id AND other.source_id=p.id
+                JOIN allowed_contact peer ON peer.context_id=other.id AND peer.contact_id=:phone
+                JOIN allowed_operation send ON send.context_id=other.id AND send.operation='messages.send' AND send.major=1
+                JOIN allowed_operation history ON history.context_id=other.id AND history.operation='messages.list' AND history.major=1
+                WHERE :session::uuid IS NULL AND p.id IN (SELECT peer FROM selected)
+                    AND other.organization_id=:org AND other.channel IN ('web','phone')
+                    AND other.represented_id IS NULL AND other.delegation_id IS NULL
+                    AND other.revoked_at IS NULL AND other.expires_at>clock_timestamp()
+                    AND NOT EXISTS (SELECT FROM managed_credential k WHERE k.context_id=other.id)
+                    AND NOT EXISTS (SELECT FROM host_binding b WHERE b.context_id=other.id AND b.revoked_at IS NULL)
+                    AND (p.device_id IS NULL OR EXISTS (SELECT FROM device WHERE id=p.device_id AND revoked_at IS NULL FOR SHARE))
+                FOR SHARE
+            ), locked AS MATERIALIZED (
+                SELECT p.id, least(v.expires_at, grants.deadline) AS deadline
+                FROM (
+                    SELECT contact, max(deadline) AS deadline FROM (
+                        SELECT contact, deadline FROM sessions UNION ALL SELECT contact, deadline FROM people
+                    ) routes GROUP BY contact
+                ) grants
+                JOIN contact_point p ON p.id=grants.contact AND p.organization_id=:org AND p.ended_at IS NULL
+                JOIN membership member ON member.actor_id=p.actor_id AND member.organization_id=:org AND member.enabled
+                JOIN allowed_contact a ON a.contact_id=p.id AND a.context_id=:viewer
+                JOIN access_context v ON v.id=a.context_id
+                FOR SHARE OF a,p,member,v
+            ), live AS MATERIALIZED (
+                -- A row lock can outlast either credential without changing the row.
+                -- Check once per pair after locking, before attaching either side.
+                SELECT id FROM locked WHERE deadline>clock_timestamp()
             )
             SELECT m.id, r.source_id=:source AS mine, r.revision, r.emojis, r.comment
-            FROM selected m
-            JOIN allowed_contact a ON a.contact_id=m.peer AND a.context_id=:viewer
-            JOIN contact_point p ON p.id=m.peer AND p.organization_id=:org AND p.ended_at IS NULL
-            JOIN membership member ON member.actor_id=p.actor_id AND member.organization_id=:org AND member.enabled
+            FROM selected m JOIN live ON live.id=m.peer
             LEFT JOIN message_reaction r ON r.message_id=m.id AND r.organization_id=:org
                 AND r.source_id IN (:phone,m.peer) AND (r.source_id=:source OR r.emojis<>'[]'::jsonb)
-            WHERE EXISTS (SELECT FROM sessions WHERE contact=m.peer)
-                OR (:session::uuid IS NULL AND EXISTS (
-                    SELECT FROM person_access person JOIN access_context other ON other.actor_id=person.actor_id
-                    JOIN allowed_contact peer ON peer.context_id=other.id AND peer.contact_id=:phone
-                    JOIN allowed_operation send ON send.context_id=other.id AND send.operation='messages.send' AND send.major=1
-                    JOIN allowed_operation history ON history.context_id=other.id AND history.operation='messages.list' AND history.major=1
-                    WHERE person.actor_id=p.actor_id AND person.usable AND other.source_id=m.peer
-                        AND other.organization_id=:org AND other.channel IN ('web','phone')
-                        AND other.represented_id IS NULL AND other.delegation_id IS NULL
-                        AND other.revoked_at IS NULL AND other.expires_at>clock_timestamp()
-                        AND NOT EXISTS (SELECT FROM managed_credential k WHERE k.context_id=other.id)
-                        AND NOT EXISTS (SELECT FROM host_binding b WHERE b.context_id=other.id AND b.revoked_at IS NULL)
-                        AND (p.device_id IS NULL OR EXISTS (SELECT FROM device WHERE id=p.device_id AND revoked_at IS NULL FOR SHARE))
-                    FOR SHARE
-                ))
-            ORDER BY mine DESC FOR SHARE OF a,p,member
+            ORDER BY mine DESC
             SQL, ['ids'=>'{'.implode(',', $ids).'}', 'org'=>$caller->organization, 'viewer'=>$viewer->id,
                 'phone'=>$viewer->source, 'actor'=>$viewer->actor, 'source'=>$caller->source,
                 'session'=>$session ? $caller->id : null]);
@@ -128,11 +143,12 @@ final readonly class MessageReactions
         $intent = hash('sha256', json_encode([$id, $write->expires_at, $revision, $input->emojis, $comment], JSON_THROW_ON_ERROR));
         $old = $this->db->run('SELECT intent FROM message_reaction_request WHERE source_id=? AND request_id=?',
             [$caller->source, $request])->fetchColumn();
+        $mine = $result['reactions'][0]['mine'] ?? false;
         if ($old !== false) {
             if ($old !== $intent) throw new Fault('request_conflict', 409, 'This request already has a different intent.');
+            if ($mine && $result['reactions'][0]['revision'] > $revision+1) $result['superseded'] = true;
             return new Outcome($result, $request);
         }
-        $mine = $result['reactions'][0]['mine'] ?? false;
         if ($revision !== ($mine ? $result['reactions'][0]['revision'] : 0)) {
             throw new Fault('stale_revision', 409, 'Review your current reaction.');
         }

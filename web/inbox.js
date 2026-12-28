@@ -13,6 +13,7 @@ function watchInbox(managing, visible, stale) {
     if (!rights.includes('contacts.list')) return;
     const capacity = 4;
     const recent = new Map(), pending = new Map(), candidates = new Map();
+    const loading = new Set();
     let candidateEpoch, previewTimer;
     // Full history pages stay in memory, bound to their preview record: they
     // expire, rotate and vanish with it and never reach the saved excerpt.
@@ -214,6 +215,7 @@ function watchInbox(managing, visible, stale) {
     }
 
     function forget(id) {
+        loading.delete(id);
         if (hint?.id===id) close();
         if (id===current()) clearPanel();
         if (savedId===id) erase();
@@ -259,14 +261,18 @@ function watchInbox(managing, visible, stale) {
         const query = {contact_point_id:id,sessions:'continuous',limit:5}, started = Date.now();
         // Ask for the row stamps too, so that the opening read stays incremental.
         let result;
+        // The serialized flush never starts two reads of the same contact.
+        // A foreground refusal must also invalidate an unfinished preload.
+        loading.add(id);
         try {
             result = await (managing ? read('messages.list',query)
                 : request('messages.list.v1?'+new URLSearchParams(query),undefined,new Map()));
         } catch (error) {
+            loading.delete(id);
             if ([403,404].includes(error.status)) return forget(id);
             throw error;
         }
-        if (stale(epoch) || ended || id===current() || pending.has(id)) return;
+        if (!loading.delete(id) || stale(epoch) || ended || id===current() || pending.has(id)) return;
         if (fromDirectory && (!point.unread || ![...document.querySelectorAll('#rows .row')].some(row=>
             row.point?.id===id && row.point.unread && row.point.preview?.id===point.preview.id && !row.point.archived_at))) return;
         if (result.archived_at || (point.session_until && !result.session_until)
@@ -399,6 +405,7 @@ function watchInbox(managing, visible, stale) {
         clearPanel();
         clearTimeout(timer);
         candidates.clear();
+        loading.clear();
         if (ended) pending.clear();
         else for (const id of pending.keys()) pending.set(id,null);
         failures = 0;

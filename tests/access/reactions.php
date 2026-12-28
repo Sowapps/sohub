@@ -9,7 +9,7 @@ use Sowapps\SoHub\Protocol\{Operation, Fault};
 if (realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
     require dirname(__DIR__, 2).'/vendor/autoload.php';
     require dirname(__DIR__).'/Fixture.php';
-    [$schema, $caller, $intent] = json_decode(stream_get_contents(STDIN), false, flags:JSON_THROW_ON_ERROR);
+    [$schema, $caller, $intent, $reason] = json_decode(stream_get_contents(STDIN), false, flags:JSON_THROW_ON_ERROR);
     if (!preg_match('/^test_[0-9a-f]{24}$/D', $schema)) throw new RuntimeException();
     $db = PDO::connect(getenv('SOHUB_TEST_DSN'), getenv('PGUSER') ?: null, getenv('PGPASSWORD') ?: null);
     $db->exec("SET search_path TO $schema");
@@ -20,7 +20,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
         $fixture->registry->call($caller, Operation::React, $intent, true);
         exit(1);
     } catch (Fault $error) {
-        if ($error->reason !== 'stale_revision') throw $error;
+        if ($error->reason !== $reason) throw $error;
         exit(0);
     }
 }
@@ -107,7 +107,8 @@ if (realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
         && $read()['reactions'] === [$phones, $theirs], 'The peer sees only relative identities and the two independent lists');
     $next = ['mine'=>true, 'revision'=>2, 'emojis'=>['🌱']];
     $f->check($send(['emojis'=>['🌱']], 1)['reactions'] === [$next, $theirs]
-        && $send($first, 0, 200, $key)['reactions'] === [$next, $theirs], 'Replacement removes the old comment and retry cannot restore it');
+        && $send($first, 0, 200, $key) === ['id'=>$id, 'reactions'=>[$next, $theirs], 'superseded'=>true],
+        'A recognized retry reports the newer revision and cannot restore the old comment');
     $clear = $send(['emojis'=>[]], 2);
     $f->check($clear['reactions'] === [['mine'=>true, 'revision'=>3, 'emojis'=>[]], $theirs]
         && $agent(Operation::Reactions, $lookup)['structuredContent']['result']['reactions'] === [['mine'=>true]+$theirs],
@@ -128,14 +129,9 @@ if (realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
     $f->check(!isset($page()['result']['items'][0]['reactions']), 'Peer grant withdrawal also invalidates history');
     $f->sql('INSERT INTO allowed_contact VALUES (?,?,?)', [$f->id('home'), $enabled['id'], $f->id('phone.point')]);
 
-    // A competing edit starts before the first transaction commits.
-    $db->beginTransaction();
-    try {
-        $f->sql('SELECT id FROM delivery WHERE message_id=? FOR UPDATE', [$id]);
-        $f->sql('UPDATE message_reaction SET revision=4 WHERE message_id=? AND source_id=?', [$id, $f->id('phone.point')]);
+    $blocked = function (array $race, string $reason, ?string $expire = null) use ($db, $f): void {
         $child = proc_open([PHP_BINARY, __FILE__], [['pipe','r'], ['pipe','w'], STDERR], $pipes);
-        $race = ['request_id'=>$f->id('react.race'), 'expected_revision'=>3] + $intent;
-        fwrite($pipes[0], json_encode([$db->query('SELECT current_schema()')->fetchColumn(), $f->id('phone'), $race], JSON_THROW_ON_ERROR));
+        fwrite($pipes[0], json_encode([$db->query('SELECT current_schema()')->fetchColumn(), $f->id('phone'), $race, $reason], JSON_THROW_ON_ERROR));
         fclose($pipes[0]);
         $pid = (int) fgets($pipes[1]);
         $deadline = hrtime(true)+2_000_000_000;
@@ -143,14 +139,39 @@ if (realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
             $waiting = $f->sql('SELECT pg_backend_pid()=ANY(pg_blocking_pids(?))', [$pid])->fetchColumn();
             if (!$waiting) usleep(10000);
         } while (!$waiting && hrtime(true)<$deadline);
+        if ($expire) {
+            $f->sql('SELECT pg_sleep(greatest(0,extract(epoch FROM expires_at-clock_timestamp()))) FROM access_context WHERE id=?',
+                [$expire]);
+        }
         $db->commit();
         fclose($pipes[1]);
         $status = proc_close($child);
-        $f->check($waiting && $status === 0 && $read()['reactions'][0]['revision'] === 4,
-            'The delayed editor waits and then sees the committed revision');
+        $f->check($waiting && $status === 0, 'Delayed editor sees '.$reason);
+    };
+    // A competing edit starts before the first transaction commits.
+    $db->beginTransaction();
+    try {
+        $f->sql('SELECT id FROM delivery WHERE message_id=? FOR UPDATE', [$id]);
+        $f->sql('UPDATE message_reaction SET revision=4 WHERE message_id=? AND source_id=?', [$id, $f->id('phone.point')]);
+        $blocked(['request_id'=>$f->id('react.race'), 'expected_revision'=>3] + $intent, 'stale_revision');
+        $f->check($read()['reactions'][0]['revision'] === 4, 'Delayed edit preserved the committed revision');
     } finally {
         if ($db->inTransaction()) $db->rollBack();
     }
+
+    // No row changes during the wait. Only the passage of time invalidates the pair.
+    $host = $f->sql('SELECT issuer_id FROM managed_credential WHERE context_id=?', [$enabled['id']])->fetchColumn();
+    $original = $f->sql('SELECT expires_at FROM access_context WHERE id=?', [$host])->fetchColumn();
+    $f->sql("UPDATE access_context SET expires_at=clock_timestamp()+interval '650 milliseconds' WHERE id=?", [$host]);
+    $db->beginTransaction();
+    try {
+        $f->sql('SELECT id FROM access_context WHERE id=? FOR UPDATE', [$host]);
+        $blocked(['request_id'=>$f->id('react.expiry'), 'expected_revision'=>4] + $intent, 'not_found', $host);
+    } finally {
+        if ($db->inTransaction()) $db->rollBack();
+        $f->sql('UPDATE access_context SET expires_at=? WHERE id=?', [$original,$host]);
+    }
+    $f->check($read()['reactions'][0]['revision'] === 4, 'An expired host cannot receive a delayed edit');
 
     // A direct delivery between people also supports independent reactions.
     $f->sql('INSERT INTO allowed_contact VALUES (?,?,?),(?,?,?)', [$f->id('home'), $f->id('phone'), $f->id('other.point'),

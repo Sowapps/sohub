@@ -401,7 +401,9 @@ const questionBoard = (() => {
             state.notice = code === 'request_conflict' ? copy('conflict') : '';
         }
         apply(state);
-        if (!state.intent) {
+        // A refresh can retire this card and let the next answer start
+        // before the older request returns.
+        if (!state.intent && state.chat.formPending === state) {
             state.chat.formPending = null;
             queueMicrotask(()=>outbox.drain(state.chat));
         }

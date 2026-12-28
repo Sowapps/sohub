@@ -34,7 +34,7 @@ final readonly class TmuxCancellation implements CancelTarget, ResumeTarget
         } catch (\Throwable) {
             return false;
         }
-        return $editor->resumeHistory($until);
+        return $editor->resumeHistory($until, allowed: fn () => !($this->stopping)() && $this->session->active());
     }
 
     /** The hint classifier alone grants nothing. Require the complete, live native question. */

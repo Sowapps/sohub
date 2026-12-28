@@ -1,5 +1,23 @@
 # Release scope and deferred work
 
+## Sessions and interactions · v1.2.0-r29 development candidate · 28 December 2026
+
+Keep one candidate for web, workstation and Android. The v1.1 implementation denominator stays unchanged. No stable publication decision. See the [acceptance cases](acceptance.md).
+
+- Keep authorized terminal viewing available while reading history. Return to live output explicitly or when a reader has left. Distinguish an offline workstation from its first connection. Separate devices from sessions and hide empty action menus.
+- Keep retired decisions readable and inactive. Support [reactions](../protocol/reactions.md) with an optional short comment, prepare recent unread threads without opening them and link forms to task tracking. Reduce repeated [dictation](../dictation.md) work.
+- Constrain the optional [minimum duration](planning.md#optional-minimum-duration) to regular lots. Delivery and opening stay distinct.
+
+### Assignment criteria
+
+- For the next mobile study, make delayed startup and long-wake loading visible inside the thread. Check that the first progress notice after approval actually reaches the phone.
+- Study a reusable full emoji picker with selected, recent and frequent choices first. Compare a compact microphone beside and below the reaction comment. Use a single icon identity per drawing, with separate documented uses and singular names for a single depicted object. Preserve the SoHub mark across themes and compare a less violet accent.
+- The [Boréal preview](../design/boreal-r29.php) and icon catalogue support a design decision. Apply a theme to SoHub and save light, dark or system preferences only after approval. Keep the account service independent.
+- Retain the compact distinction between regular and secondary lots. Define the shared default, a discoverable purpose and project-specific uses before changing the plan schema or rendering. The preview illustrates a secondary opening lot.
+- Next Android work should test durable background transfers, restart and ordering, with the session name as notification title. Keep the existing status icon. Evaluate a small event marker on the main icon in expanded notifications where supported. Verify visibility, priority, operating system permissions, live speech quality and version reporting on an updated handset.
+- Verify a real workstation reconnect after the channel is updated. Existing clients may need to refresh tool discovery. The isolated relay exercise reproduces abandoned history. It cannot identify the original viewer disconnect.
+- [Distributed launches](../protocol/launches.md) remain a design for a later release. Select lifetime and offer policies with the operator before building it. Require two independently registered hosts and an authorized participant before claiming acceptance. Retain the original folder, service and delegation journeys separately.
+
 ## Alerts and agents · v1.2.0-r28 development candidate · 28 December 2026
 
 One web, channel and APK candidate. [Acceptance](acceptance.md) separates reproducible results from real phone, provider and updated workstation observations. The v1.1 denominator is unchanged. No stable release decision.

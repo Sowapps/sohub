@@ -10,6 +10,8 @@ module.exports = async function preloadNavigation(context,base) {
     const key = () => crypto.randomUUID();
     const errors = [], receipts = [], scans = [];
     let opening = false, release;
+    let throttle, rejected;
+    const attempts=[];
     let unpause, held;
     const slow = new Promise(resolve=>{unpause=resolve;});
     const gate = new Promise(resolve=>{ release = resolve; });
@@ -51,7 +53,13 @@ module.exports = async function preloadNavigation(context,base) {
             const peer = contacts.find(({point})=>point.id===query.get('contact_point_id'));
             if (peer) {
                 const size = Number(query.get('limit')), cursor = query.get('cursor');
+                if (peer===throttle) {
+                    throttle=null;
+                    return route.fulfill({status:429,headers:{'Retry-After':'3'}});
+                }
+                if (peer===rejected) return route.fulfill({status:404,json:{error:{code:'not_found'}}});
                 if (held===peer) await slow;
+                attempts.push(peer.point.id);
                 if (opening && peer===second) await gate;
                 else peer.reads.push({size,cursor});
                 const start = Number(cursor || 0), items = peer.messages.slice(start,start+size);
@@ -168,6 +176,48 @@ module.exports = async function preloadNavigation(context,base) {
         assert.equal(receipts.length,1);
         assert.deepEqual(scans,[]);
         assert.deepEqual(errors,[]);
+        // A 429 during speculation pauses the remaining work, both on
+        // this pass and across an otherwise immediate directory refresh.
+        const more=Array.from({length:4},(_,i)=>contact('Next '+i));
+        for (const peer of more) peer.listed=true;
+        const [limited,other]=more;
+        throttle=limited;
+        contacts.unshift(...more);
+        const hit=page.waitForResponse(response=>response.status()===429);
+        await Promise.all([hit,directory(),refresh()]);
+        await page.waitForTimeout(1400);
+        const seen=more.filter(peer=>attempts.includes(peer.point.id));
+        assert(seen.every(peer=>peer===other),'Only the second parallel preload may finish during Retry-After');
+        await page.waitForFunction(()=>Date.now()>=retryAt);
+        await page.waitForFunction(point=>!!takeWarm(point),{...more[3].point,unread:1,preview:{id:more[3].messages[0].id}});
+        // A refusal when opening must invalidate an old read that is still in flight.
+        const stale=contact('Removed');
+        stale.listed=true;
+        contacts.unshift(stale);
+        let releaseOld;
+        const old=new Promise(resolve=>{releaseOld=resolve;});
+        const isOld=url=>url.includes('messages.list.v1') && url.includes(stale.point.id) && !url.includes('category=');
+        await page.route(base+'/app/v1/messages.list.v1?*',async route=>{
+            if (isOld(route.request().url()) && !rejected) {
+                rejected=stale;
+                await old;
+                return route.fulfill({json:{result:{items:stale.messages.slice(0,5),history_scope:'current'}}});
+            }
+            return route.fallback();
+        });
+        const oldRequest=page.waitForRequest(request=>isOld(request.url()));
+        await Promise.all([oldRequest,directory(),refresh()]);
+        const denied=page.waitForResponse(response=>response.status()===404 && isOld(response.url()));
+        await page.locator('#rows .row').filter({hasText:stale.point.name}).first().click();
+        await (await denied).finished();
+        await page.waitForFunction(()=>!active.syncing);
+        await page.locator('#back').click();
+        const oldResult=read(stale);
+        releaseOld();
+        await (await oldResult).finished();
+        await page.waitForTimeout(150);
+        assert.equal(await page.evaluate(point=>!!takeWarm(point),
+            {...stale.point,unread:1,preview:{id:stale.messages[0].id}}),false,'No warm page after a refused read');
         console.log('Directory preloads: steady unread flag, reuse, reconnect and visible receipt passed.');
     } finally {
         unpause();

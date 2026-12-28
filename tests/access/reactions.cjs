@@ -13,15 +13,39 @@ module.exports=async function reactions(context,base) {
     const message={id:crypto.randomUUID(),contact_point_id:point.id,direction:'incoming',
         created_at:new Date().toISOString(),content:{type:'text',version:1,text:'Nouvelle version'},
         deliveries:[{state:'received'}],reactions:[]};
-    let conflict=false;
+    // Keep the editable row outside every normal five-message refresh.
+    const history=Array.from({length:5},(_,i)=>({...message,id:crypto.randomUUID(),
+        content:{...message.content,text:'Récent '+i}})).concat(message);
+    const exact=[],receipts=[];
+    let conflict=false, unavailable=false, scope='first', archived=false;
     await page.route(base+'/app/v1/**',async route=>{
         const req=route.request(),url=new URL(req.url()),op=url.pathname.split('/').pop();
         const result={items:[]};
         if(op==='contacts.list.v1' && url.searchParams.get('filed')!=='true') result.items=[point];
-        if(op==='messages.list.v1') Object.assign(result,{items:[message],session_until:point.session_until});
+        if(op==='messages.receive.v1') receipts.push(req.postDataJSON());
+        if(op==='messages.list.v1') {
+            const params=url.searchParams;
+            if (params.get('contact_point_id')!==point.id) {
+                return route.fulfill({json:{result:{items:[],session_until:point.session_until}}});
+            }
+            result.history_scope=scope;
+            if (archived) result.archived_at=new Date().toISOString();
+            else result.session_until=point.session_until;
+            if (params.has('message_id')) {
+                exact.push(Object.fromEntries(params));
+                if (unavailable) return route.fulfill({status:404,json:{error:{code:'not_found'}}});
+                result.items=[{...message,unopened:true}];
+            } else {
+                const start=Number(params.get('cursor') || 0),end=start+Number(params.get('limit') || 5);
+                result.items=history.slice(start,end);
+                if (end<history.length) result.next_cursor=String(end);
+            }
+        }
         if(op==='messages.react.v1') {
             const write=req.postDataJSON();
             writes.push(write);
+            if (conflict==='superseded') return route.fulfill({status:200,json:{request_id:write.request_id,
+                result:{id:message.id,reactions:message.reactions,superseded:true}}});
             if(conflict) return route.fulfill({status:409,json:{error:'stale_revision'}});
             const {emojis,comment}=write.input;
             message.reactions=[{mine:true,revision:write.expected_revision+1,emojis,comment},peer];
@@ -33,7 +57,9 @@ module.exports=async function reactions(context,base) {
         await page.setViewportSize({width:320,height:640});
         await page.goto(base+'/app/');
         await page.locator('#rows button').first().click();
-        await page.waitForFunction(()=>active?.authorized);
+        await page.waitForFunction(()=>active?.authorized && active.history.length===5 && !active.syncing);
+        await page.locator('#older').click();
+        await page.waitForFunction(()=>active.history.length===6);
         const dialog=page.locator('#reactionPanel'),save=dialog.locator('.reactionSave');
         const text=dialog.locator('#reactionComment'),strip=page.locator('article .reactionStrip');
         await page.locator('article').first().press('Shift+F10');
@@ -69,10 +95,77 @@ module.exports=async function reactions(context,base) {
         conflict=true;
         await strip.click();
         await dialog.locator('#reactionEmojis').fill('🎉');
+        message.reactions=[{mine:true,revision:4,emojis:['👏'],comment:'Autre écran'},peer];
         await save.click();
         await dialog.getByText(t.reactChanged).waitFor();
         assert.ok(await save.isDisabled());
         assert.deepEqual(writes.map(r=>r.expected_revision),[0,1,2,3]);
+        const target={contact_point_id:point.id,sessions:'continuous',message_id:message.id,limit:'1'};
+        assert.deepEqual(exact,[target]);
+        assert.equal(await strip.innerText(),'👏 ❤️');
+        await dialog.locator('.reactionHead button').click();
+        await strip.click();
+        assert.equal(await text.inputValue(),'Autre écran');
+        conflict=false;
+        await text.fill('Nouvelle réponse');
+        await save.click();
+        await dialog.waitFor({state:'hidden'});
+        assert.equal(writes[4].expected_revision,4);
+        assert.deepEqual(receipts,[]);
+        // A recognized receipt may already have been replaced on another device.
+        conflict='superseded';
+        await strip.click();
+        await text.fill('Révision suivante');
+        message.reactions=[{mine:true,revision:7,emojis:['🤔'],comment:'Déjà remplacée'},peer];
+        await save.click();
+        await dialog.getByText(t.reactChanged).waitFor();
+        assert.ok(await save.isDisabled());
+        assert.equal(await strip.innerText(),'🤔 ❤️');
+        await dialog.locator('.reactionHead button').click();
+
+        const purged=async()=>{
+            await dialog.waitFor({state:'hidden'});
+            assert.equal(await text.inputValue(),'');
+            assert.equal(await dialog.locator('#reactionEmojis').inputValue(),'');
+            assert.equal(await dialog.locator('.reactionPeer').textContent(),'');
+            assert.equal(await dialog.locator('.reactionChoices button').count(),0);
+        };
+        // A refused exact read must withdraw both the open editor and its badge.
+        conflict=unavailable=true;
+        await strip.click();
+        assert.equal(await text.inputValue(),'Déjà remplacée');
+        await save.click();
+        await purged();
+        assert.deepEqual(exact,[target,target,target]);
+        assert.equal(await strip.count(),0);
+        assert.deepEqual(receipts,[]);
+        unavailable=false;
+        const reload=async()=>{
+            await page.waitForFunction(()=>!active.syncing);
+            await page.evaluate(()=>syncHistory(false,true));
+        };
+        scope='second';
+        await reload();
+        await page.locator('#older').click();
+        await strip.click();
+        await text.fill('Brouillon privé');
+        scope='third';
+        await reload();
+        await purged();
+        await page.locator('#older').click();
+        await strip.click();
+        // A direct selection replaces history state without a popstate event.
+        await page.evaluate(next=>select(next),{...point,id:crypto.randomUUID(),name:'Jo'});
+        await purged();
+        await page.waitForFunction(()=>active.authorized && !active.syncing);
+        assert.equal(await strip.count(),0);
+        await page.evaluate(previous=>select(previous),point);
+        await strip.click();
+        archived=true;
+        await reload();
+        await purged();
+        assert.equal(await strip.count(),0);
+        assert.deepEqual(writes.map(r=>r.expected_revision),[0,1,2,3,4,5,7]);
         assert.deepEqual(errors,[]);
     } finally { await page.close(); }
 };

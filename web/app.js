@@ -79,7 +79,7 @@ function throttle(response) {
     const delay = response.headers.get('Retry-After');
     if (response.status !== 429 || !/^[1-9][0-9]?$/.test(delay) || Number(delay)>60) return;
     retryAt = Math.max(retryAt, Date.now()+Number(delay)*1000);
-    throw Object.assign(new Error('rate_limited'),{resumeAt:retryAt});
+    throw Object.assign(new Error('rate_limited'),{status:response.status,resumeAt:retryAt});
 }
 
 async function request(path, write, recent) {
@@ -453,6 +453,7 @@ function renderChat() {
     const history = $('#history');
     if (!$('#threadDrawer')?.open) attachments.resetPreviews();
     const visible = new Map(active.history.map(item => [item.id, item]));
+    reactions.reconcile(visible);
     const revisions = questionBoard.revisions(active), plans = new Map();
     // Removing a focused field dismisses the mobile keyboard even if focus is restored.
     const focused = document.activeElement?.closest('.questionCard')?.closest('article');
@@ -770,6 +771,7 @@ async function syncHistory(older = false, background = false, supplement = false
             chat.point = {...chat.point, capabilities:[], archived_at:result.archived_at || chat.point.session_until};
             if (newlyClosed) recovery.leave(chat);
             if (newlyClosed && active === chat) {
+                reactions.leave();
                 $('#sessionDetails')?.close();
                 $('#messageOptions')?.close();
                 $('#mediaDialog')?.close();
@@ -803,6 +805,7 @@ async function syncHistory(older = false, background = false, supplement = false
         const sameScope = chat.historyScope === result.history_scope;
         if ((!sameScope && chat.historyScope !== undefined) || (!older && !result.items.length && chat.history.length)) {
             quotes.clear();
+            reactions.leave();
             $('#threadDrawer')?.close();
             $('#messageOptions')?.close();
             $('#mediaDialog')?.close();
@@ -916,7 +919,10 @@ async function syncHistory(older = false, background = false, supplement = false
     } catch (error) {
         // The next reads follow by themselves. Only a lasting failure is worth a word.
         if (!currentVisit() || chat.syncEpoch !== epoch) return;
-        if (!older && [403,404].includes(error.status) && typeof forgetPreview==='function') forgetPreview(chat.point.id);
+        if (!older && [403,404].includes(error.status)) {
+            reactions.leave();
+            if (typeof forgetPreview==='function') forgetPreview(chat.point.id);
+        }
         // A refused read withdraws the rows that only the preload had shown.
         if (chat.warm && error.status >= 400 && error.status < 500 && error.status !== 429) {
             chat.history = chat.history.filter(item=>!chat.warm.has(item.id));
@@ -1245,6 +1251,7 @@ function directory(name) {
     pendingDestination = null;
     const change = view !== name;
     if (change && !navigator.onLine) return;
+    if (active) reactions.leave();
     $('#messageOptions')?.close();
     recovery.leave(active);
     $('#threadDrawer')?.close();

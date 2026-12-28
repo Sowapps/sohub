@@ -218,6 +218,23 @@ module.exports = async function dictate(context, base) {
             await mic.tap();
             await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
             assert.match(await field.inputValue(),/^un deux( trois)? \[…\]$/);
+            // A failed final pass can lose just one quiet syllable. The same
+            // duration of digital silence must not report a missing word.
+            for (const level of [.0003,0]) {
+                down = false;
+                await field.fill('');
+                await mic.tap();
+                await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'listening');
+                await feed(1);
+                await page.waitForFunction(() => document.querySelector('#draft').value === 'un deux');
+                down = true;
+                const failed = page.waitForResponse(r => r.url().endsWith('/app/dictation') && r.status()===400);
+                await page.evaluate(value => window.feed(.35,value),level);
+                await mic.tap();
+                await failed;
+                await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
+                assert.equal(await field.inputValue(),level ? 'un deux […]' : 'un deux');
+            }
             down = false;
             // Ninety seconds, with a pause after each phrase. Each final request
             // must contain just the new passage, with every word still in order.
@@ -472,6 +489,62 @@ module.exports = async function dictate(context, base) {
             await page.waitForTimeout(400);
             assert.equal(sizes.length,count);
             assert.equal(sends.length,6);
+            // A correction made during the first final pass survives a trip
+            // through the directory. Both passages finish off-screen. Only
+            // reopening the draft reveals that the first needs a repair.
+            for (const sendEarly of [false,true]) {
+                await field.fill('');
+                await page.evaluate(() => {
+                    window.released = false;
+                    window.restorePhone = {...phone};
+                    const test = window.repair = {lengths:[]};
+                    phone.chosen = () => true;
+                    phone.write = (sound,signal) => {
+                        test.lengths.push(sound.length);
+                        switch (test.lengths.length) {
+                            case 1: return Promise.resolve('Début');
+                            case 2: return new Promise(resolve => { test.final = resolve; });
+                            case 3: return Promise.resolve('Ensuite');
+                            case 4: return new Promise(resolve => {
+                                test.signal = signal;
+                                test.complete = resolve;
+                            });
+                            default: throw new Error('Unexpected dictation pass');
+                        }
+                    };
+                });
+                await mic.tap();
+                await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'listening');
+                await feed(1);
+                await page.waitForFunction(() => document.querySelector('#draft').value === 'Début');
+                await feed(13);
+                await page.waitForFunction(() => !!window.repair.final);
+                await field.fill('Corrigé');
+                await page.locator('#back').tap();
+                await page.waitForFunction(() => window.released && document.querySelector('#dictate').dataset.state === 'writing');
+                await page.evaluate(() => window.repair.final('Début suite'));
+                await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
+                assert.equal(await page.evaluate(() => window.repair.lengths.length),3);
+                await page.locator('#rows .row').first().tap();
+                await page.waitForFunction(() => !!window.repair.complete);
+                assert.equal(await field.inputValue(),'Corrigé','The second passage cannot overtake the correction');
+                const [preview,first,second,rest] = await page.evaluate(() => window.repair.lengths);
+                assert.equal(rest,first-preview);
+                assert.equal(rest+second,13*16000,'Each remaining sample is written once');
+                if (sendEarly) {
+                    await sendVisible('Corrigé');
+                    assert(await page.evaluate(() => window.repair.signal.aborted));
+                    await field.fill('Brouillon suivant');
+                }
+                await page.evaluate(() => window.repair.complete('Suite'));
+                await page.waitForTimeout(400);
+                assert.equal(await field.inputValue(),sendEarly ? 'Brouillon suivant' : 'Corrigé Suite Ensuite');
+                assert.equal(await page.evaluate(() => {
+                    Object.assign(phone,window.restorePhone);
+                    return window.repair.lengths.length;
+                }),4);
+                assert.equal(sends.length,sendEarly ? 7 : 6);
+            }
             // Permission still pending or revoked: do not pulse red or leave the control stuck.
             await page.evaluate(() => {
                 navigator.mediaDevices.getUserMedia = () => new Promise((resolve,reject) => {

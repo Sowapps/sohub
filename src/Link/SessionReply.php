@@ -110,7 +110,12 @@ final readonly class SessionReply implements SessionPublisher, FormFileReader, T
         if ($result->id !== $input->message_id) throw new UnexpectedValueException('Unexpected message.');
         if ($write) {
             $mine = array_values(array_filter($result->reactions, static fn($item) => $item->mine));
-            if (count($mine) !== 1 || $mine[0]->revision !== $args->expected_revision+1
+            if (count($mine) !== 1) throw new UnexpectedValueException('Missing reaction.');
+            if (isset($result->superseded)) {
+                if ($mine[0]->revision <= $args->expected_revision+1) {
+                    throw new UnexpectedValueException('Expected a later reaction.');
+                }
+            } elseif ($mine[0]->revision !== $args->expected_revision+1
                 || $mine[0]->emojis !== $input->emojis || ($mine[0]->comment ?? null) !== ($input->comment ?? null)) {
                 throw new UnexpectedValueException('Unconfirmed reaction.');
             }

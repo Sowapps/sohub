@@ -231,6 +231,8 @@ def reactions(root):
         for target in [peer, outgoing]:
             check(channel.call('sohub_reactions',dict(read,message_id=target))['isError'])
         check(channel.call('sohub_react',dict(update, reply=message))['isError'])
+        symbols = ['🎵'] + [chr(0x1F600+i//32)+'\u200d'+chr(0x1F600+i%32) for i in range(496)]
+        check(channel.call('sohub_react',dict(update, emojis=symbols+['👍']))['isError'])
         check(not gateway.request.called)
         before = dict(id=message, reactions=[other])
         receipt(before)
@@ -243,8 +245,14 @@ def reactions(root):
         receipt(cleared, clear['request'])
         check(verify('react',clear,cleared)['input'] == dict(read,emojis=[]))
         check(gateway.request.call_count == 3 and 'recent' not in link.exchange.state)
+        later = dict(cleared, superseded=True)
+        receipt(later, update['request'])
+        check(verify('react',update,later)['expected_revision'] == 0)
+        receipt(later)
+        check(channel.call('sohub_reactions',read)['isError'])
 
         for bad in [dict(after,id=peer), dict(after,reactions=[other]), dict(after,actor=peer),
+                    dict(after,superseded=True), dict(later,superseded=1),
                     *[dict(after, reactions=items) for items in ([mine,mine], [mine,dict(other,emojis=[])],
                       [dict(mine,actor=message)], [dict(mine,revision=True)], [dict(mine,revision=2)],
                       [dict(mine,mine=1)], [dict(mine,emojis=['👍'])], [dict(mine,comment='wrong')])]]:
