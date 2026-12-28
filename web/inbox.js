@@ -7,10 +7,13 @@
 
 // Hands the page preloaded for a conversation to its opening, once.
 let takeWarm = () => null;
+let primeDirectory, forgetPreview;
 
 function watchInbox(managing, visible, stale) {
     if (!rights.includes('contacts.list')) return;
-    const recent = new Map(), pending = new Map();
+    const capacity = 4;
+    const recent = new Map(), pending = new Map(), candidates = new Map();
+    let candidateEpoch, previewTimer;
     // Full history pages stay in memory, bound to their preview record: they
     // expire, rotate and vanish with it and never reach the saved excerpt.
     const pages = new WeakMap();
@@ -26,6 +29,7 @@ function watchInbox(managing, visible, stale) {
         toast = hint = null;
     };
     function clearPanel() {
+        clearTimeout(previewTimer);
         observer?.disconnect();
         panel?.remove();
         panel = observer = null;
@@ -121,7 +125,7 @@ function watchInbox(managing, visible, stale) {
     function remember(record) {
         recent.delete(record.id);
         recent.set(record.id,record);
-        while (recent.size>4) recent.delete(recent.keys().next().value);
+        while (recent.size>capacity) recent.delete(recent.keys().next().value);
         clearTimeout(expiry);
         expiry = setTimeout(sweep,Math.max(0,recent.values().next().value.until-Date.now()));
     }
@@ -155,11 +159,13 @@ function watchInbox(managing, visible, stale) {
     }
 
     function showPreview() {
-        if (managing || !visible() || !active?.syncing || active.queue.length || active.expanded || panel) return;
+        if (managing || ended || document.hidden || !active || active.queue.length || active.expanded || panel) return;
+        const offline = !navigator.onLine;
+        if (offline ? blocked || active.history.length : !visible() || !active.syncing) return;
         const chat = active, point = chat.point, preview = point.preview;
         const cached = recent.get(point.id);
         const record = cached?.until>Date.now() && cached.latest===preview?.id && point.unread ? cached
-            : preview?.text && !chat.history.length && {
+            : !offline && preview?.text && !chat.history.length && {
                 latest:preview.id,lines:[{text:preview.text,date:preview.created_at,direction:preview.direction}]
             };
         if (!record || point.archived_at || point.preview?.id!==record.latest ||
@@ -167,7 +173,8 @@ function watchInbox(managing, visible, stale) {
         const log = $('#history');
         panel = element('section','');
         panel.id = 'recentInbox';
-        panel.append(element('p',checking));
+        if (!offline) panel.append(element('p',checking));
+        else previewTimer = setTimeout(clearPanel,Math.max(0,record.until-Date.now()));
         for (const line of record.lines) {
             const article = element('article','',line.direction);
             article.append(element('p',line.text));
@@ -180,7 +187,9 @@ function watchInbox(managing, visible, stale) {
         // A background read can leave an empty status unchanged. Observe the
         // real rows and the disabled state of the refresh control as well.
         observer = new MutationObserver(()=>{
-            if (active!==chat || !chat.syncing || chat.authorized || chat.queue.length || $('#conversation').hidden) clearPanel();
+            if (active!==chat || (!offline && (!chat.syncing || chat.authorized))
+                || (offline && (navigator.onLine || chat.history.length))
+                || chat.queue.length || $('#conversation').hidden) clearPanel();
         });
         observer.observe(log,{childList:true});
         observer.observe($('#syncStatus'),{childList:true});
@@ -210,6 +219,7 @@ function watchInbox(managing, visible, stale) {
         if (savedId===id) erase();
         recent.delete(id);
     }
+    if (!managing) forgetPreview = forget;
     // A withdrawn request belongs in history, but a delayed delivery must not summon the reader.
     function relevant(item) {
         if (!item.unopened || item.direction!=='incoming') return false;
@@ -218,16 +228,47 @@ function watchInbox(managing, visible, stale) {
         const now = Date.now() + (typeof clockOffset==='number' ? clockOffset : 0);
         return !item.question_until || Date.parse(item.question_until)>now;
     }
-    async function preload(point, deliveries, epoch) {
+    // The global unread bit need not change when a different device receives a
+    // second conversation. Reuse an authorized list page, never walk its cursor.
+    function ready(point,epoch) {
+        const record = recent.get(point.id);
+        return record?.until>Date.now() && record.latest===point.preview?.id
+            && (managing || pages.get(record)?.epoch===epoch);
+    }
+    if (!managing) primeDirectory = (items,epoch) => {
+        if (ended || stale(epoch)) return;
+        candidates.clear();
+        candidateEpoch = epoch;
+        let remaining = capacity;
+        for (const point of items) {
+            if (point.archived_at || !point.preview || !point.unread || point.id===current()) continue;
+            if (remaining--<=0) break;
+            if (!pending.has(point.id) && !ready(point,epoch)) candidates.set(point.id,point);
+        }
+        // Give an arriving receipt priority over a speculative read.
+        if (candidates.size && !busy && !pending.size) {
+            clearTimeout(timer);
+            timer = setTimeout(()=>flush(epoch,false),120);
+        }
+    };
+    async function preload(point, deliveries, epoch, fromDirectory=false) {
         const id = point.id;
-        update(point);
+        if (!fromDirectory) update(point);
         if (!point.preview || !point.unread || point.archived_at) return forget(id);
-        if (id===current()) return;
+        if (id===current() || !deliveries && ready(point,epoch)) return;
         const query = {contact_point_id:id,sessions:'continuous',limit:5}, started = Date.now();
         // Ask for the row stamps too, so that the opening read stays incremental.
-        const result = await (managing ? read('messages.list',query)
-            : request('messages.list.v1?'+new URLSearchParams(query),undefined,new Map()));
+        let result;
+        try {
+            result = await (managing ? read('messages.list',query)
+                : request('messages.list.v1?'+new URLSearchParams(query),undefined,new Map()));
+        } catch (error) {
+            if ([403,404].includes(error.status)) return forget(id);
+            throw error;
+        }
         if (stale(epoch) || ended || id===current() || pending.has(id)) return;
+        if (fromDirectory && (!point.unread || ![...document.querySelectorAll('#rows .row')].some(row=>
+            row.point?.id===id && row.point.unread && row.point.preview?.id===point.preview.id && !row.point.archived_at))) return;
         if (result.archived_at || (point.session_until && !result.session_until)
             || result.items[0]?.id!==point.preview.id) return forget(id);
         const rows = result.items.slice(0,5).filter(item=>item.contact_point_id===id &&
@@ -251,44 +292,71 @@ function watchInbox(managing, visible, stale) {
         if (!ended && !stale(epoch) && !pending.has(id) && recent.get(id)===record && deliveries &&
             rows.some(item=>deliveries.has(item.id) && relevant(item))) announce(point);
     }
+    async function locate(wanted,epoch,recover) {
+        const found = new Map(), visited = new Set();
+        if (!recover && !wanted.size) return found;
+        // Only a concrete delivery outside the first page warrants pagination.
+        let cursor;
+        do {
+            const query = {sessions:'continuous',limit:100};
+            if (cursor) {
+                if (visited.has(cursor)) throw new Error('Repeated cursor');
+                visited.add(cursor);
+                query.cursor = cursor;
+            }
+            const page = await read('contacts.list',query);
+            if (ended || stale(epoch)) return found;
+            for (const point of page.items) {
+                if (recover && wanted.size<capacity && point.unread && point.id!==current() && !wanted.has(point.id) &&
+                    point.preview && !ready(point,epoch)) wanted.set(point.id,null);
+                if (wanted.has(point.id)) found.set(point.id,point);
+            }
+            cursor = page.next_cursor;
+        } while (cursor && found.size<wanted.size);
+        return found;
+    }
+    async function prepareVisible(epoch) {
+        // One slow conversation must not block its neighbours. Limit parallel
+        // reads and leave the next slot free as soon as a receipt arrives.
+        const queue = [...candidates];
+        let limited = false;
+        async function readNext() {
+            while (queue.length && !limited && !ended && !stale(epoch) && !pending.size) {
+                const [id,point] = queue.shift();
+                if (candidates.get(id)!==point) continue;
+                candidates.delete(id);
+                try { await preload(point,null,epoch,true); }
+                catch (error) {
+                    // A directory refresh retries an unavailable preview.
+                    if (error.status===429) limited = true;
+                }
+            }
+        }
+        await Promise.all([readNext(),readNext()]);
+    }
     async function flush(epoch, recover) {
-        if (busy || ended || stale(epoch) || !pending.size && !recover) return;
+        if (busy || ended || stale(epoch)) return;
+        if (candidateEpoch!==epoch) candidates.clear();
+        if (!pending.size && !recover && !candidates.size) return;
         clearTimeout(timer);
         if (Date.now()<next) {
             timer = setTimeout(()=>flush(epoch,recover),next-Date.now());
             return;
         }
         busy = true;
-        const wanted = new Map([...pending].slice(0,4));
+        const wanted = new Map([...pending].slice(0,capacity));
         for (const id of wanted.keys()) pending.delete(id);
         try {
-            // Only page farther for an actual delivery outside the first page.
-            // A wake after a lost receipt should never crawl the address book.
-            let cursor;
-            const found = new Map(), visited = new Set();
-            do {
-                const query = {sessions:'continuous',limit:100};
-                if (cursor) {
-                    if (visited.has(cursor)) throw new Error('Repeated cursor');
-                    visited.add(cursor);
-                    query.cursor = cursor;
-                }
-                const page = await read('contacts.list',query);
-                if (ended || stale(epoch)) return;
-                for (const point of page.items) {
-                    if (recover && wanted.size<4 && point.unread && point.id!==current() && !wanted.has(point.id) &&
-                        point.preview?.id!==recent.get(point.id)?.latest) wanted.set(point.id,null);
-                    if (wanted.has(point.id)) found.set(point.id,point);
-                }
-                cursor = page.next_cursor;
-            } while (cursor && found.size<wanted.size);
+            const found = await locate(wanted,epoch,recover);
             for (const [id,deliveries] of wanted) {
                 if (ended || stale(epoch)) break;
+                candidates.delete(id);
                 const point = found.get(id);
                 if (point) await preload(point,deliveries,epoch);
                 else forget(id);
                 if (!stale(epoch)) wanted.delete(id);
             }
+            if (candidates.size) await prepareVisible(epoch);
             failures = 0;
         } catch (error) {
             // The delivery receipt can succeed just before the directory goes
@@ -310,7 +378,7 @@ function watchInbox(managing, visible, stale) {
             }
             busy = false;
             next = Date.now()+1000*Math.min(30,Math.max(1,2**(failures-1)));
-            if (pending.size) void flush(epoch,false);
+            if (pending.size || candidates.size) void flush(stale(epoch) ? candidateEpoch : epoch,false);
         }
     }
 
@@ -330,12 +398,17 @@ function watchInbox(managing, visible, stale) {
         close();
         clearPanel();
         clearTimeout(timer);
+        candidates.clear();
         if (ended) pending.clear();
         else for (const id of pending.keys()) pending.set(id,null);
         failures = 0;
     }
     document.addEventListener('visibilitychange',suspend);
-    window.addEventListener('offline',suspend);
+    window.addEventListener('offline',()=>{
+        suspend();
+        if (!managing) queueMicrotask(showPreview);
+    });
+    window.addEventListener('online',clearPanel);
     document.addEventListener('sohub-suspending',()=>{ navigating=true; });
     document.addEventListener('sohub-ended',()=>{
         ended = true;

@@ -187,3 +187,7 @@ Keep the original request intelligible in the thread and its detail view. [Inact
 Look up each action in the [icon catalog](../../web/icons.php). Its use, geometry and optional view size belong together. Reuse an existing entry for the same action. Add an entry and verify its rendered usage before introducing a new one. Keep the accessible name on the control. Progress, quota and countdown rings are live data, not static icons. The launcher mark and identity provider remain separate.
 
 Render the [workshop source](boreal-r29.php) from the project root with `php docs/design/boreal-r29.php`. Publish only the rendered HTML. The icon gallery and example conversation use the same paths as the app. Run `python3 -IB tests/icons.py` and the browser part `boreal` for static geometry and computed color pairs. Contrast checks cover the sampled text, symbols and input boundary in Chromium. They do not measure other native renderers.
+
+## [Unopened recent history](recent-r29.html)
+
+Prepare the five newest messages on a fresh directory observation, even if another device already acknowledged delivery. Keep the current chat, draft and reading position. While offline, show only a short, matching in-memory excerpt for an unvisited conversation. Preserve the existing offline indicator. A preview never marks a message opened. Refresh on recovery. Drop a preview after expiry, withdrawal or an identity change.

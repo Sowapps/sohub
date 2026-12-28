@@ -1,5 +1,9 @@
 # Client and host compatibility
 
+## Two-screen inbox · 28 December 2026
+
+A browser fixture holding the global unread flag true failed to fetch the second unread thread within four seconds on the previous implementation. The [navigation regression](../tests/access/preload-navigation.cjs) replays an unchanged flag, a lost connection and changed content behind an identical preview. With ten new contacts and the first history held back, the fourth now arrives while the first is still pending. Only four histories were requested. The test uses Chromium and a simulated directory, not an Android background transfer.
+
 ## Reaction adapters · 28 December 2026
 
 The local MCP bridge and the remote Claude channel share a [reaction schema](../scripts/remote/exchange.py). Discovery in a new bridge does not change the tools negotiated by an existing agent. Check the actual client before claiming availability. The [local discovery test](../tests/test_mcp_client.py) and [channel test](../tests/standalone-channel.py) cover routing independently. Automatic permissions did not expand. On browsers without Intl.Segmenter, separate keyboard emoji with spaces.

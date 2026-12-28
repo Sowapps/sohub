@@ -138,6 +138,15 @@ module.exports = async function warmRecent(context,base) {
         await page.waitForFunction(()=>!active.history.length);
         assert.equal(await articles.count(),0);
         assert(!opened.includes(refused.point.id));
+        await page.evaluate(()=>{
+            Object.defineProperty(navigator,'onLine',{value:false,configurable:true});
+            window.dispatchEvent(new Event('offline'));
+        });
+        assert.equal(await page.locator('#recentInbox').count(),0,'Refused excerpts cannot reappear offline');
+        await page.evaluate(()=>{
+            delete navigator.onLine;
+            window.dispatchEvent(new Event('online'));
+        });
         await goHome();
 
         // Another preview in the directory discards the preload.

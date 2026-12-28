@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoHub · Reprise du fil</title>
+<link rel="stylesheet" href="../../web/app.css">
+<link rel="stylesheet" href="../../web/inbox.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:0;border:0;display:block;font:16px/1.45 system-ui}
+main{padding:0;width:min(100%,620px);margin:auto;height:100dvh;display:flex;flex-direction:column;background:white}
+header,footer{display:flex;align-items:center;gap:12px;padding:12px 15px}
+header{border-bottom:1px solid var(--line)}
+header strong{flex:1}
+#conversation{display:flex;flex:1;flex-direction:column;min-height:0;padding:0 12px}
+#recentInbox{display:flex;flex-direction:column;gap:10px;margin:0!important;padding:0!important}
+article{margin:0;width:fit-content;padding:10px 13px;border-radius:16px;background:#f3f2ef;max-width:94%}
+.outgoing{align-self:flex-end;background:#ffeddf}
+article small{display:block;color:var(--muted);font-size:12px}
+button,input{font:inherit;min-height:44px;border-radius:14px;padding:8px 12px}
+button{color:var(--accent);border:0;background:#f5f1ee;cursor:pointer}
+input{flex:1;min-width:0;border:1px solid var(--line)}
+footer button{border-radius:50%}
+</style>
+<main><header><span>←</span><strong>ADP OS Claude</strong><button type="button" aria-label="Simuler le retour du réseau">↻</button></header>
+<div id="conversation"><section id="recentInbox"><p id="state">Hors ligne · Dernière mise à jour à 16:02</p>
+<article>La vérification du lot est terminée.<small>15:58</small></article>
+<article class="outgoing">Et sur Android ?<small>15:59</small></article>
+<article>Le fil reste visible au réveil.<small>16:00</small></article>
+<article class="outgoing">Même sans réseau ?<small>16:01</small></article>
+<article>Oui, je retrouve les cinq derniers messages.<small>16:02</small></article>
+</section></div>
+<footer><span>＋</span><input aria-label="Message" value="Mon brouillon"><button type="button" disabled>↑</button></footer></main>
+<script>
+document.querySelector('header button').onclick=()=>{
+ const status=document.querySelector('#state');
+ status.textContent='Mise à jour…';
+ setTimeout(()=>{status.hidden=true;document.querySelector('article:last-child').textContent='La conversation est à jour.'},700);
+};
+</script></html>

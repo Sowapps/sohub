@@ -916,6 +916,7 @@ async function syncHistory(older = false, background = false, supplement = false
     } catch (error) {
         // The next reads follow by themselves. Only a lasting failure is worth a word.
         if (!currentVisit() || chat.syncEpoch !== epoch) return;
+        if (!older && [403,404].includes(error.status) && typeof forgetPreview==='function') forgetPreview(chat.point.id);
         // A refused read withdraws the rows that only the preload had shown.
         if (chat.warm && error.status >= 400 && error.status < 500 && error.status !== 429) {
             chat.history = chat.history.filter(item=>!chat.warm.has(item.id));
@@ -1195,6 +1196,7 @@ async function readList(append, background, name, pages) {
         directoryMissed = 0;
         const late = lateRead(epoch);
         if (late) for (const item of page.items) holdActivity(item.activity);
+        else if (view==='contacts' && typeof primeDirectory==='function') primeDirectory(page.items,epoch);
         const visible = page.items.some(item => !item.archived_at) || (!connectionStarted && page.items.length);
         const focusedId = background && !append && $('#rows').contains(document.activeElement)
             ? document.activeElement.closest('.row')?.point?.id : null;
