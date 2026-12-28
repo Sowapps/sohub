@@ -264,3 +264,9 @@ fixture server and ownership before intervening. Never stop a client by its exec
 ## Workstation channel
 
 Follow the [installation and enrollment procedure](../../docs/workstation.md#server-enrollment). The authorized deployment owner can inspect a single untrusted receipt with `python3 -IB scripts/dev/enroll-workstation.py --inspect "$RECEIPT"`. Use `--verified-request` only with the receipt and digest obtained independently from the authenticated workstation administrator. No workstation credential belongs on the development host. Run `bash scripts/dev/checks.sh offers` for the isolated transport and enrollment commands with PostgreSQL and `python3 -IB tests/workstation.py` for the offline probe and ownership checks. Neither command changes a deployed workstation.
+
+## Untimed delivery
+
+For [an approved delivery followed by analysis](../../docs/governance/planning.md#delivery-and-opening-without-a-minimum), use `python3 -IB scripts/dev/evidence.py delivery N` instead of starting the penultimate lot with `start N`. The journal checks position, prior dispositions and the absence of a minimum. The supervisor checks the meaning of the two lots against the approved card. Recheck earlier cases at the integrated revision, then finish delivery and open the final lot normally. Only the shipping gate can precede analysis. A missing opening prevents closure.
+
+An extended exercise above 180 switches requires the explicit `SOHUB_EXTENDED_RUN=1` setting in the scheduled job. The setting does not grant approval. Release and stable checks retain their standard counts. Run `python3 -IB tests/evidence.py` for both controls.

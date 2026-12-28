@@ -43,6 +43,12 @@ Review earlier measurements before estimating. Separate reusable work, newly add
 - Derive progress from distinct pending outcomes in the [current release register](v1.1.md). Count each once, regardless of how many interfaces, tests or tasks it touches. Development plans should deliver a meaningful journey and target at least 5% of the current release scope. Go further when the work supports it. Research, documentation, tooling and verification alone earn no product credit.
 - When revising a plan, compare retained, added and removed outcomes and the time attributed to each. Explain changes in estimates with evidence. Preserve previous forecasts. Use the [calculator](../../scripts/dev/README.md) when helpful. Arithmetic cannot validate feasibility.
 
+## Delivery and opening without a minimum
+
+The supervisor may run independent regular lots together. Count parallel wall time once in the plan forecast. Record lot observations when they happen. When the approved last two lots are delivery followed by analysis alone, mark the [delivery boundary](../../scripts/dev/README.md#untimed-delivery) after every regular lot is complete. Refresh stale proofs there. Finish delivery before starting analysis. A partial report needs every gap recorded. Closing still requires the opening review. Never use this mode to omit a regular lot or to change a minimum.
+
+Use the release exercise for ordinary checks, including during the day. Schedule a longer exercise only for a stated unanswered question, with a measured cost per cycle and a time bound. No long run on the daytime critical path without explicit approval. If the estimate does not fit, report what the short exercise proves and retain the untested case.
+
 ## Optional minimum duration
 
 If the operator sets a minimum duration, the approved clock runs continuously from GO, including interruptions. Start one regular lot at a time in proposal order. Parallel assignments belong only to that lot. At or after the threshold finish the regular lot in progress and its acceptance, then carry forward every unstarted regular lot. A lot finished exactly at the threshold leaves no work in progress. Never pad a plan. If all approved work is exhausted, say so. Always complete the delivery checks separately and then the final opening review, even after the threshold. Only explicit operator instructions can waive opening. Opening analyzes next steps against original uses or, when covered, reviews code, performance or security. It neither ships nor implements.

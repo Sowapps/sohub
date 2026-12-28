@@ -1,6 +1,10 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 28 December 2026 · Short exercises and untimed delivery
+
+Following the operator's report of an unexpected 55-minute exercise and clarification that opening is analysis alone, [the supervisor practice](planning.md#delivery-and-opening-without-a-minimum) applies to both clients. It replaces unrestricted experimental endurance counts and reopening every earlier lot solely to refresh evidence on an untimed delivery. No change to release coverage, approval, minimum clocks or the scope inventory. [The journal checks and exercise refusal](../../scripts/dev/README.md#untimed-delivery) enforce the structural rules. The schedule and estimate remain human checks.
+
 ## 28 December 2026 · Minimum duration and independent opening
 
 The operator requested an optional minimum measured from GO and clarified that delivery and final analysis are separate. For both supervisors, [planning](planning.md#optional-minimum-duration) supersedes overlapping regular lots and completion of the full reserve only for this mode. Opening remains mandatory on every plan unless the operator explicitly waives it. Earlier approvals keep their frozen inventory.

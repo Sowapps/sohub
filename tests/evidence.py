@@ -6,8 +6,16 @@ import io
 import json
 from pathlib import Path
 import runpy
+import os
+import subprocess
 import tempfile
 
+checks = Path(__file__).resolve().parents[1]/'scripts/dev/checks.sh'
+for count in ('1440','0','-1','1x'):
+    refusal = subprocess.run(['bash',checks,'endurance'],capture_output=True,env=dict(os.environ,
+        SOHUB_ENDURANCE=count,SOHUB_EXTENDED_RUN='0'))
+    assert refusal.returncode == 2 and not refusal.stdout
+    assert (b'Extended exercise' if count == '1440' else b'Invalid endurance') in refusal.stderr
 gate = runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/dev/evidence.py'))
 with tempfile.TemporaryDirectory() as work:
     folder = Path(work).resolve()
@@ -179,4 +187,20 @@ with tempfile.TemporaryDirectory() as work:
         assert original == events.read_bytes()
     gate['append'](folder,record,delivery[0].copy(),head)
     assert events.read_bytes().startswith(original)
-print('Minimum clock, restart, delivery, opening, waiver and carry-over passed.')
+    print('Minimum clock, restart, delivery, opening, waiver and carry-over passed.')
+
+    # A supervisor may mark the penultimate lot as delivery for an untimed plan.
+    # This never permits omitting earlier work or closing before final analysis.
+    record['baseline'] = save('Timed.scope.json',{k:v for k,v in scope.items() if k!='minimum'})
+    regular = batch(1,1,2)+batch(2,2,3)
+    ship = [dict(delivery[0],status='delivery'),delivery[1]]
+    test(one+ship,phase='publish',denied=True)
+    record['review'].pop('delivery',None)
+    test(regular+ship,phase='publish',denied=True)
+    record['review']['delivery']='partial'
+    test(regular+ship,phase='publish')
+    test(regular+ship+opening,phase='work',denied=True)
+    test(regular+ship+delivery[2:],denied=True)
+    test(regular+ship+[dict(one[1],at=70)]+delivery[2:]+opening)
+    test(regular+ship+delivery[2:]+opening+[dict(one[1],at=80)],denied=True)
+print('Untimed delivery requires every regular lot and preserves the final opening review.')

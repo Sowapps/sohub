@@ -48,6 +48,14 @@ case "$action" in
     *) echo 'Usage: checks.sh status|review NAME|log RUN|archive[-core|-access1|-access2|-phone|-web1|-web2|-web3]|restore|remote|endurance|inbox|activity|offers|sharing|interactions|window|browser|account|codex|claude|outage|permission|terminal|console' >&2; exit 2 ;;
 esac
 [[ $# == 1 ]] || exit 2
+if [[ $action == endurance ]]; then
+    cycles=${SOHUB_ENDURANCE:-20}
+    if [[ ! $cycles =~ ^[1-9][0-9]{0,5}$ ]]; then echo "Invalid endurance count" >&2; exit 2; fi
+    if (( cycles > 180 )) && [[ ${SOHUB_EXTENDED_RUN:-} != 1 ]]; then
+        echo "Extended exercise requires a separately scheduled run. The release suite uses 20 cycles." >&2
+        exit 2
+    fi
+fi
 python3 -IB scripts/dev/authority.py --hook verify
 # Keep cleanup and the completion record with the exercise, independently
 # of the terminal process group used by the interactive launcher.

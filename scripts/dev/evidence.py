@@ -125,6 +125,7 @@ def assess(directory, record, revision, phase, now=None, quiet=False, candidate=
     entries = location(directory, record['plan'], 'events.jsonl')
     latest, opened, ended, actual = {}, {}, {}, {}
     window = minimum_window(data, record) if 'minimum' in data else None
+    untimed_delivery = None
     waived = False
     previous = start
     events = [json.loads(line, object_pairs_hook=unique) for line in read(entries).splitlines()] if entries.exists() else []
@@ -142,9 +143,21 @@ def assess(directory, record, revision, phase, now=None, quiet=False, candidate=
                     and not waived and text(event.get('source')))
             waived = True
             continue
+        # Explicit boundary for an approved plan without a minimum. Unlike
+        # the timed mode this never carries forward unfinished regular work.
+        if status == 'delivery':
+            require(window is None and untimed_delivery is None and len(lots) >= 2)
+            require(type(event['lot']) is int and event['lot'] == len(lots)-1)
+            untimed_delivery = len(lots)-2
+            require(set(opened) == set(ended) == set(range(untimed_delivery)))
+            status = 'start'
         if status in ('start', 'finish', 'reopen'):
             require(type(event['lot']) is int)
             i = event['lot'] - 1
+            if untimed_delivery is not None:
+                require(i >= untimed_delivery and status != 'reopen')
+                if i > untimed_delivery:
+                    require(untimed_delivery in ended)
             if window and status != 'finish':
                 require(not waived and status == 'start' and next_lot(window, opened, ended, at) == i)
             require(1 <= event['lot'] <= len(lots))
@@ -166,7 +179,8 @@ def assess(directory, record, revision, phase, now=None, quiet=False, candidate=
         require(key in keys and keys[key] in opened)
         # Revalidate delivered behavior against the integrated revision without
         # pretending earlier lots were running concurrently with delivery.
-        review = window and window[1] in opened and window[1] not in ended
+        delivery_index = window[1] if window else untimed_delivery
+        review = delivery_index in opened and delivery_index not in ended
         require(keys[key] not in ended or review)
         require(status in ('passed', 'blocked', 'failed'))
         if status != 'passed':
@@ -189,6 +203,9 @@ def assess(directory, record, revision, phase, now=None, quiet=False, candidate=
             require(delivery in opened)
         if waived or (opening not in opened and shipping):
             required.remove(opening)
+    elif untimed_delivery is not None and phase in ('release', 'publish', 'deploy'):
+        require(untimed_delivery not in ended)
+        required.remove(untimed_delivery+1)
     expected = {key for key, i in keys.items() if i in required}
     missing = expected - latest.keys()
     stale = {k for k, item in latest.items() if item['status'] == 'passed'} - passed
@@ -243,7 +260,7 @@ def command(root, args):
             require(record == json.loads(read(directory/'active.json')))
             if args[0] == 'waive-opening' and len(args) == 2:
                 event = dict(status='waive-opening', source=args[1])
-            elif args[0] in ('start', 'finish', 'reopen') and len(args) == 2:
+            elif args[0] in ('start', 'finish', 'reopen', 'delivery') and len(args) == 2:
                 lot = int(args[1])
                 event = dict(status=args[0], lot=lot)
             else:
