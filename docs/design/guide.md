@@ -1,5 +1,9 @@
 # Interface guide
 
+## [Boréal color review](boreal-r30.html)
+
+Compare the blue and sea-green preview in light, dark and system modes. Keep both paths of the installed SH mark. Review the palette separately before applying it anywhere in the app.
+
 ## [In-thread tools and status](controls-r30.html)
 
 Keep the conversation visible. An active plan or device job uses one status row under the header. Keep the latest accepted plan separate from proposals and expose progress requests through quick actions. A visible recovery indicator accompanies cached messages. Compare quota treatments without enabling a new alert by default. Keep controls with the object they change, including the code block, microphone and reaction comment.
@@ -192,7 +196,9 @@ Keep the original request intelligible in the thread and its detail view. [Inact
 
 [Preview Boréal](boreal-r29.php) in all three modes before selecting a direction. The choice belongs to the prototype only. SSO keeps its own identity. Compare the same conversation and controls. A different palette must not rearrange them. Show default and secondary lots using a small difference in emphasis, equally legible. The project assigns the meaning, which must also be written in the lot label.
 
-Look up each action in the [icon catalog](../../web/icons.php). Its use, geometry and optional view size belong together. Reuse an existing entry for the same action. Add an entry and verify its rendered usage before introducing a new one. Keep the accessible name on the control. Progress, quota and countdown rings are live data, not static icons. The launcher mark and identity provider remain separate.
+Look up the shape in the [icon catalog](../../web/icons.php) before adding a control. Give each drawing a singular name and keep its geometry and optional view size in one entry. Describe each application action separately in that drawing’s `uses` map. For example, `device` illustrates the devices list. Playback and reopening a session both use `play`. Add another use to an existing drawing whenever it fits. Check the rendered result in the [gallery](boreal-r29.php#icons). The static tests reject duplicate paths and ambiguous action names. Reviewers check the meaning of each drawing name.
+
+Keep the accessible name on the control. Progress, quota and countdown rings display live data. The launcher mark and identity provider remain separate.
 
 Render the [workshop source](boreal-r29.php) from the project root with `php docs/design/boreal-r29.php`. Publish only the rendered HTML. The icon gallery and example conversation use the same paths as the app. Run `python3 -IB tests/icons.py` and the browser part `boreal` for static geometry and computed color pairs. Contrast checks cover the sampled text, symbols and input boundary in Chromium. They do not measure other native renderers.
 

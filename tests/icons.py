@@ -49,9 +49,18 @@ def geometry(fragment):
 
 def validate(catalog):
     seen = {}
+    uses = set()
     for name, icon in catalog.items():
-        if not isinstance(icon.get("use"), str) or not icon["use"].strip():
+        if not re.fullmatch(r"[a-z][A-Za-z0-9]*", name):
+            raise ValueError("invalid drawing name")
+        if not isinstance(icon.get("uses"), dict) or not icon["uses"]:
             raise ValueError(f"{name} needs a use")
+        for action, purpose in icon["uses"].items():
+            if not re.fullmatch(r"[a-z][A-Za-z0-9]*", action) or not isinstance(purpose, str) or not purpose.strip():
+                raise ValueError(f"{name} needs a named use")
+            if action in uses:
+                raise ValueError(f"{action} already has a drawing")
+            uses.add(action)
         if not isinstance(icon.get("dynamic", False), bool):
             raise ValueError(f"{name} needs a boolean dynamic flag")
         shape = geometry(icon["svg"])
@@ -63,9 +72,21 @@ def validate(catalog):
 class IconTests(unittest.TestCase):
     def test_catalog(self):
         php = 'echo json_encode(require "web/icons.php", JSON_THROW_ON_ERROR);'
-        catalog = json.loads(subprocess.check_output(["php", "-r", php], cwd=ROOT))
+        registry = json.loads(subprocess.check_output(["php", "-r", php], cwd=ROOT))
+        catalog = registry["drawings"]
         self.assertTrue(catalog)
         validate(catalog)
+        expected = {action: {"drawing": name, "use": purpose, "svg": item["svg"], "size": item.get("size", 24)}
+                    for name, item in catalog.items() for action, purpose in item["uses"].items()}
+        self.assertEqual(expected, registry["symbols"])
+        for drawing, actions in {
+            "play": ["open", "firstUnread", "reopen", "unfile"],
+            "device": ["devices"],
+            "clipboard": ["copy", "paste"],
+        }.items():
+            for action in actions:
+                self.assertEqual(expected[action]["drawing"], drawing)
+                self.assertNotIn(action, catalog)
 
         web = ROOT / "web"
         scripts = "\n".join(f.read_text() for f in web.glob("*.js"))
@@ -76,20 +97,23 @@ class IconTests(unittest.TestCase):
             if icon.get("reserved"):
                 self.assertNotIn("dynamic", icon)
             else:
-                self.assertTrue(f"'{name}'" in (scripts if icon.get("dynamic") else templates), name)
+                for action in icon["uses"]:
+                    self.assertIn(f"'{action}'", scripts if icon.get("dynamic") else templates, action)
             for path in ET.fromstring(f"<svg>{icon['svg']}</svg>").iter("path"):
                 self.assertFalse(path.get("d") in scripts + templates, f"Use the {name} icon")
 
     def test_refusals(self):
-        icon = {"use": "Add", "svg": '<path d="M1 2h3"/>'}
+        icon = {"uses": {"add": "Add"}, "svg": '<path d="M1 2h3"/>'}
         for mutation, error in [
-            ({"use": " "}, "needs a use"),
+            ({"uses": {}}, "needs a use"),
+            ({"uses": {"other": " "}}, "needs a named use"),
+            ({"uses": {"add": "Another action"}}, "already has a drawing"),
             ({"svg": '<path d="M1,2 h3"/>'}, "duplicates"),
             ({"svg": '<path d="M1 2h4" onclick="run()"/>'}, "unexpected attributes"),
             ({"svg": '<path d="M1 2 https://example.org/"/>'}, "invalid path data"),
         ]:
             with self.subTest(mutation=mutation), self.assertRaisesRegex(ValueError, error):
-                validate({"add": icon, "other": {**icon, **mutation}})
+                validate({"plus": icon, "other": {"uses": {"other": "Another action"}, **mutation}})
 
 
 if __name__ == "__main__":

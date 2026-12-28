@@ -1,5 +1,15 @@
 # Release scope and deferred work
 
+## Android continuity · v1.2.0-r30 development candidate · 28 December 2026
+
+One web, workstation and Android candidate. The v1.1 implementation denominator stays unchanged. No stable publication decision. See the [acceptance exercises](acceptance.md).
+
+- The browser worker can continue a locally committed Android send while the page is closed. Observe real locked-screen transfer, connectivity changes, return and notification delivery before claiming device acceptance. A session name can be visible on a locked screen.
+- Paired agents can [read long input](../agent.md#reading-a-long-mobile-message) via the updated bridge. Require the active route and every page before marking start. Keep the written status with both check marks. [Work reports](../protocol/operations.md) need adoption by the sender. A GO alone proves approval.
+- The [interaction study](../design/controls-r30.html) covers progress, dictation and code blocks. Reactions use a shared picker and a short comment recorder. Keep the [blue Boréal study](../design/boreal-r30.php) separate until the operator chooses a palette. No theme or account branding change.
+- Next speech evaluation should compare French substitutions, unsupported words during silence and spurious trailing English on each provider. Preserve intentional mixed-language speech. Check the eraser and delayed responses separately.
+- Retain the r29 launch, plan style and quota decisions for their own reviews. Compare the quiet gauge with the transient reminder and verify user preference before changing the default.
+
 ## Sessions and interactions · v1.2.0-r29 development candidate · 28 December 2026
 
 Keep one candidate for web, workstation and Android. The v1.1 implementation denominator stays unchanged. No stable publication decision. See the [acceptance cases](acceptance.md).

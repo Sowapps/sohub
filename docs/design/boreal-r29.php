@@ -2,9 +2,9 @@
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
 declare(strict_types=1);
 
-$catalog = require __DIR__.'/../../web/icons.php';
-$glyph = static function(string $id) use ($catalog): string {
-    $item = $catalog[$id];
+['drawings'=>$catalog,'symbols'=>$symbols] = require __DIR__.'/../../web/icons.php';
+$glyph = static function(string $action) use ($symbols): string {
+    $item = $symbols[$action];
     $side = $item['size'] ?? 24;
     return '<svg aria-hidden="true" viewBox="0 0 '.$side.' '.$side.'">'.$item['svg'].'</svg>';
 };
@@ -15,10 +15,10 @@ $glyph = static function(string $id) use ($catalog): string {
 <style>
 :root {
     color-scheme:light dark;
-    --floor:light-dark(#eff1fa,#0e1221);
-    --surface:light-dark(#ffffff,#191e31);
-    --ink:light-dark(#171c38,#f3f5ff);
-    --primary:light-dark(#4838c2,#b6adff);
+    --floor:light-dark(<?= $palette['floor'] ?? '#eff1fa,#0e1221' ?>);
+    --surface:light-dark(<?= $palette['surface'] ?? '#ffffff,#191e31' ?>);
+    --ink:light-dark(<?= $palette['ink'] ?? '#171c38,#f3f5ff' ?>);
+    --primary:light-dark(<?= $palette['primary'] ?? '#4838c2,#b6adff' ?>);
     --onPrimary:var(--surface);
     --success:light-dark(#066659,#57debf);
     --attention:light-dark(#934800,#ffbe72);
@@ -46,6 +46,11 @@ small,.meta{font-size:13px;color:var(--muted)}
 header{margin-bottom:20px;flex-wrap:wrap}
 .identity{gap:12px}.logo{width:44px;height:44px;display:grid;place-items:center;isolation:isolate;position:relative;font-size:17px;font-weight:840;letter-spacing:-.08em;color:var(--onPrimary)}
 .logo:before{content:'';position:absolute;inset:0;border-radius:16px 16px 16px 4px;background:var(--band);z-index:-1}
+<?php if (isset($mark)): ?>
+.logo { --mark:#075c90; color:var(--ink) }
+.logo:before{display:none}
+.logo>svg{width:100%;height:100%;stroke:none;fill:none;border-radius:10px}
+<?php endif ?>
 .brand small{display:block}
 .choice{padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:16px}
 button{color:inherit;background:none;border:0;border-radius:12px;padding:0 16px;min-height:44px;font:inherit;font-weight:600;cursor:pointer}
@@ -104,7 +109,7 @@ footer{padding:18px 3px;color:var(--muted);font-size:13px;flex-wrap:wrap}
 </style></head>
 <body><main>
 <header>
-<div class="identity"><div class="logo">SH</div><div class="brand"><h1>Boréal</h1><small>Atelier SoHub · Aperçu</small></div></div>
+<div class="identity"><div class="logo"><?= $mark ?? 'SH' ?></div><div class="brand"><h1>Boréal</h1><small>Atelier SoHub · Aperçu</small></div></div>
 <div class="choice" role="group" aria-label="Thème de la maquette">
 <button type="button" data-choice="light" aria-pressed="false">Clair</button>
 <button type="button" data-choice="dark" aria-pressed="false">Sombre</button>
@@ -118,7 +123,7 @@ footer{padding:18px 3px;color:var(--muted);font-size:13px;flex-wrap:wrap}
 </div>
 <div class="thread">
 <div class="bubble me">Tu peux préparer la suite pour Android ?<small>14:06 · Lu</small></div>
-<div class="bubble">Oui, les cinq derniers messages sont disponibles hors ligne.
+<div class="bubble">Oui, le fil se prépare dès la notification.
 <div class="reactions">👍 ✨ <?= $glyph('comment') ?></div></div>
 <div class="bubble plan">
 <h2>Reprise mobile</h2><p>Retrouver le fil en quittant le mode avion.</p>
@@ -137,7 +142,7 @@ footer{padding:18px 3px;color:var(--muted);font-size:13px;flex-wrap:wrap}
 </section>
 <section class="card">
 <h2>Notification</h2><p>Le nom de la session en titre. Le pictogramme indique la nature de la demande.</p>
-<div class="notification"><div class="logo">SH<span class="badge"><?= $glyph('actions') ?></span></div><div><strong>ADP OS Claude</strong><small>Formulaire à compléter</small></div></div>
+<div class="notification"><div class="logo"><?= $mark ?? 'SH' ?><span class="badge"><?= $glyph('actions') ?></span></div><div><strong>ADP OS Claude</strong><small>Formulaire à compléter</small></div></div>
 </section>
 <section class="card">
 <h2>Deux styles de lot</h2><p>SoHub utilise une légère teinte menthe pour l’ouverture. Chaque projet peut attribuer ce style à un autre usage.</p>
@@ -146,7 +151,10 @@ footer{padding:18px 3px;color:var(--muted);font-size:13px;flex-wrap:wrap}
 </div>
 <details id="icons"><summary>Icônes et usages · <?= count($catalog) ?></summary>
 <ul lang="en"><?php foreach ($catalog as $id=>$item): ?>
-<li><?= $glyph($id) ?><div><strong><?= htmlspecialchars($id) ?></strong><small><?= htmlspecialchars($item['use']) ?></small></div></li>
+<li><?= $glyph(array_key_first($item['uses'])) ?><div><strong><?= htmlspecialchars($id) ?></strong>
+<?php foreach ($item['uses'] as $action=>$purpose): ?>
+<small><?= htmlspecialchars($action.' · '.$purpose) ?></small>
+<?php endforeach ?></div></li>
 <?php endforeach ?></ul></details>
 <footer><span>Maquette uniquement · Aucun réglage enregistré</span><a href="#top">Haut de page</a></footer>
 </main>

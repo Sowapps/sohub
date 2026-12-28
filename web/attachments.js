@@ -188,7 +188,7 @@ const attachments = (() => {
         if (items.length>count && navigator.clipboard?.read) items.push(button(t.pasteImage,()=>{
             dialog.close();
             selecting(chat,()=>paste(chat));
-        },'copy'));
+        },'paste'));
         if (items.length>count) items.push(element('p',t.imageLimit));
         if (steerable(chat)) items.push(guidanceSwitch(chat));
         if (!timingOnly && window.SoHubActions?.available(chat)) {

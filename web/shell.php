@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Sowapps\SoHub\Protocol\Operation;
 
-$symbols = require __DIR__.'/icons.php';
+$symbols = (require __DIR__.'/icons.php')['symbols'];
 
 $escape = static fn (string $text) => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $label = static fn (string $key) => $escape($copy[$key]);

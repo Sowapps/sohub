@@ -278,15 +278,15 @@ const sessions = (() => {
     }
     function entries(point) {
         if (!rights.includes('messages.list')) return [];
-        const first = point.first_unread_id ? [{icon:'open', label:t.firstUnread,
+        const first = point.first_unread_id ? [{icon:'firstUnread', label:t.firstUnread,
             run:()=>select(point,null,false,point.first_unread_id)}] : [];
         if (!mine(point)) return first;
-        const list = [point.filed ? {side: 'left', leaves: true, icon: 'open', label: t.unfileSession, run: () => act(point, 'unfile', t.sessionUnfiled)}
+        const list = [point.filed ? {side: 'left', leaves: true, icon: 'unfile', label: t.unfileSession, run: () => act(point, 'unfile', t.sessionUnfiled)}
             : {side: 'left', leaves: true, icon: 'file', label: t.fileSession, run: () => act(point, 'file', t.sessionFiled)}];
         if (!point.archived_at) list.push({side: 'right', icon: 'close', danger: true, label: t.closeSession, run: () => touch.menu(t.closeQuestion, [
             {icon: 'close', danger: true, label: t.closeSession, run: () => act(point, 'close', t.sessionClosed)},
             {icon: 'dismiss', label: t.cancel}], t.closeHelp)});
-        else if (rights.includes('services.enroll')) list.push({side: 'right', icon: 'open', label: t.reopenSession, run: () => reopen(point)});
+        else if (rights.includes('services.enroll')) list.push({side: 'right', icon: 'reopen', label: t.reopenSession, run: () => reopen(point)});
         return [...first, ...list];
     }
 

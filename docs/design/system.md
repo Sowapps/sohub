@@ -1,5 +1,9 @@
 # Visual system · proposal
 
+## [Boréal color review](boreal-r30.html)
+
+The installed SVG supplies the geometry. Only the first stroke changes color. Keep drawing names singular and describe all actions separately in the catalogue. Test the SVG paths against the installed asset at each review.
+
 ## [In-thread tools and status](controls-r30.html)
 
 Use the same compact sheet for session controls and the emoji catalogue. Put immediate actions first and group timing settings. Retain a readable title and a custom stage even without a percent. A command copy acts only on its code element. Show the eraser only during dictation. Keep an accessible name on icon-only controls. The short emoji row starts with selected reactions, then personal recents and frequent choices without duplicates.
@@ -330,7 +334,7 @@ Use a single compact summary per message with a 44 px hit area, one total per id
 
 One set of semantic color roles derives from mode-specific bases. Indigo identifies the primary action, mint confirms a positive state and lavender distinguishes outgoing messages. System mode observes the device while open. Use the same values for the same meaning. Validate text at 4.5:1 and control boundaries, focus and meaningful non-text at 3:1. Keep explicit status labels in both modes. Keep the product palette until operator approval.
 
-The catalog stores static shapes once with English usage and a default 24-unit view. The consumer controls size, stroke and state. Sender data can select only an allowed action kind. Native status icons use the SH silhouette. A small event marker in the lower right of the larger notification artwork is a proposal only. The session name identifies the sender.
+The [icon catalog](guide.md#theme-preview-and-icon-ownership) stores each shape once with its application uses in English and a default 24-unit view. The consumer controls size, stroke and state. Sender data can select only an allowed action kind. Native status icons use the SH silhouette. A small event marker in the lower right of the larger notification artwork is a proposal only. The session name identifies the sender.
 
 ## [Recent messages during an outage](recent-r29.html)
 

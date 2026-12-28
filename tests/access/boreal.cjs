@@ -6,9 +6,12 @@ const {execFileSync}=require('node:child_process');
 module.exports=async function boreal(context) {
     const page=await context.newPage();
     try {
-        const html=execFileSync('php',[require('node:path').resolve(__dirname,'../../docs/design/boreal-r29.php')],{encoding:'utf8'});
+        const html=execFileSync('php',[require('node:path').resolve(__dirname,'../../docs/design/boreal-r30.php')],{encoding:'utf8'});
         assert.equal(new Set(html.match(/#[0-9a-f]{6}\b/ig)).size,html.match(/#[0-9a-f]{6}\b/ig).length);
         await page.setContent(html);
+        const expected=require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../../web/icon.svg'),'utf8');
+        assert.deepEqual(await page.locator('.identity .logo svg path').evaluateAll(nodes=>nodes.map(el=>el.getAttribute('d'))),
+            [...expected.matchAll(/ d="([^"]+)"/g)].map(match=>match[1]));
         const names={light:'Clair',dark:'Sombre'};
         const current=page.locator('#current');
         for(const width of [320,390,1024]){
@@ -56,5 +59,11 @@ module.exports=async function boreal(context) {
         await page.locator('a[href="#icons"]').click();
         await page.locator('#icons[open] li').first().waitFor();
         assert.ok(await page.locator('#icons li svg[aria-hidden=true]').count()>=40);
+        const drawing = name => page.locator('#icons li').filter({has:page.getByText(name,{exact:true})});
+        assert.equal(await drawing('play').count(),1);
+        for (const action of ['open','firstUnread','unfile','reopen']) {
+            assert.ok((await drawing('play').innerText()).includes(action+' · '));
+        }
+        assert.ok((await drawing('device').innerText()).includes('devices · '));
     } finally {await page.close();}
 };

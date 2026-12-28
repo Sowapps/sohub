@@ -2,12 +2,13 @@
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
 declare(strict_types=1);
 
-$symbols = require __DIR__.'/icons.php';
+['drawings'=>$drawings,'symbols'=>$symbols] = require __DIR__.'/icons.php';
 // Only build labels and constants in this language-specific, reusable template.
 ?>
             <template id="chatIcons">
-                <?php foreach ($symbols as $key => $symbol): if (!empty($symbol['dynamic'])): ?>
-                    <svg id="icon-<?= $escape($key) ?>" aria-hidden="true" viewBox="0 0 24 24"><?= $symbol['svg'] ?></svg>
+                <?php foreach ($drawings as $key => $symbol): if (!empty($symbol['dynamic'])): ?>
+                    <svg id="icon-<?= $escape($key) ?>" data-uses="<?= $escape(implode(' ',array_keys($symbol['uses']))) ?>"
+                        aria-hidden="true" viewBox="0 0 <?= $symbol['size'] ?? 24 ?> <?= $symbol['size'] ?? 24 ?>"><?= $symbol['svg'] ?></svg>
                 <?php endif; endforeach ?>
             </template>
             <dialog id="reactionPanel" aria-labelledby="reactionTitle">
@@ -48,10 +49,6 @@ $symbols = require __DIR__.'/icons.php';
                 <h2 id="detailTitle"></h2>
                 <small class="sessionState" id="detailState"></small>
                 <p id="detailExpiry" hidden></p>
-                <section id="sessionQuota" hidden>
-                    <h3><?= $label('quotaShared') ?></h3>
-                    <div class="quotaList"></div>
-                </section>
                 <button type="button" id="showDraft" hidden><?= $label('terminalDraft') ?></button>
                 <section id="cancelPanel">
                     <button id="terminalResume" type="button" hidden>
@@ -67,63 +64,52 @@ $symbols = require __DIR__.'/icons.php';
                         <span><strong></strong><small><?= $label('autoCancelHelp') ?></small></span>
                     </label>
                 </section>
-                <div id="timingPreferences" hidden>
-                    <label><?= $label('sendTiming') ?>
-                        <select id="conversationTiming">
-                            <option value="inherit"><?= $label('accountDefault') ?></option>
-                            <option value="steer"><?= $label('interruptOn') ?></option>
-                            <option value="native" hidden disabled><?= $label('nativeMode') ?></option>
-                            <option value="queue"><?= $label('interruptOff') ?></option>
-                        </select>
-                    </label>
-                    <p id="timingHelp"><?= $label('interruptChatHelp') ?></p>
-                    <div class="preferenceFeedback" hidden></div>
-                </div>
-                <div id="timingUnavailable" class="unavailable" hidden><strong><?= $label('interruptWork') ?></strong><span></span></div>
-                <div id="sessionActions" hidden>
-                    <button id="fileSession" type="button"></button>
-                    <button id="closeSession" type="button" class="danger"><?= $label('closeSession') ?></button>
-                    <div id="closeConfirm" hidden>
-                        <strong><?= $label('closeQuestion') ?></strong>
-                        <p><?= $label('closeHelp') ?></p>
-                        <div><button id="cancelClose" type="button"><?= $label('cancel') ?></button>
-                        <button id="confirmClose" type="button" class="danger"><?= $label('closeSession') ?></button></div>
+                <section id="conversationSettings">
+                    <div id="timingPreferences" hidden>
+                        <label><?= $label('sendTiming') ?>
+                            <select id="conversationTiming">
+                                <option value="inherit"><?= $label('accountDefault') ?></option>
+                                <option value="steer"><?= $label('interruptOn') ?></option>
+                                <option value="native" hidden disabled><?= $label('nativeMode') ?></option>
+                                <option value="queue"><?= $label('interruptOff') ?></option>
+                            </select>
+                        </label>
+                        <p id="timingHelp"><?= $label('interruptChatHelp') ?></p>
+                        <div class="preferenceFeedback" hidden></div>
                     </div>
-                    <p id="sessionStatus" role="status"></p>
-                </div>
-                <details id="technical"><summary><?= $label('technical') ?></summary>
-                <p>SoHub · <?= $escape(self::VERSION) ?></p>
-                <p id="observation" hidden></p>
-                <small><?= $label('contactIdentifier') ?></small>
-                <p class="identifier" id="binding"></p>
-                </details>
-                <div id="sharing" hidden>
-                    <label><?= $label('shareMode') ?>
-                        <select id="shareMode">
-                            <option value="explicit"><?= $label('shareExplicit') ?></option>
-                            <option value="demand"><?= $label('shareDemand') ?></option>
-                            <option value="continuous"><?= $label('shareContinuous') ?></option>
-                        </select>
-                    </label>
-                    <label><?= $label('shareDetail') ?>
-                        <select id="shareDetail">
-                            <option value="final"><?= $label('shareFinal') ?></option>
-                            <option value="dialogue"><?= $label('shareDialogue') ?></option>
-                            <option value="progress"><?= $label('shareProgress') ?></option>
-                        </select>
-                    </label>
-                    <label hidden><?= $label('shareRecent') ?>
-                        <select id="shareRecent">
-                            <?php foreach (range(1,10) as $count): ?>
-                                <option value="<?= $count ?>"><?= $count ?></option>
-                            <?php endforeach ?>
-                        </select>
-                    </label>
-                    <p id="shareHelp" class="meta"></p>
-                    <button id="saveSharing" type="button"><?= $label('saveRights') ?></button>
-                    <button id="discardSharing" type="button" hidden><?= $label('discardSharing') ?></button>
-                </div>
-                <p id="sharingStatus" role="status"></p>
+                    <div id="timingUnavailable" class="unavailable" hidden><strong><?= $label('interruptWork') ?></strong><span></span></div>
+                    <div id="sharing" hidden>
+                        <label><?= $label('shareMode') ?>
+                            <select id="shareMode">
+                                <option value="explicit"><?= $label('shareExplicit') ?></option>
+                                <option value="demand"><?= $label('shareDemand') ?></option>
+                                <option value="continuous"><?= $label('shareContinuous') ?></option>
+                            </select>
+                        </label>
+                        <label><?= $label('shareDetail') ?>
+                            <select id="shareDetail">
+                                <option value="final"><?= $label('shareFinal') ?></option>
+                                <option value="dialogue"><?= $label('shareDialogue') ?></option>
+                                <option value="progress"><?= $label('shareProgress') ?></option>
+                            </select>
+                        </label>
+                        <label hidden><?= $label('shareRecent') ?>
+                            <select id="shareRecent">
+                                <?php foreach (range(1,10) as $count): ?>
+                                    <option value="<?= $count ?>"><?= $count ?></option>
+                                <?php endforeach ?>
+                            </select>
+                        </label>
+                        <p id="shareHelp" class="meta"></p>
+                        <button id="saveSharing" type="button"><?= $label('saveRights') ?></button>
+                        <button id="discardSharing" type="button" hidden><?= $label('discardSharing') ?></button>
+                    </div>
+                    <p id="sharingStatus" role="status"></p>
+                </section>
+                <section id="sessionQuota" hidden>
+                    <h3><?= $label('quotaShared') ?></h3>
+                    <div class="quotaList"></div>
+                </section>
                 <section id="peers" aria-labelledby="peersTitle" hidden>
                     <h3 id="peersTitle"><?= $label('peerTitle') ?></h3>
                     <p><?= $label('peerHelp') ?></p>
@@ -135,5 +121,22 @@ $symbols = require __DIR__.'/icons.php';
                         <p id="peerNone" hidden><?= $label('peerNone') ?></p>
                     </div>
                 </section>
+                <details id="technical"><summary><?= $label('technical') ?></summary>
+                <p>SoHub · <?= $escape(self::VERSION) ?></p>
+                <p id="observation" hidden></p>
+                <small><?= $label('contactIdentifier') ?></small>
+                <p class="identifier" id="binding"></p>
+                </details>
+                <div id="sessionActions" hidden>
+                    <button id="fileSession" type="button"></button>
+                    <button id="closeSession" type="button" class="danger"><?= $label('closeSession') ?></button>
+                    <div id="closeConfirm" hidden>
+                        <strong><?= $label('closeQuestion') ?></strong>
+                        <p><?= $label('closeHelp') ?></p>
+                        <div><button id="cancelClose" type="button"><?= $label('cancel') ?></button>
+                        <button id="confirmClose" type="button" class="danger"><?= $label('closeSession') ?></button></div>
+                    </div>
+                    <p id="sessionStatus" role="status"></p>
+                </div>
                 <button id="closeDetails" type="button"><?= $label('close') ?></button>
             </dialog>

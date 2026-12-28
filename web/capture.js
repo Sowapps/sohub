@@ -101,7 +101,7 @@
     open.querySelector('strong').textContent = t.terminalCapture;
     open.querySelector('small').textContent = t.terminalLiveHelp;
     open.hidden = true;
-    $('#technical').before(open);
+    $('#showDraft').before(open);
     const dialog = element('dialog','terminalViewer');
     const title = element('h2','terminalTitle');
     const status = element('span','terminalStatus');

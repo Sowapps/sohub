@@ -1,5 +1,21 @@
 # Acceptance cases
 
+## Android continuity · v1.2.0-r30
+
+| Exercise | Accept | Counterexample |
+| --- | --- | --- |
+| [Background transfer](../../tests/access/background.cjs) | Close the document during a picture upload, reconcile a lost receipt and submit the next text once | An expired entry or changed account cannot send |
+| [Android composer](../../tests/access/android-transfer.cjs) | Store before handoff and show the background state | A durable text cannot overtake a failed local save |
+| [Paired clients](../../tests/terminal-incoming.py) | Read every page of the original caption or ordered group and return one correlated response | Refuse skipped pages, foreign readers and retired turns |
+| [Progress evidence](../../tests/access/force.cjs) and [presence](../../tests/access/activity.php) | Keep status with one check for receipt and two for work started. Accept a late update after a linked reply | A write alone earns neither check. An unrelated actor cannot assert activity |
+| [Work](../../tests/access/operations.php) and [quick requests](../../tests/access/ongoing.cjs) | Follow GO, device reports and custom stages outside the recent window | Closing cannot restore an older plan. Stale actions do not send |
+| [Wake](../../tests/access/resume.cjs) and [alerts](../../tests/access/worker.cjs) | Show a delayed read and label the alert with the authorized name | Prefetch cannot mark a message opened. Notes stay silent |
+| [Speech](../../tests/access/dictation-start.cjs) | Keep the first samples during preparation. Clear speech while listening | Late audio cannot restore cleared words or discard manual edits |
+| [Copy](../../tests/access/messages.cjs) | Select one command block including indentation | A following URL stays out of the clipboard |
+| [Picker](../../tests/access/reactions.cjs) | Select from nine groups and dictate up to 120 characters | A manual edit wins over a late result |
+| [Session sheet](../../tests/access/session-sheet.cjs) and [catalogue](../../tests/access/boreal.cjs) | Prioritize terminal controls, group settings and keep SH geometry in both previews | A distinct usage does not duplicate a drawing |
+| [Supervisor](../../tests/evidence.py) | Deliver after regular lots and finish with a separate analysis | Early delivery, missing final review and accidental extended exercises fail |
+
 ## Sessions and interactions · v1.2.0-r29
 
 | Exercise | Accept | Counterexample |

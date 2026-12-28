@@ -9,11 +9,12 @@ const touch = (() => {
         node.textContent = text;
         return node;
     };
-    const glyph = name => document.querySelector('#chatIcons').content.getElementById('icon-'+name);
+    const glyph = name => document.querySelector('#chatIcons').content.querySelector('[data-uses~="'+CSS.escape(name)+'"]');
     const path = name => glyph(name).querySelector('path').getAttribute('d');
     function icon(name) {
         const copy = glyph(name).cloneNode(true);
         copy.removeAttribute('id');
+        copy.removeAttribute('data-uses');
         return copy;
     }
 

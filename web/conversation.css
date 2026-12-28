@@ -320,3 +320,6 @@ article.local button { min-height: 44px; margin-top: 6px; max-width: 100%; white
 
 #conversation #operationStatus { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:7px 12px; text-align:start; color:var(--ink); background:var(--bg); margin:0; border:0; font-size:.875rem; min-height:36px; width:100% }
 #conversation #operationStatus[hidden] { display:none }
+
+#conversationSettings { border-block:1px solid var(--line); margin-block:12px; padding-top:12px }
+#conversationSettings:not(:has(> :not([hidden],[id=sharingStatus]))) { border:0; margin:0; padding:0 }
