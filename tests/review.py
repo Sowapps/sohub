@@ -59,4 +59,5 @@ with tempfile.TemporaryDirectory() as work:
             assert 'private proof' not in str(issue)
         else:
             raise AssertionError('Invalid decision evidence accepted')
+assert [review['release_action'](phase) for phase in ('release','close','suspend')] == ['publish','close','suspend']
 print('Comparable successful tests and local change separation passed.')

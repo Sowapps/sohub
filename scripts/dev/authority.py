@@ -83,17 +83,17 @@ def main():
             adp['caller'](directory,adp['holder'](directory))
             print('Standing instruction',args[0])
             return
-        # Closing proves that the published revision is complete. It never authorizes a second publication.
-        permission = {'version':'verify', 'commit':'verify', 'close':'publish'}.get(args[0], args[0])
+        # Check the original publication scope, then evaluate the final ledger phase without reopening delivery.
+        permission = {'version':'verify', 'commit':'verify', 'close':'publish', 'suspend':'publish'}.get(args[0], args[0])
         record = check(directory,permission,revision)
         adp['require_owner'](record, native=args[0] not in ('verify','version'))
-        if 'edit' in record['scope'] and args[0] in ('publish','deploy','close'):
+        if 'edit' in record['scope'] and args[0] in ('publish','deploy','close','suspend'):
             evidence = runpy.run_path(str(ROOT/'scripts/dev/evidence.py'))
             evidence['release_checks'](adp['home'](), record, revision)
             evidence['assess'](adp['home'](), record, revision, args[0], quiet=True)
         if len(args)==3:
             check_tag(record,*args[1:])
-        if args[0] in ('publish','deploy','close','version'):
+        if args[0] in ('publish','deploy','close','suspend','version'):
             source = sp.check_output([*git,'show',revision+':src/Http/Web.php'],text=True)
             check_client_version(source,record['version'])
         sp.run([*git,'merge-base','--is-ancestor',record['base'],revision],check=True)

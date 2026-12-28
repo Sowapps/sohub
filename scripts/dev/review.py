@@ -126,6 +126,10 @@ def decisions(review, root=ROOT):
     return f'{len(rows)} decision sources linked to tracked records and checks. Confirm meaning against originals.'
 
 
+def release_action(phase):
+    return {'release': 'publish', 'close': 'close', 'suspend': 'suspend'}[phase]
+
+
 def main(phase):
     local = ROOT/'local'
     supervisor = local/'supervisor'
@@ -180,7 +184,7 @@ def main(phase):
         return
     if record.get('verified')!=head:
         sys.exit('This revision has no acceptance record.')
-    sp.run([sys.executable,'-IB','scripts/dev/authority.py','close' if phase == 'close' else 'publish'],cwd=ROOT,check=True)
+    sp.run([sys.executable,'-IB','scripts/dev/authority.py',release_action(phase)],cwd=ROOT,check=True)
     if phase in ('close','suspend'):
         review=record['review']
         low,high=review['minutes']

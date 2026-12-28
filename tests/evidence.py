@@ -202,6 +202,11 @@ with tempfile.TemporaryDirectory() as work:
     test(regular+ship+opening,phase='work',denied=True)
     test(regular+ship+delivery[2:],denied=True)
     completed = regular+ship+[dict(one[1],at=70)]+delivery[2:]+opening
+    pending = regular+ship+[dict(blocked,at=70,id='one')]+delivery[2:]
+    test(pending, phase='suspend', denied=True)
+    assert 'incomplete' in test(pending+opening, phase='suspend')
+    for phase in ('close','publish','deploy'):
+        test(pending+opening, phase=phase, denied=True)
     test(completed,phase='close')
     test(completed,phase='publish',denied=True)
     test(completed,phase='deploy',denied=True)

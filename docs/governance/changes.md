@@ -1,6 +1,10 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 28 December 2026 · Partial delivery review
+
+A field check can remain open after the final analysis. The review used the publication phase a second time and rejected this valid report. Both clients now use the [dedicated suspension check](../../scripts/dev/README.md#untimed-delivery) for this existing operator requirement. The delivery scope, verified revision and mandatory analysis remain in force. Run `tests/review.py` and `tests/evidence.py` for the routing and the refusal to publish again.
+
 ## 28 December 2026 · Overnight operation
 
 The operator requested [all overnight lots and a single forecast](planning.md#overnight-work) for both supervisors. This supersedes any inferred overnight cutoff and simultaneous public time ranges. Explicit minimums remain available. Forecasts are reviewed manually. The [capacity and closing checks](../../scripts/dev/README.md#capacity-recovery) test continuation after renewal, refusal on transfer and closing without repeat publication. Download actions should remain available through an absence, within the existing one-day limit. This follows an expired four-minute button. Compare both clients on a full night, an explicit minimum, renewal after handover and a completed delivery.
