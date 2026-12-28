@@ -570,13 +570,26 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     check('left-ready','no')
                     assert mux('display-message','-p','-t',target,'#{pane_in_mode}') == '0'
                     check('left-ready','yes')
-                    # Opening the history again starts a new wait. It is not closed at once.
-                    mux('copy-mode','-t',target)
-                    check('left-ready','no')
-                    time.sleep(1)
-                    check('left-ready','no')
-                    assert mux('display-message','-p','-t',target,'#{pane_in_mode}') == '1'
-                    mux('send-keys','-t',target,'-X','cancel')
+                    # A human viewer (isolated control client) protects even an unmoving history.
+                    attached = lambda: mux('display-message','-p','-t',target,'#{session_attached}')
+                    with sp.Popen(['tmux','-S',name+'/socket','-C','attach-session','-f','ignore-size,read-only',
+                                   '-t','test'],cwd=work,env=env,stdin=sp.PIPE,stdout=sp.DEVNULL) as reader:
+                        until(lambda:attached()=='1','reader joined')
+                        mux('copy-mode','-t',target)
+                        check('left-ready','no')
+                        time.sleep(11)
+                        check('left-ready','no')
+                        check('watch-history','reading')
+                        assert mux('display-message','-p','-t',target,'#{pane_in_mode}') == '1'
+                        reader.communicate(b'\n',timeout=5)
+                    until(lambda:attached()=='0','reader left')
+                    # No queued delivery. The idle monitor starts a new interval and recovers on its own.
+                    for _ in range(6):
+                        check('watch-history','reading')
+                        time.sleep(10)
+                    check('watch-history','reading')
+                    check('watch-history','live')
+                    print(client,'active reader protected and unattended terminal recovered without a message')
                     print(client,'PASS forgotten draft kept and restored, operator stash and typing respected, history left open')
                     return
                 check('ready','yes')
@@ -644,6 +657,11 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     print(client,'manual cancellation closed unknown menu, automatic refusal')
                 mux('send-keys','-t',target,'-l','--','k')
                 time.sleep(.45)
+                mux('copy-mode','-t',target)
+                check('preview','k')
+                check('erase','failed')
+                assert mux('display-message','-p','-t',target,'#{pane_in_mode}') == '1'
+                mux('send-keys','-t',target,'-X','cancel')
                 check('preview','k')
                 mux('send-keys','-t',target,'BSpace','m')
                 time.sleep(.35)

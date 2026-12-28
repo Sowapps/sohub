@@ -238,6 +238,10 @@ while ($line = fgets(STDIN)) {
         echo ($result['text'] ?? $result['state'])."\n";
         continue;
     }
+    if (trim($line) === 'watch-history') {
+        echo ($prompt->readingHistory() ? 'reading' : 'live')."\n";
+        continue;
+    }
     if (trim($line) === 'live-grid') {
         $png = Sowapps\SoHub\Link\PaneImage::snapshot(new Sowapps\SoHub\Link\NativeTranscript($editor,$argv[6]));
         echo (str_starts_with($png ?? '', "\x89PNG") ? 'rendered' : 'missing')."\n";

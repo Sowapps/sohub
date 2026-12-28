@@ -80,6 +80,7 @@ module.exports=async(context,base)=>{
         await page.locator('#autoCancel').check();
         await page.waitForFunction(()=>!document.querySelector('#autoCancel').disabled);
         assert(control.automatic);
+        assert(await page.locator('#terminalResume').isHidden(),'An old relay never offers return to live');
         assert(await page.locator('#autoCancel').isChecked());
         assert(!await page.locator('#autoCancel').evaluate(el=>el.indeterminate));
         await page.evaluate(()=>{const el=document.querySelector('#terminalCancel'); el.click(); el.click();});
