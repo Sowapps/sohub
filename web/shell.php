@@ -320,6 +320,9 @@ $connection = static function () use ($offers, $escape, $label) {
                     <button id="dictate" type="button" aria-pressed="false" hidden>
                         <svg viewBox="0 0 24 24" aria-hidden="true"><?= $symbols['microphone']['svg'] ?></svg>
                     </button>
+                    <button id="eraseDictation" type="button" aria-label="<?= $label('eraseDictation') ?>" hidden>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><?= $symbols['eraser']['svg'] ?></svg>
+                    </button>
                     <button id="interrupt" class="modeSwitch" role="switch" type="button" aria-checked="false"
                             aria-label="<?= $label('interruptChat') ?>" hidden>
                         <svg viewBox="0 0 24 24" aria-hidden="true"><?= $symbols['timing']['svg'] ?></svg>

@@ -111,6 +111,7 @@ module.exports = async function dictate(context, base) {
             sample = true;
             const count = sizes.length;
             await page.evaluate(() => {
+                AudioContext.prototype.createScriptProcessor = undefined;
                 window.AudioWorkletNode = class extends GainNode {
                     constructor(context) {
                         super(context);
@@ -153,7 +154,9 @@ module.exports = async function dictate(context, base) {
             await page.waitForFunction(() => active?.initialized);
             // Provisional words depend on PCM length. Chrome's test mic beeps
             // with variable silence. Step the live chunks at each assertion.
+            await require('./dictation-start.cjs')(page);
             await page.evaluate(() => {
+                AudioContext.prototype.createScriptProcessor = undefined;
                 window.AudioWorkletNode = class extends GainNode {
                     constructor(context) {
                         super(context);

@@ -56,13 +56,13 @@ class Speech(unittest.TestCase):
         program = """
 const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');
 let Recorder, heard = 0;
-const context = {AudioWorkletProcessor:class {}, registerProcessor:(_,processor) => { Recorder = processor; }};
+const context = {AudioWorkletProcessor:class {port={}}, registerProcessor:(_,processor) => { Recorder = processor; }};
 vm.runInNewContext(fs.readFileSync(process.argv[1],'utf8'),context);
 const node = new Recorder();
-node.port = {postMessage(batch) {
+node.port.postMessage = batch=>{
     assert.equal(batch.length,1024);
     for (const sample of batch) assert.equal(sample,heard++);
-}};
+};
 // Change block size mid-batch after a minute and a half, then run to three minutes.
 const half = 90*16000;
 for (let at=0; at<2*half;) {
@@ -74,6 +74,11 @@ for (let at=0; at<2*half;) {
 assert.equal(heard,Math.floor(2*half/1024)*1024);
 assert.equal(node.size,2*half-heard);
 for (let i=0; i<node.size; i++) assert.equal(node.held[i],heard+i);
+node.port.postMessage = message=>assert.equal(message.erased,7);
+node.port.onmessage({data:{erase:7}});
+assert.equal(node.size,0);
+node.port.postMessage = batch=>assert(batch.every(value=>value===42));
+node.process([[new Float32Array(1024).fill(42)]]);
 """
         subprocess.run(['node', '-e', program, str(EDITOR.with_name('recorder.js'))], check=True)
 

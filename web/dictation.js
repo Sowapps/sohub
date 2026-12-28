@@ -21,7 +21,8 @@ function dictationAudio(sound, rate) {
     const button = document.querySelector('#dictate'), field = document.querySelector('#draft');
     if (!button || !field || !navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) return;
     const RATE = 16000, PART = 45*RATE, LIVE_PART = 15*RATE, LONGEST = 58*RATE;
-    let session = null, known = 0, live = false;
+    const erase = document.querySelector('#eraseDictation');
+    let session = null, comment = null, known = 0, live = false;
     // Keep a single focusable control. Its name says what a tap does. The meter and seconds are visual only.
     const details = document.createElement('span'), elapsed = document.createElement('span');
     const meter = document.createElement('span'), finishing = document.createElement('span');
@@ -46,6 +47,7 @@ function dictationAudio(sound, rate) {
         // Red only once the microphone really hears. Words said before would be lost.
         const state = !session ? 'idle' : session.stopped || session.ending ? 'writing' : session.heard ? 'listening' : 'opening';
         button.dataset.state = state;
+        if (erase) erase.hidden = state !== 'listening';
         if (state === 'listening') elapsed.textContent = '0:00';
         button.setAttribute('aria-pressed',String(['opening','listening'].includes(state)));
         const label = {idle:t.dictate, opening:t.dictateStop, listening:t.dictateStop, writing:t.dictateWriting}[state];
@@ -165,6 +167,61 @@ function dictationAudio(sound, rate) {
         const suffix = job.tail+job.after;
         return value.endsWith(suffix) ? value.length-suffix.length : -1;
     }
+    // Track the origin of each UTF-16 position, like the editor's selection offsets.
+    // An edit replaces only the changed range. Previously typed text and edits in
+    // the middle of a passage survive even after the passage has become final.
+    function mark(job,value,from,to,spoken) {
+        const end = value.length-(job.value.length-to);
+        const mask = new Uint8Array(value.length);
+        mask.set(job.mask.subarray(0,from));
+        if (spoken) mask.fill(1,from,end);
+        mask.set(job.mask.subarray(to),end);
+        job.value = value;
+        job.mask = mask;
+    }
+    function edited(job) {
+        const value = field.value, old = job.value;
+        if (old===value) return;
+        let from = 0, end = old.length, after = value.length;
+        while (from<end && from<after && old[from]===value[from]) from++;
+        while (end>from && after>from && old[end-1]===value[after-1]) { end--; after--; }
+        mark(job,value,from,end,false);
+    }
+    field.addEventListener('input',()=>{
+        if (session && shown(session.chat)) edited(session);
+    });
+    function clearSpeech() {
+        const job = session;
+        if (!job?.heard || job.ending || job.stopped || !shown(job.chat)) return;
+        // An older phone decoder may answer even after cancellation. Both
+        // previews and queued final passes retain their original signal.
+        job.cancel.abort();
+        job.cancel = new AbortController();
+        job.work = Promise.resolve();
+        for (let i=words.length-1;i>=0;i--) if (words[i].job===job) words.splice(i,1);
+        keep(job,new Int16Array(0));
+        job.tail = job.after = '';
+        job.where = null;
+        job.lost = false;
+        if (job.port?.postMessage) {
+            job.reset = job.segment;
+            job.port.postMessage({erase:job.reset});
+        }
+        edited(job);
+        let text = '', caret = 0;
+        for (let i=0;i<job.value.length;i++) {
+            if (job.mask[i]) continue;
+            if (i && job.mask[i-1] && text && !/\s$/.test(text) && !/\s/.test(job.value[i])) text+=' ';
+            text+=job.value[i];
+            if (i<field.selectionStart) caret=text.length;
+        }
+        job.value = field.value = text;
+        job.mask = new Uint8Array(text.length);
+        field.setSelectionRange(caret,caret);
+        field.dispatchEvent(new Event('input',{bubbles:true}));
+        if (live) void speak(job);
+    }
+    erase?.addEventListener('click',clearSpeech);
     // While a person speaks, the last passage is provisional: `tail` is its exact text in the editor, replaced each time.
     // False when the person corrected these words meanwhile: their text wins and nothing is written.
     function insert(job, chat, text, last) {
@@ -185,6 +242,10 @@ function dictationAudio(sound, rate) {
         const before = value.slice(0,from), after = value.slice(to), caret = [field.selectionStart,field.selectionEnd];
         const added = text && (before && !/\s$/.test(before) ? ' ' : '')+text+(after && !/^\s/.test(after) ? ' ' : '');
         if (value !== before+added+after) {
+            if (session===job) {
+                edited(job);
+                mark(job,before+added+after,from,to,true);
+            }
             field.value = before+added+after;
             const shift = at => at <= from ? at : Math.max(from,at+added.length-(to-from));
             field.setSelectionRange(...(follows ? [from+added.length,from+added.length] : caret.map(shift)));
@@ -219,10 +280,12 @@ function dictationAudio(sound, rate) {
     }
     // One pass after the other: a slow service only makes the words come later.
     async function speak(job) {
+        const {signal} = job.cancel;
         const wait = time => new Promise(resolve => setTimeout(resolve,time));
-        while (session === job && !job.stopped) {
+        while (session === job && !job.stopped && !signal.aborted) {
             await wait(250);
             await written(job);
+            if (signal.aborted) return;
             if (job.stopped || job.ending || job.length < .8*RATE || job.length-job.tried < .9*RATE) continue;
             const whole = pcm(job.chunks,job.length), all = corrected(job,whole);
             if (all !== whole) { keep(job,all); continue; }
@@ -235,8 +298,9 @@ function dictationAudio(sound, rate) {
             const sound = dictationAudio(all,RATE);
             if (matches(job.preview,sound)) continue;
             job.preview = sound;
-            job.work = ask(sound,job.cancel.signal).catch(() => null);
+            job.work = ask(sound,signal).catch(() => null);
             const text = await job.work;
+            if (signal.aborted) return;
             if (text === null && job.preview === sound) job.preview = null;
             if (job.stopped) return;
             if (text && segment === job.segment && shown(job.chat) && canWrite(job.chat.point) && !recovery.pending(job.chat)
@@ -280,8 +344,8 @@ function dictationAudio(sound, rate) {
         const same = !repair && all === sound && matches(job.preview,input);
         if (repair) repair.pending = true;
         else job.preview = null;
+        const {signal} = job.cancel;
         job.work = job.work.then(async preview => {
-            const {signal} = job.cancel;
             if (signal.aborted) return;
             let text = '', failed = false;
             try { text = same && preview != null ? preview : await write(input,signal); } catch { failed = true; }
@@ -309,64 +373,144 @@ function dictationAudio(sound, rate) {
         field.focus({preventScroll:true});
     }
     for (const name of ['pointerdown','blur']) field.addEventListener(name,() => { field.inputMode = ''; });
-    async function start() {
-        const chat = active;
-        if (session || blocked || !chat || !canWrite(chat.point) || recovery.pending(chat)) return;
-        const job = session = {chat, cancel:new AbortController(), chunks:[], length:0, samples:0, stopped:false, work:Promise.resolve(), lost:false,
-            segment:0, tried:0, covered:0, tail:'', after:'', at:0};
-        room();
-        draw();
-        try {
-            job.stream = await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:false,noiseSuppression:false,autoGainControl:true}});
-            if (session !== job || job.stopped) {
-                for (const track of job.stream.getTracks()) track.stop();
+    // Load the worklet in parallel with permission. Until it is ready, use
+    // short Web Audio batches from the same stream. Never open a second mic.
+    async function capture(job,receive,ended) {
+        const context = job.context = new AudioContext({sampleRate:RATE});
+        let installed = false;
+        const ready = context.audioWorklet.addModule('/app/recorder.js').then(()=>installed=true,()=>false);
+        job.stream = await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:false,noiseSuppression:false,autoGainControl:true}});
+        if (job.stopped) {
+            for (const track of job.stream.getTracks()) track.stop();
+            return;
+        }
+        for (const track of job.stream.getTracks()) track.addEventListener('ended',()=>{
+            if (!job.stopped) ended();
+        },{once:true});
+        const source = context.createMediaStreamSource(job.stream), mute = context.createGain();
+        mute.gain.value = 0;
+        mute.connect(context.destination);
+        const accept = data=>{
+            if (job.stopped || job.reset) return;
+            const chunk = new Int16Array(data.length);
+            let peak = 0;
+            for (let i=0;i<data.length;i++) {
+                peak = Math.max(peak,Math.abs(data[i]));
+                chunk[i] = Math.max(-1,Math.min(1,data[i]))*32767;
+            }
+            job.level = Math.min(1,peak*3);
+            receive(chunk);
+        };
+        let early;
+        if (!installed && context.createScriptProcessor) {
+            early = context.createScriptProcessor(1024,1,1);
+            early.onaudioprocess = event=>accept(event.inputBuffer.getChannelData(0));
+            source.connect(early);
+            early.connect(mute);
+        }
+        await context.resume();
+        if (job.stopped) return;
+        // Bound capture during a stalled module download to five seconds.
+        // On failure the usual finish path still transcribes those samples.
+        const limit = new Promise(resolve=>{job.limit = setTimeout(()=>resolve(false),5000);});
+        const loaded = await Promise.race([ready,limit]);
+        clearTimeout(job.limit);
+        if (job.stopped) return;
+        if (early) {
+            early.onaudioprocess = null;
+            source.disconnect(early);
+            early.disconnect();
+        }
+        if (!loaded) throw new Error('unavailable');
+        const node = new AudioWorkletNode(context,'sohub-recorder');
+        job.port = node.port;
+        node.port.onmessage = ({data})=>{
+            if (data.erased) {
+                if (data.erased===job.reset) job.reset = 0;
                 return;
             }
-            for (const track of job.stream.getTracks()) track.addEventListener('ended',() => {
-                if (session === job && !job.stopped) void finish(job);
-            },{once:true});
-            job.context = new AudioContext({sampleRate:RATE});
-            await job.context.audioWorklet.addModule('/app/recorder.js');
-            if (job.stopped) return;
-            const source = job.context.createMediaStreamSource(job.stream), node = new AudioWorkletNode(job.context,'sohub-recorder');
-            node.port.onmessage = ({data}) => {
-                if (job.stopped) return;
-                job.samples += data.length;
-                if (!job.heard) { job.heard = true; draw(); follow(job); if (live) void speak(job); }
-                const chunk = new Int16Array(data.length);
-                let peak = 0;
-                for (let i = 0; i < data.length; i++) {
-                    peak = Math.max(peak,Math.abs(data[i]));
-                    chunk[i] = Math.max(-1,Math.min(1,data[i]))*32767;
-                }
-                job.chunks.push(chunk);
-                job.length += chunk.length;
-                job.level = Math.min(1,peak*3);
-                // This bound also applies while the previous recognition is slow.
-                if (job.length < (live ? LIVE_PART : PART)) return;
-                const all = pcm(job.chunks,job.length);
-                const place = Math.min(live ? settled(all,job.covered) : cut(all,job.covered),LONGEST);
-                split(job,all,place);
-            };
-            source.connect(node);
-            // The browser only runs what leads to an output. This one stays silent.
-            const mute = job.context.createGain();
-            mute.gain.value = 0;
-            node.connect(mute).connect(job.context.destination);
-            await job.context.resume();
-            navigator.vibrate?.(12);
-        } catch (error) {
-            // Ended by the person while it was opening: nothing went wrong.
+            accept(data);
+        };
+        source.connect(node);
+        node.connect(mute);
+        navigator.vibrate?.(12);
+    }
+    function start() {
+        const chat = active;
+        if (session || comment || blocked || !chat || !canWrite(chat.point) || recovery.pending(chat)) return;
+        const job = session = {chat, cancel:new AbortController(), chunks:[], length:0, samples:0, stopped:false, work:Promise.resolve(), lost:false,
+            value:field.value, mask:new Uint8Array(field.value.length), segment:0, tried:0, covered:0, tail:'', after:'', at:0};
+        room();
+        draw();
+        void capture(job,chunk=>{
+            job.samples += chunk.length;
+            if (!job.heard) { job.heard = true; draw(); follow(job); if (live) void speak(job); }
+            job.chunks.push(chunk);
+            job.length += chunk.length;
+            if (job.length < (live ? LIVE_PART : PART)) return;
+            const all = pcm(job.chunks,job.length);
+            const place = Math.min(live ? settled(all,job.covered) : cut(all,job.covered),LONGEST);
+            split(job,all,place);
+        },()=>void finish(job)).catch(error=>{
             if (job.stopped) return;
             touch.say(error?.name === 'NotAllowedError' ? t.dictateDenied : t.dictateAbsent);
-            finish(job);
-        }
+            void finish(job);
+        });
+    }
+    // Synchronous handle for a short comment, or null when the mic is busy.
+    // onReady fires once on first audio. The caller owns text limits and
+    // insertion, and aborts its signal on dismissal. Only result is async.
+    function short({signal,onReady}) {
+        if (session || comment || blocked || button.hidden || signal.aborted) return null;
+        const job = comment = {cancel:new AbortController(),chat:active};
+        let resolve, reject, length = 0;
+        const result = new Promise((ok,fail)=>{resolve=ok;reject=fail;});
+        const chunks = [];
+        const abort = ()=>{
+            stop(job);
+            job.cancel.abort();
+            reject(job.cancel.signal.reason);
+        };
+        job.abort = abort;
+        signal.addEventListener('abort',abort,{once:true});
+        const complete = ()=>{
+            if (job.stopped) return;
+            stop(job);
+            const sound = dictationAudio(pcm(chunks,length),RATE);
+            chunks.length = 0;
+            if (length<=RATE/4) resolve('');
+            else write(sound,job.cancel.signal).then(resolve,reject);
+        };
+        void capture(job,chunk=>{
+            const part = chunk.subarray(0,20*RATE-length);
+            chunks.push(part);
+            length += part.length;
+            if (!job.heard) { job.heard = true; onReady?.(); }
+            if (length>=20*RATE) complete();
+        },complete).catch(error=>{
+            if (job.stopped) return;
+            if (length) return complete();
+            stop(job);
+            reject(error);
+        });
+        return {
+            stop:()=>{
+                if (job.timer || job.stopped) return;
+                if (!job.heard) return complete();
+                job.timer = setTimeout(complete,350);
+            },
+            result:result.finally(()=>{
+                signal.removeEventListener('abort',abort);
+                comment = null;
+            })
+        };
     }
     function stop(job) {
         if (job.stopped) return;
         job.stopped = true;
         clearTimeout(job.timer);
-        if (!job.heard) elapsed.textContent = '0:00';
+        clearTimeout(job.limit);
+        if (job===session && !job.heard) elapsed.textContent = '0:00';
         for (const track of job.stream?.getTracks() || []) track.stop();
         void job.context?.close().catch(() => {});
     }
@@ -405,6 +549,7 @@ function dictationAudio(sound, rate) {
         if (session && (!chat || belongs(session,chat))) discard();
     }
     dictation = {
+        short,
         owns: chat => session && belongs(session,chat),
         sent: abandon,
     };
@@ -418,17 +563,21 @@ function dictationAudio(sound, rate) {
         job.timer = setTimeout(() => finish(job),job.heard ? 350 : 0);
     });
     // Leaving the page or the conversation ends the recording and keeps what was said.
-    const leave = () => { if (session && !session.stopped) void finish(session); };
+    const leave = () => {
+        comment?.abort();
+        if (session && !session.stopped) void finish(session);
+    };
     document.addEventListener('visibilitychange',() => { if (document.hidden) leave(); else void look(); });
     // A new version waits for the last words.
-    document.addEventListener('sohub-before-update',event => { if (session || words.length) event.preventDefault(); });
+    document.addEventListener('sohub-before-update',event => { if (session || comment || words.length) event.preventDefault(); });
     document.addEventListener('sohub-contact',() => { known = 0; void look(); });
     // The microphone is only open while its conversation is on screen and can receive a message, whatever the way out.
     setInterval(() => {
         if (session && !session.stopped && (!shown(session.chat) || !canWrite(session.chat.point))) leave();
+        if (comment && (blocked || active!==comment.chat)) comment.abort();
         if (words.length) place();
     },300);
-    document.addEventListener('sohub-ended',() => abandon());
+    document.addEventListener('sohub-ended',() => { comment?.abort(); abandon(); });
     draw();
     void look();
 })();

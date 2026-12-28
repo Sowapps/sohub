@@ -1,5 +1,18 @@
 # Local dictation
 
+After service discovery, tapping the microphone starts permission and worklet loading together.
+When the browser provides a temporary Web Audio processor, it collects 1,024-sample batches
+as soon as the microphone opens. The normal processor takes over on the same stream.
+After five seconds waiting for the module, capture stops and the available audio is finalized.
+
+While listening, **Erase dictation** removes words from this recording and keeps the microphone
+open. The editor remembers which positions were typed or changed by hand. Pending previews,
+queued passages and the partial audio batch are discarded. The reply and attachments stay in place.
+Short voice comments use the same capture and recognition with a twenty-second limit. Their
+caller decides where to apply the result and cancels recognition when the form closes.
+The [startup fixture](../tests/access/dictation-start.cjs) holds back the worklet, delivers a
+late answer after erasure and checks that a comment cannot replace the message draft.
+
 A person speaks, the text appears in the editor at the caret, and the person sends it. Nothing is sent by itself.
 
 **Send now** appears as a double arrow in the usual send button when the draft contains text during dictation.

@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 // Trusted static geometry only. Do not include caller or message data.
 return [
+    'eraser' => [
+        'use' => 'Clear the current dictation while keeping the microphone open',
+        'svg' => '<path d="m3 14 11-11 7 7-11 11H9l-6-6zM8 9l7 7M10 21h11"/>',
+    ],
     'actions' => [
         'use' => 'Open available actions and task history', 'dynamic' => true,
         'svg' => '<path d="M8 5h13M8 12h13M8 19h13M2 4l1 2 3-4M2 11l1 2 3-4M2 18l1 2 3-4"/>',

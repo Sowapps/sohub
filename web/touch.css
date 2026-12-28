@@ -145,3 +145,7 @@ dialog > .handle { display: none }
 /* What another application shared, until a conversation is chosen. */
 #shared { display: flex; align-items: center; gap: 10px; margin: 10px 0; padding: 10px 14px; border-radius: 14px; background: #fff1e8; color: #7a2c0a }
 #shared span { flex: 1; min-width: 0 }
+
+#conversation #eraseDictation { width:44px; height:44px; padding:10px; color:var(--accent); flex-shrink:0 }
+#eraseDictation svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linejoin:round; stroke-linecap:round }
+#conversation .composeTools:has(#eraseDictation:not([hidden])) { flex-wrap:wrap }
