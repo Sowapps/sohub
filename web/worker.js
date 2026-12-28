@@ -108,14 +108,29 @@ self.addEventListener('push', event => event.waitUntil((async () => {
         if ((await self.registration.pushManager.getSubscription())?.endpoint!==sub.endpoint) return;
     }
     if (!alert || (await self.registration.pushManager.getSubscription())?.endpoint!==sub.endpoint) return;
-    const {view, contact, title, intervention, reply, quota} = alert;
+    const {view, contact, name, title, intervention, reply, quota} = alert;
     if (view && quota) return self.registration.showNotification('SoHub',
         {body: title, icon: '/app/icon-192.png', tag: 'quota', renotify: true, data: {quota: true}});
-    if (view && contact) await self.registration.showNotification('SoHub',
+    if (!view || !contact) return;
+    // Keep the generic body and opaque click destination. The issuer returns
+    // the current authorized name only at wake time, never in the provider signal.
+    const notification = self.registration.showNotification(name || 'SoHub',
         {body: title, icon: '/app/icon-192.png',
             tag: intervention ? contact + ':permission' : (reply ? contact + ':reply' : contact),
             renotify: Boolean(intervention || reply), data: {view, contact}});
+    await Promise.all([notification, intervention ? null : refreshInbox()]);
 })()));
+
+// A push can beat the live stream. Only ask controlled, visible windows to
+// recheck their own inbox. No contact, name or content crosses between views.
+async function refreshInbox() {
+    try {
+        const windows = await clients.matchAll({type:'window'});
+        for (const client of windows) {
+            if (client.visibilityState==='visible') client.postMessage({type:'sohub-inbox'});
+        }
+    } catch { /* The live stream and periodic inbox read still run. */ }
+}
 
 self.addEventListener('notificationclick', event => {
     event.notification.close();

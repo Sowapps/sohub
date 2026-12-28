@@ -100,7 +100,27 @@ module.exports = async function inbox(context,base) {
         await draft.fill('Private draft A');
         refuseKey = true;
         add(message);
-        await wake();
+        // The worker signal is content-free. A different sender must not
+        // invalidate the view. A controlled wake starts the normal inbox path.
+        assert.deepEqual(await page.evaluate(()=>{
+            const worker = navigator.serviceWorker, changes = [];
+            const {port1,port2} = new MessageChannel();
+            const change = ()=>changes.push('read');
+            document.addEventListener('sohub-change',change);
+            Object.defineProperty(worker,'controller',{value:port1,configurable:true});
+            try {
+                const signal = source=>worker.dispatchEvent(new MessageEvent('message',{source,data:{type:'sohub-inbox'}}));
+                signal(port2);
+                changes.push('controlled');
+                signal(port1);
+                return changes;
+            } finally {
+                delete worker.controller;
+                document.removeEventListener('sohub-change',change);
+                port1.close();
+                port2.close();
+            }
+        }),['controlled','read']);
         await notice.waitFor({timeout:25000});
         assert.equal(await draft.inputValue(),'Private draft A');
         assert(await draft.evaluate(node=>document.activeElement===node));
@@ -116,6 +136,7 @@ module.exports = async function inbox(context,base) {
         assert.equal(refusedKeys,1);
         assert.equal(await page.evaluate(()=>sessionStorage.getItem('sohub.inbox.v1')),null);
         assert.equal(events.length,1);
+        assert.equal(events[0][1],'deferred');
         console.log('Interrupted preview recovered without replaying a receipt');
         await notice.locator('button').last().click();
         await wake();

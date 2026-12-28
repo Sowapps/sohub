@@ -293,7 +293,11 @@ function controls() {
     if ($('#older').textContent !== label) $('#older').textContent = label;
     $('#older').disabled = chat.syncing || !navigator.onLine;
     $('#syncStatus').toggleAttribute('data-interrupted', chat.syncNotice === t.staleInbox);
-    $('#syncStatus').textContent = chat.syncNotice === t.staleInbox ? '' : chat.syncNotice || '';
+    const update = $('#syncStatus');
+    const pending = chat.syncing && chat.refreshingChat && navigator.onLine;
+    update.toggleAttribute('data-loading',pending);
+    const notice = pending ? t.updatingChat : chat.syncNotice === t.staleInbox ? '' : chat.syncNotice || '';
+    if (update.textContent!==notice) update.textContent=notice;
     $('#archive').hidden = !chat.point.archived_at;
     $('#archive').textContent = chat.point.archived_at ? t.archived : '';
     if (!$('form')) return;
@@ -718,6 +722,7 @@ async function syncHistory(older = false, background = false, supplement = false
         chat.slowStart = true;
         controls();
     }, 750);
+    chat.refreshingChat = first || (!older && !chat.updated && !chat.history.length);
     if (!background) chat.syncNotice = t.loading;
     let changed = false;
     controls();

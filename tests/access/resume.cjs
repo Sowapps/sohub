@@ -9,17 +9,18 @@ module.exports = async function resume(context, base) {
     page.setDefaultTimeout(20000);
     const errors = [];
     page.on('pageerror', e => { errors.push(e.message); console.error(e.message); });
+    let hold;
     let clock = Date.now(), failing = false, reads = 0;
     const iso = (ms=0) => new Date(clock+ms).toISOString();
     const point = {name:'Orion Claude',id:crypto.randomUUID(),capabilities:['text.receive.v1','sync.session.v1']};
     const message = text => ({id:crypto.randomUUID(),contact_point_id:point.id,direction:'incoming',created_at:iso(-1000),
         content:{text},deliveries:[{state:'received'}]});
     const items = [message('Avant la veille')];
-    await page.route(base+'/app/v1/**', route => {
+    await page.route(base+'/app/v1/**', async route => {
         const url = route.request().url(), body = route.request().postDataJSON();
         if (failing) return route.abort();
         const live = {activity:{client:'claude',project:'Journal',server:'Orion',state:'idle',observed_at:iso()},session_until:iso(8*3600000)};
-        if (url.includes('messages.list')) reads++;
+        if (url.includes('messages.list')) { reads++; if (hold) await hold; }
         const result = url.includes('contacts.list') ? {items:[{...point,...live}]} : url.includes('messages.list') ? {items,...live} : {items:[]};
         return route.fulfill({json:{request_id:body?.request_id,result}});
     });
@@ -46,9 +47,16 @@ module.exports = async function resume(context, base) {
         clock += 3*3600000;
         assert(reads-before <= 1, 'A sleeping page does not keep reading');
         items.unshift(message('Arrivé pendant la veille'));
+        let release;
+        hold=new Promise(resolve=>{release=resolve;});
         await page.evaluate(()=>window.sleepPage(false));
+        await page.clock.runFor(500);
+        await page.locator('#syncStatus[data-loading]').waitFor({timeout:3000});
+        release();
+        hold=null;
         await page.clock.runFor(2500);
         await shows('Arrivé pendant la veille');
+        assert.equal(await page.locator('#syncStatus[data-loading]').count(),0);
         assert.equal(await page.locator('#draft').inputValue(),'Brouillon à garder');
         assert.equal(await page.locator('#conversation').isVisible(),true);
 

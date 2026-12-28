@@ -25,7 +25,7 @@ body:has(dialog[open]) #inboxNotice { display: none }
 @media (prefers-reduced-motion: reduce) { #inboxNotice circle { animation: none } }
 #conversation #recentInbox { flex: 1 1 0; min-height: 64px; overflow: hidden auto }
 #recentInbox > p { text-align: center; color: var(--muted); font-size: .875rem }
-#recentInbox + #history, #conversation:has(#recentInbox) #syncStatus { display: none }
+#recentInbox + #history, #conversation:has(#recentInbox) #syncStatus:not([data-loading]) { display: none }
 @media (max-width: 360px) {
     #inboxNotice button:first-child { font-size: .8125rem; padding-inline: 5px }
 }
@@ -33,3 +33,7 @@ body:has(dialog[open]) #inboxNotice { display: none }
     #conversation #recentInbox { margin-inline: -9px }
     #recentInbox article { max-width: 94% }
 }
+
+#conversation #syncStatus[data-loading] { display:block; margin:0; text-align:center; font-size:.875rem; padding:6px; color:var(--accent) }
+#syncStatus[data-loading]::before { content:""; display:inline-block; width:.75em; height:.75em; border:2px solid currentColor; border-top-color:transparent; border-radius:50%; vertical-align:middle; margin-right:6px }
+@media(prefers-reduced-motion:no-preference) { #syncStatus[data-loading]::before { animation:syncTurn 1s linear infinite } }

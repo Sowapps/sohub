@@ -49,8 +49,9 @@ foreach ([['working', $one, '0 seconds'], ['permission', null, '0 seconds'], ['p
 
 $state('permission', $one);
 $f->check($push->tick($send) && $sent === [$endpoint], 'Confirmed permission intervention is sent');
-$f->check($push->change($ctx, 'wake', $endpoint) === ['view' => $ctx, 'contact' => $contact, 'intervention' => true],
-    'Wake reports the intervention without content');
+$f->check($push->change($ctx, 'wake', $endpoint) === ['view' => $ctx, 'contact' => $contact,
+    'name'=>$f->sql('SELECT name FROM contact_point WHERE id=?', [$contact])->fetchColumn(), 'intervention' => true],
+    'Wake reports the exact session name and intervention without content');
 $f->sql('UPDATE web_push SET next_check = now()');
 $f->check(!$push->tick($send) && count($sent) === 1, 'No duplicate push for the same incident');
 $state('permission', $one);

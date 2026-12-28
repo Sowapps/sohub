@@ -96,7 +96,9 @@ Use a test account and invented content only. Note the date, the phone model, th
 | Share a text | From another application, share `sohub-qa-share` to SoHub, choose the test conversation | The text joins the draft once and is not sent |
 | Share pictures | Share one, then two invented pictures | Each appears once in the draft of the chosen conversation |
 | Share cold and signed out | Repeat with the application stopped, then signed out | The content waits and is offered after sign-in |
-| Notification | Allow notifications, close the application, send a message to the test account | One notification under the name SoHub. A touch opens that conversation |
+| Notification | Allow notifications, close the application, send a message to the test account | The title is the exact session name, including the client suffix. The body describes the event without quoting the message. A touch opens that conversation |
+| Priority | Send a silent note, a regular message and a question awaiting a reply | The note stays silent. The regular notification has normal priority. A pending question or local permission request takes priority and has its own notification tag |
+| Visible inbox | Keep another conversation visible when a message arrives | The last five available rows are prepared without marking them opened. Opening the conversation confirms the visible messages |
 | Notification refused | Withdraw the permission, send again | No notification, and the settings say the true state |
 | Speech download | Enable speech on the phone on Wi-Fi | The download completes and the setting says that the phone is used |
 | Speech offline engine | Dictate a known invented sentence, keeping the site reachable | The text arrives in the draft and the setting still says the phone |

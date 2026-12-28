@@ -245,7 +245,7 @@ async function enablePush(phone) {
     await phone.goto(hub+'/app/');
 }
 
-async function wake(context, view, contact) {
+async function wake(context, view, contact, name) {
     assert.deepEqual(context.pages().map(page => page.url()), ['about:blank']);
     // Keep the worker, the HTTP checks, the browser notification and the
     // reopened conversation real. Only replace the external push provider.
@@ -280,7 +280,7 @@ async function wake(context, view, contact) {
         await simulate(new NotificationEvent('notificationclick', {notification}));
         return {target, title:notification.title, body:notification.body, data:notification.data};
     }, endpoint);
-    assert.deepEqual(alert, {title:'SoHub', body:copy.pushTitle, data:{view, contact},
+    assert.deepEqual(alert, {title:name, body:copy.pushTitle, data:{view, contact},
         target:'/app/#'+new URLSearchParams({view,contact})});
     const page = await context.newPage();
     const receipt = page.waitForResponse(response => response.url().endsWith('/messages.receive.v1')
@@ -866,6 +866,7 @@ async function exchange(phone, token, renewed=false) {
             const context = phone.context();
             const view = await phone.locator('body').getAttribute('data-scope');
             const contact = await phone.locator('#binding .identifier').getAttribute('title');
+            const name = await phone.evaluate(()=>active.point.name);
             fs.writeFileSync(e.TEST_OUTAGE, '');
             try {
                 await send.click();
@@ -883,7 +884,7 @@ async function exchange(phone, token, renewed=false) {
                     'Expected repeated discovery failures');
             }
             assert.equal((await lines.next()).value, 'Reply confirmed.');
-            phone = await wake(context, view, contact);
+            phone = await wake(context, view, contact, name);
         } else {
             await send.click();
             await reply.nth(1).waitFor({timeout:25000});

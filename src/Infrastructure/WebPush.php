@@ -49,7 +49,7 @@ final readonly class WebPush implements PushSubscriptions, PushRecovery
             return null;
         }
         return $this->db->run('WITH owned AS ('.SessionWindow::OWNED.') '.<<<'SQL'
-            SELECT o.contact, a.intervention FROM owned o
+            SELECT o.contact, o.name, a.intervention FROM owned o
             JOIN allowed_contact g ON g.contact_id = o.contact
             JOIN session_activity a ON a.contact_id = o.contact AND a.instance_id = o.instance_id
             WHERE g.context_id = ? AND o.organization_id = ? AND o.actor_id = ? AND o.source_id = ?
@@ -173,12 +173,13 @@ final readonly class WebPush implements PushSubscriptions, PushRecovery
         if (!$id) return [];
         if ($kind === 'permission') {
             $alert = $this->intervention($caller, only:$id);
-            return $alert ? ['view'=>$caller->id, 'contact'=>$alert['contact'], 'intervention'=>true] : [];
+            return $alert ? ['view'=>$caller->id, 'contact'=>$alert['contact'], 'name'=>$alert['name'], 'intervention'=>true] : [];
         }
         $item = (new WebInbox($this->db))->pending($caller, delivery:$id, alertsOnly:true)['items'][0] ?? null;
         // A queued request must never become an ordinary message in flight.
         if (!$item || ($kind === 'reply') !== $item['reply']) return [];
-        return ['view'=>$caller->id, 'contact'=>$item['contact_point_id']] + ($item['reply'] ? ['reply'=>true] : []);
+        return ['view'=>$caller->id, 'contact'=>$item['contact_point_id'], 'name'=>$item['name']]
+            + ($item['reply'] ? ['reply'=>true] : []);
     }
 
     private function readWake(Context $caller, string $fingerprint, ?string $requestId = null): array

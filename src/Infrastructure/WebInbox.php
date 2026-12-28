@@ -81,7 +81,7 @@ final readonly class WebInbox
             foreach ($rows as $row) {
                 $after = $row['delivery_id'];
                 try {
-                    $access->target($caller, $row['source_id']);
+                    $point = $access->target($caller, $row['source_id']);
                     CurrentAccess::checkSender($access, $row);
                 } catch (Fault $error) {
                     if (!in_array($error->status, [403, 404, 409], true)) {
@@ -96,7 +96,7 @@ final readonly class WebInbox
                         'SELECT 1 FROM message m WHERE m.id=? AND m.expires_at>clock_timestamp() AND ('
                         .InteractionState::ALERT.')', [$row['id']])->fetchColumn()) continue;
                     return ['items'=>[['id'=>$row['delivery_id'], 'contact_point_id'=>$row['source_id'],
-                        'reply'=>$row['needs_reply']]]];
+                        'name'=>$point['name'], 'reply'=>$row['needs_reply']]]];
                 }
                 $items[] = ['id' => $row['delivery_id'], 'revision' => $row['delivery_revision'],
                     'contact_point_id' => $row['source_id'], 'message_id' => $row['id'],

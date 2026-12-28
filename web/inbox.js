@@ -411,6 +411,12 @@ function watchInbox(managing, visible, stale) {
         failures = 0;
     }
     document.addEventListener('visibilitychange',suspend);
+    // Use the ordinary deferred receipt and five-row prefetch. A push is
+    // never evidence that a specific conversation has been displayed.
+    navigator.serviceWorker?.addEventListener?.('message',event=>{
+        if (!ended && visible() && event.data?.type==='sohub-inbox' && event.source
+            && event.source===navigator.serviceWorker.controller) document.dispatchEvent(new Event('sohub-change'));
+    });
     window.addEventListener('offline',()=>{
         suspend();
         if (!managing) queueMicrotask(showPreview);

@@ -47,7 +47,7 @@ Review earlier measurements before estimating. Separate reusable work, newly add
 
 The supervisor may run independent regular lots together. Count parallel wall time once in the plan forecast. Record lot observations when they happen. When the approved last two lots are delivery followed by analysis alone, mark the [delivery boundary](../../scripts/dev/README.md#untimed-delivery) after every regular lot is complete. Refresh stale proofs there. Finish delivery before starting analysis. A partial report needs every gap recorded. Closing still requires the opening review. Never use this mode to omit a regular lot or to change a minimum.
 
-Use the release exercise for ordinary checks, including during the day. Schedule a longer exercise only for a stated unanswered question, with a measured cost per cycle and a time bound. No long run on the daytime critical path without explicit approval. If the estimate does not fit, report what the short exercise proves and retain the untested case.
+Use the release exercise for ordinary checks, including during the day. Schedule a longer exercise only for a stated unanswered question, with a measured cost per cycle and a time bound. Stop an unscheduled long run before it blocks a daytime release. Use the ordinary exercise and retain the gap. A separate request for an operator decision belongs only to a proposed exception. If the estimate does not fit, report what the short exercise proves and retain the untested case.
 
 ## Optional minimum duration
 

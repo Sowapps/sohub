@@ -56,7 +56,9 @@ foreach ([0, 429, 503] as $status) {
 $f->check($push->tick($send), 'Worker sent wakeup to test transport');
 $requestId = (string) Uuid::v4();
 $alert = $push->wake($ctx, $endpoint, $requestId);
-$f->check($alert === ['view' => $ctx, 'contact' => $active['contact_point_id']], 'No private preview');
+$alertTarget = ['view'=>$ctx, 'contact'=>$active['contact_point_id'],
+    'name'=>$f->sql('SELECT name FROM contact_point WHERE id=?', [$active['contact_point_id']])->fetchColumn()];
+$f->check($alert === $alertTarget, 'Authorized contact name, no message preview');
 $f->check($push->wake($ctx, $endpoint, $requestId) === $alert && !$push->change($ctx,'wake',$endpoint),
     'A lost response can be replayed without consuming another alert');
 $f->sql('DELETE FROM allowed_contact WHERE context_id=? AND contact_id=?', [$ctx,$alert['contact']]);
@@ -190,7 +192,7 @@ $f->check(!$push->tick($record) && !$push->change($ctx, 'wake', $endpoint), 'A s
 $f->sql('UPDATE message SET silent = false WHERE id = ?', [$first]);
 $again();
 $f->check($push->tick($record) && $urgency === [false]
-    && $push->change($ctx, 'wake', $endpoint) === ['view' => $ctx, 'contact' => $active['contact_point_id']],
+    && $push->change($ctx, 'wake', $endpoint) === $alertTarget,
     'An ordinary message has normal priority');
 
 $second = $tool($active['credential'], Operation::Send,
@@ -220,12 +222,12 @@ $f->sql('UPDATE web_push SET quota_wake = true');
 $push->recover($ctx, $endpoint);
 $lostQuestion = (string) Uuid::v4();
 $push->wake($ctx,$endpoint,$lostQuestion);
-$f->check($push->wake($ctx,$endpoint,$lostQuestion) === ['view'=>$ctx,
-    'contact'=>$active['contact_point_id'],'reply'=>true], 'A lost wake response retains the outstanding question');
+$f->check($push->wake($ctx,$endpoint,$lostQuestion) === ($alertTarget+['reply'=>true]),
+    'A lost wake response retains the outstanding question and session name');
 $lostQuota = (string) Uuid::v4();
 $push->wake($ctx,$endpoint,$lostQuota);
 $f->check($push->wake($ctx,$endpoint,$lostQuota) === ['view'=>$ctx,'quota'=>true], 'Quota still follows on retry');
-$f->check($push->change($ctx, 'wake', $endpoint) === ['view'=>$ctx,'contact'=>$active['contact_point_id']]
+$f->check($push->change($ctx, 'wake', $endpoint) === $alertTarget
     && !$push->change($ctx, 'wake', $endpoint), 'Ordinary signal is served exactly once');
 
 $f->sql('UPDATE message SET silent = true WHERE id = ?', [$second['id']]);
@@ -293,7 +295,7 @@ $f->check($push->tick($record) && $urgency === [true]
     && ($push->change($ctx, 'wake', $endpoint)['reply'] ?? false), 'A request after a full ordinary page wins');
 $again();
 $f->check($push->tick($record) && $urgency === [true,false]
-    && $push->change($ctx, 'wake', $endpoint) === ['view'=>$ctx,'contact'=>$active['contact_point_id']],
+    && $push->change($ctx, 'wake', $endpoint) === $alertTarget,
     'Only newer ordinary messages follow');
 $again();
 $f->check(!$push->tick($record), 'An older unread page alone causes no repeated notification');

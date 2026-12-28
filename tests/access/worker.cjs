@@ -4,6 +4,7 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const listeners = {};
 const alerts = [];
+const hints = [];
 const opened = [];
 let result = {}, endpoint='test', calls=0, responses=[];
 const registration = {
@@ -15,7 +16,12 @@ const wakes=[], saved=new Map();
 const storage = {put:async(k,v)=>saved.set(k,await v.text()), delete:async k=>saved.delete(k)};
 const context = {
     caches:{open:async()=>storage}, crypto:require('node:crypto').webcrypto, TextEncoder, Response,
-    self, clients: {openWindow: async path => opened.push(path)}, URLSearchParams,
+    self, clients: {openWindow: async path => opened.push(path), matchAll: async options=>{
+        assert.equal(options.type,'window');
+        assert(!options.includeUncontrolled);
+        return ['visible','hidden'].map(visibilityState=>({visibilityState,
+            postMessage:message=>hints.push([visibilityState,JSON.stringify(message)])}));
+    }}, URLSearchParams,
     AbortSignal, setTimeout:fn=>fn(),
     fetch: async (_,options) => {
         wakes.push(JSON.parse(options.body).request_id);
@@ -34,13 +40,20 @@ function fire(name, notification) {
 (async () => {
     await fire('push');
     assert.equal(alerts.length, 0);
-    result = {title: 'New message', contact: 'peer', view: 'viewer', content: 'private'};
+    result = {name:'Orion · Préparation Codex', title: 'New message', contact: 'peer', view: 'viewer', content: 'private'};
     await fire('push');
     assert.equal(alerts.length, 1);
+    assert.equal(alerts[0].name,result.name);
+    assert.equal(alerts[0].body,result.title);
+    assert.equal(alerts[0].renotify,false);
+    assert.deepEqual(Object.keys(alerts[0].data).sort(),['contact','view']);
+    assert.deepEqual(hints,[['visible','{"type":"sohub-inbox"}']]);
     assert(!JSON.stringify(alerts).includes('private'));
     result = {...result, intervention:true, title:'Local approval needed'};
     await fire('push');
     assert.equal(alerts.length,2);
+    assert.equal(alerts[1].name,result.name);
+    assert.equal(hints.length,1);
     assert.notEqual(alerts[0].tag,alerts[1].tag);
     assert.equal(alerts[1].renotify,true);
     await fire('notificationclick', {...alerts[0], close() {}});
@@ -60,8 +73,10 @@ function fire(name, notification) {
     console.log('Subscription changes and expired access during retry suppressed');
 
     endpoint='test'; responses=[];
-    result = {title:'Your reply is needed', contact:'peer', view:'viewer', reply:true};
+    result = {name:'Orion Claude',title:'Your reply is needed', contact:'peer', view:'viewer', reply:true};
     await fire('push');
+    assert.equal(alerts.at(-1).name,result.name);
+    assert.equal(hints.length,2);
     assert.equal(alerts.at(-1).tag,'peer:reply');
     assert.equal(alerts.at(-1).renotify,true);
 
