@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoHub · Remise Android</title>
+<link rel="stylesheet" href="../../web/app.css">
+<link rel="stylesheet" href="../../web/inbox.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:0;border:0;display:block;font:16px/1.45 system-ui}
+main{padding:0;width:min(100%,620px);margin:auto;height:100dvh;display:flex;flex-direction:column;background:white}
+header,footer{display:flex;align-items:center;gap:12px;padding:12px 15px}
+header{border-bottom:1px solid var(--line)}
+header strong{flex:1}
+#conversation{display:flex;flex:1;flex-direction:column;min-height:0;padding:0 12px}
+#recentInbox{display:flex;flex-direction:column;gap:10px;margin:0!important;padding:0!important}
+article{margin:0;width:fit-content;padding:10px 13px;border-radius:16px;background:#f3f2ef;max-width:94%}
+.outgoing{align-self:flex-end;background:#ffeddf}
+article small{display:block;color:var(--muted);font-size:12px}
+button,input{font:inherit;min-height:44px;border-radius:14px;padding:8px 12px}
+button{color:var(--accent);border:0;background:#f5f1ee;cursor:pointer}
+input{flex:1;min-width:0;border:1px solid var(--line)}
+footer button{border-radius:50%}
+</style>
+<main><header><span>←</span><strong>ADP OS Claude</strong><button type="button" aria-label="Simuler le retour du réseau">↻</button></header>
+<div id="conversation"><section id="recentInbox"><article>La version mobile est prête.<small>18:02</small></article>
+<article class="outgoing">Je vérifie le transfert.<small>18:03 · <span title="Traitement commencé" aria-label="Traitement commencé">✓✓</span></small></article>
+<article class="outgoing">Et la reprise ?<small>18:04 · <span title="Reçu par le client" aria-label="Reçu par le client">✓</span></small></article>
+<article><blockquote><small>En réponse à</small>Et la reprise ?</blockquote>Envoie la capture et verrouille l’écran.<small>18:06</small></article>
+<article class="outgoing">Voici la capture.<small id="upload">Envoi en arrière-plan</small></article>
+<article class="outgoing">Et le texte qui suit.<small id="next">En attente sur cet appareil</small></article></section></div>
+<footer><button aria-label="Joindre">+</button><input placeholder="Message"><button aria-label="Envoyer">↑</button></footer></main>
+<script>document.querySelector('header button').onclick=()=>{document.querySelector('#upload').textContent='18:07 · ✓✓';document.querySelector('#next').textContent='18:07 · ✓'}</script></html>

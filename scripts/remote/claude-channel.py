@@ -381,7 +381,7 @@ class Channel:
             answer = {
                 'protocolVersion': asked if asked in VERSIONS else VERSIONS[0],
                 'capabilities': {'experimental': {'claude/channel': {}}, 'tools': {}},
-                'serverInfo': {'name': 'sohub', 'version': '1.2.0-r29'},
+                'serverInfo': {'name': 'sohub', 'version': '1.2.0-r30'},
                 'instructions': INSTRUCTIONS,
             }
             client = params.get('clientInfo')

@@ -1,5 +1,9 @@
 # Visual system · proposal
 
+## [Sending from Android](transfer-r30.html)
+
+Reuse the outgoing bubble and its existing caption. Put delivery ticks next to the timestamp with an accessible text equivalent. Do not communicate failure with color alone. A quoted label is a small separate line above the excerpt. Keep the whole quote clickable.
+
 ## [Agents in Messages](servers-r28.html)
 
 Reuse the existing location selectors. Below the reset control, pair a wrapping agent name and a short status with a 44 px action. Stack the two when space is tight. Use neutral text for a stopped agent or missing evidence, blue for a pending start and green only for a verified connection. Explain an unavailable action in place. Keep the agent list scrollable on short screens.

@@ -1,5 +1,9 @@
 # Interface guide
 
+## [Sending from Android](transfer-r30.html)
+
+Keep the current conversation and composer usable. Show a short local preparation state, then transfer status in the message caption. Only a client acknowledgement earns a tick. Starting that exact request earns the second. Keep uncertain, expired or failed deliveries explicit. Provide full timestamps and meaning from message details.
+
 ## [Agents in a folder](agents-status-r28.html)
 
 List only the owner's declared agents in the selected server and folder. Keep the two selectors available even with no conversations. Offer to start one named agent only after observing that it is stopped. Keep its action disabled while awaiting confirmation. A running terminal without a verified conversation offers a read-only check and explains how to recover the link. Open only a verified conversation. Show a server outage in the section even when no agent state is available. One unavailable agent leaves the other actions intact.
