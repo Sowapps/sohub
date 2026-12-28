@@ -72,6 +72,11 @@ $reason=['steer_reason'=>'queue','steer_blocked_message'=>$left['id']];
 $report('working',9,404,['steer_blocked_message'=>$right['id']]+$reason);
 $report('working',9,400,['steer_reason'=>'queue']);
 $report('working',9,400,['steer_blocked_message'=>$left['id']]);
+// The linked reply in replies.php reached the phone while the host still
+// observes the same input. It can renew presence but cannot backfill a start.
+$answeredInput = ['started_message'=>$message['id']];
+$report('working',9,200,$answeredInput);
+$f->check($see()['state']==='working','A received input does not suppress the next heartbeat');
 $report('working',8,200,$reason);
 $f->check(array_column($call(Operation::History,$filter)['items'],null,'id')[$left['id']]['steer_reason']==='queue',
     'An observed queue hold is distinct from a start');
@@ -81,9 +86,12 @@ $start = ['client'=>'codex','started_message'=>$left['id']];
 $report('working',7,404,$queue);
 $simulate($left,$f->id('live.run'),$key);
 $report('working',7,400,$queue+$start);
-$report('working',7,404,['queued_messages'=>[$left['id'],$right['id']]]+$queue);
-$report('working',7,200,$queue);
 $latest = fn () => array_column($call(Operation::History,$filter)['items'],null,'id')[$left['id']];
+$priorSample = $see();
+$report('idle',7,404,['queued_messages'=>[$left['id'],$right['id']]]+$queue+$answeredInput);
+$f->check($see()===$priorSample && !isset($latest()['queued_at']),'A foreign reference rolls back the entire report');
+$report('working',7,200,$queue+$answeredInput);
+$f->check($see()['observed_at']>$priorSample['observed_at'],'Repeated reports of the same turn keep presence fresh');
 $queued = $latest();
 $f->check(isset($queued['queued_at']) && !isset($queued['started_at']) && !isset($queued['answered']),
     'Queue does not imply processing');
@@ -97,7 +105,10 @@ $f->check(!isset($before['steer_message']) && ($after['steer_message']??null)===
     'Signal a queued input only to an opted-in host, without a second dispatch');
 $f->check(!isset($call(Operation::Poll, ['hub_queue'=>$contact], bearer:$otherHost['credential'])['steer_message']),
     'Queue signals stay on the original binding');
-$report('working',6,200,$start);
+$report('working',6,200,['queued_messages'=>[$message['id']]]+$start);
+$received = array_column($call(Operation::History,$filter)['items'],null,'id')[$message['id']];
+$f->check($received['answered'] && !isset($received['started_at']) && !isset($received['queued_at']),
+    'Only live milestones in a mixed sample take effect');
 $f->check(!isset($call(Operation::Poll, ['hub_queue'=>$contact], bearer:$key)['steer_message']),
     'Starting ends a queue intervention');
 $began = $latest();
@@ -117,6 +128,7 @@ $f->check($latest()['withheld_at']===$held['withheld_at'], 'The first local inte
 // An independent client reports only evidence on its own registered instance.
 $alternate = ['contact_point_id'=>$otherContact,'instance'=>$f->id('another.run'),'client'=>'External runner'];
 $simulate($right,$alternate['instance'],$otherHost['credential']);
+$report('working',7,404,$alternate+$answeredInput,$otherHost['credential']);
 $report('working',6,200,$alternate+['queued_messages'=>[$right['id']]],$otherHost['credential']);
 $report('working',5,404,$alternate+['withheld_message'=>$left['id']],$otherHost['credential']);
 $report('idle',4,200,$alternate+['withheld_message'=>$right['id']],$otherHost['credential']);

@@ -96,6 +96,9 @@ $f->check($tool($active['credential'],Operation::Send,$answerTo)['isError'], 'A 
 $replyId = $tool($session['credential'],Operation::Send,$answerTo)['structuredContent']['result']['id'];
 $f->check($tool($session['credential'],Operation::Send,$answerTo)['structuredContent']['result']['id']===$replyId,
     'Lost answer confirmation does not create another message');
+$signal(['started_message'=>$ids[1]],6,404);
+$signal(['started_message'=>$ids[0],'queued_messages'=>[$approval['id']]],6,404);
+$signal(['started_message'=>$ids[0]],6);
 $pending = $history();
 $f->check(!isset($pending[$replyId]['reply_sources']) && !isset($pending[$replyId]['content']),
     'No hidden reply metadata before delivery');
@@ -144,6 +147,12 @@ $f->check($publish($content,$ids[2],'wrong-anchor')['isError'], 'A member cannot
 $post = $publish($content,$ids[0],'valid-plan');
 $f->check(!($post['isError']??false), 'Session replies with caption, original attachment and interaction');
 $planId = $post['structuredContent']['result']['id'];
+$signal(['withheld_message'=>$ids[0]],4);
+$continued = $history();
+foreach ($ids as $id) {
+    $f->check(!isset($continued[$id]['withheld_at']) && $continued[$id]['deliveries']===$done[$id]['deliveries'],
+        'Further linked replies leave the entire received batch unchanged');
+}
 $f->check($publish($content,$ids[0],'valid-plan')['structuredContent']['result']['id']===$planId
     && $publish(['caption'=>false]+$content,$ids[0],'valid-plan')['isError'], 'Replay distinguishes the fallback from Markdown');
 $delivery = $call(Operation::Inbox,['contact_point_id'=>$target])['items'][0];

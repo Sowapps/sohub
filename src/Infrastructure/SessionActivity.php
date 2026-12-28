@@ -113,21 +113,23 @@ final class SessionActivity
         }
         if ($row) SessionWindow::succeeded($db, $id);
         if ($row && $messages) {
-            // Keep the first evidence only. A host cannot promote a different
-            // session, a pending dispatch or a local observation. Requested
-            // guidance may have entered the client's separate queue instead.
+            // A linked reply can mark an input received before its native turn
+            // ends. Validate that reference as usual, but only propagate new
+            // milestones from a still-transmitted anchor.
             $members = self::BATCH_MEMBERS;
             $count = $db->run(<<<SQL
-                WITH eligible AS (
-                    SELECT d.id, (m.id IS NOT DISTINCT FROM ?::uuid) AS started,
+                WITH validated AS (
+                    SELECT d.id, d.state, (m.id IS NOT DISTINCT FROM ?::uuid) AS started,
                         (m.id IS NOT DISTINCT FROM ?::uuid) AS withheld
                     FROM delivery d JOIN message m ON m.id=d.message_id AND m.organization_id=d.organization_id
                     JOIN delivery_attempt a ON a.delivery_id=d.id AND a.outcome='transmitted'
                     WHERE m.target_id=? AND m.target_instance_id=? AND m.organization_id=?
                         AND m.id IN (SELECT value::uuid FROM jsonb_array_elements_text(?::jsonb))
-                        AND a.context_id=? AND a.instance_id=m.target_instance_id AND a.batch_head IS NULL AND d.state='transmitted'
-                        AND m.observed_as IS NULL
+                        AND a.context_id=? AND a.instance_id=m.target_instance_id AND a.batch_head IS NULL
+                        AND d.state IN ('transmitted','received') AND m.observed_as IS NULL
                     FOR UPDATE OF d
+                ), eligible AS (
+                    SELECT id, started, withheld FROM validated WHERE state='transmitted'
                 ), recipients AS (
                     SELECT * FROM eligible
                     UNION ALL
@@ -140,7 +142,7 @@ final class SessionActivity
                         withheld_at=CASE WHEN e.withheld THEN clock_timestamp() END
                     FROM recipients e WHERE e.id=d.id AND d.state='transmitted' AND d.withheld_at IS NULL
                         AND (e.withheld OR (d.started_at IS NULL AND (e.started OR d.queued_at IS NULL)))
-                ) SELECT count(*) FROM eligible
+                ) SELECT count(*) FROM validated
                 SQL, [$started,$withheld,$id,$data->instance,$host->organization,json_encode($messages,JSON_THROW_ON_ERROR),
                     $host->id])->fetchColumn();
             if ((int)$count !== count($messages)) throw Fault::hidden();

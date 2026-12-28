@@ -500,6 +500,7 @@
     "inputUnknown": "Delivery unconfirmed",
     "queuedWait": "Queued · Awaiting an available editor",
     "waitingWindow": "Waiting for an earlier send in another window",
+    "backgroundSend": "Sending in background",
     "localQueued": "Queued on this device",
     "uploading": "Uploading images…",
     "checkingSend": "Checking delivery…",

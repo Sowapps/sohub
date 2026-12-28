@@ -27,6 +27,7 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         parts.push('device-profile','reactions','boreal','preload-navigation');
         const [share, of] = (process.env.SOHUB_BROWSER_PART || '1/1').split('/').map(Number);
         assert(share >= 1 && share <= of && of <= 6);
+        parts.push('android-transfer');
         for (const [index, name] of parts.entries()) {
             if (process.env.SOHUB_BROWSER_ONLY ? process.env.SOHUB_BROWSER_ONLY !== name : of > 1 && index % of !== share-1) continue;
             const begun = Date.now();

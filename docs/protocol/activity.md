@@ -42,6 +42,8 @@ At registration, declare `queue_status: true` for queue observations and `withhe
 
 A host can attach up to 32 ordered `queued_messages` UUIDs and one `started_message` UUID to `sessions.activity.v1`. Omit absent evidence. The lists cannot overlap or contain duplicates. Only published delivery attempts for that host, instance and organization qualify. Requested timing describes intent. A client that queues a guidance request separately reports the observed queue just like any other separate input. Neither submission nor start alone proves an interruption. An observation can never submit input, complete a delivery or change its deadline. Exact retries are idempotent. Activity never exposes these IDs to the directory.
 
+A linked reply can mark an input `received` while the same turn continues. A fresh sample may still identify that input through its original handoff. The server updates presence and processes other eligible milestones in the sample. It leaves the received input and its batch unchanged. A reference to another host, a pending dispatch or a batch member other than the anchor still rejects the entire sample.
+
 History may include the server's first `queued_at` and `started_at` observation times. Sampling may miss a short stage. Older clients omit these fields. A native user event is the start of client processing, without claiming a particular model invocation. A session's general activity is insufficient. The optional `answered` flag requires a correlated reply received by the original device. These fields do not extend the delivery state enumeration.
 
 ### Local intervention during a mobile turn

@@ -7,9 +7,6 @@ const recovery = (() => {
     let opening, db, key, withdrawn = false;
     const counts = new Map(), encoder = new TextEncoder();
     const eligible = () => ['messages.send','messages.get','messages.list'].every(op=>rights.includes(op));
-    const label = (record,index) => encoder.encode(JSON.stringify([
-        'sohub.outbox.v1',record.view,record.target,record.id,record.until,index
-    ]));
     function transaction(mode, action) {
         return new Promise((resolve,reject)=>{
             const tx = db.transaction('pending',mode);
@@ -210,17 +207,18 @@ const recovery = (() => {
         if (!db || !chat.release || blocked) return;
         return navigator.locks.request(keyFor(chat)+'/insert',()=>persist(chat,job));
     }
-    async function seal(record,bytes,index) {
-        const iv = crypto.getRandomValues(new Uint8Array(12));
-        const data = await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:label(record,index)},key,bytes);
-        return {iv,data};
-    }
+    const seal = (record,bytes,index) => transmission.seal(record,bytes,index,key);
     function header(job) {
         return {view:scope,target:job.target,id:job.intent.request_id,until:Date.parse(job.intent.expires_at)};
     }
     async function persist(chat,job) {
         if (!db || !key || blocked) return;
-        const record = {writer:chat.writer,...header(job)};
+        // A failed local insertion has no slot. Keep its successors in the
+        // foreground so a worker cannot skip that first, still-visible send.
+        const position = chat.queue.indexOf(job);
+        const background = Boolean(/Android/i.test(navigator.userAgent) && navigator.serviceWorker?.controller
+            && position>=0 && chat.queue.slice(0,position).every(previous=>previous.slot));
+        const record = {writer:chat.writer,background,...header(job)};
         const files = [];
         record.parts = [];
         for (const item of job.files) {
@@ -231,7 +229,52 @@ const recovery = (() => {
         record.body = await seal(record,encoder.encode(JSON.stringify({intent:job.intent,files})),0);
         if (blocked || record.until <= Date.now()) return;
         job.slot = await transaction('readwrite',store=>store.add(record));
+        job.background = background;
+        if (background) {
+            // Each committed slot can outlive the page, including a second
+            // message saved during the first upload.
+            job.transfer = handoff(job.target);
+        }
         expire(job);
+    }
+
+    function handoff(target) {
+        const worker = navigator.serviceWorker?.controller;
+        if (!worker) return transmission.run(scope,target).catch(()=>{});
+        return new Promise(resolve=>{
+            const {port1,port2} = new MessageChannel();
+            let timer;
+            const finish = () => { clearTimeout(timer); port1.close(); resolve(); };
+
+            timer = setTimeout(()=>{
+                // A page may still be controlled by the preceding worker.
+                transmission.run(scope,target).catch(()=>{}).finally(finish);
+            },1500);
+            port1.onmessage = ({data})=>{
+                clearTimeout(timer);
+                if (data==='accepted') timer=setTimeout(finish,30000);
+                else finish();
+            };
+            try { worker.postMessage({type:'outbox',view:scope,target},[port2]); }
+            catch { /* The page fallback uses the same lock. */ }
+        });
+    }
+    async function reconcile(job) {
+        await (job.transfer || handoff(job.target));
+        job.transfer = null;
+        if (blocked || !job.slot) return false;
+        const record = await transaction('readonly',store=>store.get(job.slot));
+        // A retired slot may only be looked up. Never issue another write.
+        if (!record) return true;
+        if (record.id!==job.intent.request_id || record.view!==scope || record.target!==job.target) throw new Error('request_conflict');
+        const latest = await restore(record,job.slot);
+        job.stop = latest.stop;
+        job.uncertain ||= latest.uncertain;
+        job.attempt = latest.attempt;
+        job.serverAt = latest.serverAt;
+        job.resumeAt = Math.max(latest.resumeAt || 0,Date.now()+1000);
+        job.state = 'retryScheduled';
+        return false;
     }
     // Only the sealed metadata changes. Preserve the insertion slot, prepared
     // image bytes and writer lease. Never recreate a retired transmission.
@@ -269,21 +312,7 @@ const recovery = (() => {
         job.slot = null;
         return true;
     }
-    async function restore(record,slot) {
-        const unseal = ({iv,data},index) => crypto.subtle.decrypt({
-            name:'AES-GCM',iv,additionalData:label(record,index)
-        },key,data);
-        const {intent,files,retry} = JSON.parse(new TextDecoder().decode(await unseal(record.body,0)));
-        if (record.id !== intent.request_id || Date.parse(intent.expires_at) !== record.until
-            || (intent.input.target && intent.input.target.id !== record.target)
-            || files.length !== record.parts.length) throw new Error('invalid');
-        for (const [i,file] of files.entries()) {
-            const bytes = await unseal(record.parts[i],i+1);
-            file.file = new Blob([bytes],{type:file.type});
-            file.ready = Promise.resolve(file.file);
-        }
-        return {slot,intent,files,target:record.target,state:'localQueued',...retry};
-    }
+    const restore = (record,slot) => transmission.restore(record,slot,key);
     function lease(chat,writer) {
         return new Promise((resolve,reject)=>{
             navigator.locks.request(keyFor(chat)+(writer ? '/'+writer : ''),{ifAvailable:true}, lock=>{
@@ -532,5 +561,5 @@ const recovery = (() => {
         }).catch(()=>{});
     }
     const pending = chat => eligible() && !chat.initialized;
-    return {start,leave,save,checkpoint,first,revisit,forget,close,badge,eligible,draft,pending};
+    return {start,leave,reconcile,save,checkpoint,first,revisit,forget,close,badge,eligible,draft,pending};
 })();

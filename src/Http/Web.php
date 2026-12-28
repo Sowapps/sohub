@@ -315,9 +315,14 @@ final readonly class Web
                 ." manifest-src 'self'; worker-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
         ];
         $assets = ['manifest.webmanifest' => 'application/manifest+json', 'worker.js' => 'text/javascript',
+            'transfer.js' => 'text/javascript',
             'icon-192.png' => 'image/png', 'icon-512.png' => 'image/png', 'signed-out.js' => 'text/javascript'];
         foreach ($assets as $name => $type) {
             if ($request->getPathInfo() === '/app/'.$name) {
+                if ($name === 'transfer.js' && $request->query->has('v')) {
+                    if ($request->query->get('v') !== self::VERSION) return new Response('', 409, $headers);
+                    $headers['Cache-Control'] = 'private, max-age=31536000, immutable';
+                }
                 return new Response(file_get_contents(self::ROOT.$name), 200, $headers + ['Content-Type' => $type]);
             }
         }

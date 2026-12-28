@@ -1,0 +1,132 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+const assert = require('node:assert/strict');
+const {devices} = require(process.env.PW);
+const copy = require('../../web/locales/fr.json');
+
+module.exports = async function androidTransfer(parent,base) {
+    // Keep the worker's requests on the page routes. background.cjs exercises the
+    // real worker lifecycle against an HTTP fixture after its client disappears.
+    const context = await parent.browser().newContext({
+        ...devices['Pixel 7'],locale:'fr-FR',serviceWorkers:'block',
+        extraHTTPHeaders:{'X-Fixture-Key':process.env.SOHUB_FIXTURE_KEY,Authorization:'Bearer test-web-phone'}
+    });
+    const contact = {name:'Android',id:crypto.randomUUID(),capabilities:['text.receive.v1','image.receive.v1']};
+    const errors = [], writes = [], images = [], checks = [], receipts = new Map();
+    let finishImage, finishFirst;
+    const imageGate = new Promise(resolve=>{finishImage=resolve;});
+    const firstGate = new Promise(resolve=>{finishFirst=resolve;});
+    try {
+        const page = await context.newPage();
+        page.setDefaultTimeout(15000);
+        page.on('pageerror',error=>errors.push(error.message));
+        await page.route(base+'/app/images/**',async route=>{
+            const request = route.request();
+            if (request.method()!=='POST') return route.fulfill({status:404});
+            images.push(new URL(request.url()).pathname.split('/').pop());
+            await imageGate;
+            return route.fulfill({json:{offset:request.postDataBuffer().length}});
+        });
+        await page.route(base+'/app/v1/**',async route=>{
+            const request = route.request(), url = new URL(request.url());
+            if (url.pathname.endsWith('messages.send.v1')) {
+                const {request_id,input,expires_at} = request.postDataJSON();
+                writes.push(input.content.text);
+                if (input.content.text==='Volatile') await firstGate;
+                const result = {id:crypto.randomUUID(),original_request_id:request_id,contact_point_id:contact.id,
+                    direction:'outgoing',created_at:new Date().toISOString(),expires_at,content:input.content,deliveries:[{state:'recorded'}]};
+                receipts.set(request_id,result);
+                return route.fulfill({json:{request_id,result}});
+            }
+            if (url.pathname.endsWith('messages.get.v1')) {
+                const id = url.searchParams.get('original_request_id');
+                checks.push(id);
+                const result = receipts.get(id);
+                if (!result) return route.fulfill({status:404,json:{error:{code:'not_found'}}});
+                return route.fulfill({json:{result}});
+            }
+            const items = url.pathname.endsWith('contacts.list.v1') ? [contact]
+                : url.pathname.endsWith('messages.list.v1') ? [...receipts.values()].reverse() : [];
+            return route.fulfill({json:{result:{items}}});
+        });
+        await page.goto(base+'/app/');
+        await page.getByText(contact.name,{exact:true}).click();
+        await page.waitForFunction(()=>active?.initialized);
+        await page.evaluate(()=>{
+            const committed = [];
+            window.handoffs = [];
+            const add = IDBObjectStore.prototype.add;
+            IDBObjectStore.prototype.add = function(record,...args) {
+                const request = add.call(this,record,...args);
+                if (this.name==='pending' && this.transaction.db.name==='sohub-outbox') {
+                    if (window.failNextInsert) {
+                        window.failNextInsert = false;
+                        this.transaction.abort();
+                    } else {
+                        this.transaction.addEventListener('complete',()=>{
+                            committed.push({id:record.id,background:record.background,parts:record.parts.length});
+                        },{capture:true});
+                    }
+                }
+                return request;
+            };
+            const controller = {
+                postMessage(message,ports) {
+                    const {data,port} = structuredClone({data:message,port:ports[0]},{transfer:ports});
+                    window.handoffs.push({data,committed:[...committed]});
+                    port.postMessage('accepted');
+                    transmission.run(data.view,data.target).finally(()=>port.postMessage('finished'));
+                }
+            };
+            Object.defineProperty(navigator.serviceWorker,'controller',{value:controller});
+        });
+
+        const draft = page.locator('#draft'), send = page.locator('.primary');
+        await draft.fill('Photo');
+        await page.evaluate(async ()=>{
+            const data = new DataTransfer();
+            data.items.add(new File([await (await fetch('/app/icon-192.png')).blob()],'img.png',{type:'image/png'}));
+            document.querySelector('#draft').dispatchEvent(new ClipboardEvent('paste',{clipboardData:data}));
+        });
+        await page.locator('#imageRail img').waitFor();
+        const uploading = page.waitForRequest(request=>request.method()==='POST' && request.url().startsWith(base+'/app/images/'));
+        await send.tap();
+        await uploading;
+        await page.locator('article.local').getByText(copy.backgroundSend,{exact:true}).waitFor();
+        const {id,view,handoffs} = await page.evaluate(()=>({
+            id:active.queue[0].intent.request_id,view:scope,handoffs:window.handoffs
+        }));
+        assert.deepEqual(handoffs,[{data:{type:'outbox',view,target:contact.id},committed:[{id,background:true,parts:1}]}]);
+        assert.deepEqual(writes,[]);
+        finishImage();
+        await page.waitForFunction(()=>!active.queue.length);
+        assert.deepEqual(writes,['Photo']);
+        assert.equal(images.length,1);
+        assert.deepEqual(receipts.get(id).content.images,images);
+        assert.deepEqual(checks,[id,id]);
+
+        // A failed insertion leaves the first send in RAM. Even an independent
+        // background wake must not send its durable successor out of order.
+        await page.evaluate(()=>{window.failNextInsert=true;});
+        await draft.fill('Volatile');
+        const sending = page.waitForRequest('**/messages.send.v1');
+        await send.tap();
+        await sending;
+        await page.locator('article.local').getByText(copy.memoryOnly,{exact:true}).waitFor();
+        await draft.fill('Following');
+        await send.tap();
+        await page.waitForFunction(()=>active.queue.length===2 && !active.queue[1].saving);
+        await page.evaluate(()=>transmission.resume());
+        assert.deepEqual(writes,['Photo','Volatile']);
+        finishFirst();
+        await page.waitForFunction(()=>!active.queue.length);
+        assert.deepEqual(writes,['Photo','Volatile','Following']);
+        assert.equal(receipts.size,3);
+        assert.deepEqual(errors,[]);
+        console.log('Android committed handoff, visible photo status, receipt lookup and volatile queue ordering passed');
+    } finally {
+        finishImage();
+        finishFirst();
+        await context.close();
+    }
+};

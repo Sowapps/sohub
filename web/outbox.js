@@ -93,16 +93,7 @@ const outbox = (() => {
 
     async function accept(chat, job, result, fromHistory = false) {
         const {input} = job.intent;
-        if (!result?.id || !result.deliveries?.[0] || (job.uncertain && !result.content)) throw new Error('unavailable');
-        if (result.in_reply_to !== input.in_reply_to
-            || (result.expires_at && result.expires_at !== job.intent.expires_at)
-            || (result.contact_point_id && result.contact_point_id !== job.target)
-            || (result.original_request_id && result.original_request_id !== job.intent.request_id)
-            || (result.content && (result.content.text !== input.content.text
-                || result.content.timing !== input.content.timing
-                || JSON.stringify(result.content.images || []) !== JSON.stringify(input.content.images || [])))) {
-            throw new Error('request_conflict');
-        }
+        transmission.verify(job,result);
         if (!present(chat,job)) return;
         if (!await recovery.forget(job)) throw new Error('unavailable');
         if (!present(chat,job)) return;
@@ -178,6 +169,17 @@ const outbox = (() => {
         try {
             await job.saved;
             if (!current(chat,job)) return;
+            if (job.background) {
+                job.state = 'backgroundSend';
+                refresh(chat);
+                const retired = await recovery.reconcile(job);
+                if (!retired || !current(chat,job)) return;
+                if (job.files.length) job.intent.input.content.images = job.files.map(file=>file.id);
+                job.uncertain = true;
+                const receipt = await request('messages.get.v1?original_request_id='+job.intent.request_id);
+                await accept(chat,job,receipt);
+                return;
+            }
             if (!await recovery.first(chat,job)) {
                 job.state = 'waitingWindow';
                 job.crossWait = Math.min(5000, (job.crossWait || 250)*2);
@@ -248,7 +250,9 @@ const outbox = (() => {
         if (job.uncertain && !expired(job) && !job.stop) return;
         // A disappearing bubble is a promise that a reload cannot send it.
         chat.sending = true;
-        const removed = await recovery.forget(job);
+        const removed = job.background
+            ? await transmission.lock(scope,job.target,()=>recovery.forget(job))
+            : await recovery.forget(job);
         if (!removed && !job.damaged) {
             job.stop = 'heldSend';
             await recovery.checkpoint(job).catch(()=>{});
@@ -297,10 +301,11 @@ const outbox = (() => {
                     const retry = element('button',t.retrySend,'retrySend');
                     retry.type = 'button';
                     retry.disabled = !navigator.onLine || job.serverAt>Date.now();
-                    retry.onclick = () => {
+                    retry.onclick = async () => {
                         if (!current(chat,job) || chat.sending || !navigator.onLine || job.serverAt>Date.now()) return;
                         job.stop = null;
                         job.resumeAt = 0;
+                        if (job.background) await transmission.lock(scope,job.target,()=>recovery.checkpoint(job));
                         void drain(chat);
                     };
                     bubble.append(retry);

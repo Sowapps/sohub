@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoHub · Commandes de discussion</title>
+<link rel="stylesheet" href="../../web/app.css">
+<style>
+*{box-sizing:border-box}body{display:block;border:0;padding:0;margin:0;font:15px/1.45 system-ui;color:#242324;background:#efeeea}
+main,dialog{background:white;margin:auto;width:min(100%,560px);padding:0;border:none}
+main{min-height:100dvh;display:flex;flex-direction:column}
+header,footer,.row{display:flex;gap:6px;align-items:center;padding:5px 10px}
+header{border-bottom:1px solid var(--line)}
+.grow{flex:1;min-width:0}button,input{font:inherit;background:white;color:inherit;border:0;padding:8px;min-width:42px;min-height:44px;border-radius:12px}
+button{color:var(--accent);cursor:pointer}button:hover,button[aria-pressed=true]{background:#ffeadb}
+small{display:block;color:#656261}#status{background:#f8f6f3;padding:6px 14px;cursor:pointer}
+section{padding:10px 12px;flex:1}article{width:fit-content;max-width:94%;background:#f4f3f0;padding:10px 14px;border-radius:14px;margin:12px 0}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;flex:1}
+.code{padding:2px 6px 2px 10px;background:white;border-radius:10px;margin-top:8px}
+blockquote{border-left:3px solid var(--accent);padding:0 10px;margin:0 0 8px}
+footer{flex-wrap:wrap;border-top:1px solid var(--line)}
+footer input{width:100%;border:1px solid #999}footer button:last-child{width:100%;background:var(--accent);color:white}
+dialog{padding:14px;border-radius:18px 18px 0 0;margin-bottom:0;max-height:85dvh}dialog::backdrop{background:#18181860}dialog button{display:block;text-align:left}dialog .row{padding:0;flex-wrap:wrap}
+svg{width:21px;height:21px;vertical-align:middle;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#busy{display:block;text-align:center;padding:5px;color:var(--accent)}
+.ring{display:inline-block;border:2px solid #b43b10;border-radius:50%;width:30px;text-align:center;font-size:13px;line-height:26px}
+</style>
+<main><header><span>←</span><button class="grow" onclick="sessionMenu.showModal()"><strong>ADP OS Claude ⌄</strong><small>Travaille</small></button>
+<button onclick="quota.showModal()" aria-label="Comparer les alertes"><span class="ring">8</span></button><button onclick="quick.showModal()" aria-label="Actions rapides">•••</button></header>
+<div id="status" onclick="quick.showModal()">Sauvegarde · Vérification <strong>65 %</strong></div>
+<section><small id="busy">Actualisation des messages…</small>
+<article><blockquote><small>En réponse à</small>Comment vérifier la copie ?</blockquote>Sur le serveur, lance cette commande.
+<div class="row code"><pre>ls -lh sauvegarde/</pre><button aria-label="Copier le bloc" onclick="this.textContent='✓'"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M5 16H3V3H15V5"/></svg></button></div><small>18:33</small></article>
+<button aria-label="Réagir" onclick="picker.showModal()">👍 2　＋</button></section>
+<footer><button>＋</button><span class="grow">● Écoute</span><button aria-label="Effacer la dictée" onclick="draft.value=''"><svg viewBox="0 0 24 24"><path d="m3 14 11-11 7 7-11 11H9l-6-6zM8 9l7 7M10 21h11"/></svg></button>
+<input value="La sauvegarde est bien là" id="draft"><button>↑</button></footer></main>
+<dialog id="sessionMenu"><strong>ADP OS Claude</strong><button onclick="sessionMenu.close();quick.showModal()">Actions rapides</button><button>Voir le terminal</button><button>Annuler dans le terminal</button><hr>Intervention<button>Moment de l’intervention</button><button>Pour le prochain message</button><hr><button>Détails de la session</button><button onclick="sessionMenu.close()">Fermer</button></dialog>
+<dialog id="quick"><strong>Actions rapides</strong><button onclick="statusLine.textContent='Sauvegarde · Avancement demandé';quick.close()">Demander l’avancement</button><button onclick="quick.close()">Fermer</button></dialog>
+<dialog id="picker"><strong>Réagir</strong><div class="row"><button aria-pressed="true">👍</button><button>🎉</button><button>🫶</button><button>👏</button><button onclick="allChoices.hidden=!allChoices.hidden">＋</button></div>
+<div hidden id="allChoices">Visages · Gestes · Objets<p>😀 😁 😂 😘 😀 😊 😉 🙂 😇 🥰</p></div>
+<div class="row"><input class="grow" placeholder="Commentaire facultatif"><button aria-label="Dicter"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></button></div><button onclick="picker.close()">Enregistrer</button></dialog>
+<dialog id="quota"><strong>Quota · comparaison</strong><p>A · Jauge dans l’en-tête</p><div class="row">ADP OS Claude <span class="ring">8</span></div><p>B · Rappel ponctuel</p><div class="row" style="background:#fff1e0">8 % restants · reprise à 20 h <button onclick="quota.close()">×</button></div><button onclick="quota.close()">Fermer</button></dialog>
+<script>const statusLine=document.querySelector('#status');const views={menu:sessionMenu,actions:quick,reactions:picker,quota};views[location.hash.slice(1)]?.showModal()</script></html>

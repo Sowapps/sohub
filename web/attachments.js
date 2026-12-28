@@ -9,8 +9,7 @@ const attachments = (() => {
     const allowed = chat => chat.point.capabilities.includes('image.receive.v1');
     const steerable = chat => chat.point.capabilities.includes('turn.steer.v1');
     const editable = chat => chat && chat === active && !blocked && canWrite(chat.point) && !recovery.pending(chat);
-    const digest = async file => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer())),
-        byte => byte.toString(16).padStart(2, '0')).join('');
+    const digest = transmission.digest;
 
     function button(label, action, icon) {
         const node = element('button', label);
@@ -292,29 +291,7 @@ const attachments = (() => {
         return response;
     }
 
-    async function upload(job,guard) {
-        for (const item of job.files) {
-            if (item.uploaded) continue;
-            const id = item.id;
-            const file = await item.ready;
-            if (blocked) throw new Error();
-            item.hash ??= await digest(file);
-            // Probe a committed prefix on retry, including when a reservation has expired.
-            let offset = 0;
-            while (offset < file.size) {
-                guard();
-                const response = await exchange(id, {method:'POST', headers:{
-                    'Content-Type':'application/octet-stream','X-SoHub-Target':job.target,
-                    'X-SoHub-Digest':item.hash,'X-SoHub-Size':String(file.size),'X-SoHub-Offset':String(offset),
-                },body:file.slice(offset,offset+1048576)});
-                const next = (await response.json()).offset;
-                if (!Number.isInteger(next) || next <= offset || next > file.size) throw new Error();
-                offset = next;
-            }
-            item.uploaded = true;
-        }
-        return job.files.map(item=>item.id);
-    }
+    const upload = (job,guard) => transmission.upload(job,guard,exchange);
 
     function retain(id, item) {
         if (cache.has(id)) URL.revokeObjectURL(cache.get(id).url);

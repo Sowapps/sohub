@@ -500,6 +500,7 @@
     "inputUnknown": "Remise non confirmée",
     "queuedWait": "En attente · Saisie indisponible",
     "waitingWindow": "En attente d’un envoi précédent dans une autre fenêtre",
+    "backgroundSend": "Envoi en arrière-plan",
     "localQueued": "En attente sur cet appareil",
     "uploading": "Transfert des images…",
     "checkingSend": "Vérification de l’envoi…",

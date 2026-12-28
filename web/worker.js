@@ -1,6 +1,32 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 
+// A controlled Android client can start a transfer while visible. Keep it
+// alive independently of that client's window and request a wakeup on failure.
+if (typeof importScripts === 'function') {
+    importScripts('/app/transfer.js');
+    self.addEventListener('message',event=>{
+        if (event.data?.type!=='outbox' || !event.source?.url) return;
+        const source = new URL(event.source.url);
+        if (source.origin!==self.location.origin || source.pathname!=='/app/') return;
+        const {view,target} = event.data;
+        const port = event.ports[0];
+        port?.postMessage('accepted');
+        // Register before sending so termination mid-upload leaves a wakeup.
+        // A simultaneous sync serializes on the same per-thread lock.
+        event.waitUntil((async()=>{
+            try { await self.registration.sync?.register(transmission.tag); }
+            catch { /* The same sealed entry also resumes in the page. */ }
+            try { await transmission.run(view,target); }
+            catch { /* The retry deadline lives in the sealed entry. */ }
+            finally { port?.postMessage('finished'); }
+        })());
+    });
+    self.addEventListener('sync',event=>{
+        if (event.tag===transmission.tag) event.waitUntil(transmission.resume());
+    });
+}
+
 // A wakeup is neither content nor a receipt. The only page request handled here is a share from another application: it stays on
 // the device until the person chooses a conversation. Everything else goes straight to the network.
 self.addEventListener('install', event => {

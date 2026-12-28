@@ -1,5 +1,9 @@
 # Visual system · proposal
 
+## [In-thread tools and status](controls-r30.html)
+
+Use the same compact sheet for session controls and the emoji catalogue. Put immediate actions first and group timing settings. Retain a readable title and a custom stage even without a percent. A command copy acts only on its code element. Show the eraser only during dictation. Keep an accessible name on icon-only controls. The short emoji row starts with selected reactions, then personal recents and frequent choices without duplicates.
+
 ## [Sending from Android](transfer-r30.html)
 
 Reuse the outgoing bubble and its existing caption. Put delivery ticks next to the timestamp with an accessible text equivalent. Do not communicate failure with color alone. A quoted label is a small separate line above the excerpt. Keep the whole quote clickable.

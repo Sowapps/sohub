@@ -100,6 +100,7 @@ if in_part phone; then
     step php tests/access.php --mobile --browser
     step php tests/account.php --browser
     step node tests/access/worker.cjs
+    step node tests/access/background.cjs
     step node tests/device-profile.cjs
     step node tests/access/push-recovery.cjs
 fi

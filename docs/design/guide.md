@@ -1,5 +1,9 @@
 # Interface guide
 
+## [In-thread tools and status](controls-r30.html)
+
+Keep the conversation visible. An active plan or device job uses one status row under the header. Keep the latest accepted plan separate from proposals and expose progress requests through quick actions. A visible recovery indicator accompanies cached messages. Compare quota treatments without enabling a new alert by default. Keep controls with the object they change, including the code block, microphone and reaction comment.
+
 ## [Sending from Android](transfer-r30.html)
 
 Keep the current conversation and composer usable. Show a short local preparation state, then transfer status in the message caption. Only a client acknowledgement earns a tick. Starting that exact request earns the second. Keep uncertain, expired or failed deliveries explicit. Provide full timestamps and meaning from message details.
