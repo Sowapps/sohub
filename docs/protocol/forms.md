@@ -142,7 +142,7 @@ Only the sending session can call the MCP operation `agents.resolve.v1` (`sohub_
 }
 ```
 
-Use `handled` for a decision already made elsewhere, including at the keyboard. Use `closed` to withdraw a request. Neither status grants approval. Closing a form creates no answer, delivery or terminal input. The original form remains visible under its usual access rules. Closure may precede phone receipt.
+Use `handled` for a decision already made elsewhere, including at the keyboard. Use `closed` to withdraw a request. Neither status grants approval. Closing a form creates no answer, delivery or terminal input. The original form remains visible under its usual access rules. Closure may precede phone receipt. Retain the original controls, including the submit button, in their disabled state with an explicit reason. Do not ring for an already answered, withdrawn, superseded or expired request when a queued notification or an in-app preview finally loads. A previously displayed alert cannot be recalled reliably. Opening it must resolve the latest state, and the server still checks the decision under lock. A genuine ordinary message in the same batch keeps its own alert eligibility.
 
 The result contains the original message `id` and `resolution`. An identical retry with the same request ID and deadline returns that receipt. A different intent with the same request ID conflicts. The answer and closure paths lock the same delivery. Only the first can succeed. Expired forms, answered forms and superseded revisions cannot be closed again. Unrelated requests and later revisions remain independent.
 

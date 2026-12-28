@@ -249,6 +249,20 @@ module.exports = async function inbox(context,base) {
         assert.equal(await draft.inputValue(),'Private draft A');
         assert(unopened().length>0);
         console.log('Suspended preview reread after wake, draft and unread retained');
+        // A late request stays in the history and generates no call to action.
+        missing=false;
+        assert.equal(await notice.count(),0);
+        for (const lifecycle of [{resolution:'closed'},{answered_by:key()},{superseded:true},
+            {question_until:new Date(Date.now()-60000).toISOString()}]) {
+            add('Retired');
+            messages[0].lifecycle=lifecycle;
+            const loaded=page.waitForResponse(async response=>previewRead(response) &&
+                (await response.json()).result.items[0]?.id===messages[0].message_id);
+            await wake();
+            await loaded;
+            await page.waitForTimeout(120);
+            assert.equal(await notice.count(),0,JSON.stringify(lifecycle));
+        }
         // One suspended inbox GET cannot hold the device-wide indicator after wake.
         pausedInbox=pause();
         await wake();
@@ -272,19 +286,6 @@ module.exports = async function inbox(context,base) {
         assert(await page.locator('#back[data-new]').count());
         assert.equal(await draft.inputValue(),'Private draft A');
         console.log('A pre-sleep inbox read cannot delay the new receipt or clear its indicator');
-        // A late request stays in the history and generates no call to action.
-        missing=false;
-        if (await notice.count()) await notice.locator('button').last().click();
-        for (const lifecycle of [{resolution:'closed'},{answered_by:key()},{superseded:true},
-            {question_until:new Date(Date.now()-60000).toISOString()}]) {
-            add('Retired');
-            messages[0].lifecycle=lifecycle;
-            const loaded=page.waitForResponse(previewRead);
-            await wake();
-            await loaded;
-            await page.waitForTimeout(120);
-            assert.equal(await notice.count(),0);
-        }
         // A delayed response must not reintroduce a notice or storage after revocation.
         missing=false;
         prefetchGate=pause();
