@@ -19,7 +19,7 @@ module.exports = async function actions(context,base) {
     const notice = {id:crypto.randomUUID(),contact_point_id:point.id,direction:'incoming',
         created_at:task.created_at,content:{type:'text',version:1,text:'Internal notification'},
         deliveries:[{state:'received'}]};
-    let interrupted = false;
+    let interrupted = false, declared = true;
     await page.route(base+'/app/v1/**',async route=>{
         const req=route.request(), url = new URL(req.url()), op = url.pathname.split('/').pop();
         const result = {items:[]};
@@ -33,7 +33,7 @@ module.exports = async function actions(context,base) {
         if (op==='actions.list.v1') {
             if (interrupted) return route.abort();
             assert.equal(url.searchParams.get('contact_point_id'),point.id);
-            result.actions=[entry];
+            result.actions=declared ? [entry] : [];
             if (url.searchParams.has('action_id')) result.actions=[selected];
             else if (started) result.items=[task];
             if (url.searchParams.has('original_request_id')) {
@@ -71,8 +71,18 @@ module.exports = async function actions(context,base) {
             updateLabel(node,active.point);
             const fresh=node.textContent;
             updateLabel(node,{...active.point,activity:{...active.point.activity,observed_at:new Date(Date.now()-30000).toISOString()}});
-            return [fresh,node.textContent,queueLabel(active.point)===t.waitUnread];
-        }),[t.activityConnected,t.activityWaiting,false]);
+            const offline = node.textContent;
+            updateLabel(node,{...active.point,activity:undefined,awaiting_workstation:true});
+            const first = node.textContent;
+            updateLabel(node,{...active.point,activity:{...active.point.activity,observed_at:new Date(Date.now()-20000).toISOString()}});
+            const gap = node.textContent;
+            const old={...active.point.activity,observed_at:new Date(Date.now()-90000).toISOString()};
+            suspendedActivity.add(old);
+            updateLabel(node,{...active.point,activity:old});
+            const suspended=node.textContent;
+            updateLabel(node,active.point);
+            return [fresh,offline,first,gap,suspended,node.textContent,queueLabel(active.point)===t.waitUnread];
+        }),[t.activityConnected,t.workstationOffline,t.activityWaiting,t.activityUnknown,t.activityUnknown,t.activityConnected,false]);
         await page.locator('#draft').fill('Mon brouillon');
         const panel = page.locator('#agentActions');
         const button = name => panel.getByRole('button',{name,exact:true});
@@ -81,6 +91,12 @@ module.exports = async function actions(context,base) {
             await page.locator('#attach').click();
             await page.locator('#mediaDialog').getByRole('button',{name:t.agentActions,exact:true}).click();
         };
+        declared = false;
+        await page.locator('#attach').click();
+        await page.locator('#mediaDialog').waitFor({state:'hidden'});
+        assert(await page.locator('#attach').isHidden());
+        declared = true;
+        await page.evaluate(async()=>{ await SoHubActions.menu(active,true); controls(); });
         await open();
         selected.version++;
         await action.click();
@@ -142,6 +158,12 @@ module.exports = async function actions(context,base) {
         interrupted = false;
         await button(t.refresh).click();
         await panel.getByText(task.result,{exact:true}).waitFor();
+        await button(t.close).click();
+        declared = false;
+        await page.locator('#attach').click();
+        await page.locator('#mediaDialog').getByRole('button',{name:t.taskHistory,exact:true}).click();
+        await panel.getByRole('button',{name:/Rapport/}).first().waitFor();
+        assert.equal(await panel.getByText(t.actionNone).count(),0);
         await button(t.close).click();
         await page.locator('#openDrawer').click();
         await page.locator('#threadDrawer .drawerMessage').filter({hasText:'Rapport · v3'}).first().click();

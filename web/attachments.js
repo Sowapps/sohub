@@ -189,13 +189,28 @@ const attachments = (() => {
             selecting(chat,()=>paste(chat));
         },'M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4'));
         if (items.length) items.push(element('p',t.imageLimit));
+        if (steerable(chat)) items.push(guidanceSwitch(chat));
         if (!timingOnly && window.SoHubActions?.available(chat)) {
-            items.unshift(button(t.agentActions,()=>{
+            const entry = button('',()=>{
                 dialog.close();
                 window.SoHubActions.open(chat);
-            },'M8 5h13M8 12h13M8 19h13M2 4l1 2 3-4M2 11l1 2 3-4M2 18l1 2 3-4'));
+            },'M8 5h13M8 12h13M8 19h13M2 4l1 2 3-4M2 11l1 2 3-4M2 18l1 2 3-4');
+            entry.hidden = true;
+            const only = !items.length;
+            items.push(entry);
+            window.SoHubActions.menu(chat,true).then(key=>{
+                if (active!==chat || !dialog.open || !dialog.contains(entry)) return;
+                if (!key) {
+                    if (only) {
+                        dialog.close();
+                        if (!allowed(chat) && !steerable(chat)) $('#attach').hidden=true;
+                    }
+                    return;
+                }
+                entry.append(t[key]);
+                entry.hidden=false;
+            });
         }
-        if (steerable(chat)) items.push(guidanceSwitch(chat));
         open(...items);
     }
 
@@ -209,9 +224,18 @@ const attachments = (() => {
 
     function sync(chat,busy) {
         const plus = $('#attach');
-        const actions = window.SoHubActions?.available(chat);
-        plus.hidden = !allowed(chat) && !steerable(chat) && !actions;
-        plus.disabled = busy || (!steerable(chat) && !actions && chat.files?.length >= 4);
+        const onlyActions = !steerable(chat) && (!allowed(chat) || chat.files?.length >= 4);
+        const actions = window.SoHubActions;
+        if (!onlyActions) plus.hidden = false;
+        else if (!actions?.available(chat)) plus.hidden = true;
+        else {
+            if (plus.chat!==chat) plus.hidden = true;
+            actions.menu(chat).then(key=>{
+                if (active===chat && !steerable(chat) && (!allowed(chat) || chat.files?.length>=4)) plus.hidden=!key;
+            });
+        }
+        plus.chat = chat;
+        plus.disabled = busy;
         const timing = $('#timing');
         if (!steerable(chat)) chat.guide = null;
         timingPreferences.update();

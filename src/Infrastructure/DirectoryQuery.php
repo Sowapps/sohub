@@ -55,9 +55,21 @@ final readonly class DirectoryQuery implements Directory
         $name = $web && $retained ? "CASE WHEN a.client IN ('codex','claude') AND lower(r.name) !~ ('\\m' || a.client || '$')
             THEN r.name || ' ' || initcap(a.client) ELSE r.name END" : 'r.name';
         $filed = $retained ? '('.ConversationDirectory::filed('r').' OR NULL)' : 'NULL::boolean';
+        // Enrollment identifies the device's purpose even after the host grant expires.
+        $sessionAccess = $web ? <<<'SQL'
+            CASE WHEN r.owner_id IS NULL AND EXISTS (
+                SELECT FROM contact_point hp
+                JOIN access_context h ON h.source_id=hp.id
+                JOIN managed_credential k ON k.context_id=h.id AND k.kind='host'
+                WHERE hp.device_id=r.id
+            ) THEN true END
+            SQL : 'NULL::boolean';
+        $awaiting = $web && $retained
+            ? 'CASE WHEN w.closed IS NULL AND a.contact_id IS NULL AND l.contact_id IS NOT NULL THEN true END'
+            : 'NULL::boolean';
         $sql = match ($operation) {
-            Operation::Devices => <<<'SQL'
-                SELECT r.id, r.revision, r.name,
+            Operation::Devices => <<<SQL
+                SELECT r.id, r.revision, r.name, $sessionAccess AS session_access,
                     CASE WHEN r.owner_id IS NULL THEN 'organization' ELSE 'person' END AS owner_kind,
                     p.report || jsonb_build_object('synced_at',
                         to_char(p.synced_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')) AS profile
@@ -67,9 +79,10 @@ final readonly class DirectoryQuery implements Directory
                 SQL,
             Operation::Contacts => <<<SQL
                 SELECT r.id, r.revision, $name AS name, $capabilities AS capabilities, r.availability, $filed AS filed,
+                    $awaiting AS awaiting_workstation,
                     CASE WHEN a.contact_id IS NOT NULL THEN json_strip_nulls(json_build_object(
                         'client', a.client, 'server', a.server_name, 'project', a.project,
-                        'workstation', (SELECT true FROM workstation_lease l WHERE l.contact_id=a.contact_id AND l.instance_id=a.instance_id),
+                        'workstation', CASE WHEN l.contact_id IS NOT NULL THEN true END,
                         'observed_at', to_char(a.observed_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
                         'state', CASE WHEN w.closed IS NOT NULL THEN 'offline'
                             WHEN a.observed_at + interval '15 seconds' > statement_timestamp() THEN a.state
@@ -82,6 +95,7 @@ final readonly class DirectoryQuery implements Directory
                 LEFT JOIN device d ON d.id = r.device_id
                 LEFT JOIN windows w ON w.contact=r.id
                 LEFT JOIN session_activity a ON a.contact_id=w.contact AND a.instance_id=r.instance_id
+                LEFT JOIN workstation_lease l ON l.contact_id=w.contact AND l.instance_id=r.instance_id
                 WHERE ((r.ended_at IS NULL AND NOT EXISTS (SELECT 1 FROM unavailable_session WHERE contact_id = r.id))
                     OR w.closed IS NOT NULL) AND d.revoked_at IS NULL
                 AND NOT EXISTS (SELECT 1 FROM person_access WHERE actor_id = r.actor_id AND NOT usable)
@@ -145,6 +159,7 @@ final readonly class DirectoryQuery implements Directory
         $result = $cursor->finish($items);
         foreach ($items as $index => $item) {
             if ($operation === Operation::Devices) {
+                if ($item['session_access'] === null) unset($items[$index]['session_access']);
                 if (isset($item['profile'])) {
                     $items[$index]['profile'] = json_decode($item['profile'], true, flags: JSON_THROW_ON_ERROR);
                 } else {
@@ -166,7 +181,7 @@ final readonly class DirectoryQuery implements Directory
                     $items[$index]['availability'] = 'offline';
                     unset($items[$index]['observed_at']);
                 }
-                foreach (['archived_at','session_until','observed_at','filed'] as $name) {
+                foreach (['archived_at','session_until','observed_at','filed','awaiting_workstation'] as $name) {
                     if ($item[$name] === null) unset($items[$index][$name]);
                 }
             }

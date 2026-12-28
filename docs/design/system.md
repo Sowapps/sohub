@@ -305,3 +305,7 @@ The [control examples](controls-r28.html) pair a 44 px native choice label with 
 
 ### Terminal controls
 A conditional secondary action in the session sheet uses the existing terminal panel spacing, title and short effect text. Use a screen with a play triangle for return to live. Keep the stop mark for agent cancellation. Feedback is an inline live region. A stale refusal never implies that input was sent.
+
+### Directory hints and the add menu
+
+Use existing session status typography, one label for each state. A remote workstation can be connected, awaiting first contact, unconfirmed or offline. A local network loss makes remote state unconfirmed. Keep an offline conversation writable while its grant is live. Reuse section headings in the inventory and the task list symbol for either Actions or Task history, never both. Do not shift attachment actions on late discovery.

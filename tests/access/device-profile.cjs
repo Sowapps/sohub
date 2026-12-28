@@ -13,7 +13,8 @@ module.exports = async function deviceProfile(context,base) {
         const items = [
             {name:'Test phone',owner_kind:'person',profile},
             {name:'Test tablet',owner_kind:'person'},
-            {name:'Atelier Codex',owner_kind:'organization'},
+            {name:'Atelier Codex',owner_kind:'organization',session_access:true},
+            {name:'Shared station',owner_kind:'organization'},
         ].map(item=>({...item,id:crypto.randomUUID(),revision:1}));
         await page.route(base+'/app/v1/devices.list.v1**',route=>route.fulfill({json:{result:{items}}}));
         await page.goto(base+'/app/#devices');
@@ -25,6 +26,11 @@ module.exports = async function deviceProfile(context,base) {
         await phone.getByText(copy.deviceRegistered).waitFor();
         assert.equal(await page.locator('#devices-organization details').count(),0);
         await page.getByText(copy.organizationAccess).waitFor();
+        await page.locator('#devices-session').getByText('Atelier Codex').waitFor();
+        await page.locator('#devices-organization').getByText('Shared station').waitFor();
+        assert.equal(await page.locator('#devices-session details,#devices-organization details').count(),0);
+        assert.deepEqual(await page.locator('#rows section').evaluateAll(nodes=>nodes.map(n=>n.id)),
+            ['devices-person','devices-organization','devices-session']);
         assert.equal(await page.locator('#placeFilter:visible,#sessionFilter:visible,#searchBox:visible').count(),0);
         assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
         profile.notifications='denied';

@@ -222,8 +222,10 @@ enum Operation: string
             $required = array_keys($fields);
             if ($this === self::Devices) {
                 $fields['profile'] = DeviceProfile::schema();
+                $fields['session_access'] = ['const' => true];
             }
             if ($this === self::Contacts) {
+                $fields['awaiting_workstation'] = ['const' => true];
                 $fields['activity'] = $activity;
                 $fields['preview'] = self::object([
                     'id' => $uuid, 'created_at' => $time,

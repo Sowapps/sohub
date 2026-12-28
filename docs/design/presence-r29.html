@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoHub · Présence et accès</title>
+<style>
+:root{--accent:#ac421d;--rule:#e4dcd7;--muted:#675d58;--paper:#fff;--soft:#f6f3ef}
+*{box-sizing:border-box}body{margin:0;color:#231f1c;background:var(--soft);font:16px/1.45 system-ui}
+main{max-width:480px;margin:auto;background:var(--paper);min-height:100dvh;border-top:4px solid var(--accent);padding:16px 18px}
+header{display:flex;gap:12px;align-items:center}h1{font-size:18px;margin:0}h2{font-size:14px;color:var(--muted);margin:18px 0 0}
+p,details{margin:0;padding:12px 0;border-bottom:1px solid var(--rule)}
+button,select{min-height:44px;background:white;color:inherit;padding:8px;font:inherit;border:1px solid var(--rule);border-radius:10px;cursor:pointer}
+select{max-width:100%;margin:12px 0 0}article{padding:10px;border:1px solid var(--rule);border-radius:16px;margin-top:12px}
+article button{border:0;display:block;text-align:left;width:100%}article button[hidden]{display:none}
+small{display:block;color:var(--muted)}nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}nav button{color:var(--accent);flex:1}
+</style><main><nav><button onclick="chat.hidden=false;inventory.hidden=true">Discussion</button><button onclick="inventory.hidden=false;chat.hidden=true">Appareils</button></nav>
+<section id="chat"><header><b>‹</b><div><h1>Atelier Claude</h1><small id="statusLine">Hors ligne</small></div></header>
+<p id="why">Dernier contact à 14 h 22. Les messages attendent le retour du poste.</p>
+<article><button>Choisir une image</button><button>Prendre une photo</button><button id="actions" hidden>Actions</button></article>
+<h2>Simuler sur l’atelier</h2>
+<select aria-label="Présence" onchange="statusLine.textContent=this.value;why.textContent=['Dernier contact à 14 h 22. Les messages attendent le retour du poste.','Le poste n’a jamais signalé sa présence.','Dernier contact à l’instant.','Le téléphone ne reçoit plus de données récentes.'][this.selectedIndex]"><option>Hors ligne</option><option>Première connexion en attente</option><option>Connecté</option><option>État inconnu</option></select>
+<select aria-label="Menu" onchange="actions.hidden=!this.selectedIndex;actions.textContent=this.selectedIndex===1?'Actions':'Suivi des tâches'"><option>Aucune action ni tâche</option><option>Action disponible</option><option>Anciennes tâches uniquement</option></select></section>
+<section id="inventory" hidden><h1>Appareils</h1><h2>Vos appareils</h2><details><summary>Mon téléphone</summary>Android · Notifications autorisées</details>
+<h2>Accès de l’organisation</h2><p>Poste partagé</p>
+<h2>Liaisons de sessions</h2><p>Atelier Claude<small>Retrouvez les discussions dans Messages.</small></p></section></main></html>

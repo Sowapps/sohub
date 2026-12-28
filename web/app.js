@@ -1006,7 +1006,7 @@ function row(item) {
             line.dataset.archived = 'true';
             body.append(element('small',t.archivedAt+' '+new Date(item.archived_at).toLocaleString(document.documentElement.lang,
                 {dateStyle:'short',timeStyle:'short'})));
-        } else if (item.activity) {
+        } else if (item.activity || item.awaiting_workstation) {
             const status = element('small', '', 'sessionState');
             status.point = item;
             updateLabel(status, item);
@@ -1048,13 +1048,16 @@ const drawn = item => JSON.stringify({day: today(), ...item, activity: item.acti
 function section(item) {
     const rows = $('#rows'), archives = $('#archives');
     if (view === 'devices') {
-        const id = 'devices-' + item.owner_kind;
+        const kind = item.session_access ? 'session' : item.owner_kind;
+        const id = 'devices-' + kind;
         let group = document.getElementById(id);
         if (!group) {
             group = element('section', '');
             group.id = id;
-            group.append(element('h2', item.owner_kind === 'person' ? t.person : t.organizationAccess));
-            if (item.owner_kind === 'person') rows.prepend(group); else rows.append(group);
+            group.append(element('h2', {person:t.person,organization:t.organizationAccess,session:t.sessionLinks}[kind]));
+            if (kind==='session') group.append(element('small',t.sessionLinksHelp));
+            if (kind==='person') rows.prepend(group);
+            else rows.insertBefore(group,kind==='organization' ? $('#devices-session') : null);
         }
         return group;
     }

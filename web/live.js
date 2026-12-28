@@ -33,10 +33,23 @@ function freshActivity(point) {
     return !point.archived_at && navigator.onLine && !document.hidden && age>=-2000 && age<15000;
 }
 
+// A remote channel reports every ten seconds. A missing heartbeat is not a closed grant.
+function workstationStatus(point) {
+    if (point.archived_at || Date.parse(point.session_until) <= Date.now()+clockOffset) return '';
+    const sample = point.activity;
+    if (!sample) return point.awaiting_workstation ? 'activityWaiting' : '';
+    if (!sample.workstation || activityState(point)!=='unknown') return '';
+    if (!navigator.onLine || document.hidden || suspendedActivity.has(sample)) return 'activityUnknown';
+    if (freshActivity(point)) return 'activityConnected';
+    const age = Date.now()+clockOffset-Date.parse(sample.observed_at);
+    return age >= 30000 ? 'workstationOffline' : 'activityUnknown';
+}
+
 function queueLabel(point,native=false) {
     // Only the explicit choice enters the client queue on a three-mode relay.
     const steering = native || (!point.capabilities?.includes('turn.native.v1')
         && point.capabilities?.includes('turn.steer.v1') && point.activity?.client?.toLowerCase() !== 'claude');
+    if (workstationStatus(point)==='workstationOffline') return t.workstationHold;
     const reason = {draft:t.waitDraft, permission:t.waitPermission, paused:t.waitPaused,
         question:t.waitQuestion, error:t.waitError, working:steering ? '' : t.waitWorking, thinking:steering ? '' : t.waitWorking,
         // A fresh sample that says unknown means the relay runs but cannot read the terminal.
@@ -59,13 +72,11 @@ function updateLabel(node, point) {
     const data = point.activity;
     const state = activityState(point);
     // Channel liveness is observable. A terminal's idle state is not.
-    const key = data?.workstation && state==='unknown'
-        ? (freshActivity(point) && !suspendedActivity.has(data) ? 'activityConnected' : 'activityWaiting')
-        : 'activity' + state.charAt(0).toUpperCase() + state.slice(1);
+    const key = 'activity' + state.charAt(0).toUpperCase() + state.slice(1);
     // The open chat may lose its sample before the next directory refresh.
     const location = data && node.classList.contains('sessionState')
         ? [data.server,data.project].filter(value=>value && !point.name.includes(value)) : [];
-    const text = [t[key] || t.activityUnknown,...location].join(' · ');
+    const text = [t[workstationStatus(point) || key] || t.activityUnknown,...location].join(' · ');
     if (node.textContent !== text) node.textContent = text;
     if (node.dataset.state !== state) node.dataset.state = state;
 }
@@ -80,15 +91,17 @@ function explainHold(point) {
         after.after(node);
     }
     if (!node) return;
+    const channel = workstationStatus(point);
     let text = '';
-    if (point.activity) {
+    if (channel) {
+        if (channel==='workstationOffline') text = t.workstationHold;
+        if (channel==='activityUnknown') text = t.explainStale;
+    } else if (point.activity) {
         const state = activityState(point);
         const working = queueLabel(point) === t.waitWorking ? t.explainWorkingQueued : t.explainWorking;
         text = {permission:t.explainPermission, question:t.explainQuestion, draft:t.explainDraft, paused:t.explainPaused,
             error:t.explainError, working, thinking:working, offline:t.explainOffline,
-            unknown:point.activity.workstation
-                ? (freshActivity(point) && !suspendedActivity.has(point.activity) ? '' : t.activityWaiting)
-                : freshActivity(point) ? t.explainUnread : t.explainStale}[state] || '';
+            unknown:freshActivity(point) ? t.explainUnread : t.explainStale}[state] || '';
     }
     node.hidden = !text;
     if (node.textContent !== text) node.textContent = text;
@@ -106,12 +119,16 @@ function showActivity() {
     }
     const heading = $('#activity');
     const note = $('#observation');
-    heading.hidden = note.hidden = !data;
+    const channel = workstationStatus(active.point);
+    heading.hidden = !data && !channel;
+    note.hidden = !data;
     const summary = $('#detailState');
     const attention = $('#localAttention');
     if (!data) {
         attention.hidden = true;
-        heading.textContent = note.textContent = summary.textContent = '';
+        if (heading.textContent!==(t[channel] || '')) heading.textContent = t[channel] || '';
+        if (summary.textContent!==heading.textContent) summary.textContent = heading.textContent;
+        note.textContent = '';
         delete heading.dataset.state;
         delete summary.dataset.state;
         for (const receipt of document.querySelectorAll('#history [data-queued]:is([data-queued=true],[data-queued=native],[data-queued=guide])')) receipt.textContent = t.recorded;
@@ -121,7 +138,7 @@ function showActivity() {
     const state = heading.dataset.state;
     summary.dataset.state = state;
     summary.textContent = [heading.textContent,locationLabel(data)].filter(Boolean).join(' · ');
-    const link = state === 'offline' ? t.linkClosed : state === 'unknown' ? t.linkMissing : t.linkSeen;
+    const link = channel==='activityConnected' ? t.workstationConnected : state === 'offline' ? t.linkClosed : state === 'unknown' ? t.linkMissing : t.linkSeen;
     const guiding = ['working','thinking'].includes(state) && active.point.capabilities.includes('turn.steer.v1');
     const action = {permission:t.localPermission,draft:t.localDraft,question:t.localQuestion,
         paused:t.localPaused,error:t.localError}[state] || '';

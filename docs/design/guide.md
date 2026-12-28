@@ -167,3 +167,7 @@ Before a grant, explain who is notified, what is shared, who can review it and w
 ## Inspecting a paused terminal
 
 Keep the session sheet and its existing order. Separate returning to the live terminal from cancelling an agent request. State what is still available while input is paused. See [return to live](terminal-r29.html).
+
+## Presence, tools and device inventory
+
+[Presence study](presence-r29.html). A workstation awaiting first contact, a stopped heartbeat and an ended session need different explanations. Put last evidence in details. Never infer an agent's readiness from a channel heartbeat. Offer only useful menu destinations, retaining previous tasks. Group personal devices, shared access and session links separately. Access entries never look like inspectable hardware.

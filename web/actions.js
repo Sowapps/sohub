@@ -8,6 +8,28 @@ window.SoHubActions = (() => {
     const available = chat => !!chat && rights.includes('actions.list') && canWrite(chat.point)
         && Date.parse(chat.point.session_until) > Date.now() + clockOffset;
     const pending = new WeakMap();
+    // Cache one short-lived menu hint per open conversation. No form values or task bodies.
+    const offers = new WeakMap();
+    const discover = (contact,filter={}) => request('actions.list.v1?' + new URLSearchParams({contact_point_id:contact,...filter}));
+    function menu(chat,refresh=false) {
+        if (!available(chat) || active!==chat || blocked || document.hidden || !navigator.onLine) return Promise.resolve(null);
+        const previous = offers.get(chat);
+        const id = chat.point.id, visit = chat.visit, epoch = startRead();
+        if (previous?.id===id && previous.visit===visit && !lateRead(previous.epoch)
+            && (previous.loading || (!refresh && Date.now()<previous.until))) return previous.result;
+        const offer = {id,visit,epoch,loading:true};
+        offers.set(chat,offer);
+        offer.result = discover(id).then(page=>{
+            if (active!==chat || id!==chat.point.id || visit!==chat.visit || lateRead(epoch)
+                || blocked || !available(chat) || offers.get(chat)!==offer) return null;
+            if (page.actions?.length) return 'agentActions';
+            return page.items?.length || pending.has(chat) ? 'taskHistory' : null;
+        }).catch(()=>null).finally(()=>{
+            offer.loading=false;
+            offer.until=Date.now()+15000;
+        });
+        return offer.result;
+    }
     let current, timer, fields, sharing;
     function cleanup() {
         clearTimeout(timer);
@@ -74,7 +96,7 @@ window.SoHubActions = (() => {
         }
 
         function read(filter={}) {
-            return request('actions.list.v1?' + new URLSearchParams({contact_point_id:contact,...filter}));
+            return discover(contact,filter);
         }
 
         function failure(retry, text=t.actionReadFailed) {
@@ -102,8 +124,8 @@ window.SoHubActions = (() => {
                         note.textContent = t.actionLost;
                         content.append(button(t.actionCheck,()=>verify(missing)));
                     }
-                    content.append(element('h3',t.actionChoices));
-                    if (!page.actions.length) content.append(element('p',t.actionNone));
+                    if (page.actions.length) content.append(element('h3',t.actionChoices));
+                    if (!page.actions.length && !page.items.length && !missing) content.append(element('p',t.actionNone));
                     for (const action of page.actions) {
                         content.append(row(action,action.description,()=>select(action)));
                     }
@@ -296,5 +318,5 @@ window.SoHubActions = (() => {
         else list();
     }
 
-    return {available,open,summary,label,title};
+    return {available,menu,open,summary,label,title};
 })();

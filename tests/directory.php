@@ -2,6 +2,7 @@
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
 declare(strict_types=1);
 
+use Sowapps\SoHub\Infrastructure\{Credentials, CurrentAccess, Database, DirectoryQuery, SessionAccess};
 use Sowapps\SoHub\Protocol\Operation;
 
 $f->api('unknown', 'devices.list.v1', 401, code: 'unauthenticated');
@@ -29,3 +30,69 @@ $f->check(count($contacts) === 1 && $contacts[0]['id'] === $f->id('agent.point')
 $f->check(!isset($contacts[0]['instance_id']) && !isset($contacts[0]['actor_id']), 'Private metadata');
 $f->sql("UPDATE list_cursor SET expires_at = now() WHERE id = ?", [$cursor]);
 $f->api('phone', 'devices.list.v1?cursor='.$cursor, 400, code: 'invalid_input');
+
+// Keep the temporary enrollment and its observations out of the other directory fixtures.
+$db->beginTransaction();
+try {
+    $db->exec("SET LOCAL TIME ZONE 'UTC'");
+    $store = new Database($db);
+    $directory = new DirectoryQuery($store);
+    $access = new CurrentAccess($store);
+    $f->sql('INSERT INTO allowed_operation VALUES (?, ?, ?)',
+        [$f->id('phone'), Operation::Enroll->operation(), Operation::Enroll->major()]);
+    $viewer = $access->current($f->id('phone'));
+    $devices = fn (bool $web = true) => array_column(
+        $directory->page($viewer, Operation::Devices, (object) [], $web)['items'], null, 'id');
+    $plain = $devices();
+    $f->check(!array_column($plain, 'session_access'), 'An unmanaged binding does not identify a session device');
+
+    $credentials = new Credentials($store);
+    $shared = $f->id('shared');
+    [$actor, $point] = $credentials->point($viewer->organization, $shared, 'Mobile');
+    $until = gmdate('Y-m-d\TH:i:s\Z', time() + 3600);
+    $grant = $credentials->issue($viewer, 'host', 'api', 'Mobile', $until, $actor, $point, [Operation::Register]);
+    $expected = $plain;
+    $expected[$shared]['session_access'] = true;
+    $marked = $devices();
+    $f->check($marked == $expected && $marked[$shared]['session_access'] === true && $devices(false) === $plain,
+        'Only the organization device gains the web hint, independently of names');
+    $narrow = $directory->page($access->current($f->id('limited')), Operation::Devices, (object) [], true);
+    $f->check($narrow['items'] === $limited['items'], 'The new purpose grants no device visibility');
+
+    $instance = $f->id('workstation.instance');
+    $session = (new SessionAccess($store))->register($access->current($grant['id']), (object) [
+        'name'=>'Mobile', 'instance'=>$instance, 'valid_until'=>$until,
+    ], false);
+    $contact = $session['contact_point_id'];
+    $entry = fn (bool $web = true, array $filter = ['sessions'=>'continuous']) => array_column(
+        $directory->page($viewer, Operation::Contacts, (object) $filter, $web)['items'], null, 'id')[$contact];
+    $f->sql('INSERT INTO workstation_lease VALUES (?, ?, ?, ?, ?, ?)',
+        [hash('sha256', $contact), $grant['id'], $session['id'], $contact, $f->id('older.instance'), $viewer->source]);
+    $f->check(!array_key_exists('awaiting_workstation', $entry()), 'A lease for another instance is irrelevant');
+    $f->sql('UPDATE workstation_lease SET instance_id=? WHERE contact_id=?', [$instance, $contact]);
+    $waiting = $entry();
+    $f->check($waiting['awaiting_workstation'] === true && !array_key_exists('activity', $waiting)
+        && !array_key_exists('awaiting_workstation', $entry(false))
+        && !array_key_exists('awaiting_workstation', $entry(true, [])),
+        'Only the retained web page reports registration without fabricating a heartbeat');
+    $f->sql("UPDATE access_context SET expires_at=now()-interval '1 minute' WHERE id=?", [$grant['id']]);
+    $closed = $entry();
+    $f->check(isset($closed['archived_at']) && !array_key_exists('awaiting_workstation', $closed)
+        && $devices() == $expected, 'A past grant still identifies the device, a closed session is never waiting');
+    $f->sql('UPDATE access_context SET expires_at=? WHERE id=?', [$until, $grant['id']]);
+
+    $observed = $f->sql("INSERT INTO session_activity (contact_id, instance_id, request_id, state, client, observed_at)
+        VALUES (?, ?, ?, 'idle', 'claude', clock_timestamp()) RETURNING extract(epoch FROM observed_at)",
+        [$contact, $instance, $f->id('heartbeat')])->fetchColumn();
+    $live = $entry();
+    $f->check(!array_key_exists('awaiting_workstation', $live) && $live['activity']['workstation'] === true
+        && $live['activity']['state'] === 'idle' && strtotime($live['activity']['observed_at']) === (int) $observed,
+        'The first heartbeat replaces the waiting hint');
+    $f->sql("UPDATE session_activity SET observed_at='2020-01-01T00:00:00Z' WHERE contact_id=?", [$contact]);
+    $stale = $entry();
+    $f->check(!array_key_exists('awaiting_workstation', $stale) && $stale['activity']['workstation'] === true
+        && $stale['activity']['state'] === 'unknown' && $stale['activity']['observed_at'] === '2020-01-01T00:00:00Z',
+        'An expired heartbeat preserves its timestamp and workstation origin');
+} finally {
+    $db->rollBack();
+}
