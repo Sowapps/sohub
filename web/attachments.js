@@ -172,7 +172,7 @@ const attachments = (() => {
     function choose(chat, timingOnly = false) {
         const items = [];
         const work=chat.ongoing;
-        if (!timingOnly && work && editable(chat)) {
+        if (!timingOnly && work && !work.pending && editable(chat)) {
             const ask=button(t.askProgress,()=>{
                 dialog.close();
                 outbox.askProgress(chat,work.id);
@@ -225,14 +225,15 @@ const attachments = (() => {
 
     function sync(chat,busy) {
         const plus = $('#attach');
-        const onlyActions = !chat.ongoing && !steerable(chat) && (!allowed(chat) || chat.files?.length >= 4);
+        const onlyActions = () => (!chat.ongoing || chat.ongoing.pending)
+            && !steerable(chat) && (!allowed(chat) || chat.files?.length >= 4);
         const actions = window.SoHubActions;
-        if (!onlyActions) plus.hidden = false;
+        if (!onlyActions()) plus.hidden = false;
         else if (!actions?.available(chat)) plus.hidden = true;
         else {
             if (plus.chat!==chat) plus.hidden = true;
             actions.menu(chat).then(key=>{
-                if (active===chat && !chat.ongoing && !steerable(chat) && (!allowed(chat) || chat.files?.length>=4)) plus.hidden=!key;
+                if (active===chat && onlyActions()) plus.hidden=!key;
             });
         }
         plus.chat = chat;

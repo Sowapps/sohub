@@ -159,6 +159,9 @@ const transmission = (() => {
                 method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(intent)
             })).json();
             if (answer.request_id!==id) throw new Error('unavailable');
+            // The matching send receipt is compact. Only recovery by lookup
+            // returns the original content to compare.
+            job.uncertain = false;
             result = answer.result;
         }
         verify(job,result);

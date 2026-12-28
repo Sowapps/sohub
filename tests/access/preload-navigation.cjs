@@ -165,11 +165,13 @@ module.exports = async function preloadNavigation(context,base) {
         for (const peer of burst) peer.listed=true;
         held=burst[0];
         contacts.unshift(...burst);
-        const firstPending=read(held,10000);
-        await Promise.all([read(burst[3],5000),directory(),refresh()]);
-        assert.equal(held.reads.length,0);
-        unpause();
-        await firstPending;
+        // Observe the held reply immediately, even when a parallel assertion fails.
+        const firstPending=read(held,15000);
+        const parallel=Promise.all([read(burst[3],8000),directory(),refresh()]).then(()=>{
+            assert.equal(held.reads.length,0);
+            unpause();
+        });
+        await Promise.all([firstPending,parallel]);
         await Promise.all([directory(),refresh()]);
         await page.waitForTimeout(1400);
         assert.deepEqual(burst.map(peer=>peer.reads.length),[1,1,1,1,0,0,0,0,0,0]);

@@ -24,7 +24,8 @@ module.exports = async function remote(context,base,cycles=1) {
             return route.continue();
         }
         if (op==='contacts.list.v1' && url.searchParams.get('limit')==='100' && retry) {
-            retry = false;
+            // The unread preview and the notification can look up contacts
+            // concurrently. Both face the same outage until recovery.
             return route.fulfill({status:503,headers:{'Retry-After':'1'}});
         }
         if (op==='contacts.list.v1') result.items=[peers[0],{...peers[1],unread:unopened().length+pending().length}];
@@ -118,7 +119,8 @@ module.exports = async function remote(context,base,cycles=1) {
         await page.goto(base+'/app/#'+new URLSearchParams({view,contact:b}));
         await page.waitForFunction(()=>retryAt>0);
         assert(await page.locator('#conversation').isHidden());
-        await page.waitForTimeout(1100);
+        retry=false;
+        await page.waitForFunction(()=>Date.now()>=retryAt);
         const opened = page.waitForResponse(response=>response.url().endsWith('/messages.receive.v1')
             && response.request().postDataJSON().input.presentation==='opened' && response.ok());
         await page.evaluate(()=>window.dispatchEvent(new Event('online')));

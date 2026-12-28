@@ -36,7 +36,9 @@ module.exports = async function androidTransfer(parent,base) {
                 const result = {id:crypto.randomUUID(),original_request_id:request_id,contact_point_id:contact.id,
                     direction:'outgoing',created_at:new Date().toISOString(),expires_at,content:input.content,deliveries:[{state:'recorded'}]};
                 receipts.set(request_id,result);
-                return route.fulfill({json:{request_id,result}});
+                // The write returns a receipt only. The authorized GET includes the body.
+                const {id,created_at,deliveries}=result;
+                return route.fulfill({json:{request_id,result:{id,created_at,deliveries,expires_at}}});
             }
             if (url.pathname.endsWith('messages.get.v1')) {
                 const id = url.searchParams.get('original_request_id');
@@ -104,6 +106,26 @@ module.exports = async function androidTransfer(parent,base) {
         assert.equal(images.length,1);
         assert.deepEqual(receipts.get(id).content.images,images);
         assert.deepEqual(checks,[id,id]);
+
+        // Withdrawal during asynchronous preparation must not create a ghost slot.
+        const cancelled=await page.evaluate(async ()=>{
+            const chat=active;
+            const intent={request_id:crypto.randomUUID(),expires_at:new Date(Date.now()+60000).toISOString(),
+                input:{content:{type:'text',version:1,text:'Cancelled'}}};
+            let release, start;
+            const ready=new Promise(resolve=>{release=resolve;});
+            const preparing=new Promise(resolve=>{start=resolve;});
+            const job={intent,target:chat.point.id,files:[{id:crypto.randomUUID(),get ready(){start();return ready;}}]};
+            chat.queue.push(job);
+            const saved=recovery.save(chat,job);
+            await preparing;
+            chat.queue.splice(chat.queue.indexOf(job),1);
+            release(new Blob(['removed'],{type:'image/png'}));
+            await saved;
+            return Boolean(job.slot || job.transfer);
+        });
+        assert.equal(cancelled,false);
+        assert.equal(await page.evaluate(()=>window.handoffs.length),1);
 
         // A failed insertion leaves the first send in RAM. Even an independent
         // background wake must not send its durable successor out of order.

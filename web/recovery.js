@@ -227,7 +227,7 @@ const recovery = (() => {
             record.parts.push(await seal(record,await blob.arrayBuffer(),files.length));
         }
         record.body = await seal(record,encoder.encode(JSON.stringify({intent:job.intent,files})),0);
-        if (blocked || record.until <= Date.now()) return;
+        if (blocked || !key || !db || !chat.queue.includes(job) || !canWrite(chat.point) || record.until <= Date.now()) return;
         job.slot = await transaction('readwrite',store=>store.add(record));
         job.background = background;
         if (background) {
@@ -284,7 +284,7 @@ const recovery = (() => {
         const {intent,attempt,resumeAt,serverAt,stop} = job;
         const files = job.files.map(item=>({id:item.id,type:item.file.type}));
         const body = await seal(header(job),encoder.encode(JSON.stringify({
-            intent,files,retry:{attempt,resumeAt,serverAt,stop}
+            intent,files,retry:{attempt,resumeAt,serverAt,stop,uncertain:Boolean(job.uncertain)}
         })),0);
         if (slot !== job.slot || blocked || !key) return;
         await transaction('readwrite',store=>{

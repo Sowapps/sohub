@@ -33,3 +33,5 @@ A report of `completed`, `failed` or `cancelled` closes the work. The session ca
 `messages.list.v1` with `contact_point_id` returns `result.ongoing` for that exact pair, independently of page boundaries. It contains `id`, `title`, `state` and any reported `label` or `percent`. For an approved plan, `plan_id` identifies the original card. An inactive pair returns `null`. Unfiltered history omits the field. An incoming report becomes visible only after delivery.
 
 Only the newest opening can be current. An approval without a report disappears at the GO message deadline so older plans do not remain visible indefinitely. A delivered GO can still receive a report after that deadline. An explicit `running` or `waiting` report keeps the operation current and prevents another opening or plan proposal for that pair until closure. A bare GO does not block a later plan.
+
+While the opening message is only recorded, the summary includes `pending: true`. Display the operation but defer requests for progress until dispatch allows a correlated reply.

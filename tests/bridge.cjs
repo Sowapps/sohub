@@ -401,13 +401,16 @@ async function sharing(phone, lines) {
     if (e.SOHUB_SESSION_IMAGES) {
         // Lose the response after the real gateway stored the image, before
         // the quoted send can reach the server. Recover in a fresh document.
-        await phone.evaluate(()=>{
-            const send=window.fetch;
-            window.fetch=async (path,options)=>{
-                const response=await send(path,options);
+        const sender=await phone.evaluate(()=>Boolean(navigator.serviceWorker.controller))
+            ? phone.context().serviceWorkers().find(w=>w.url()===hub+'/app/worker.js') : phone;
+        assert(sender);
+        await sender.evaluate(()=>{
+            const send=self.fetch;
+            self.fetch=async (path,options)=>{
+                const response=await send.call(self,path,options);
                 if (options?.method==='POST' && String(path).startsWith('/app/images/')) {
-                    window.uploaded=response.status;
-                    window.fetch=send;
+                    self.uploaded=response.status;
+                    self.fetch=send;
                     throw new TypeError('Interrupted response');
                 }
                 return response;
@@ -415,10 +418,10 @@ async function sharing(phone, lines) {
         });
         await phone.locator('button.primary').click();
         await phone.locator('article.local .retrySend').waitFor();
-        assert.equal(await phone.evaluate(()=>window.uploaded),200);
+        assert.equal(await sender.evaluate(()=>self.uploaded),200);
         const before = await phone.evaluate(()=>active.queue[0].intent);
         const selected = await phone.evaluate(()=>active.point.id);
-        const submitted = phone.waitForRequest('**/messages.send.v1');
+        const submitted = phone.context().waitForEvent('request',{predicate:r=>r.url().endsWith('/messages.send.v1') && r.method()==='POST'});
         await phone.reload();
         await phone.waitForFunction(id=>active?.point.id===id,selected);
         assert(await phone.locator('#directory').isHidden());
@@ -811,7 +814,7 @@ async function exchange(phone, token, renewed=false) {
         const draft = phone.locator('#draft');
         const send = phone.locator('button.primary');
         let writes = 0;
-        phone.on('request', r => { if (r.url().endsWith('/messages.send.v1')) writes++; });
+        phone.context().on('request', r => { if (r.url().endsWith('/messages.send.v1') && r.method()==='POST') writes++; });
         if (firstRead) await firstRead;
         await phone.context().setOffline(true);
         await phone.locator('#network').waitFor();

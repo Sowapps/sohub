@@ -60,7 +60,7 @@ final readonly class OperationHistory
                 WHERE plan.id IS NOT NULL OR (e.in_reply_to IS NULL AND e.report IS NOT NULL)
                 ORDER BY e.created_at DESC, e.id DESC LIMIT 1
             )
-            SELECT o.id, o.plan_id, o.expired, coalesce(o.plan_title,o.report->>'title') AS title,
+            SELECT o.id, o.delivery, o.plan_id, o.expired, coalesce(o.plan_title,o.report->>'title') AS title,
                 CASE WHEN o.plan_id IS NULL THEN o.source_id ELSE o.target_id END AS author,
                 coalesce((SELECT r.report FROM events r WHERE r.in_reply_to=o.id AND r.report IS NOT NULL
                     ORDER BY r.created_at DESC, r.id DESC LIMIT 1), o.report) AS report
@@ -70,6 +70,7 @@ final readonly class OperationHistory
                 'peer'=>$peer,'writing'=>$writing ? 'true' : 'false'])->fetch(PDO::FETCH_ASSOC);
         if (!$row) return null;
         return new OngoingWork($row['id'],$row['author'],$row['title'],$row['plan_id'],
-            $row['report'] === null ? null : json_decode($row['report'],true,flags:JSON_THROW_ON_ERROR),$row['expired']);
+            $row['report'] === null ? null : json_decode($row['report'],true,flags:JSON_THROW_ON_ERROR),$row['expired'],
+            $row['delivery']==='recorded');
     }
 }

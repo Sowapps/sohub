@@ -71,6 +71,7 @@ module.exports = async function warmRecent(context,base) {
                 } else peer.preloads++;
                 const items = peer.messages.slice(from,from+size);
                 result.items = items;
+                result.ongoing={id:crypto.randomUUID(),title:'Warm task',state:'running'};
                 if (from+size<peer.messages.length) result.next_cursor = String(from+size);
                 if (stamps) {
                     const known = stamps.split(',').slice(1);
@@ -134,10 +135,12 @@ module.exports = async function warmRecent(context,base) {
         refused.refuse = true;
         await notice.locator('button').first().click();
         assert.equal(await articles.count(),5);
+        await page.locator('#operationStatus').waitFor();
         refused.gate.resume();
         await page.waitForFunction(()=>!active.history.length);
         assert.equal(await articles.count(),0);
         assert(!opened.includes(refused.point.id));
+        assert(await page.locator('#operationStatus').isHidden());
         await page.evaluate(()=>{
             Object.defineProperty(navigator,'onLine',{value:false,configurable:true});
             window.dispatchEvent(new Event('offline'));

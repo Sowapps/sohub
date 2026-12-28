@@ -290,7 +290,7 @@ function controls() {
     const job=chat.point.archived_at ? null : chat.ongoing;
     const indicator=$('#operationStatus');
     indicator.hidden=!job;
-    indicator.disabled=!job || !canWrite(chat.point) || recovery.pending(chat);
+    indicator.disabled=!job || job.pending || !canWrite(chat.point) || recovery.pending(chat);
     const stage=job && ({approved:t.workApproved,running:t.workRunning,waiting:t.workWaiting})[job.state];
     const value=job ? [job.title,job.label || stage,Number.isInteger(job.percent)?job.percent+' %':null].filter(Boolean).join(' · ') : '';
     if (indicator.textContent!==value) {
@@ -949,6 +949,7 @@ async function syncHistory(older = false, background = false, supplement = false
         // The next reads follow by themselves. Only a lasting failure is worth a word.
         if (!currentVisit() || chat.syncEpoch !== epoch) return;
         if (!older && [403,404].includes(error.status)) {
+            chat.ongoing = null;
             reactions.leave();
             if (typeof forgetPreview==='function') forgetPreview(chat.point.id);
         }

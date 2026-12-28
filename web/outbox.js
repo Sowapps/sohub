@@ -20,7 +20,7 @@ const outbox = (() => {
     // The progress command is an ordinary, ordered reply, independent of the draft.
     function askProgress(chat,id) {
         if (blocked || active!==chat || !canWrite(chat.point) || recovery.pending(chat)
-            || chat.ongoing?.id!==id || chat.point.archived_at || !navigator.onLine) return;
+            || chat.ongoing?.id!==id || chat.ongoing.pending || chat.point.archived_at || !navigator.onLine) return;
         if (chat.queue.some(job=>job.intent?.input.in_reply_to===id && job.intent.input.content.text===t.progressRequest)) return;
         enqueue(chat,t.progressRequest,id,'queue',[]);
         refresh(chat);
@@ -240,7 +240,7 @@ const outbox = (() => {
                 if (job.uncertain && !rights.includes('messages.get')) job.stop = 'uncertain';
                 else defer(job,error,epoch);
             }
-            try { await recovery.checkpoint(job); }
+            try { if (!job.background) await recovery.checkpoint(job); }
             catch {
                 // A stale saved copy must not forget a refusal or a server wait.
                 await recovery.forget(job);

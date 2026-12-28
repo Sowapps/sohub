@@ -324,12 +324,15 @@ function watchInbox(managing, visible, stale) {
     async function prepareVisible(epoch) {
         // One slow conversation must not block its neighbours. Limit parallel
         // reads and leave the next slot free as soon as a receipt arrives.
-        const queue = [...candidates];
+        const queue = [...candidates.keys()];
         let limited = false;
         async function readNext() {
             while (queue.length && !limited && !ended && !stale(epoch) && !pending.size) {
-                const [id,point] = queue.shift();
-                if (candidates.get(id)!==point) continue;
+                // A directory refresh can replace an equivalent row while
+                // another read is in flight. Use the latest authorized row.
+                const id = queue.shift();
+                const point = candidates.get(id);
+                if (!point) continue;
                 candidates.delete(id);
                 try { await preload(point,null,epoch,true); }
                 catch (error) {

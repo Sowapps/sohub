@@ -136,7 +136,8 @@ async function trigger(page) {
             await delay(50);
             return response.destroy(); // Committed, but the client never receives the receipt.
         }
-        return send(200,{request_id,result});
+        const {id,created_at,deliveries}=result;
+        return send(200,{request_id,result:{id,created_at,deliveries,expires_at}});
     }
     async function until(description,done) {
         const end = Date.now()+10000;

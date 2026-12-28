@@ -9,7 +9,7 @@ module.exports=async function ongoingTest(context,base) {
     page.on('pageerror',err=>errors.push(err.message));
     const point={name:'Orion',id:crypto.randomUUID(),capabilities:['text.receive.v1']};
     const job={id:crypto.randomUUID(),plan_id:crypto.randomUUID(),title:'Vérification',state:'approved'};
-    let ongoing=job;
+    let ongoing={...job,pending:true};
     const items=[{id:crypto.randomUUID(),contact_point_id:point.id,direction:'incoming',
         created_at:new Date().toISOString(),content:{text:'Départ'},deliveries:[{state:'received'}]}];
     await page.route(base+'/app/v1/**',async route=>{
@@ -33,6 +33,7 @@ module.exports=async function ongoingTest(context,base) {
         const status=page.locator('#operationStatus');
         await status.getByText(t.workApproved,{exact:false}).or(page.locator('#operationStatus',{hasText:t.workApproved})).first().waitFor();
         await page.waitForFunction(()=>active.initialized && !active.syncing);
+        assert(await status.isDisabled());
         await page.locator('#draft').fill('Ne pas envoyer ce brouillon');
         ongoing={...job,state:'running',label:'Phase 2',percent:0};
         await page.evaluate(()=>syncHistory(false,true));

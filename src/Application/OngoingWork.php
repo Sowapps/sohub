@@ -17,6 +17,7 @@ final readonly class OngoingWork
         private ?string $plan,
         private ?array $report,
         private bool $approvalExpired,
+        private bool $pending,
     ) {}
 
     public function visible(): ?array
@@ -25,7 +26,8 @@ final readonly class OngoingWork
         if ($this->closed()) return null;
         return ['id'=>$this->id,'title'=>$this->title]
             + ($this->report ?? ['state'=>'approved'])
-            + ($this->plan === null ? [] : ['plan_id'=>$this->plan]);
+            + ($this->plan === null ? [] : ['plan_id'=>$this->plan])
+            + ($this->pending ? ['pending'=>true] : []);
     }
 
     public function checkOpening(): void
