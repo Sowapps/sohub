@@ -64,7 +64,7 @@ FORM_GUIDE = (
     'Ask an authorized structured question with optional custom response button. '
     'Fields follow display order. Use options or stable value/label choices for single and multiple. '
     'Reference earlier answers only. Use defaults as suggestions, never for a decision or a file. '
-    'Use sohub_plan for a proposal.'
+    'Use sohub_plan for a proposal. Keep the receipt ID and retire withdrawn requests with sohub_resolve.'
 )
 
 
@@ -416,6 +416,7 @@ def lifetime(form):
 
 PLAN_GUIDE = (
     'Use sohub_plan once. Put the proposal only in plan for one card and one GO. '
+    'Keep the receipt ID. Retire a withdrawn request with sohub_resolve. '
     'Omit message unless adding separate commentary. Never repeat the plan in a post or final answer.'
 )
 TERMINAL_PLAN = (
@@ -801,6 +802,13 @@ class Exchange:
         check(reply in self.state.get('replies', []))
 
     def publish(self, kind, arguments):
+        if kind == 'resolve':
+            check(set(arguments) == {'message_id', 'resolution'} and arguments['resolution'] in ('handled', 'closed'))
+            message = identifier(arguments['message_id'])
+            request = self._intent(arguments, 300)
+            receipt = self._result('agents.resolve.v1', request)
+            check(receipt == dict(id=message, resolution=arguments['resolution']))
+            return json.dumps(receipt)
         if kind in PEER_TOOLS:
             return self._dialogue(kind, arguments)
         if kind in TASK_ROUTES:

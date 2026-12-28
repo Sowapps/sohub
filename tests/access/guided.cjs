@@ -93,7 +93,7 @@ module.exports = async function guided(context, base) {
         await reread();
         await page.waitForFunction(()=>/version 2/i.test(document.querySelector('#history .planCard')?.innerText));
         assert.equal(await detail.getAttribute('data-state'),'aside');
-        assert(await go(detail).isHidden());
+        assert(await go(detail).isVisible() && await go(detail).isDisabled());
         assert(await detail.locator('.planAlternative').isHidden());
         await page.keyboard.press('Escape');
         await drawer.waitFor({state:'hidden'});
@@ -151,7 +151,7 @@ module.exports = async function guided(context, base) {
         await reread();
         await combined.locator('[data-state=answered]').waitFor();
         assert.doesNotMatch(await combined.innerText(),/GO envoyé/);
-        assert.equal(await combined.locator('.questionSend:visible').count(),0);
+        assert.equal(await combined.locator('.questionSend:visible:disabled').count(),1);
         const replies = page.locator('#history article.outgoing .messageBody');
         assert.equal(await replies.nth(-2).innerText(),pasted.content.text);
         assert.equal(await replies.last().innerText(),'À revoir · '+title+' · version 3');

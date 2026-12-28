@@ -95,7 +95,7 @@ module.exports = async function reviewPlan(context,base) {
         assert.equal(await panel.locator('.drawerMessage').count(),3);
         await panel.getByText('Choice 10',{exact:true}).tap();
         await detail.locator('[data-state=expired]').waitFor();
-        assert(await detail.locator('.questionSend').isHidden());
+        assert.equal(await detail.locator('.questionSend:visible:disabled').count(),1);
         await page.keyboard.press('Escape');
         await panel.waitFor({state:'hidden'});
         // Closing the sheet restores focus and resizes the composer.
@@ -127,7 +127,7 @@ module.exports = async function reviewPlan(context,base) {
         await page.locator('#openDrawer').tap();
         await panel.getByText('Review a build',{exact:true}).tap();
         await detail.locator('.planCard[data-state=expired]').waitFor();
-        assert(await detail.locator('.questionSend').isHidden());
+        assert.equal(await detail.locator('.questionSend:visible:disabled').count(),1);
         await panel.locator('.drawerBack').tap();
         await panel.getByRole('checkbox',{name:copy.drawerPending}).check();
         await panel.getByText(copy.drawerNoPending,{exact:true}).waitFor();
@@ -145,7 +145,9 @@ module.exports = async function reviewPlan(context,base) {
         plan.resolution='handled';
         await page.evaluate(()=>document.dispatchEvent(new Event('sohub-change')));
         await detail.locator('.planCard[data-state=handled]').waitFor();
-        assert.equal(await detail.locator('button:visible').count(),0);
+        assert.equal(await detail.locator('button:visible:disabled').count(),1);
+        assert.equal(await detail.locator('button:visible:enabled').count(),0);
+        await detail.locator('.questionSend').evaluate(button=>button.click());
         await page.keyboard.press('Escape');
         await panel.waitFor({state:'hidden'});
         assert.equal(await shortcut.count(),0);
@@ -168,7 +170,9 @@ module.exports = async function reviewPlan(context,base) {
             document.dispatchEvent(new Event('visibilitychange'));
         });
         await detail.locator('.planCard[data-state=aside]').waitFor({timeout:3000});
-        assert.equal(await detail.locator('button:visible').count(),0);
+        assert.equal(await detail.locator('button:visible:disabled').count(),1);
+        assert.equal(await detail.locator('button:visible:enabled').count(),0);
+        await detail.locator('.questionSend').evaluate(button=>button.click());
         await panel.locator('.drawerBack').tap();
         await panel.getByText(copy.planAside,{exact:true}).waitFor();
         await panel.getByRole('checkbox',{name:copy.drawerPending}).check();

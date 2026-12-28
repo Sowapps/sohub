@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoHub · Demandes clôturées</title>
+<link rel="stylesheet" href="../../web/questions.css">
+<style>
+:root{--accent:#ac421d;--ink:#221e1b;--muted:#675d58;--disabled:#e9e3dd}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#f5f2ee;font:16px/1.45 system-ui}
+main{max-width:480px;margin:auto;background:white;border-top:4px solid var(--accent);padding:16px 18px;min-height:100dvh}
+h1{font-size:19px;margin:0}h3,p{margin:0}button,select{min-height:44px;font:inherit;width:100%;border-radius:10px}
+.questionCard .questionSend:disabled{background:var(--disabled);color:var(--muted);cursor:default;border:0}
+.questionStatus{color:var(--muted);font-size:14px}
+</style><main><h1>Demandes</h1>
+<fieldset disabled class="questionCard planCard" data-state="aside"><legend>Plan</legend><h3>Préparer le rapport</h3><p>Comparer les résultats et vérifier les écarts.</p><button class="questionSend">GO</button><span class="questionStatus">Une version plus récente est disponible.</span></fieldset>
+<fieldset disabled class="questionCard" data-state="closed"><legend>Question</legend><label>Format du rapport<select><option>PDF</option></select></label><label>Remarque<input placeholder="Facultatif"></label><button class="questionSend">Envoyer</button><span class="questionStatus">Demande retirée.</span></fieldset></main></html>

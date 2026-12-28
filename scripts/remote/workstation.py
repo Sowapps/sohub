@@ -193,7 +193,8 @@ class Gateway:
             if operation == API[0]:
                 return self.request('host', path+('?' + urlencode(params) if params else ''), None)
             return self.request('host', path, json.dumps(params).encode())
-        check(operation in ('agents.list.v1', 'agents.send.v1', 'messages.send.v1') or operation in TASK_ROUTES.values())
+        check(operation in ('agents.list.v1', 'agents.send.v1', 'agents.resolve.v1', 'messages.send.v1')
+              or operation in TASK_ROUTES.values())
         tool = 'sohub_1_'+operation.replace('.', '_')
         method = 'tools/call'
         rpc = params.get('request_id', 'list')

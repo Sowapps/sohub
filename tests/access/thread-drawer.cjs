@@ -95,7 +95,7 @@ module.exports = async function drawer(context,base) {
         for(const [label,state] of [['First choice','answered'],['Closed question','expired']]){
             await panel.getByText(label,{exact:true}).tap();
             await detail.locator('[data-state='+state+']').waitFor();
-            assert(await detail.locator('.questionSend').isHidden());
+            assert.equal(await detail.locator('.questionSend:visible:disabled').count(),1);
             await back.tap();
         }
         await page.evaluate(()=>{Date.now=window.realNow; clockOffset=0;});

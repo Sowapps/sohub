@@ -176,7 +176,8 @@ final readonly class WebPush implements PushSubscriptions, PushRecovery
             return $alert ? ['view'=>$caller->id, 'contact'=>$alert['contact'], 'intervention'=>true] : [];
         }
         $item = (new WebInbox($this->db))->pending($caller, delivery:$id, alertsOnly:true)['items'][0] ?? null;
-        if (!$item) return [];
+        // A queued request must never become an ordinary message in flight.
+        if (!$item || ($kind === 'reply') !== $item['reply']) return [];
         return ['view'=>$caller->id, 'contact'=>$item['contact_point_id']] + ($item['reply'] ? ['reply'=>true] : []);
     }
 
@@ -196,8 +197,7 @@ final readonly class WebPush implements PushSubscriptions, PushRecovery
                     WHERE request_id=? AND subscription_hash=? AND expires_at > clock_timestamp()',
                     [$requestId,$scope])->fetch(PDO::FETCH_ASSOC);
                 if (!$receipt) return [];
-                $result = $this->resolveWake($caller, $receipt['kind'], $receipt['reference_id']);
-                return ($receipt['kind'] === 'reply') === isset($result['reply']) ? $result : [];
+                return $this->resolveWake($caller, $receipt['kind'], $receipt['reference_id']);
             }
         }
         $entries = json_decode($state['pending_wakes'],true,flags:JSON_THROW_ON_ERROR);
@@ -214,11 +214,6 @@ final readonly class WebPush implements PushSubscriptions, PushRecovery
                 unset($entries[$id]);
                 $result = $this->resolveWake($caller, $kind, $id);
                 if (!$result) continue;
-                if ($kind === 'reply' && !isset($result['reply'])) {
-                    // Closed in flight. Serve other open requests first.
-                    $entries[$id] = 'message';
-                    continue;
-                }
                 break 2;
             }
         }
@@ -302,6 +297,7 @@ final readonly class WebPush implements PushSubscriptions, PushRecovery
     public function tick(?callable $transport = null): bool
     {
         $job = $this->db->transaction(function () {
+            $eligible = InteractionState::ALERT;
             $row = $this->db->run("WITH expired_wakes AS (
                     DELETE FROM push_wake_receipt WHERE expires_at <= statement_timestamp()
                 ), expired_proofs AS (
@@ -311,7 +307,7 @@ final readonly class WebPush implements PushSubscriptions, PushRecovery
                 AND (EXISTS (SELECT 1 FROM message m JOIN delivery d ON d.message_id = m.id
                     JOIN delivery_work q ON q.delivery_id = d.id WHERE m.target_id = c.source_id AND NOT m.silent
                     AND (w.last_delivery IS NULL OR d.id > w.last_delivery)
-                    AND m.expires_at > statement_timestamp() AND d.state = 'recorded')
+                    AND m.expires_at > statement_timestamp() AND d.state = 'recorded' AND ($eligible))
                     OR EXISTS (SELECT 1 FROM session_activity a JOIN allowed_contact g ON g.contact_id = a.contact_id
                         WHERE g.context_id = c.id AND a.state = 'permission' AND a.intervention IS NOT NULL
                         AND a.intervention <> ALL(w.announced)

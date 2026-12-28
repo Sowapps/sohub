@@ -105,9 +105,17 @@ def fixture(root):
     link.publish('question', dict(reply=message, message='Choose a color', form=[
         dict(id='color', kind='single', required=True, label='Color', options=['Red','Blue'])]))
     check(Fixture.retry is None and Fixture.truncate is None)
-    link.publish('plan', dict(reply=message, message='One action', plan=dict(
+    plan = link.publish('plan', dict(reply=message, message='One action', plan=dict(
         key='Integration', version=1, title='Integration', duration='5 min', progress='0 to 100%',
         lots=[dict(name='Check', result='Verify', duration='5 min')])))
+    plan_id = plan.removeprefix('Recorded reply ').removesuffix('.')
+    withdraw = dict(message_id=plan_id, resolution='closed')
+    check(json.loads(link.publish('resolve', withdraw)) == dict(id=plan_id, resolution='closed'))
+    try:
+        link.publish('resolve', dict(withdraw, resolution='handled'))
+        raise AssertionError('Changed the decision on a withdrawn request')
+    except ValueError:
+        pass
     # While the workstation sleeps the simulated phone answers and both access contexts expire.
     print(json.dumps(['answer']), flush=True)
     question, selection = json.loads(input())
@@ -145,6 +153,42 @@ def fixture(root):
     for phrase in ('Linked answer', 'Choose a color', 'Blue', 'Selection received', 'Private answer', 'Peer data only'):
         check(phrase not in (root/'receipts.json').read_text())
     link.close()
+
+
+def resolution(root):
+    gateway = Mock()
+    gateway.refresh.return_value = dict(contact=str(uuid.uuid4()), instance=str(uuid.uuid4()),
+                                        recipient=str(uuid.uuid4()), until=int(time.time())+86400)
+    link = Workstation(root, gateway)
+    channel = Channel(io.BytesIO(), link)
+    original = str(uuid.uuid4())
+    args = dict(message_id=original, resolution='handled')
+    receipt = dict(id=original, resolution='handled')
+    try:
+        check(channel.call('sohub_resolve', args)['isError'])
+        channel.ready.set()
+        check(channel.call('sohub_resolve', dict(args, resolution='GO'))['isError'])
+        check(not gateway.call.called)
+        def respond(operation, request):
+            check(operation == 'agents.resolve.v1' and request['input'] == args)
+            return dict(request_id=request['request_id'], result=receipt)
+        gateway.call.side_effect = respond
+        answer = channel.call('sohub_resolve', args)
+        check(not answer['isError'] and json.loads(answer['content'][0]['text']) == receipt)
+        intent = gateway.call.call_args.args[1]
+        gateway.call.side_effect = None
+        for invalid in [dict(receipt, id=str(uuid.uuid4())), dict(receipt, resolution='closed'),
+                        dict(receipt, approval=True), {}]:
+            gateway.call.return_value = dict(request_id=intent['request_id'], result=invalid)
+            check(channel.call('sohub_resolve', args)['isError'] and gateway.call.call_args.args[1] == intent)
+        gateway.call.return_value = dict(request_id=str(uuid.uuid4()), result=receipt)
+        check(channel.call('sohub_resolve', args)['isError'])
+        gateway.call.side_effect = PermissionError('private exception')
+        denied = channel.call('sohub_resolve', args)
+        check(denied['isError'] and 'private exception' not in str(denied))
+    finally:
+        link.close()
+    print('Exact session request closure, refusal and mismatched receipts passed.')
 
 
 def recovery(root):
@@ -390,6 +434,8 @@ def offline(root):
     except BlockingIOError:
         pass
     first.close()
+    with tempfile.TemporaryDirectory(dir=root) as work:
+        resolution(Path(work))
     recovery(root)
     permission_channel(root)
     with tempfile.TemporaryDirectory(dir=root) as work:

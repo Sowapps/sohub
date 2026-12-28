@@ -171,7 +171,7 @@ TOOLS = {
                         'updates for this exact paired contact. Sends nothing and creates no access.',
                         {'contact': ROUTE['contact'], 'final': {'type': 'string', 'enum': ['automatic', 'post'],
                          'description': 'Use post for explicit channel replies, otherwise automatic.'}}, optional=('final',)),
-    'sohub_resolve': tool(close_interaction, 'Close one exact request sent by this session. Use handled for an '
+    'sohub_resolve': tool(close_interaction, 'Retire your exact obsolete request promptly. Recheck unresolved requests before your final report. Use handled for an '
                           'external decision and closed for withdrawal. Never creates an answer or approval.',
                           dict(ROUTE, message_id=text('Original request message UUID.'),
                                resolution={'type':'string','enum':['handled','closed']})),

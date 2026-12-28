@@ -133,7 +133,7 @@ const questionBoard = (() => {
         const { chat, item } = state;
         if (item.answeredBy || state.answeredId) return 'answered';
         if (state.resolution) return state.resolution;
-        if (state.intent) return 'unconfirmed';
+        if (state.intent && !item.superseded && !state.replaced) return 'unconfirmed';
         if (item.earlier || chat.point?.archived_at) return 'archived';
         // The newer version can be on another device of the same person: only the server knows it.
         if (item.superseded || state.replaced || setAside(state)) return 'aside';
@@ -291,7 +291,7 @@ const questionBoard = (() => {
     // Idempotent: only changes what differs, so polling never disturbs typing, focus or the live region.
     function apply(state) {
         const { node, chat } = state;
-        if ((state.item.answeredBy || state.resolution) && chat.formPending === state) {
+        if ((state.item.answeredBy || state.resolution || state.replaced) && chat.formPending === state) {
             chat.formPending = null;
             queueMicrotask(()=>outbox.drain(chat));
         }
@@ -307,9 +307,12 @@ const questionBoard = (() => {
             state.sharing?.destroy();
             window.SoHubDrafts?.clear(state.id);
         }
-        state.send.hidden = m !== 'open' || !!state.form && !state.form.ready();
-        if (state.send.hidden) state.jump?.remove();
-        set(state.send, 'aria-disabled', String(state.sending || !navigator.onLine));
+        // A completed decision stays legible, with every native control inert.
+        if (node.disabled !== closed) node.disabled = closed;
+        state.send.hidden = !closed && (m !== 'open' || !!state.form && !state.form.ready());
+        if (state.send.disabled !== closed) state.send.disabled = closed;
+        if (state.send.hidden || closed) state.jump?.remove();
+        set(state.send, 'aria-disabled', String(locked || !navigator.onLine));
         state.check.hidden = !(m === 'unconfirmed' && rights.includes('messages.get'));
         set(state.check, 'aria-disabled', String(state.checking || !navigator.onLine));
         state.count.hidden = m !== 'open' || !state.form;
@@ -464,7 +467,10 @@ const questionBoard = (() => {
             state.intent = null;
         }
         if (item.answeredBy) state.answeredId = item.answeredBy;
-        if (item.superseded) state.replaced = true;
+        if (item.superseded) {
+            state.replaced = true;
+            state.intent = null;
+        }
     }
 
     async function loadDraft(state) {

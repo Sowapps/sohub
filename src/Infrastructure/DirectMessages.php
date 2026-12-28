@@ -372,6 +372,7 @@ final readonly class DirectMessages implements Mailbox
             $source = 'candidates k JOIN message m ON m.id=k.id';
         }
         $members = SessionActivity::BATCH_MEMBERS;
+        $superseded = InteractionState::SUPERSEDED;
         $sql = <<<SQL
             WITH {$family}scope AS (SELECT CAST(:source AS uuid) AS source) $candidates
             SELECT $stamp AS segments, m.id, m.revision, m.conversation_id, m.in_reply_to, coalesce(m.history_at,m.created_at) AS created_at,
@@ -417,19 +418,7 @@ final readonly class DirectMessages implements Mailbox
                 (SELECT a.id FROM message a WHERE a.in_reply_to = m.id AND jsonb_exists(a.content, 'answers')) AS answered_by,
                 CASE WHEN jsonb_exists(m.content, 'form') THEN
                     (SELECT r.resolution FROM form_resolution r WHERE r.message_id = m.id) END AS resolution,
-                CASE WHEN m.content #>> '{form,0,action,key}' IS NOT NULL THEN EXISTS (
-                    SELECT 1 FROM message newer JOIN contact_point recipient ON recipient.id=newer.target_id
-                    JOIN contact_point original ON original.id=m.target_id AND original.actor_id=recipient.actor_id
-                    WHERE newer.source_id=m.source_id AND newer.organization_id=m.organization_id
-                        AND newer.content #>> '{form,0,action,key}'=m.content #>> '{form,0,action,key}'
-                        AND (newer.content #>> '{form,0,action,version}')::int > (m.content #>> '{form,0,action,version}')::int
-                ) WHEN m.content #>> '{form,0,plan,key}' IS NOT NULL THEN EXISTS (
-                    SELECT 1 FROM message newer JOIN delivery known ON known.message_id=newer.id
-                    WHERE newer.organization_id=m.organization_id AND newer.source_id=m.source_id
-                        AND newer.target_id=m.target_id AND newer.created_at>m.created_at
-                        AND known.state IN ('transmitted','received','read')
-                        AND newer.content #>> '{form,0,plan,key}'=m.content #>> '{form,0,plan,key}'
-                ) END AS superseded,
+                $superseded AS superseded,
                 (m.target_id=s.source AND m.channel='session' AND d.state='received'
                     AND EXISTS (SELECT 1 FROM delivery actual WHERE actual.id=d.id
                         AND actual.changed_at>=m.expires_at)) AS recovered,

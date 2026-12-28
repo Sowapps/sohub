@@ -226,3 +226,7 @@ exercises an interrupted run and fails on a surviving client or private director
 The operator approved AN after a shell request for a mobile plan stopped work. The native session tools in [the guide](../agent.md) replace multiline shell input for structured calls. They preserve application authentication, local routing and the client’s own approvals. An existing terminal is reused without starting a second conversation just to change settings.
 
 A deliberate resume restores the same authorized thread without a new phone prompt. A restart of the controller alone preserves filing. Verify both with `tests/access/filing.php`. Read the [handover exercise](../design/handover.md) before considering any real change of supervisor. The exercise only uses temporary state.
+
+### 28 December 2026 · Retiring obsolete interactions
+
+The operator requested a reliable habit of withdrawing obsolete requests and a readable disabled card on late arrival. For both session clients the [closure rule](../agent.md#closing-a-request) adds an issuer check before reporting completion. This replaces reliance on a voluntary cleanup without a checkpoint. Guidance and tool descriptions prompt the issuer. Server serialization and refusal tests enforce one outcome. No script infers the issuer's intent. Check a withdrawn form and an unrelated pending form together, then an answer racing withdrawal. See the [interaction study](../design/requests-r29.html) for the read-only result.

@@ -13,12 +13,6 @@ final readonly class WebInbox
 {
     public function __construct(private Database $db) {}
 
-    private const string QUESTION = <<<'SQL'
-        jsonb_exists(m.content, 'form')
-        AND NOT EXISTS (SELECT 1 FROM form_resolution r WHERE r.message_id = m.id)
-        AND NOT EXISTS (SELECT 1 FROM message a WHERE a.in_reply_to = m.id AND jsonb_exists(a.content, 'answers'))
-        SQL;
-
     // Choose before the page boundary. An unanswered request behind a full page of ordinary
     // messages still wins. The second probe coalesces ordinary messages to their newest one.
     public function nextAlert(Context $caller, ?string $after): ?array
@@ -45,8 +39,9 @@ final readonly class WebInbox
         $origin = PendingReceipt::ORIGIN;
         $available = PendingReceipt::AVAILABLE;
         $recoverable = PendingReceipt::RECOVERABLE;
-        $question = $alertsOnly ? self::QUESTION : 'false';
-        $filter = $questionsOnly ? ' AND ('.self::QUESTION.')' : '';
+        $question = $alertsOnly ? "jsonb_exists(m.content, 'form')" : 'false';
+        $filter = $alertsOnly ? ' AND ('.InteractionState::ALERT.')' : '';
+        if ($questionsOnly) $filter .= " AND $question";
         $bound = $alertsAfter ? ' AND d.id > ?::uuid' : '';
         $limit = $alertsOnly ? 1 : 20;
         $items = [];
@@ -95,6 +90,11 @@ final readonly class WebInbox
                     continue;
                 }
                 if ($alertsOnly) {
+                    // A closure may have committed while this page waited for
+                    // its delivery lock. Recheck under a fresh snapshot.
+                    if ($row['needs_reply'] && !$this->db->run(
+                        'SELECT 1 FROM message m WHERE m.id=? AND m.expires_at>clock_timestamp() AND ('
+                        .InteractionState::ALERT.')', [$row['id']])->fetchColumn()) continue;
                     return ['items'=>[['id'=>$row['delivery_id'], 'contact_point_id'=>$row['source_id'],
                         'reply'=>$row['needs_reply']]]];
                 }

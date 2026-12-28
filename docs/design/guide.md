@@ -171,3 +171,7 @@ Keep the session sheet and its existing order. Separate returning to the live te
 ## Presence, tools and device inventory
 
 [Presence study](presence-r29.html). A workstation awaiting first contact, a stopped heartbeat and an ended session need different explanations. Put last evidence in details. Never infer an agent's readiness from a channel heartbeat. Offer only useful menu destinations, retaining previous tasks. Group personal devices, shared access and session links separately. Access entries never look like inspectable hardware.
+
+## When an interaction closes
+
+Keep the original request intelligible in the thread and its detail view. [Inactive requests](requests-r29.html) remain visible with the same button labels, disabled controls and the reason below. Withdrawn, superseded and expired requests never suggest a new decision. An uncertain submission still has its separate receipt check.

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Sowapps\SoHub\Protocol\Operation;
+use Sowapps\SoHub\Infrastructure\{CurrentAccess, Database, FilesystemImages, Services};
 
 // Use the original session MCP and phone. No approval or reply is manufactured.
 $resolution = fn (array $item, string $state, string $name) => [
@@ -68,19 +69,11 @@ $f->check(!$f->sql('SELECT 1 FROM message WHERE in_reply_to IN (?,?,?)',
     [$keyboard['id'], $closedAction['id'], $closedQuestion['id']])->fetchColumn(), 'No fabricated or stale answer was stored');
 echo "External resolution, withdrawal, identical retry, sender, revision and stale phone checks passed.\n";
 
-// A phone that started answering before the closure committed must use a fresh
-// snapshot after the delivery lock. A single SELECT FOR UPDATE would be stale.
-$race = $ask('concurrent.plan', $decision($planOf('IJ', 1)));
-$deliver();
-$attempt = ['request_id'=>$f->id('concurrent.go'),'expires_at'=>$f->ids['write_time'],'input'=>$go($race,'IJ',1)];
-$db->beginTransaction();
-try {
-    $f->sql('SELECT id FROM delivery WHERE message_id=? FOR UPDATE',[$race['id']]);
-    $f->sql("INSERT INTO form_resolution(message_id, organization_id, source_id, request_id, expires_at, resolution)
-        SELECT id,organization_id,source_id,?,expires_at,'closed' FROM message WHERE id=?",
-        [$f->id('concurrent.close'),$race['id']]);
+// A phone that started answering before another transaction committed must
+// read a fresh snapshot after the delivery lock or the person's decision lock.
+$blockedAnswer = function (array $attempt, string $reason) use ($db, $f): void {
     $child=proc_open([PHP_BINARY,__DIR__.'/blocked-answer.php'],[['pipe','r'],['pipe','w'],STDERR],$pipes);
-    fwrite($pipes[0],json_encode([$db->query('SELECT current_schema()')->fetchColumn(),$f->id('phone'),$attempt],JSON_THROW_ON_ERROR));
+    fwrite($pipes[0],json_encode([$db->query('SELECT current_schema()')->fetchColumn(),$f->id('phone'),$attempt,$reason],JSON_THROW_ON_ERROR));
     fclose($pipes[0]);
     $pid=(int)fgets($pipes[1]);
     $deadline=hrtime(true)+2_000_000_000;
@@ -91,8 +84,37 @@ try {
     $db->commit();
     fclose($pipes[1]);
     $code=proc_close($child);
-    $f->check($blocked && $code===0 && !$f->sql('SELECT 1 FROM message WHERE in_reply_to=?',[$race['id']])->fetchColumn(),
-        'An answer racing a closure waits and sees the committed resolution');
-} finally {
-    if ($db->inTransaction()) $db->rollBack();
+    $f->check($blocked && $code===0, 'Concurrent answer waits and sees '.$reason);
+};
+$raceStore = new Database($db);
+$raceMailbox = Services::mailbox($raceStore, new FilesystemImages());
+$intentObject = static fn (array $intent) => json_decode(json_encode($intent, JSON_THROW_ON_ERROR), flags:JSON_THROW_ON_ERROR);
+foreach (['IJ'=>'interaction_closed', 'KL'=>'plan_set_aside', 'MN'=>'already_answered'] as $label=>$reason) {
+    $race = $ask('concurrent.'.$label, $decision($planOf($label, 1)));
+    $deliver();
+    $attempt = ['request_id'=>$f->id('concurrent.go.'.$label), 'expires_at'=>$f->ids['write_time'],
+        'input'=>$go($race,$label,1)];
+    $db->beginTransaction();
+    try {
+        $raceAccess = new CurrentAccess($raceStore);
+        $author = $raceAccess->current($f->sql('SELECT context_id FROM message_audit WHERE message_id=?',
+            [$race['id']])->fetchColumn());
+        $winner = match ($reason) {
+            'interaction_closed' => $raceMailbox->resolve($author, $intentObject($resolution($race,'closed','race'))),
+            'plan_set_aside' => $raceMailbox->send($author,
+                $intentObject($asked('replacement.'.$label, $question($decision($planOf($label, 2)))))),
+            'already_answered' => $raceMailbox->send($raceAccess->current($f->id('phone')),
+                $intentObject(['request_id'=>$f->id('concurrent.winner')] + $attempt)),
+        };
+        $blockedAnswer($attempt, $reason);
+    } finally {
+        if ($db->inTransaction()) $db->rollBack();
+    }
+    $answers = $f->sql('SELECT id FROM message WHERE in_reply_to=?',[$race['id']])->fetchAll(PDO::FETCH_COLUMN);
+    $f->check($winner->created && $answers === ($reason==='already_answered' ? [$winner->result['id']] : []),
+        'Only the winning operation had an effect for '.$reason);
+    if ($reason==='plan_set_aside') {
+        $f->check(!empty($find($race['id'])['superseded']) && !isset($find($winner->result['id'])['content']),
+            'The old plan is retired before the replacement is visible');
+    }
 }

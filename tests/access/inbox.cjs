@@ -64,7 +64,7 @@ module.exports = async function inbox(context,base) {
             if (!preview && target===b && gate) await gate.wait;
             if (target===b) result.items=messages.slice(0,preview ? 5 : 25).map(item=>({
                 id:item.message_id,contact_point_id:foreign && preview ? a : b,direction:'incoming',
-                content:{text:item.text,images:preview ? [key()] : undefined},
+                ...item.lifecycle,content:{text:item.text,form:item.lifecycle ? [{id:"team",kind:"text",label:"Team",required:true}] : undefined,images:preview ? [key()] : undefined},
                 unopened:item.unopened,deliveries:[{id:item.id,state:item.state,revision:item.revision}]
             }));
         } else if (op==='messages.receive.v1') {
@@ -272,6 +272,19 @@ module.exports = async function inbox(context,base) {
         assert(await page.locator('#back[data-new]').count());
         assert.equal(await draft.inputValue(),'Private draft A');
         console.log('A pre-sleep inbox read cannot delay the new receipt or clear its indicator');
+        // A late request stays in the history and generates no call to action.
+        missing=false;
+        if (await notice.count()) await notice.locator('button').last().click();
+        for (const lifecycle of [{resolution:'closed'},{answered_by:key()},{superseded:true},
+            {question_until:new Date(Date.now()-60000).toISOString()}]) {
+            add('Retired');
+            messages[0].lifecycle=lifecycle;
+            const loaded=page.waitForResponse(previewRead);
+            await wake();
+            await loaded;
+            await page.waitForTimeout(120);
+            assert.equal(await notice.count(),0);
+        }
         // A delayed response must not reintroduce a notice or storage after revocation.
         missing=false;
         prefetchGate=pause();

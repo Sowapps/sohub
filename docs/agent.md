@@ -26,9 +26,13 @@ Choose one of `inline`, `icon`, `full` or `card` for one action. `row` and `stac
 
 ### Closing a request
 
-For an operator decision on the keyboard, the holder checks the exact published request and records the external decision. If the approval starts a plan with a live mobile card, include its paired contact and original message ID in `keyboard_card` in the private opening record. The launcher requests `handled` for exactly that card. For other external decisions use `sohub_resolve` with `handled`. When the issuer withdraws an open request, use `closed`. Neither state creates an approval. Leave unrelated open requests alone. A phone answer already settles its own request. Do not send a second decision. If the mapping is unclear, stop that action and verify the original. If the receipt is missing, verify the existing request before retrying the same intent. Never relaunch work from a delayed GO for an already executed plan.
+When publishing a plan, form or one-off action, keep its returned message ID with the originating session. As soon as you withdraw the request or settle it elsewhere, retire that exact open request. Before your final report, check which of your requests are still actionable. Use `sohub_resolve` with `closed` for withdrawal or `handled` for a verified external decision. A confirmed replacement of the same versioned request already disables its predecessor. A change of subject or silence does not withdraw a request. If another agent reports an external decision or the title is ambiguous, verify the original ID and the operator's decision before deciding whether to close. Leave unrelated pending decisions alone. A phone answer already settles its own request.
 
-Use the original session. Supply the usual `contact`, `request` and `expires_at` within five minutes, plus `message_id` and `resolution`. The hub rechecks both parties and the original question under lock. Never infer a decision from silence. Sessions that have not refreshed their tool list can use the one-shot adapter below.
+A receipt for closure never grants a GO. If an answer arrives after withdrawal, check the authoritative outcome before acting. A closed or superseded card cannot trigger work. If the answer won, reconcile the original decision exactly once. If the mapping or receipt is uncertain, check the original before retrying the same intent. Never relaunch work from an old GO.
+
+For a keyboard decision starting a supervised plan, record the paired contact and original message ID in `keyboard_card` in the private opening record. The launcher requests `handled` for that card. Verify its receipt instead of closing twice.
+
+On the workstation Claude channel, supply only `message_id` and `resolution`. The client binds the session and supplies the short request lifetime. On a paired terminal, supply the usual `contact`, `request` and `expires_at` within five minutes, plus `message_id` and `resolution`. The hub rechecks both parties and the original question under lock. Never infer a decision from silence. Sessions that have not refreshed their tool list can use the one-shot adapter below.
 
 ### Choosing an interaction
 

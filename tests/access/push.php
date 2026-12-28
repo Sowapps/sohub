@@ -229,16 +229,54 @@ $f->check($push->change($ctx, 'wake', $endpoint) === ['view'=>$ctx,'contact'=>$a
     && !$push->change($ctx, 'wake', $endpoint), 'Ordinary signal is served exactly once');
 
 $f->sql('UPDATE message SET silent = true WHERE id = ?', [$second['id']]);
+$f->sql('UPDATE web_push SET last_delivery = NULL, next_check = now()');
+$f->check($push->tick($record), 'A question is still open when queued');
 $f->sql("INSERT INTO form_resolution (message_id, organization_id, source_id, request_id, expires_at, resolution)
     SELECT id, organization_id, target_id, ?, now() + interval '1 minute', 'handled' FROM message WHERE id = ?",
     [$f->id('push-resolution'), $first]);
 $f->check(!$push->wake($ctx,$endpoint,$lostQuestion), 'A resolved question is no longer replayable');
+$f->check(!$push->wake($ctx,$endpoint,(string) Uuid::v4()), 'No fallback message when closed in flight');
 $f->sql('UPDATE web_push SET last_delivery = NULL');
 $again();
 $urgency = [];
-$f->check($push->tick($record) && $urgency === [false]
-    && !isset($push->change($ctx, 'wake', $endpoint)['reply']), 'A closed request is no longer a priority');
+$f->check(!$push->tick($record) && !$urgency, 'A resolved request produces no new alert');
 $f->sql('DELETE FROM form_resolution WHERE message_id = ?', [$first]);
+$deadlineBefore = $f->sql('SELECT expires_at FROM message WHERE id=?', [$first])->fetchColumn();
+$again();
+$f->check($push->tick($record), 'The request is live when sent');
+$f->sql("UPDATE message SET expires_at=now()-interval '1 second' WHERE id=?", [$first]);
+$f->check(!$push->change($ctx, 'wake', $endpoint), 'A queued request expires before the wake');
+$f->sql('UPDATE message SET expires_at=? WHERE id=?', [$deadlineBefore,$first]);
+$f->sql('UPDATE web_push SET last_delivery=NULL');
+$urgency = [];
+
+// Keep both deliveries pending to isolate the interaction checks from receipt.
+$savedSecond = $f->sql('SELECT content, in_reply_to FROM message WHERE id=?', [$second['id']])->fetch(PDO::FETCH_ASSOC);
+$f->sql("UPDATE message SET in_reply_to=?, content=content || ?::jsonb WHERE id=?",
+    [$first,'{"answers":[{"id":"choice","values":["One"]}]}',$second['id']]);
+$again();
+$f->check(!$push->tick($record) && !$urgency, 'An answered request cannot alert as an ordinary message');
+$f->sql('UPDATE message SET content=?::jsonb, in_reply_to=? WHERE id=?',
+    [$savedSecond['content'],$savedSecond['in_reply_to'],$second['id']]);
+foreach (['plan','action'] as $card) {
+    $setCard = static function (string $id, string $key, int $version) use ($card, $f): void {
+        $form = [['id'=>'decision',$card=>['key'=>$key, 'version'=>$version]]];
+        $f->sql('UPDATE message SET in_reply_to=NULL, content=content || ?::jsonb WHERE id=?',
+            [json_encode(['form'=>$form],JSON_THROW_ON_ERROR), $id]);
+    };
+    $setCard($first, 'AB', 1);
+    $setCard($second['id'], 'CD', 2);
+    $f->sql('UPDATE web_push SET last_delivery=NULL, next_check=now()');
+    $f->check($push->tick($record), 'An unrelated card leaves the first '.$card.' active');
+    $setCard($second['id'], 'AB', 2);
+    $f->check(!$push->change($ctx, 'wake', $endpoint), 'A replaced '.$card.' is dropped from the queue');
+    $f->sql('UPDATE web_push SET last_delivery=NULL, next_check=now()');
+    $f->check(!$push->tick($record), 'A replaced '.$card.' produces no new alert');
+    $f->check($f->sql("SELECT count(*) FROM delivery WHERE message_id IN (?,?) AND state='recorded'",
+        [$first,$second['id']])->fetchColumn() === 2, 'Both cards remain pending for ordinary receipt');
+}
+$f->sql('UPDATE message SET content=?::jsonb, in_reply_to=? WHERE id=?',
+    [$savedSecond['content'],$savedSecond['in_reply_to'],$second['id']]);
 $f->sql('UPDATE message SET content = ?::jsonb, in_reply_to = ? WHERE id = ?',
     [$original['content'], $original['in_reply_to'], $first]);
 // More than one page pending. Neither the old page nor a newer ordinary item hides a question.

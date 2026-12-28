@@ -396,7 +396,7 @@ window.SoHubForms = (() => {
             show();
         }
         function show() {
-            const index = pages.indexOf(step), reviewing = step === 'review';
+            const index = pages.indexOf(step), reviewing = !context.closed && step === 'review';
             progress.hidden = pages.length < 2 || context.closed;
             updateText(progress, reviewing ? copy('formReviewTitle') : copy('formStep', index + 1, pages.length));
             const showAll = context.closed && !reviewing;

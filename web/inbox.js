@@ -210,6 +210,14 @@ function watchInbox(managing, visible, stale) {
         if (savedId===id) erase();
         recent.delete(id);
     }
+    // A withdrawn request belongs in history, but a delayed delivery must not summon the reader.
+    function relevant(item) {
+        if (!item.unopened || item.direction!=='incoming') return false;
+        if (!item.content?.form) return true;
+        if (item.resolution || item.answered_by || item.superseded) return false;
+        const now = Date.now() + (typeof clockOffset==='number' ? clockOffset : 0);
+        return !item.question_until || Date.parse(item.question_until)>now;
+    }
     async function preload(point, deliveries, epoch) {
         const id = point.id;
         update(point);
@@ -241,7 +249,7 @@ function watchInbox(managing, visible, stale) {
         const saved = save(record);
         if (managing) await saved;
         if (!ended && !stale(epoch) && !pending.has(id) && recent.get(id)===record && deliveries &&
-            rows.some(item=>deliveries.has(item.id) && item.unopened && item.direction==='incoming')) announce(point);
+            rows.some(item=>deliveries.has(item.id) && relevant(item))) announce(point);
     }
     async function flush(epoch, recover) {
         if (busy || ended || stale(epoch) || !pending.size && !recover) return;

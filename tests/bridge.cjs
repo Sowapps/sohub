@@ -779,7 +779,7 @@ async function exchange(phone, token, renewed=false) {
                 // A plan from before the renewal stays readable but can no longer be approved.
                 if (e.SOHUB_SESSION_IMAGES) {
                     assert.equal(await phone.locator('.planCard[data-state=archived]').count(),1);
-                    assert.equal(await phone.locator('.planCard .questionSend:visible').count(),0);
+                    assert.equal(await phone.locator('.planCard .questionSend:visible:disabled').count(),1);
                 }
                 await phone.locator('#draft').fill('Unrelated draft');
                 await card.locator('.questionSend').click();

@@ -48,6 +48,7 @@ module.exports = async function messages(context, base) {
             missed.content = {text:envelope.text};
             missed.deliveries[0].state = 'received';
         }
+        if (url.includes('actions.list')) return r.fulfill({json:{result:{actions:[{title:'Report',version:1}],items:[]}}});
         return r.fulfill({json:{request_id:r.request().postDataJSON()?.request_id, result:{activity:point.activity,session_until:point.session_until,items:url.includes('contacts.list') ? [point]
             :url.includes('messages.list') ? [missed,...items]
             :url.includes('messages.inbox') && unlocked && !missed.content ? [envelope] : []}}});
@@ -291,7 +292,8 @@ module.exports = async function messages(context, base) {
         items.unshift({...question,id:crypto.randomUUID(),question_until:new Date(Date.now()-3000).toISOString()});
         await page.evaluate(()=>window.poll());
         await page.locator('.questionCard[data-state=expired]').waitFor();
-        assert.equal(await page.locator('.questionSend:visible').count(),0);
+        assert.equal(await page.locator('.questionSend:visible:enabled').count(),0);
+        assert.equal(await page.locator('[data-state=expired] .questionSend:visible:disabled').count(),1);
         console.log('Private wake, stale state, poll fallback, form controls, draft, attachments and expiry passed.');
         assert.deepEqual(errors,[]);
         console.log('Touch and keyboard menus, exact source, safe links and formatted copy passed.');

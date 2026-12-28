@@ -309,3 +309,7 @@ A conditional secondary action in the session sheet uses the existing terminal p
 ### Directory hints and the add menu
 
 Use existing session status typography, one label for each state. A remote workstation can be connected, awaiting first contact, unconfirmed or offline. A local network loss makes remote state unconfirmed. Keep an offline conversation writable while its grant is live. Reuse section headings in the inventory and the task list symbol for either Actions or Task history, never both. Do not shift attachment actions on late discovery.
+
+### Inactive interaction
+
+Use the existing fieldset, a neutral disabled button, no hover flash, and a textual status. The disabled state must be native, including keyboard handling. Never rely on color. Keep applicable pages readable as one static form without navigation controls. Avoid exposing hidden answers, duplicate submissions or draft prompts. Preserve the active card layout.

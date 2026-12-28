@@ -230,7 +230,7 @@ async function boundaries(page) {
         const closed=card(schema,{resolution:'closed'});
         const closedPages=[...closed.querySelectorAll('.formEntry:not([hidden])')].length;
         const closedLocked=!closed.querySelector('input:enabled,select:enabled,textarea:enabled')
-            && closed.querySelector('.questionSend').hidden;
+            && !closed.querySelector('.questionSend').hidden && closed.querySelector('.questionSend').disabled;
         const q={id:'team',kind:'text',required:true,label:'Team'};
         const action={id:'action',kind:'single',required:true,label:'Studio',options:['Launch'],
             action:{key:'studio',version:1}};

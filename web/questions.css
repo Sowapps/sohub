@@ -65,3 +65,6 @@ article:not(.withCaption):has(.planCard) > * > .messageBody { display: none }
 }
 /* Author, time and options stay below the card. */
 #history article:has(> .questionCard) > .byline { display: inline-block; margin-top: 14px }
+
+/* Keep the meaning of the original request in both the timeline and the drawer. */
+.questionCard .questionSend:disabled { background:#e9e3dd; color:var(--muted); border-color:transparent; cursor:default }
