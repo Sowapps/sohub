@@ -1,6 +1,12 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 28 December 2026 · Minimum duration and independent opening
+
+The operator requested an optional minimum measured from GO and clarified that delivery and final analysis are separate. For both supervisors, [planning](planning.md#optional-minimum-duration) supersedes overlapping regular lots and completion of the full reserve only for this mode. Opening remains mandatory on every plan unless the operator explicitly waives it. Earlier approvals keep their frozen inventory.
+
+The [evidence command](../../scripts/dev/README.md#minimum-duration) rejects an early delivery while eligible work remains, a new regular start at or beyond the threshold, overlapping lots and unaudited closing. The host supplies the time. Reviewers verify the actual GO time, any waiver and the analysis. Run [schedule tests](../../tests/evidence.py) and compare [R15 examples](authoring.md#situations) independently on both clients.
+
 ## Candidate checks · 28 December 2026
 
 The project lead applied the operator's shared version decision to the channel manifest. A candidate still advertised the previous plugin release. The offline version test now compares the two names in the delivered tree. A terminal capture test also rejected a supported three-second delay under moderate pressure. The client matrix now reruns on changes to that scenario, including when a prior client receipt exists. Run [the release checks](../../scripts/dev/README.md) and verify the actual installed plugin separately.

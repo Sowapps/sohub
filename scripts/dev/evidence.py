@@ -76,7 +76,30 @@ def baseline(directory, record):
         require(isinstance(group, dict) and group and not seen.intersection(group))
         require(all(text(key) and text(description) for key, description in group.items()))
         seen.update(group)
+    if 'minimum' in data:
+        minimum_window(data, record)
     return data
+
+
+def minimum_window(data, record):
+    """Lot numbers in the frozen scope are one-based. Time comes from the original GO."""
+    config = data['minimum']
+    size = len(data['criteria'])
+    require(isinstance(config, dict) and set(config) == {'minutes', 'delivery', 'opening'}
+            and all(type(value) is int for value in config.values())
+            and config['minutes'] > 0 and size >= 3
+            and config['opening'] == size and config['delivery'] == size - 1)
+    return record['review']['started'] + config['minutes'] * 60, size - 2, size - 1
+
+
+def next_lot(window, opened, ended, now):
+    """Select the only lot that may begin. An active lot is never preempted."""
+    cutoff, delivery, opening = window
+    if opened.keys() != ended.keys() or opening in ended:
+        return None
+    if delivery in ended:
+        return opening
+    return delivery if now >= cutoff else len(ended)
 
 
 def check_proof(directory, entry, revision):
@@ -92,7 +115,7 @@ def check_proof(directory, entry, revision):
             and case['success'].strip() != case['refusal'].strip() and text(case['source']) and case['passed'] is True)
 
 
-def assess(directory, record, revision, phase, now=None, quiet=False):
+def assess(directory, record, revision, phase, now=None, quiet=False, candidate=None):
     """Incomplete delivery is allowed only with an explicit disposition for every open item."""
     data = baseline(directory, record)
     lots = data['criteria']
@@ -101,15 +124,29 @@ def assess(directory, record, revision, phase, now=None, quiet=False):
     now = time.time() if now is None else now
     entries = location(directory, record['plan'], 'events.jsonl')
     latest, opened, ended, actual = {}, {}, {}, {}
+    window = minimum_window(data, record) if 'minimum' in data else None
+    waived = False
     previous = start
-    for line in read(entries).splitlines():
-        event = json.loads(line, object_pairs_hook=unique)
+    events = [json.loads(line, object_pairs_hook=unique) for line in read(entries).splitlines()] if entries.exists() else []
+    if candidate is not None:
+        events.append(candidate)
+    require(start <= now)
+    for event in events:
         at = event['at']
+        require(type(at) in (int, float))
         require(previous <= at <= now)
         previous = at
         status = event['status']
+        if status == 'waive-opening':
+            require(window and next_lot(window, opened, ended, at) == window[2]
+                    and not waived and text(event.get('source')))
+            waived = True
+            continue
         if status in ('start', 'finish', 'reopen'):
+            require(type(event['lot']) is int)
             i = event['lot'] - 1
+            if window and status != 'finish':
+                require(not waived and status == 'start' and next_lot(window, opened, ended, at) == i)
             require(1 <= event['lot'] <= len(lots))
             if status == 'reopen':
                 require(i in ended)
@@ -126,7 +163,11 @@ def assess(directory, record, revision, phase, now=None, quiet=False):
                 actual[i] = actual.get(i,0) + at - opened[i]
             continue
         key = event['id']
-        require(key in keys and keys[key] in opened and keys[key] not in ended)
+        require(key in keys and keys[key] in opened)
+        # Revalidate delivered behavior against the integrated revision without
+        # pretending earlier lots were running concurrently with delivery.
+        review = window and window[1] in opened and window[1] not in ended
+        require(keys[key] not in ended or review)
         require(status in ('passed', 'blocked', 'failed'))
         if status != 'passed':
             require(all(text(event[f]) for f in ('owner', 'impact', 'remedy', 'check')))
@@ -136,31 +177,55 @@ def assess(directory, record, revision, phase, now=None, quiet=False):
         if event['status'] == 'passed' and event['revision'] == revision:
             check_proof(directory, event, revision)
             passed.add(key)
-    missing = set(keys) - latest.keys()
+    required = set(range(len(lots)))
+    deferred = set()
+    if window:
+        cutoff, delivery, opening = window
+        if delivery in opened or now >= cutoff:
+            deferred = set(range(delivery)) - opened.keys()
+            required -= deferred
+        shipping = phase in ('release', 'publish', 'deploy')
+        if shipping:
+            require(delivery in opened)
+        if waived or (opening not in opened and shipping):
+            required.remove(opening)
+    expected = {key for key, i in keys.items() if i in required}
+    missing = expected - latest.keys()
     stale = {k for k, item in latest.items() if item['status'] == 'passed'} - passed
-    partial = len(passed) != len(keys) or len(ended) != len(lots)
+    partial = not expected <= passed or not required <= ended.keys()
     if phase != 'work':
-        require(not missing and not stale and len(opened) == len(lots))
+        require(not missing and not stale and required <= opened.keys())
         if phase in ('close', 'suspend'):
-            require(len(ended) == len(lots))
+            require(required <= ended.keys())
             require(not partial or phase == 'suspend')
         elif partial:
             require(record['review'].get('delivery') == 'partial')
     if quiet:
         return not partial
-    print(f'Acceptance {len(passed)}/{len(keys)} · missing {len(missing)} · stale {len(stale)} ·',
+    if window:
+        pending = next_lot(window, opened, ended, now)
+        active = sorted(set(opened) - ended.keys())
+        print('Minimum remaining (seconds)', max(0, int(cutoff - now)), '·',
+              'opening waived' if waived else f'active {active[0]+1}' if active else
+              f'next {pending+1}' if pending is not None else 'finished',
+              '· carried forward', len(deferred), 'of', len(lots))
+    print(f'Acceptance {len(passed)}/{len(expected)} · missing {len(missing)} · stale {len(stale)} ·',
           'incomplete' if partial else 'complete')
     for i, group in enumerate(lots):
         elapsed = actual.get(i,0) + (now-opened[i] if i in opened and i not in ended else 0)
         duration = f'{elapsed/60:.1f} min' if i in opened else 'pending'
+        if i in deferred or (waived and i == opening):
+            print(f'Lot {i+1}:', 'carried forward' if i in deferred else 'waived')
+            continue
         print(f'Lot {i+1}: {len(passed.intersection(group))}/{len(group)}',
               data['card']['lots'][i]['duration'], duration)
     return not partial
 
 
-def append(directory, record, event):
+def append(directory, record, event, head):
     path = location(directory, record['plan'], 'events.jsonl')
-    event['at'] = int(time.time())
+    event['at'] = time.time()
+    assess(directory, record, head, 'work', now=event['at'], quiet=True, candidate=event)
     with os.fdopen(os.open(path, os.O_APPEND | os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW, 0o600), 'a') as out:
         out.write(json.dumps(event) + '\n')
         out.flush()
@@ -176,27 +241,14 @@ def command(root, args):
         sp.run([sys.executable, '-IB', root/'scripts/dev/authority.py', 'edit'], check=True)
         with adp['locked'](directory):
             require(record == json.loads(read(directory/'active.json')))
-            data = baseline(directory, record)
-            path = location(directory, record['plan'], 'events.jsonl')
-            events = [json.loads(row) for row in read(path).splitlines()] if path.exists() else []
-            started = {e['lot'] for e in events if e['status'] == 'start'}
-            ended = set()
-            for entry in events:
-                if entry['status'] == 'finish':
-                    ended.add(entry['lot'])
-                if entry['status'] == 'reopen':
-                    ended.discard(entry['lot'])
-            groups = data['criteria']
-            if args[0] in ('start', 'finish', 'reopen') and len(args) == 2:
+            if args[0] == 'waive-opening' and len(args) == 2:
+                event = dict(status='waive-opening', source=args[1])
+            elif args[0] in ('start', 'finish', 'reopen') and len(args) == 2:
                 lot = int(args[1])
-                require(1 <= lot <= len(groups) and (lot in ended) == (args[0] == 'reopen'))
-                require((lot in started) == (args[0] != 'start'))
-                if args[0] == 'finish':
-                    require(set(groups[lot-1]) <= {e.get('id') for e in events})
                 event = dict(status=args[0], lot=lot)
             else:
+                require(len(args) >= 2)
                 status, key = args[:2]
-                require(any(key in groups[i-1] for i in started - ended))
                 if status == 'passed' and len(args) == 3:
                     name = args[2]
                     require(Path(name).name == name)
@@ -209,9 +261,7 @@ def command(root, args):
                     fields = ('owner', 'impact', 'remedy', 'check')
                     require(set(item) == set(fields) and all(text(item[k]) for k in fields))
                     event = dict(item, status=status, id=key)
-            if events:
-                assess(directory, record, head, 'work', quiet=True)
-            append(directory, record, event)
+            append(directory, record, event, head)
     assess(directory, record, head, 'work')
 
 

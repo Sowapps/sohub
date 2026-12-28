@@ -2,7 +2,7 @@
 
 ## 28 December · Opening review
 
-The operator requires a final lot that assesses the product beyond recent feedback. Follow the [opening review](../../docs/governance/planning.md#opening-review) before proposing a new plan. Check the original product scenarios even if a narrower register shows complete implementation. This adds no feature approval.
+On 28 December the operator separated delivery from the final analysis, which runs even past an optional minimum duration unless explicitly waived. Follow the [minimum duration rule](../../docs/governance/planning.md#optional-minimum-duration). The final lot assesses the product beyond recent feedback. Follow the [opening review](../../docs/governance/planning.md#opening-review) before proposing a new plan. Check the original product scenarios even if a narrower register shows complete implementation. This adds no feature approval.
 
 ## 27 December · Mobile quota and delivery
 

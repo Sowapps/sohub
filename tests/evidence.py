@@ -84,3 +84,99 @@ with tempfile.TemporaryDirectory() as work:
     save('Demo.scope.json',dict(scope,criteria=[dict(cards='Selectable cards')]))
     denied([first,passed,last])
 print('Acceptance baseline, 13 green suites with missing coverage, stale cases and partial delivery checked.')
+
+# All time here is fixture time. Production always samples the clock under the lock.
+with tempfile.TemporaryDirectory() as work:
+    folder = Path(work).resolve()
+    cfg = dict(minutes=1,delivery=3,opening=4)
+    scope = dict(go='approval',source='card',card=dict(lots=[lot]*4), minimum=cfg,
+                 criteria=[{key:key} for key in ('one','two','release','assess')])
+    record = dict(plan='Timed',baseline=save('Timed.scope.json',scope),review=dict(started=1))
+    events = folder/'Timed.events.jsonl'
+    file = 'r.json'
+    digest = save(file,dict(revision=head,cases={k:case for group in scope['criteria'] for k in group}))
+
+    def test(rows, now=120, phase='close', denied=False):
+        events.write_text(''.join(json.dumps(row)+'\n' for row in rows))
+        events.chmod(0o600)
+        status = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(status):
+                result = gate['assess'](folder,record,head,phase,now=now)
+        except (ValueError, KeyError):
+            if denied:
+                return
+            raise
+        assert not denied, rows
+        if phase == 'close':
+            assert result
+        return status.getvalue()
+
+    def batch(number, start, end):
+        key, = scope['criteria'][number-1]
+        return [dict(lot=number,status='start',at=start),
+                dict(passed,id=key,at=end,file=file,digest=digest),
+                dict(lot=number,status='finish',at=end)]
+
+    one = batch(1,1,61)
+    two = batch(2,61,72)
+    delivery = batch(3,62,70)
+    opening = batch(4,71,79)
+    waived = dict(status='waive-opening',at=71,source='operator reply id')
+    # The next lot cannot slip in at the threshold, even across a restart.
+    assert 'active 1' in test(one[:1],now=72,phase='work')
+    assert 'next 3' in test(one,now=61,phase='work')
+    test(one+two,phase='work',denied=True)
+    test(one[:1]+batch(2,30,40),phase='work',denied=True)
+    test(one+opening,phase='work',denied=True)
+    test(one,phase='publish',denied=True)
+    test(one+delivery,denied=True)
+    test(one+delivery,phase='suspend',denied=True)
+    test(one+delivery,phase='publish')
+    test(one+delivery+[dict(waived,source=' ')],denied=True)
+    test(one+[waived],denied=True)
+    test(one+delivery+[waived]+opening,denied=True)
+    assert 'opening waived' in test(one+delivery+[waived])
+    incomplete = [one[0],dict(blocked,at=53,id='one'),one[2]] + delivery
+    test(incomplete,phase='publish',denied=True)
+    record['review']['delivery'] = 'partial'
+    assert 'incomplete' in test(incomplete,phase='publish')
+    test(incomplete,phase='suspend',denied=True)
+    assert 'incomplete' in test(incomplete+opening,phase='suspend')
+    test(incomplete+opening,denied=True)
+    # A missing receipt is not a recorded blocker, even for partial delivery.
+    test(one+delivery[:1],phase='publish',denied=True)
+    record['review'].pop('delivery')
+    summary = test(one+delivery+opening)
+    assert 'Acceptance 3/3' in summary and 'Lot 2: carried forward' in summary
+    start_early = batch(1,1,59)
+    test(start_early+batch(3,60,61),phase='work',denied=True)
+    assert 'next 2' in test(start_early,now=60.99,phase='work')
+    done = start_early+batch(2,60.99,73)+batch(3,75,82)+batch(4,82,92)
+    assert 'Acceptance 4/4' in test(done)
+    assert 'Lot 2: carried forward' in test(batch(1,30,80)+batch(3,81,82)+batch(4,83,84))
+    # Scope exhausted early. No simulated idle, duplicated work or extra authority.
+    test(batch(1,1,2)+batch(2,2,3)+batch(3,3,4)+batch(4,4,5))
+    # The last release rechecks prior evidence without opening two lots.
+    old = one.copy()
+    old[1] = dict(old[1],revision='b'*40)
+    test(old+delivery+opening,denied=True)
+    test(old+delivery[:1]+[dict(one[1],at=63)]+delivery[1:]+opening)
+    test(one+delivery+[dict(opening[0],status='reopen')],denied=True)
+    test(one+delivery+[opening[0],dict(one[1],at=71)]+opening[1:],denied=True)
+    test(one+delivery[:1]+[dict(two[1],at=65)],phase='work',denied=True)
+    test(one+delivery+opening,now=74,denied=True)
+    for window in (dict(cfg,minutes=0),dict(cfg,opening=3),dict(cfg,delivery=2),dict(cfg,minutes=True)):
+        record['baseline'] = save('Timed.scope.json',dict(scope,minimum=window))
+        test(one,phase='work',denied=True)
+    record['baseline'] = save('Timed.scope.json',scope)
+    test(one,phase='work')
+    original = events.read_bytes()
+    try:
+        gate['append'](folder,record,two[0].copy(),head)
+        raise AssertionError('Unexpected start')
+    except ValueError:
+        assert original == events.read_bytes()
+    gate['append'](folder,record,delivery[0].copy(),head)
+    assert events.read_bytes().startswith(original)
+print('Minimum clock, restart, delivery, opening, waiver and carry-over passed.')

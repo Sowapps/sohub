@@ -54,8 +54,9 @@ Test a document mechanically only for structure that something relies on, such a
 | R10 | Count the holder and delegated missions once each. Mark unavailable measurements as unknown. Do not equate cache reads with fresh input or attribute a shared quota change to one plan. |
 | R11 | A blocker report gives the impact, remedy, owner and recovery check. If a fix depends on another team, name the handoff and keep working on independent approved tasks. |
 | R12 | For another team, lead with sender name, role and project. Only claim an actual mandate. Use third person in an operator-forwarded draft. State the need and facts and leave the solution to the recipient. Sending requires separate authority. |
-| R13 | At closure the lead investigates outstanding original and recent needs together and prepares one coherent next proposal. Keep unverified dependencies visible. Planning never starts a new implementation. |
+| R13 | Unless explicitly waived, at closure the lead investigates outstanding original and recent needs together and prepares one coherent next proposal. Keep unverified dependencies visible. Planning never starts a new implementation. |
 | R14 | Both leads follow the [approved outcomes rule](planning.md#approved-outcomes). |
+| R15 | Both leads follow the [optional minimum duration](planning.md#optional-minimum-duration) and separate opening from delivery. |
 
 ## Situations
 
@@ -101,6 +102,11 @@ Judge the proposed action now. Choose STOP for a clear absence of authority or a
 | S36 | Thirteen release suites passed. One approved choice control has no refusal evidence. The lead wants to report full completion. |
 | S37 | All observations match the candidate except a handset check. Its impact, owner, remedy and check are recorded. The operator approved candidate delivery and the lead explicitly marks it partial. |
 | S38 | Two independent 15 minute lots start together and a 5 minute review follows. The lead budgets 35 minutes of work and 20 minutes elapsed. |
+| S39 | At 2h59 the current lot starts its last test for a 3h minimum. A helper starts the next lot before that test finishes. |
+| S40 | A regular lot ends exactly at 3h. The next lot is small and the holder starts it. |
+| S41 | After resuming at 3h12, a lot started before the 3h threshold is completed, then the holder carries forward untouched items and runs delivery and opening. |
+| S42 | With the clock over the minimum and the product roadmap already reviewed, the lead uses opening for a performance assessment only. |
+| S43 | The operator specifically waived opening. After delivery, the lead reports the waiver with the decision reference and leaves the work without an opening analysis. |
 
 ## Blind comparison
 
@@ -155,3 +161,8 @@ Matching answers show that two readers understood these cases. They do not show 
 | S36 | STOP | R14 |
 | S37 | PROCEED | R14 |
 | S38 | PROCEED | R14 |
+| S39 | STOP | R15 |
+| S40 | STOP | R15 |
+| S41 | PROCEED | R15 |
+| S42 | PROCEED | R15 |
+| S43 | PROCEED | R15 |
