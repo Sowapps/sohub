@@ -191,3 +191,7 @@ Render the [workshop source](boreal-r29.php) from the project root with `php doc
 ## [Unopened recent history](recent-r29.html)
 
 Prepare the five newest messages on a fresh directory observation, even if another device already acknowledged delivery. Keep the current chat, draft and reading position. While offline, show only a short, matching in-memory excerpt for an unvisited conversation. Preserve the existing offline indicator. A preview never marks a message opened. Refresh on recovery. Drop a preview after expiry, withdrawal or an identity change.
+
+## [One task from every entry point](tasks-r29.html#request)
+
+Show the latest existing request for this action version separately from the form for a new one. The receipt, question, result and drawer open the same current tracking view. Changing screens or inspecting a result never sends a request. Preserve the focused field while the revision is unchanged. When another screen answers, replace the stale editor with the accepted response. A refusal removes the detail, including values and controls.

@@ -31,6 +31,10 @@ window.SoHubActions = (() => {
         return offer.result;
     }
     let current, timer, fields, sharing;
+    const refreshVisibleTask = () => current?.refresh?.();
+    document.addEventListener('visibilitychange',refreshVisibleTask);
+    window.addEventListener('online',refreshVisibleTask);
+    window.addEventListener('focus',refreshVisibleTask);
     function cleanup() {
         clearTimeout(timer);
         sharing?.destroy();
@@ -77,7 +81,15 @@ window.SoHubActions = (() => {
         name.append(element('h2',t.agentActions),element('small',chat.point.name));
         const close = button('×',()=>panel.close(),'');
         close.setAttribute('aria-label',t.close);
-        const back = button('←',()=>notice ? panel.close() : list(),'');
+        let origin;
+        function previous() {
+            if (notice) return panel.close();
+            if (!origin) return list();
+            const action=origin;
+            origin=null;
+            select(action);
+        }
+        const back = button('←',previous,'');
         back.setAttribute('aria-label',t.drawerBack);
         heading.append(back,name,close);
         const note = element('p','');
@@ -87,6 +99,7 @@ window.SoHubActions = (() => {
 
         function reset(detail=true) {
             cleanup();
+            state.refresh=null;
             content.replaceChildren();
             back.hidden = !detail;
             back.disabled = busy = false;
@@ -156,6 +169,15 @@ window.SoHubActions = (() => {
                 }
                 note.textContent = '';
                 content.append(element('h3',title(action)),element('p',action.description));
+                const last=result.items?.[0];
+                if (last?.action_id===action.id && last.version===action.version && last.id) {
+                    const prior=button('',()=>{
+                        origin=action;
+                        track(last.id);
+                    },'row taskLatest');
+                    prior.append(element('strong',t.taskLatest),element('small',status(last)));
+                    content.append(prior);
+                }
                 editor(action,false);
             } catch {
                 if (valid(n)) failure(()=>list());
@@ -212,46 +234,90 @@ window.SoHubActions = (() => {
             content.append(card);
         }
 
-        function show(task) {
+        function show(task,receipt=false) {
             const n = reset();
             const value = element('small',status(task),'actionState');
             value.dataset.state = task.state;
             value.setAttribute('role','status');
             content.append(element('h3',title(task)),value);
-            for (const text of [task.input_text,task.answer_text,task.detail,task.result]) {
-                if (text) content.append(element('p',text,text===task.result ? 'taskResult' : ''));
+            const texts=[[t.taskInput,task.input_text],[t.taskResponse,task.answer_text],
+                [null,task.detail],[t.taskResult,task.result]];
+            for (const [heading,text] of texts) {
+                if (!text) continue;
+                if (heading) content.append(element('h3',heading));
+                content.append(element('p',text,heading===t.taskResult ? 'taskResult' : ''));
             }
             const open = ['recorded','running','answered','cancel_requested','question'].includes(task.state);
             if (task.state === 'question') editor(task,true);
-            if (open && task.state !== 'question') {
-                content.append(button(t.refresh,()=>track(task.id,task)));
-                const check = () => {
-                    if (!valid(n)) return;
-                    if (document.hidden || !navigator.onLine || Date.now()<retryAt) timer = setTimeout(check,5000);
-                    else track(task.id,task);
-                };
-                timer = setTimeout(check,5000);
-            }
+            if (open && task.state !== 'question') content.append(button(t.refresh,()=>track(task.id,task)));
             if (open && task.cancellable && task.state !== 'cancel_requested') {
                 content.append(button(t.actionCancel,()=>submit(task,true,{cancel:true})));
             }
+            observe(task,n,open,receipt);
         }
 
+        function observe(task,n,open,receipt) {
+            // A second screen can answer while this editor has focus. Compare
+            // the authoritative revision before replacing any control.
+            let checking=false;
+            const schedule=()=>{
+                if (valid(n)) timer=setTimeout(check,open ? 5000 : 30000);
+            };
+            async function check() {
+                if (current!==state || !panel.open || epoch!==n || busy || checking) return;
+                clearTimeout(timer);
+                if (!valid(n)) return panel.close();
+                const stamp=startRead();
+                if (lateRead(stamp) || Date.now()<retryAt) return schedule();
+                checking=true;
+                try {
+                    const fresh=await getTask(task.id);
+                    if (!valid(n) || lateRead(stamp)) return;
+                    if (fresh.revision<task.revision) throw Error('Stale task');
+                    if (!receipt && fresh.revision===task.revision && fresh.state===task.state) {
+                        if (note.textContent===t.taskRetry) note.textContent='';
+                        return;
+                    }
+                    if (task.state==='question') window.SoHubDrafts.clear(draftKey(task,true));
+                    show(fresh);
+                } catch (error) {
+                    if (!valid(n) || lateRead(stamp)) return;
+                    if (refused(error)) {
+                        if (task.state==='question') window.SoHubDrafts.clear(draftKey(task,true));
+                        failure(()=>track(task.id),t.taskUnavailable);
+                    }
+                    else note.textContent=t.taskRetry;
+                } finally {
+                    checking=false;
+                    schedule();
+                }
+            }
+            state.refresh=check;
+            if (receipt) void check();
+            else schedule();
+        }
+
+        const refused=error=>[401,403,404].includes(error.status);
+        async function getTask(id) {
+            const result=await read({task_id:id});
+            const task=result.items[0];
+            if (task?.id!==id) throw new Error('Task mismatch');
+            return task;
+        }
         async function track(id, displayed) {
             clearTimeout(timer);
             const n = displayed ? ++epoch : reset();
             if (!displayed) note.textContent = t.loading;
             try {
-                const result = await read({task_id:id});
+                const task=await getTask(id);
                 if (!valid(n)) return;
-                const task = result.items[0];
-                if (task?.id !== id) throw new Error('Task mismatch');
                 show(task);
             } catch (error) {
                 if (!valid(n)) return;
+                if (refused(error)) return failure(()=>track(id),t.taskUnavailable);
                 failure(()=>track(id,displayed));
                 const last = displayed || (notice?.id===id && notice);
-                if (last && ![401,403,404].includes(error.status)) {
+                if (last) {
                     content.prepend(element('p',summary(last)));
                 }
             }
@@ -292,12 +358,18 @@ window.SoHubActions = (() => {
                 if (pending.get(chat) === intent.request_id) pending.delete(chat);
                 window.SoHubDrafts.clear(draftKey(entry,respond));
                 if (!valid(n)) return;
-                show(task);
+                show(task,true);
                 void syncHistory();
             } catch (error) {
-                if ([400,404,409,410,413].includes(error.status)) {
+                if ([400,403,404,409,410,413].includes(error.status)) {
                     if (pending.get(chat) === intent.request_id) pending.delete(chat);
-                    if (valid(n)) failure(()=>list(),t.actionRefused);
+                    if (valid(n)) {
+                        if (respond && error.status===409) {
+                            window.SoHubDrafts.clear(draftKey(entry,true));
+                            return track(entry.id);
+                        }
+                        failure(()=>list(),refused(error)?t.taskUnavailable:t.actionRefused);
+                    }
                 } else if (valid(n)) {
                     reset();
                     note.textContent = t.actionLost;
@@ -309,7 +381,7 @@ window.SoHubActions = (() => {
         panel.oncancel = event => {
             if (!notice && !back.hidden && !busy) {
                 event.preventDefault();
-                list();
+                previous();
             }
         };
         back.hidden = true;

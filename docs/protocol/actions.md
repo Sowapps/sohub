@@ -29,6 +29,12 @@ Use the [normal envelope](README.md#identifier-ownership) with a fresh `request_
 3. Execute with `action_id`, exact `version`, top-level `expected_revision` from the reviewed definition and `answers` for its form. Each answer has `id` and string array `values`. The server validates against the stored schema and binds uploaded file IDs in the same transaction. Plans and named decision buttons are excluded. The caller cannot supply a schema, a command or a destination override.
 4. An accepted selection consumes its revision, including when a second press uses a different request ID. The owner can deliberately select the action anew. A revised or withdrawn declaration closes an unclaimed request as superseded. Active work stays pinned to its original key and version.
 
+### Return to an existing task
+
+An owner's exact `action_id` lookup returns at most one entry in `items`. It is the latest task summary for that action version and binding, even beyond the first history page. A different version starts empty. No result or parameters are included. Session-side declaration lookup is unchanged. The [form](../design/tasks-r29.html#request) separates that summary from the button for a new request.
+
+Selecting the summary, a task message or the drawer reads the same exact `task_id`. Every read rechecks the owner, contact and instance. While visible the detail checks an open task every five seconds, a terminal one every thirty seconds and both on return. A stable revision and state preserve an open editor and its selection. A subsequent answer retires that editor. A refused detail clears it. An outdated answer is reconciled with a read only. Retry of an uncertain submission remains a receipt lookup.
+
 ## Delivery and state
 
 The task, receipt, ordinary message, audit and pending delivery commit together. Only a server-generated notice with a task UUID and state travels to the session. Values and file references are read from the authenticated task. A stored task notice gives the thread and drawer a link. Text resembling a notice has no link. After an interruption check the receipt by reading tracking. Never replay a press.
@@ -49,4 +55,4 @@ An unanswered question can also end in failure or uncertainty. An expired reques
 
 ## Evidence
 
-Run `php tests/access.php --actions` on the isolated PostgreSQL fixture, `php tests/task-publisher.php`, `python3 -IB tests/task-bridges.py` and the `actions` part of the browser suite. The cases include a stale selection, duplicate claim, wrong session, copied message, lost receipt, question, cancellation and closed result. These fixtures exercise protocol and adapter behavior. A real external action still needs evidence from its implementing project.
+Run `php tests/access.php --actions` on the isolated PostgreSQL fixture, `php tests/task-publisher.php`, `python3 -IB tests/task-bridges.py` and the `actions` and `task-handoff` parts of the browser suite. The cases include a stale selection, duplicate claim, wrong session, copied message, lost receipt, question, cancellation and closed result. These fixtures exercise protocol and adapter behavior. A real external action still needs evidence from its implementing project.

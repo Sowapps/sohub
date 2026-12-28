@@ -327,3 +327,7 @@ The catalog stores static shapes once with English usage and a default 24-unit v
 ## [Recent messages during an outage](recent-r29.html)
 
 Use the existing recent panel, message alignment and muted 14 px heading. Keep excerpts static and time-stamped. Do not reproduce controls, links or attachments in the offline panel. Reuse the network status, without an extra dialog or retry button.
+
+## [Task review](tasks-r29.html#result)
+
+Use one ordinary full-width row with the prior time and state, distinct from the filled request button. Give the input, reply and result their own short labels in the existing action sheet. A result stays plain text. Use the existing muted status area for temporary refresh failures and a retry row for unavailability. Preserve the back route to the initiating form or drawer.

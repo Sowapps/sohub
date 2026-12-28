@@ -53,8 +53,13 @@ final readonly class Actions
                 $out['actions'][] = $action + (array)$definition;
             }
         }
-        if (isset($query->action_id)) return $out['actions'] ? $out : throw Fault::hidden();
-        $tasks = $this->store->tasks($pair,$query->task_id ?? null,$query->cursor ?? null);
+        if (isset($query->action_id)) {
+            $selected = $out['actions'][0] ?? throw Fault::hidden();
+            if ($agent) return $out;
+            $tasks = $this->store->tasks($pair,action:$selected);
+        } else {
+            $tasks = $this->store->tasks($pair,$query->task_id ?? null,$query->cursor ?? null);
+        }
         if (isset($query->task_id) && !$tasks) throw Fault::hidden();
         if (count($tasks)>25) {
             array_pop($tasks);

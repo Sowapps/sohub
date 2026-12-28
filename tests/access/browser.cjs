@@ -22,7 +22,7 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         parts.push('geometry','quota-gauge','receipt-send');
         parts.push('terminal-live','terminal-draft');
         parts.push('warm-recent','locations','forms-r27');
-        parts.push('actions');
+        parts.push('actions','task-handoff');
         parts.push('form-resources','launch-structure','continuations');
         parts.push('device-profile','reactions','boreal','preload-navigation');
         const [share, of] = (process.env.SOHUB_BROWSER_PART || '1/1').split('/').map(Number);

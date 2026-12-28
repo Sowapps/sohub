@@ -87,13 +87,20 @@ final readonly class AgentActions implements ActionStore
                 isset($action['definition']) ? json_encode($action['definition'],JSON_THROW_ON_ERROR) : null]);
     }
 
-    public function tasks(array $binding, ?string $id = null, ?string $cursor = null): array
+    public function tasks(array $binding, ?string $id = null, ?string $cursor = null, ?array $action = null): array
     {
         $params = array_values($binding);
         $where = '';
         if ($id !== null || $cursor !== null) {
             $where = $id !== null ? ' AND id=?' : ' AND id<?';
             $params[] = $id ?? $cursor;
+        }
+        $limit = 26;
+        if ($action !== null) {
+            $where .= ' AND action_id=? AND version=?';
+            $params[] = $action['id'];
+            $params[] = $action['version'];
+            $limit = 1;
         }
         $scope = self::SCOPE;
         $rows = $this->db->run(<<<SQL
@@ -102,7 +109,7 @@ final readonly class AgentActions implements ActionStore
                 to_char(t.expires_at,'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS expires_at,
                 a.version=t.version AND a.definition IS NOT NULL AS current,
                 d.state AS delivery, m.withdrawn_at IS NOT NULL AS withdrawn
-            FROM (SELECT * FROM agent_task WHERE $scope $where ORDER BY id DESC LIMIT 26) t
+            FROM (SELECT * FROM agent_task WHERE $scope $where ORDER BY id DESC LIMIT $limit) t
             JOIN agent_action a ON a.id=t.action_id
             LEFT JOIN message m ON m.id=t.message_id
             LEFT JOIN delivery d ON d.message_id=m.id

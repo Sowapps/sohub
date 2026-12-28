@@ -17,7 +17,8 @@ interface ActionStore
     public function declarations(array $binding, ?string $id = null, ?string $key = null): array;
     public function saveDeclaration(array $binding, array $action): void;
 
-    public function tasks(array $binding, ?string $id = null, ?string $cursor = null): array;
+    /** With an action, return only the newest task for that declaration's ID and version. */
+    public function tasks(array $binding, ?string $id = null, ?string $cursor = null, ?array $action = null): array;
     public function saveTask(array $binding, array $task): void;
     public function notice(string $message, string $task, string $state): void;
 
