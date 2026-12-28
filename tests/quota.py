@@ -56,3 +56,16 @@ for provider,reading in [('codex',codex),('claude',claude)]:
         samples = iter([busy,ready])
         refused(lambda:wait(None,provider,'TEST',lambda:next(samples),active=lambda *_:next(stages),sleep=lambda _:None))
 print('Both providers, missing sample, one continuation and closure before renewal passed.')
+from unittest.mock import patch, Mock
+import json
+review = runpy.run_path(str(DEV/'claude.py'))['review_call']
+error = Mock(stdout=json.dumps(dict(is_error=True,error='rate_limit',usage=dict(input_tokens=2))))
+success = Mock(stdout=json.dumps(dict(usage=dict(input_tokens=3))))
+with patch('subprocess.run',side_effect=[error,success]) as invoke:
+    result,payload = review(['stub'],'brief',DEV,lambda:'renewed')
+    assert result is success and invoke.call_count==2 and payload['usage']['input_tokens']==5
+for callback in [None, lambda:'ready', lambda:'renewed']:
+    with patch('subprocess.run',return_value=error) as invoke:
+        result,payload=review(['stub'],'brief',DEV,callback)
+        assert invoke.call_count==(2 if callback and callback()=='renewed' else 1)
+print('Bounded read-only retry, no proof and non-replayable assignments passed.')

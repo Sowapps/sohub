@@ -144,6 +144,26 @@ def limits():
     raise ValueError('Check billing and quota before assigning work')
 
 
+def review_call(command,prompt,work,wait=None):
+    """Retry one read-only review after an explicit limit and a verified renewal."""
+    def invoke():
+        result = sp.run(command,input=prompt,env=ENV,cwd=work,capture_output=True,text=True,timeout=1200)
+        return result,json.loads(result.stdout)
+    result,data=invoke()
+    if not (wait and data.get('is_error') and data.get('error')=='rate_limit'
+            and not data.get('permission_denials') and wait()=='renewed'):
+        return result,data
+    # The first call may have used capacity before the limit was reported.
+    prior=data.get('usage',{})
+    turns=data.get('num_turns',0)
+    result,data=invoke()
+    usage=data.setdefault('usage',{})
+    for field in ('input_tokens','output_tokens','cache_creation_input_tokens','cache_read_input_tokens'):
+        usage[field]=usage.get(field,0)+prior.get(field,0)
+    data['num_turns']=turns+data.get('num_turns',0)
+    return result,data
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('assignment',nargs='?')
@@ -151,13 +171,16 @@ def main():
     parser.add_argument('--detach',action='store_true')
     parser.add_argument('--wait-for-plan',metavar='PLAN',help='Wait for renewed capacity before starting this new assignment')
     args = parser.parse_args()
+    wait=None
     if args.wait_for_plan:
         if not args.assignment:
             parser.error('A specific approved assignment is required')
         if not args.detach:
             import runpy
             quota = runpy.run_path(str(ROOT/'scripts/dev/quota.py'))
-            quota['wait_once'](ROOT/'local/supervisor','claude',args.wait_for_plan,quota['read_claude'])
+            def wait():
+                return quota['wait_once'](ROOT/'local/supervisor','claude',args.wait_for_plan,quota['read_claude'])
+            wait()
     if not (args.detach and args.wait_for_plan):
         limits()
     if not args.assignment:
@@ -201,8 +224,12 @@ def main():
         raise RuntimeError('Cannot read the process identity')
     save()
     try:
-        result = sp.run(args_cli,input=prompt,env=ENV,cwd=work,capture_output=True,text=True,timeout=1200)
-        data = json.loads(result.stdout)
+        def renewed():
+            status = wait()
+            if status=='renewed':
+                limits()
+            return status
+        result,data = review_call(args_cli,prompt,work,renewed if wait and not args.write else None)
         (job/'report.txt').write_text(data.get('result',''))
         denied = len(data.get('permission_denials',[]))
         report.update(denied=denied,turns=data.get('num_turns'),usage=data.get('usage',{}))

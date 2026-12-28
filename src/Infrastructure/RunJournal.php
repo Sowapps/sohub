@@ -67,7 +67,7 @@ final readonly class RunJournal implements LaunchStore
 
     private const string FIELDS = <<<'SQL'
         r.id, r.profile_id, r.context_id, r.host_id, r.definition, r.offer_revision, r.folder, r.server,
-        r.author, r.kind, CASE WHEN r.state='running' AND r.claimed_at < clock_timestamp()-interval '1 minute'
+        r.author, r.kind, CASE WHEN r.state IN ('running','stop_requested') AND r.claimed_at < clock_timestamp()-interval '1 minute'
             THEN 'unknown' ELSE r.state END AS state, r.claimed_at, r.revision, r.percent, r.answer,
         to_char(r.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"') AS created_at,
         (r.state='failed' AND NOT EXISTS(SELECT 1 FROM launch_run t WHERE t.retry_of=r.id)) AS retryable
@@ -109,6 +109,15 @@ final readonly class RunJournal implements LaunchStore
         return $this->find($viewer,$id);
     }
 
+    /** Host control can retire a revoked job, but cannot fetch its output or change its executor. */
+    public function assigned(string $id, string $context, string $profile, string $host, string $definition): array
+    {
+        $row=$this->db->run('SELECT '.self::FIELDS.' FROM launch_run r WHERE
+            id=? AND context_id=? AND profile_id=? AND host_id=? AND definition=? FOR UPDATE OF r',
+            [$id,$context,$profile,$host,$definition])->fetch(PDO::FETCH_ASSOC);
+        return $row ?: throw Fault::denied();
+    }
+
     /** Persist the exclusive claim before reading files outside the transaction. */
     public function claim(array $run): array
     {
@@ -124,7 +133,7 @@ final readonly class RunJournal implements LaunchStore
     {
         return $this->db->run("SELECT context_id,id FROM launch_run
             WHERE profile_id=? AND host_id=? AND definition=?
-            AND (state='stop_requested' OR (state IN ('running','recorded') AND claimed_at IS NULL))
+            AND state IN ('stop_requested','running','recorded') AND claimed_at IS NULL
             ORDER BY id LIMIT 32",[$profile,$host,$definition])->fetchAll(PDO::FETCH_ASSOC);
     }
 

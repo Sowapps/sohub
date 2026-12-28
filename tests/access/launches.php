@@ -146,6 +146,68 @@ try {
         unlink($otherPath.'/South.md');
         rmdir($otherPath);
     }
+    $f->sql('INSERT INTO launch_access VALUES (?,?)',[$f->id('other'),$exact['offer_id']]);
+    $f->check(!$call(Operation::Launches,[],actor:'other')['offers'],'A foreign actor cannot discover a misassigned scope');
+    $call(Operation::Launches,['run_id'=>$run],404,'other');
+    $call(Operation::ControlRun,['run_id'=>$run,'expected_revision'=>1,'action'=>'stop'],404,'other');
+
+    // Interleave a second pass while the first is outside its transaction.
+    foreach (['stop','withdraw','late'] as $race) {
+        $row=$call(Operation::Launch,$exact,202)['items'][0];
+        $id=$row['id'];
+        $probe=new class implements FolderReader {
+            public Closure $during;
+            public function inspect(string $kind,bool $count): array {
+                ($this->during)();
+                return ['Should never be displayed'];
+            }
+        };
+        $reader=$factory($north,$exact['offer_id'],$probe);
+        $reader->step($phone,$id);
+        $reader->step($phone,$id);
+        $action($read($id),'yes');
+        $probe->during=static function () use ($f,$read,$action,$reader,$phone,$id,$race,$exact) {
+            if ($race==='stop') {
+                $action($read($id),'stop');
+                $f->check($reader->step($phone,$id)==='stop_requested','Another poll cannot acknowledge a read in flight');
+            } elseif ($race==='withdraw') {
+                $f->sql('DELETE FROM launch_access WHERE context_id=? AND profile_id=?',[$phone,$exact['offer_id']]);
+            } else {
+                $f->sql("UPDATE launch_run SET claimed_at=now()-interval '61 seconds' WHERE id=?",[$id]);
+            }
+        };
+        $f->check($reader->step($phone,$id)===($race==='late'?'unknown':'stopped'),'Stop, withdrawal or uncertain end');
+        if ($race==='withdraw') $f->sql('INSERT INTO launch_access VALUES (?,?)',[$phone,$exact['offer_id']]);
+        $f->check(!$call(Operation::Launches,['run_id'=>$id])['lines'],'No output after stop, revocation or lost claim');
+        $action($read($id),'retry',409);
+    }
+    $f->sql('DELETE FROM launch_access WHERE context_id=? AND profile_id=?',[$pc,$exact['offer_id']]);
+    $f->check($tools->call($pc,$allowed,$params)['isError'],'No receipt replay after withdrawal');
+    $f->sql('INSERT INTO launch_access VALUES (?,?)',[$pc,$exact['offer_id']]);
+    $params->arguments->request_id=$f->id('lost.context');
+    $lost=$tools->call($pc,$allowed,$params)['structuredContent']['result']['items'][0];
+    $f->sql('DELETE FROM launch_access WHERE context_id=? AND profile_id=?',[$pc,$exact['offer_id']]);
+    $action($lost,'stop');
+    $f->check($reader->step($pc,$lost['id'])==='stopped','Phone stop retires a revoked initiator');
+    // A withdrawn batch larger than one poll must not starve a newer item.
+    $f->sql('INSERT INTO launch_access VALUES (?,?)',[$pc,$exact['offer_id']]);
+    for ($i=0;$i<33;++$i) {
+        $params->arguments->request_id=$f->id('queue.'.$i);
+        $f->check(!$tools->call($pc,$allowed,$params)['isError'],'Prepare independent queue item');
+    }
+    $f->sql('DELETE FROM launch_access WHERE context_id=? AND profile_id=?',[$pc,$exact['offer_id']]);
+    $latest=$call(Operation::Launch,$exact,202)['items'][0];
+    $journal=new RunJournal(new Database($db));
+    for ($poll=0;$poll<2;++$poll) {
+        foreach ($journal->pending($exact['offer_id'],$north,$definitions[$north]) as $job) {
+            $reader->step($job['context_id'],$job['id']);
+        }
+    }
+    $f->check($read($latest['id'])['state']==='running','New work starts behind more than one batch of revoked work');
+    $history=$call(Operation::Launches,['state'=>'stopped']);
+    $following=$call(Operation::Launches,['state'=>'stopped','cursor'=>$history['next']]);
+    $f->check(count($history['items'])===20 && count($following['items'])>=13
+        && !array_intersect(array_column($history['items'],'id'),array_column($following['items'],'id')),'Disjoint history pages');
     if (getenv('PW')) {
         $accessBrowser = true;
         putenv('SOHUB_BROWSER_ONLY=launch-live');
@@ -165,7 +227,7 @@ try {
             $f->sql('DELETE FROM launch_access WHERE context_id=? AND profile_id=?',[$phone,$select['offer_id']]);
             $call(Operation::Launches,['run_id'=>$task[0]['id']],404);
         }
-        $refusal(fn()=>$worker->step($phone,$task[0]['id']));
+        $f->check($worker->step($phone,$task[0]['id'])==='stopped' && $remote->calls===2,'Revoked or stale job retires without reading');
     }
 } finally {
     foreach (new FilesystemIterator($path) as $entry) unlink($entry->getPathname());
