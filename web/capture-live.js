@@ -14,6 +14,7 @@ function liveTerminal({frame,eligible,dialog,status,interval,viewport,img,zoom,t
 
     const play = tool('terminalPlayback','open',t.terminalResume);
     const glyph = play.querySelector('path');
+    const pause = touch.path('pause');
     const triangle = glyph.getAttribute('d');
     const dial = document.createElementNS(glyph.namespaceURI,'svg');
     dial.setAttribute('viewBox','0 0 48 48');
@@ -30,7 +31,7 @@ function liveTerminal({frame,eligible,dialog,status,interval,viewport,img,zoom,t
         !blocked && dialog.open && !lateRead(current.epoch);
     function controls(playing) {
         const label = playing ? t.terminalPause : t.terminalResume;
-        glyph.setAttribute('d',playing ? 'M8 5v14M16 5v14' : triangle);
+        glyph.setAttribute('d',playing ? pause : triangle);
         play.title = label;
         play.setAttribute('aria-label',label);
         interval.textContent = ' · '+period+' s';

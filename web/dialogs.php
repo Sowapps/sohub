@@ -1,8 +1,15 @@
 <?php
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
 declare(strict_types=1);
+
+$symbols = require __DIR__.'/icons.php';
 // Only build labels and constants in this language-specific, reusable template.
 ?>
+            <template id="chatIcons">
+                <?php foreach ($symbols as $key => $symbol): if (!empty($symbol['dynamic'])): ?>
+                    <svg id="icon-<?= $escape($key) ?>" aria-hidden="true" viewBox="0 0 24 24"><?= $symbol['svg'] ?></svg>
+                <?php endif; endforeach ?>
+            </template>
             <dialog id="reactionPanel" aria-labelledby="reactionTitle">
                 <div class="reactionHead">
                     <h2 id="reactionTitle"><?= $label('reactions') ?></h2>
@@ -43,11 +50,11 @@ declare(strict_types=1);
                 <button type="button" id="showDraft" hidden><?= $label('terminalDraft') ?></button>
                 <section id="cancelPanel">
                     <button id="terminalResume" type="button" hidden>
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="15" rx="3"/><path d="M10 8l5 3.5-5 3.5Z"/></svg>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><?= $symbols['resume']['svg'] ?></svg>
                         <span><strong><?= $label('resumeTerminal') ?></strong><small><?= $label('resumeHelp') ?></small></span>
                     </button>
                     <button id="terminalCancel" type="button">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><?= $symbols['cancel']['svg'] ?></svg>
                         <span><strong><?= $label('cancel') ?></strong><small><?= $label('cancelExplain') ?></small></span>
                     </button>
                     <p role="status" id="cancelResult"></p>

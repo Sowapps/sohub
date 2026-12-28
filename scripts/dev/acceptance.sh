@@ -25,6 +25,7 @@ if in_part core; then
     step php tests/run.php --http
     step php tests/editor.php
     step php tests/reactions.php
+    step python3 -IB tests/icons.py
     step php tests/terminal-batch.php
     step php tests/tmux.php
     step php tests/port-driver.php

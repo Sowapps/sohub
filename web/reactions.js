@@ -139,15 +139,7 @@ const reactions = (() => {
         button.setAttribute('aria-label',t.reactions+' · '+label+(hasComment?' · '+t.reactHasComment:''));
         const strip=element('span','');
         strip.append(element('bdi',label));
-        if (hasComment) {
-            const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
-            const path=document.createElementNS(icon.namespaceURI,'path');
-            path.setAttribute('d','M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM7 9h10M7 13h7');
-            icon.setAttribute('viewBox','0 0 24 24');
-            icon.setAttribute('aria-hidden','true');
-            icon.append(path);
-            strip.append(icon);
-        }
+        if (hasComment) strip.append(touch.icon('comment'));
         button.append(strip);
         button.onclick=()=>open(chat,item);
         bubble.append(button);

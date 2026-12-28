@@ -39,14 +39,7 @@ const messageView = (() => {
             const download = kind === 'download';
             if (download) link.download = '';
             if (icon || download || layout === 'icon') {
-                const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
-                svg.setAttribute('viewBox','0 0 24 24');
-                svg.setAttribute('aria-hidden','true');
-                const path = document.createElementNS(svg.namespaceURI,'path');
-                path.setAttribute('d',download || icon === 'download'
-                    ? 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4' : 'M14 4h6v6M20 4 9 15M9 5H4v15h15v-5');
-                svg.append(path);
-                link.append(svg);
+                link.append(touch.icon(download ? 'download' : 'link'));
             }
             if (layout === 'icon') {
                 link.setAttribute('aria-label',label + (download ? ' · '+link.host : ''));
@@ -254,27 +247,10 @@ const messageView = (() => {
         close.onclick = () => dialog.close();
         heading.append(close);
         touch.fillSheet(dialog,heading);
-        const icons = {
-            react:'M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18M8 10v1m8-1v1m-8 3q4 5 8 0',
-            info:'M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18M12 11v6M12 7v1',
-            reply:'M9 5l-6 6 6 6M3 11h11a6 6 0 0 1 6 6v2',
-            source:'m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16',
-            copy:'M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4',
-            force:'M5 5l7 7-7 7M12 5l7 7-7 7',
-            withdraw:'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
-            select:'M9 4H7m10 0h-2m-3 0v16M9 20H7m10 0h-2',
-            again:'M20 5v6h-6M20 11a8 8 0 1 0-2 7',
-        };
         const action = (label, run, icon = 'source') => {
             const button = element('button',label);
             button.type = 'button';
-            const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
-            svg.setAttribute('viewBox','0 0 24 24');
-            svg.setAttribute('aria-hidden','true');
-            const path = document.createElementNS(svg.namespaceURI,'path');
-            path.setAttribute('d',icons[icon]);
-            svg.append(path);
-            button.prepend(svg);
+            button.prepend(touch.icon(icon));
             button.onclick = run;
             dialog.append(button);
         };

@@ -19,7 +19,7 @@ const timingPreferences = (() => {
     const label = mode => mode==='inherit'? t.accountDefault : mode==='native'? t.nativeMode : mode==='steer'? t.interruptOn : t.interruptOff;
     const native = chat => enabled(chat) && chat.point.capabilities.includes('turn.native.v1');
     const nextLabel = mode => mode==='native' ? t.nextNative : mode==='steer' ? t.nextGuide : t.nextQueue;
-    const icons = {queue:'M12 7v5l3 2M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',steer:'M14 2 4.5 13.5h6.9L10 22l9.5-11.5h-6.9Z',native:'M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11'};
+    const modes = {queue:'queue',steer:'timing',native:'native'};
     function cycle(chat,mode) {
         if (mode==='queue') return 'steer';
         return mode==='steer' && native(chat) ? 'native' : 'queue';
@@ -238,7 +238,7 @@ const timingPreferences = (() => {
         const pending = record.edit || parent && defaults.edit;
         const conflict = record.conflict || parent && defaults.conflict;
         attribute(switcher,'data-mode',mode);
-        attribute(switcher.querySelector('path'),'d',icons[mode]);
+        attribute(switcher.querySelector('path'),'d',touch.path(modes[mode]));
         if (three || mode==='native') {
             switcher.removeAttribute('role');
             switcher.removeAttribute('aria-checked');

@@ -3,27 +3,18 @@
 
 // Gestures shared by the whole app. Every gesture has the same action in a menu, so none is required.
 const touch = (() => {
-    const icons = {
-        file:'M4 5h16v4H4zM6 9v10h12V9M10 13h4', close:'M12 3v9M6.5 7a8 8 0 1 0 11 0', open:'M7 4l12 8-12 8z',
-        copy:'M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4', save:'M12 4v11m-5-5 5 5 5-5M5 20h14',
-        share:'M12 15V4m-5 5 5-5 5 5M5 14v6h14v-6', remove:'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', manage:'M4 7h9m4 0h3M4 17h3m4 0h9M13 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
-        select:'M9 4H7m10 0h-2m-3 0v16M9 20H7m10 0h-2', zoom:'M10 4a6 6 0 1 1 0 12 6 6 0 1 1 0-12M15 15l6 6M10 7v6M7 10h6',
-        again:'M20 5v6h-6M20 11a8 8 0 1 0-2 7', dismiss:'M6 6l12 12M18 6 6 18',
-    };
     const make = (tag, className = '', text = '') => {
         const node = document.createElement(tag);
         node.className = className;
         node.textContent = text;
         return node;
     };
+    const glyph = name => document.querySelector('#chatIcons').content.getElementById('icon-'+name);
+    const path = name => glyph(name).querySelector('path').getAttribute('d');
     function icon(name) {
-        const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
-        svg.setAttribute('viewBox','0 0 24 24');
-        svg.setAttribute('aria-hidden','true');
-        const path = document.createElementNS(svg.namespaceURI,'path');
-        path.setAttribute('d',icons[name]);
-        svg.append(path);
-        return svg;
+        const copy = glyph(name).cloneNode(true);
+        copy.removeAttribute('id');
+        return copy;
     }
 
     // One short confirmation above everything, dialogs included.
@@ -308,5 +299,5 @@ const touch = (() => {
         const chat = document.querySelector('#conversation');
         if (chat) hold(chat,'.imageRail button:first-child, #history .imageRail button',node => attachments.options(node));
     });
-    return {say,menu,fillSheet,hold,icon,copy,still,held:() => !!down};
+    return {say,menu,fillSheet,hold,icon,path,copy,still,held:() => !!down};
 })();

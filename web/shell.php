@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use Sowapps\SoHub\Protocol\Operation;
 
+$symbols = require __DIR__.'/icons.php';
+
 $escape = static fn (string $text) => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $label = static fn (string $key) => $escape($copy[$key]);
 $connection = static function () use ($offers, $escape, $label) {
@@ -123,7 +125,7 @@ $connection = static function () use ($offers, $escape, $label) {
         <?php endif ?>
         <?php if ($account): ?>
         <a class="profile" href="<?= $escape($account) ?>/home" aria-label="<?= $label('myAccount') ?>">
-            <span class="who"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
+            <span class="who"><svg aria-hidden="true" viewBox="0 0 24 24"><?= $symbols['profile']['svg'] ?></svg></span>
             <span><?= $label('myAccount') ?></span>
         </a>
         <?php endif ?>
@@ -208,7 +210,7 @@ $connection = static function () use ($offers, $escape, $label) {
             || ($viewer->administrator && $can(Operation::Devices) && $can(Operation::RemoveDevice)))): ?>
         <section id="administration" aria-labelledby="adminTitle">
             <h2 id="adminTitle">
-                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5zM9 12l2 2 4-5"/></svg>
+                <svg aria-hidden="true" viewBox="0 0 24 24"><?= $symbols['shield']['svg'] ?></svg>
                 <?= $label('administration') ?>
             </h2>
             <?php $connection() ?>
@@ -226,9 +228,7 @@ $connection = static function () use ($offers, $escape, $label) {
             <div class="heading">
                 <h1 id="title" tabindex="-1"></h1>
                 <button id="refresh" title="<?= $label('refresh') ?>" aria-label="<?= $label('refresh') ?>">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <path d="M20 5v6h-6M20 11a8 8 0 1 0-2 7"/>
-                    </svg>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><?= $symbols['again']['svg'] ?></svg>
                 </button>
             </div>
             <?php $connection() ?>
@@ -237,9 +237,7 @@ $connection = static function () use ($offers, $escape, $label) {
             <dialog id="continuationEditor" aria-label="<?= $label('resumeDraft') ?>"></dialog>
             <?php endif ?>
             <label id="searchBox">
-                <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
-                    <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
-                </svg>
+                <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><?= $symbols['search']['svg'] ?></svg>
                 <input id="search" type="search" autocomplete="off" maxlength="256" aria-label="<?= $label('search') ?>"
                        placeholder="<?= $label('search') ?>">
             </label>
@@ -271,27 +269,21 @@ $connection = static function () use ($offers, $escape, $label) {
         <section id="conversation" hidden>
             <div class="heading">
                 <button id="back" aria-label="<?= $label('backMessages') ?>" title="<?= $label('backMessages') ?>">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <path d="M20 12H4M11 5l-7 7 7 7"/>
-                    </svg>
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><?= $symbols['back']['svg'] ?></svg>
                 </button>
                 <h1 tabindex="-1"><button id="details" aria-haspopup="dialog" title="<?= $label('contactDetails') ?>">
                     <span class="peer"><span id="recipient"></span><small id="activity" hidden></small></span>
                     <span id="sourceStatus" role="status" hidden></span>
                     <span class="quotaGauge" id="quotaGauge" data-level="unknown" role="img" hidden><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12.5"/><circle cx="14" cy="14" r="12.5" pathLength="100"/></svg><b>–</b></span>
                     <svg id="sessionChevron" width="16" height="16" viewBox="0 0 20 20" fill="none"
-                        stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+                        stroke="currentColor" stroke-width="2" aria-hidden="true"><?= $symbols['details']['svg'] ?></svg>
                 </button></h1>
                 <?php if ($can(Operation::History)): ?>
                 <button id="openDrawer" type="button" aria-haspopup="dialog" aria-label="<?= $label('threadDrawer') ?>" title="<?= $label('threadDrawer') ?>">
-                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/>
-                    </svg>
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><?= $symbols['drawer']['svg'] ?></svg>
                 </button>
                 <button id="sync" title="<?= $label('refresh') ?>" aria-label="<?= $label('refresh') ?>">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <path d="M20 5v6h-6M20 11a8 8 0 1 0-2 7"/>
-                    </svg>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><?= $symbols['again']['svg'] ?></svg>
                 </button>
                 <?php endif ?>
             </div>
@@ -321,21 +313,21 @@ $connection = static function () use ($offers, $escape, $label) {
                 <div class="compose">
                     <div class="composeTools">
                     <button id="attach" type="button" aria-haspopup="dialog" aria-label="<?= $label('moreActions') ?>" hidden>
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><?= $symbols['add']['svg'] ?></svg>
                     </button>
                     <div id="shortcuts" hidden></div>
                     <button id="dictate" type="button" aria-pressed="false" hidden>
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21m-3.5 0h7"/></svg>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><?= $symbols['microphone']['svg'] ?></svg>
                     </button>
                     <button id="interrupt" class="modeSwitch" role="switch" type="button" aria-checked="false"
                             aria-label="<?= $label('interruptChat') ?>" hidden>
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4.5 13.5h6.9L10 22l9.5-11.5h-6.9Z"/></svg>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><?= $symbols['timing']['svg'] ?></svg>
                     </button>
                     </div>
                     <textarea id="draft" rows="1" maxlength="16384" aria-label="<?= $label('message') ?>"
                               placeholder="<?= $label('placeholder') ?>" required></textarea>
                     <button class="primary" type="submit" disabled aria-label="<?= $label('send') ?>">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/><path class="secondArrow" d="M5 17l7-7 7 7"/></svg>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><?= $symbols['send']['svg'] ?></svg>
                         <span><?= $label('send') ?></span>
                     </button>
                 </div>
@@ -353,18 +345,12 @@ $connection = static function () use ($offers, $escape, $label) {
                        'devices' => [Operation::Devices, 'devices', '/app/#devices']] as $view => [$operation, $key, $url]):
             if (!$can($operation)) continue; ?>
             <?php if ($managing): ?><a href="<?= $url ?>"><?php else: ?><button data-view="<?= $view ?>"><?php endif ?>
-                <svg aria-hidden="true" viewBox="0 0 24 24">
-                <?php if ($view === 'contacts'): ?>
-                    <rect x="2" y="5" width="20" height="14" rx="1"/><path d="m3 6 9 7 9-7"/>
-                <?php else: ?>
-                    <rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/>
-                <?php endif ?>
-                </svg><?= $label($key) ?>
+                <svg aria-hidden="true" viewBox="0 0 24 24"><?= $symbols[$view === 'contacts' ? 'messages' : 'devices']['svg'] ?></svg><?= $label($key) ?>
             <?php if ($managing): ?></a><?php else: ?></button><?php endif ?>
         <?php endforeach ?>
         <?php if ($management): ?>
             <a href="/app/access"<?= $managing ? ' aria-current="page"' : '' ?>>
-                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>
+                <svg aria-hidden="true" viewBox="0 0 24 24"><?= $symbols['settings']['svg'] ?></svg>
                 <?= $label('settings') ?></a>
         <?php endif ?>
     </nav>

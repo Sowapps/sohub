@@ -92,13 +92,25 @@ return [
         'use' => 'Start or stop dictation',
         'svg' => '<path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21m-3.5 0h7"/>',
     ],
+    'native' => [
+        'use' => 'Use the agent’s own message queue', 'dynamic' => true,
+        'svg' => '<path d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11"/>',
+    ],
     'open' => [
-        'use' => 'Reopen or jump to the first unread message', 'dynamic' => true,
+        'use' => 'Resume playback, reopen a session or jump to its first unread message', 'dynamic' => true,
         'svg' => '<path d="M7 4l12 8-12 8z"/>',
+    ],
+    'pause' => [
+        'use' => 'Pause live terminal updates', 'dynamic' => true,
+        'svg' => '<path d="M8 5v14M16 5v14"/>',
     ],
     'profile' => [
         'use' => 'Open the current account',
         'svg' => '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    ],
+    'queue' => [
+        'use' => 'Wait for the current turn to finish', 'dynamic' => true,
+        'svg' => '<path d="M12 7v5l3 2M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0"/>',
     ],
     'react' => [
         'use' => 'Edit your reactions', 'dynamic' => true,
@@ -153,7 +165,7 @@ return [
         'svg' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/>',
     ],
     'timing' => [
-        'use' => 'Change delivery timing',
+        'use' => 'Request immediate delivery during the current turn', 'dynamic' => true,
         'svg' => '<path d="M14 2 4.5 13.5h6.9L10 22l9.5-11.5h-6.9Z"/>',
     ],
     'withdraw' => [
@@ -161,7 +173,7 @@ return [
         'svg' => '<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>',
     ],
     'zoom' => [
-        'use' => 'Enlarge an image', 'dynamic' => true,
+        'use' => 'Enlarge an image, reserved for an explicit zoom control', 'reserved' => true,
         'svg' => '<path d="M10 4a6 6 0 1 1 0 12 6 6 0 1 1 0-12M15 15l6 6M10 7v6M7 10h6"/>',
     ],
 ];

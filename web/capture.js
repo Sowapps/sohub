@@ -92,8 +92,12 @@
     };
     const open = element('button','terminalCapture');
     open.className = 'terminalEntry';
-    open.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">'
-        +'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg><span><strong></strong><small></small></span>';
+    const screen = touch.icon('terminal');
+    for (const [key,value] of Object.entries({width:26,height:26,fill:'none',stroke:'currentColor','stroke-width':2})) {
+        screen.setAttribute(key,value);
+    }
+    open.innerHTML = '<span><strong></strong><small></small></span>';
+    open.prepend(screen);
     open.querySelector('strong').textContent = t.terminalCapture;
     open.querySelector('small').textContent = t.terminalLiveHelp;
     open.hidden = true;

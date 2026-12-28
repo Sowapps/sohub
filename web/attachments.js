@@ -16,15 +16,7 @@ const attachments = (() => {
         const node = element('button', label);
         node.type = 'button';
         node.onclick = action;
-        if (icon) {
-            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-            svg.setAttribute('viewBox', '0 0 24 24');
-            svg.setAttribute('aria-hidden', 'true');
-            const path = document.createElementNS(svg.namespaceURI, 'path');
-            path.setAttribute('d',icon);
-            svg.append(path);
-            node.prepend(svg);
-        }
+        if (icon) node.prepend(touch.icon(icon));
         return node;
     }
 
@@ -181,20 +173,20 @@ const attachments = (() => {
     function choose(chat, timingOnly = false) {
         const items = [];
         if (!timingOnly && allowed(chat) && !(chat.files?.length >= 4)) items.push(
-            button(t.gallery,()=>pick(chat,'#gallery'),'M3 4h18v16H3zM3 17l5-5 4 4 4-6 5 7M8 8h1'),
-            button(t.camera,()=>pick(chat,'#camera'),'M3 6h5l2-3h4l2 3h5v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0'),
+            button(t.gallery,()=>pick(chat,'#gallery'),'gallery'),
+            button(t.camera,()=>pick(chat,'#camera'),'camera'),
         );
         if (items.length && navigator.clipboard?.read) items.push(button(t.pasteImage,()=>{
             dialog.close();
             selecting(chat,()=>paste(chat));
-        },'M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4'));
+        },'copy'));
         if (items.length) items.push(element('p',t.imageLimit));
         if (steerable(chat)) items.push(guidanceSwitch(chat));
         if (!timingOnly && window.SoHubActions?.available(chat)) {
             const entry = button('',()=>{
                 dialog.close();
                 window.SoHubActions.open(chat);
-            },'M8 5h13M8 12h13M8 19h13M2 4l1 2 3-4M2 11l1 2 3-4M2 18l1 2 3-4');
+            },'actions');
             entry.hidden = true;
             const only = !items.length;
             items.push(entry);
@@ -247,8 +239,8 @@ const attachments = (() => {
         const tools = $('#shortcuts');
         tools.hidden = !allowed(chat) || chat.files?.length >= 4;
         if (!tools.children.length) {
-            tools.append(button(t.galleryShort,()=>pick(active,'#gallery'),'M3 4h18v16H3zM3 17l5-5 4 4 4-6 5 7M8 8h1'),
-                button(t.cameraShort,()=>pick(active,'#camera'),'M3 6h5l2-3h4l2 3h5v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0'));
+            tools.append(button(t.galleryShort,()=>pick(active,'#gallery'),'gallery'),
+                button(t.cameraShort,()=>pick(active,'#camera'),'camera'));
         }
         for (const button of tools.children) button.disabled = busy;
         const rail = $('#imageRail');
