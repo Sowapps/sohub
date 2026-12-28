@@ -1,5 +1,15 @@
 # Release scope and deferred work
 
+## Alerts and agents · v1.2.0-r28 development candidate · 28 December 2026
+
+One web, channel and APK candidate. [Acceptance](acceptance.md) separates reproducible results from real phone, provider and updated workstation observations. The v1.1 denominator is unchanged. No stable release decision.
+
+- Restore existing notification consent on return. Keep notes silent, distinguish a normal message from an open decision and report [personal device observations](../protocol/device-profile.md). Verify real background delivery, revocation and cold start on an updated Android handset.
+- Verify [direct channel](../workstation.md) photos, sender, peer tools and the explicitly offered permission subset on an updated workstation. Keep other local decisions on the client. A protected operator decision still needs independent verification.
+- Selectable cards and local PDF preview complete two missing r27 controls. Verify the viewer and keyboard on the phone.
+- [Launch](../links.md) only a declared, stopped agent. Verify each additional project with its owner before declaring it. Keep session choices in Messages and personal devices in Devices. Revisit organization access wording and grouping with a larger inventory.
+- Recheck notification navigation across a change of login. Keep the list as the fallback when the original view is no longer authorized. Investigate provider changes without a previous subscription and recover only on proof of consent.
+
 ## Actions and instant access · v1.2.0-r27 development candidate · 28 December 2026
 
 One version for the web client, workstation and Android package. [Acceptance](acceptance.md) covers first contact, startup reuse, recent conversations, server and folder selection, [forms](../protocol/forms-r27.md), [continuations](../protocol/forms.md#continue-on-another-screen) and [declared actions](../protocol/actions.md). The previous v1.1 implementation denominator stays unchanged. No stable publication decision. The controls guide existing agents. They do not start a new process.

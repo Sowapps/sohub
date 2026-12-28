@@ -28,6 +28,8 @@ Use the [repeatable checks](scripts/dev/README.md#repeatable-checks) for setup, 
 
 ## Plans and process changes
 
+For every development plan, follow [approved outcomes](docs/governance/planning.md#approved-outcomes) at approval, each lot boundary, delivery and closure. Use the [private evidence ledger](scripts/dev/README.md#acceptance-ledger).
+
 Read [working practice changes](docs/governance/changes.md) on resumption. Group available work across topics into independent lots under one explicit plan approval. Continue other authorized work when a lot is blocked. Document every process change alongside its rule, scripts and tests in the same lot. Record why it changed, who decided, what it supersedes and how to verify it. Keep private evidence local.
 
 Make the important information stand out when presenting a plan. Lead with the objective in one bold sentence. Give each lot a name, an observable result and a duration. Then state guarantees and exclusions, progress from baseline to target, and the total in bold. Say what changed when presenting a revision, and give the exact action that starts it. Leave internal mechanics out.

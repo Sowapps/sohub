@@ -23,7 +23,9 @@ final class Activity
         if ($status === 'permission') {
             // Distinguish adjacent dialogs locally without exporting text or a digest.
             $plain = preg_replace('/\x1b\[[0-9;:]*m/', '', $frame);
-            $header = $editor->client === AgentClient::Codex ? 'Would you like to run' : 'Do you want to';
+            $header = $editor->client === AgentClient::Codex
+                ? (str_contains($plain, 'MCP server to run tool') ? 'Allow the ' : 'Would you like to run')
+                : 'Do you want to';
             $body = substr($plain, (int)strrpos($plain,$header));
             $dialog = hash('sha256', explode('1. Yes',$body,2)[0]);
         }
@@ -37,6 +39,14 @@ final class Activity
         $plain = preg_replace('/\x1b\[[0-9;:]*m/', '', $rows);
         $tail = trim(implode("\n",array_slice($plain,-32)));
         $cursor = $plain[$y] ?? '';
+        // A live tool prompt can also appear outside a shell command. This is a notice only.
+        if ($client === AgentClient::Codex && $running
+            && preg_match('/\x1b\[[0-9;]*7m› [1-4]\. /u',implode("\n",array_slice($rows,-14)))
+            && preg_match('/Allow the [^\n]+ MCP server to run tool [^\n]+\?/u',$tail)
+            && str_contains($tail,'1. Allow') && str_contains($tail,'2. Allow for this session')
+            && str_contains($tail,'4. Cancel') && preg_match('/enter to submit.*esc to cancel$/i',$tail)) {
+            return 'permission';
+        }
         if ($client === AgentClient::Codex && $running
             && preg_match('/\x1b\[(?:1;)?7m› [1-9]\. /u',implode("\n",array_slice($rows,-14)))
             && str_contains($tail,'Would you like to run the following command?')

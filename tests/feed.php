@@ -219,6 +219,50 @@ $host->policy['catch_up']=1;
 $check(array_column($request()['events'],'text')===['Later'],'A policy change discards pending local input');
 echo "Continuous batch and policy revision checks passed.\n";
 
+// Four legal finals can exceed the wire budget together. Only snapshots may drop a prefix.
+$bulky = static fn (int $i) => str_repeat('é', 8100).$i;
+$expected = array_map($bulky, range(1,4));
+foreach ($expected as $i => $text) $append($turn("Next $i", $text));
+$host->drop = true;
+try {
+    $tick();
+    throw new RuntimeException('Outage expected for the first continuous batch');
+} catch (LinkUnavailable) {
+    $attempt = end($host->sent);
+}
+$tick();
+$check(end($host->sent) === $attempt, 'The same leading batch is retried verbatim');
+$append($turn('After the retry', 'Last'));
+$received = [];
+$index = count($host->sent) - 1;
+$tick();
+$tick();
+$batches = array_slice($host->sent, $index);
+$check(count($batches) === 3 && count(array_unique(array_column($batches, 'request_id'))) === 3,
+    'Two batches and a later read use separate request IDs');
+foreach ($batches as $batch) {
+    $check(!$batch['input']['snapshot'] && !$batch['input']['incomplete']
+        && strlen(json_encode($batch, JSON_THROW_ON_ERROR)) <= Json::MAX_BYTES, 'Lossless bounded continuous batch');
+    array_push($received, ...$batch['input']['events']);
+}
+$check(array_column($received, 'text') === [...$expected, 'Last'] && count(array_unique(array_column($received, 'id'))) === 5,
+    'After retry, deliver all continuous events once in source order before newer replies');
+foreach ($expected as $i => $text) $append($turn("Changed $i", $text));
+$tick();
+$host->policy['mode'] = 'explicit';
+$tick();
+$host->policy['mode'] = 'continuous';
+$append($turn('New policy', 'Visible'));
+$check(array_column($request()['events'], 'text') === ['Visible'], 'A policy change discards the queued suffix');
+$before = count($host->sent);
+$tick();
+$check(count($host->sent) === $before, 'No old batch after re-enabling sharing');
+foreach ($expected as $i => $text) $append($turn("Refresh $i", $text));
+$tick();
+$append($turn('Same policy', 'Refreshed'));
+$check(array_column($request()['events'], 'text') === ['Refreshed'], 'A new revision alone invalidates queued batches');
+echo "Continuous size limits, retry, ordering and policy cancellation passed.\n";
+
 // A new reader after a window cut cannot infer the audience of a background task.
 foreach (['window', 'invalid'] as $kind) {
     $stream = tmpfile();

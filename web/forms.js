@@ -101,15 +101,16 @@ window.SoHubForms = (() => {
         const items = q.kind === 'boolean'
             ? [{value:'true', label:copy('formYes')}, {value:'false', label:copy('formNo')}]
             : rules.options(q);
-        const select = multiple ? null : document.createElement('select');
+        const select = multiple || q.cards ? null : document.createElement('select');
         const empty = new Option(q.placeholder || copy('questionChoose'), '');
         const entries = items.map(item => {
             const text = label(item, context.locale);
-            if (!multiple) return {value:item.value, text, node:new Option(text, item.value)};
+            if (select) return {value:item.value, text, node:new Option(text, item.value)};
             const input = document.createElement('input');
-            input.type = 'checkbox';
+            input.type = multiple ? 'checkbox' : 'radio';
+            if (!multiple) input.name = id;
             input.value = item.value;
-            const node = element('label', '', 'questionChoice');
+            const node = element('label', '', q.cards ? 'questionChoice formCardChoice' : 'questionChoice');
             node.append(input, element('span', text));
             input.addEventListener('change', () => context.edit(field,
                 entries.filter(entry => entry.input.checked).map(entry => entry.value)));
@@ -128,7 +129,16 @@ window.SoHubForms = (() => {
             search.addEventListener('input', () => filter(field.row));
             wrap.append(search);
         }
-        if (multiple) wrap.append(...entries.map(entry => entry.node));
+        if (!select) {
+            wrap.append(...entries.map(entry => entry.node));
+            if (!multiple && !q.required) {
+                const clear = element('button', copy('formClearChoice'));
+                clear.type = 'button';
+                clear.onclick = () => context.edit(field, []);
+                inputs.push(clear);
+                wrap.append(clear);
+            }
+        }
         else {
             select.id = id;
             select.addEventListener('change', () => context.edit(field, select.value ? [select.value] : []));
@@ -146,7 +156,7 @@ window.SoHubForms = (() => {
                 const match = allowed && normalize(entry.text).includes(query);
                 const selected = row.selected.includes(entry.value);
                 if (match) matches++;
-                if (multiple) {
+                if (!select) {
                     entry.node.hidden = !match && !selected;
                     entry.input.checked = selected;
                 } else if (match || selected) shown.push(entry.node);
@@ -259,7 +269,7 @@ window.SoHubForms = (() => {
 
     function makeField(q, context) {
         const id = 'formField' + (++serial), title = label(q, context.locale);
-        const group = ['multiple', 'file'].includes(q.kind);
+        const group = q.cards || ['multiple', 'file'].includes(q.kind);
         const container = element('div', '', 'formEntry');
         container.dataset.field = q.id;
         if (!context.continuation) describe(container, q.blocks);

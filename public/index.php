@@ -23,6 +23,8 @@ use Sowapps\SoHub\Infrastructure\Services;
 use Sowapps\SoHub\Infrastructure\TerminalImage;
 use Sowapps\SoHub\Infrastructure\{TerminalCancel, TerminalDraft};
 use Sowapps\SoHub\Infrastructure\LocalEnrollment;
+use Sowapps\SoHub\Infrastructure\LocalAgents;
+use Sowapps\SoHub\Application\FolderAgents;
 use Sowapps\SoHub\Infrastructure\WebPush;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -81,7 +83,7 @@ function handleRequest(Request $request): Response
         }
         if ($path === '/api/v1/workstation/lease') {
             $leases = new Sowapps\SoHub\Infrastructure\WorkstationGrant($db, (string)getenv('SOHUB_LOCAL_PAIRING_SOURCE'));
-            return (new Sowapps\SoHub\Http\Workstation($leases))->handle($request, BearerIdentity::workstation($request));
+            return (new Sowapps\SoHub\Http\Workstation($leases, $images))->handle($request, BearerIdentity::workstation($request));
         }
         if (str_starts_with($path, '/api/v1/form-files/')) {
             return (new Sowapps\SoHub\Http\FormResources($db, new BearerIdentity($db), 'api', $images))->handle($request);
@@ -116,7 +118,7 @@ function handleRequest(Request $request): Response
         return (new TerminalControls($registry, $browser, 'web', new TerminalCancel($db), new TerminalDraft($db)))->handle($request);
     }
     $web = new Web($registry, $browser, $hub, WebPush::configured($db), $account, Realtime::subscriptions(),
-        new LocalEnrollment($registry));
+        new LocalEnrollment($registry), new FolderAgents(new LocalAgents($db)));
     return (new HubSite($web, $browser))->handle($request);
 }
 

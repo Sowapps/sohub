@@ -104,6 +104,16 @@ After the operator approves a named plan, write a private mode-0600 `local/super
 
 After acceptance set `verified` to the full tested HEAD. In supervised checkouts the pre-push hook checks `publish` and the outgoing commit, requires the separate `tag` scope for new tags (each named with its full commit in the `tags` object of the approved record, already on remote main, never moved or deleted), and the Forge controller checks `deploy` for service changes. Configure `core.hooksPath` as `scripts/dev/hooks`. Preserve the directory and archive the active file privately on suspension or closure. Ordinary contributor checkouts have no supervisor directory.
 
+### Acceptance ledger
+
+For an editing plan prepare a private mode-0600 `PLAN.scope.json` beside the pending record. Include the approved `card` with its exact ordered lots, `source` and `go` references and `criteria`, one nonempty object mapping distinct requirement keys to descriptions per lot in order. Set the pending record's `baseline` to the SHA-256 hex digest of the exact scope file. Activation validates it. Keep the primary directory authoritative in isolated clones. A digest detects divergence and cannot establish approval.
+
+Run `python3 -IB scripts/dev/evidence.py` in the primary checkout. Use `start N` and `finish N` with one-based lot numbers. Record observations during work. For a reviewed proof file in the same private directory use `passed KEY FILE` on its exact committed revision. The proof contains `revision` and a `cases` map keyed by requirement, each with `passed: true`, a precise test or observation reference in `source` and distinct concrete `success` and `refusal` observations. Preserve referenced files. For `blocked KEY` or `failed KEY` provide one JSON object on standard input containing impact, remedy, owner and check. Recheck after changes and append the new outcomes before finishing lots. With no arguments the script summarizes coverage and elapsed time.
+
+If a revision changes after a lot ends, use `reopen N`, revalidate and finish again. This preserves the first interval. Set review.matrix to the release matrix JSON path relative to the primary local directory, review.matrix_digest to its SHA-256 hex digest and review.checks to its exact suite map. Later failures or interruptions of those suites in either checkout invalidate the result.
+
+Use [the approved outcomes rule](../../docs/governance/planning.md#approved-outcomes). Delivery still needs every existing authority check. The release hook checks proof references and revision, not the truth of a manual observation. Run `python3 -IB tests/evidence.py` for success and refusal examples.
+
 ## Managing the running service
 
 Run from the serving checkout. Output never contains message text, identifiers or device names.

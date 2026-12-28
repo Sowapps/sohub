@@ -1,5 +1,17 @@
 # Interface guide
 
+## [Agents in a folder](agents-status-r28.html)
+
+List only the owner's declared agents in the selected server and folder. Keep the two selectors available even with no conversations. Offer to start one named agent only after observing that it is stopped. Keep its action disabled while awaiting confirmation. A running terminal without a verified conversation offers a read-only check and explains how to recover the link. Open only a verified conversation. Show a server outage in the section even when no agent state is available. One unavailable agent leaves the other actions intact.
+
+## [Device reports](devices-r28.html)
+
+Expand a personal device in place. Name the source and time of the report. Keep APK, loaded web version, notification permission and subscription separate. Say when a value is unknown. A subscription does not establish delivery. Group organization access separately and keep session search, filters and agent details in Messages.
+
+## [Selections, documents and access](controls-r28.html)
+
+Use the existing field presentation unless the author asks for selectable cards. Keep the native choice indicator, allow keyboard selection, and make the whole label a target. Open PDF previews only at the person's request in a separate viewer. Keep the file removable. In the session sheet, collapse agent access into one row per pair. Reveal history and withdrawal together. Place local screenshots and sent photos in one newest-first gallery. A local permission notice names where a decision can be made.
+
 ## [Continue on another device](resume-r27.html#source)
 
 Keep sharing below the original form as a quiet 44 px action. Explain which paired devices can edit and the 15 minute limit before sharing. Show [Resume in Messages](resume-r27.html#messages) only while a draft is available. The destination shows the fields and attachment counts. Keep conversation history, files, approval and delivery controls on the original device. When both copies change, let the person choose before replacing their work.

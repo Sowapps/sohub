@@ -6,11 +6,12 @@ namespace Sowapps\SoHub\Infrastructure;
 
 use PDO;
 use Sowapps\SoHub\Application\Context;
+use Sowapps\SoHub\Application\PushRecovery;
 use Sowapps\SoHub\Application\PushSubscriptions;
 use Sowapps\SoHub\Protocol\Fault;
 use Sowapps\SoHub\Protocol\Operation;
 
-final readonly class WebPush implements PushSubscriptions
+final readonly class WebPush implements PushSubscriptions, PushRecovery
 {
     public function __construct(private Database $db, private PushSender $sender, private string $secret)
     {
@@ -59,6 +60,178 @@ final readonly class WebPush implements PushSubscriptions
             SQL, [$caller->id, $caller->organization, $caller->actor, $caller->source, $skip, $only])->fetch(PDO::FETCH_ASSOC) ?: null;
     }
 
+    private function seal(string $endpoint): string
+    {
+        $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+        return base64_encode($nonce.sodium_crypto_secretbox($endpoint, $nonce, $this->secret));
+    }
+
+    private function gone(array $job): void
+    {
+        // The provider may answer after an opt-out, a replacement or a fresh enable. Only the
+        // exact registration that was attempted can become a non-sending proof of prior consent.
+        $this->db->run(<<<'SQL'
+            WITH retired AS (
+                DELETE FROM web_push WHERE fingerprint = ? AND context_id = ? AND sealed_endpoint = ?
+                RETURNING fingerprint, context_id
+            )
+            INSERT INTO push_replacement (fingerprint,context_id,expires_at)
+                SELECT fingerprint,context_id,clock_timestamp() + interval '24 hours' FROM retired
+            ON CONFLICT (fingerprint) DO UPDATE SET context_id=excluded.context_id, expires_at=excluded.expires_at
+            SQL, [$job['fingerprint'], $job['context_id'], $job['sealed_endpoint']]);
+    }
+
+    public function recover(string $context, string $endpoint, string $previous = ''): array
+    {
+        return $this->db->transaction(function () use ($context, $endpoint, $previous) {
+            $this->authorized($context);
+            $digest = preg_match('/^sha256:([a-f0-9]{64})$/D', $previous, $match);
+            if (!PushSender::origin($endpoint) || ($previous !== '' && !$digest && !PushSender::origin($previous))) {
+                throw Fault::invalid();
+            }
+            $id = hash('sha256', $endpoint);
+            $from = $previous === '' ? $id : ($digest ? $match[1] : hash('sha256', $previous));
+            $rows = $this->db->run('SELECT w.fingerprint, w.context_id, (o.actor_id = c.actor_id
+                    AND o.organization_id = c.organization_id
+                    AND o.represented_id IS NOT DISTINCT FROM c.represented_id
+                    AND EXISTS (SELECT 1 FROM contact_point p WHERE p.id=o.source_id AND p.ended_at IS NULL)) AS same
+                FROM web_push w JOIN access_context o ON o.id = w.context_id JOIN access_context c ON c.id = ?
+                WHERE w.fingerprint IN (?, ?) ORDER BY w.fingerprint FOR UPDATE OF w',
+                [$context, $id, $from])->fetchAll(PDO::FETCH_ASSOC);
+            if (in_array(false, array_column($rows, 'same'), true)) {
+                return ['enabled' => false];
+            }
+            $held = array_column($rows, 'context_id', 'fingerprint');
+            // An expired login can be replaced. A withdrawn device or a different identity cannot.
+            $proofs = $this->db->run('SELECT r.fingerprint, (o.actor_id = c.actor_id
+                    AND o.organization_id = c.organization_id
+                    AND o.represented_id IS NOT DISTINCT FROM c.represented_id
+                    AND EXISTS (SELECT 1 FROM contact_point p WHERE p.id=o.source_id AND p.ended_at IS NULL)) AS same
+                FROM push_replacement r JOIN access_context o ON o.id = r.context_id JOIN access_context c ON c.id = ?
+                WHERE r.fingerprint IN (?, ?) AND r.expires_at > clock_timestamp()
+                ORDER BY r.fingerprint FOR UPDATE OF r', [$context, $id, $from])->fetchAll(PDO::FETCH_KEY_PAIR);
+            if (in_array(false, $proofs, true)) return ['enabled'=>false];
+            if (isset($proofs[$id])) {
+                return $from === $id ? ['enabled'=>false, 'replaceable'=>true] : ['enabled'=>false];
+            }
+            if (isset($proofs[$from])) {
+                if (!isset($held[$id])) {
+                    if (!$this->db->run('INSERT INTO web_push (fingerprint,context_id,sealed_endpoint)
+                        VALUES (?,?,?) ON CONFLICT DO NOTHING', [$id,$context,$this->seal($endpoint)])->rowCount()) {
+                        return ['enabled'=>false];
+                    }
+                    $held[$id] = $context;
+                }
+                $this->db->run('DELETE FROM push_replacement WHERE fingerprint = ?', [$from]);
+            }
+            if (!$held) return ['enabled'=>false];
+            if ($from !== $id && isset($held[$from])) {
+                if (!isset($held[$id])) {
+                    $this->db->run('UPDATE web_push SET fingerprint = ?, sealed_endpoint = ? WHERE fingerprint = ?',
+                        [$id, $this->seal($endpoint), $from]);
+                    $held[$id] = $held[$from];
+                } else {
+                    $this->db->run('DELETE FROM web_push WHERE fingerprint = ?', [$from]);
+                }
+            }
+            // What was already announced stays announced: a new sign-in repeats nothing.
+            if ($held[$id] !== $context) {
+                $this->db->run('UPDATE web_push SET context_id = ? WHERE fingerprint = ?', [$context, $id]);
+            }
+            return ['enabled' => true];
+        });
+    }
+
+    // The provider sends an empty signal. A later tick can already have issued another one.
+    // Keep references only, independently of the cursors used to suppress repeat sends.
+    private static function queue(string $pending, string $kind, string $id): string
+    {
+        $entries = json_decode($pending,true,flags:JSON_THROW_ON_ERROR);
+        // The sender has a 60-second TTL and checks a subscription every ten seconds.
+        // Reserve room per kind so a run of ordinary messages cannot displace an intervention.
+        $same = array_keys($entries, $kind, true);
+        sort($same, SORT_STRING);
+        if (count($same) >= 8) unset($entries[$same[0]]);
+        $entries[$id] = $kind;
+        return json_encode((object) $entries, JSON_THROW_ON_ERROR);
+    }
+
+    public function wake(string $context, string $endpoint, string $requestId): array
+    {
+        if (!PushSender::origin($endpoint)
+            || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/D', $requestId)) {
+            throw Fault::invalid();
+        }
+        return $this->db->transaction(fn () =>
+            $this->readWake($this->authorized($context), hash('sha256', $endpoint), $requestId));
+    }
+
+    // Both a first read and a retry must still prove the active grant, sender and exact target.
+    private function resolveWake(Context $caller, string $kind, ?string $id): array
+    {
+        if ($kind === 'quota') return ['view'=>$caller->id, 'quota'=>true];
+        if (!$id) return [];
+        if ($kind === 'permission') {
+            $alert = $this->intervention($caller, only:$id);
+            return $alert ? ['view'=>$caller->id, 'contact'=>$alert['contact'], 'intervention'=>true] : [];
+        }
+        $item = (new WebInbox($this->db))->pending($caller, delivery:$id, alertsOnly:true)['items'][0] ?? null;
+        if (!$item) return [];
+        return ['view'=>$caller->id, 'contact'=>$item['contact_point_id']] + ($item['reply'] ? ['reply'=>true] : []);
+    }
+
+    private function readWake(Context $caller, string $fingerprint, ?string $requestId = null): array
+    {
+        $params = [$fingerprint, $caller->id];
+        $state = $this->db->run('SELECT pending_wakes, quota_wake, sealed_endpoint FROM web_push
+            WHERE fingerprint = ? AND context_id = ? FOR UPDATE', $params)->fetch(PDO::FETCH_ASSOC);
+        if (!$state) return [];
+        if ($requestId !== null) {
+            // Re-enabling or rotating the subscription replaces its random seal. An old request
+            // cannot be replayed against that registration, even in the same login.
+            $scope = hash('sha256', $caller->id.'/'.$state['sealed_endpoint']);
+            if (!$this->db->run('INSERT INTO push_wake_receipt (request_id,subscription_hash)
+                VALUES (?,?) ON CONFLICT DO NOTHING', [$requestId,$scope])->rowCount()) {
+                $receipt = $this->db->run('SELECT kind,reference_id FROM push_wake_receipt
+                    WHERE request_id=? AND subscription_hash=? AND expires_at > clock_timestamp()',
+                    [$requestId,$scope])->fetch(PDO::FETCH_ASSOC);
+                if (!$receipt) return [];
+                $result = $this->resolveWake($caller, $receipt['kind'], $receipt['reference_id']);
+                return ($receipt['kind'] === 'reply') === isset($result['reply']) ? $result : [];
+            }
+        }
+        $entries = json_decode($state['pending_wakes'],true,flags:JSON_THROW_ON_ERROR);
+        if (!$entries && !$state['quota_wake']) return [];
+        ksort($entries, SORT_STRING);
+        $result = [];
+        foreach (['permission','reply','quota','message'] as $kind) {
+            if ($kind === 'quota' && $state['quota_wake']) {
+                $id = null;
+                $result = $this->resolveWake($caller, $kind, $id);
+                break;
+            }
+            foreach (array_keys($entries, $kind, true) as $id) {
+                unset($entries[$id]);
+                $result = $this->resolveWake($caller, $kind, $id);
+                if (!$result) continue;
+                if ($kind === 'reply' && !isset($result['reply'])) {
+                    // Closed in flight. Serve other open requests first.
+                    $entries[$id] = 'message';
+                    continue;
+                }
+                break 2;
+            }
+        }
+        if ($requestId !== null && $result) {
+            $this->db->run('UPDATE push_wake_receipt SET kind=?, reference_id=? WHERE request_id=?',
+                [isset($result['reply']) ? 'reply' : $kind, $id, $requestId]);
+        }
+        $this->db->run('UPDATE web_push SET pending_wakes = ?::jsonb, quota_wake = ?::boolean
+            WHERE fingerprint = ? AND context_id = ?', [json_encode((object) $entries, JSON_THROW_ON_ERROR),
+                (int)($state['quota_wake'] && !isset($result['quota'])), ...$params]);
+        return $result;
+    }
+
     public function change(string $context, string $action, string $endpoint): array
     {
         return $this->db->transaction(function () use ($context, $action, $endpoint) {
@@ -73,33 +246,27 @@ final readonly class WebPush implements PushSubscriptions
                 throw Fault::invalid();
             }
             if ($action === 'enable') {
-                $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
-                $sealed = base64_encode($nonce.sodium_crypto_secretbox($endpoint, $nonce, $this->secret));
                 $this->db->run('INSERT INTO web_push (fingerprint, context_id, sealed_endpoint) VALUES (?, ?, ?)
                     ON CONFLICT (fingerprint) DO UPDATE SET context_id = excluded.context_id,
-                    sealed_endpoint = excluded.sealed_endpoint, last_delivery = NULL,
-                    waking_for_intervention = false,
+                    sealed_endpoint = excluded.sealed_endpoint,
+                    last_delivery = CASE WHEN web_push.context_id = excluded.context_id THEN web_push.last_delivery END,
+                    pending_wakes = CASE WHEN web_push.context_id = excluded.context_id
+                        THEN web_push.pending_wakes ELSE excluded.pending_wakes END,
+                    quota_wake = web_push.context_id = excluded.context_id AND web_push.quota_wake,
+                    waking_for_intervention = web_push.context_id = excluded.context_id AND web_push.waking_for_intervention,
                     announced = CASE WHEN web_push.context_id = excluded.context_id
                         THEN web_push.announced ELSE ARRAY[]::uuid[] END,
                     last_intervention = CASE WHEN web_push.context_id = excluded.context_id
-                        THEN web_push.last_intervention END', [$id, $context, $sealed]);
+                        THEN web_push.last_intervention END', [$id, $context, $this->seal($endpoint)]);
+                $this->db->run('DELETE FROM push_replacement WHERE fingerprint = ?', [$id]);
             } elseif ($action === 'disable') {
                 $this->db->run('DELETE FROM web_push WHERE fingerprint = ? AND context_id = ?', $params);
+                $this->db->run('DELETE FROM push_replacement r USING access_context o, access_context c
+                    WHERE r.fingerprint=? AND c.id=? AND o.id=r.context_id AND o.actor_id=c.actor_id
+                        AND o.organization_id=c.organization_id AND o.represented_id IS NOT DISTINCT FROM c.represented_id',
+                    $params);
             } elseif ($action === 'wake') {
-                if ($this->db->run('UPDATE web_push SET quota_wake = false WHERE fingerprint = ? AND context_id = ? AND quota_wake',
-                    $params)->rowCount()) {
-                    return ['view' => $context, 'quota' => true];
-                }
-                $state = $this->db->run('SELECT last_delivery, last_intervention, waking_for_intervention FROM web_push
-                    WHERE fingerprint = ? AND context_id = ? FOR SHARE', $params)->fetch(PDO::FETCH_ASSOC) ?: [];
-                $delivery = $state['last_delivery'] ?? null;
-                if ($state['waking_for_intervention'] ?? false) {
-                    $alert = $this->intervention($caller, only: $state['last_intervention']);
-                    return $alert ? ['view' => $context, 'contact' => $alert['contact'], 'intervention' => true] : [];
-                }
-                if ($delivery && $item = (new WebInbox($this->db))->pending($caller, delivery: $delivery, alertsOnly: true)['items'][0] ?? null) {
-                    return ['view' => $context, 'contact' => $item['contact_point_id']];
-                }
+                return $this->readWake($caller, $id);
             } else {
                 throw Fault::invalid();
             }
@@ -113,7 +280,7 @@ final readonly class WebPush implements PushSubscriptions
         $rows = $this->db->run('UPDATE web_push w SET quota_wake = true FROM access_context c
             WHERE c.id = w.context_id AND c.actor_id = ? AND c.represented_id IS NULL
                 AND c.revoked_at IS NULL AND c.expires_at > clock_timestamp()
-            RETURNING w.fingerprint, w.sealed_endpoint', [$actor])->fetchAll(PDO::FETCH_ASSOC);
+            RETURNING w.fingerprint, w.context_id, w.sealed_endpoint', [$actor])->fetchAll(PDO::FETCH_ASSOC);
         $sent = 0;
         foreach ($rows as $row) {
             $raw = base64_decode($row['sealed_endpoint'], true);
@@ -122,9 +289,10 @@ final readonly class WebPush implements PushSubscriptions
                 $status = ($transport ?? $this->sender->send(...))($endpoint);
                 $sent += (int) ($status >= 200 && $status < 300);
                 if (in_array($status, [404, 410], true)) {
-                    $this->db->run('DELETE FROM web_push WHERE fingerprint = ? AND quota_wake', [$row['fingerprint']]);
+                    $this->gone($row);
                 } elseif ($status < 200 || $status >= 300) {
-                    $this->db->run('UPDATE web_push SET quota_wake = false WHERE fingerprint = ?', [$row['fingerprint']]);
+                    $this->db->run('UPDATE web_push SET quota_wake = false WHERE fingerprint = ? AND context_id = ?
+                        AND sealed_endpoint = ?', [$row['fingerprint'], $row['context_id'], $row['sealed_endpoint']]);
                 }
             }
         }
@@ -134,10 +302,16 @@ final readonly class WebPush implements PushSubscriptions
     public function tick(?callable $transport = null): bool
     {
         $job = $this->db->transaction(function () {
-            $row = $this->db->run("SELECT w.* FROM web_push w JOIN access_context c ON c.id = w.context_id
+            $row = $this->db->run("WITH expired_wakes AS (
+                    DELETE FROM push_wake_receipt WHERE expires_at <= statement_timestamp()
+                ), expired_proofs AS (
+                    DELETE FROM push_replacement WHERE expires_at <= statement_timestamp()
+                ) SELECT w.* FROM web_push w JOIN access_context c ON c.id = w.context_id
                 WHERE w.next_check <= clock_timestamp() AND c.revoked_at IS NULL AND c.expires_at > clock_timestamp()
                 AND (EXISTS (SELECT 1 FROM message m JOIN delivery d ON d.message_id = m.id
-                    JOIN delivery_work q ON q.delivery_id = d.id WHERE m.target_id = c.source_id AND NOT m.silent)
+                    JOIN delivery_work q ON q.delivery_id = d.id WHERE m.target_id = c.source_id AND NOT m.silent
+                    AND (w.last_delivery IS NULL OR d.id > w.last_delivery)
+                    AND m.expires_at > statement_timestamp() AND d.state = 'recorded')
                     OR EXISTS (SELECT 1 FROM session_activity a JOIN allowed_contact g ON g.contact_id = a.contact_id
                         WHERE g.context_id = c.id AND a.state = 'permission' AND a.intervention IS NOT NULL
                         AND a.intervention <> ALL(w.announced)
@@ -151,35 +325,30 @@ final readonly class WebPush implements PushSubscriptions
             try {
                 $caller = $this->authorized($row['context_id']);
                 $alert = $this->intervention($caller, $row['announced']);
-                $items = $alert && $alert['intervention'] !== $row['last_intervention'] ? []
-                    : (new WebInbox($this->db))->pending($caller, alertsOnly: true)['items'];
+                if ($alert && $alert['intervention'] === $row['last_intervention']) $alert = null;
+                $item = $alert ? null : (new WebInbox($this->db))->nextAlert($caller, $row['last_delivery']);
             } catch (Fault $error) {
                 if ($error->status !== 403) {
                     throw $error;
                 }
                 return null;
             }
-            // A new incident goes first. Regular messages follow on the next check of this row.
-            $column = 'last_delivery';
-            $last = end($items);
-            $sent = $last ? $last['id'] : null;
-            if ($alert && $alert['intervention'] !== $row['last_intervention']) {
-                $column = 'last_intervention';
-                $sent = $alert['intervention'];
-            }
-            if (!$sent || $sent === $row[$column]) {
-                return null;
-            }
+            if (!$alert && !$item) return null;
+            $column = $alert ? 'last_intervention' : 'last_delivery';
+            $sent = $alert['intervention'] ?? $item['id'];
+            $kind = $alert ? 'permission' : ($item['reply'] ? 'reply' : 'message');
+            $pending = self::queue($row['pending_wakes'], $kind, $sent);
             if ($alert) {
                 $this->db->run("UPDATE web_push SET last_intervention = ?, waking_for_intervention = true,
                     announced = array_append(ARRAY(SELECT intervention FROM session_activity
-                        WHERE intervention = ANY(web_push.announced)), ?::uuid) WHERE fingerprint = ?",
-                    [$sent, $sent, $row['fingerprint']]);
+                        WHERE intervention = ANY(web_push.announced)), ?::uuid),
+                    pending_wakes = ?::jsonb WHERE fingerprint = ?",
+                    [$sent, $sent, $pending, $row['fingerprint']]);
             } else {
-                $this->db->run("UPDATE web_push SET last_delivery = ?, waking_for_intervention = false
-                    WHERE fingerprint = ?", [$sent, $row['fingerprint']]);
+                $this->db->run("UPDATE web_push SET last_delivery = ?, waking_for_intervention = false,
+                    pending_wakes = ?::jsonb WHERE fingerprint = ?", [$sent, $pending, $row['fingerprint']]);
             }
-            return $row + ['sent' => $sent, 'column' => $column];
+            return $row + ['sent' => $sent, 'column' => $column, 'urgent' => $kind !== 'message'];
         });
         if (!$job) {
             return false;
@@ -189,15 +358,16 @@ final readonly class WebPush implements PushSubscriptions
         if (!$endpoint || !hash_equals(hash('sha256', $endpoint), $job['fingerprint'])) {
             return false;
         }
-        $status = ($transport ?? $this->sender->send(...))($endpoint);
+        $status = ($transport ?? $this->sender->send(...))($endpoint, $job['urgent']);
         $column = $job['column'];
         $where = " WHERE fingerprint = ? AND context_id = ? AND $column = ?";
         $args = [$job['fingerprint'], $job['context_id'], $job['sent']];
         if (in_array($status, [404, 410], true)) {
-            $this->db->run('DELETE FROM web_push'.$where, $args);
+            $this->gone($job);
         } elseif ($status < 200 || $status >= 300) {
-            $this->db->run("UPDATE web_push SET $column = ?, announced = ?::uuid[], waking_for_intervention = ?::boolean, next_check = now() + interval '1 minute'".$where,
-                [$job[$column], $job['announced'], (int)$job['waking_for_intervention'], ...$args]);
+            $this->db->run("UPDATE web_push SET $column = ?, announced = ?::uuid[], waking_for_intervention = ?::boolean,
+                    pending_wakes = pending_wakes - ?::text, next_check = now() + interval '1 minute'".$where,
+                [$job[$column], $job['announced'], (int)$job['waking_for_intervention'], $job['sent'], ...$args]);
         }
         return true;
     }

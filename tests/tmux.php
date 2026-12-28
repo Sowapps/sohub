@@ -112,6 +112,44 @@ try {
     $tmux('set-window-option', '-t', $target, 'synchronize-panes', 'off');
     $tmux('copy-mode', '-t', $target);
     $check($session->observe() && $bound->snapshot() === null, 'Copy mode is not a prompt');
+
+    // A disposable interpreter named like the client stands for its foreground process.
+    $agent = $directory.'/codex';
+    $check(copy(PHP_BINARY, $agent) && chmod($agent, 0700), 'Private client fixture');
+    $live = $tmux('new-window', '-d', '-P', '-F', '#{pane_id}',
+        'exec '.escapeshellarg($agent)." -n -r 'echo \"Ready\"; sleep(60);'");
+    usleep(300000);
+    $open = TmuxPane::pin($socket, $live);
+    $check($open !== null, 'Client fixture pinned');
+    $tmux('copy-mode', '-t', $live);
+    $history = static fn (): string => $tmux('display-message', '-p', '-t', $live,
+        '#{pane_in_mode}|#{scroll_position}|#{copy_cursor_x}|#{copy_cursor_y}');
+    $place = $history();
+    $check(str_starts_with($place, '1|'), 'History opened');
+    $check(TmuxPane::pin($socket, $live) === null, 'A new link cannot start in history');
+    $paused = TmuxPane::pin($socket, $live, true);
+    $check($paused !== null && $paused->attached() && $paused->snapshot() === null && !$paused->canRegister(),
+        'A resumed link attaches without reading or registering');
+    unset($open);
+    $editor = $paused->editor(Sowapps\SoHub\Link\AgentClient::Codex, $agent);
+    $check($editor->publisherProcess()[0] > 0, 'The verified client stays identified');
+    $check(!$editor->current() && $editor->frame() === null && $editor->draft() === null
+        && !$editor->matches() && $editor->cancel(null, hrtime(true) + 1_000_000_000) === false,
+        'No capture and no key while reading history');
+    $check($history() === $place, 'History left exactly where it was');
+    $tmux('send-keys', '-t', $live, '-X', 'cancel');
+    $check($editor->current() && str_contains($editor->frame()[0] ?? '', 'Ready'),
+        'The same client resumes by itself');
+    $tmux('copy-mode', '-t', $live);
+    $tmux('respawn-pane', '-k', '-t', $live, 'exec '.escapeshellarg($agent)." -n -r 'sleep(60);'");
+    usleep(300000);
+    $check(!$paused->attached() && !$editor->current() && $editor->frame() === null, 'A replacement never resumes');
+    try {
+        $editor->publisherProcess();
+        throw new LogicException('A replaced client was identified');
+    } catch (InvalidArgumentException) {
+    }
+    unset($editor);
     $tmux('kill-server');
     $running = false;
     usleep(150000);
@@ -135,6 +173,9 @@ try {
     }
     if (file_exists($socket)) {
         unlink($socket);
+    }
+    if (file_exists($directory.'/codex')) {
+        unlink($directory.'/codex');
     }
     rmdir($directory);
 }

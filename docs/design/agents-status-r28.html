@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoHub · État des agents</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f1ed;color:#201c1a;font:16px/1.45 system-ui,sans-serif}
+main{width:min(100%,520px);margin:auto;min-height:100dvh;background:white;border-top:4px solid #ff5f00;padding:12px}
+h1{font-size:1.25rem;margin:6px 0 16px}h2{font-size:1rem;margin:14px 0 4px}small,label{display:block;color:#65615e;font:.88rem/1.5 system-ui}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px auto;width:min(95%,520px)}
+a,button{font:inherit;color:#ae3c09;cursor:pointer;background:white;border:1px solid #e1d6cb;border-radius:12px;min-height:44px;padding:10px;text-decoration:none}
+button:disabled{color:#706660;background:#f4f1ed;cursor:default}summary{min-height:44px;padding:11px 4px;font-weight:600;cursor:pointer}summary span{font-weight:400;color:#706660}
+select,input{font:1rem system-ui;min-height:44px;width:100%;border:1px solid #cbbeb5;border-radius:10px;background:white;padding:6px;margin:4px 0 8px}
+input{background:#f4f1ed;border:none;padding-left:12px}article{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid #ede5df;padding:10px 0}
+article div{flex:1 1 9rem;overflow-wrap:anywhere}#agents{max-height:38dvh;overflow:auto}.connected{color:#126343}.waiting{color:#215692}
+#notice{color:#865000;margin:8px 0}[hidden]{display:none}
+</style>
+<nav><a href="#terminal">Terminal actif</a><a href="#profile">Profil indisponible</a><a href="#lost">Serveur injoignable</a><a href="#stopped">Arrêté</a></nav>
+<main><h1>Messages</h1><input type="search" aria-label="Rechercher" placeholder="Rechercher">
+<details open><summary>Serveur et dossier <span>· Atelier / Studio</span></summary>
+<label>Serveur<select><option>Atelier</option></select></label>
+<label>Dossier<select><option>Studio</option></select></label>
+<section><h2>Agents du dossier</h2><p hidden id="notice" role="status">Le serveur ne répond pas. Démarrage indisponible.</p>
+<div id="agents"><article><div><b>Studio Codex</b><small role="status" id="status"></small></div><button id="action"></button></article>
+<article id="second"><div><b>Studio Claude</b><small>Connecté à Messages</small></div><button>Ouvrir</button></article></div></section>
+</details>
+<section id="chat" hidden><h1>Studio Claude</h1><small class="connected">Connecté</small><p>Bonjour, le dossier est prêt.</p><a href="#terminal">Retour</a></section></main>
+<script>
+const q = id => document.querySelector(id);
+function draw(){
+    const key=location.hash.slice(1), lost=key==='lost';
+    q('#notice').hidden=!lost;
+    const state=({pending:['Démarrage demandé','En attente','waiting'],profile:['État indisponible','Vérifier'],lost:['État indisponible','Vérifier'],stopped:['Arrêté','Démarrer']})[key]||['Terminal actif. Attendez la connexion ou vérifiez le lien sur le serveur.','Vérifier'];
+    q('#status').textContent=state[0];q('#status').className=state[2]||'';
+    q('#action').textContent=state[1];q('#action').disabled=key==='pending';
+    q('#action').onclick=()=>{location.hash=key==='stopped'?'pending':'terminal'};
+    q('#second button').textContent=lost?'Vérifier':'Ouvrir';
+    q('#second small').textContent=lost?'État indisponible':'Connecté à Messages';
+    q('#second small').className=lost?'':'connected';
+    q('#second button').onclick=()=>{location.hash=lost?'terminal':'chat'};
+    q('details').hidden=key==='chat';q('#chat').hidden=!q('details').hidden;
+}
+window.onhashchange=draw;draw();
+</script></html>

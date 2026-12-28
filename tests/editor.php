@@ -83,6 +83,13 @@ use Sowapps\SoHub\Link\{Activity, AgentClient};
             true, $name.' suggestion is not a draft');
     }
     $question = $plain."\n  Submit\n  Choose one\n  \033[7m❯ 1. First\033[0m\n    2. Type something\n  Enter to select · Esc to cancel\n".$plain;
+    $prompt = "Field 1/1\nAllow the sample MCP server to run tool \"example\"?\n"
+        ."\033[7m› 1. Allow\033[0m\n  2. Allow for this session\n  3. Always allow\n  4. Cancel\nenter to submit · esc to cancel";
+    $permission = static fn (string $body, bool $live) =>
+        Activity::classify(AgentClient::Codex, $body, 0, 2, $live, false) === 'permission';
+    $must($permission($prompt,true),true,'live MCP permission');
+    $must($permission($prompt,false),false,'past permission');
+    $must($permission(str_replace("\033[7m",'',$prompt),true),false,'unselected permission text');
     $must(Activity::classify(AgentClient::Claude,$question,2,3,false,true)==='question',true,'native selection waits for a person');
     $must(Activity::classify(AgentClient::Claude,$question,2,2,false,true)==='question',false,'a past selection is not live');
     $must(AgentClient::Claude->matches($question,2,3,null,true),false,'a question never accepts mobile text');

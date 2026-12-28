@@ -196,6 +196,20 @@ final readonly class HostLink implements Link
         }
         $following = $this->following($host, $write, $row);
         $result = $this->claim($host, $write, $row);
+        // Only identify the directly paired human on request. The stored source,
+        // sender context and registering device must agree. Text and quotes have no role.
+        if (($input->paired_author ?? false) && in_array($row['channel'], ['web','phone'], true)
+            && !$row['represented_id'] && !$row['delegation_id']) {
+            $author = $this->db->run('SELECT p.id,p.name FROM contact_point p
+                JOIN person_access a ON a.actor_id=p.actor_id AND a.usable
+                WHERE p.id=:source AND p.actor_id=:actor AND p.organization_id=:org AND p.ended_at IS NULL
+                    AND :target IN ('.CurrentAccess::GUIDANCE_TARGETS.')
+                    AND NOT EXISTS (SELECT FROM managed_credential WHERE context_id=:sender) FOR SHARE OF p,a',
+                ['source'=>$row['source_id'],'actor'=>$row['actor_id'],'org'=>$host->organization,
+                 'target'=>$row['target_id'],'guide_source'=>$row['source_id'],'guide_actor'=>$row['actor_id'],
+                 'sender'=>$row['context_id']])->fetch(PDO::FETCH_ASSOC);
+            if ($author) $result['paired_author'] = $author;
+        }
         foreach ($following as $index => $next) {
             $result['following'][] = $this->claim($host, $write, $next, $result['attempt_id'], $index + 1);
         }

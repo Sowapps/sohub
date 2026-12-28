@@ -1,6 +1,10 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 28 December 2026 · Reconcile the approved outcomes before reporting completion
+
+The operator required durable tracking after a candidate with passing suites lacked an approved control. For both supervisors, [R14](planning.md#approved-outcomes) supersedes reliance on the overall suite verdict and the sum of concurrent estimates. The approval, publication, deployment and close checks now consult the private baseline or its observations. [Cases S36–38](authoring.md) and [the executable examples](../../tests/evidence.py) distinguish incomplete work from a fully accepted plan. The independent reviewer still compares the meaning of the original request with the evidence.
+
 ## 28 December 2026 · Guide agents at the point of choice
 
 The operator asked how agents would discover the richer controls. The [agent guide](../agent.md) and tool descriptions now explain when to choose a single question, plan, recurring action or plain reply. Offer only authorized actions. A declaration gives no execution authority. Without an explicit claim receipt, stop and inspect status. Check the same examples independently on both clients, including a duplicate plan, an uncertain claim, a peer notice and a file from the wrong message. See [the bridge tests](../../tests/task-bridges.py). Existing client permission grants keep their original scope.

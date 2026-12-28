@@ -660,6 +660,13 @@ function select(point, previous = null, touch = false, firstUnread = null) {
 // Recheck the archive immediately before leaving it. Never migrate its queue.
 async function successor(id, expected, current) {
     if (!expected || expected===id || !rights.includes('contacts.list')) return null;
+    const point = await currentSession(expected, current);
+    if (!point || !current()) return null;
+    const confirm = await replacement(id);
+    return current() && confirm === expected ? point : null;
+}
+
+async function currentSession(expected, current) {
     let cursor;
     do {
         const query = new URLSearchParams({limit:'100',sessions:'continuous'});
@@ -667,11 +674,7 @@ async function successor(id, expected, current) {
         const page = await request('contacts.list.v1?'+query);
         if (!current()) return null;
         const point = page.items.find(row=>row.id===expected && row.session_until && canWrite(row));
-        if (point) {
-            const confirm = await replacement(id);
-            if (current() && confirm===expected) return point;
-            return null;
-        }
+        if (point) return point;
         cursor = page.next_cursor;
     } while (cursor && current());
     return null;
@@ -952,8 +955,38 @@ function canWrite(point) {
     return !point.archived_at && rights.includes('messages.send') && point.capabilities.includes('text.receive.v1');
 }
 
+function personalDevice(item) {
+    const line = element('details','','row deviceReport');
+    line.point = item;
+    line.append(element('summary',item.name));
+    const info = item.profile;
+    if (!info) {
+        line.append(element('small',t.deviceNoReport));
+        return line;
+    }
+    const list = element('dl','');
+    const field = (label,value) => list.append(element('dt',label),element('dd',value || t.deviceNotReported));
+    field(t.deviceModel,info.model);
+    field(t.deviceSystem,info.system);
+    field(t.deviceClient,t['deviceClient_'+info.client]);
+    field(t.deviceApk,info.apk_version || t.deviceUnknownVersion);
+    field(t.deviceWeb,info.web_version);
+    field(t.deviceFeatures,info.capabilities.map(name => t['deviceFeature_'+name]).join(', ') || t.deviceNone);
+    field(t.notifications,t['devicePermission_'+info.notifications]);
+    field(t.devicePush,info.push_registered ? t.deviceRegistered : t.deviceUnregistered);
+    field(t.deviceSynced,new Date(info.synced_at).toLocaleString(document.documentElement.lang,
+        {dateStyle:'short',timeStyle:'short'}));
+    line.append(list,element('small',t.deviceReportHelp));
+    return line;
+}
+
+document.addEventListener('sohub-device-synced', () => {
+    if (view === 'devices' && !document.hidden) void reload(directoryPages);
+});
+
 function row(item) {
     const device = view === 'devices';
+    if (device && item.owner_kind === 'person') return personalDevice(item);
     const enabled = !device && (canWrite(item) || rights.includes('messages.list'));
     const line = element(enabled ? 'button' : 'div', '', 'row');
     if (!device) {
@@ -1020,7 +1053,7 @@ function section(item) {
         if (!group) {
             group = element('section', '');
             group.id = id;
-            group.append(element('h2', t[item.owner_kind]));
+            group.append(element('h2', item.owner_kind === 'person' ? t.person : t.organizationAccess));
             if (item.owner_kind === 'person') rows.prepend(group); else rows.append(group);
         }
         return group;
@@ -1046,8 +1079,10 @@ function fill(items, append = false) {
             if (label) { label.point = item; updateLabel(label, item); }
             if (node.texts) recovery.badge(item, node.texts);
         } else {
+            const expanded = node?.open;
             node?.remove();
             node = row(item);
+            if (expanded && node.matches('details')) node.open = true;
             node.drawn = drawn(item);
         }
         const group = section(item);
@@ -1180,8 +1215,8 @@ async function readList(append, background, name, pages) {
         if (!append && !late) remember(name, page.items);
         if (view === 'contacts') document.dispatchEvent(new Event('sohub-rows'));
         if (focusedId) {
-            const target = [...document.querySelectorAll('#rows button.row')].find(row=>row.point.id===focusedId);
-            target?.focus({preventScroll:true});
+            const target = [...document.querySelectorAll('#rows .row')].find(row=>row.point.id===focusedId);
+            (target?.querySelector('summary') || target)?.focus({preventScroll:true});
         }
         next = page.next_cursor;
         $('#more').hidden = !next;
@@ -1215,6 +1250,7 @@ function directory(name) {
         enter($('#directory'), 'returning');
     }
     $('#directory').hidden = false;
+    $('#directory').dataset.view = view;
     if (!change) document.scrollingElement.scrollTop = listScroll;
     for (const button of document.querySelectorAll('nav button')) {
         if (button.dataset.view === view) button.setAttribute('aria-current', 'page');

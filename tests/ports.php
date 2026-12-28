@@ -2,13 +2,27 @@
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
 declare(strict_types=1);
 
-use Sowapps\SoHub\Application\{CaptureRequests, Context, LiveSubscriptions, PushSubscriptions};
+use Sowapps\SoHub\Application\{CaptureRequests, Context, LiveSubscriptions, PushRecovery, PushSubscriptions};
 use Sowapps\SoHub\Http\{Api, Web};
 use Sowapps\SoHub\Protocol\{Fault, Operation};
 use Symfony\Component\HttpFoundation\Request;
 
-$push = new class implements PushSubscriptions {
+$push = new class implements PushSubscriptions, PushRecovery {
     public array $calls = [];
+    public array $recoveries = [];
+    public array $wakes = [];
+
+    public function recover(string $context, string $endpoint, string $previous = ''): array
+    {
+        $this->recoveries[] = [$context,$endpoint,$previous];
+        return ['enabled'=>true];
+    }
+
+    public function wake(string $context, string $endpoint, string $requestId): array
+    {
+        $this->wakes[] = [$context,$endpoint,$requestId];
+        return [];
+    }
 
     public function change(string $context, string $action, string $endpoint): array
     {
@@ -45,6 +59,20 @@ $f->check($response->getStatusCode() === 200 && json_decode($response->getConten
     && $push->calls === [[$phone, 'status', 'https://push.test/device']], 'Push status uses the supplied adapter');
 $f->check($browser($phone, 'enable')->getStatusCode() === 403 && count($push->calls) === 2,
     'Push refusal reaches the browser');
+$worker = static fn (string $action, array $extra = []) => $web->handle(Request::create($origin.'/app/push', 'POST', server: [
+    'HTTP_AUTHORIZATION' => 'Bearer test-web-phone', 'HTTP_ORIGIN' => $origin, 'CONTENT_TYPE' => 'application/json',
+], content: json_encode(['action' => $action, 'endpoint' => 'https://push.test/device'] + $extra)));
+$f->check($worker('recover', ['previous'=>'https://push.test/old'])->getStatusCode() === 200
+    && $browser($stale, 'recover')->getStatusCode() === 403
+    && $push->recoveries === [[$phone,'https://push.test/device','https://push.test/old']]
+    && $worker('enable')->getStatusCode() === 403 && count($push->calls) === 2,
+    'Without a view the worker can recover but never enable, and a stale view cannot recover');
+$wakeId = (string) \Symfony\Component\Uid\Uuid::v4();
+$f->check($worker('wake', ['request_id'=>$wakeId])->getStatusCode() === 200
+    && $worker('wake', ['request_id'=>null])->getStatusCode() === 400
+    && $browser($stale, 'wake')->getStatusCode() === 403
+    && $push->wakes === [[$phone,'https://push.test/device',$wakeId]],
+    'Only the current worker can present the wake request ID to the recovery port');
 
 $images = new class implements CaptureRequests {
     public array $calls = [];

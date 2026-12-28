@@ -220,6 +220,9 @@ enum Operation: string
                 $fields['availability'] = $string;
             }
             $required = array_keys($fields);
+            if ($this === self::Devices) {
+                $fields['profile'] = DeviceProfile::schema();
+            }
             if ($this === self::Contacts) {
                 $fields['activity'] = $activity;
                 $fields['preview'] = self::object([

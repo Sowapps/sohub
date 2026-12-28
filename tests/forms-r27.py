@@ -28,6 +28,8 @@ def normalize(schema):
 
 class FormClients(unittest.TestCase):
     def test_declarations(self):
+        release = subprocess.check_output(['php', str(ROOT/'scripts/link.php'), '--version'], text=True).strip()
+        self.assertIn("'version': '"+release.removeprefix('v')+"'", (TOOLS/'remote/claude-channel.py').read_text())
         official = normalize(VECTORS['schema'])
         # Plans have their own operation on both agent clients.
         fields = official['items']['properties']

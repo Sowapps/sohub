@@ -1044,6 +1044,8 @@ def guard(action):
     elif action == '_run':
         compose, env, _ = runtime(0)
         failing = None
+        agents = runpy.run_path(str(Path(__file__).with_name('folder_agents.py')))
+        failed_agent = None
         while True:
             for name in profiles():
                 try:
@@ -1061,6 +1063,10 @@ def guard(action):
                     print(time.strftime('%H:%M:%S'), 'asked again', *(reopen(threads) or ['none running']), flush=True)
             except (OSError, sp.SubprocessError):
                 pass
+            try:
+                failed_agent = agents['check'](globals(), compose, env, failed_agent)
+            except agents['ERRORS']:
+                print(time.strftime('%H:%M:%S'), 'agent directory unavailable', flush=True)
             time.sleep(8)
     else:
         raise ValueError('Unknown guard action')

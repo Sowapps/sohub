@@ -7,6 +7,7 @@ use Sowapps\SoHub\Infrastructure\PushSender;
 use Sowapps\SoHub\Infrastructure\WebPush;
 use Sowapps\SoHub\Protocol\Fault;
 use Sowapps\SoHub\Protocol\Operation;
+use Symfony\Component\Uid\Uuid;
 
 $private = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
 openssl_pkey_export($private, $pem);
@@ -53,8 +54,22 @@ foreach ([0, 429, 503] as $status) {
     $f->sql('UPDATE web_push SET next_check = now()');
 }
 $f->check($push->tick($send), 'Worker sent wakeup to test transport');
-$alert = $push->change($ctx, 'wake', $endpoint);
+$requestId = (string) Uuid::v4();
+$alert = $push->wake($ctx, $endpoint, $requestId);
 $f->check($alert === ['view' => $ctx, 'contact' => $active['contact_point_id']], 'No private preview');
+$f->check($push->wake($ctx, $endpoint, $requestId) === $alert && !$push->change($ctx,'wake',$endpoint),
+    'A lost response can be replayed without consuming another alert');
+$f->sql('DELETE FROM allowed_contact WHERE context_id=? AND contact_id=?', [$ctx,$alert['contact']]);
+$f->check(!$push->wake($ctx, $endpoint, $requestId), 'Losing access prevents replay');
+$f->sql('INSERT INTO allowed_contact VALUES (?,?,?)', [$f->id('home'),$ctx,$alert['contact']]);
+$f->sql('UPDATE push_wake_receipt SET expires_at=now() WHERE request_id=?', [$requestId]);
+$f->check(!$push->wake($ctx, $endpoint, $requestId), 'An expired receipt reveals nothing');
+try {
+    $push->wake($ctx, $endpoint, 'invalid');
+    $f->check(false, 'Malformed request ID');
+} catch (Fault $error) {
+    $f->check($error->status === 400, 'A request ID must be a random UUID');
+}
 $f->sql("UPDATE web_push SET next_check = now()");
 $f->check(!$push->tick($send), 'No duplicate wakeup');
 $push->change($ctx, 'disable', $endpoint);
@@ -65,4 +80,190 @@ foreach ([404, 410] as $status) {
         'A missing subscription is removed');
     $f->check(!$push->tick($send) && !$push->change($ctx, 'wake', $endpoint),
         'An expired endpoint cannot receive another alert');
+    $f->check($push->recover($ctx,$endpoint) === ['enabled'=>false,'replaceable'=>true]
+        && !$push->change($ctx,'status',$endpoint)['enabled'], 'The old proof authorizes a replacement only');
+    $push->change($ctx,'disable',$endpoint);
+    $f->check($push->recover($ctx,$endpoint) === ['enabled'=>false], 'An explicit opt-out forgets a gone endpoint');
 }
+
+// Recovery keeps an existing opt-in of the same identity and never creates one.
+$replaced = 'https://fcm.googleapis.com/fcm/send/replaced-subscription';
+$rows = static fn (): int => (int) $f->sql('SELECT count(*) FROM web_push')->fetchColumn();
+$f->check($push->recover($ctx, $endpoint) === ['enabled' => false] && $rows() === 0, 'Recovery never opts in');
+$renewed = $f->id('phone-renewed');
+$f->sql('INSERT INTO access_context (id, organization_id, actor_id, represented_id, client_id, session_id,
+        delegation_id, source_id, channel, expires_at, budget_id)
+    SELECT ?, organization_id, actor_id, represented_id, client_id, ?, delegation_id, source_id, channel,
+        expires_at, budget_id FROM access_context WHERE id = ?', [$renewed, $f->id('phone-renewed.session'), $ctx]);
+$f->sql('INSERT INTO allowed_operation SELECT ?, operation, major FROM allowed_operation WHERE context_id = ?',
+    [$renewed, $ctx]);
+$f->sql('INSERT INTO allowed_contact SELECT organization_id, ?, contact_id FROM allowed_contact WHERE context_id = ?',
+    [$renewed, $ctx]);
+$push->change($ctx,'enable',$endpoint);
+$f->check($push->tick(static fn () => 410) && $rows() === 0, 'Rotation after a definitive provider refusal');
+$fingerprint = hash('sha256',$endpoint);
+$previous = 'sha256:'.$fingerprint;
+$proof = $f->sql('SELECT * FROM push_replacement WHERE fingerprint=?',[$fingerprint])->fetch(PDO::FETCH_ASSOC);
+$f->check($proof && count($proof) === 3 && !str_contains(json_encode($proof),$endpoint),
+    'Gone subscriptions retain only the fingerprint, context and deadline');
+$f->sql('UPDATE push_replacement SET context_id=? WHERE fingerprint=?', [$f->id('other'),$fingerprint]);
+$f->check(!$push->recover($renewed,$replaced,$endpoint)['enabled']
+    && !$push->recover($renewed,$replaced,$previous)['enabled'] && $rows() === 0,
+    'Another identity cannot claim a gone endpoint');
+$f->sql('UPDATE push_replacement SET context_id=? WHERE fingerprint=?', [$ctx,$fingerprint]);
+$f->check(!$push->recover($renewed,$replaced)['enabled']
+    && !$push->recover($renewed,$replaced,$endpoint.'-wrong')['enabled'] && $rows() === 0,
+    'The exact former destination must be presented');
+$f->check($push->recover($renewed,$replaced,$previous)['enabled'] && $rows() === 1
+    && $push->change($renewed,'status',$replaced)['enabled']
+    && !$push->change($renewed,'status',$endpoint)['enabled']
+    && !$push->recover($renewed,$replaced.'-again',$endpoint)['enabled'],
+    'A new sign-in can replace the gone endpoint exactly once');
+$push->change($renewed,'disable',$replaced);
+$push->change($ctx,'enable',$endpoint);
+$push->quota($f->id('person'),static fn () => 410);
+$f->check($push->recover($renewed,$endpoint) === ['enabled'=>false,'replaceable'=>true],
+    'The quota sender also preserves replacement eligibility');
+$f->sql('UPDATE push_replacement SET expires_at=now() WHERE fingerprint=?', [$fingerprint]);
+$f->check(!$push->recover($renewed,$replaced,$endpoint)['enabled'] && $rows() === 0,
+    'A day-old proof cannot restore an opt-in');
+$push->change($ctx, 'enable', $endpoint);
+$f->check($push->tick($send), 'Announced before the new sign-in');
+$f->check($push->recover($renewed, $endpoint) === ['enabled' => true] && $rows() === 1
+    && $push->change($renewed, 'status', $endpoint)['enabled'], 'A new sign-in keeps the opt-in');
+$f->sql('UPDATE web_push SET next_check = now()');
+$f->check(!$push->tick($send), 'Recovery repeats no notification');
+$f->check($push->recover($renewed, $replaced, $endpoint) === ['enabled' => true] && $rows() === 1
+    && $push->change($renewed, 'status', $replaced)['enabled'], 'A replaced endpoint keeps one opt-in');
+$f->check($push->recover($renewed, $replaced, $endpoint) === ['enabled' => true] && $rows() === 1,
+    'Recovery can be repeated');
+$f->check($push->recover($renewed,$endpoint,'sha256:'.hash('sha256',$replaced))['enabled']
+    && $push->recover($renewed,$replaced,$previous)['enabled'] && $rows() === 1,
+    'An active registration may also be rotated by the browser-held fingerprint');
+foreach ([[$previous,''],[$replaced,'sha256:'.str_repeat('A',64)],[$replaced,$previous.'x']] as [$next,$prior]) {
+    try {
+        $push->recover($renewed,$next,$prior);
+        $f->check(false,'Invalid fingerprint accepted');
+    } catch (Fault $error) {
+        $f->check($error->status === 400, 'Only the previous destination can use a canonical fingerprint');
+    }
+}
+$f->sql('UPDATE web_push SET context_id = ?', [$f->id('other')]);
+$f->check($push->recover($ctx, $replaced) === ['enabled' => false]
+    && $push->recover($ctx, $endpoint, $replaced) === ['enabled' => false]
+    && $f->sql('SELECT context_id FROM web_push')->fetchColumn() === $f->id('other'),
+    'Another identity cannot take over a subscription');
+$f->sql('UPDATE web_push SET quota_wake = true');
+$push->change($ctx, 'enable', $replaced);
+$f->check(!$push->change($ctx, 'wake', $replaced), 'A newly enabled account inherits neither quota nor pending signals');
+try {
+    $push->recover($ctx, $endpoint, 'http://127.0.0.1/');
+    $f->check(false, 'Untrusted previous destination');
+} catch (Fault $error) {
+    $f->check($error->status === 400, 'Untrusted previous destination refused');
+}
+$f->sql('DELETE FROM allowed_operation WHERE context_id = ? AND operation = ?', [$renewed, Operation::Receive->operation()]);
+try {
+    $push->recover($renewed, $replaced);
+    $f->check(false, 'Recovery without access');
+} catch (Fault $error) {
+    $f->check($error->status === 403, 'Recovery rechecks permissions');
+}
+$f->sql('DELETE FROM web_push');
+foreach (['allowed_operation', 'allowed_contact'] as $table) {
+    $f->sql("DELETE FROM $table WHERE context_id = ?", [$renewed]);
+}
+$f->sql('DELETE FROM access_context WHERE id = ?', [$renewed]);
+
+// A silent note, an ordinary message and a reply request are three different things.
+$urgency = [];
+$record = static function (string $destination, bool $urgent) use (&$urgency): int {
+    $urgency[] = $urgent;
+    return 201;
+};
+$again = fn () => $f->sql('UPDATE web_push SET next_check = now()');
+$first = $incoming['message_id'];
+$original = $f->sql('SELECT content, in_reply_to FROM message WHERE id = ?', [$first])->fetch(PDO::FETCH_ASSOC);
+$push->change($ctx, 'enable', $endpoint);
+$f->sql('UPDATE message SET silent = true WHERE id = ?', [$first]);
+$f->check(!$push->tick($record) && !$push->change($ctx, 'wake', $endpoint), 'A silent note wakes nothing');
+$f->sql('UPDATE message SET silent = false WHERE id = ?', [$first]);
+$again();
+$f->check($push->tick($record) && $urgency === [false]
+    && $push->change($ctx, 'wake', $endpoint) === ['view' => $ctx, 'contact' => $active['contact_point_id']],
+    'An ordinary message has normal priority');
+
+$second = $tool($active['credential'], Operation::Send,
+    ['request_id' => $f->id('push-second')] + $reply)['structuredContent']['result'];
+$simulated = $f->sql('SELECT 1 FROM delivery WHERE message_id = ?', [$second['id']])->fetchColumn();
+$f->check((bool) $simulated, 'A newer ordinary message waits');
+$f->sql('UPDATE message SET in_reply_to = NULL, content = content || ?::jsonb WHERE id = ?',
+    ['{"form":[{"id":"choice","kind":"single","label":"Choice","options":["One","Two"]}]}', $first]);
+$f->sql('UPDATE web_push SET last_delivery = NULL');
+$again();
+$urgency = [];
+$f->check($push->tick($record) && $urgency === [true]
+    && ($push->change($ctx, 'wake', $endpoint)['reply'] ?? false), 'A reply request goes first');
+$again();
+$f->check($push->tick($record) && $urgency === [true, false]
+    && !isset($push->change($ctx, 'wake', $endpoint)['reply']), 'The newer ordinary message follows');
+$again();
+$f->check(!$push->tick($record), 'Neither is announced twice');
+
+// Two sends, a quota threshold and a reconnected browser before the first worker read.
+$f->sql('UPDATE web_push SET last_delivery = NULL, next_check = now()');
+$urgency = [];
+$f->check($push->tick($record), 'Delayed reply signal sent');
+$again();
+$f->check($push->tick($record) && $urgency === [true,false], 'Ordinary signal followed before a wake');
+$f->sql('UPDATE web_push SET quota_wake = true');
+$push->recover($ctx, $endpoint);
+$lostQuestion = (string) Uuid::v4();
+$push->wake($ctx,$endpoint,$lostQuestion);
+$f->check($push->wake($ctx,$endpoint,$lostQuestion) === ['view'=>$ctx,
+    'contact'=>$active['contact_point_id'],'reply'=>true], 'A lost wake response retains the outstanding question');
+$lostQuota = (string) Uuid::v4();
+$push->wake($ctx,$endpoint,$lostQuota);
+$f->check($push->wake($ctx,$endpoint,$lostQuota) === ['view'=>$ctx,'quota'=>true], 'Quota still follows on retry');
+$f->check($push->change($ctx, 'wake', $endpoint) === ['view'=>$ctx,'contact'=>$active['contact_point_id']]
+    && !$push->change($ctx, 'wake', $endpoint), 'Ordinary signal is served exactly once');
+
+$f->sql('UPDATE message SET silent = true WHERE id = ?', [$second['id']]);
+$f->sql("INSERT INTO form_resolution (message_id, organization_id, source_id, request_id, expires_at, resolution)
+    SELECT id, organization_id, target_id, ?, now() + interval '1 minute', 'handled' FROM message WHERE id = ?",
+    [$f->id('push-resolution'), $first]);
+$f->check(!$push->wake($ctx,$endpoint,$lostQuestion), 'A resolved question is no longer replayable');
+$f->sql('UPDATE web_push SET last_delivery = NULL');
+$again();
+$urgency = [];
+$f->check($push->tick($record) && $urgency === [false]
+    && !isset($push->change($ctx, 'wake', $endpoint)['reply']), 'A closed request is no longer a priority');
+$f->sql('DELETE FROM form_resolution WHERE message_id = ?', [$first]);
+$f->sql('UPDATE message SET content = ?::jsonb, in_reply_to = ? WHERE id = ?',
+    [$original['content'], $original['in_reply_to'], $first]);
+// More than one page pending. Neither the old page nor a newer ordinary item hides a question.
+$extra = [];
+for ($n = 0; $n < 22; ++$n) {
+    $extra[] = $tool($active['credential'], Operation::Send,
+        ['request_id' => $f->id('push-backlog-'.$n)] + $reply)['structuredContent']['result']['id'];
+}
+$f->sql('UPDATE message SET in_reply_to = NULL, content = content || ?::jsonb WHERE id = ?',
+    ['{"form":[{"id":"choice","kind":"single","label":"Choice","options":["One","Two"]}]}', $extra[20]]);
+$f->sql('UPDATE web_push SET last_delivery = NULL, next_check = now()');
+$urgency = [];
+$f->check($push->tick($record) && $urgency === [true]
+    && ($push->change($ctx, 'wake', $endpoint)['reply'] ?? false), 'A request after a full ordinary page wins');
+$again();
+$f->check($push->tick($record) && $urgency === [true,false]
+    && $push->change($ctx, 'wake', $endpoint) === ['view'=>$ctx,'contact'=>$active['contact_point_id']],
+    'Only newer ordinary messages follow');
+$again();
+$f->check(!$push->tick($record), 'An older unread page alone causes no repeated notification');
+foreach (['message_audit'=>'message_id','delivery'=>'message_id','message'=>'id'] as $table=>$field) {
+    $f->sql("DELETE FROM $table WHERE $field = ANY(?::uuid[])", ['{'.implode(',', $extra).'}']);
+}
+// Keep the surrounding inbox scenario on its original two messages.
+$f->sql('DELETE FROM message_audit WHERE message_id = ?', [$second['id']]);
+$f->sql('DELETE FROM delivery WHERE message_id = ?', [$second['id']]);
+$f->sql('DELETE FROM message WHERE id = ?', [$second['id']]);
+$f->sql('DELETE FROM web_push');

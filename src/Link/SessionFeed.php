@@ -18,7 +18,8 @@ final class SessionFeed
     private int $offset = 0;
     private ?VisibleEvents $reader = null;
     private array $recent = [];
-    private ?array $pending = null;
+    /** @var list<array> Unconfirmed requests for at most one read of the transcript. */
+    private array $pending = [];
     private int $next = 0;
     private int $heartbeat = 0;
     private ?string $profile = null;
@@ -62,6 +63,31 @@ final class SessionFeed
         return (array) $payload->result;
     }
 
+    private function batches(array $events, bool $snapshot, int $revision): array
+    {
+        $batches = [];
+        do {
+            $batch = ['request_id' => (string) Uuid::v4(), 'expected_revision' => $revision,
+                'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 120),
+                'input' => $this->binding + ['events'=>$events, 'incomplete'=>$this->reader->gap, 'snapshot'=>$snapshot]];
+            $events = [];
+            // Count escaped Unicode exactly as HttpsDeliveryTransport does. A snapshot keeps
+            // the newest suffix. Continuous delivery must drain every prefix in order.
+            while (strlen(json_encode($batch, JSON_THROW_ON_ERROR)) > Json::MAX_BYTES) {
+                if ($snapshot) {
+                    $this->reader->gap = $batch['input']['incomplete'] = true;
+                    array_shift($batch['input']['events']);
+                } else {
+                    // Even the largest legal single text fits the wire budget.
+                    if (count($batch['input']['events']) === 1) throw new RuntimeException('Oversized observation.');
+                    array_unshift($events, array_pop($batch['input']['events']));
+                }
+            }
+            $batches[] = $batch;
+        } while ($events);
+        return $batches;
+    }
+
     public function tick(int $idleSeconds = 1): void
     {
         if (time() < $this->next) {
@@ -71,15 +97,15 @@ final class SessionFeed
         $policy = $this->exchange(Operation::Observe, $this->binding);
         $continuous = $policy['mode'] === 'continuous';
         if ($policy['mode'] === 'explicit' || (!$continuous && isset($policy['checked_at']))) {
-            $this->profile = $this->reader = $this->pending = null;
-            $this->recent = [];
+            $this->profile = $this->reader = null;
+            $this->recent = $this->pending = [];
             return;
         }
         $limit = $policy['catch_up'] ?? 1;
         $profile = $policy['mode'].'/'.$policy['detail'].'/'.$limit.'/'.$policy['revision'];
-        if ($profile !== $this->profile || $this->pending && $policy['revision'] !== $this->pending['expected_revision']) {
-            $this->reader = $this->pending = null;
-            $this->recent = [];
+        if ($profile !== $this->profile) {
+            $this->reader = null;
+            $this->recent = $this->pending = [];
             $this->profile = $profile;
         }
         ($this->verify)();
@@ -157,23 +183,15 @@ final class SessionFeed
                     $this->reader->gap = true;
                 }
             }
-            $this->pending = ['request_id' => (string) Uuid::v4(), 'expected_revision' => $policy['revision'],
-                'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 120),
-                'input' => $this->binding + ['events'=>$events, 'incomplete'=>$this->reader->gap, 'snapshot'=>$snapshot]];
-            // Match the exact JSON encoding used by HttpsDeliveryTransport. Escaped
-            // Unicode can exceed the wire budget even within the text limit.
-            while (strlen(json_encode($this->pending, JSON_THROW_ON_ERROR)) > Json::MAX_BYTES) {
-                $this->reader->gap = $this->pending['input']['incomplete'] = true;
-                array_shift($this->pending['input']['events']);
-            }
+            $this->pending = $this->batches($events, $snapshot, $policy['revision']);
         }
         ($this->verify)();
-        if (strtotime($this->pending['expires_at']) <= time()) {
-            $this->pending['request_id'] = (string) Uuid::v4();
-            $this->pending['expires_at'] = gmdate('Y-m-d\TH:i:s\Z', time() + 120);
+        if (strtotime($this->pending[0]['expires_at']) <= time()) {
+            $this->pending[0]['request_id'] = (string) Uuid::v4();
+            $this->pending[0]['expires_at'] = gmdate('Y-m-d\TH:i:s\Z', time() + 120);
         }
-        $this->exchange(Operation::Publish, $this->pending);
-        $this->pending = null;
+        $this->exchange(Operation::Publish, $this->pending[0]);
+        array_shift($this->pending);
         $this->heartbeat = time() + 30;
     }
 }

@@ -1,0 +1,46 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoHub · Agents du dossier</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f1ed;color:#201c1a;font:16px/1.45 system-ui,sans-serif}
+main{width:min(100%,520px);margin:auto;min-height:100dvh;background:white;border-top:4px solid #ff5f00;padding:12px}
+h1{font-size:1.25rem;margin:6px 0 16px}h2{font-size:1rem;margin:14px 0 4px}small,label{display:block;color:#65615e;font:.88rem/1.5 system-ui}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px auto;width:min(95%,520px)}
+a,button{font:inherit;color:#ae3c09;cursor:pointer;background:white;border:1px solid #e1d6cb;border-radius:12px;min-height:44px;padding:10px;text-decoration:none}
+button:disabled{color:#706660;background:#f4f1ed;cursor:default}summary{min-height:44px;padding:11px 4px;font-weight:600;cursor:pointer}summary span{font-weight:400;color:#706660}
+select,input{font:1rem system-ui;min-height:44px;width:100%;border:1px solid #cbbeb5;border-radius:10px;background:white;padding:6px;margin:4px 0 8px}
+input{background:#f4f1ed;border:none;padding-left:12px}article{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid #ede5df;padding:10px 0}
+article div{flex:1 1 9rem;overflow-wrap:anywhere}#agents{max-height:38dvh;overflow:auto}#title{color:#ae3c09}.connected{color:#126343}.waiting{color:#215692}
+</style>
+<nav><a href="#agents">Agents</a><a href="#pending">Demande reçue</a><a href="#terminal">Terminal</a><a href="#ready">Lien vérifié</a><a href="#lost">Indisponible</a></nav>
+<main><h1>Messages</h1><input type="search" aria-label="Rechercher" placeholder="Rechercher">
+<details open><summary>Serveur et dossier <span></span></summary>
+<label>Serveur<select id="server"><option>Atelier</option><option value="">Tous</option></select></label>
+<label>Dossier<select id="folder"><option>Studio</option><option>Jardin</option><option value="">Tous</option></select></label>
+<button id="reset">Réinitialiser</button>
+<section><h2>Agents du dossier</h2><p hidden id="choose">Choisissez un serveur et un dossier.</p>
+<div id="agents"><article><div><b id="name">Studio Codex</b><small role="status" id="status"></small></div><button id="action"></button></article>
+<article id="second"><div><b>Studio Claude</b><small class="connected">Connecté à Messages</small></div><button>Ouvrir</button></article></div></section>
+</details>
+<section id="chat" hidden><h1 id="title"></h1><small class="connected">Connecté</small><p>Bonjour, le dossier est prêt.</p><a href="#ready">Retour</a></section></main>
+<script>
+const q = id => document.querySelector(id);
+function draw(){
+    const server=q('#server').value, folder=q('#folder').value, key=location.hash.slice(1);
+    q('summary span').textContent=[server,folder].filter(Boolean).join(' · ');
+    q('#name').textContent=folder+' Codex';
+    q('#agents').hidden=!(server&&folder);
+    q('#choose').hidden=!q('#agents').hidden;
+    q('#second').hidden=folder!=='Studio';
+    const state=({pending:['Démarrage demandé','En attente','waiting'],terminal:['Terminal actif · Lien à vérifier','Reprendre'],ready:['Connecté à Messages','Ouvrir','connected'],lost:['État indisponible','Vérifier']})[key]||['Arrêté','Démarrer'];
+    q('#status').textContent=state[0];q('#status').className=state[2]||'';
+    q('#action').textContent=state[1];q('#action').disabled=key==='pending';
+    q('#action').onclick=()=>{location.hash=({terminal:'ready',ready:'chat',lost:'agents'})[key]||'pending'};
+    q('details').hidden=['chat','claude'].includes(key);q('#chat').hidden=!q('details').hidden;
+    q('#title').textContent=folder+(key==='claude'?' Claude':' Codex');
+}
+q('#reset').onclick=()=>{q('#server').value=q('#folder').value='';draw()};
+q('#second button').onclick=()=>{location.hash='claude'};
+document.onchange=draw;window.onhashchange=draw;draw();
+</script></html>

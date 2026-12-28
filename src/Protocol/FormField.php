@@ -32,7 +32,7 @@ final class FormField
         }
         $select = in_array($field->kind, ['single','multiple'], true);
         if ($select !== (isset($field->options) || isset($field->choices)) || isset($field->choices, $field->options)
-            || (!$select && isset($field->searchable))) {
+            || (!$select && (isset($field->searchable) || isset($field->cards)))) {
             throw Fault::invalid();
         }
         if ($select) {

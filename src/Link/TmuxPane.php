@@ -18,12 +18,13 @@ final readonly class TmuxPane implements SessionBinding
 
     // The local host supplies both coordinates. Never bind to a name or to
     // whichever pane happens to be selected when a delivery arrives.
-    public static function pin(string $socket, string $pane): ?self
+    // Only a driver resuming an existing link may pin a paused pane. It grants no write or capture.
+    public static function pin(string $socket, string $pane, bool $paused = false): ?self
     {
         if (!str_starts_with($socket, '/') || !preg_match('/^%[0-9]+$/D', $pane)) {
             return null;
         }
-        $binding = self::identity($socket, $pane);
+        $binding = self::identity($socket, $pane, $paused);
         return $binding === null ? null : new self($socket, $pane, $binding);
     }
 
@@ -81,9 +82,9 @@ final readonly class TmuxPane implements SessionBinding
         return new TmuxEditor($this, $this->socket, $this->pane, $client, $binary, $bashChild);
     }
 
-    public function current(string $socket, string $pane): bool
+    public function current(string $socket, string $pane, bool $paused = false): bool
     {
         return $this->socket === $socket && $this->pane === $pane
-            && $this->binding === self::identity($socket, $pane);
+            && $this->binding === self::identity($socket, $pane, $paused);
     }
 }

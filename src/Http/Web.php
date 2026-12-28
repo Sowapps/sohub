@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Sowapps\SoHub\Http;
 
 use Sowapps\SoHub\Application\LiveSubscriptions;
+use Sowapps\SoHub\Application\PushRecovery;
 use Sowapps\SoHub\Application\PushSubscriptions;
 use Sowapps\SoHub\Application\Registry;
 use Sowapps\SoHub\Application\EnrollmentOffers;
+use Sowapps\SoHub\Application\FolderAgents;
 use Sowapps\SoHub\Protocol\Fault;
 use Sowapps\SoHub\Protocol\Json;
 use Symfony\Component\Uid\Uuid;
@@ -18,7 +20,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class Web
 {
-    private const string VERSION = 'v1.2.0-r27';
+    private const string VERSION = 'v1.2.0-r28';
     public const string RELEASE = self::VERSION;
     private const string ROOT = __DIR__.'/../../web/';
 
@@ -30,6 +32,7 @@ final readonly class Web
         private ?string $accountOrigin = null,
         private ?LiveSubscriptions $live = null,
         private ?EnrollmentOffers $enrollment = null,
+        private ?FolderAgents $agents = null,
     ) {}
 
     /** Removes the last list kept on this device, then goes on. */
@@ -48,9 +51,11 @@ final readonly class Web
         $headers = ['Cache-Control' => 'no-store'];
         $id = $this->identity->authenticate($request, 'web');
         $data = json_decode($request->getContent(), true, 4);
+        // A worker has no page view. A stale page may never act on the replacement view.
+        $worker = !$request->headers->has('X-SoHub-View') && in_array($data['action'] ?? null, ['wake','recover'], true);
         if (!$id || !is_string($data['action'] ?? null) || !is_string($data['endpoint'] ?? '')
-            || $request->getContentTypeFormat() !== 'json'
-            || ($data['action'] !== 'wake' && $request->headers->get('X-SoHub-View') !== $id)) {
+            || !is_string($data['previous'] ?? '') || $request->getContentTypeFormat() !== 'json'
+            || (!$worker && $request->headers->get('X-SoHub-View') !== $id)) {
             return new Response('', 403, $headers);
         }
         try {
@@ -59,11 +64,22 @@ final readonly class Web
                 return $data['action'] === 'status' ? new JsonResponse(['enabled' => false], 200, $headers)
                     : new Response('', 404, $headers);
             }
-            $result = $this->push->change($id, $data['action'], $data['endpoint'] ?? '');
+            $endpoint = $data['endpoint'] ?? '';
+            if ($data['action'] === 'recover' || ($data['action'] === 'wake' && array_key_exists('request_id', $data))) {
+                if (!$this->push instanceof PushRecovery) throw Fault::denied();
+                if ($data['action'] === 'wake') {
+                    if (!is_string($data['request_id'])) throw Fault::invalid();
+                    $result = $this->push->wake($id, $endpoint, $data['request_id']);
+                } else {
+                    $result = $this->push->recover($id, $endpoint, $data['previous'] ?? '');
+                }
+            } else {
+                $result = $this->push->change($id, $data['action'], $endpoint);
+            }
             if (isset($result['contact']) || isset($result['quota'])) {
                 $language = $request->getPreferredLanguage(['en', 'fr']);
                 $result['title'] = json_decode(file_get_contents(self::ROOT.'locales/'.$language.'.json'), true)[isset($result['quota']) ? 'pushQuota'
-                    : (!empty($result['intervention']) ? 'pushPermission' : 'pushTitle')];
+                    : (!empty($result['intervention']) ? 'pushPermission' : (!empty($result['reply']) ? 'pushReply' : 'pushTitle'))];
             }
             return new JsonResponse((object) $result, 200, $headers);
         } catch (Fault $error) {
@@ -163,6 +179,28 @@ final readonly class Web
         if (in_array($request->getPathInfo(), ['/app/preferences', '/app/dialogues'], true)) {
             return $this->settings($request, $request->getPathInfo() === '/app/dialogues');
         }
+        if ($request->getPathInfo() === '/app/agents') {
+            $headers = ['Cache-Control' => 'no-store'];
+            $id = $this->identity->authenticate($request, 'web');
+            if (!$id || $request->headers->get('X-SoHub-View') !== $id) {
+                return new Response('', $id ? 403 : 401, $headers);
+            }
+            try {
+                $directory = $this->agents ?? throw Fault::hidden();
+                if ($request->server->get('QUERY_STRING', '') !== '') throw Fault::invalid();
+                $body = RequestBody::read($request);
+                if ($request->getRealMethod() === 'GET') {
+                    if ($body !== '') throw Fault::invalid();
+                    return new JsonResponse($directory->snapshot($this->registry->view($id)), 200, $headers);
+                }
+                if ($request->getRealMethod() !== 'POST') return new Response('', 405, $headers);
+                $this->registry->admit($id);
+                $directory->request($this->registry->view($id), $body);
+                return new Response('', 204, $headers);
+            } catch (Fault $error) {
+                return new Response('', $error->status, $headers);
+            }
+        }
         if ($request->getPathInfo() === '/app/session' && $request->getRealMethod() === 'POST') {
             $id = $this->identity->authenticate($request, 'web');
             if (!$id || $request->headers->get('X-SoHub-View') !== $id) {
@@ -230,6 +268,23 @@ final readonly class Web
         }
         if (str_starts_with($request->getPathInfo(), '/app/v1/')) {
             return (new Api($this->registry, $this->identity, 'web'))->handle($request);
+        }
+        if ($request->getPathInfo() === '/app/device-profile' && $request->getRealMethod() === 'POST') {
+            $headers = ['Cache-Control'=>'no-store'];
+            $id = $this->identity->authenticate($request, 'web');
+            if (!$id || $request->headers->get('X-SoHub-View') !== $id) {
+                return new Response('', $id ? 403 : 401, $headers);
+            }
+            try {
+                $this->registry->admit($id);
+                if ($request->getContentTypeFormat() !== 'json' || $request->server->get('QUERY_STRING','') !== '') {
+                    throw Fault::invalid();
+                }
+                $this->registry->reportDevice($id, Json::object(RequestBody::read($request)));
+                return new Response('', 204, $headers);
+            } catch (Fault $error) {
+                return new Response('', $error->status, $headers);
+            }
         }
         if ($request->getPathInfo() === '/app/push' && $request->getRealMethod() === 'POST') {
             return $this->notifications($request);
@@ -321,6 +376,7 @@ final readonly class Web
         foreach (['network.js' => 'text/javascript', 'offer.js' => 'text/javascript', 'install.js' => 'text/javascript', 'scope.js' => 'text/javascript', 'app.css' => 'text/css', 'app.js' => 'text/javascript',
             'phone.js' => 'text/javascript', 'launch.js' => 'text/javascript', 'share.js' => 'text/javascript', 'spoken.js' => 'text/javascript', 'peers.js' => 'text/javascript', 'preferences.js' => 'text/javascript', 'preferences.css' => 'text/css',
             'personal.js' => 'text/javascript', 'inbox.js' => 'text/javascript', 'inbox.css' => 'text/css',
+            'device-profile.js' => 'text/javascript',
             'capture.js' => 'text/javascript', 'capture-live.js' => 'text/javascript', 'capture.css' => 'text/css',
             'cancel.js' => 'text/javascript', 'terminal-draft.js' => 'text/javascript',
             'quota.js' => 'text/javascript', 'quota.css' => 'text/css', 'sessions.js' => 'text/javascript', 'sessions.css' => 'text/css', 'touch.js' => 'text/javascript', 'touch.css' => 'text/css', 'pictures.js' => 'text/javascript', 'dictation.js' => 'text/javascript', 'recorder.js' => 'text/javascript',

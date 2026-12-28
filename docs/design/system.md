@@ -1,5 +1,15 @@
 # Visual system · proposal
 
+## [Agents in Messages](servers-r28.html)
+
+Reuse the existing location selectors. Below the reset control, pair a wrapping agent name and a short status with a 44 px action. Stack the two when space is tight. Use neutral text for a stopped agent or missing evidence, blue for a pending start and green only for a verified connection. Explain an unavailable action in place. Keep the agent list scrollable on short screens.
+
+Place an amber status above the list while the server is unreachable. Keep it visible when the list scrolls. A read-only Check button uses the same touch target as Start.
+
+## [Personal devices](devices-r28.html)
+
+Use the existing row with a native disclosure and a 44 px minimum target. Use muted labels and wrapping values in a definition list. Keep the date and time together where space allows. Avoid a connected indicator for a past report.
+
 Form selects reserve 36 px on the right, with a centered arrow inset 13 px. Use a labeled file button with a native focusable picker and display the selected files below it. Preserve forced color controls.
 <!-- First contact · r27 -->
 Reuse the existing neutral caption, focusable controls and full-width picker for [workstation states, location filters and attached files](access-r27.html). Keep a 44 px touch target. Long filenames wrap within the available width.
@@ -288,3 +298,7 @@ Use the existing explanatory text under the dialogue heading, with the same cont
 Use the [drawer motion reference](drawer-ar.html) for the right panel. Preserve the 420 px cap, 44 px controls and the conversation's full reading width. Keep the scrim, section indicator and moving content in step. Settle within 250 ms. Reduced motion skips the automatic slide. Keep keyboard, pointer and button access equivalent.
 
 Reuse the [single receipt line and detail list](delivery-ar.html) for an interruption requested, a separate client queue and a started turn. Use the existing muted ink and natural wrapping. Do not add a banner, second inline status or new color. A phone-originated task that later includes local input taught this distinction.
+
+## Selection and disclosure
+
+The [control examples](controls-r28.html) pair a 44 px native choice label with an inset border and a tinted selected surface. The radio or checkbox conveys state without color. Compact access rows use a single full-width disclosure, a chevron and a separator. Keep the accessible pair name even when it must truncate. Reveal the full names before removal. Group media by capture time, keeping source-specific labels.

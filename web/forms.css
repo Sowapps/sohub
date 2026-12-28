@@ -18,6 +18,8 @@
 }
 .structuredForm .questionChoice { overflow-wrap:anywhere }
 .structuredForm .questionChoice span { min-width:0 }
+.structuredForm .formCardChoice { padding:10px; border:1px solid var(--line); background:white; border-radius:11px; cursor:pointer }
+.structuredForm .formCardChoice:has(:checked) { border-color:var(--accent); background:#fff1e9 }
 .structuredForm .questionGroup legend { margin-bottom:6px; max-width:100% }
 .structuredForm .questionLabel { text-align:start }
 .formBlock { min-width:0 }

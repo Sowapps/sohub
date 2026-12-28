@@ -7,5 +7,5 @@ namespace Sowapps\SoHub\Application;
 interface WorkstationLeases
 {
     /** A deployment grant can refresh only its own assignment. No credentials in the result. */
-    public function refresh(string $fingerprint): array;
+    public function refresh(string $fingerprint, bool $images = false): array;
 }

@@ -29,7 +29,8 @@ final class DeliveryContract
         return self::object([
             'request_id' => self::UUID, 'expires_at' => self::TIME,
             'expected_revision' => self::REVISION, 'input' => self::object($input + ($op===Operation::Dispatch
-                ? ['native_queue'=>['const'=>true], 'batch_limit'=>['type'=>'integer','minimum'=>1,'maximum'=>5]] : []),array_keys($input)),
+                ? ['native_queue'=>['const'=>true], 'batch_limit'=>['type'=>'integer','minimum'=>1,'maximum'=>5],
+                   'paired_author'=>['const'=>true]] : []),array_keys($input)),
         ]);
     }
 
@@ -56,7 +57,9 @@ final class DeliveryContract
             ];
             $reply = self::object(['id'=>self::UUID, 'excerpt'=>['type'=>'string','maxLength'=>73]], ['id']);
             $following = ['type'=>'array', 'minItems'=>1, 'maxItems'=>4, 'items'=>self::object($reference+$fields)];
-            $result = self::object($result + $fields + ['reply_context'=>$reply,'following'=>$following], array_keys($reference)) + [
+            $author = self::object(['id'=>self::UUID, 'name'=>['type'=>'string']]);
+            $result = self::object($result + $fields + ['reply_context'=>$reply,'following'=>$following,
+                'paired_author'=>$author], array_keys($reference)) + [
                 'oneOf' => [['required' => ['state']], ['required' => array_keys($fields)]],
             ];
         } else {

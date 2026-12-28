@@ -27,6 +27,14 @@ $tool($active['credential'], Operation::Send, $reply, 401);
 $call(Operation::Register, $registration, 401, bearer: $key);
 $call(Operation::Enroll, $enroll, 404);
 $f->check(count($call(Operation::Devices, [])['items']) === 1, 'Independent device retained');
+$f->registry->reportDevice($f->id('phone'), (object) ['client'=>'browser','web_version'=>'v1.2.0-r28',
+    'notifications'=>'denied','capabilities'=>[]]);
+$f->sql("INSERT INTO push_replacement VALUES ('test-previous',?,now()+interval '1 hour')",[$f->id('phone')]);
+$f->sql("INSERT INTO web_push(fingerprint,context_id,sealed_endpoint) VALUES ('test-current',?,'unusable')",[$f->id('phone')]);
 $self = $call($remove, ['device_id' => $f->id('mobile')], revision: 1);
 $f->check($self['disconnected'], 'Current device withdrawn');
+$f->check(!$db->query('SELECT 1 FROM device_profile')->fetchColumn(), 'Withdrawal forgets the report');
+$f->check(!$db->query("SELECT 1 FROM web_push WHERE fingerprint='test-current'
+    UNION ALL SELECT 1 FROM push_replacement WHERE fingerprint='test-previous'")->fetchColumn(),
+    'Withdrawal forgets both current and replaceable subscriptions');
 $call(Operation::Devices, [], 403);

@@ -72,7 +72,7 @@ final readonly class Erasure
         $this->db->run("UPDATE access_context SET revoked_at = now() WHERE revoked_at IS NULL AND id IN ($affected)");
         $this->db->run("UPDATE managed_credential SET label = '…', fingerprint = gen_random_uuid()::text
             WHERE context_id IN ($affected)");
-        foreach (['management_receipt', 'list_cursor', 'web_push', 'mcp_session'] as $table) {
+        foreach (['management_receipt', 'list_cursor', 'web_push', 'push_replacement', 'mcp_session'] as $table) {
             $this->db->run("DELETE FROM $table WHERE context_id IN ($affected)");
         }
         $this->db->run("DELETE FROM device_challenge WHERE actor_id = ? OR represented_id = ? OR context_id IN ($affected)",

@@ -51,10 +51,10 @@ final readonly class WorkstationGrant implements WorkstationLeases
         });
     }
 
-    public function refresh(string $fingerprint): array
+    public function refresh(string $fingerprint, bool $images = false): array
     {
         if (!$this->source) throw Fault::denied();
-        return $this->db->transaction(function () use ($fingerprint) {
+        return $this->db->transaction(function () use ($fingerprint, $images) {
             $row = $this->db->run('WITH owned AS ('.SessionWindow::OWNED.') '.<<<'SQL'
                 SELECT w.*, o.issuer, o.device_id, extract(epoch FROM h.expires_at)::bigint AS deadline
                 FROM workstation_lease w
@@ -90,8 +90,14 @@ final readonly class WorkstationGrant implements WorkstationLeases
             if (!in_array(Operation::Dispatch,$host->operations,true) || !in_array(Operation::Send,$session->operations,true)) {
                 throw Fault::denied();
             }
-            $access->target($viewer,$row['contact_id']);
+            $target = $access->target($viewer,$row['contact_id']);
             $access->target($session,$row['recipient_id']);
+            if ($images !== in_array('image.receive.v1', $target['capabilities'], true)) {
+                $this->db->run($images
+                    ? "UPDATE contact_point SET revision=revision+1, capabilities=capabilities || '[\"image.receive.v1\"]'::jsonb WHERE id=?"
+                    : "UPDATE contact_point SET revision=revision+1, capabilities=capabilities - 'image.receive.v1' WHERE id=?",
+                    [$row['contact_id']]);
+            }
             return ['contact'=>$row['contact_id'],'instance'=>$row['instance_id'],'recipient'=>$row['recipient_id'],'until'=>$deadline];
         });
     }

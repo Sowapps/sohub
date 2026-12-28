@@ -197,6 +197,24 @@ async function reusable(page) {
     },schema);
     assert.match(results.label,/In person/);
     assert.equal(results.choice,'Nantes office');
+    const selected = await page.evaluate(()=>{
+        const host = document.createElement('div');
+        document.body.append(host);
+        const choice = {kind:'single',required:false,cards:true,label:'Choose',id:'site',options:['East','West']};
+        const form=SoHubForms.mount(host,{schema:[choice,{...choice,kind:'multiple',id:'other'}],messageId:'cards'});
+        const controls=host.querySelectorAll('.formCardChoice');
+        for (const label of controls) label.click();
+        const value=form.values();
+        form.setDisabled(true);
+        controls[0].click();
+        const after=form.values();
+        form.destroy();
+        host.remove();
+        return {value,after,invalid:SoHubFormSchema.valid([{id:'plain',label:'Text',kind:'text',required:true,cards:true}])};
+    });
+    assert.deepEqual(selected.value,{site:['West'],other:['East','West']});
+    assert.deepEqual(selected.after,selected.value);
+    assert.equal(selected.invalid,false);
     assert(!results.whilePending && results.afterUpload && !results.whileDisabled && results.destroyed);
     assert.deepEqual(results.values.file,['12345678-1000-4010-8100-000000000002']);
 }

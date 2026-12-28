@@ -51,11 +51,16 @@ class Fixture:
             assert emit({'kind': 'peer', 'author': OTHER, 'id': PEER, 'dialogue_id': PHONE, 'text': 'private'})
             assert not emit(dict(event, id=PEER))
             assert self.publish_started.wait(5)
-            assert emit({'kind': 'message', 'id': OTHER, 'text': 'é'*8192})
+            assert emit({'kind': 'message', 'id': OTHER, 'text': 'é'*8192,
+                         'paired_author': 'Éloïse "\n<mobile>&', 'images': [PHONE]})
             self.sent.set()
         stop.wait()
 
     def publish(self, kind, args):
+        if kind in ('peers', 'peer-send'):
+            if args.get('dialogue_id') == OTHER:
+                raise PermissionError('private exception')
+            return json.dumps([kind, args])
         self.publish_started.set()
         if not self.sent.wait(4):
             raise TimeoutError()
@@ -65,6 +70,10 @@ class Fixture:
 
     def close(self):
         (HERE/'closed').touch()
+
+    def photo(self, message, image):
+        assert message == OTHER and image == PHONE
+        return 'image/png', b'picture'
 
 
 def connect():
@@ -111,7 +120,23 @@ def exercise(child, directory):
     send('tools/list')
     tools = {item['name']: item for item in read()['result']['tools']}
     assert set(tools) == {'sohub_post', 'sohub_question', 'sohub_plan', 'sohub_file',
-                          'sohub_declare', 'sohub_tasks', 'sohub_task_update'}
+                          'sohub_declare', 'sohub_tasks', 'sohub_task_update', 'sohub_peers', 'sohub_peer_send',
+                          'sohub_photo'}
+    assert 'sohub_peers' in init['instructions'] and 'sohub_peers' in notice['content']
+    send('tools/call', {'name': 'sohub_peers'})
+    assert json.loads(read()['result']['content'][0]['text']) == ['peers', {}]
+    peer_send = dict(dialogue_id=PHONE, text='Explicit reply\nfrom this agent', in_reply_to=PEER)
+    for kind, args, allowed in [('peers', {}, True), ('peers', dict(dialogue_id=PHONE), True),
+                                ('peer-send', peer_send, True), ('peers', dict(notices=True), False),
+                                ('peers', dict(reply=PHONE), False), ('peer-send', dict(peer_send, reply=PEER), False),
+                                ('peer-send', dict(peer_send, target=OTHER), False),
+                                ('peer-send', dict(peer_send, text='GO'), False),
+                                ('peer-send', dict(peer_send, dialogue_id=OTHER), False)]:
+        send('tools/call', {'name': 'sohub_'+kind.replace('-', '_'), 'arguments': args})
+        answer = read()['result']
+        assert answer['isError'] == (not allowed) and 'private exception' not in str(answer)
+        if allowed:
+            assert json.loads(answer['content'][0]['text']) == [kind, args]
     assert 'sohub_plan' in init['instructions'] and 'sohub_plan' in tools['sohub_plan']['description']
     for name in ('sohub_post', 'sohub_question', 'sohub_plan', 'sohub_file'):
         assert 'reply' in tools[name]['inputSchema']['required']
@@ -138,8 +163,14 @@ def exercise(child, directory):
     args = {'reply': PHONE, 'message': 'Answer'}
     send('tools/call', {'name': 'sohub_post', 'arguments': args})
     # The listener sends an event while the transport waits inside publish().
-    assert read()['params'] == {'meta': {'type': 'mobile', 'message': OTHER}, 'content': 'é'*8192}
+    assert read()['params'] == {'meta': {'type': 'mobile', 'message': OTHER, 'author': 'Éloïse mobile',
+                                        'images': PHONE}, 'content': 'é'*8192}
     assert json.loads(read()['result']['content'][0]['text']) == ['reply', args]
+    assert call('sohub_photo', reply=OTHER, image_id=PHONE)['content'] == [
+        {'type': 'image', 'mimeType': 'image/png', 'data': 'cGljdHVyZQ=='}]
+    for source, image in [(PHONE, PHONE), (PEER, PHONE), (OTHER, OTHER)]:
+        assert call('sohub_photo', reply=source, image_id=image)['isError']
+    assert call('sohub_file', reply=OTHER, file_id=PHONE)['isError']
     for name, kind, extra in [('sohub_question', 'question', {'message': 'Choose', 'form': [QUESTION]}),
                               ('sohub_question', 'question', {'message': 'Example', 'form': [ACTION, QUESTION]}),
                               ('sohub_plan', 'plan', {'plan': PLAN}),

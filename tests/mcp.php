@@ -44,6 +44,8 @@ $f->check(count($legacyTools) === 5, 'Legacy discovery');
 $args = ['name' => 'sohub_1_devices_list_v1', 'arguments' => ['limit' => 2]];
 $call = $root + ['method' => 'tools/call', 'params' => $args];
 $reference = $f->api('phone', 'devices.list.v1?limit=2', 200);
+$f->check(($reference['result']['items'][0]['profile']['notifications'] ?? null) === 'denied',
+    'MCP and API comparison includes the current device report');
 $f->check($post($call, 200, $legacy)[0]['result']['structuredContent'] === $reference, 'Legacy and API parity');
 $post(['jsonrpc' => '2.0', 'method' => 'notifications/cancelled', 'params' => ['requestId' => 42]], 202, $legacy);
 $delete = Request::create('/mcp', 'DELETE', server: $legacy + ['HTTP_AUTHORIZATION' => 'Bearer test-mcp-phone']);
@@ -57,6 +59,8 @@ $direct = $post($call, 200, $headers)[0];
 $f->check($direct['result']['structuredContent'] === $reference && $direct['id'] === 42
     && $direct['result']['resultType'] === 'complete', 'Modern first call without discovery or client info');
 $f->check(json_decode($direct['result']['content'][0]['text'], true) === $reference, 'MCP text representation');
+$other = $post($call, 200, $headers, 'other')[0]['result']['structuredContent'];
+$f->check(!array_column($other['result']['items'], 'profile'), 'A second person cannot read the report through MCP');
 foreach (['HTTP_MCP_NAME' => 'wrong', 'HTTP_MCP_METHOD' => 'tools/list', 'HTTP_MCP_PROTOCOL_VERSION' => '2025-11-25'] as $name => $bad) {
     $f->check($post($call, 400, [$name => $bad] + $headers)[0]['error']['code'] === -32020, 'Header disagreement');
 }

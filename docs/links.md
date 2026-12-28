@@ -11,7 +11,38 @@ On a lost acknowledgement response the host can retry the identical proof once i
 
 `scripts/dev/links.py` manages several independent Codex or Claude Code sessions, each running in its own tmux pane. It is separate from `forge-link.py` and its `local/forge/link.conf`, and uses the same Compose service and environment. Each profile has its own configuration, ledger, private log and dedicated tmux controller. A pipe from `scripts/offer.php` to `scripts/link.php` carries the one-time host credential. Python never receives it.
 
-The controller does not choose or launch an agent. You start the client yourself in a tmux pane, then describe it in a profile. Python never reads the screen and never sends input. It only asks tmux for pane metadata and reads `/proc`. `scripts/link.php` still enforces the exact executable process, the pinned transcript and editor safety.
+By default, start the client yourself and describe it in a profile. An optional [folder declaration](#folder-agents) lets its owner request the project's common launcher from Messages. The relay controller still reads only process and terminal metadata. `scripts/link.php` enforces the exact executable process, the pinned transcript and editor safety.
+
+## Folder agents
+
+The development guard can advertise up to 32 agents on its own host. It needs the existing private enrollment directory, a deployed `scripts/agents.php` and the [managed links guard](#managed-local-profiles) running the updated code. A project folder is a direct sibling of this checkout. Only a project whose owner has approved its wrapper for unattended launch is eligible. Review that wrapper, its dependencies, the default conversation and its use of `forge agent start CODE -- …` without any arguments from Messages. Pin the reviewed wrapper with `sha256sum scripts/dev/adp.sh` in the relevant project. A change requires another review.
+
+Place an array in private `local/forge/agents.json` with mode 0600. The links directory and its parent use 0700. Use the existing actor, organization and owner device source contact IDs. Keep this file and those identifiers off the public repository.
+
+```json
+[{
+  "root": "studio",
+  "code": "ADP",
+  "sha256": "REVIEWED_WRAPPER_DIGEST",
+  "server": "Workshop",
+  "project": "Studio",
+  "label": "Studio Codex",
+  "actor": "ACCOUNT_UUID",
+  "org": "ORGANIZATION_UUID",
+  "source": "OWNER_SOURCE_UUID",
+  "profile": "studio"
+}]
+```
+
+`root` uses the same short slug syntax as a [profile](#profile). The code uses up to 20 uppercase letters, digits, underscores or hyphens. The sole entry point is `scripts/dev/<lowercase code>.sh` in that project. The guard checks ownership, permissions and the digest again before executing the wrapper with Bash, no arguments and no terminal. It accepts no commands, arguments or paths from the phone. Keep server and folder labels unique per project and use one name per agent in the folder.
+
+Omit `profile` for terminal-only access. To follow an existing chat, supply the matching managed profile name and its `launcher.json`. Its actor, organization, labels, project and code must agree. The usual guard continues recovery on its regular pass. Only the exact active endpoint, thread, owner source, current grants and a recent activity observation enable **Open**. A launch never grants access, creates an enrollment or changes filing. A deliberate stop still needs the ordinary link procedure.
+
+In Messages, expand Server and folder, select both values and choose **Start** for a stopped agent. A second press on the same observation cannot create another request. The guard checks identity again and consumes the request before invoking the wrapper. A changed declaration, a stale observation, another source or a lost grant blocks the launch. A running terminal never accepts a launch request. Wait for its verified connection, then choose **Open**. If the link is missing, verify the existing profile and its authorization on the host. **Check** only refreshes status.
+
+An unreadable profile disables its own entry. An invalid or ambiguous declaration file still blocks processing. If the guard stops reporting for a minute, Messages marks the server unreachable. Only the owner's previous labels remain visible. Expired buttons and pending requests cannot launch an agent after recovery. After a lost receipt inspect the latest status before deciding again. A failed start requires a new stopped observation before retrying. To withdraw all entries, publish an empty array and check that the options disappear.
+
+Run `bash scripts/dev/checks.sh offers` for the HTTP and isolated wrapper exercises. Run the browser check with `SOHUB_BROWSER_ONLY=locations` for filtering, duplicate presses, expired observations, [read-only states](design/agents-status-r28.html) and chat selection. These checks use a substitute launcher and never prove a real cross-project launch.
 
 ## Profile
 

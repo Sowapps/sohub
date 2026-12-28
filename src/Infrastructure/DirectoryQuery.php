@@ -57,8 +57,11 @@ final readonly class DirectoryQuery implements Directory
         $sql = match ($operation) {
             Operation::Devices => <<<'SQL'
                 SELECT r.id, r.revision, r.name,
-                    CASE WHEN r.owner_id IS NULL THEN 'organization' ELSE 'person' END AS owner_kind
+                    CASE WHEN r.owner_id IS NULL THEN 'organization' ELSE 'person' END AS owner_kind,
+                    p.report || jsonb_build_object('synced_at',
+                        to_char(p.synced_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')) AS profile
                 FROM device r JOIN allowed_device g ON g.device_id = r.id
+                LEFT JOIN device_profile p ON p.device_id = r.id AND r.owner_id IS NOT NULL
                 WHERE r.revoked_at IS NULL AND (r.owner_id IS NULL OR r.owner_id = :person)
                 SQL,
             Operation::Contacts => <<<SQL
@@ -140,6 +143,13 @@ final readonly class DirectoryQuery implements Directory
         $items = $this->db->run($sql, $params)->fetchAll(PDO::FETCH_ASSOC);
         $result = $cursor->finish($items);
         foreach ($items as $index => $item) {
+            if ($operation === Operation::Devices) {
+                if (isset($item['profile'])) {
+                    $items[$index]['profile'] = json_decode($item['profile'], true, flags: JSON_THROW_ON_ERROR);
+                } else {
+                    unset($items[$index]['profile']);
+                }
+            }
             if (isset($item['capabilities'])) {
                 $items[$index]['capabilities'] = json_decode($item['capabilities'], flags: JSON_THROW_ON_ERROR);
                 if (!$web || !isset($item['first_unread_id'])) unset($items[$index]['first_unread_id']);

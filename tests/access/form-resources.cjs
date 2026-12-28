@@ -78,10 +78,26 @@ module.exports=async function fileField(context,base) {
         assert.deepEqual(offsets,[0,1048576,1048576]);
         await choose.setInputFiles(path.resolve(__dirname,'../../web/icon-192.png'));
         await page.locator('.formSample img').waitFor();
+        await page.evaluate(()=>{
+            const create=URL.createObjectURL,release=URL.revokeObjectURL;
+            window.testPdfPreviews=new Map();
+            URL.createObjectURL=blob=>{
+                const url=create(blob);
+                testPdfPreviews.set(url,blob);
+                return url;
+            };
+            URL.revokeObjectURL=url=>{testPdfPreviews.delete(url);release(url)};
+        });
         await choose.setInputFiles({name:'piece.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.6\n%%EOF')});
         await page.locator('.formSample').filter({hasText:'PDF'}).waitFor();
+        const link=page.locator('.formSample a');
+        assert.equal(await link.getAttribute('rel'),'noopener noreferrer');
+        const preview=await link.getAttribute('href');
+        assert.match(preview,/^blob:/);
+        assert.equal(await page.evaluate(url=>testPdfPreviews.get(url).text(),preview),'%PDF-1.6\n%%EOF');
         assert.equal(await page.locator('iframe,object,embed').count(),0);
         await page.locator('.formFileRow').last().locator('button').last().click();
+        assert.equal(await page.evaluate(url=>testPdfPreviews.has(url),preview),false);
         await page.waitForFunction(()=>editor.validate() && editor.payload().answers[0].values.length===2);
         await page.waitForResponse(r=>r.url().endsWith(key) && r.request().method()==='POST');
         assert.equal(draft.values.proof.length,2);

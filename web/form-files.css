@@ -10,4 +10,5 @@
 .formFileRow :is(span,progress,.formSample) { width:100%; overflow-wrap:anywhere; min-width:0 }
 .formFileRow button { min-height:44px; flex:1 }
 .formSample img { max-width:100%; max-height:96px; border-radius:8px }
+.formSample a { display:flex; align-items:center; min-height:44px; color:var(--accent) }
 .formSample pre { max-height:6em; overflow:auto; white-space:pre-wrap; font-size:.875em }

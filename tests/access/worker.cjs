@@ -11,10 +11,14 @@ const registration = {
     showNotification: async (name, value) => alerts.push({name, ...value})
 };
 const self = {registration, addEventListener: (name, callback) => { listeners[name] = callback; }};
-vm.runInNewContext(fs.readFileSync(__dirname + '/../../web/worker.js', 'utf8'), {
+const wakes=[], saved=new Map();
+const storage = {put:async(k,v)=>saved.set(k,await v.text()), delete:async k=>saved.delete(k)};
+const context = {
+    caches:{open:async()=>storage}, crypto:require('node:crypto').webcrypto, TextEncoder, Response,
     self, clients: {openWindow: async path => opened.push(path)}, URLSearchParams,
     AbortSignal, setTimeout:fn=>fn(),
-    fetch: async () => {
+    fetch: async (_,options) => {
+        wakes.push(JSON.parse(options.body).request_id);
         calls++;
         const status=responses.shift()??200;
         if (status===0) throw Error('Network change');
@@ -22,7 +26,8 @@ vm.runInNewContext(fs.readFileSync(__dirname + '/../../web/worker.js', 'utf8'), 
         if (status===-2) { endpoint='changed during retry'; throw Error('Disconnected'); }
         return {status:status===-1?200:status, json: async () => result};
     }
-});
+};
+vm.runInNewContext(fs.readFileSync(__dirname + '/../../web/worker.js', 'utf8'), context);
 function fire(name, notification) {
     return new Promise(resolve => listeners[name]({waitUntil: resolve, notification}));
 }
@@ -47,8 +52,55 @@ function fire(name, notification) {
         calls=0; endpoint='test'; responses=sequence;
         await fire('push');
         assert.equal(calls,requests);
+        assert.match(wakes.at(-1),/^[\da-f-]{36}$/);
+        if (calls === 2) assert.equal(wakes.at(-1),wakes.at(-2));
+        assert.notEqual(wakes.at(-1),wakes.at(-1-calls));
         assert.equal(alerts.length-before,shown);
     }
     console.log('Subscription changes and expired access during retry suppressed');
+
+    endpoint='test'; responses=[];
+    result = {title:'Your reply is needed', contact:'peer', view:'viewer', reply:true};
+    await fire('push');
+    assert.equal(alerts.at(-1).tag,'peer:reply');
+    assert.equal(alerts.at(-1).renotify,true);
+
+    // Recovery: nothing without permission, nothing new without the server's confirmation.
+    const posts=[], subscribed=[];
+    let held=true;
+    context.fetch=async (url,options)=>{ posts.push(JSON.parse(options.body)); return {status:200,json:async()=>({enabled:held})}; };
+    registration.pushManager.getSubscription=async()=>null;
+    registration.pushManager.subscribe=async options=>{ subscribed.push(options); return {endpoint:'new'}; };
+    const change=extra=>new Promise(resolve=>listeners.pushsubscriptionchange({waitUntil:resolve,
+        oldSubscription:{endpoint:'old',options:{applicationServerKey:'key'}},...extra}));
+    self.Notification={permission:'denied'};
+    await change();
+    assert.equal(posts.length+subscribed.length,0);
+    self.Notification.permission='granted';
+    held=false;
+    await change();
+    assert.equal(posts.length,1);
+    assert.equal(subscribed.length,0);
+    held=true; posts.length=0;
+    await change();
+    assert.equal(subscribed.length,1);
+    assert.deepEqual(posts.map(post=>[post.action,post.endpoint,post.previous]),
+        [['recover','old',undefined],['recover','new','old']]);
+    posts.length=0;
+    await change({newSubscription:{endpoint:'given'}});
+    assert.equal(subscribed.length,1);
+    assert.deepEqual(posts.map(post=>[post.endpoint,post.previous]),[['given','old']]);
+    assert.equal(saved.size,0);
+    context.fetch=async()=>{ throw Error('Offline'); };
+    await change({newSubscription:{endpoint:'some-new-endpoint'}});
+    assert.equal(saved.size,1);
+    const cached=saved.get('/app/push/rotation');
+    assert(!cached.includes('some-new-endpoint') && !cached.includes('old'));
+    assert.match(JSON.parse(cached).previous,/^sha256:[0-9a-f]{64}$/);
+    context.fetch=async()=>({status:200,json:async()=>({enabled:false,replaceable:true})});
+    await change();
+    assert.equal(subscribed.length,2);
+    assert.equal(saved.size,1);
+    console.log('Permission-bound subscription recovery checks passed');
     console.log('Notification wake and click checks passed');
 })();

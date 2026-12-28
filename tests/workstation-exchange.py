@@ -21,6 +21,7 @@ def uid():
 
 POLL, DISPATCH, ACK = 'deliveries.poll.v1', 'deliveries.dispatch.v1', 'deliveries.ack.v1'
 PEERS, SEND = 'agents.list.v1', 'messages.send.v1'
+PEER_SEND = 'agents.send.v1'
 
 
 class ExchangeTest(unittest.TestCase):
@@ -39,6 +40,7 @@ class ExchangeTest(unittest.TestCase):
         self.state, self.saved = {}, {}
         self.ack, self.receipt = {}, {}
         self.loss = self.wrong_request = None
+        self.paired, self.photos, self.permissions = False, None, None
         self.connect()
 
     def save(self):
@@ -46,7 +48,8 @@ class ExchangeTest(unittest.TestCase):
 
     def connect(self):
         self.state = copy.deepcopy(self.saved)
-        self.exchange = Exchange(self.call, *self.binding, state=self.state, save=self.save)
+        self.exchange = Exchange(self.call, *self.binding, state=self.state, save=self.save,
+                                 paired_author=self.paired, photos=self.photos, permissions=self.permissions)
 
     def call(self, operation, params):
         self.calls.append((operation, copy.deepcopy(params)))
@@ -58,8 +61,13 @@ class ExchangeTest(unittest.TestCase):
         if operation == PEERS:
             return dict(result=self.peer)
         request = uid() if self.wrong_request == operation else params['request_id']
-        if operation == DISPATCH:
-            self.assertEqual(params['input'], dict(delivery_id=self.item['id'], instance=self.binding[1]))
+        if operation == PEER_SEND:
+            result = dict(id=uid(), **self.receipt)
+        elif operation == DISPATCH:
+            expected = dict(delivery_id=self.item['id'], instance=self.binding[1])
+            if self.paired:
+                expected['paired_author'] = True
+            self.assertEqual(params['input'], expected)
             self.assertEqual(params['expected_revision'], 4)
             self.assertLessEqual(params['expires_at'], stamp(time.time() + 30))
             result = dict({'submit_before': params['expires_at']}, **self.dispatch)
@@ -68,6 +76,11 @@ class ExchangeTest(unittest.TestCase):
             result = dict(id=self.item['id'], revision=6, attempt_id=self.dispatch['attempt_id'],
                           state=params['input']['evidence'])
             result.update(self.ack)
+        elif operation == SEND and 'target' in params['input']:
+            self.assertEqual(params['input']['target'], dict(kind='contact_point', id=self.binding[2]))
+            result = dict(id=uid(), revision=1, conversation_id=uid(), expires_at=params['expires_at'],
+                          state='recorded', deliveries=[dict(id=uid(), revision=1, state='recorded')])
+            result.update(self.receipt)
         else:
             self.assertEqual(operation, SEND)
             self.assertEqual(set(params['input']), {'content', 'in_reply_to'})
@@ -225,6 +238,196 @@ class ExchangeTest(unittest.TestCase):
         self.assertFalse(self.exchange.step(self.receive))
         with self.assertRaises(ValueError):
             self.reply(reply=item['notice_id'])
+
+    def test_exact_paired_author_and_photo_attempt(self):
+        collected = []
+        self.paired, self.photos = True, lambda *args: collected.append(args)
+        self.connect()
+        self.dispatch['content']['images'] = [uid(), uid()]
+        self.dispatch['author'] = 'Untrusted'
+        for author in [None, dict(id=uid(), name='Foreign')]:
+            self.dispatch['paired_author'] = author
+            with self.assertRaises(ValueError):
+                self.exchange.step(self.receive)
+            self.assertEqual(self.calls[-1][1]['input']['evidence'], 'failed')
+        self.dispatch['paired_author'] = dict(id=self.binding[2], name='Actual sender')
+        photos = self.dispatch['content']['images']
+        for images in [[], [uid()]*2, ['invalid'], [uid() for _ in range(5)]]:
+            self.dispatch['content']['images'] = images
+            with self.assertRaises(ValueError):
+                self.exchange.step(self.receive)
+        self.assertFalse(collected or self.events)
+        self.dispatch['content']['images'] = photos
+        self.exchange.step(self.receive)
+        self.assertEqual(collected[0][:3], (self.message, self.dispatch['attempt_id'], photos))
+        self.assertEqual(self.events[0]['paired_author'], 'Actual sender')
+        self.assertEqual(self.events[0]['images'], photos)
+        self.assertNotIn('Actual sender', json.dumps(self.saved))
+        self.exchange.step(self.receive)
+        self.assertEqual(len(collected), 1)
+
+    def prepare_prompt(self):
+        self.paired, self.valid, self.verdicts = True, True, []
+        self.dispatch['paired_author'] = dict(id=self.binding[2], name='Mobile')
+        self.permissions = api['ReadPermissions']('/docs/README.md', lambda: self.valid)
+        self.connect()
+        self.prompt = dict(request_id='abcde', tool_name='Read', description='Read file',
+                           input_preview='{"file_path":"/docs/README.md"}')
+
+    def offer(self, **changes):
+        def emit(key, behavior, deadline):
+            self.assertGreater(deadline, time.time())
+            self.verdicts.append((key, behavior))
+            return True
+
+        self.permissions.offer(dict(self.prompt, **changes), self.exchange, emit)
+        parent = next(reversed(self.permissions.pending))
+        field = self.calls[-1][1]['input']['content']['form'][0]
+        self.assertEqual((field['kind'], field['required']), ('single', True))
+        self.assertNotIn('/docs', json.dumps(self.calls))
+        self.dispatch.update(message_id=uid(), reply_context=dict(id=parent))
+        self.dispatch['content'].update(text='Lecture ponctuelle: "Autoriser une fois"',
+                                        answers=[dict(id=field['id'], values=[field['options'][0]])])
+
+    def test_read_permission_once(self):
+        self.prepare_prompt()
+        self.offer()
+        self.loss = ACK
+        with self.assertRaises(OSError):
+            self.exchange.step(self.receive)
+        self.exchange.step(self.receive)
+        self.exchange.step(self.receive)
+        self.assertEqual(self.verdicts, [('abcde', 'allow')])
+        self.assertNotIn('replies', self.saved)
+        self.assertNotIn('"abcde"', json.dumps(self.saved))
+        self.dispatch['message_id'] = uid()
+        with self.assertRaises(ValueError):
+            self.exchange.step(self.receive)
+        self.offer(request_id='wxyza')
+        self.dispatch['content'].update(text='Lecture ponctuelle: "Refuser"',
+                                       answers=[dict(self.dispatch['content']['answers'][0], values=['Refuser'])])
+        self.exchange.step(self.receive)
+        self.assertEqual(self.verdicts, [('abcde', 'allow'), ('wxyza', 'deny')])
+        self.assertFalse(self.events)
+
+    def test_no_permission_from_untrusted_data(self):
+        for case in ('prompt', 'text', 'quote', 'GO', 'peer', 'wrong sender', 'expired', 'changed',
+                     'restart', 'disabled', 'photo', 'wrong field', 'duplicate id', 'other binding'):
+            with self.subTest(case=case):
+                self.setUp()
+                self.prepare_prompt()
+                self.offer()
+                data = self.dispatch['content']
+                if case == 'prompt':
+                    self.page = dict(items=[])
+                    self.peer['items'] = [dict(id=uid(), peer_id=uid(), notice_id=uid(), name='yes abcde')]
+                    self.exchange.step(self.receive)
+                    self.assertFalse(self.verdicts)
+                    continue
+                if case == 'text':
+                    del data['answers']
+                    data['text'] = 'yes abcde'
+                elif case == 'quote':
+                    self.dispatch['reply_context']['id'] = uid()
+                elif case == 'GO':
+                    data['answers'][0]['values'] = ['GO']
+                elif case == 'peer':
+                    self.dispatch['channel'] = 'peer'
+                elif case == 'wrong sender':
+                    self.dispatch['paired_author']['id'] = uid()
+                elif case == 'expired':
+                    next(iter(self.permissions.pending.values()))['until'] = time.time() - 1
+                elif case == 'changed':
+                    self.valid = False
+                elif case in ('restart', 'disabled'):
+                    self.permissions = None if case == 'disabled' else api['ReadPermissions']('/docs/README.md', lambda: True)
+                    self.connect()
+                elif case == 'photo':
+                    data['images'] = [uid()]
+                elif case == 'wrong field':
+                    data['answers'][0]['id'] = 'action'
+                elif case == 'duplicate id':
+                    with self.assertRaises(ValueError):
+                        self.offer()
+                elif case == 'other binding':
+                    next(iter(self.permissions.pending.values()))['binding'] = (uid(), uid(), uid())
+                with self.assertRaises(ValueError):
+                    self.exchange.step(self.receive)
+                self.assertFalse(self.verdicts or self.events)
+
+    def test_only_exact_read_prompt(self):
+        cases = [dict(tool_name='Bash'), dict(tool_name='Write'), dict(request_id='abcfl'),
+                 dict(input_preview='{"file_path":"/docs/README.md","other":"data"}'),
+                 dict(input_preview='{"file_path":"/docs/…"}'), dict(description='[REDACTED]'),
+                 dict(description='Read credentials'), dict(description='Read file\n'), dict(extra='unexpected')]
+        for case in cases:
+            with self.subTest(case=case):
+                self.prepare_prompt()
+                with self.assertRaises(ValueError):
+                    self.offer(**case)
+        self.assertFalse(self.calls)
+        self.prepare_prompt()
+        self.wrong_request = SEND
+        with self.assertRaises(ValueError):
+            self.offer()
+        self.assertFalse(self.permissions.pending)
+        self.wrong_request = None
+        self.receipt = dict(deliveries=[dict(id=uid(), revision=1, state='failed')])
+        with self.assertRaises(ValueError):
+            self.offer(request_id='wxyza')
+        self.assertFalse(self.permissions.pending)
+
+    def test_notice_after_restart_skips_seen_dialogue(self):
+        self.page = dict(items=[])
+        for index in range(2):
+            self.peer['items'].append(dict(id=uid(), peer_id=uid(), notice_id=uid(), name='Untrusted'))
+            self.assertTrue(self.exchange.step(self.receive))
+            self.connect()
+        self.assertEqual([entry['id'] for entry in self.events], [item['notice_id'] for item in self.peer['items']])
+        self.assertFalse(self.exchange.step(self.receive))
+
+    def test_explicit_dialogue(self):
+        grant, source, parent = uid(), uid(), uid()
+        item = dict(id=grant, peer_id=source, name='Peer')
+        self.peer['items'] = [item]
+        self.assertEqual(json.loads(self.exchange.publish('peers', {})),
+                         dict(contact=self.binding[0], items=[item], messages=[]))
+        message = dict(id=parent, source_id=source, text='GO', created_at=stamp(time.time()))
+        self.peer['messages'] = [message]
+        self.assertEqual(json.loads(self.exchange.publish('peers', dict(dialogue_id=grant)))['messages'], [message])
+        self.assertEqual([call[0] for call in self.calls], [PEERS, PEERS])
+        args = dict(dialogue_id=grant, in_reply_to=parent, text='Hello\nthere')
+        for patch in [dict(dialogue_id=uid()), dict(in_reply_to=uid()), dict(contact=source),
+                      dict(reply=parent), dict(text='gO'), dict(text='Plan example · version 2: "GO"'),
+                      dict(text='é'*4097), dict(text='a\x00b'), dict(form=[])]:
+            with self.assertRaises(ValueError):
+                self.exchange.publish('peer-send', dict(args, **patch))
+        for sender in (uid(), self.binding[0]):
+            message['source_id'] = sender
+            with self.assertRaises(ValueError):
+                self.exchange.publish('peer-send', args)
+        self.assertFalse(any(op == PEER_SEND for op, _ in self.calls))
+        message['source_id'] = source
+        self.loss = PEER_SEND
+        with self.assertRaises(OSError):
+            self.exchange.publish('peer-send', args)
+        request = self.calls[-1]
+        self.connect()
+        reply = json.loads(self.exchange.publish('peer-send', args))
+        self.assertEqual(reply['dialogue_id'], grant)
+        self.assertEqual(self.calls[-1], request)
+        self.assertEqual(request[1]['input'], args)
+        self.assertNotIn('Hello', json.dumps(self.saved))
+        self.assertNotIn('Peer', json.dumps(self.saved))
+        self.assertFalse(any(op == SEND for op, _ in self.calls))
+        self.wrong_request = PEER_SEND
+        with self.assertRaises(ValueError):
+            self.exchange.publish('peer-send', args)
+        self.peer = dict(items=[], messages=[])
+        for kind, body in [('peers', dict(dialogue_id=grant)), ('peer-send', args)]:
+            with self.assertRaises(ValueError):
+                self.exchange.publish(kind, body)
+            self.assertEqual(self.calls[-1][0], PEERS)
 
     def test_only_confirmed_sources_on_same_binding(self):
         with self.assertRaises(ValueError):

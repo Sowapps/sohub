@@ -24,6 +24,8 @@ try {
     $run(__DIR__.'/ports.php');
     $run(__DIR__.'/versioning.php');
     $run(__DIR__.'/directory.php');
+    $run(__DIR__.'/device-profile.php');
+    $run(__DIR__.'/device-report.php');
     $run(__DIR__.'/mcp.php');
     $run(__DIR__.'/admission.php');
     $run(__DIR__.'/integrity.php');

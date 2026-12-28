@@ -102,6 +102,7 @@ $connection = static function () use ($offers, $escape, $label) {
     <script defer src="/app/terminal-draft.js"></script><?php endif ?>
     <script defer src="/app/dictation.js"></script>
     <script defer src="/app/scope.js"></script>
+    <?php if ($can(Operation::Devices) && $viewer->source): ?><script defer src="/app/device-profile.js"></script><?php endif ?>
     <script defer src="/app/install.js"></script>
     <?php if ($can(Operation::Enroll) && $viewer->source): ?><script defer src="/app/offer.js"></script><?php endif ?>
 </head>
@@ -245,6 +246,13 @@ $connection = static function () use ($offers, $escape, $label) {
                 <label><?= $label('placeServer') ?><select id="placeServer"><option value=""><?= $label('placeAll') ?></option></select></label>
                 <label><?= $label('placeProject') ?><select id="placeProject"><option value=""><?= $label('placeAll') ?></option></select></label>
                 <button type="button" id="placeReset" disabled><?= $label('placeReset') ?></button>
+                <?php if ($can(Operation::Enroll) && $viewer->administrator && $viewer->canChooseTiming()): ?>
+                <section id="folderAgents" hidden>
+                    <h2><?= $label('folderAgents') ?></h2>
+                    <p role="status"></p>
+                    <div></div>
+                </section>
+                <?php endif ?>
             </details>
             <p id="placeStatus" role="status"></p>
             <?php if ($can(Operation::History)): ?>

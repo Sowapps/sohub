@@ -13,10 +13,24 @@ final readonly class WebInbox
 {
     public function __construct(private Database $db) {}
 
+    private const string QUESTION = <<<'SQL'
+        jsonb_exists(m.content, 'form')
+        AND NOT EXISTS (SELECT 1 FROM form_resolution r WHERE r.message_id = m.id)
+        AND NOT EXISTS (SELECT 1 FROM message a WHERE a.in_reply_to = m.id AND jsonb_exists(a.content, 'answers'))
+        SQL;
+
+    // Choose before the page boundary. An unanswered request behind a full page of ordinary
+    // messages still wins. The second probe coalesces ordinary messages to their newest one.
+    public function nextAlert(Context $caller, ?string $after): ?array
+    {
+        return $this->pending($caller, alertsOnly:true, alertsAfter:$after, questionsOnly:true)['items'][0]
+            ?? $this->pending($caller, alertsOnly:true, newest:true, alertsAfter:$after)['items'][0] ?? null;
+    }
+
     // Reading the envelope alone does not establish receipt. The authenticated
     // browser acknowledges the exact version it decoded in a second request.
     public function pending(Context $caller, ?string $peer = null, ?string $delivery = null, bool $alertsOnly = false,
-        bool $newest = false): array
+        bool $newest = false, ?string $alertsAfter = null, bool $questionsOnly = false): array
     {
         if (!$caller->source || !in_array(Operation::History, $caller->operations, true)
             || !in_array(Operation::Inbox, $caller->operations, true)) {
@@ -31,13 +45,18 @@ final readonly class WebInbox
         $origin = PendingReceipt::ORIGIN;
         $available = PendingReceipt::AVAILABLE;
         $recoverable = PendingReceipt::RECOVERABLE;
+        $question = $alertsOnly ? self::QUESTION : 'false';
+        $filter = $questionsOnly ? ' AND ('.self::QUESTION.')' : '';
+        $bound = $alertsAfter ? ' AND d.id > ?::uuid' : '';
+        $limit = $alertsOnly ? 1 : 20;
         $items = [];
         do {
             // The shared inbox starts at its newest page. Lock a page in the
             // same order as grouped receipts, even when reading backwards.
             $rows = $this->db->run(<<<SQL
                 WITH page AS (
-                SELECT m.*, a.context_id, a.delegation_id, a.session_id, d.id AS delivery_id, d.revision AS delivery_revision
+                SELECT m.*, a.context_id, a.delegation_id, a.session_id, d.id AS delivery_id, d.revision AS delivery_revision,
+                    ($question) AS needs_reply
                 FROM delivery d JOIN message m ON m.id = d.message_id
                 JOIN message_audit a ON a.message_id = m.id
                 JOIN contact_point p ON p.id = m.target_id AND p.instance_id = m.target_instance_id
@@ -54,14 +73,15 @@ final readonly class WebInbox
                     )
                     AND NOT EXISTS (SELECT 1 FROM host_binding b WHERE b.target_id = p.id AND b.revoked_at IS NULL)
                     AND NOT EXISTS (SELECT 1 FROM delivery_attempt t WHERE t.delivery_id = d.id)
-                    AND d.id {$comparison} ?::uuid
-                ORDER BY d.id {$direction} LIMIT 20
+                    AND d.id {$comparison} ?::uuid $bound $filter
+                ORDER BY d.id {$direction} LIMIT $limit
                 )
                 SELECT page.* FROM page JOIN delivery lock_row
                     ON lock_row.id=page.delivery_id AND lock_row.revision=page.delivery_revision
                 ORDER BY lock_row.id FOR UPDATE OF lock_row
                 SQL, [$caller->id, $caller->organization, $caller->source, $peer, $delivery,
-                    $alertsOnly ? 'false' : 'true', $alertsOnly ? 'false' : 'true', $after])->fetchAll(PDO::FETCH_ASSOC);
+                    $alertsOnly ? 'false' : 'true', $alertsOnly ? 'false' : 'true', $after,
+                    ...($alertsAfter ? [$alertsAfter] : [])])->fetchAll(PDO::FETCH_ASSOC);
             if ($newest) $rows = array_reverse($rows);
             foreach ($rows as $row) {
                 $after = $row['delivery_id'];
@@ -74,12 +94,16 @@ final readonly class WebInbox
                     }
                     continue;
                 }
+                if ($alertsOnly) {
+                    return ['items'=>[['id'=>$row['delivery_id'], 'contact_point_id'=>$row['source_id'],
+                        'reply'=>$row['needs_reply']]]];
+                }
                 $items[] = ['id' => $row['delivery_id'], 'revision' => $row['delivery_revision'],
                     'contact_point_id' => $row['source_id'], 'message_id' => $row['id'],
                     'text' => json_decode($row['content'], flags: JSON_THROW_ON_ERROR)->text];
                 if (count($items) === 20) break 2;
             }
-        } while (count($rows) === 20);
+        } while (count($rows) === $limit);
         return ['items' => $newest ? array_reverse($items) : $items];
     }
 

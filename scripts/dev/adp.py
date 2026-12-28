@@ -192,6 +192,8 @@ def require_owner(record, native=True):
             raise ValueError('Divergent plan')
     if current.get('tags') != record.get('tags'):
         raise ValueError('Divergent tags')
+    if current.get('baseline') != record.get('baseline'):
+        raise ValueError('Divergent approved baseline')
 
 
 @contextmanager
@@ -241,6 +243,8 @@ def activate(directory, plan):
         if (record['plan'] != plan or record['approval'] != 'GO' or not record['evidence'].strip()
                 or not record['scope'] or record['base'] != git('rev-parse','HEAD')):
             raise ValueError('Unverified plan')
+        if 'edit' in record['scope']:
+            runpy.run_path(str(ROOT/'scripts/dev/evidence.py'))['baseline'](directory, record)
         intent = card_intent(record)
         if intent:
             record['card_receipt_request'] = intent

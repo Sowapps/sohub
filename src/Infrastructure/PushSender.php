@@ -57,11 +57,11 @@ final readonly class PushSender
         return 'vapid t='.$unsigned.'.'.self::encode($signature).', k='.$this->public;
     }
 
-    public function send(string $endpoint): int
+    public function send(string $endpoint, bool $urgent = false): int
     {
         $options = stream_context_create(['http' => ['method' => 'POST', 'follow_location' => 0,
             'timeout' => 4, 'ignore_errors' => true, 'header' => [
-                'TTL: 60', 'Content-Length: 0', 'Authorization: '.$this->authorization($endpoint),
+                'TTL: 60', 'Urgency: '.($urgent ? 'high' : 'normal'),'Content-Length: 0', 'Authorization: '.$this->authorization($endpoint),
             ]]]);
         $stream = @fopen($endpoint, 'rb', false, $options);
         if (!$stream) {

@@ -22,10 +22,18 @@ const phone = (() => {
     const base = 'http://127.0.0.1:47821', secret = 'sohub.phone.v1', choice = 'sohub.phone.speech';
     const read = key => { try { return localStorage.getItem(key); } catch { return null; } };
     const keep = (key, value) => { try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key,value); } catch {} };
-    const given = new URLSearchParams(location.hash.slice(1)).get('phone');
+    const launch = new URLSearchParams(location.hash.slice(1)), given = launch.get('phone');
+    let introduction;
     if (given !== null) {
         // The browser itself names the application that opened this page. A link or another application cannot give a secret.
-        if (/^[0-9a-f]{48}$/.test(given) && document.referrer.replace(/\/$/,'') === 'android-app://com.sowapps.sohub') keep(secret,given);
+        if (/^[0-9a-f]{48}$/.test(given) && document.referrer.replace(/\/$/,'') === 'android-app://com.sowapps.sohub') {
+            keep(secret,given);
+            introduction = {client:'android', system:'Android'};
+            const apk = launch.get('apk'), model = launch.get('model'), android = launch.get('android');
+            if (apk && apk.length <= 32 && /^v\d+\.\d+\.\d+(-r\d+)?$/.test(apk)) introduction.apk_version = apk;
+            if (model && /^[A-Za-z0-9][-A-Za-z0-9 ._()+]{0,63}$/.test(model)) introduction.model = model;
+            if (android && /^\d{1,2}$/.test(android)) introduction.system += ' '+android;
+        }
         history.replaceState(history.state,'',location.pathname+location.search);
     }
     let rest = 0;
@@ -55,6 +63,8 @@ const phone = (() => {
         return JSON.parse(new TextDecoder().decode(text));
     }
     return {
+        introduction,
+        introduced: given !== null,
         present: () => !!read(secret),
         // After a failure the installation takes over for a while.
         chosen: () => wanted() && Date.now() > rest,

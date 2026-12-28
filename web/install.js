@@ -12,7 +12,46 @@
             await restoreThread(history.state);
         }
     }
-    if (!target || !rights.includes('messages.inbox') || !rights.includes('messages.receive') || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+    if (!rights.includes('messages.inbox') || !rights.includes('messages.receive') || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+    // Keep an existing opt-in on the current sign-in. This never asks for permission or subscribes.
+    const rotationKey = '/app/push/rotation';
+    async function rotation(endpoint) {
+        const storage = await caches.open('sohub-push-rotation');
+        const record = await storage.match(rotationKey);
+        if (!record) return;
+        const {until, next, previous} = await record.json();
+        if (!endpoint || !(until > Date.now())) {
+            await storage.delete(rotationKey);
+            return;
+        }
+        const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint));
+        const digest = [...new Uint8Array(bytes)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+        if (next === digest) return {storage, previous};
+    }
+    let recovering;
+    function recover() {
+        return recovering ??= (async () => {
+            if (Notification.permission === 'denied') await rotation().catch(() => {});
+            if (document.hidden || !navigator.onLine || Notification.permission !== 'granted') return;
+            const current = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+            if (!current) return;
+            const pending = await rotation(current.endpoint).catch(() => null);
+            const response = await fetch('/app/push', {method: 'POST', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(6000),
+                headers: {'Content-Type': 'application/json', 'X-SoHub-View': scope},
+                body: JSON.stringify({action: 'recover', endpoint: current.endpoint, previous: pending?.previous})});
+            if (pending && response.ok && (await response.json()).enabled) await pending.storage.delete(rotationKey);
+            if (response.ok) document.dispatchEvent(new Event('sohub:notifications'));
+        })().catch(() => { /* The next resume tries again. */ }).finally(() => { recovering = undefined; });
+    }
+    let resume = recover;
+    const resumed = () => void resume();
+    window.addEventListener('online', resumed);
+    window.addEventListener('pageshow', event => { if (event.persisted) resumed(); });
+    for (const name of ['visibilitychange', 'resume']) document.addEventListener(name, resumed);
+    navigator.serviceWorker.addEventListener?.('controllerchange', resumed);
+    navigator.permissions?.query({name: 'notifications'})
+        .then(permission => permission.addEventListener('change', resumed)).catch(() => {});
+    if (!target) return recover();
     const label = target.querySelector('[role=status]');
     const control = target.querySelector('button');
     const registration = await navigator.serviceWorker.ready;
@@ -36,12 +75,13 @@
         control.hidden = false;
         control.disabled = false;
     }
-    // Only re-read notification state on resume. Permission and subscription
-    // changes always need an explicit gesture, even after an uncertain reply.
+    // On resume, recover an existing opt-in then read its state. Asking permission
+    // or subscribing always needs an explicit gesture, even after an uncertain reply.
     async function refresh() {
         if (stopped || reading || writing || document.hidden || !navigator.onLine) return;
         reading = control.disabled = true;
         try {
+            await recover();
             for (let attempt=0; attempt<2 && !stopped; ++attempt) {
                 try {
                     const current = await registration.pushManager.getSubscription();
@@ -68,9 +108,7 @@
             }
         } finally { reading = false; }
     }
-    window.addEventListener('online',refresh);
-    window.addEventListener('pageshow',event=>{ if (event.persisted) void refresh(); });
-    document.addEventListener('visibilitychange',refresh);
+    resume = refresh;
     void refresh();
     control.addEventListener('click', async () => {
         if (stopped || reading || writing || !info) return;
@@ -79,6 +117,7 @@
             if (enabled) {
                 await change('disable', subscription.endpoint);
                 enabled = false;
+                await rotation().catch(() => {});
                 await subscription.unsubscribe();
                 subscription = null;
             } else {
@@ -87,6 +126,7 @@
                 await change('enable', subscription.endpoint);
                 enabled = true;
             }
+            document.dispatchEvent(new Event('sohub:notifications'));
             display();
         } catch (error) {
             if (stopped) return;

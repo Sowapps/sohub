@@ -104,6 +104,7 @@ def _form_schema():
         'choices': items(record({'value': string(100), 'label': string(200), 'labels': labels,
                                  'visible_if': rule}, 'value', 'label'), 100, 2),
         'searchable': {'type': 'boolean'},
+        'cards': {'type': 'boolean', 'description': 'Show a single or multiple choice as selectable cards.'},
         'visible_if': rule, 'enabled_if': rule, 'required_if': rule,
         'page': dict(type='integer', minimum=1, maximum=16, description='Contiguous pages from 1.'),
         'review': dict(type='boolean', description='First field only. Review before submitting.'),
@@ -269,7 +270,8 @@ def questions(form):
             if key in field:
                 _condition(field[key], earlier)
         select = kind in ('single', 'multiple')
-        check(('options' in field) + ('choices' in field) == int(select) and (select or 'searchable' not in field))
+        check(('options' in field) + ('choices' in field) == int(select)
+              and (select or not {'searchable', 'cards'}.intersection(field)))
         if select:
             options = _options(field)
             check(len(set(options)) == len(options))
@@ -486,12 +488,119 @@ def content(kind, args):
     return result
 
 
-def incoming(body):
+PEER_TOOLS = ('peers', 'peer-send')
+READ_FIELD = 'sohub_read_once_'
+
+
+class ReadPermissions:
+    """Translate a single native Read prompt. Never parse a verdict from text."""
+
+    def __init__(self, path, unchanged):
+        self.path, self.unchanged = path, unchanged
+        self.seen = set()
+        self.pending = {}
+
+    def offer(self, params, exchange, emit):
+        check(isinstance(params, dict) and isinstance(params.get('request_id'), str))
+        key = params['request_id']
+        check(re.fullmatch('[a-km-z]{5}', key))
+        now = time.time()
+        self.pending = {parent: item for parent, item in self.pending.items()
+                        if item['key'] != key and item['until'] > now}
+        check(key not in self.seen and len(self.seen) < 4096)
+        self.seen.add(key)
+        check(exchange.paired_author and self.unchanged() and len(self.pending) < 8)
+        check(set(params) == {'request_id', 'tool_name', 'description', 'input_preview'}
+              and params['tool_name'] == 'Read')
+        # A preview is display text. Accept only the complete literal shape for
+        # the administrator-selected public file. Never copy either free-text field.
+        name = self.path.rsplit('/', 1)[-1]
+        check(params['description'] in ('Read', 'Read file', 'Read '+name, 'Read '+self.path,
+                                        'Read file: '+self.path, 'Read file '+self.path))
+        preview = params['input_preview']
+        check(isinstance(preview, str) and re.fullmatch(
+            r'\{ *"file_path" *: *"' + re.escape(self.path) + r'" *\}', preview))
+        field = READ_FIELD + uuid.uuid4().hex[:16]
+        form = questions([dict(id=field, kind='single', required=True, label='Lecture ponctuelle',
+                               options=['Autoriser une fois', 'Refuser'])])
+        content = dict(type='text', version=1, form=form,
+                       text=f'Claude Code demande à lire le document public {name} une fois (Read, {key}).')
+        until = int(now) + 120
+        request = write(until, dict(target=dict(kind='contact_point', id=exchange.recipient), content=content))
+        parent = exchange.record(request)
+        check(parent not in self.pending and time.time() < until)
+        self.pending[parent] = dict(key=key, field=field, until=until, emit=emit,
+                                    binding=tuple(exchange.state['binding']))
+
+    def consume(self, exchange, parent, content):
+        # A stale, invalid or ambiguous response closes this opportunity.
+        item = self.pending.pop(parent, None)
+        check(item and exchange.paired_author and self.unchanged() and time.time() < item['until']
+              and tuple(exchange.state['binding']) == item['binding'])
+        check(set(content) == {'type', 'version', 'text', 'answers'})
+        for choice, behavior in [('Autoriser une fois', 'allow'), ('Refuser', 'deny')]:
+            if content['answers'] == [dict(id=item['field'], values=[choice])]:
+                return lambda: item['emit'](item['key'], behavior, item['until'])
+        raise ValueError('Unexpected permission answer.')
+
+
+def peer_arguments(kind, args):
+    """The channel cannot select the source, a phone recipient, or an approval."""
+    check(kind in PEER_TOOLS and isinstance(args, dict))
+    if kind == 'peers':
+        check(args.keys() <= {'dialogue_id'})
+    else:
+        check({'dialogue_id', 'text'} <= args.keys() <= {'dialogue_id', 'text', 'in_reply_to'})
+        body = text(args['text'])
+        check(len(body.encode()) <= 8192)
+        if re.fullmatch(r'(?:Plan [^\n]+:\s*)?["“]?GO["”]?[.!]?', body.strip(), re.IGNORECASE):
+            raise ValueError('Peer messages cannot approve work.')
+        if 'in_reply_to' in args:
+            identifier(args['in_reply_to'])
+    if 'dialogue_id' in args:
+        identifier(args['dialogue_id'])
+
+
+def dialogue_page(page, contact, dialogue):
+    """Accept only a matching conversation and messages between its two endpoints."""
+    check(set(page) == {'items', 'messages'})
+    items, messages = page['items'], page['messages']
+    check(isinstance(items, list) and len(items) <= 100 and isinstance(messages, list) and len(messages) <= 100)
+    check((len(items) == 1 if dialogue else not messages))
+    grants = {}
+    for item in items:
+        check(isinstance(item, dict) and set(item) == {'id', 'peer_id', 'name'})
+        grant, peer = identifier(item['id']), identifier(item['peer_id'])
+        check(peer != contact and grant not in grants and (not dialogue or grant == dialogue))
+        line(item['name'], 1024)
+        grants[grant] = peer
+    seen = set()
+    for entry in messages:
+        fields = {'id', 'source_id', 'text', 'created_at'}
+        check(isinstance(entry, dict) and fields <= entry.keys() <= fields | {'in_reply_to'})
+        check(identifier(entry['id']) not in seen and entry['source_id'] in (contact, grants[dialogue]))
+        seen.add(entry['id'])
+        check(len(text(entry['text']).encode()) <= 8192)
+        seconds(entry['created_at'])
+        if 'in_reply_to' in entry:
+            identifier(entry['in_reply_to'])
+    return page
+
+
+def incoming(body, recipient=None):
     data = body.get('content')
     check(isinstance(data, dict) and data.get('type') == 'text' and revision(data.get('version')) == 1
-          and 'images' not in data and body.get('channel') in ('phone', 'web'))
+          and body.get('channel') in ('phone', 'web'))
     # Keep the server's parent ID separate from untrusted text, even at the text limit.
     event = dict(kind='message', id=identifier(body.get('message_id')), text=text(data.get('text')))
+    if recipient is not None:
+        author = body.get('paired_author')
+        check(isinstance(author, dict) and author.get('id') == recipient and isinstance(author.get('name'), str))
+        event['paired_author'] = author['name']
+    if 'images' in data:
+        images = data['images']
+        check(isinstance(images, list) and 1 <= len(images) <= 4 and len(set(map(identifier, images))) == len(images))
+        event['images'] = images
     # These are candidates only. The session endpoint must verify an accepted file answer.
     if 'answers' in data:
         event['answer_ids'] = [value for answer in data['answers'] for value in answer['values']
@@ -505,18 +614,20 @@ def incoming(body):
             quote = json.dumps(dict(excerpt=context['excerpt']), ensure_ascii=False)
             if len((event['text'] + '\n' + quote).encode()) <= 16384:
                 event['text'] += '\n' + quote
-    # Dispatch never supplies a sender ID. Only the server can resolve the original author.
     return event
 
 
 class Exchange:
     """Serialize step and publish on a pinned binding. Persist metadata only, never message bodies."""
 
-    def __init__(self, call, contact, instance, recipient, *, state=None, save=None):
+    def __init__(self, call, contact, instance, recipient, *, state=None, save=None, paired_author=False, photos=None,
+                 permissions=None):
         self.call = call
         self.contact = identifier(contact)
         self.instance = identifier(instance)
         self.recipient = identifier(recipient)
+        self.paired_author, self.photos = paired_author, photos
+        self.permissions = permissions
         self.state = {} if state is None else state
         self.save = save or (lambda: None)
         binding = [contact, instance, recipient]
@@ -526,7 +637,6 @@ class Exchange:
             self.state['binding'] = binding
         self.cursor = None
         self.peer_after = 0
-        self.notices = {}
 
     def _result(self, operation, params):
         envelope = self.call(operation, params)
@@ -545,8 +655,9 @@ class Exchange:
                       and revision(result.get('revision')) > ack['expected_revision'])
                 if data['evidence'] == 'transmitted':
                     check(result.get('state') in ('transmitted', 'received', 'read'))
-                    replies = self.state.get('replies', [])
-                    self.state['replies'] = replies[-255:] + [pending['message']]
+                    if not pending.get('permission'):
+                        replies = self.state.get('replies', [])
+                        self.state['replies'] = replies[-255:] + [pending['message']]
             except ValueError:
                 # Definitive refusal. Network failures leave exactly the same proof pending.
                 del self.state['pending']
@@ -559,6 +670,8 @@ class Exchange:
         delivery = identifier(item.get('id'))
         expected = revision(item.get('revision'))
         request = write(deadline, dict(delivery_id=delivery, instance=self.instance), expected)
+        if self.paired_author:
+            request['input']['paired_author'] = True
         body = self._result('deliveries.dispatch.v1', request)
         check(body.get('id') == delivery and revision(body.get('revision')) == expected + 1
               and body.get('instance') == self.instance and body.get('contact_point_id') == self.contact
@@ -567,23 +680,37 @@ class Exchange:
         attempt = identifier(body.get('attempt_id'))
         message = identifier(body.get('message_id'))
         outcome = 'failed'
+        verdict = None
         try:
-            event = incoming(body)
+            event = incoming(body, self.recipient if self.paired_author else None)
             check(seconds(body['submit_before']) > time.time())
             attempted = self.state.get('attempted', [])
             if message in attempted:
                 outcome = 'unknown'
                 return
+            parent = event.get('quoted_message')
+            reserved = any(answer['id'].startswith(READ_FIELD) for answer in body['content'].get('answers', []))
+            if reserved or (self.permissions and parent in self.permissions.pending):
+                # Never turn a spent card or a previous process's verdict into chat.
+                check(self.permissions is not None and parent)
+                verdict = self.permissions.consume(self, parent, body['content'])
+            if 'images' in event:
+                # The host ticket is valid only during the original, unacknowledged attempt.
+                check(self.photos is not None)
+                self.photos(message, attempt, event['images'], seconds(body['submit_before']))
+                check(seconds(body['submit_before']) > time.time())
             # A partial stdio write or an exception can never establish safe redelivery.
             self.state['attempted'] = attempted[-255:] + [message]
             self.save()
             check(seconds(body['submit_before']) > time.time())
             outcome = 'unknown'
-            if on_event(event) is True:
+            if (verdict() if verdict else on_event(event)) is True:
                 outcome = 'transmitted'
         finally:
             data = dict(delivery_id=delivery, attempt_id=attempt, evidence=outcome)
             self.state['pending'] = dict(message=message, ack=write(time.time() + 3600, data, body['revision']))
+            if verdict:
+                self.state['pending']['permission'] = True
             self.save()
             self._ack()
 
@@ -623,51 +750,79 @@ class Exchange:
                 if 'notice_id' not in item:
                     continue
                 dialogue, author, message = (identifier(item.get(key)) for key in ('id', 'peer_id', 'notice_id'))
-                if author == self.contact or self.notices.get(dialogue) == message:
+                notices = self.state.get('notices', [])
+                if author == self.contact or message in notices:
                     continue
-                if len(self.notices) >= 100:
-                    self.notices.pop(next(iter(self.notices)))
+                # Persist the hint ID before the write. A restart cannot turn the
+                # same notice into a second turn or hide a later grant in the page.
+                self.state['notices'] = notices[-255:] + [message]
+                self.save()
                 self.peer_after = now + 10
-                if on_event(dict(kind='peer', id=message, author=author, dialogue_id=dialogue)) is True:
-                    self.notices[dialogue] = message
-                    return True
-                return False
+                return on_event(dict(kind='peer', id=message, author=author, dialogue_id=dialogue)) is True
             self.peer_after = now + 15
         except Exception:
             # An optional peer service outage cannot interrupt phone traffic.
             pass
         return False
 
+    def _intent(self, payload, duration):
+        # Save only the fingerprint and the original retry window, never private content.
+        key = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+        now = time.time()
+        recent = {k: v for k, v in self.state.get('recent', {}).items() if seconds(v['expires_at']) > now}
+        if key not in recent:
+            check(len(recent) < 256)
+            intent = write(now + duration, payload)
+            recent[key] = dict(request_id=intent['request_id'], expires_at=intent['expires_at'])
+        self.state['recent'] = recent
+        self.save()
+        return dict(input=payload, **recent[key])
+
+    def _dialogue(self, kind, arguments):
+        peer_arguments(kind, arguments)
+        dialogue = arguments.get('dialogue_id')
+        query = dict(dialogue_id=dialogue) if dialogue else {}
+        page = dialogue_page(self._result('agents.list.v1', query), self.contact, dialogue)
+        if kind == 'peers':
+            return json.dumps(dict(contact=self.contact, **page), ensure_ascii=False)
+        if 'in_reply_to' in arguments:
+            check(any(entry['id'] == arguments['in_reply_to'] and entry['source_id'] != self.contact
+                      for entry in page['messages']))
+        # The server verifies both endpoints and the grant again in the write transaction.
+        receipt = self._result('agents.send.v1', self._intent(arguments, 300))
+        check(set(receipt) == {'id'})
+        return json.dumps(dict(dialogue_id=dialogue, id=identifier(receipt['id'])))
+
+    def confirmed(self, reply):
+        # A tool call may arrive during the poller's backoff after a lost acknowledgement.
+        pending = self.state.get('pending')
+        if pending and pending['message'] == reply and pending['ack']['input']['evidence'] == 'transmitted':
+            self._ack()
+        check(reply in self.state.get('replies', []))
+
     def publish(self, kind, arguments):
+        if kind in PEER_TOOLS:
+            return self._dialogue(kind, arguments)
         if kind in TASK_ROUTES:
             data = {k:v for k,v in arguments.items() if k not in ('reply','request','expires_at')}
             request = task_request(kind,data,arguments.get('request'),arguments.get('expires_at'),arguments['reply'])
         else:
             data = content(kind, arguments)
         reply = identifier(arguments['reply'])
-        # A tool call may arrive during the poller's backoff after a lost acknowledgement.
-        pending = self.state.get('pending')
-        if pending and pending['message'] == reply and pending['ack']['input']['evidence'] == 'transmitted':
-            self._ack()
-        check(reply in self.state.get('replies', []))
+        self.confirmed(reply)
         if kind in TASK_ROUTES:
             answer = self._result(TASK_ROUTES[kind],request)
             task_receipt(kind,request,answer)
             return json.dumps(answer,ensure_ascii=False)
         payload = dict(in_reply_to=reply, content=data)
-        # A lost receipt may only be recovered with the original ID, payload and deadline.
-        key = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
-        now = time.time()
-        recent = {k: v for k, v in self.state.get('recent', {}).items() if seconds(v['expires_at']) > now}
-        if key not in recent:
-            check(len(recent) < 256)
-            intent = write(now + lifetime(data.get('form')), payload)
-            recent[key] = dict(request_id=intent['request_id'], expires_at=intent['expires_at'])
-        self.state['recent'] = recent
-        self.save()
-        request = dict(input=payload, **recent[key])
+        request = self._intent(payload, lifetime(data.get('form')))
+        return 'Recorded reply ' + self.record(request) + '.'
+
+    def record(self, request):
+        """Validate one phone receipt and its exact parent before accepting a message ID."""
         receipt = self._result('messages.send.v1', request)
-        check(receipt.get('in_reply_to') == reply and receipt.get('state') == 'recorded'
+        check(('in_reply_to' in receipt) == ('in_reply_to' in request['input'])
+              and receipt.get('in_reply_to') == request['input'].get('in_reply_to') and receipt.get('state') == 'recorded'
               and receipt.get('expires_at') == request['expires_at'])
         revision(receipt.get('revision'))
         identifier(receipt.get('conversation_id'))
@@ -677,4 +832,4 @@ class Exchange:
         check(delivery.get('state') in ('recorded', 'transmitted', 'received', 'read'))
         identifier(delivery.get('id'))
         revision(delivery.get('revision'))
-        return 'Recorded reply ' + identifier(receipt.get('id')) + '.'
+        return identifier(receipt.get('id'))

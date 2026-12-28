@@ -14,7 +14,7 @@ module.exports=async function cachedStructure(context,base) {
         assert(!initial.includes('data-copy=')&&!initial.includes('id="sessionDetails"'));
         const check=()=>page.evaluate(()=>{
             const entry=performance.getEntriesByType('resource').filter(r=>/\/app\/(ui-fr|app)\.js\?v=/.test(r.name));
-            return {idle:document.querySelectorAll('#sessionDetails').length, words:JSON.parse(document.body.dataset.copy).placeServer,
+            return {ready:Math.round(performance.now()), idle:document.querySelectorAll('#sessionDetails').length, words:JSON.parse(document.body.dataset.copy).placeServer,
                 timing:entry.map(r=>[new URL(r.name).pathname,r.transferSize]),version:document.body.dataset.version};
         });
         const cold=await check();
@@ -28,6 +28,7 @@ module.exports=async function cachedStructure(context,base) {
         assert.equal(warm.words,cold.words);
         assert.equal(warm.timing.length,2);
         assert(warm.timing.every(([,bytes])=>bytes===0),JSON.stringify(warm.timing));
+        console.log('Chromium navigation to shell sample (ms), first',cold.ready,'return',warm.ready);
         const other=await view.request.get(base+'/app/ui-en.js?v='+warm.version);
         assert.equal(other.status(),200);
         assert.match(other.headers()['cache-control'],/private/);

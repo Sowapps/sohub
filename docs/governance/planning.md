@@ -79,3 +79,13 @@ Check from the user's side, including stale data and interruption. Passing tests
 ## Acceptance per requirement
 
 Reconcile operator feedback with [the index](acceptance.md) before scoping each plan. Give each requirement a permanent ID, at least one scenario, a measurable expected outcome, a test and an evidence source. Check the counterexample. Record the observed result per ID against the exact revision in private evidence. Keep unassigned requests in the release register. Check Android and external clients separately. Treat missing evidence as open. Require an independent comparison with the requirements and rerun the complete candidate after any correction. Publish a candidate only after resolving confirmed critical and major failures. Report any remaining field checks without claiming full acceptance.
+
+## Approved outcomes
+
+On 28 December 2026 the operator required both supervisors to own continuous tracking. For every editing plan, freeze the exact approved proposal and each independently testable promise at GO. Compare the inventory with the original before implementation. Keep the approved baseline and add corrections separately. Changing a criterion after a failure requires explicit operator approval. Incoming remarks remain in the private log for later unless the operator changes the scope.
+
+Record each lot's actual start, observations and end in the [private ledger](../../scripts/dev/README.md#acceptance-ledger). Forecast elapsed time along the longest dependent path, including integration and corrections. Count simultaneous work once for elapsed time. Show cumulative effort separately. Reforecast at lot boundaries against actuals while preserving the original forecast. Never infer output from speed.
+
+For each requirement check both a success and a refusal or counterexample on the delivered revision. The independent reviewer compares the proposal, implementation and observations. A passing suite count cannot establish coverage. Missing, stale or altered evidence blocks publication. If delivery is authorized and outstanding cases have an explicit owner, impact, remedy and recovery check, the lead may mark review.delivery as partial and ship the candidate. A failed mandatory release check still blocks delivery. Carry every remaining case into the next decision.
+
+Only a complete ledger permits review.py close and a full completion claim. For a delivered partial candidate use review.py suspend, preserve the unresolved items and report partial acceptance. State implementation separately. Never infer its percentage from the acceptance count. Retain the prior record when correcting a report.

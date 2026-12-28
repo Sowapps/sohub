@@ -30,7 +30,9 @@ try {
         $editor = $log->editor;
         $pane = $editor->target;
     } else {
-        $pane = TmuxPane::pin($socket, $target) ?? throw new RuntimeException();
+        // A replacement driver may find its pane in history. Registration and writes still require a live screen.
+        $pane = TmuxPane::pin($socket, $target, $managed && getenv('SOHUB_DRIVER_HANDOVER') === '1')
+            ?? throw new RuntimeException();
         $editor = $pane->editor(AgentClient::from($client), $binary, getenv('SOHUB_CODEX_BASH_CHILD') === '1');
         $log = new NativeTranscript($editor, $file);
     }
@@ -75,11 +77,13 @@ try {
     }
     // Approval may arrive while the owner is reading scrollback. Keep the
     // original process and transcript pinned, without registering a paused pane.
+    // An existing link does not wait: its replies come from the transcript alone.
+    $resuming = isset($pin['resume_thread']);
     $deadline = strtotime($until);
-    if (!$editor->current()) {
+    if (!$resuming && !$editor->current()) {
         fwrite(STDERR, "Waiting for the original pane to resume.\n");
     }
-    while (!$editor->current() && !$stop && time() < $deadline) {
+    while (!$resuming && !$editor->current() && !$stop && time() < $deadline) {
         $log->verify();
         usleep(250000);
     }
@@ -99,7 +103,6 @@ try {
         $sessionKey = $secret;
         $reply = new SessionReply(getenv('SOHUB_MCP_ORIGIN'), $secret, $forge, $recipient, getenv('SOHUB_ORIGIN'));
     };
-    $resuming = isset($pin['resume_thread']);
     if ($pin !== null) {
         $session = HostSession::resume($host, $pane, $pin, $until);
         $accept($pin['session'], $session->recipient);

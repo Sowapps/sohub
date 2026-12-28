@@ -65,8 +65,14 @@ window.SoHubFilePicker = (() => {
                 img.src=r.preview=URL.createObjectURL(file);
                 r.sample.append(img);
             } else {
-                // PDF preview is metadata only. Never embed active document content.
+                // Use the device viewer on demand. No third-party preview service or embedded document.
                 r.sample.textContent='PDF · '+Math.ceil(file.size/1024)+' KiB';
+                if (await file.slice(0,5).text() !== '%PDF-' || !active(r)) return;
+                const open = element('a', t.formPreviewPdf + ' ↗');
+                open.href = r.preview = URL.createObjectURL(file.slice(0,file.size,'application/pdf'));
+                open.target = '_blank';
+                open.rel = 'noopener noreferrer';
+                r.sample.append(open);
             }
         }
         async function recover(r) {

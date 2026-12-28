@@ -78,6 +78,8 @@ module.exports = async function peers(context,base) {
         await choice.selectOption(hostile.id);
         await allow.tap();
         await said(copy.peerAllowed);
+        assert.equal(await panel.locator('.peerRevoke,.peerExchange').count(),0);
+        await cards.locator('.peerShow').tap();
         await page.getByText(text,{exact:true}).waitFor();
         assert.deepEqual(writes.at(-1),{action:'allow',first:atlas.id,second:hostile.id});
         assert.equal(await panel.locator('img, b').count(),0);
@@ -96,6 +98,10 @@ module.exports = async function peers(context,base) {
         await allow.tap();
         await said(copy.peerUnconfirmed);
         await page.waitForFunction(()=>document.querySelectorAll('.peerDialogue').length===2);
+        const collapsed=cards.locator('.peerShow[aria-expanded=false]').last();
+        assert((await collapsed.boundingBox()).height<=52);
+        if (await cards.first().locator('.peerShow').getAttribute('aria-expanded') === 'false')
+            await cards.first().locator('.peerShow').tap();
         assert.equal(writes.length,2);
 
         // Offline changes nothing.
@@ -110,6 +116,7 @@ module.exports = async function peers(context,base) {
         contacts.splice(contacts.indexOf(hostile),1);
         grants = [{id:crypto.randomUUID(),first:hostile.id,second:atlas.id}];
         await open(atlas);
+        await cards.locator('.peerShow').tap();
         await cards.filter({hasText:copy.peerGone}).locator('.peerRevoke').tap();
         await said(copy.peerRevoked);
         await cards.waitFor({state:'detached'});
@@ -156,6 +163,7 @@ module.exports = async function peers(context,base) {
         // A replaced participant can find an old grant without inheriting it.
         grants = [{id:crypto.randomUUID(),first:crypto.randomUUID(),first_head:atlas.id,second:studio.id}];
         await open(atlas);
+        await cards.locator('.peerShow').tap();
         await cards.locator('.peerMessage').waitFor();
         assert.equal(await cards.locator('.peerMessage.other').count(),0);
         await cards.locator('.peerRevoke').tap();
@@ -166,6 +174,7 @@ module.exports = async function peers(context,base) {
         grants = [{id:crypto.randomUUID(),first:ended.id,second:studio.id}];
         await page.locator('#rows button').filter({hasText:ended.name}).first().tap();
         await page.locator('#details').tap();
+        await cards.locator('.peerShow').tap();
         await cards.locator('.peerRevoke').waitFor();
         assert(await page.locator('#peerForm').isHidden());
         await cards.locator('.peerRevoke').tap();

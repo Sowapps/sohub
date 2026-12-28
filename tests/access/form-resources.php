@@ -34,6 +34,41 @@ try {
         'HTTP_X_SOHUB_MEDIA'=>'text/plain','HTTP_X_SOHUB_TARGET'=>$room,'HTTP_X_SOHUB_DIGEST'=>hash('sha256',$bytes),
         'HTTP_X_SOHUB_SIZE'=>strlen($bytes),'HTTP_X_SOHUB_OFFSET'=>0];
     $head=substr($bytes,0,3);
+    // Refused uploads must leave no row behind.
+    $limit=$f->id('limit.upload');
+    $limitPath='files/'.$limit;
+    $stored=fn () => (bool)$f->sql('SELECT 1 FROM form_file WHERE id=?',[$limit])->fetchColumn();
+    $browser($limitPath,'POST',400,$bytes.'x',$headers);
+    $browser($limitPath,'POST',400,str_repeat('x',1048577),['HTTP_X_SOHUB_SIZE'=>FormAttachment::LIMIT]+$headers);
+    // Recipient compatibility: the target must advertise device sending and keep a bound session.
+    $capabilities=$f->sql('SELECT capabilities FROM contact_point WHERE id=?',[$room])->fetchColumn();
+    $f->sql("UPDATE contact_point SET capabilities=capabilities - 'send.device.v1' WHERE id=?",[$room]);
+    $browser($limitPath,'POST',404,$head,$headers);
+    $f->sql('UPDATE contact_point SET capabilities=? WHERE id=?',[$capabilities,$room]);
+    $instance=$f->sql('SELECT instance_id FROM host_binding WHERE target_id=? AND revoked_at IS NULL',[$room])->fetchColumn();
+    $rebind=fn (string $value) => $f->sql('UPDATE host_binding SET instance_id=? WHERE target_id=? AND revoked_at IS NULL',
+        [$value,$room]);
+    $rebind($f->id('stale.instance'));
+    $browser($limitPath,'POST',404,$head,$headers);
+    $rebind($instance);
+    $f->check(!$stored(),'Refused uploads are not recorded');
+    // Organization quotas, filled with synthetic rows that are removed afterwards.
+    $fill=fn (int $count, int $size) => $f->sql("INSERT INTO form_file
+        (id,organization_id,owner_id,source_id,target_id,instance_id,storage_id,filename,size_bytes,digest,media)
+        SELECT gen_random_uuid(),?,?,?,?,gen_random_uuid(),gen_random_uuid(),'quota',?,'quota','text/plain'
+        FROM generate_series(1,?)",[$f->id('home'),$f->id('person'),$room,$room,$size,$count]);
+    $unfill=fn () => $f->sql("DELETE FROM form_file WHERE digest='quota'");
+    foreach ([[1024,1],[32,FormAttachment::LIMIT]] as [$count,$size]) {
+        $fill($count,$size);
+        $browser($limitPath,'POST',409,$head,$headers);
+        $f->check(!$stored(),'A full quota records nothing');
+        $unfill();
+    }
+    // One slot left: the 1024th file is accepted.
+    $fill(1023,1);
+    $browser($limitPath,'POST',200,$head,$headers);
+    $unfill();
+    $browser($limitPath,'DELETE',204);
     $browser($filePath,'POST',403,$head,['HTTP_ORIGIN'=>'https://another.test']+$headers);
     $browser($filePath,'POST',400,$head,['HTTP_X_SOHUB_NAME'=>'..%2fother']+$headers);
     $browser($filePath,'POST',400,$head,['HTTP_X_SOHUB_SIZE'=>8388609]+$headers);

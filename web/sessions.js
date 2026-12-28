@@ -72,7 +72,125 @@ const sessions = (() => {
     }
 
     // Narrows the loaded rows by server, then project folder. Rows are only hidden: the list itself is not touched.
-    const place = find('#placeFilter');
+    const place = find('#placeFilter'), agents = find('#folderAgents');
+    let catalogue = [], catalogueSerial = 0, catalogueTime = 0, drawn = '', submitting = null, uncertain = false;
+    let catalogueUntil = Infinity, expiryTimer;
+    function drawAgents(server, project) {
+        if (!agents) return;
+        const selected = catalogue.filter(row => row.server === server && row.project === project);
+        const choose = !server || !project;
+        agents.hidden = !uncertain && (!catalogue.length || (!choose && !selected.length));
+        // A directory refresh during contact pagination must not replace the pressed button.
+        // Its busy state is managed in place until the read finishes.
+        const signature = JSON.stringify([server, project, selected, uncertain]);
+        if (signature === drawn) return;
+        drawn = signature;
+        const notice = agents.querySelector('p');
+        notice.classList.toggle('unreachable', uncertain);
+        notice.textContent = uncertain ? t.folderUnreachable : choose ? t.folderChoose : '';
+        const list = agents.querySelector('div');
+        const controls = {
+            connected: [t.folderConnected, t.folderOpen], running: [t.folderRunning, t.folderCheck],
+            stopped: [t.folderStopped, t.folderStart], pending: [t.folderPending, t.folderWait],
+            failed: [t.folderFailed, t.folderCheck], unavailable: [t.folderMissing, t.folderCheck]
+        };
+        list.replaceChildren(...selected.map(row => {
+            const state = uncertain ? 'unavailable' : row.state === 'running' && row.contact ? 'connected' : row.state;
+            const line = document.createElement('article'), text = document.createElement('div');
+            const name = document.createElement('strong'), label = document.createElement('small');
+            const button = document.createElement('button');
+            name.textContent = row.label;
+            label.dataset.state = state;
+            [label.textContent, button.textContent] = controls[state];
+            button.type = 'button';
+            button.setAttribute('aria-label', button.textContent + ' · ' + row.label);
+            button.disabled = state === 'pending' || submitting === row.id;
+            button.addEventListener('click', () => {
+                if (!button.isConnected || button.disabled || blocked) return;
+                if (state !== 'stopped' && state !== 'connected') return void refreshAgents(true);
+                void useAgent(row, button);
+            });
+            text.append(name, label);
+            line.append(text, button);
+            return line;
+        }));
+    }
+    async function readAgents() {
+        const started = Date.now();
+        const response = await fetch('/app/agents', {cache:'no-store', redirect:'error',
+            headers:{'X-SoHub-View':scope}, signal:AbortSignal.timeout(6000)});
+        if ([401,403,404].includes(response.status)) return {items:[], until:Infinity};
+        if (!response.ok) throw Error();
+        const {items, fresh, expires_in: seconds} = await response.json();
+        if (!Array.isArray(items)) throw Error();
+        // The guard lease starts on the host. Deduct travel time and the rounding of whole seconds.
+        const until = fresh === true && !items.length ? Infinity
+            : fresh === true && Number.isInteger(seconds) && seconds > 0 && seconds <= 60
+                ? started + (seconds - 1) * 1000 : 0;
+        return {items, until};
+    }
+    async function refreshAgents(force = false) {
+        if (!agents || blocked || active || view !== 'contacts' || document.hidden || submitting
+            || (!force && Date.now() - catalogueTime < (place.open ? 4000 : 60000))) return;
+        const mark = ++catalogueSerial, epoch = startRead();
+        catalogueTime = Date.now();
+        const snapshot = navigator.onLine ? await readAgents().catch(() => null) : null;
+        if (mark !== catalogueSerial || blocked || lateRead(epoch)) return;
+        if (snapshot) catalogue = snapshot.items;
+        watchAgents(snapshot?.until ?? 0);
+    }
+    function watchAgents(until) {
+        clearTimeout(expiryTimer);
+        catalogueUntil = until;
+        const left = until - Date.now();
+        uncertain = left <= 0;
+        if (!uncertain && Number.isFinite(left)) expiryTimer = setTimeout(() => watchAgents(until), left);
+        places();
+    }
+    async function useAgent(row, button) {
+        if (submitting || document.hidden || !place.open) return;
+        if (uncertain || !navigator.onLine || Date.now() >= catalogueUntil) {
+            watchAgents(0);
+            return void refreshAgents(true);
+        }
+        const epoch = startRead();
+        ++catalogueSerial;
+        submitting = row.id;
+        button.disabled = true;
+        try {
+            if (row.contact) {
+                const current = () => button.isConnected && !active && view === 'contacts' && !blocked
+                    && !lateRead(epoch) && place.open && !document.hidden;
+                const point = await currentSession(row.contact, current);
+                if (!current()) return;
+                const snapshot = await readAgents();
+                if (point && snapshot.until > Date.now() && snapshot.items.some(item =>
+                    item.id === row.id && item.state === 'running' && item.contact === point.id)) {
+                    if (current()) select(point);
+                    return;
+                }
+                throw Error();
+            }
+            if (row.state !== 'stopped') return;
+            await post('/app/agents', row.id);
+            row.state = 'pending';
+        } catch {
+            if (!blocked) touch.say(t.folderMissing);
+        } finally {
+            submitting = null;
+            button.disabled = false;
+            places();
+            void refreshAgents(true);
+        }
+    }
+    if (agents) {
+        document.addEventListener('DOMContentLoaded', () => void refreshAgents(true));
+        document.addEventListener('sohub-rows', () => void refreshAgents());
+        document.addEventListener('visibilitychange', () => void refreshAgents(true));
+        window.addEventListener('offline', () => { ++catalogueSerial; watchAgents(0); });
+        window.addEventListener('online', () => void refreshAgents(true));
+        window.setInterval(() => { if (place.open) void refreshAgents(); }, 5000);
+    }
     let contactsShown = false, morePages = false;
     function places(contacts = contactsShown, more = morePages) {
         if (!place) return;
@@ -80,9 +198,9 @@ const sessions = (() => {
         morePages = more;
         const server = find('#placeServer'), project = find('#placeProject');
         const rows = contacts ? [...document.querySelectorAll('#rows .row:not(.leaving)')] : [];
-        const known = rows.map(row => row.point.activity || {});
+        const known = rows.map(row => row.point.activity || {}).concat(catalogue);
         // Options never change under a select in use. They catch up when it loses focus.
-        if (rows.length && document.activeElement !== server && document.activeElement !== project) {
+        if (contacts && (known.length || agents) && document.activeElement !== server && document.activeElement !== project) {
             offer(server, known.map(item => item.server));
             offer(project, known.filter(item => !server.value || item.server === server.value).map(item => item.project));
         }
@@ -98,7 +216,8 @@ const sessions = (() => {
         }
         // A list still being read keeps the control as it was.
         if (!contacts) place.hidden = true;
-        else if (rows.length) place.hidden = !chosen.length && server.options.length < 2 && project.options.length < 2;
+        else if (known.length || agents) place.hidden = !uncertain && !chosen.length && server.options.length < 2 && project.options.length < 2;
+        drawAgents(server.value, project.value);
         find('#placeChosen').textContent = chosen.length ? '· ' + chosen.join(' / ') : '';
         find('#placeReset').disabled = !chosen.length;
         const status = !rows.length || (!chosen.length && !(more && place.open)) ? ''
@@ -117,16 +236,18 @@ const sessions = (() => {
         const server = find('#placeServer'), project = find('#placeProject');
         server.addEventListener('change', () => {
             // A project that the new server does not have goes back to All.
-            const kept = [...document.querySelectorAll('#rows .row:not(.leaving)')].some(row => row.point.activity?.project === project.value
-                && (!server.value || row.point.activity?.server === server.value));
-            if (!kept) project.value = '';
-            offer(project, [...document.querySelectorAll('#rows .row:not(.leaving)')]
-                .filter(row => !server.value || row.point.activity?.server === server.value).map(row => row.point.activity?.project));
+            const known = [...document.querySelectorAll('#rows .row:not(.leaving)')].map(row => row.point.activity || {}).concat(catalogue);
+            const options = known.filter(item => !server.value || item.server === server.value).map(item => item.project);
+            if (!options.includes(project.value)) project.value = '';
+            offer(project, options);
             places();
         });
         project.addEventListener('change', () => places());
         for (const select of [server, project]) select.addEventListener('blur', () => setTimeout(() => places(), 0));
-        place.addEventListener('toggle', () => places());
+        place.addEventListener('toggle', () => {
+            places();
+            if (place.open) void refreshAgents(true);
+        });
         find('#placeReset').addEventListener('click', () => {
             server.value = project.value = '';
             places();

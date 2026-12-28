@@ -47,6 +47,7 @@ if in_part core; then
     step php tests/feed.php
     step python3 -IB tests/authority.py
     step python3 -IB tests/review.py
+    step python3 -IB tests/evidence.py
     step python3 -IB tests/preflight.py
     step python3 -IB tests/matrix.py
     step python3 -IB tests/release.py
@@ -81,6 +82,9 @@ if in_part access1; then
 fi
 if in_part access2; then
     step php tests/access.php --offers
+    step php tests/access.php --folders
+    step python3 -IB tests/folder-agents.py
+    step php tests/device-profile.php
     step php tests/access.php --refresh
     step php tests/access.php --window
     step php tests/access.php --batch
@@ -94,6 +98,8 @@ if in_part phone; then
     step php tests/access.php --mobile --browser
     step php tests/account.php --browser
     step node tests/access/worker.cjs
+    step node tests/device-profile.cjs
+    step node tests/access/push-recovery.cjs
 fi
 if [[ "$part" == web? ]]; then
     export SOHUB_BROWSER_PART="${part#web}/3"

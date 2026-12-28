@@ -1,6 +1,7 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Validate the custom channel boundary and exercise the real hub in the offers suite."""
 import http.client
+import base64
 import hashlib
 import io
 import json
@@ -15,8 +16,8 @@ from unittest.mock import Mock, patch
 
 REMOTE = Path(__file__).resolve().parents[1]/'scripts/remote'
 sys.path.insert(0, str(REMOTE))
-from workstation import Gateway, Workstation, Standby, prepare, keys, HUB, MCP, INTAKE
-from exchange import check, stamp
+from workstation import Gateway, Workstation, Standby, prepare, keys, HUB, MCP, INTAKE, public_read
+from exchange import ReadPermissions, check, stamp
 Channel = runpy.run_path(str(REMOTE/'claude-channel.py'))['Channel']
 
 
@@ -37,8 +38,8 @@ class Fixture:
             check(Fixture.retry == (path, body))
             Fixture.retry = None
         print(json.dumps([self.host, method, path, body.decode() if body is not None else None, headers]), flush=True)
-        self.status, data = json.loads(input())
-        self.data = data.encode()
+        self.status, data, self.binary = json.loads(input())
+        self.data = base64.b64decode(data) if self.binary else data.encode()
         self.length = str(len(self.data))
         if path == Fixture.truncate:
             Fixture.truncate = None
@@ -54,7 +55,9 @@ class Fixture:
     def getheader(self, name, default=None):
         if name == 'Content-Length':
             return self.length
-        return 'application/json' if name == 'Content-Type' else default
+        if name == 'Content-Type':
+            return 'application/octet-stream' if self.binary else 'application/json'
+        return default
 
     def close(self):
         pass
@@ -84,11 +87,13 @@ def fixture(root):
         except http.client.IncompleteRead:
             pass
     check([event['id'] for event in events] == [message])
+    check(events[0]['paired_author'] == 'Mobile' and len(events[0]['images']) == 1)
     answer = dict(reply=message, message='Linked answer')
     receipt = link.publish('reply', answer)
     check(Fixture.retry is None)
+    check(link.photo(message, events[0]['images'][0]) == ('image/png', (REMOTE.parents[1]/'web/icon-192.png').read_bytes()))
     link.close()
-    link = Workstation(root, gateway)
+    link = Workstation(root, gateway, permissions=ReadPermissions('/docs/README.md', lambda: True))
     with patch('workstation.time.time', return_value=sample):
         check(not link.step(lambda event: events.append(event) is None) and len(events)==1)
     check(link.publish('reply', answer) == receipt)
@@ -112,7 +117,32 @@ def fixture(root):
     check(events[-1]['quoted_message'] == question and events[-1]['text'].startswith('Color: "Blue"'))
     link.publish('reply', dict(reply=selection, message='Selection received'))
     check(not link.step(lambda event: events.append(event) is None) and len(events) == 2)
-    for phrase in ('Linked answer', 'Choose a color', 'Blue', 'Selection received'):
+    check(json.loads(link.publish('peers', {}))['items'] == [])
+    print(json.dumps(['grant']), flush=True)
+    dialogue, notice = json.loads(input())
+    link.exchange.peer_after = 0
+    check(link.step(lambda event: events.append(event) is None))
+    check(events[-1]['kind'] == 'peer' and events[-1]['id'] == notice and 'text' not in events[-1])
+    query = dict(dialogue_id=dialogue)
+    check(json.loads(link.publish('peers', query))['messages'][0]['text'] == 'Peer data only')
+    private = dict(query, in_reply_to=notice, text='Private answer')
+    check(link.publish('peer-send', private) == link.publish('peer-send', private))
+    print(json.dumps(['withdraw']), flush=True)
+    check(json.loads(input()) and not json.loads(link.publish('peers', {}))['items'])
+    for kind, args in [('peers', query), ('peer-send', private)]:
+        try:
+            link.publish(kind, args)
+            raise AssertionError('Accepted a revoked grant')
+        except ValueError:
+            pass
+    verdicts = []
+    link.permission(dict(request_id='abcde', tool_name='Read', description='Read file',
+                         input_preview='{"file_path":"/docs/README.md"}'),
+                    lambda key, behavior, until: verdicts.append((key, behavior)) is None)
+    print(json.dumps(['permission']), flush=True)
+    check(json.loads(input()) and link.step(lambda event: events.append(event) is None))
+    check(verdicts == [('abcde', 'deny')] and len(events) == 3)
+    for phrase in ('Linked answer', 'Choose a color', 'Blue', 'Selection received', 'Private answer', 'Peer data only'):
         check(phrase not in (root/'receipts.json').read_text())
     link.close()
 
@@ -135,7 +165,9 @@ def recovery(root):
                 (send, BlockingIOError, 1),
                 (send, ValueError, 1),
                 ('deliveries.dispatch.v1', ConnectionError, 1),
+                ('agents.send.v1', TimeoutError, 2),
                 (send, PermissionError, 1),
+                ('agents.send.v1', PermissionError, 1),
             ]:
                 gateway.call.reset_mock()
                 gateway.call.side_effect = failure
@@ -233,7 +265,119 @@ def enrollment(root, fingerprints):
     print('Public request, independent digest, scoped inspection and invalid proof refusals passed.')
 
 
+def pictures(root):
+    image, attempt, message = [str(uuid.uuid4()) for _ in range(3)]
+    data = (REMOTE.parents[1]/'web/icon-192.png').read_bytes()
+    ticket = str(int(time.time())+120)+'.'+'1'*64
+    metadata = dict(ticket=ticket, type='image/png', digest=hashlib.sha256(data).hexdigest())
+    factory = Mock()
+    gateway = Gateway(root, factory)
+
+    def reply(content, mime):
+        response = Mock(status=200)
+        response.getheader.side_effect = lambda key, default=None: {
+            'Content-Type': mime, 'Content-Length': str(len(content))}.get(key, default)
+        response.read.side_effect = lambda size: content[:size]
+        return response
+
+    for changes, body, valid in [({}, data, True), (dict(ticket='../other'), data, False),
+                                 (dict(type='image/webp'), data, False), ({}, data[:-1], False),
+                                 (dict(digest='0'*64), data, False)]:
+        factory.return_value.getresponse.side_effect = [
+            reply(json.dumps(dict(metadata, **changes)).encode(), 'application/json'),
+            reply(body, 'application/octet-stream')]
+        try:
+            check(gateway.photo(image, attempt) == ('image/png', data))
+            assert valid
+        except ValueError:
+            assert not valid
+    for call in factory.return_value.request.call_args_list:
+        headers = call.kwargs['headers']
+        check(call.args[0] == 'GET' and call.args[1] in ('/api/v1/images/'+image, '/api/v1/images/'+image+'?ticket='+ticket))
+        check(headers['X-SoHub-Attempt'] == attempt and headers['X-SoHub-Authorization'] == 'Bearer '+keys(root)['host'])
+
+    pinned = {key: str(uuid.uuid4()) for key in ('contact', 'instance', 'recipient')}
+    gateway = Mock()
+    gateway.refresh.return_value = dict(pinned, until=int(time.time())+3600, features=['paired-author','images'])
+    gateway.photo.return_value = ('image/png', data)
+    link = Workstation(root, gateway)
+    try:
+        link.refresh()
+        link.collect(message, attempt, [image], time.time()+30)
+        link.exchange.state['replies'] = [message]
+        check(link.photo(message, image) == ('image/png', data))
+        for parent, expiry in [(image, time.time()), (message, time.time()+601)]:
+            with patch('workstation.time.time', return_value=expiry):
+                try:
+                    link.photo(parent, image)
+                    raise AssertionError('Expired or unbound image')
+                except ValueError:
+                    pass
+        check(not link.pictures)
+        gateway.photo.side_effect = [('image/png', data), PermissionError()]
+        try:
+            link.collect(message, attempt, [image, message], time.time()+30)
+            raise AssertionError('Partial photo set')
+        except PermissionError:
+            check(link.refresh_at == 0 and not link.pictures)
+    finally:
+        link.close()
+    print('Host-only photo ticket, digest, entire batch, binding and expiry passed.')
+
+
+def permission_channel(root):
+    path = root/'README.md'
+    path.write_text('Public document')
+    path.chmod(0o600)
+    policy = public_read(str(path))
+    check(policy and policy.unchanged())
+    check(not public_read(None) and not public_read(str(root/'keys.json')))
+    (root/'LICENSE').symlink_to(path)
+    check(not public_read(str(root/'LICENSE')))
+    sink = io.BytesIO()
+    link = Mock(require_confirmation=True, permissions=policy)
+    for client, version, enabled in [('other', '2.1.234', False), ('claude-code', '2.1.233', False),
+                                     ('claude-code', '2.1.234', True)]:
+        channel = Channel(sink, link)
+        request = dict(jsonrpc='2.0', method='initialize', id=1, params=dict(
+            protocolVersion='2025-11-25', clientInfo=dict(name=client, version=version)))
+        features = channel.handle(request)['result']['capabilities']['experimental']
+        check(('claude/channel/permission' in features) == enabled)
+    params = dict(request_id='abcde', tool_name='Read', description='Read file',
+                  input_preview=json.dumps(dict(file_path=str(path))))
+    notice = dict(jsonrpc='2.0', method='notifications/claude/channel/permission_request', params=params)
+    check(channel.handle(notice) is None and not link.permission.called)
+    channel.listener = Mock(ident=1)
+    channel.ready.set()
+    check(channel.handle(dict(notice, id=1))['error']['code'] == -32601 and not link.permission.called)
+    check(channel.handle(notice) is None)
+    link.permission.assert_called_once_with(params, channel.verdict)
+    check(not channel.verdict('abcde', 'allow', time.time()-1))
+    check(channel.verdict('abcde', 'deny', time.time()+10))
+    check(json.loads(sink.getvalue()) == dict(jsonrpc='2.0', method='notifications/claude/channel/permission',
+                                             params=dict(request_id='abcde', behavior='deny')))
+    path.write_text('Changed')
+    check(not policy.unchanged())
+    print('Opt-in, supported client, active probe, native verdict and changed document checks passed.')
+
+
 def offline(root):
+    # Keep one intent when an acknowledgement is lost. After expiry never infer that it failed.
+    lost = Mock()
+    lost.state = {}
+    lost.instance = lost.exchange.recipient = str(uuid.uuid4())
+    lost.introduction = 'Ready'
+    lost.call.side_effect = TimeoutError
+    try:
+        Workstation.introduce(lost)
+        raise AssertionError('Expected interrupted first greeting')
+    except TimeoutError:
+        pass
+    check('opening' in lost.state and lost.save.called)
+    lost.state['opening']['expires_at'] = stamp(int(time.time()) - 1)
+    Workstation.introduce(lost)
+    Workstation.introduce(lost)
+    check(lost.state == {'introduced':'unconfirmed'} and lost.call.call_count == 1)
     fingerprints = prepare(root)
     check(fingerprints == prepare(root) and all(len(x)==64 for x in fingerprints.values()))
     enrollment(root, fingerprints)
@@ -247,6 +391,13 @@ def offline(root):
         pass
     first.close()
     recovery(root)
+    permission_channel(root)
+    with tempfile.TemporaryDirectory(dir=root) as work:
+        directory = Path(work)
+        prepare(directory)
+        (directory/'forge').write_text('Basic dGVzdDprZXk=\n')
+        (directory/'forge').chmod(0o600)
+        pictures(directory)
     (root/'keys.json').chmod(0o644)
     try:
         keys(root)
@@ -268,12 +419,17 @@ def offline(root):
     channel.listener.start()
     try:
         check(not probe.started.wait(1.2))
+        check(channel.call('sohub_peers', {})['isError'] and not probe.started.is_set())
         challenge = json.loads(out.getvalue())['params']['meta']['challenge']
 
         def confirm(value):
             return channel.handle(dict(jsonrpc='2.0', id=2, method='tools/call',
                                        params=dict(name='sohub_ready', arguments=dict(challenge=value))))
         check('error' in confirm(str(uuid.uuid4())) and not probe.started.is_set())
+        for invalid in (' ', 'x'*161, challenge, 'two\nlines'):
+            args = dict(challenge=challenge, introduction=invalid)
+            check('error' in channel.handle(dict(jsonrpc='2.0', id=3, method='tools/call',
+                params=dict(name='sohub_ready', arguments=args))) and not probe.started.is_set())
         check('result' in confirm(challenge) and probe.started.wait(1))
         check('error' in confirm(challenge))
     finally:

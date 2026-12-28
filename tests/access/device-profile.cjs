@@ -1,0 +1,42 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+const assert = require('node:assert/strict');
+const copy = require('../../web/locales/fr.json');
+
+module.exports = async function deviceProfile(context,base) {
+    const page = await context.newPage();
+    page.setDefaultTimeout(10000);
+    try {
+        const profile = {model:'Pixel 8', system:'Android 15', client:'android', apk_version:'v1.2.0-r27',
+            web_version:'v1.2.0-r28', capabilities:['microphone','push'], notifications:'granted',
+            push_registered:true, synced_at:'2026-12-28T08:15:00Z'};
+        const items = [
+            {name:'Test phone',owner_kind:'person',profile},
+            {name:'Test tablet',owner_kind:'person'},
+            {name:'Atelier Codex',owner_kind:'organization'},
+        ].map(item=>({...item,id:crypto.randomUUID(),revision:1}));
+        await page.route(base+'/app/v1/devices.list.v1**',route=>route.fulfill({json:{result:{items}}}));
+        await page.goto(base+'/app/#devices');
+        const phone = page.locator('.deviceReport').filter({hasText:'Test phone'});
+        await phone.locator('summary').click();
+        await phone.getByText('v1.2.0-r27').waitFor();
+        await phone.getByText('v1.2.0-r28').waitFor();
+        await phone.getByText(copy.devicePermission_granted).waitFor();
+        await phone.getByText(copy.deviceRegistered).waitFor();
+        assert.equal(await page.locator('#devices-organization details').count(),0);
+        await page.getByText(copy.organizationAccess).waitFor();
+        assert.equal(await page.locator('#placeFilter:visible,#sessionFilter:visible,#searchBox:visible').count(),0);
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
+        profile.notifications='denied';
+        profile.push_registered=false;
+        delete profile.apk_version;
+        await page.locator('#refresh').click();
+        await phone.getByText(copy.devicePermission_denied).waitFor();
+        await phone.getByText(copy.deviceUnknownVersion).waitFor();
+        await phone.getByText(copy.deviceUnregistered).waitFor();
+        await page.locator('.deviceReport summary').filter({hasText:'Test tablet'}).click();
+        await page.getByText(copy.deviceNoReport).waitFor();
+        await page.locator('nav [data-view=contacts]').click();
+        await page.locator('#searchBox').waitFor();
+    } finally { await page.close(); }
+};

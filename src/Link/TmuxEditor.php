@@ -23,7 +23,7 @@ final readonly class TmuxEditor
     ) {
         $this->executable = realpath($binary) ?: '';
         if (!str_starts_with($binary, '/') || !is_executable($this->executable)
-            || !$target->current($socket, $pane) || !($identity = $this->foreground())) {
+            || !$target->current($socket, $pane, true) || !($identity = $this->foreground())) {
             throw new InvalidArgumentException('Expected a pinned foreground agent.');
         }
         // A Linux proc directory is specific to this process lifetime. Competing
@@ -125,7 +125,10 @@ final readonly class TmuxEditor
     /** Only for a local, private publisher. The identifier must include the process start time. */
     public function publisherProcess(): array
     {
-        if (!$this->current()) throw new InvalidArgumentException('No foreground client.');
+        // Identity only: a resumed link binds its publisher while the owner reads history.
+        if (!$this->target->attached() || $this->foreground() !== $this->process) {
+            throw new InvalidArgumentException('No foreground client.');
+        }
         [$pid, $started] = explode('/', $this->process);
         return [(int)$pid, $started];
     }
@@ -166,6 +169,8 @@ final readonly class TmuxEditor
     /** @return array{string,int,int}|null */
     public function frame(?int &$columns = null): ?array
     {
+        // Read nothing from a paused or replaced pane.
+        if (!$this->current()) return null;
         $frame = TmuxCommand::run($this->socket, [
             'display-message', '-p', '-t', $this->pane, '#{cursor_x} #{cursor_y} #{pane_width}', ';',
             'capture-pane', '-p', '-e', '-t', $this->pane,
@@ -415,7 +420,13 @@ final readonly class TmuxEditor
                 return $unchanged;
             }
             if ($stage) $stage($before.$chunk);
-            if (!$this->write($name)) {
+            $sent = $this->write($name);
+            if ($sent === false) {
+                // tmux refused atomically, for example history was just opened. This part never left.
+                if ($stage) $stage($before);
+                return $unchanged;
+            }
+            if ($sent === null) {
                 return Submission::Unknown;
             }
             $limit = hrtime(true) + 1_500_000_000;

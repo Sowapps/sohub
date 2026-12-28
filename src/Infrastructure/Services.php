@@ -8,7 +8,7 @@ use PDO;
 use Sowapps\SoHub\Infrastructure\Queue\PostgresQueue;
 use Symfony\Component\Messenger\MessageBus;
 use Symfony\Component\Messenger\Middleware\SendMessageMiddleware;
-use Sowapps\SoHub\Application\{Actions, ImageStorage, Registry};
+use Sowapps\SoHub\Application\{Actions, DeviceReport, ImageStorage, Registry};
 
 final class Services
 {
@@ -33,6 +33,7 @@ final class Services
             new ManagedAccess($db, $messages, $images),
             new AgentDialogues($db, $access),
             new Actions(new AgentActions($db,$access),$messages),
+            new DeviceReport(new PersonalDevices($db)),
         );
     }
 }

@@ -40,6 +40,7 @@ final class Form
                 'visible_if' => $rule,
             ], ['value','label']), 100, 2),
             'searchable' => ['type' => 'boolean'],
+            'cards' => ['type' => 'boolean', 'description' => 'Show a single or multiple choice as selectable cards.'],
             'visible_if' => $rule, 'enabled_if' => $rule, 'required_if' => $rule,
             'page' => ['type'=>'integer','minimum'=>1,'maximum'=>16],
             'review' => ['type'=>'boolean'],

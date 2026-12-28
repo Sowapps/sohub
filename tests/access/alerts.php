@@ -28,9 +28,10 @@ $state = function (string $state, ?string $incident, string $age = '0 seconds') 
         [$contact, $instance, $state, $age, $incident]);
     $f->sql('UPDATE web_push SET next_check = now()');
 };
-$drain = function () use ($f, $push): void {
+$drain = function () use ($f, $push, $ctx, $endpoint): void {
     $f->sql('UPDATE web_push SET last_delivery = NULL');
     while ($push->tick(static fn () => 201)) {
+        $push->change($ctx, 'wake', $endpoint);
         $f->sql('UPDATE web_push SET next_check = now()');
     }
 };
@@ -78,17 +79,26 @@ $f->check($push->tick($send) && count($sent) === 4, 'Incident sent before the ne
 
 // Exact current session: closing, another binding, another caller or lost grant each cancel the alert.
 $state('permission', $id = (string) Uuid::v7());
-$f->sql('UPDATE web_push SET last_intervention = ?', [$id]);
+// Simulate a distinct signal arriving at each state. Reading one consumes that signal.
+$signal = static function () use ($f, $id): void {
+    $f->sql("UPDATE web_push SET last_intervention = ?, pending_wakes = jsonb_build_object(?::text, 'permission'::text)",
+        [$id, $id]);
+};
+$signal();
 $f->check($push->change($ctx, 'wake', $endpoint)['intervention'] ?? false, 'Eligible before the checks');
+$signal();
 $f->sql('UPDATE session_activity SET instance_id = ?', [$f->id('renewed')]);
 $f->check(!$push->change($ctx, 'wake', $endpoint) && !$push->tick($send), 'Another instance is never current');
 $f->sql('UPDATE session_activity SET instance_id = ?', [$instance]);
 $grant = $f->sql('SELECT organization_id FROM allowed_contact WHERE context_id = ? AND contact_id = ?', [$ctx, $contact])->fetchColumn();
 $f->sql('DELETE FROM allowed_contact WHERE context_id = ? AND contact_id = ?', [$ctx, $contact]);
+$signal();
 $f->sql('UPDATE web_push SET next_check = now()');
 $f->check(!$push->change($ctx, 'wake', $endpoint) && !$push->tick($send), 'A lost contact grant stops the alert');
 $f->sql('INSERT INTO allowed_contact VALUES (?, ?, ?)', [$grant, $ctx, $contact]);
+$signal();
 $f->check($push->change($ctx, 'wake', $endpoint)['intervention'] ?? false, 'Grant restored');
+$signal();
 $f->sql('UPDATE contact_point SET ended_at = now() WHERE id = ?', [$contact]);
 $f->check(!$push->change($ctx, 'wake', $endpoint), 'A closed session raises no alert');
 $f->check(!str_contains(json_encode($f->sql('SELECT * FROM web_push')->fetchAll()), $endpoint), 'No endpoint leak');

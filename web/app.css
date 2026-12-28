@@ -51,6 +51,14 @@ strong { font-size: 1rem; font-weight: 700 }
 small, .identifier { color: var(--muted); font-size: .8125rem; font-weight: 400 }
 .identifier { overflow-wrap: anywhere }
 .row .identifier { font-size: .75rem; border: 1px solid var(--line); border-radius: 8px; padding: 2px 6px }
+#directory[data-view=devices] :is(#searchBox,#sessionFilter,#placeFilter,#placeStatus) { display:none }
+.row.deviceReport { display:block; padding:8px 0; overflow-wrap:anywhere; line-height:1.45 }
+.deviceReport summary { cursor:pointer; padding:10px 0; min-height:44px; font-weight:700 }
+.deviceReport summary::marker { color:var(--accent) }
+.deviceReport dl { display:grid; grid-template-columns:42% minmax(0,1fr); gap:8px 12px; font-size:.875rem; margin:6px 0 10px }
+.deviceReport dd { margin:0 }
+.deviceReport dt, .deviceReport small { color:var(--muted); font-size:.875rem }
+.deviceReport small { display:block }
 #more, #back, #check, #older { color: var(--accent) }
 #back { margin: 0 0 -4px -14px }
 #syncStatus { color: var(--muted); font-size: .875rem }

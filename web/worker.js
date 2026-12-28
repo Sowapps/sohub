@@ -7,7 +7,48 @@ self.addEventListener('install', event => {
     event.addRoutes?.([{condition:{not:{urlPattern:'/app/share'}},source:'network'}]);
     self.skipWaiting();
 });
-self.addEventListener('activate', event => event.waitUntil(clients.claim()));
+// The server moves only an opt-in this signed-in identity already holds.
+async function recover(endpoint, previous, replacing = false) {
+    const response = await fetch('/app/push', {method: 'POST', credentials: 'same-origin', cache: 'no-store',
+        redirect: 'error', signal: AbortSignal.timeout(6000), headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({action: 'recover', endpoint, previous})});
+    if (response.status !== 200) return false;
+    const state = await response.json();
+    return state.enabled === true || (replacing && state.replaceable === true);
+}
+// Persist only fingerprints while the browser is offline during rotation.
+async function rememberRotation(old, next) {
+    const hash = async endpoint => {
+        const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint));
+        return [...new Uint8Array(bytes)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+    };
+    const storage = await caches.open('sohub-push-rotation');
+    const record = {previous: 'sha256:' + await hash(old), next: await hash(next), until: Date.now() + 86400000};
+    await storage.put('/app/push/rotation', new Response(JSON.stringify(record)));
+    return storage;
+}
+self.addEventListener('activate', event => {
+    event.waitUntil(clients.claim());
+    // After an update. Never hold back the first page or wakeup for it: the page recovers too.
+    void (async () => {
+        if (self.Notification?.permission !== 'granted') return;
+        const sub = await self.registration.pushManager.getSubscription();
+        if (sub) await recover(sub.endpoint);
+    })().catch(() => {});
+});
+self.addEventListener('pushsubscriptionchange', event => event.waitUntil((async () => {
+    const old = event.oldSubscription;
+    if (!old?.endpoint || self.Notification?.permission !== 'granted') return;
+    let next = event.newSubscription || await self.registration.pushManager.getSubscription();
+    if (!next) {
+        // Subscribe again only after the server confirms this identity still holds the lost one.
+        const key = old.options?.applicationServerKey;
+        if (!key || !await recover(old.endpoint, undefined, true)) return;
+        next = await self.registration.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: key});
+    }
+    const pending = await rememberRotation(old.endpoint, next.endpoint).catch(() => null);
+    if (await recover(next.endpoint, old.endpoint)) await pending?.delete('/app/push/rotation');
+})().catch(() => { /* The next opening of the app tries again. */ })));
 self.addEventListener('fetch', event => {
     if (event.request.method !== 'POST' || new URL(event.request.url).pathname !== '/app/share') return;
     event.respondWith((async () => {
@@ -25,27 +66,29 @@ self.addEventListener('fetch', event => {
 self.addEventListener('push', event => event.waitUntil((async () => {
     const sub = await self.registration.pushManager.getSubscription();
     if (!sub) return;
+    const request_id = crypto.randomUUID();
     let alert;
     for (let attempt=0; attempt<2; ++attempt) {
         try {
             const response = await fetch('/app/push', {method: 'POST', credentials: 'same-origin',
                 cache: 'no-store', redirect: 'error', signal:AbortSignal.timeout(6000),
                 headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({action: 'wake', endpoint: sub.endpoint})});
+                body: JSON.stringify({action: 'wake', request_id, endpoint: sub.endpoint})});
             if (response.status===200) { alert=await response.json(); break; }
             if (![502,503,504].includes(response.status)) return;
-        } catch { /* A network transition can interrupt the read-only wake. */ }
+        } catch { /* A network transition can interrupt the wake. Retry the same receipt. */ }
         if (attempt) return;
         await new Promise(resolve=>setTimeout(resolve,500));
         if ((await self.registration.pushManager.getSubscription())?.endpoint!==sub.endpoint) return;
     }
     if (!alert || (await self.registration.pushManager.getSubscription())?.endpoint!==sub.endpoint) return;
-    const {view, contact, title, intervention, quota} = alert;
+    const {view, contact, title, intervention, reply, quota} = alert;
     if (view && quota) return self.registration.showNotification('SoHub',
         {body: title, icon: '/app/icon-192.png', tag: 'quota', renotify: true, data: {quota: true}});
     if (view && contact) await self.registration.showNotification('SoHub',
-        {body: title, icon: '/app/icon-192.png', tag: intervention ? contact + ':permission' : contact,
-            renotify: Boolean(intervention), data: {view, contact}});
+        {body: title, icon: '/app/icon-192.png',
+            tag: intervention ? contact + ':permission' : (reply ? contact + ':reply' : contact),
+            renotify: Boolean(intervention || reply), data: {view, contact}});
 })()));
 
 self.addEventListener('notificationclick', event => {

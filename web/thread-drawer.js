@@ -323,6 +323,7 @@ const threadDrawer = (() => {
             if (!picture || state.seen.has(picture.id)) continue;
             state.seen.add(picture.id);
             const tile = element('div','','drawerTile savedPicture');
+            tile.dataset.time = String(picture.at);
             tile.dataset.picture=picture.id;
             const open = button(t.localScreen+' · '+date.format(picture.at),async ()=>{
                 if (!(await album()).includes(picture)) return tile.remove();
@@ -347,6 +348,7 @@ const threadDrawer = (() => {
             if (!/^[a-f0-9-]{36}$/.test(id)) continue;
             (chat.drawerImages ??= new Set()).add(id);
             const tile = element('div','','drawerTile');
+            tile.dataset.time = String(Date.parse(item.created_at) || 0);
             // Share the conversation's visibility, concurrency, integrity and access checks.
             attachments.show(tile,{images:[id],direction:item.direction},chat);
             const link = button(caption(item)+' ↗',()=>jump(state,item));
@@ -525,6 +527,13 @@ const threadDrawer = (() => {
             if (!valid(state)) return;
             for (const item of page.items) {
                 if (item.contact_point_id === state.chat.point.id || page.history_scope) result(state,item);
+            }
+            if (state.kind === 'media') {
+                // Timestamps cross two sources and pagination boundaries. Preserve the order of siblings.
+                const tiles = Array.from(rows.children).sort((a,b)=>Number(b.dataset.time)-Number(a.dataset.time));
+                tiles.forEach((tile,i)=>{
+                    if (rows.children[i] !== tile) rows.insertBefore(tile,rows.children[i]);
+                });
             }
             updateBadges(state);
             if (state.focus) {

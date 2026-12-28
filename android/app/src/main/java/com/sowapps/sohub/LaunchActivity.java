@@ -4,6 +4,7 @@ package com.sowapps.sohub;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -219,7 +220,12 @@ public final class LaunchActivity extends LauncherActivity {
         boolean site = BuildConfig.ORIGIN.equalsIgnoreCase(page.getScheme() + "://" + page.getAuthority());
         if (site) {
             try {
-                clean.encodedFragment("phone=" + SpeechService.token(this));
+                // Local launch information only. Never put the model or version in a server URL.
+                String release = Build.VERSION.RELEASE.split("\\.", 2)[0];
+                clean.encodedFragment("phone=" + SpeechService.token(this)
+                        + "&apk=" + Uri.encode(BuildConfig.VERSION_NAME)
+                        + "&model=" + Uri.encode(Build.MODEL)
+                        + "&android=" + Uri.encode(release));
             } catch (RuntimeException unavailable) {
                 Log.w("SoHubLaunch", "speech-unavailable");
             }

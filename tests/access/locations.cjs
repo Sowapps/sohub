@@ -16,6 +16,15 @@ module.exports = async function locations(context, base) {
         activity:{client:'claude',server,project,state,observed_at:new Date().toISOString()}});
     const first = [session('Alpha','Atlas','Sample'), session('Beta','Atlas','Journal'), session('Gamma','Orion','Journal','offline')];
     const second = [session('Delta','Nova','Deep')];
+    let catalogue = [], writes = [], fresh = true, lifetime = 60;
+    await page.route(base+'/app/agents', route => {
+        if (route.request().method() === 'POST') {
+            writes.push(route.request().postData());
+            catalogue[0].state = 'pending';
+            return route.fulfill({status:204});
+        }
+        return route.fulfill({json:{fresh, expires_in:fresh ? lifetime : 0, items:catalogue}});
+    });
     await page.route(base+'/app/quota', route => route.fulfill({json:{readings:[]}}));
     await page.route(base+'/app/v1/**', async route => {
         const url = new URL(route.request().url()), body = route.request().postDataJSON();
@@ -109,6 +118,74 @@ module.exports = async function locations(context, base) {
         await box.waitFor();
         assert.equal(await server.inputValue(), 'Nova');
         await page.locator('#rows .row:visible').filter({hasText:'Delta'}).waitFor();
+
+        // The authorized directory also works without loaded rows. A start is distinct from a link.
+        catalogue = [{id:'a'.repeat(32),label:'Studio Codex',server:'Summit',project:'Studio',state:'stopped'},
+            {id:'b'.repeat(32),label:'Other Codex',server:'Summit',project:'Other',state:'stopped'}];
+        await page.locator('#placeReset').click();
+        await page.locator('#search').fill('Missing');
+        await page.waitForFunction(() => !document.querySelector('#rows .row'));
+        const update = () => page.evaluate(() => window.dispatchEvent(new Event('online')));
+        await update();
+        await server.selectOption('Summit');
+        await project.selectOption('Studio');
+        const cards = page.locator('#folderAgents article');
+        await cards.filter({hasText:'Studio Codex'}).waitFor();
+        assert.equal(await cards.count(), 1);
+        const action = cards.locator('button');
+        assert.equal(await action.innerText(), copy.folderStart);
+        await action.evaluate(button => { button.click(); button.click(); });
+        await page.locator('#folderAgents [data-state="pending"]').waitFor();
+        assert.deepEqual(writes, ['a'.repeat(32)]);
+        assert(await action.isDisabled());
+        catalogue[0] = {...catalogue[0], state:'running', id:'c'.repeat(32)};
+        await update();
+        await page.locator('#folderAgents [data-state="running"]').waitFor();
+        assert.equal(await action.innerText(), copy.folderCheck);
+        const checkOnly = async button => {
+            const response = page.waitForResponse(reply => reply.url() === base+'/app/agents');
+            await button.click();
+            assert.equal((await response).request().method(), 'GET');
+            assert.equal(writes.length, 1, 'A status check never launches an agent');
+        };
+        await checkOnly(action);
+        assert(await page.locator('#conversation').isHidden());
+        catalogue[0].state = 'unavailable';
+        catalogue.push({...catalogue[0],label:'Studio Claude',id:'d'.repeat(32),state:'stopped'});
+        await update();
+        await page.locator('#folderAgents [data-state="unavailable"]').waitFor();
+        assert.equal(await cards.last().locator('button').innerText(), copy.folderStart, 'Other profiles remain usable');
+        const warning = page.locator('#folderAgents p.unreachable');
+        fresh = false;
+        await update();
+        await warning.waitFor();
+        assert.equal(await warning.innerText(), copy.folderUnreachable);
+        assert.deepEqual(await cards.locator('button').allInnerTexts(), [copy.folderCheck,copy.folderCheck]);
+        await checkOnly(cards.last().locator('button'));
+        fresh = true;
+        lifetime = 2;
+        await update();
+        await warning.waitFor({state:'hidden'});
+        await warning.waitFor();
+        await checkOnly(cards.last().locator('button'));
+        lifetime = 60;
+        catalogue.pop();
+        catalogue[0].state = 'running';
+        const linked = session('Studio Codex','Summit','Studio');
+        second.push(linked);
+        catalogue[0].contact = linked.id;
+        await update();
+        await page.locator('#folderAgents [data-state="connected"]').waitFor();
+        assert(await warning.isHidden());
+        assert.equal(await action.innerText(), copy.folderOpen);
+        await action.evaluate(button => button.addEventListener('click', () => {
+            sessions.places();
+            if (!button.isConnected) throw Error('A refresh detached the agent while opening its conversation');
+        }, {once:true}));
+        await action.click();
+        await page.locator('#conversation').waitFor();
+        assert.equal(await page.evaluate(() => history.state.contact), linked.id);
+        assert.equal(writes.length, 1, 'Opening the verified link never launches another session');
         assert.deepEqual(errors, []);
         console.log('Server and folder filters, refresh under focus, paging limit and selection passed.');
     } finally { await page.close(); }

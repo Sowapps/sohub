@@ -2,6 +2,10 @@
 
 Keep lessons close to the rule or tool they improve. Record the observation, the mistake and how to detect recurrence. Amend the existing entry when later evidence changes it. Store raw transcripts and private measurements separately.
 
+## Promises and test suites · 28 December 2026
+
+A previous candidate passed thirteen suites while a descriptive card stood in for a selectable choice and a PDF name stood in for opening it. The estimate added work that ran concurrently. Keep the original report and an additive correction. Compare promised behavior with an observable action on the release revision. A second reader should try a near miss. [Evidence checks](../../tests/evidence.py) reject missing, stale and altered records. They cannot establish that the written observation is true. Record actual overlaps and use the longest dependent path plus serial verification to forecast elapsed time. Report cumulative effort separately.
+
 ## Estimating to fit an autonomy window · 22 December 2026
 
 Two withdrawn proposals both claimed 120–180 minutes. The first planned three new outcomes on a 60-item baseline. The revision planned twelve. The number of headings stayed the same while the work inside them expanded. No measured improvement supported the unchanged estimate.

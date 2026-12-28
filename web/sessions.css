@@ -8,6 +8,18 @@
 #placeReset:disabled { opacity: .5 }
 #placeStatus { margin: 4px 0; font-size: .875rem; color: var(--muted) }
 #placeStatus:empty { display: none }
+#folderAgents h2 { margin: 14px 0 4px; font-size: 1rem }
+#folderAgents > p { margin: 6px 0; color: var(--muted) }
+#folderAgents > p.unreachable { color: #865000 }
+#folderAgents > p:empty { display: none }
+#folderAgents > div { max-height: 38dvh; overflow: auto }
+#folderAgents article { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding: 10px 0 }
+#folderAgents article div { flex: 1 1 9rem; min-width: 0 }
+#folderAgents small { display: block; font-size: .875rem; color: var(--muted) }
+#folderAgents [data-state="pending"] { color: #215692 }
+#folderAgents [data-state="connected"] { color: #126343 }
+#folderAgents button { min-height: 44px; padding: 8px 10px; background: white; border: 1px solid var(--line); border-radius: 10px; color: var(--accent) }
+#folderAgents button:disabled { color: var(--muted) }
 #sessionFilter:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 12px 0; background: #f1eeea; border-radius: 12px }
 #sessionFilter button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 6px; background: none; border: 0; border-radius: 9px; font-weight: 600; color: var(--ink) }
 #sessionFilter button[aria-pressed=true] { background: white; color: var(--accent); box-shadow: 0 1px 4px #20160a29 }
@@ -27,7 +39,13 @@
 #peers { margin: 16px 0; padding-top: 12px; border-top: 1px solid var(--line); overflow-wrap: anywhere }
 #peers h3 { margin: 0 0 4px; font-size: 1rem }
 #peerStatus:empty { display: none }
-.peerDialogue { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 10px 0; padding: 12px; border: 1px solid var(--line); border-radius: 14px }
+.peerDialogue { display:grid; grid-template-columns:minmax(0,1fr); border-bottom:1px solid var(--line) }
+#sessionDetails .peerDialogue button.peerShow { display:flex; align-items:center; gap:8px; padding:6px 0; text-align:start; border:none; font:inherit }
+.peerShow strong { flex:1; min-width:0; font-weight:500; overflow-wrap:anywhere }
+.peerShow[aria-expanded=false] strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.peerShow::after { content:""; width:7px; height:7px; margin:0 6px; border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg) }
+.peerShow[aria-expanded=true]::after { transform:rotate(225deg) }
+.peerRevoke { margin-bottom:10px }
 #sessionDetails .peerDialogue button, #sessionDetails #allowPeer { min-height: 44px; background: white; border: 1px solid var(--line); border-radius: 10px }
 #sessionDetails .peerDialogue .peerRevoke { color: #ad2727; border-color: #ad2727 }
 #sessionDetails #allowPeer { background: var(--accent); border-color: var(--accent); color: white }

@@ -85,6 +85,10 @@ def main():
             return
         record = check(directory,'verify' if args[0] in ('version','commit') else args[0],revision)
         adp['require_owner'](record, native=args[0] not in ('verify','version'))
+        if 'edit' in record['scope'] and args[0] in ('publish','deploy'):
+            evidence = runpy.run_path(str(ROOT/'scripts/dev/evidence.py'))
+            evidence['release_checks'](adp['home'](), record, revision)
+            evidence['assess'](adp['home'](), record, revision, args[0], quiet=True)
         if len(args)==3:
             check_tag(record,*args[1:])
         if args[0] in ('publish','deploy','version'):

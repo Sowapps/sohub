@@ -149,6 +149,13 @@ def main(phase):
         print('Challenge the need, permissions, simpler alternative and measured baseline.')
         return
     record = json.loads(path.read_text())
+    if 'edit' in record['scope']:
+        try:
+            directory = runpy.run_path(str(ROOT/'scripts/dev/adp.py'))['home']()
+            runpy.run_path(str(ROOT/'scripts/dev/evidence.py'))['assess'](
+                directory, record, head, phase)
+        except (ValueError, KeyError, TypeError, OSError):
+            sys.exit('Incomplete approval or acceptance. Inspect the private ledger.')
     print(blockers(record.get('review', {})), 'documented blockers')
     try:
         print(decisions(record.get('review',{})))
@@ -174,7 +181,7 @@ def main(phase):
     if record.get('verified')!=head:
         sys.exit('This revision has no acceptance record.')
     sp.run([sys.executable,'-IB','scripts/dev/authority.py','publish'],cwd=ROOT,check=True)
-    if phase=='close':
+    if phase in ('close','suspend'):
         review=record['review']
         low,high=review['minutes']
         elapsed=(time.time()-review['started'])/60
@@ -185,6 +192,6 @@ def main(phase):
 
 
 if __name__=='__main__':
-    if len(sys.argv)!=2 or sys.argv[1] not in ('plan','work','release','close'):
-        sys.exit('Usage: review.py plan|work|release|close')
+    if len(sys.argv)!=2 or sys.argv[1] not in ('plan','work','release','close','suspend'):
+        sys.exit('Usage: review.py plan|work|release|close|suspend')
     main(sys.argv[1])

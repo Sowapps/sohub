@@ -2,7 +2,8 @@
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
 declare(strict_types=1);
 
-use Sowapps\SoHub\Protocol\{Contract, Fault, Form, Operation};
+use Sowapps\SoHub\Application\FormAttachment;
+use Sowapps\SoHub\Protocol\{Contract,Fault, Form, Operation};
 
 require dirname(__DIR__).'/vendor/autoload.php';
 
@@ -53,7 +54,7 @@ $question = [
             ['kind'=>'slide','text'=>'Review your answer.'],
         ],
     ]),
-    field('tags','multiple', ['choices'=>[
+    field('tags','multiple', ['cards'=>true, 'choices'=>[
         ['value'=>'one','label'=>'One','labels'=>['en'=>'One','fr'=>'Un']],
         ['value'=>'two','label'=>'Two','visible_if'=>$yes],
         ['value'=>'three','label'=>'Three'],
@@ -112,6 +113,7 @@ check(Form::render(wire($legacy), answers(['name'=>'Ada','color'=>'blue'])) === 
     'Legacy choices remain readable');
 
 $invalid = [
+    'cards on non-choice'=>[field('name','text',['cards'=>true])],
     'cycle'=>[field('confirm','boolean',['visible_if'=>$yes])],
     'future'=>[field('first','text',['enabled_if'=>$yes]),$question[0]],
     'unknown'=>[$question[0],field('other','text',['required_if'=>$selected])],
@@ -178,6 +180,21 @@ $long = wire([field('a','textarea')]);
 check(strlen(Form::render($long, answers(['a'=>str_repeat('é',4093).'a']))) === 8192, '8 KiB accepted');
 refuses('over 8 KiB', fn()=>Form::render($long, answers(['a'=>str_repeat('é',4094)])));
 refuses('over 4096 characters', fn()=>Form::render($long, answers(['a'=>str_repeat('x',4097)])));
+
+// Attachment bounds: exact byte limit, and at most four files per field.
+$digest = hash('sha256', '');
+$attach = fn (int $size) => new FormAttachment('a.log', 'text/plain', $digest, $size);
+check($attach(FormAttachment::LIMIT)->size === 8388608, 'Exact size limit accepted');
+refuses('over size limit', fn()=>$attach(FormAttachment::LIMIT + 1));
+refuses('empty attachment', fn()=>$attach(0));
+$files = array_map(fn (int $i) => substr($file, 0, -1).$i, range(1, 5));
+$upload = wire([field('a','file')]);
+Form::render($upload, answers(['a'=>array_slice($files, 0, 4)]));
+refuses('five files', fn()=>Form::render($upload, answers(['a'=>$files])));
+refuses('field maximum above four', fn()=>Form::definition(wire([field('a','file',['max'=>'5'])])));
+$bounded = wire([field('a','file',['min'=>'2','max'=>'2'])]);
+refuses('below file minimum', fn()=>Form::render($bounded, answers(['a'=>$files[0]])));
+refuses('above file maximum', fn()=>Form::render($bounded, answers(['a'=>array_slice($files, 0, 3)])));
 
 if (($argv[1] ?? '') === '--vectors') {
     echo json_encode(compact('valid','invalid') + ['schema'=>Form::schema()], JSON_THROW_ON_ERROR);

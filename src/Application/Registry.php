@@ -21,7 +21,16 @@ final readonly class Registry
         private Management $management,
         private Peers $peers,
         private Actions $actions,
+        private DeviceReport $deviceReport,
     ) {}
+
+    public function reportDevice(string $contextId, stdClass $report): void
+    {
+        $this->transaction->transaction(function () use ($contextId, $report) {
+            $this->deviceReport->sync($this->access->current($contextId), $report);
+            $this->access->current($contextId);
+        });
+    }
 
     // Only the person, on their own browser or phone, grants a dialogue between two of their sessions.
     public function dialogues(string $contextId, ?stdClass $input = null): array

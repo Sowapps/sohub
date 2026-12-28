@@ -18,7 +18,7 @@ import unicodedata
 import uuid
 from urllib.parse import quote, unquote, urlencode
 
-from exchange import Exchange, TASK_ROUTES, check, identifier, seconds, stamp, write
+from exchange import Exchange, ReadPermissions, TASK_ROUTES, check, identifier, seconds, stamp, write
 
 HUB = 'sohub.forge.sowapps.com'
 MCP = 'sohub-mcp.forge.sowapps.com'
@@ -26,6 +26,29 @@ INTAKE = '/api/v1/workstation/request'
 VERSION = '2026-07-28'
 ROOT = Path.home() / '.local/state/sohub/claude'
 API = ('deliveries.poll.v1', 'deliveries.dispatch.v1', 'deliveries.ack.v1', 'sessions.activity.v1')
+CHANNEL = ['paired-author', 'images']
+
+
+def public_read(value):
+    """Local administrator opt-in for one reviewed public document. Never open its contents."""
+    if not value or len(value) > 512 or not re.fullmatch(
+            r'(?:/[A-Za-z0-9_-][A-Za-z0-9._-]*)+/(?:README\.md|LICENSE|CHANGELOG\.md)', value):
+        return None
+    path = Path(value)
+
+    def fingerprint():
+        try:
+            details = path.lstat()
+            if (path.resolve(strict=True) == path and stat.S_ISREG(details.st_mode)
+                    and details.st_nlink == 1 and not (details.st_mode & 0o022)
+                    and details.st_uid in (0, os.geteuid())):
+                return details.st_dev, details.st_ino, details.st_ctime_ns, details.st_size
+        except (OSError, RuntimeError):
+            pass
+        return None
+
+    original = fingerprint()
+    return ReadPermissions(value, lambda: fingerprint() == original) if original else None
 
 
 def private(root):
@@ -96,6 +119,7 @@ class Gateway:
 
     def request(self, name, path, body, headers=None):
         host = MCP if name == 'session' else HUB
+        picture = name == 'host' and path.startswith('/api/v1/images/') and '?ticket=' in path
         outer = read(self.root/'forge').decode('ascii').removesuffix('\n').removesuffix('\r')
         check(re.fullmatch(r'Basic [a-zA-Z0-9+/]+=*', outer) and b':' in base64.b64decode(outer[6:], validate=True))
         fields = {'Accept': 'application/json', 'Content-Type': 'application/json', 'Authorization': outer}
@@ -110,6 +134,8 @@ class Gateway:
             check(path != INTAKE)
             fields['X-SoHub-Authorization'] = 'Bearer '+self.credentials[name]
             fields.update(headers or {})
+            if picture:
+                fields['Accept'] = 'application/octet-stream'
         connection = self.factory(host, timeout=8)
         try:
             connection.request('GET' if body is None else 'POST', path, body=body, headers=fields)
@@ -122,6 +148,11 @@ class Gateway:
                 raise OSError()
             if name == 'attachment':
                 return attachment(reply)
+            if picture:
+                check(reply.status == 200 and reply.getheader('Content-Type', '').lower() == 'application/octet-stream')
+                data = reply.read(8388609)
+                check(0 < len(data) <= 8388608 and reply.getheader('Content-Length') in (None, str(len(data))))
+                return data
             check(reply.status in ((202,) if name == 'intake' else (200, 202))
                   and reply.getheader('Content-Type','').split(';')[0] == 'application/json')
             raw = reply.read(262145)
@@ -140,7 +171,21 @@ class Gateway:
             connection.close()
 
     def refresh(self):
-        return self.request('lease', '/api/v1/workstation/lease', b'')
+        return self.request('lease', '/api/v1/workstation/lease', b'', {'X-SoHub-Channel': ', '.join(CHANNEL)})
+
+    def photo(self, image, attempt):
+        path = '/api/v1/images/' + identifier(image)
+        headers = {'X-SoHub-Attempt': identifier(attempt)}
+        metadata = self.request('host', path, None, headers)
+        ticket = metadata['ticket']
+        check(re.fullmatch(r'[0-9]{10}\.[a-f0-9]{64}', ticket) and int(ticket[:10]) > time.time())
+        body = self.request('host', path+'?ticket='+ticket, None, headers)
+        media = metadata['type']
+        check(hashlib.sha256(body).hexdigest() == metadata['digest'] and (
+            (media == 'image/png' and body.startswith(b'\x89PNG\r\n\x1a\n')) or
+            (media == 'image/jpeg' and body.startswith(b'\xff\xd8\xff')) or
+            (media == 'image/webp' and body.startswith(b'RIFF') and body[8:12] == b'WEBP')))
+        return media, body
 
     def call(self, operation, params):
         if operation in API:
@@ -148,7 +193,7 @@ class Gateway:
             if operation == API[0]:
                 return self.request('host', path+('?' + urlencode(params) if params else ''), None)
             return self.request('host', path, json.dumps(params).encode())
-        check(operation in ('agents.list.v1', 'messages.send.v1') or operation in TASK_ROUTES.values())
+        check(operation in ('agents.list.v1', 'agents.send.v1', 'messages.send.v1') or operation in TASK_ROUTES.values())
         tool = 'sohub_1_'+operation.replace('.', '_')
         method = 'tools/call'
         rpc = params.get('request_id', 'list')
@@ -165,9 +210,11 @@ class Gateway:
 class Workstation:
     require_confirmation = True
 
-    def __init__(self, root, gateway, introduction=None):
+    def __init__(self, root, gateway, introduction=None, permissions=None):
         private(root)
         self.downloads = []
+        self.pictures = {}
+        self.permissions = permissions
         self.owner = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
             fcntl.flock(self.owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -193,12 +240,19 @@ class Workstation:
 
     def refresh(self):
         self.exchange = None
-        lease = self.gateway.refresh()
+        lease = dict(self.gateway.refresh())
+        features = lease.pop('features', [])
+        check(features in ([], CHANNEL[:1], CHANNEL))
         check(set(lease) == {'contact', 'instance', 'recipient', 'until'} and type(lease['until']) is int
               and time.time() + 60 < lease['until'] <= time.time()+86500)
         self.contact, self.instance, recipient = (identifier(lease[k]) for k in ('contact','instance','recipient'))
         self.exchange = Exchange(self.call, self.contact, self.instance, recipient,
-                                 state=self.state.setdefault('exchange', {}), save=self.save)
+                                 state=self.state.setdefault('exchange', {}), save=self.save,
+                                 paired_author='paired-author' in features,
+                                 photos=self.collect if 'images' in features else None,
+                                 permissions=self.permissions)
+        if 'notices' in self.state:
+            self.exchange.state['notices'] = self.state.pop('notices')
         self.save()
         self.refresh_at = min(time.time()+3600, lease['until']-60)
         self.report_at = 0
@@ -216,7 +270,7 @@ class Workstation:
             except (OSError, http.client.HTTPException):
                 # Recover a lost publication receipt once using the same immutable intent.
                 # The poller handles delivery proofs. A dispatch never gets an automatic replay.
-                if attempt or operation != 'messages.send.v1' or time.time() >= min(
+                if attempt or operation not in ('messages.send.v1', 'agents.send.v1') or time.time() >= min(
                         self.refresh_at, seconds(params['expires_at'])):
                     raise
 
@@ -245,6 +299,7 @@ class Workstation:
         self.save()
 
     def expire(self, close=False):
+        self.pictures = {key: value for key, value in self.pictures.items() if not close and value[2] > time.time()}
         kept = []
         for handle, size, until in self.downloads:
             if close or time.time() >= until:
@@ -252,6 +307,36 @@ class Workstation:
             else:
                 kept.append((handle, size, until))
         self.downloads = kept
+
+    def collect(self, message, attempt, images, deadline):
+        """Bounded, process-local pictures. Publish a complete set or none of it."""
+        self.expire()
+        check(len(self.pictures) + len(images) <= 32)
+        size = sum(len(body) for _, body, _ in self.pictures.values())
+        pictures = {}
+        for image in images:
+            check(time.time() < min(deadline, self.refresh_at))
+            try:
+                media, body = self.gateway.photo(image, attempt)
+            except PermissionError:
+                self.refresh_at = 0
+                raise
+            size += len(body)
+            check(0 < len(body) <= 8388608 and size <= 67108864 and time.time() < min(deadline, self.refresh_at))
+            pictures[message, image] = (media, body, time.time()+600)
+        self.pictures.update(pictures)
+
+    def photo(self, message, image):
+        with self.lock:
+            self.expire()
+            check((message, image) in self.pictures)
+            # A local copy cannot outlive the authorization to see it.
+            self.refresh()
+            check(self.exchange.photos is not None)
+            self.exchange.confirmed(message)
+            media, body, until = self.pictures[message, image]
+            check(time.time() < until)
+            return media, body
 
     def download(self, file_id):
         with self.lock:
@@ -296,18 +381,7 @@ class Workstation:
                     # The normal poll and linked replies are independent of this receipt.
                     print('First contact unconfirmed.', file=sys.stderr)
 
-            def once(event):
-                if event['kind'] == 'peer':
-                    notices = self.state.get('notices', [])
-                    if event['id'] in notices:
-                        return False
-                    if not emit(event):
-                        return False
-                    self.state['notices'] = notices[-255:]+[event['id']]
-                    self.save()
-                    return True
-                return emit(event)
-            return self.exchange.step(once)
+            return self.exchange.step(emit)
 
     def run(self, on_event, stop):
         retry = 1
@@ -328,7 +402,14 @@ class Workstation:
                 self.refresh()
             return self.exchange.publish(kind, arguments)
 
+    def permission(self, params, emit):
+        with self.lock:
+            check(self.permissions and self.exchange and time.time() < self.refresh_at)
+            self.permissions.offer(params, self.exchange, emit)
+
     def close(self):
+        if self.permissions:
+            self.permissions.pending.clear()
         self.expire(close=True)
         if self.owner is not None:
             os.close(self.owner)
@@ -339,11 +420,12 @@ class Standby:
     """An ordinary MCP with its inbound channel disabled must not reserve the workstation."""
     require_confirmation = True
 
-    def __init__(self, root):
+    def __init__(self, root, permissions=None):
         self.root, self.link = root, None
+        self.permissions = permissions
 
     def run(self, on_event, stop):
-        self.link = Workstation(self.root, Gateway(self.root), getattr(self,'introduction',None))
+        self.link = Workstation(self.root, Gateway(self.root), getattr(self,'introduction',None), self.permissions)
         self.link.run(on_event, stop)
 
     def publish(self, kind, arguments):
@@ -353,6 +435,14 @@ class Standby:
     def download(self, file_id):
         check(self.link is not None)
         return self.link.download(file_id)
+
+    def photo(self, message, image):
+        check(self.link is not None)
+        return self.link.photo(message, image)
+
+    def permission(self, params, emit):
+        check(self.link is not None)
+        self.link.permission(params, emit)
 
     def close(self):
         if self.link:
@@ -365,4 +455,4 @@ def request_enrollment():
 
 
 def connect():
-    return Standby(ROOT)
+    return Standby(ROOT, public_read(os.getenv('SOHUB_PERMISSION_READ')))

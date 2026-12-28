@@ -10,7 +10,7 @@
     const choice = $('#peerChoice'), allow = $('#allowPeer'), none = $('#peerNone');
 
     // Everything below belongs to one opening of the sheet. A new epoch makes every older reply worthless.
-    let epoch = 0, chat = null, items = null, messages = null, opened = null, folded = false, unreadable = false;
+    let epoch = 0, chat = null, items = null, messages = null, opened = null, unreadable = false;
     let points = new Map(), named = 0, loading = false, busy = false, failures = 0, trouble = '', outcome = '';
     let timer, drawn = '', offered = '';
 
@@ -41,7 +41,7 @@
         ++epoch;
         clearTimeout(timer);
         chat = items = messages = opened = null;
-        folded = unreadable = loading = busy = false;
+        unreadable = loading = busy = false;
         points = new Map();
         named = failures = 0;
         trouble = outcome = drawn = offered = '';
@@ -74,15 +74,16 @@
     function card(item) {
         const node = element('div', '', 'peerDialogue'), title = element('strong', '');
         title.append(element('bdi', name(item.first)), ' ↔ ', element('bdi', name(item.second)));
-        const show = element('button', opened === item.id ? t.peerHide : t.peerShow, 'peerShow');
+        const show = element('button', '', 'peerShow');
+        show.append(title);
+        show.setAttribute('aria-label', (opened === item.id ? t.peerHide : t.peerShow) + ' · ' + title.textContent);
         show.type = 'button';
         show.dataset.key = 'show ' + item.id;
         // A new epoch during a change would leave that change without its end.
         show.disabled = busy;
         show.setAttribute('aria-expanded', String(opened === item.id));
         show.addEventListener('click', () => {
-            folded = opened === item.id;
-            opened = folded ? null : item.id;
+            opened = opened === item.id ? null : item.id;
             messages = null;
             unreadable = false;
             // The read already running is for the former choice.
@@ -100,14 +101,13 @@
             if (opened === item.id) opened = messages = null;
             outcome = t.peerRevoked;
         }));
-        node.append(title, show);
+        node.append(show);
         if (opened === item.id) {
             const exchange = element('div', '', 'peerExchange');
             if (messages?.length) exchange.append(...messages.map(entry => message(item, entry)));
             else exchange.append(element('p', unreadable ? t.peerDenied : messages ? t.peerEmpty : t.peerLoading));
-            node.append(exchange);
+            node.append(exchange, revoke);
         }
-        node.append(revoke);
         return node;
     }
 
@@ -194,7 +194,7 @@
             items = result.items.filter(item => involves(item, chat.point.id)
                 || item.first_head === chat.point.id || item.second_head === chat.point.id);
             if (!items.some(item => item.id === opened)) {
-                opened = items.length === 1 && !folded ? items[0].id : null;
+                opened = null;
                 messages = null;
             }
             trouble = '';
@@ -281,7 +281,6 @@
         if (!chat || !reachable(chat.point) || !reachable(points.get(choice.value))) return draw();
         void change({action: 'allow', first: chat.point.id, second: choice.value}, () => {
             outcome = t.peerAllowed;
-            folded = false;
         });
     });
     dialog.addEventListener('close', () => { if (!dialog.open) reset(); });

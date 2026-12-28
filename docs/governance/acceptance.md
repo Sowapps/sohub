@@ -1,5 +1,24 @@
 # Acceptance cases
 
+## Alerts and agents · v1.2.0-r28
+
+Check each result on the delivery revision. Record the approved identifier, observation, counterexample and source privately. Preserve any open field check with a responsible person and a recovery step.
+
+| Exercise | Accept | Counterexample |
+| --- | --- | --- |
+| [Scope and timing](../../tests/evidence.py) | Freeze the approved outcomes and measure overlapping lots independently. Reopen after a revision change. | Thirteen green suites cannot close a missing PDF case. Reject an edited baseline, stale proof or newer failed run. |
+| [Notifications](../../tests/access/push.php) | Resume an authorized subscription and prioritize an intervention or open question over a message. Reuse one wake ID after a lost response. | Silent notes, expired decisions, withdrawn access and another account do not receive the old alert. |
+| [Offline rotation](../../tests/access/push-recovery.cjs) | Reconcile the matching browser endpoint on return without asking again. | Denied permission, mismatched endpoints and expired fingerprints cannot rotate it. |
+| [Device](../protocol/device-profile.md) | Compare web and APK releases, source, capability and observation time across authorized views. | No inferred APK for a normal browser. Withdrawing the device forgets its report and subscriptions. |
+| [Client permission](../../tests/standalone-channel.py) | Exercise a supported request with opt-in. Confirm a local-only notice for unsupported prompts. | No approval from free text or peer messages. Refuse the wrong request and expired controls. |
+| [Media](../../tests/access/thread-drawer.cjs) | Mix recent pictures and terminal captures in descending time order. | Do not mix in another conversation or show removed media. |
+| [Form](../../tests/access/forms-r27.cjs) | Select one or more cards with their labels. Open a [PDF](../../tests/access/form-resources.cjs) locally before sending. | Reject invalid choices, excess files and incompatible recipients. Remove the preview URL with the file. |
+| [Channel](../../tests/workstation-exchange.py) | Correlate photo, verified author and one reply. Preserve a [long final answer](../../tests/feed.php). | Refuse an unrelated image and duplicate delivery. Lost acknowledgements cannot replay an action. |
+| [Agent dialogue](../../tests/access/peers.cjs) | Expand one pair, read and respond explicitly. | Refuse third parties, a withdrawn grant and operator authority from a peer. |
+| [Launcher](../../tests/folder-agents.py) | Find a stopped profile and converge concurrent requests on one session. Verify actual launcher reuse separately with a disposable process. | Refuse unknown profiles, stale availability and another project. A running unlinked terminal only permits a check. |
+| [Copy mode](../../tests/tmux.php) | Keep the original contact and instance visible while the person reads history. | Never type into copy mode or silently substitute a different terminal. |
+| Distribution | Match main, running revision and download, verify signer continuity and higher version code. Time a physical launch and verify the upgraded workstation separately. | Refuse an older package, mismatched revision or local simulation as field evidence. |
+
 ## Actions and instant access · v1.2.0-r27
 
 | Exercise | Accept | Counterexample |

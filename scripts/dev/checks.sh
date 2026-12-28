@@ -130,7 +130,7 @@ case "$action" in
     endurance) SOHUB_REMOTE_CYCLES="${SOHUB_ENDURANCE:-20}" php tests/access.php --browser ;;
     inbox) php tests/access.php --late && php tests/access.php --alerts && node tests/access/worker.cjs ;;
     activity) php tests/access.php --activity ;;
-    offers) php tests/access.php --offers ;;
+    offers) php tests/access.php --offers && php tests/access.php --folders && python3 -IB tests/folder-agents.py ;;
     interactions)
         node tests/access/launch-cache.cjs
         node tests/access/form-schema.cjs

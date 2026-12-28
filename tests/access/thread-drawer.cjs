@@ -157,7 +157,7 @@ module.exports = async function drawer(context,base) {
         await latestRow.waitFor();
         await page.keyboard.press('Escape');
         await panel.waitFor({state:'hidden'});
-        media = false;
+        media = true;
         await page.evaluate(async data=>{
             const item = await pictures.add(active,new Blob([new Uint8Array(data)],{type:'image/png'}));
             item.at -= 3600000;
@@ -166,6 +166,8 @@ module.exports = async function drawer(context,base) {
         assert.equal(await page.locator('#history .screenShot').count(),0);
         await page.locator('#openDrawer').tap();
         await panel.getByRole('button',{name:copy.drawerMedia,exact:true}).tap();
+        await panel.locator('.drawerTile:not(.savedPicture) img').waitFor();
+        assert.equal(await panel.locator('.drawerTile').first().evaluate(tile=>tile.classList.contains('savedPicture')),false);
         await panel.locator('.savedPicture button').tap();
         await page.locator('#terminalViewer').waitFor();
         assert(await page.locator('#terminalPlayback').isHidden());

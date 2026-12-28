@@ -7,7 +7,7 @@ window.SoHubFormSchema = (() => {
     const kinds = ['text', 'textarea', 'email', 'url', 'tel', 'number', 'date', 'time',
         'boolean', 'single', 'multiple', 'slider', 'file'];
     const keys = ['id', 'kind', 'label', 'labels', 'required', 'help', 'placeholder', 'defaults',
-        'min', 'max', 'step', 'options', 'choices', 'searchable', 'visible_if', 'enabled_if',
+        'min', 'max', 'step', 'options', 'choices', 'searchable', 'cards', 'visible_if', 'enabled_if',
         'required_if', 'page', 'review', 'blocks'];
     const shape = (item, allowed) => !!item && typeof item === 'object' && !Array.isArray(item)
         && Object.keys(item).every(key => allowed.includes(key));
@@ -77,7 +77,8 @@ window.SoHubFormSchema = (() => {
     }
 
     function validChoices(q, previous) {
-        if (!['single', 'multiple'].includes(q.kind)) return !('options' in q || 'choices' in q || 'searchable' in q);
+        if (!['single', 'multiple'].includes(q.kind)) return !('options' in q || 'choices' in q || 'searchable' in q || 'cards' in q);
+        if ('cards' in q && typeof q.cards !== 'boolean') return false;
         if (('options' in q) === ('choices' in q)) return false;
         if ('searchable' in q && typeof q.searchable !== 'boolean') return false;
         if (!list('choices' in q ? q.choices : q.options, 100)) return false;

@@ -1,5 +1,17 @@
 # Product design · 22 December 2026
 
+## [Agents by server and folder](servers-r28.html)
+
+Choose a server and folder in Messages. Find declared agents even without a loaded conversation. Start a stopped agent or open a verified existing chat. The [updated states](agents-status-r28.html) replace Resume with a read-only check and distinguish one unavailable profile from a server outage.
+
+## [Personal devices](devices-r28.html)
+
+Expand a phone, browser or device without a report. Compare the APK with the loaded web release. Organization access remains separate. Session details stay in Messages.
+
+## [Selectable cards, files and compact access](controls-r28.html)
+
+Compare the normal selector with cards, open a local document and expand one conversation grant at a time.
+
 ## Forms and access
 
 Choose a [server and folder](access-r27.html), then try the [multi-step form](forms-r27.html#visit). Check the inset chevron, file picker, selection summary and conditional fields at a narrow width. Compare the [source device](resume-r27.html#source) with the paired editor. Only the source confirms the result.
