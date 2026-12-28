@@ -4,6 +4,7 @@
 
 | Exercise | Accept | Counterexample |
 | --- | --- | --- |
+| [Distributed launch walkthrough](../protocol/launch-cases.md) | Trace a named destination and one executor in a group or the network. The original owner can still invoke an existing session action. | Existing execution schema refuses launch fields. A lost claim receipt cannot justify selecting another host in the proposed model. Actual distributed execution remains future work. |
 | [Dictate](../../tests/access/dictate.cjs) through 180 seconds | A short breath after six seconds can end a passage. Keep the final syllable and reuse a pending or completed recognition on identical prepared audio. | A 100 ms dip does not cut the phrase. Retry a failed preview on Stop. A correction survives. A late answer cannot change the next draft. |
 | [Measure recognition in Chromium](../dictation.md) | Compare 30 s and 90 s at real speed. Record the time from the tap to idle, the full workload and word differences. | An unchanged draft does not prove a redundant pass. An isolated French reference does not establish accuracy on a phone. |
 

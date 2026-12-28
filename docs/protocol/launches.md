@@ -1,0 +1,91 @@
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+# Starting an agent or task on another device
+
+**Design only.** A person, an application or another agent can ask an authorized device to start a declared task or agent. The requester chooses who can follow it and how they can participate, within existing grants. The requester gets a tracking reference immediately. A closing phone tab or an MCP timeout does not determine the lifetime of the work.
+
+## What exists today
+
+| Existing facility | Reusable behavior | Limit to preserve |
+| --- | --- | --- |
+| [Folder agent](../links.md#folder-agents) | Device chooses a reviewed launcher. Recheck a fresh stopped observation before use. | One guard replaces its own snapshot, up to 32 entries. An authorized administrator requests one opaque observation from the original source. No remote inventory, launch arguments or access creation. |
+| [Session action](actions.md) | Validated inputs, receipt, task, question, result and cancellation request. | The original human owner selects a single **running** session. The execution schema requires its contact ID. Its claim protects a task in that session. |
+| [Protocol](README.md#identities-and-targets) | Authenticated actor, organization, one destination, versioned contract, request identity, deadline and revision. | The registry must first advertise the operation. Neither a chat message nor permission to send one authorizes a launch. |
+
+A distributed request changes the executor and the scope of the effect. Do not overload `actions.execute.v1`, the folder observation or a peer notice. A new operation can use the existing envelope without changing its major. No endpoint, client capability or grant is added here.
+
+## Proposed selection
+
+The folder or service declares a launchable profile, typed inputs, execution modes, lifetimes, compatible connections, allowed participants and interruption policy. A host owns its own versioned inventory. The same display name, path or provider on another host does not identify a compatible profile. Match a common declared contract and version. Pin each candidate's local definition and revision separately.
+
+| Requester's choice | One logical destination | Observable outcome |
+| --- | --- | --- |
+| This target | The authorized contact that offers the profile | Only that target can start. Report an offline or incompatible target immediately. |
+| One member of a group | A named group at a reviewed revision | Offer to one eligible member at a time under the declared selection policy. |
+| One member of the network | The implicit group for the active organization, restricted to authorized offers | Same selection, without enumerating other organizations, unrelated folders or hidden devices. |
+
+The choice of scope does not control fan-out. These launches require a declaration for **one** executor. A different action can declare delivery to every group member. Never turn a failed selection into a broadcast. A message to a group keeps its own delivery rules.
+
+### Example from an application
+
+A build service requests one background inspection from the eligible machines in a group. It supplies the existing reviewer's participation reference. The phone receives a link to the new run through the reviewer's already authorized points. It shows the initiator, selected machine when known, progress, pending questions and the outcome. The reviewer can inspect a question. Only a participant with writing and answering rights can answer it. The app can reconnect using the receipt. Neither side gets access to the other's prior conversations.
+
+Illustrative logical request. Field names and policies are proposals. All references are fictitious.
+
+```json
+{
+  "protocol": 1,
+  "operation": "launches.request",
+  "version": 1,
+  "request_id": "018ff9a1-e2a0-70ec-a8b5-75a0b0048051",
+  "expires_at": "2030-01-01T10:05:00Z",
+  "expected_revision": 8,
+  "input": {
+    "target": {"group_id": "018ff9a1-e2a0-70ec-a8b5-75a0b0048052"},
+    "offer_id": "018ff9a1-e2a0-70ec-a8b5-75a0b0048053",
+    "mode": "background",
+    "lifetime": "once",
+    "connection": "mcp",
+    "parameters": {"report": "summary"},
+    "participants": [
+      {"grant_id": "018ff9a1-e2a0-70ec-a8b5-75a0b0048054", "access": "read", "direction": "from_run"}
+    ]
+  }
+}
+```
+
+The proposed offer binds the action, its schema, target, membership and candidate revisions to the authorized preview. The expected revision checks that selection as a unit. A direct target uses `contact_point_id` instead of `group_id`. Network scope uses the authorized organization's group ID. The server derives the requester and validates the whole selection before accepting it. It returns a stable tracking ID, revision, effective deadline and state. A receipt means recorded, not started. Do not submit a new request to poll for the outcome.
+
+## Who can do what
+
+- Preserve the authenticated actor, client, organization, represented person and originating binding where applicable. A direct agent acts as itself. A program acting on behalf of someone keeps its own attribution. Current read tokens and peer grants do not confer launch rights.
+- Each participant needs a valid, scoped basis for participation. The requester may narrow existing rights. A request cannot create a grant or assign the requester someone else's rights. If a requested participant cannot be included, reject the selection before starting. Never silently omit a required reviewer.
+- The requester can choose read-only or writable participation. A preview must show the effective direction even if the requester accepts the offered one. The proposed explicit pairs are read from the run, write to the run, or write in both directions. Reject contradictory pairs. Scope send-only participation to its own receipts, without exposing other output. Terminal frames, direct keyboard control, answering an interaction, stopping, restarting and administering access are separately authorized.
+- On withdrawal, cut that participant's future access, including subscriptions and results. Losing the authority to run follows the declared interruption policy. If the task cannot safely stop, report it and keep reconciling without disclosing output to a revoked principal.
+
+## Work, connection and lifetime
+
+Foreground means a joinable terminal when the host and caller support it. A background task exposes bounded progress and results. Foreground access needs the declared terminal facility and rights. A message channel alone cannot provide it. The requester chooses an offered binding, such as MCP, a host-managed tmux adapter or another compatible adapter. Never switch modes or transports to obtain more rights. Detaching a viewer leaves work in its current state.
+
+| Requested lifetime | Proposed completion boundary | Reconnection |
+| --- | --- | --- |
+| One-off | Finish at the task outcome or confirmed stop. | Show the recorded result. Do not restart. |
+| Retained | Continue after the first task until a declared end or authorized stop. | Rejoin only the verified current run. |
+| Permanent | Retain a revocable desired service state. | A policy-authorized replacement has a new run and session identity. An unresolved former effect precludes automatic replacement. |
+
+Decide the retained lifetime limit, permanent restart rules and offer selection policy before implementation. Admission expiry, offer timeout, participant expiry, run duration and data retention are independent. “Permanent” makes neither a grant nor a session permanent.
+
+## Ports to evaluate
+
+Keep policy in the application. Resolve a versioned offer through a directory port, reserve one executor through a durable claim store and expose only a bounded task and participant projection. The claim store must arbitrate across hosts. A separate lock per contact cannot do this. One host refreshing its own snapshot must never erase another host's offers.
+
+The host adapter verifies the local declaration, requests a start from the host's approved launcher and observes a run. A separate connection adapter provides offered capabilities for that run. Substitute a channel-only connection for a terminal in the same use case. Background status still works. A requested terminal is refused before launch. Neither adapter decides who can participate.
+
+## One executor and one history
+
+1. Show an authorized preview. Reject incompatible contracts, unexpected fields, no eligible candidate or a changed preview. Freeze eligible candidates at acceptance. A later addition cannot inherit this intent. Recheck rights, host identity, deadlines and local policy at claim and immediately before execution.
+2. Serialize selection against the **request** across hosts. Advancing the offer and claiming it compete on the same revision. A new offer invalidates the previous offer before another host can claim. A stale or concurrent claim loses. Before any claim, an unavailable member may give way to another eligible member in the frozen set. A direct target has no substitute.
+3. Only a fresh claim can authorize the host to proceed. Record an attempt durably before invoking its approved local launcher. Apply local folder ownership, isolation and concurrency constraints. Do not accept a path, shell input or terminal identity as a launch instruction.
+4. An uncertain claim or start requires reconciliation. Never send the work to another host on a lost receipt. Correlate observations with the request, winning host, run identity and revision. Ignore duplicates, re-read after gaps and leave an uncertain effect visible until resolved.
+5. An authorized person can find the run from the initial receipt, the linked conversation or the task view. Preserve history across client reconnects. Record separate states for waiting, running, awaiting input, stop requested, stopped, failed, finished and unknown. A stop request cannot stand for a confirmed stop.
+
+[Scenario checks and remaining evidence](launch-cases.md) · [Architecture](../architecture.md)

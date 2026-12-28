@@ -76,6 +76,8 @@ The pair `operation` and `version` selects the transmission contract. Its descri
 
 These are examples, not a closed list. The proposed dialect is [JSON Schema 2020-12](https://json-schema.org/draft/2020-12/json-schema-validation) to describe data. SoHub owns the envelope and standard contracts. A point declares its own actions under its own authority. SoHub validates declarations and binds them to the target. A caller supplies values. It cannot replace a registered schema. Resolve a form answer against the original question and revision. Validate results as well as inputs. Unknown required versions and invalid values cannot trigger effects.
 
+[Distributed launch design](launches.md) explores one future operation for a device, one member of a group or one eligible member of the network. The [scenario checks](launch-cases.md) distinguish this from existing session actions.
+
 ## Identifier ownership
 
 Proposed wire format for SoHub object IDs is [UUIDv7](https://www.rfc-editor.org/rfc/rfc9562.html#section-5.7). The installation, organization, person, device, contact point, agent definition, session instance, conversation, message, recipient delivery and delivery attempt have distinct IDs. SoHub allocates its object IDs and enforces uniqueness at insertion. A collision on a new generated ID requires a fresh allocation. Never overwrite an existing object or silently change a caller's request key.

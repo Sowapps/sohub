@@ -201,7 +201,7 @@ These are design checks and expected outcomes. They become executable acceptance
 | Future use | Existing invariant | Extension to define in its own release |
 | --- | --- | --- |
 | A long action in a folder | Same actor, permission, target, declaration revision and request reference | Typed action input and task reference, bounded output and cancellation |
-| One member of a group acts | A logical request survives delivery attempts | A single atomic claim and explicit handover policy |
+| One member of a group acts | A logical request survives delivery attempts | [A single atomic claim and explicit handover policy](launches.md#one-executor-and-one-history) |
 | A large attachment or query | Access and organization checked again on retrieval | Typed resource reference and paginated result. File bytes stay outside the message |
 | A scheduled reminder | Explicit actor and traceable origin | A trigger with its own occurrence identity and bounded authorization |
 | A third-party MCP service | Only visible, approved actions can run | A separate outbound adapter with its own credentials |
