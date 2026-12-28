@@ -1,5 +1,12 @@
 # Acceptance cases
 
+## Sessions and interactions · v1.2.0-r29
+
+| Exercise | Accept | Counterexample |
+| --- | --- | --- |
+| [Dictate](../../tests/access/dictate.cjs) through 180 seconds | A short breath after six seconds can end a passage. Keep the final syllable and reuse a pending or completed recognition on identical prepared audio. | A 100 ms dip does not cut the phrase. Retry a failed preview on Stop. A correction survives. A late answer cannot change the next draft. |
+| [Measure recognition in Chromium](../dictation.md) | Compare 30 s and 90 s at real speed. Record the time from the tap to idle, the full workload and word differences. | An unchanged draft does not prove a redundant pass. An isolated French reference does not establish accuracy on a phone. |
+
 ## Alerts and agents · v1.2.0-r28
 
 Check each result on the delivery revision. Record the approved identifier, observation, counterexample and source privately. Preserve any open field check with a responsible person and a recovery step.

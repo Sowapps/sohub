@@ -260,6 +260,19 @@ module.exports = async function dictate(context, base) {
             await mic.tap();
             await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
             assert.deepEqual(sizes.slice(breath),[302400,35200],'The short breath is split in the middle');
+            // Use an early breath in fast speech. A single quiet frame
+            // inside a word must not be enough to cut it.
+            for (const gap of [.1,.2]) {
+                await field.fill('');
+                await mic.tap();
+                await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'listening');
+                const from = sizes.length;
+                await page.evaluate(gap => { window.feed(5,.1); window.feed(gap,0); window.feed(1,.1); },gap);
+                await page.waitForFunction(() => document.querySelector('#draft').value.length > 0);
+                await mic.tap();
+                await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
+                assert.deepEqual(sizes.slice(from),gap === .2 ? [174400,35200] : [206400], 'Breath '+gap);
+            }
             // A stop while the last preview is in flight must reuse it.
             await field.fill('');
             await mic.tap();
@@ -281,6 +294,56 @@ module.exports = async function dictate(context, base) {
             await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
             assert.equal(await page.evaluate(() => { Object.assign(phone,window.restorePhone); return window.calls; }),1);
             assert.equal(await field.inputValue(),'Unique');
+            // The microphone keeps sending samples after the last words.
+            // Only reuse the exact recognizer input of this passage.
+            for (const ending of ['silence','quiet word','corrected','pending']) {
+                await field.fill('');
+                await mic.tap();
+                await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'listening');
+                await page.evaluate(ending => {
+                    window.calls = 0;
+                    window.released = false;
+                    phone.chosen = () => true;
+                    phone.write = () => {
+                        if (++window.calls > 1) return Promise.resolve('Final word');
+                        if (ending === 'pending') return new Promise(resolve => { window.finishPreview = resolve; });
+                        return Promise.resolve('Preview');
+                    };
+                    window.feed(2,.1);
+                    window.feed(.4,0);
+                },ending);
+                if (ending === 'pending') await page.waitForFunction(() => window.calls === 1);
+                else await page.waitForFunction(() => document.querySelector('#draft').value === 'Preview');
+                if (ending === 'corrected') await field.fill('My correction');
+                if (ending === 'silence') {
+                    await page.evaluate(() => window.feed(1.2,0));
+                    await page.waitForTimeout(600);
+                    assert.equal(await page.evaluate(() => window.calls),1,'No repeated preview during a pause');
+                } else await page.evaluate(() => window.feed(.2,0));
+                await mic.tap();
+                await page.evaluate(ending => window.feed(.1,ending === 'quiet word' ? .0003 : 0),ending);
+                await page.waitForFunction(() => window.released);
+                if (ending === 'pending') await page.evaluate(() => window.finishPreview('Preview'));
+                await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
+                assert.equal(await page.evaluate(() => { Object.assign(phone,window.restorePhone); return window.calls; }),
+                    ending === 'quiet word' ? 2 : 1,ending);
+                assert.equal(await field.inputValue(),ending === 'corrected' ? 'My correction' :
+                    ending === 'quiet word' ? 'Final word' : 'Preview',ending);
+            }
+            // A failed preview on identical sound must still be retried on Stop.
+            await field.fill('');
+            down = true;
+            await mic.tap();
+            await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'listening');
+            const retryAt = sizes.length;
+            const failedPreview = page.waitForResponse(r => r.url().endsWith('/app/dictation') && r.status() === 400);
+            await page.evaluate(() => { window.feed(2,.1); window.feed(.5,0); });
+            await failedPreview;
+            down = false;
+            await mic.tap();
+            await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
+            assert.deepEqual(sizes.slice(retryAt),[86400,86400]);
+            assert.equal(await field.inputValue(),'un deux trois');
             // Continuous, accelerated 16 kHz audio including the first silent second.
             // A marker in every spoken second must reach the editor exactly once.
             for (const seconds of [30,60,90,120,180]) {

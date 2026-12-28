@@ -1,5 +1,16 @@
 # Client and host compatibility
 
+## Dictation at 30 and 90 seconds · 28 December 2026
+
+[Reproduce the measurements](dictation.md) with Chromium and Parakeet TDT 0.6B v3 int8 on two CPU cores. The French clip repeats every five seconds with almost no gap between repetitions. Compare to the same decoder on one complete clip. These are elapsed times from Stop to idle on a development host, including the last 350 ms of listening.
+
+| Test input | Original at 30 s / 90 s | Updated at 30 s / 90 s | Observations |
+| --- | --- | --- | --- |
+| French bundle | 1.757 s / 2.120 s | 0.713–0.763 s / 0.714–0.814 s | Three runs with earlier breaths. Zero word differences from the separate 132 and 396 word references. Originally two differences at each length. |
+| Synthetic English | 0.368 s / 0.368 s | 0.363 s / 0.363 s | No new recognition after Stop, before or after. The initial benchmark ended the audio stream at the tap. The updated one also feeds silent frames during the margin. |
+
+For a French control, reusing identical samples alone took 1.917 s on the 90 s test with two word differences. Allowing a 200 ms breath after six seconds reduced the last decoding window. A 300 ms alternative also worked on this clip but missed the shorter tested breath. The final French pass still changed the draft. Keep it when the audio changes. User edits and immediate sending take precedence. Preview counts vary with timing and host load. These measurements do not show a general reduction in CPU cost, accuracy on natural conversation or latency on a real phone.
+
 ## Two-screen inbox · 28 December 2026
 
 A browser fixture holding the global unread flag true failed to fetch the second unread thread within four seconds on the previous implementation. The [navigation regression](../tests/access/preload-navigation.cjs) replays an unchanged flag, a lost connection and changed content behind an identical preview. With ten new contacts and the first history held back, the fourth now arrives while the first is still pending. Only four histories were requested. The test uses Chromium and a simulated directory, not an Android background transfer.

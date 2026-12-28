@@ -100,6 +100,7 @@ function dictationAudio(sound, rate) {
         job.chunks = [all];
         job.length = all.length;
         job.tried = job.covered = 0;
+        job.preview = null;
         job.segment++;
     }
     // Prefer a clear pause. In continuous speech look for shorter breaths
@@ -114,7 +115,7 @@ function dictationAudio(sound, rate) {
         }
         const loud = [...levels].sort((a,b) => a-b)[Math.floor(levels.length*.9)];
         const first = Math.max(55,Math.ceil(covered/step)-1);
-        for (const need of all.length >= 10*RATE ? [5,2] : [5]) {
+        for (const need of [5,2]) {
             for (let at = levels.length, quiet = 0; at-- > first;) {
                 quiet = levels[at] < loud*.12 ? quiet+1 : 0;
                 if (quiet === need) return (at+Math.floor(need/2))*step;
@@ -200,6 +201,13 @@ function dictationAudio(sound, rate) {
     async function written(job) {
         for (let work; work !== job.work;) await (work = job.work);
     }
+    // Only the samples sent to the decoder matter. Compare the entire
+    // normalized passage, never a duration or a volume estimate alone.
+    function matches(previous, sound) {
+        if (previous?.length !== sound.length) return false;
+        for (let i = 0; i < sound.length; i++) if (previous[i] !== sound[i]) return false;
+        return true;
+    }
     // One pass after the other: a slow service only makes the words come later.
     async function speak(job) {
         const wait = time => new Promise(resolve => setTimeout(resolve,time));
@@ -215,10 +223,12 @@ function dictationAudio(sound, rate) {
             // A stop or a hard cut can arrive before this request returns.
             // Queue final passages behind it and reuse an exact match.
             const segment = job.segment;
-            job.work = ask(all,job.cancel.signal).catch(() => null);
-            job.preview = {segment, length:all.length};
+            const sound = dictationAudio(all,RATE);
+            if (matches(job.preview,sound)) continue;
+            job.preview = sound;
+            job.work = ask(sound,job.cancel.signal).catch(() => null);
             const text = await job.work;
-            job.preview = null;
+            if (text === null && job.preview === sound) job.preview = null;
             if (job.stopped) return;
             if (text && segment === job.segment && shown(job.chat) && canWrite(job.chat.point) && !recovery.pending(job.chat)) {
                 if (insert(job,job.chat,text,false)) job.covered = all.length;
@@ -233,7 +243,6 @@ function dictationAudio(sound, rate) {
     }
     async function ask(sound,signal) {
         signal.throwIfAborted();
-        sound = dictationAudio(sound,RATE);
         if (!sound.length) return '';
         // The phone first when the person chose it. Otherwise, or if it does not answer, the installation.
         if (phone.chosen()) try { return names(await phone.write(sound,signal)); } catch {}
@@ -257,12 +266,14 @@ function dictationAudio(sound, rate) {
         const all = corrected(job,sound);
         if (all.length <= RATE/4) return;
         const covered = job.tail ? job.covered : 0;
-        const same = all === sound && job.preview?.segment === job.segment && job.preview.length === all.length;
+        const input = dictationAudio(all,RATE);
+        const same = all === sound && matches(job.preview,input);
+        job.preview = null;
         job.work = job.work.then(async preview => {
             const {signal} = job.cancel;
             if (signal.aborted) return;
             let text = '', failed = false;
-            try { text = same && preview != null ? preview : await write(all,signal); } catch { failed = true; }
+            try { text = same && preview != null ? preview : await write(input,signal); } catch { failed = true; }
             if (signal.aborted) return;
             if (!text && covered && covered <= all.length) text = job.tail.trim();
             else if (failed) text = '';
@@ -349,6 +360,7 @@ function dictationAudio(sound, rate) {
         stop(job);
         draw();
         if (job.length > RATE/4 && (job.covered !== job.length || !shown(job.chat))) hand(job,pcm(job.chunks,job.length));
+        job.preview = null;
         job.chunks = [];
         await written(job);
         if (session !== job) return;
@@ -358,6 +370,7 @@ function dictationAudio(sound, rate) {
     function discard() {
         stop(session);
         session.cancel.abort();
+        session.preview = null;
         session.chunks = [];
         idle();
     }

@@ -11,7 +11,7 @@ because it is too long, the recording and draft remain available.
 - **Path.** The browser records 16 kHz sound, hands it to `/app/dictation`, and the application passes it to the `speech` service of the same installation. The recording is not written, kept or logged anywhere, and no outside service takes part. The service sits on an internal network without a way out.
 - **Model.** Parakeet TDT 0.6B v3, NVIDIA, CC-BY-4.0, in the int8 build of the sherpa-onnx project. It covers 25 European languages, detects the language and writes the punctuation.
 - **Measured on the Forge on 25 December 2026**, four shared cores, two threads: 0.6 s for 5 s of French speech, 2.2 s for 20 s, just under 1 GB of memory. The French sample came back without a mistake. This is one sample: accuracy on the operator's own voice stays to be observed.
-- **Words while speaking.** The last passage is transcribed again as speech arrives, at most about once a second. A half-second pause can end a passage after six seconds. After ten seconds a shorter breath of 200 ms can suffice. At fifteen seconds the browser looks for the quietest remaining 100 ms. Continuous speech can still cross that boundary.
+- **Words while speaking.** The last passage is transcribed again as speech arrives, at most about once a second. After six seconds, prefer a half-second pause. A shorter breath of 200 ms can suffice when no longer pause is available. At fifteen seconds the browser looks for the quietest remaining 100 ms. Continuous speech can still cross that boundary.
 - **Choice.** `SOHUB_DICTATION_LIVE=0` in the private environment of the installation switches it off for everyone. Otherwise each person chooses in the settings, on all their devices.
 - **On the phone.** An option of the [Android application](android.md) uses the same model on the phone itself.
 - **Limits.** One recording is transcribed at a time. With live recognition off, speech leaves in parts of about 45 seconds.
@@ -40,7 +40,11 @@ The audio worklet accepts changes in block size, including a block straddling a 
 The browser converts each batch to PCM16 once and keeps the remaining samples across a cut.
 A cut preserves the samples behind the last visible preview in the same passage. Previews and final
 requests run in order even if an earlier recognition is slow. A matching preview can finish after
-the microphone stops without another pass. Sending cancels pending browser requests to the installation and skips queued work and
+the microphone stops without another pass. While waiting for the last syllable, the microphone may
+append silent frames. Compare the prepared PCM16 samples in this passage, including both margins,
+before running the model again. Identical audio can reuse a successful or pending preview. Corrected
+text, failed recognition and new speech follow the normal finalization path. A new passage, stop or
+send releases the comparison buffer. Sending cancels pending browser requests to the installation and skips queued work and
 retries. A phone request or model computation already underway may finish. Its late answer cannot edit the
 next draft or trigger a fallback.
 
@@ -55,6 +59,22 @@ An isolated container without networking receives eighteen ten-second passages i
 sentences rotate through each passage. The editor removes silent edges. Cumulative word edits ignore
 case and punctuation. Timing covers model inference after loading. Fixed passages omit live previews,
 microphone capture, mobile transport and the operator's own voice.
+
+For an end-to-end editor measurement, set `PW` to the installed Playwright module and use the same
+Chromium installation as the browser tests. Run each profile separately.
+
+| Option for `python3 -IB tests/speech-model.py` | Input and comparison |
+| --- | --- |
+| `--live` | Three synthesized English sentences every ten seconds. Compare words with the known script. |
+| `--live-fr` | The model bundle's `test_wavs/fr.wav` every five seconds. Compare with the isolated decoder output. This detects drift across cuts, not word accuracy. |
+
+Both runs feed 30 then 90 seconds to the real [editor](../web/dictation.js) in Chromium. A local
+pipe replaces the HTTP hop. The [fixture](../tests/speech-live.cjs) sends silent frames during
+the last syllable margin. Read `calls` as all recognitions, `afterStop` as new calls after the tap,
+`decoded` as total audio seconds submitted including overlapping previews, and `stopMs` as time
+to exit dictation. That time includes the 350 ms margin. Sending the visible draft bypasses it.
+`unchanged` compares the visible draft at the tap with the final text. No microphone or operator
+recording is used. Raw audio and transcripts stay in memory.
 
 ## Commands
 
