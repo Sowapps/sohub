@@ -179,3 +179,9 @@ Keep the original request intelligible in the thread and its detail view. [Inact
 ## Reactions on a direct message
 
 [Reaction study](reactions-r29.html). Keep the line under the message compact. Show distinct symbols and a slightly separated speech bubble only when a comment exists. Do not copy the comment into the message, preview or notification. A tap opens the details, as does React in the message menu. Both paths use the same editor. Show comments with their authors, allow more than one emoji per participant, and protect the other person's entry. No badge, alert or delivery transition follows a reaction.
+
+## Theme preview and icon ownership
+
+[Preview Boréal](boreal-r29.php) in all three modes before selecting a direction. The choice belongs to the prototype only. SSO keeps its own identity. Compare the same conversation and controls. A different palette must not rearrange them. Show default and secondary lots using a small difference in emphasis, equally legible. The project assigns the meaning, which must also be written in the lot label.
+
+Look up each action in the [icon catalog](../../web/icons.php). Its use, geometry and optional view size belong together. Reuse an existing entry for the same action. Add an entry and verify its rendered usage before introducing a new one. Keep the accessible name on the control. Progress, quota and countdown rings are live data, not static icons. The launcher mark and identity provider remain separate.

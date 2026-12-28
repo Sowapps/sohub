@@ -317,3 +317,9 @@ Use the existing fieldset, a neutral disabled button, no hover flash, and a text
 ### Reaction row and detail sheet
 
 Use a single compact summary per message with a 44 px hit area, one total per identical symbol and a separate outline comment mark. Allow wrapping inside details, truncate only the summary, and expose a text alternative. The sheet uses the existing surface and contrast tokens, visibly selected quick choices, an input accepting additional keyboard emoji and a counted optional comment. Keep one primary save button. Removing the last symbol clears that participant's comment on save. Announce stale or refused changes inline. No reaction acts as an approval.
+
+## [Boréal workshop and icon inventory](boreal-r29.php)
+
+One set of semantic color roles derives from mode-specific bases. Indigo identifies the primary action, mint confirms a positive state and lavender distinguishes outgoing messages. System mode observes the device while open. Use the same values for the same meaning. Validate text at 4.5:1 and control boundaries, focus and meaningful non-text at 3:1. Keep explicit status labels in both modes. Keep the product palette until operator approval.
+
+The catalog stores static shapes once with English usage and a default 24-unit view. The consumer controls size, stroke and state. Sender data can select only an allowed action kind. Native status icons use the SH silhouette. A small event marker in the lower right of the larger notification artwork is a proposal only. The session name identifies the sender.
