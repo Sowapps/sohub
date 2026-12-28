@@ -526,7 +526,17 @@ function renderChat() {
             bubble.querySelector('small').dataset.queued = item.steerReason && freshActivity(active.point) ? 'held' : queuedKind(item, active);
         }
         if (item.text !== undefined || (item.direction === 'incoming' && item.id)) {
-            bubble.querySelector(':scope > small').before(byline(item, active));
+            const line = byline(item, active);
+            if (item.direction==='outgoing' && !item.observed && !item.withheldAt && !item.withdrawnAt
+                && ['transmitted','received','read'].includes(item.state)
+                && (item.startedAt || item.queuedAt || item.receivedAt || item.state!=='transmitted')) {
+                const mark = element('span',item.startedAt ? '✓✓' : '✓','receiptMark');
+                mark.title = item.startedAt ? t.clientStarted : t.confirmedAt;
+                mark.setAttribute('role','img');
+                mark.setAttribute('aria-label',mark.title);
+                line.append(' ',mark);
+            }
+            bubble.querySelector(':scope > small').before(line);
         }
         messageView(bubble, item, active);
         if (item.task && !item.earlier && window.SoHubActions?.available(active)) {

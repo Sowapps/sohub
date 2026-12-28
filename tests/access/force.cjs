@@ -98,10 +98,12 @@ module.exports = async function force(context, base) {
         assert.deepEqual(posts,[items[1].id,items[1].id]);
         // A queued form answer can be expedited without withdrawing or submitting it again.
         const held = items[0];
+        assert.equal(await bubble('Troisième').locator('.receiptMark').count(),0);
         held.queued_at=at(0);
         held.content={text:'Troisième',answers:[{id:'decision',values:['GO']}]};
         await page.evaluate(()=>syncHistory(false,true));
         await bubble('Troisième').getByText(copy.clientQueue,{exact:true}).waitFor();
+        assert.equal(await bubble('Troisième').locator('.receiptMark').innerText(),'✓');
         options = await menu('Troisième');
         assert.equal(await options.getByText(copy.withdrawMessage).count(),0);
         await options.locator('.force').tap();
@@ -115,6 +117,7 @@ module.exports = async function force(context, base) {
         held.started_at=at(0);
         await page.evaluate(()=>syncHistory(false,true));
         await bubble('Troisième').getByText(copy.clientStarted,{exact:true}).waitFor();
+        assert.equal(await bubble('Troisième').locator('.receiptMark').innerText(),'✓✓');
         options=await menu('Troisième');
         assert.equal(await options.locator('.force').count(),0);
         assert.deepEqual(errors,[]);

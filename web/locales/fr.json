@@ -1,4 +1,6 @@
 {
+    "copyBlock": "Copier le bloc",
+    "eraseDictation": "Effacer la dictée et continuer",
     "terminalDraft": "Voir le brouillon du terminal",
     "recoverDraft": "Ajouter à mon message",
     "eraseDraft": "Effacer du terminal",

@@ -157,7 +157,24 @@ const messageView = (() => {
                 while (i<lines.length && !/^\s*```\s*$/.test(lines[i])) i++;
                 block.append(element('code', lines.slice(start,i).join('\n')));
                 block.tabIndex = 0;
-                body.append(block);
+                const wrap = element('div','','codeBlock');
+                const copy = element('button','','copyBlock');
+                copy.type = 'button';
+                copy.setAttribute('aria-label',t.copyBlock);
+                copy.title = t.copyBlock;
+                copy.append(touch.icon('copy'));
+                copy.onclick = async event=>{
+                    event.stopPropagation();
+                    if (await touch.copy(block.textContent) || !block.isConnected) return;
+                    const selection = getSelection();
+                    const range = document.createRange();
+                    range.selectNodeContents(block);
+                    selection.removeAllRanges();
+                    selection.addRange(range);
+                    touch.say(t.copyHint);
+                };
+                wrap.append(block,copy);
+                body.append(wrap);
             } else if (/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
                 flush();
                 body.append(element('hr',''));

@@ -23,7 +23,7 @@ module.exports = async function messages(context, base) {
         '**[interdit](javascript:alert)** · **[refus](https://user@example.org/path)**'];
     const markdown = ['## Plan', '', '| Lot | Durée |', '| --- | --- |', '| **Chat** | 10 min |',
         '', '1. Lire', '2. Tester', '', link, 'Voir aussi [le site](https://example.org/a).',
-        '```js','const n = 1 < 2;','```','',...report].join('\n');
+        '```js','const n = 1 < 2;','  // suite','```','```','https://example.org','```','',...report].join('\n');
     const danger = '<script>alert(1)</script> [test](javascript:null) https://foo@example.org/x (https://example.org/ok).';
     const items = [danger,markdown].map(text=>({id:crypto.randomUUID(), contact_point_id:point.id,
         direction:'incoming',content:{text},deliveries:[{state:'received'}]}));
@@ -120,7 +120,12 @@ module.exports = async function messages(context, base) {
         }
         await page.setViewportSize(viewport);
         console.log('Nested report links, emphasis, literal code, table cells and unsafe links checked');
-        assert.equal(await plan.locator('pre').textContent(),'const n = 1 < 2;');
+        assert.equal(await plan.locator('pre').first().textContent(),'const n = 1 < 2;\n  // suite');
+        await plan.getByRole('button',{name:copy.copyBlock}).first().tap();
+        assert.equal(await page.evaluate(()=>window.copied),'const n = 1 < 2;\n  // suite');
+        await plan.getByRole('button',{name:copy.copyBlock}).last().tap();
+        assert.equal(await page.evaluate(()=>window.copied),'https://example.org');
+        assert.equal(await page.locator('dialog[open]').count(),0);
         assert.equal(await plan.locator('a').first().getAttribute('href'),link);
         assert.equal(await page.locator('article script').count(),0);
         const other=page.locator('article').nth(1);

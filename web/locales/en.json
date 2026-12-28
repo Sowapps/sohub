@@ -1,4 +1,6 @@
 {
+    "copyBlock": "Copy block",
+    "eraseDictation": "Clear dictation and keep listening",
     "terminalDraft": "View terminal draft",
     "recoverDraft": "Copy to composer",
     "eraseDraft": "Clear from terminal",
