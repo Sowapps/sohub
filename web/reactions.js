@@ -12,7 +12,8 @@ const reactions = (() => {
     const pictograph=String.raw`\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?`;
     const emoji=new RegExp('^(?:\\p{Regional_Indicator}{2}|[0-9#*]\\uFE0F?\\u20E3|\\u{1F3F4}[\\u{E0020}-\\u{E007E}]+\\u{E007F}|'
         +pictograph+'(?:\\u200D'+pictograph+')*)$','u');
-    const key=value=>value.replaceAll('\uFE0F','');
+    const {key}=emojiPicker;
+    const mic=field('.reactionMic');
     const own=items=>items.find(row=>row.mine) || {revision:0,emojis:[]};
     const available=(chat,item)=>Array.isArray(item.reactions) && item.id && !item.earlier
         && !chat.point.archived_at && canWrite(chat.point) && rights.includes('messages.react');
@@ -32,17 +33,19 @@ const reactions = (() => {
         const invalid=length>120 || values.some(value=>!emoji.test(value))
             || comment.value.trim() && (!values.length || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(comment.value));
         const locked=edit.sending || edit.uncertain;
-        for (const button of choices.children) {
-            button.setAttribute('aria-pressed',String(values.some(v=>key(v)===key(button.textContent))));
-            button.disabled=locked;
-        }
+        edit.update?.(values.filter(v=>emoji.test(v)),locked);
+        mic.hidden=!edit.update || !dictation?.short || document.querySelector('#dictate').hidden;
+        mic.disabled=locked || !!edit.voice?.finishing;
+        mic.setAttribute('aria-pressed',String(!!edit.voice));
+        mic.setAttribute('aria-label',edit.voice?t.dictateStop:t.dictate);
         count.textContent=length+' / 120';
         symbols.disabled=comment.disabled=remove.disabled=locked;
         remove.hidden=!edit.mine.emojis.length;
-        save.disabled=locked || !!invalid || !values.length && !edit.mine.emojis.length;
+        save.disabled=locked || !!edit.voice || !!invalid || !values.length && !edit.mine.emojis.length;
         status.textContent=edit.notice || (invalid?t.reactInvalid:'');
     }
     function leave() {
+        edit?.voice?.cancel.abort();
         edit=null;
         if (panel.open) panel.close();
         symbols.value=comment.value=status.textContent=count.textContent='';
@@ -84,17 +87,11 @@ const reactions = (() => {
             peer.append(element('strong',chat.point.name),element('p',other.emojis.join(' ')));
             if (other.comment) peer.append(element('p',other.comment));
         }
-        choices.replaceChildren();
-        for (const symbol of ['👍','❤️','👏','🎉','😄','🤔']) {
-            const button=element('button',symbol);
-            button.type='button';
-            button.onclick=()=>{
-                const items=parse(), keep=items.filter(value=>key(value)!==key(symbol));
-                symbols.value=(keep.length===items.length ? items.concat(symbol) : keep).join(' ');
-                refresh();
-            };
-            choices.append(button);
-        }
+        edit.update=emojiPicker.mount(choices,mine.emojis,symbol=>{
+            const items=parse(), keep=items.filter(value=>key(value)!==key(symbol));
+            symbols.value=(keep.length===items.length ? items.concat(symbol) : keep).join(' ');
+            refresh();
+        },t);
         symbols.value=mine.emojis.join(' ');
         comment.value=mine.comment || '';
         refresh();
@@ -177,6 +174,7 @@ const reactions = (() => {
             active.change=(active.change || 0)+1;
             uncertain.delete(latest);
             latest.reactions=result.reactions;
+            emojiPicker.remember(input.emojis.filter(v=>!state.mine.emojis.some(old=>key(v)===key(old))));
             leave();
             renderChat();
             void syncHistory(false,true);
@@ -215,11 +213,39 @@ const reactions = (() => {
         bubble.append(button);
     }
 
+    mic.onclick=async()=>{
+        const state=edit;
+        if (!state || !current(state) || state.sending || state.uncertain) return;
+        if (state.voice) {
+            state.voice.finishing=true;
+            state.voice.handle.stop();
+            state.notice=t.dictateWriting;
+            return refresh();
+        }
+        const cancel=new AbortController(), before=comment.value;
+        const handle=dictation.short({signal:cancel.signal});
+        if (!handle) return touch.say(t.dictateAbsent);
+        state.voice={handle,cancel};
+        state.notice='';
+        refresh();
+        try {
+            const transcript=await handle.result;
+            if (cancel.signal.aborted || !current(state) || comment.value!==before) return;
+            const words=transcript.replace(/\s+/gu,' ').trim();
+            if (words) comment.value=Array.from([before.trimEnd(),words].filter(Boolean).join(' ')).slice(0,120).join('');
+        } catch {
+            if (!cancel.signal.aborted) state.notice=t.dictateFailed;
+        } finally {
+            state.voice=null;
+            if (current(state)) refresh();
+        }
+    };
     field('.reactionHead button').onclick=leave;
     panel.addEventListener('close',()=>{ if (!panel.open) leave(); });
     for (const event of ['sohub-ended','sohub-suspending']) document.addEventListener(event,leave);
     addEventListener('popstate',leave);
-    symbols.oninput=comment.oninput=refresh;
+    symbols.oninput=refresh;
+    comment.oninput=()=>{ edit?.voice?.cancel.abort(); refresh(); };
     save.onclick=()=>apply(false);
     remove.onclick=()=>apply(true);
     return {available,open,decorate,leave,reconcile};

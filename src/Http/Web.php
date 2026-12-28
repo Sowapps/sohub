@@ -392,6 +392,7 @@ final readonly class Web
             'form-files.js' => 'text/javascript', 'form-files.css' => 'text/css', 'form-drafts.js' => 'text/javascript',
             'continuations.js' => 'text/javascript',
             'actions.css' => 'text/css', 'actions.js' => 'text/javascript',
+            'emoji-data.js' => 'text/javascript', 'emoji-picker.js' => 'text/javascript',
             'reactions.js' => 'text/javascript', 'reactions.css' => 'text/css',
             'questions.js' => 'text/javascript', 'questions.css' => 'text/css', 'live.js' => 'text/javascript', 'recovery.js' => 'text/javascript', 'outbox.js' => 'text/javascript', 'attachments.js' => 'text/javascript',
             'layout.css' => 'text/css', 'manage.css' => 'text/css', 'manage.js' => 'text/javascript'] as $name => $type) {

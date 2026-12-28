@@ -22,7 +22,12 @@ $symbols = require __DIR__.'/icons.php';
                     <label for="reactionEmojis"><?= $label('reactSymbols') ?></label>
                     <input id="reactionEmojis" autocomplete="off" spellcheck="false" autocapitalize="off">
                     <label for="reactionComment"><?= $label('reactComment') ?></label>
-                    <input id="reactionComment" autocomplete="off" dir="auto">
+                    <div class="commentInput">
+                        <input id="reactionComment" autocomplete="off" dir="auto">
+                        <button type="button" class="reactionMic" aria-label="<?= $label('dictate') ?>" hidden>
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><?= $symbols['microphone']['svg'] ?></svg>
+                        </button>
+                    </div>
                     <output for="reactionComment"></output>
                     <p role="status"></p>
                     <button type="button" class="reactionSave"><?= $label('reactSave') ?></button>
