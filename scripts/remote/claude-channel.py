@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from exchange import CHANNEL_PLAN, FILE_GUIDE, FORM, FORM_GUIDE, PLAN_GUIDE, identifier, plan_receipt, proposal, questions
 from exchange import INTERACTION_GUIDE, TASK_ROUTES, TASK_TITLES, task_schema, task_request
 from exchange import PEER_TOOLS, READ_FIELD, peer_arguments
+from exchange import REACTION_ROUTES, REACTION_TITLES, REACTION_UNKNOWN, reaction_request, reaction_schema, reaction_receipt
 
 VERSIONS = ('2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05')
 FRAME = 262144
@@ -88,6 +89,9 @@ TOOLS = {
                         record({'dialogue_id': DIALOGUE, 'text': PEER_TEXT, 'in_reply_to': line(36)}, ('in_reply_to',))),
 }
 
+
+for kind in REACTION_ROUTES:
+    TOOLS['sohub_'+kind] = (kind, REACTION_TITLES[kind], reaction_schema(kind, {}))
 
 for task_kind in TASK_ROUTES:
     routing = {'reply': REPLY}
@@ -259,7 +263,10 @@ class Channel:
     def call(self, name, args):
         kind, _, schema = TOOLS[name]
         try:
-            if not valid(schema, args):
+            if kind in REACTION_ROUTES:
+                # The shared validator accepts emoji sequences including ZWJ.
+                intent = reaction_request(kind, args)
+            elif not valid(schema, args):
                 return result('Invalid arguments for ' + name, True)
             if kind == 'plan':
                 proposal(args['plan'], args.get('message'))
@@ -276,6 +283,17 @@ class Channel:
             return result('Invalid text.', True)
         except ValueError as error:
             return result('Refused, nothing sent. ' + str(error), True)
+        if kind in REACTION_ROUTES:
+            with self.lock:
+                if (self.stop.is_set() or (self.challenge and not self.ready.is_set())
+                        or self.seen.get(args['message_id']) not in ('mobile', 'sent')):
+                    return result('Expected an authorized message on this live channel.', True)
+            try:
+                receipt = self.link.publish(kind, args)
+                reaction_receipt(intent, json.loads(receipt, object_pairs_hook=unique))
+                return result(receipt)
+            except Exception:
+                return result(REACTION_UNKNOWN, True)
         if kind in PEER_TOOLS or kind == 'resolve':
             if self.stop.is_set() or (self.challenge and not self.ready.is_set()):
                 return result('Expected a confirmed live channel.', True)
@@ -312,6 +330,10 @@ class Channel:
         try:
             receipt = self.link.publish(kind, args)
             if isinstance(receipt, str) and receipt.strip():
+                if kind in ('reply', 'question', 'plan') and receipt.startswith('Recorded reply ') and receipt.endswith('.'):
+                    sent = identifier(receipt[len('Recorded reply '):-1])
+                    with self.lock:
+                        self.seen.setdefault(sent, 'sent')
                 if kind == 'tasks':
                     task = json.loads(receipt)['items'][0]
                     if task.get('message_id') != args['reply'] or task.get('id') != args['task_id']:

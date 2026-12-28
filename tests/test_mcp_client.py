@@ -59,7 +59,7 @@ class Protocol(unittest.TestCase):
         descriptions = {entry['name']:entry['description'] for entry in answers[1]['result']['tools']}
         self.assertIn(guide, descriptions['sohub_plan'])
         self.assertEqual({'sohub_post', 'sohub_plan', 'sohub_start', 'sohub_status', 'sohub_file',
-                          'sohub_declare', 'sohub_tasks', 'sohub_task_update',
+                          'sohub_declare', 'sohub_tasks', 'sohub_task_update', 'sohub_reactions', 'sohub_react',
                           'sohub_peers', 'sohub_peer_send', 'sohub_question', 'sohub_resolve', 'sohub_route'},
                          {item['name'] for item in answers[1]['result']['tools']})
 
@@ -411,6 +411,82 @@ class OneShot(unittest.TestCase):
         self.assertEqual((0, 'Accepted é.\n'.encode(), b''), (done.returncode, done.stdout, done.stderr))
         done = sp.run([sys.executable, '-IB', str(self.server), 'other'], capture_output=True, timeout=30)
         self.assertEqual(2, done.returncode)
+
+
+class ReactionSocket(unittest.TestCase):
+    def setUp(self):
+        self.message, self.contact = (str(uuid.uuid4()) for _ in range(2))
+        self.read = dict(message_id=self.message)
+        self.body = dict(self.read, emojis=['👩🏽‍💻','❤️','🏳️‍🌈','1️⃣','🇫🇷'], comment='  Très bien 👩🏽‍💻  ')
+        self.update = dict(self.body, request=str(uuid.uuid4()), expected_revision=0,
+                           expires_at=AGENT['EXCHANGE']['stamp'](time.time()+100))
+
+    def test_before_dispatch(self):
+        with patch.dict(bridge, run=lambda *_: self.fail('Unexpected dispatch')):
+            for change in (dict(emojis=['x']), dict(emojis=['👀👀']), dict(emojis=['👏']*2), dict(emojis=[[]]),
+                           dict(emojis=[]), dict(comment=' '), dict(comment='bad\u2028line'), dict(comment='a\nb'),
+                           dict(comment='😀'*121), dict(expected_revision=False), dict(expected_revision=-1),
+                           dict(message_id='other'), dict(request='other'), dict(expires_at='2030-01-01T00:00:00Z'),
+                           dict(expires_at='2000-01-01T00:00:00Z'), dict(reply=self.message), dict(target='phone')):
+                args = dict(self.update, contact=self.contact, **change)
+                self.assertTrue(invoke('sohub_react', args)['isError'])
+            self.assertTrue(invoke('sohub_reactions', dict(self.update, contact=self.contact))['isError'])
+        with patch.dict(bridge, run=lambda *_: (_ for _ in ()).throw(sp.TimeoutExpired('agent', 1))):
+            unknown = invoke('sohub_react', dict(self.update, contact=self.contact))
+            self.assertTrue(unknown['isError'])
+            self.assertIn('Do not replay', str(unknown))
+
+    def test_bound_session(self):
+        other = dict(mine=False, revision=2, emojis=['🤝'], comment='a'*120)
+        mine = dict(mine=True, revision=1, emojis=self.body['emojis'], comment=self.body['comment'])
+        before = dict(id=self.message, reactions=[other])
+        after = dict(id=self.message, reactions=[other,mine])
+        calls = []
+        with tempfile.TemporaryDirectory(prefix='sh-') as name, socket.socket(socket.AF_UNIX) as server:
+            folder = Path(name)
+            ledger = folder/'l'
+            ledger.mkdir(mode=0o700)
+            binding = (ledger,self.contact,'codex',(1,2,3,4,False,6))
+            server.bind(str(ledger/(self.contact+'.sock')))
+            server.settimeout(4)
+            server.listen()
+
+            def relay():
+                for response in [before, after, dict(after, id=self.contact), None]:
+                    with server.accept()[0] as channel:
+                        channel.settimeout(4)
+                        calls.append(json.loads(channel.makefile('rb').readline()))
+                        if response:
+                            channel.sendall(json.dumps(response).encode()+b'\n')
+
+            def run(argv, body):
+                output = io.StringIO()
+                with patch.object(sys, 'stdin', io.TextIOWrapper(io.BytesIO(body))), redirect_stdout(output):
+                    try:
+                        return agent['main'](argv), output.getvalue().strip()
+                    except (ValueError, OSError):
+                        return 1, ''
+
+            worker = Thread(target=relay)
+            worker.start()
+            with patch.dict(agent, resolve=lambda:binding), patch.dict(bridge, run=run), patch.dict(os.environ,{},clear=True):
+                read = dict(contact=self.contact, **self.read)
+                write = dict(contact=self.contact, **self.update)
+                self.assertTrue(invoke('sohub_reactions', read)['isError'])
+                with redirect_stdout(io.StringIO()):
+                    agent['main'](['confirm', self.contact,'automatic','post'])
+                self.assertTrue(invoke('sohub_react', dict(write,contact=self.message))['isError'])
+                for tool,args,response in [('sohub_reactions',read,before), ('sohub_react',write,after)]:
+                    result = invoke(tool,args)
+                    self.assertFalse(result['isError'])
+                    self.assertEqual(json.loads(result['content'][0]['text']), response)
+                self.assertTrue(invoke('sohub_reactions',read)['isError'])
+                self.assertTrue(invoke('sohub_react',write)['isError'])
+            worker.join(timeout=5)
+        intent = dict(request_id=self.update['request'], expires_at=self.update['expires_at'],
+                      expected_revision=0, input=self.body)
+        self.assertEqual(calls, [dict(contact=self.contact, reaction='reactions', arguments=self.read),
+                                 dict(contact=self.contact, reaction='react', arguments=intent)]*2)
 
 
 class PeerSocket(unittest.TestCase):

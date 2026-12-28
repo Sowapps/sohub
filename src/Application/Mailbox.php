@@ -10,6 +10,10 @@ interface Mailbox
 {
     public function send(Context $caller, stdClass $write): Outcome;
 
+    public function reactions(Context $caller, stdClass $lookup): array;
+
+    public function react(Context $caller, stdClass $write): Outcome;
+
     public function resolve(Context $caller, stdClass $write): Outcome;
 
     public function history(Context $caller, stdClass $filter): array;

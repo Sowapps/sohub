@@ -313,3 +313,7 @@ Use existing session status typography, one label for each state. A remote works
 ### Inactive interaction
 
 Use the existing fieldset, a neutral disabled button, no hover flash, and a textual status. The disabled state must be native, including keyboard handling. Never rely on color. Keep applicable pages readable as one static form without navigation controls. Avoid exposing hidden answers, duplicate submissions or draft prompts. Preserve the active card layout.
+
+### Reaction row and detail sheet
+
+Use a single compact summary per message with a 44 px hit area, one total per identical symbol and a separate outline comment mark. Allow wrapping inside details, truncate only the summary, and expose a text alternative. The sheet uses the existing surface and contrast tokens, visibly selected quick choices, an input accepting additional keyboard emoji and a counted optional comment. Keep one primary save button. Removing the last symbol clears that participant's comment on save. Announce stale or refused changes inline. No reaction acts as an approval.

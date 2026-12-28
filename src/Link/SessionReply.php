@@ -10,7 +10,7 @@ use Sowapps\SoHub\Protocol\Operation;
 use UnexpectedValueException;
 
 // Keep the session credential inside the adapter. Never accept a caller-selected device.
-final readonly class SessionReply implements SessionPublisher, FormFileReader, TaskPublisher
+final readonly class SessionReply implements SessionPublisher, FormFileReader, TaskPublisher, ReactionPublisher
 {
     private const VERSION = '2026-07-28';
     private HttpsEndpoint $endpoint;
@@ -101,6 +101,21 @@ final readonly class SessionReply implements SessionPublisher, FormFileReader, T
     public function peers(\stdClass $args, bool $write): \stdClass
     {
         return $this->call($write ? Operation::PeerSend : Operation::Peers, (array) $args);
+    }
+
+    public function reactions(\stdClass $args, bool $write): \stdClass
+    {
+        $result = $this->call($write ? Operation::React : Operation::Reactions, (array) $args);
+        $input = $write ? $args->input : $args;
+        if ($result->id !== $input->message_id) throw new UnexpectedValueException('Unexpected message.');
+        if ($write) {
+            $mine = array_values(array_filter($result->reactions, static fn($item) => $item->mine));
+            if (count($mine) !== 1 || $mine[0]->revision !== $args->expected_revision+1
+                || $mine[0]->emojis !== $input->emojis || ($mine[0]->comment ?? null) !== ($input->comment ?? null)) {
+                throw new UnexpectedValueException('Unconfirmed reaction.');
+            }
+        }
+        return $result;
     }
 
     public function task(string $kind, \stdClass $args): \stdClass

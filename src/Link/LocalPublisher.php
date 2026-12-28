@@ -176,6 +176,14 @@ final class LocalPublisher
                 @fwrite($client,json_encode($result,JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)."\n");
                 return;
             }
+            if ($this->reply instanceof ReactionPublisher && isset($data->reaction, $data->arguments)
+                && count((array) $data) === 3 && in_array($data->reaction, ['reactions', 'react'], true)) {
+                $result = $this->reply->reactions($data->arguments, $data->reaction === 'react');
+                if ($this->session->observe()) {
+                    @fwrite($client, json_encode($result, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)."\n");
+                }
+                return;
+            }
             if (array_diff(array_keys((array) $data), ['contact', 'request_id', 'expires_at', 'text','form','reply','caption','images','actions'])
                 || !isset($data->request_id, $data->expires_at, $data->text)) {
                 return;

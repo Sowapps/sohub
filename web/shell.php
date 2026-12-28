@@ -59,6 +59,8 @@ $connection = static function () use ($offers, $escape, $label) {
     <script defer src="/app/spoken.js"></script>
     <script defer src="/app/preferences.js"></script>
     <?php if (!$managing): ?><script defer src="/app/messages.js"></script>
+    <script defer src="/app/reactions.js"></script>
+    <link rel="stylesheet" href="/app/reactions.css">
     <script defer src="/app/live.js"></script>
     <script defer src="/app/form-schema.js"></script>
     <script defer src="/app/form-files.js"></script>

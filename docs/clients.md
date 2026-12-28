@@ -1,5 +1,9 @@
 # Client and host compatibility
 
+## Reaction adapters · 28 December 2026
+
+The local MCP bridge and the remote Claude channel share a [reaction schema](../scripts/remote/exchange.py). Discovery in a new bridge does not change the tools negotiated by an existing agent. Check the actual client before claiming availability. The [local discovery test](../tests/test_mcp_client.py) and [channel test](../tests/standalone-channel.py) cover routing independently. Automatic permissions did not expand. On browsers without Intl.Segmenter, separate keyboard emoji with spaces.
+
 ## End of a disposable terminal test · 28 December 2026
 
 Claude Code wrote to its private test directory after tmux acknowledged shutdown. Four model receipts were present but cleanup failed. The [terminal fixture](../tests/terminal.py) now waits for the pane processes before removing that directory. A missing exit within five seconds fails the test. The browser and client checks run on private tmux sockets with a loopback model. Do not apply fixture cleanup to a real conversation.

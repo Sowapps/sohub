@@ -23,6 +23,7 @@ final class Contract
             && !preg_match('/^[0-9a-f]{64}$/D', $input->input->thread_key)) {
             throw Fault::invalid();
         }
+        if ($operation === Operation::React) Reaction::check($input->input);
         if ($operation === Operation::Send) {
             self::text($input->input->content->text);
             Form::check($input->input);

@@ -2,7 +2,7 @@
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
 declare(strict_types=1);
 
-use Sowapps\SoHub\Link\{LocalPublisher, PublisherSession, SessionPublisher, TaskPublisher};
+use Sowapps\SoHub\Link\{LocalPublisher, PublisherSession, ReactionPublisher, SessionPublisher, TaskPublisher};
 use Sowapps\SoHub\Protocol\{Contract, Operation};
 use Symfony\Component\Uid\Uuid;
 
@@ -26,7 +26,7 @@ class NoTask implements SessionPublisher
     public function resolve(stdClass $args): stdClass { throw new RuntimeException(); }
     public function peers(stdClass $args, bool $write): stdClass { throw new RuntimeException(); }
 }
-$reply = new class extends NoTask implements TaskPublisher {
+$reply = new class extends NoTask implements TaskPublisher, ReactionPublisher {
     public array $calls = [];
     public function task(string $kind, stdClass $args): stdClass
     {
@@ -36,6 +36,16 @@ $reply = new class extends NoTask implements TaskPublisher {
         Contract::input($op,$args);
         $this->calls[] = $kind;
         return (object)['accepted'=>$kind];
+    }
+
+    public function reactions(stdClass $args, bool $write): stdClass
+    {
+        Contract::input($write ? Operation::React : Operation::Reactions, $args);
+        $this->calls[] = $write ? 'react' : 'reactions';
+        $data = $write ? $args->input : $args;
+        return (object)['id'=>$data->message_id, 'reactions'=>$write ? [
+            ['mine'=>true, 'revision'=>$args->expected_revision+1, 'emojis'=>$data->emojis],
+        ] : []];
     }
 };
 
@@ -52,8 +62,11 @@ try {
         return $result;
     };
     $query = ['task'=>'tasks','arguments'=>(object)[]];
+    $read = ['message_id'=>(string) Uuid::v7()];
+    $reactions = ['reaction'=>'reactions','arguments'=>$read];
     $without = new LocalPublisher($folder,$owner,new NoTask());
     taskCheck($request($without,$query)==='');
+    taskCheck($request($without,$reactions)==='');
     unset($without);
     $publisher = new LocalPublisher($folder,$owner,$reply);
     taskCheck($request($publisher,['contact'=>(string)Uuid::v7()]+$query)==='');
@@ -61,6 +74,7 @@ try {
     taskCheck($request($publisher,['command'=>'script']+$query)==='');
     $owner->live = false;
     taskCheck($request($publisher,$query)==='');
+    taskCheck($request($publisher,$reactions)==='');
     $owner->live = true;
     $write = ['request_id'=>(string) Uuid::v7(),'expires_at'=>gmdate('Y-m-d\TH:i:s\Z',time()+120)];
     $offer = ['key'=>'report','version'=>1,'title'=>'Prepare report','description'=>'Last week','cancellable'=>true];
@@ -71,6 +85,16 @@ try {
         taskCheck(json_decode($actual,true)===['accepted'=>$kind]);
     }
     taskCheck($reply->calls===['declare','tasks','task-update']);
+    taskCheck($request($publisher,['contact'=>(string)Uuid::v7()]+$reactions)==='');
+    taskCheck($request($publisher,['reaction'=>'send']+$reactions)==='');
+    taskCheck($request($publisher,['text'=>'unexpected']+$reactions)==='');
+    taskCheck(json_decode($request($publisher,$reactions),true)===['id'=>$read['message_id'],'reactions'=>[]]);
+    $emoji = ['👍🏽','👨‍👨‍👧‍👦'];
+    $react = ['reaction'=>'react','arguments'=>$write+['expected_revision'=>0,'input'=>$read+['emojis'=>$emoji]]];
+    taskCheck(json_decode($request($publisher,$react),true)===['id'=>$read['message_id'],
+        'reactions'=>[['mine'=>true,'revision'=>1,'emojis'=>$emoji]]]);
+    taskCheck($reply->calls===['declare','tasks','task-update','reactions','react']);
+    echo "Substitute reaction publisher, closed routing, unsupported publisher and lost binding passed.\n";
     echo "Substitute task publisher, unsupported publisher, foreign contact and lost binding passed.\n";
 } finally {
     unset($publisher,$without);

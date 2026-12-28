@@ -1,0 +1,50 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoHub · Réactions</title>
+<link rel="stylesheet" href="../../web/app.css">
+<style>
+.reactionStrip { display:flex; align-items:center; min-width:0; max-width:100%; min-height:44px; margin:0; padding:0; background:none; border:none; color:var(--ink); cursor:pointer }
+.reactionStrip > span { display:flex; min-width:0; max-width:100%; gap:7px; align-items:center; padding:4px 9px; background:var(--card); border:1px solid var(--line); border-radius:16px; font-size:.95rem; line-height:1.3 }
+.reactionStrip bdi { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0 }
+.reactionStrip svg { box-sizing:content-box; width:16px; height:16px; padding-left:7px; border-left:1px solid var(--line); flex:none; stroke:var(--muted); fill:none; stroke-width:1.8; stroke-linejoin:round }
+#reactionPanel { color:var(--ink); width:min(100%,460px); max-width:100%; max-height:90dvh; margin:auto auto 0; border:0; border-radius:20px 20px 0 0; padding:16px 18px max(16px,env(safe-area-inset-bottom)); background:var(--card); overscroll-behavior:contain }
+#reactionPanel::backdrop { background:rgba(20,18,16,.36) }
+#reactionPanel .reactionHead { display:flex; align-items:center; justify-content:space-between; gap:8px }
+#reactionPanel h2 { font-size:1.15rem; margin:0 }
+#reactionPanel p { margin:6px 0; overflow-wrap:anywhere; white-space:pre-wrap }
+#reactionPanel button { min-height:44px; padding:8px; border:0; border-radius:12px; font:inherit; font-weight:600; color:inherit; background:transparent; cursor:pointer }
+#reactionPanel .reactionHead button { width:44px; font-size:1.4rem }
+#reactionPanel .reactionPeer { border-bottom:1px solid var(--line); margin-bottom:12px; padding-bottom:8px }
+#reactionPanel .reactionPeer strong { overflow-wrap:anywhere }
+#reactionPanel .reactionChoices { display:flex; gap:4px; flex-wrap:wrap; margin:6px 0 }
+#reactionPanel .reactionChoices button { min-width:44px; background:var(--bg); font-size:1.2rem }
+#reactionPanel button[aria-pressed=true] { box-shadow:inset 0 0 0 2px var(--accent) }
+#reactionPanel label { display:block; font-size:.9rem; font-weight:600; margin:10px 0 4px }
+#reactionPanel input { display:block; width:100%; min-height:44px; padding:9px 10px; font:inherit; color:var(--ink); background:var(--card); border:1px solid var(--muted); border-radius:10px }
+#reactionPanel output { display:block; text-align:right; color:var(--muted); font-size:.84rem; margin-top:4px }
+#reactionPanel .reactionSave { background:var(--accent); color:var(--card); width:100%; margin-top:8px }
+#reactionPanel .reactionClear { width:100%; color:var(--accent) }
+#reactionPanel button:disabled { opacity:.55; cursor:default }
+#reactionPanel [role=status] { font-size:.875rem; color:var(--muted) }
+@media(min-width:640px) { #reactionPanel { margin:auto; border-radius:20px } }
+main{max-width:480px;background:var(--card);min-height:100dvh;margin:auto;padding:18px;border-top:4px solid var(--brand)}
+main h1{font-size:1.2rem}article{border-radius:16px;background:var(--bg);padding:12px 14px;max-width:92%}small{display:block;color:var(--muted)}
+main>p{margin-top:22px;font-size:.86rem;color:var(--muted)}
+</style>
+<main><h1>Atelier Claude</h1><article>Les trois écrans sont prêts. J’ai conservé la saisie entre les étapes.<button id="openReactions" class="reactionStrip" aria-label="Réactions et commentaire"><span><bdi id="summary">🎯 👍 ❤️</bdi><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM7 9h10M7 13h7"/></svg></span></button><small>14:42</small></article><p>Maquette · Touchez les emojis pour lire le commentaire ou réagir.</p></main>
+<dialog id="reactionPanel"><div class="reactionHead"><h2>Réactions</h2><button aria-label="Fermer" onclick="reactionPanel.close()">×</button></div>
+<div class="reactionPeer"><strong>Atelier Claude</strong><p>🎯</p><p>Pour la reprise sur un autre écran.</p></div>
+<strong>Vous</strong><div class="reactionChoices" id="choices"></div>
+<label for="icons">Emojis</label><input id="icons" value="👍 ❤️">
+<label for="comment">Commentaire facultatif</label><input id="comment" value="La saisie reste fluide."><output id="count"></output>
+<button id="save" class="reactionSave">Enregistrer</button><button class="reactionClear" onclick="icons.value='';comment.value='';draw()">Retirer mes réactions</button></dialog>
+<script>
+const segmenter=new Intl.Segmenter('fr',{granularity:'grapheme'});
+const list=()=>Array.from(new Set(Array.from(segmenter.segment(icons.value.replaceAll(' ','')),row=>row.segment)));
+function draw(){choices.replaceChildren();for(const symbol of ['👍','❤️','👏','🎉','😄','🤔']){const b=document.createElement('button');b.textContent=symbol;b.setAttribute('aria-pressed',String(list().includes(symbol)));b.onclick=()=>{icons.value=(list().includes(symbol)?list().filter(v=>v!==symbol):list().concat(symbol)).join(' ');draw()};choices.append(b)}count.textContent=Array.from(comment.value).length+' / 120';save.disabled=Array.from(comment.value).length>120}
+let saved=[icons.value,comment.value];
+icons.oninput=comment.oninput=draw;openReactions.onclick=()=>{[icons.value,comment.value]=saved;draw();reactionPanel.showModal()};
+save.onclick=()=>{saved=[icons.value,list().length?comment.value:''];summary.textContent=['🎯',...list()].join(' ');reactionPanel.close()};
+if(location.hash==='#details')openReactions.click()
+</script></html>

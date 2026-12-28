@@ -52,6 +52,9 @@ enum Operation: string
     case Execute = 'actions.execute.v1';
     case Respond = 'tasks.respond.v1';
 
+    case Reactions = 'messages.reactions.v1';
+    case React = 'messages.react.v1';
+
     private const array RESOLUTION = ['enum' => ['handled', 'closed']];
 
     public const int PROTOCOL = 1;
@@ -113,7 +116,7 @@ enum Operation: string
     public function writes(): bool
     {
         return ($this->managed() && !in_array($this, [self::Preferences, self::Observe, self::Inbox, self::PairReview, self::Tokens, self::Members, self::Locks], true))
-            || in_array($this, [self::Send, self::Dispatch, self::Acknowledge, self::PeerSend, self::Resolve,
+            || in_array($this, [self::Send, self::Dispatch, self::Acknowledge, self::PeerSend, self::Resolve, self::React,
                 self::Declare, self::UpdateTask, self::Execute, self::Respond], true);
     }
 
@@ -140,6 +143,13 @@ enum Operation: string
                     'category' => ['enum' => ['interactions', 'media'],
                         'description' => 'Filter one contact by visible forms and plans, or by attached images available to the sender.'],
                 ] : [])),
+            self::Reactions => self::object(['message_id'=>$uuid], ['message_id']),
+            self::React => self::object([
+                'request_id'=>$uuid,
+                'expires_at'=>['type'=>'string','format'=>'date-time','pattern'=>'Z$'],
+                'expected_revision'=>['type'=>'integer','minimum'=>0],
+                'input'=>self::object(['message_id'=>$uuid]+Reaction::fields(), ['message_id','emojis']),
+            ], ['request_id','expires_at','expected_revision','input']),
             self::Message => self::object(['message_id' => $uuid, 'original_request_id' => $uuid])
                 + ['oneOf' => [['required' => ['message_id']], ['required' => ['original_request_id']]]],
             self::Send => self::object([
@@ -201,7 +211,9 @@ enum Operation: string
         $activity = self::object(['state'=>$string,'observed_at'=>$time,'client'=>$string,'server'=>$string,
             'project'=>$string,'capture_hint'=>$uuid,'workstation'=>['type'=>'boolean']], ['state','observed_at','client']);
         $object = ['id' => $uuid, 'revision' => $revision];
-        if ($this === self::Resolve) {
+        if ($this === self::Reactions || $this === self::React) {
+            $result = self::object(['id'=>$uuid,'reactions'=>Reaction::list()], ['id','reactions']);
+        } elseif ($this === self::Resolve) {
             $result = self::object(['id' => $uuid, 'resolution' => self::RESOLUTION], ['id', 'resolution']);
         } elseif ($this->sessionOnly()) {
             $result = $this === self::PeerSend ? self::object(['id' => $uuid], ['id']) : self::object([
@@ -252,6 +264,7 @@ enum Operation: string
                 'deliveries' => ['type' => 'array', 'items' => $delivery, 'minItems' => 1, 'maxItems' => 1],
             ];
             $required = array_keys($fields);
+            if ($this === self::History || $this === self::Message) $fields['reactions'] = Reaction::list();
             $fields['in_reply_to'] = $uuid;
             $fields['created_at'] = $time;
             if ($this === self::History) {

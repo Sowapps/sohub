@@ -18,7 +18,7 @@ import unicodedata
 import uuid
 from urllib.parse import quote, unquote, urlencode
 
-from exchange import Exchange, ReadPermissions, TASK_ROUTES, check, identifier, seconds, stamp, write
+from exchange import Exchange, ReadPermissions, REACTION_ROUTES, TASK_ROUTES, check, identifier, seconds, stamp, write
 
 HUB = 'sohub.forge.sowapps.com'
 MCP = 'sohub-mcp.forge.sowapps.com'
@@ -194,7 +194,7 @@ class Gateway:
                 return self.request('host', path+('?' + urlencode(params) if params else ''), None)
             return self.request('host', path, json.dumps(params).encode())
         check(operation in ('agents.list.v1', 'agents.send.v1', 'agents.resolve.v1', 'messages.send.v1')
-              or operation in TASK_ROUTES.values())
+              or operation in TASK_ROUTES.values() or operation in REACTION_ROUTES.values())
         tool = 'sohub_1_'+operation.replace('.', '_')
         method = 'tools/call'
         rpc = params.get('request_id', 'list')

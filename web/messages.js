@@ -255,6 +255,7 @@ const messageView = (() => {
         heading.append(close);
         touch.fillSheet(dialog,heading);
         const icons = {
+            react:'M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18M8 10v1m8-1v1m-8 3q4 5 8 0',
             info:'M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18M12 11v6M12 7v1',
             reply:'M9 5l-6 6 6 6M3 11h11a6 6 0 0 1 6 6v2',
             source:'m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16',
@@ -281,6 +282,10 @@ const messageView = (() => {
         else {
             if (loading) dialog.append(element('p',pending.status,'holdReason'));
             else contentActions(item,chat,dialog,heading,action);
+            if (!loading && reactions.available(chat,item)) action(t.react,()=>{
+                dialog.close();
+                reactions.open(chat,item);
+            },'react');
             action(t.messageInfo,information,'info');
         }
         dialog.style.left = dialog.style.top = '';

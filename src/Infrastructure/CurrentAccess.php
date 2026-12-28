@@ -167,11 +167,18 @@ final readonly class CurrentAccess implements Access
             WHERE actor_id = ? AND usable AND super_administrator FOR SHARE', [$row['actor_id']])->fetchColumn();
         $actions = $human && $row['source_id'] && in_array(Operation::Send, $rights, true)
             && in_array(Operation::History, $rights, true) && in_array(Operation::Contacts, $rights, true);
+        $reactions = $row['source_id'] && !$host && in_array(Operation::Send, $rights, true)
+            && ($kind === 'session' || ($human && in_array(Operation::History, $rights, true)));
+        // Derived rights cannot be acquired through a stored grant.
+        $permitted = static fn (Operation $op): bool => match (true) {
+            in_array($op, [Operation::React, Operation::Reactions], true) => $reactions,
+            $op->action() && $op->sessionOnly() => $kind === 'session' && in_array(Operation::Send, $rights, true),
+            $op->action() => $actions,
+            $op->sessionOnly() => $kind === 'session',
+            default => in_array($op, $rights, true),
+        };
         $operations = array_values(array_filter(Operation::cases(), static fn ($op) =>
-            $op->hostOnly() === $host
-            // Peer tools come from being a registered session, never from a stored grant.
-            && ($op->action() ? ($op->sessionOnly() ? $kind === 'session' && in_array(Operation::Send, $rights, true) : $actions)
-                : ($op->sessionOnly() ? $kind === 'session' : in_array($op, $rights, true)))
+            $op->hostOnly() === $host && $permitted($op)
             && (!$op->humanOnly() || $human)
             && ($op !== Operation::PairOffer || $row['source_id'] === null)
             && ($row['source_id'] !== null || !in_array($op,

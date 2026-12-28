@@ -3,6 +3,25 @@
 declare(strict_types=1);
 // Only build labels and constants in this language-specific, reusable template.
 ?>
+            <dialog id="reactionPanel" aria-labelledby="reactionTitle">
+                <div class="reactionHead">
+                    <h2 id="reactionTitle"><?= $label('reactions') ?></h2>
+                    <button type="button" aria-label="<?= $label('close') ?>">×</button>
+                </div>
+                <div class="reactionPeer"></div>
+                <div id="reactionForm">
+                    <strong><?= $label('reactMine') ?></strong>
+                    <div class="reactionChoices"></div>
+                    <label for="reactionEmojis"><?= $label('reactSymbols') ?></label>
+                    <input id="reactionEmojis" autocomplete="off" spellcheck="false" autocapitalize="off">
+                    <label for="reactionComment"><?= $label('reactComment') ?></label>
+                    <input id="reactionComment" autocomplete="off" dir="auto">
+                    <output for="reactionComment"></output>
+                    <p role="status"></p>
+                    <button type="button" class="reactionSave"><?= $label('reactSave') ?></button>
+                    <button type="button" class="reactionClear"><?= $label('reactClear') ?></button>
+                </div>
+            </dialog>
             <dialog id="threadDrawer" aria-labelledby="threadDrawerTitle"></dialog>
             <dialog id="draftView" aria-labelledby="draftTitle">
                 <h2 id="draftTitle"><?= $label('terminalDraft') ?></h2>

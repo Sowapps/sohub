@@ -339,7 +339,7 @@ function historyRows(chat,result,head) {
                 && item.contact_point_id === chat.point.id && item.original_request_id === head.intent.request_id)).reverse().map(item => ({
             unopened:item.unopened ? item.deliveries[0] : undefined,
             earlier:item.contact_point_id === chat.point.id ? null : item.contact_point_id,
-            steerReason:item.steer_reason, resolution:item.resolution,
+            steerReason:item.steer_reason, resolution:item.resolution, reactions:item.reactions,
             queuedAt:item.queued_at, startedAt:item.started_at, withheldAt:item.withheld_at, withdrawnAt:item.withdrawn_at, forcedAt:item.forced_at, placedAt:item.placed_at, expiresAt:item.expires_at, answers:!!item.content?.answers, answered:item.answered,
             acceptedAt:item.created_at, transmittedAt:item.transmitted_at, receivedAt:item.received_at,
             recovered: item.recovered, timing: item.content?.timing, images: item.content?.images,
@@ -547,6 +547,7 @@ function renderChat() {
             if (line) line.before(question);
             else bubble.append(question);
         }
+        reactions.decorate(bubble,item,active);
         const before = active.history[index-1]?.earlier;
         if ((before || item.earlier) && before !== item.earlier && item.acceptedAt) {
             const date = new Date(item.acceptedAt).toLocaleDateString(document.documentElement.lang);

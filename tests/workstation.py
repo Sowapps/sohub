@@ -191,6 +191,86 @@ def resolution(root):
     print('Exact session request closure, refusal and mismatched receipts passed.')
 
 
+def reactions(root):
+    """Route reactions to session MCP only, with no publication or delivery side effects."""
+    gateway = Gateway.__new__(Gateway)
+    gateway.refresh = Mock(return_value=dict(contact=str(uuid.uuid4()), instance=str(uuid.uuid4()),
+                                            recipient=str(uuid.uuid4()), until=int(time.time())+86400))
+    gateway.request = Mock()
+    link = Workstation(root, gateway)
+    channel = Channel(io.BytesIO(), link)
+    message, peer, outgoing = (str(uuid.uuid4()) for _ in range(3))
+    read = dict(message_id=message)
+    data = dict(read, emojis=['👍🏾','❤️','👨‍👨‍👧‍👦','🏴‍☠️','🐈‍⬛','☀️','🐕','👏'], comment='Bravo 👩‍💻')
+    update = dict(data, request=str(uuid.uuid4()), expires_at=stamp(time.time()+60), expected_revision=0)
+    mine = dict(mine=True, revision=1, emojis=data['emojis'], comment=data['comment'])
+    other = dict(mine=False, revision=2, emojis=['😃'])
+    after = dict(id=message, reactions=[mine, other])
+
+    def receipt(answer, key=None):
+        body = dict(result=answer)
+        if key:
+            body['request_id'] = key
+        gateway.request.return_value = dict(jsonrpc='2.0', id=key or 'list', result=dict(structuredContent=body))
+
+    def verify(tool, args, expected):
+        result = channel.call('sohub_'+tool, args)
+        check(not result['isError'] and json.loads(result['content'][0]['text']) == expected)
+        service,path,body,headers = gateway.request.call_args.args
+        name = 'sohub_1_messages_'+tool+'_v1'
+        params = json.loads(body)['params']
+        check((service,path) == ('session','/mcp') and headers['Mcp-Name'] == params['name'] == name)
+        return params['arguments']
+
+    try:
+        channel.seen = {message:'mobile', peer:'peer'}
+        check(channel.call('sohub_reactions',read)['isError'])
+        channel.ready.set()
+        check(channel.call('sohub_react',update)['isError'])
+        link.exchange.state['replies'] = [message]
+        for target in [peer, outgoing]:
+            check(channel.call('sohub_reactions',dict(read,message_id=target))['isError'])
+        check(channel.call('sohub_react',dict(update, reply=message))['isError'])
+        check(not gateway.request.called)
+        before = dict(id=message, reactions=[other])
+        receipt(before)
+        check(verify('reactions',read,before) == read)
+        receipt(after, update['request'])
+        check(verify('react',update,after) == dict(request_id=update['request'],expires_at=update['expires_at'],
+                                                   expected_revision=0,input=data))
+        clear = dict(read, request=str(uuid.uuid4()), expires_at=update['expires_at'], expected_revision=1, emojis=[])
+        cleared = dict(id=message, reactions=[dict(mine=True,revision=2,emojis=[]),other])
+        receipt(cleared, clear['request'])
+        check(verify('react',clear,cleared)['input'] == dict(read,emojis=[]))
+        check(gateway.request.call_count == 3 and 'recent' not in link.exchange.state)
+
+        for bad in [dict(after,id=peer), dict(after,reactions=[other]), dict(after,actor=peer),
+                    *[dict(after, reactions=items) for items in ([mine,mine], [mine,dict(other,emojis=[])],
+                      [dict(mine,actor=message)], [dict(mine,revision=True)], [dict(mine,revision=2)],
+                      [dict(mine,mine=1)], [dict(mine,emojis=['👍'])], [dict(mine,comment='wrong')])]]:
+            receipt(bad, update['request'])
+            check(channel.call('sohub_react',update)['isError'])
+        receipt(after, str(uuid.uuid4()))
+        check(channel.call('sohub_react',update)['isError'])
+        gateway.request.reset_mock()
+        gateway.request.side_effect = OSError('private exception')
+        lost = channel.call('sohub_react',update)
+        check(lost['isError'] and 'Do not replay' in str(lost) and gateway.request.call_count == 1)
+
+        # A confirmed outgoing message can be inspected, never reused as a mobile parent.
+        gateway.request.side_effect = None
+        with patch.object(link.exchange,'record',return_value=outgoing):
+            check(not channel.call('sohub_post',dict(reply=message,message='OK'))['isError'])
+        own = dict(id=outgoing,reactions=[])
+        receipt(own)
+        verify('reactions',dict(message_id=outgoing),own)
+        check(channel.call('sohub_post',dict(reply=outgoing,message='No'))['isError'])
+        check('Bravo' not in link.path.read_text())
+    finally:
+        link.close()
+    print('Bound workstation reactions, exact receipts, clear, mismatches and no replay passed.')
+
+
 def recovery(root):
     """Run the retry policy against a simulated gateway and a controllable clock."""
     now = int(time.time())
@@ -436,6 +516,8 @@ def offline(root):
     first.close()
     with tempfile.TemporaryDirectory(dir=root) as work:
         resolution(Path(work))
+    with tempfile.TemporaryDirectory(dir=root) as work:
+        reactions(Path(work))
     recovery(root)
     permission_channel(root)
     with tempfile.TemporaryDirectory(dir=root) as work:

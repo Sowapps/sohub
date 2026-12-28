@@ -189,6 +189,9 @@ require __DIR__.'/form-resources.php';
 
 // A revoked session can no longer receive an answer.
 $closed = $ask('revoked');
+require __DIR__.'/reactions.php';
 $deliver();
 $f->sql('UPDATE access_context SET revoked_at = clock_timestamp() WHERE id = ?', [$enabled['id']]);
 $call(Operation::Send, $reply($closed['id'], $good), 404, request: $f->id('answer.revoked'));
+$call(Operation::Reactions, ['message_id'=>$closed['id']], 404);
+$call(Operation::React, ['message_id'=>$closed['id'], 'emojis'=>[]], 404, revision:4);

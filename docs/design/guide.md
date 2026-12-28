@@ -175,3 +175,7 @@ Keep the session sheet and its existing order. Separate returning to the live te
 ## When an interaction closes
 
 Keep the original request intelligible in the thread and its detail view. [Inactive requests](requests-r29.html) remain visible with the same button labels, disabled controls and the reason below. Withdrawn, superseded and expired requests never suggest a new decision. An uncertain submission still has its separate receipt check.
+
+## Reactions on a direct message
+
+[Reaction study](reactions-r29.html). Keep the line under the message compact. Show distinct symbols and a slightly separated speech bubble only when a comment exists. Do not copy the comment into the message, preview or notification. A tap opens the details, as does React in the message menu. Both paths use the same editor. Show comments with their authors, allow more than one emoji per participant, and protect the other person's entry. No badge, alert or delivery transition follows a reaction.

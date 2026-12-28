@@ -57,6 +57,8 @@ class Fixture:
         stop.wait()
 
     def publish(self, kind, args):
+        if kind == 'reactions':
+            return json.dumps(dict(id=args['message_id'], reactions=[]))
         if kind in ('peers', 'peer-send', 'resolve'):
             if args.get('dialogue_id') == OTHER:
                 raise PermissionError('private exception')
@@ -121,7 +123,13 @@ def exercise(child, directory):
     tools = {item['name']: item for item in read()['result']['tools']}
     assert set(tools) == {'sohub_post', 'sohub_question', 'sohub_plan', 'sohub_file',
                           'sohub_declare', 'sohub_tasks', 'sohub_task_update', 'sohub_peers', 'sohub_peer_send',
-                          'sohub_photo', 'sohub_resolve'}
+                          'sohub_photo', 'sohub_resolve', 'sohub_reactions', 'sohub_react'}
+    for source in (PHONE, OTHER, PEER):
+        send('tools/call', {'name':'sohub_reactions', 'arguments':dict(message_id=source)})
+        answer = read()['result']
+        assert answer['isError'] == (source != PHONE)
+        if source == PHONE:
+            assert json.loads(answer['content'][0]['text']) == dict(id=source, reactions=[])
     assert 'sohub_resolve' in init['instructions'] and 'approval' in tools['sohub_resolve']['description']
     close = dict(message_id='00000000-0000-4000-8000-000000000004', resolution='closed')
     for args, allowed in [(close, True), (dict(close, resolution='handled'), True),

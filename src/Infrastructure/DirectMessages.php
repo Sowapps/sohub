@@ -312,6 +312,24 @@ final readonly class DirectMessages implements Mailbox
         $this->db->run('SELECT pg_advisory_xact_lock(hashtextextended(? || actor_id::text, 1)) FROM contact_point WHERE id = ?', [$session, $person]);
     }
 
+    public function react(Context $caller, stdClass $write): Outcome
+    {
+        return (new MessageReactions($this->db, $this->access))->replace($caller, $write);
+    }
+
+    public function reactions(Context $caller, stdClass $lookup): array
+    {
+        return (new MessageReactions($this->db, $this->access))->read($caller, $lookup->message_id);
+    }
+
+    private function reactionViews(Context $caller, array $rows): array
+    {
+        // A delivery may have advanced since the page was selected. Never
+        // attach a reaction to a row that was still pending on this page.
+        $visible = array_filter($rows, static fn (array $row) => in_array($row['state'], ['transmitted','received','read'], true));
+        return (new MessageReactions($this->db, $this->access))->project($caller, array_column($visible, 'id'));
+    }
+
     public function history(Context $caller, stdClass $filter): array
     {
         $cursor = new PageCursor($this->db, $caller, Operation::History, $filter);
@@ -501,6 +519,7 @@ final readonly class DirectMessages implements Mailbox
         if ($continuous && isset($rows[0]['segments'])) {
             $window['history_scope'] = hash('sha256',$rows[0]['segments']);
         }
+        $reactions = $this->reactionViews($caller, $rows);
         $items = [];
         foreach ($rows as $row) {
             $item = $this->receipt($row) + [
@@ -520,6 +539,7 @@ final readonly class DirectMessages implements Mailbox
             }
             if ($row['body'] !== null) {
                 $item['content'] = json_decode($row['body'], flags: JSON_THROW_ON_ERROR);
+                if (isset($reactions[$row['id']])) $item['reactions'] = $reactions[$row['id']];
                 if ($row['task'] && in_array(Operation::Actions,$caller->operations,true)) {
                     $item['task'] = json_decode($row['task'],flags:JSON_THROW_ON_ERROR);
                 }
@@ -551,6 +571,8 @@ final readonly class DirectMessages implements Mailbox
         $view = $this->receipt($row);
         if ($sender || in_array($row['state'], ['transmitted', 'received', 'read'], true)) {
             $view['content'] = $row['body'];
+            $reactions = $this->reactionViews($caller, [$row]);
+            if (isset($reactions[$row['id']])) $view['reactions'] = $reactions[$row['id']];
             $view['channel'] = $row['channel'];
             if ($row['observed_as']) {
                 $view['observed_as'] = $row['observed_as'];

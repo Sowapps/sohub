@@ -183,3 +183,7 @@ An unlinked plan leaves automatic replies unchanged. If a link is missing or wro
 The CLI accepts the same combination on standard input as an object containing `plan` and the optional `reply`, `message` and `images` fields. The original plan-only input also remains valid.
 
 When a plan is ready for approval, use `python3 -IB scripts/dev/agent.py plan CONTACT REQUEST EXPIRES_AT` after the routing check. Supply one JSON object on standard input with `key`, `version`, `title`, optional `objective`, `duration`, `progress` and `lots` (`name`, `result`, `duration`). The expiry can be up to a day ahead. Increase `version` for each revision and keep the same `key`. The phone shows a GO button for the current version. A text reply leaves the button in place. Revise and send a new version only when the plan changes, which replaces the earlier card. `Plan KEY · version N: "GO"` arrives as an ordinary message. Compare it with the plan you sent, then follow the project's own approval rules.
+
+## Message reactions
+
+Use `sohub_reactions` to check the exact message and your current revision. Use `sohub_react` only for an intentional annotation. Replace your own emoji selection and optional short comment together. Omit the comment to remove it. Send an empty selection to clear both. On uncertainty, read again before deciding. A reaction never answers a question or approves work. See the [contract](protocol/reactions.md).
