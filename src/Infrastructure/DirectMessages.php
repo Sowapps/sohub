@@ -62,6 +62,7 @@ final readonly class DirectMessages implements Mailbox
                 || ($input->content->parts ?? null) !== ($existing['body']->parts ?? null)
                 || ($input->content->caption ?? null) !== ($existing['body']->caption ?? null)
                 || Form::canon($input->content->actions ?? null) !== Form::canon($existing['body']->actions ?? null)
+                || Form::canon($input->content->operation ?? null) !== Form::canon($existing['body']->operation ?? null)
                 || Form::canon($input->content->form ?? null) !== Form::canon($existing['body']->form ?? null)
                 || Form::canon($input->content->answers ?? null) !== Form::canon($existing['body']->answers ?? null)
                 || $input->content->text !== $existing['body']->text) {
@@ -124,6 +125,20 @@ final readonly class DirectMessages implements Mailbox
         if (isset($input->content->form[0]->plan) || $action) {
             $this->lockDecisions($caller->source, $target);
             if ($action) $this->requireCurrentAction($caller->source, $target, $action, true);
+        }
+        $report = $input->content->operation ?? null;
+        if ($report || isset($input->content->form[0]->plan) || isset($form[0]->plan)) {
+            if ($report && ($category !== null || $caller->source === $target || $caller->represented
+                || $caller->delegation || (!$session && !in_array($caller->channel,['web','phone','mcp'],true)))) {
+                throw Fault::denied();
+            }
+            $work = (new OperationHistory($this->db))->forWrite($caller,$target);
+            if ($report && $parent) {
+                if (!$work) throw Fault::hidden();
+                $work->checkReport($caller->source,$session,$parent['id'],$report);
+            } else {
+                $work?->checkOpening();
+            }
         }
         $this->checkDeadline($write->expires_at);
         $conversation = $parent['conversation_id'] ?? $this->db->insert(
@@ -554,6 +569,9 @@ final readonly class DirectMessages implements Mailbox
                 $item += $this->questionView($row);
             }
             $items[] = $item;
+        }
+        if (isset($filter->contact_point_id)) {
+            $window['ongoing'] = (new OperationHistory($this->db))->visible($caller,$filter->contact_point_id);
         }
         return ['items' => $items] + $next + $window;
     }

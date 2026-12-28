@@ -133,6 +133,19 @@ with tempfile.TemporaryDirectory(prefix='sh-') as tmp:
                 assert second.makefile('rb').readline()==payload
                 second.sendall((accepted+'\n').encode())
             assert sender.wait(timeout=5)==0 and accepted.encode() in sender.stdout.read()
+        report = dict(text='a\n'*8192, reply=str(uuid.uuid4()), operation=dict(state='waiting', percent=50))
+        command[4] = str(uuid.uuid4())
+        with subprocess.Popen([*command,'--operation'],stdin=subprocess.PIPE,stdout=subprocess.PIPE) as sender:
+            sender.stdin.write(json.dumps(report).encode())
+            sender.stdin.close()
+            with server.accept()[0] as link:
+                body = json.loads(link.makefile('rb').readline())
+                assert body == dict(report, contact=contact, request_id=command[4], expires_at=command[5])
+                link.sendall((accepted+'\n').encode())
+            assert sender.wait(timeout=5) == 0
+        denied = subprocess.run([*command,'--operation'],input=json.dumps(dict(report,actions={})).encode(),
+                                capture_output=True, timeout=3)
+        assert denied.returncode != 0
         plan = dict(key='T',version=1,title='T',duration='1 h',progress='0',
                     lots=[dict(name='A',result='B',duration='1 h')])
         for revision,heading in [(1,'**Mobile launch**'),(2,'**Mobile launch · version 2**')]:

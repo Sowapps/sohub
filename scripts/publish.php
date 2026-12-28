@@ -9,22 +9,25 @@ require dirname(__DIR__).'/vendor/autoload.php';
 
 $shape = match ($argc) {
     5 => true,
-    6 => in_array($argv[5],['--question','--actions'],true),
+    6 => in_array($argv[5],['--question','--actions','--operation'],true),
     7 => $argv[5] === '--reply' && Uuid::isValid($argv[6]),
     default => false,
 };
 if (PHP_SAPI !== 'cli' || !$shape || stream_isatty(STDIN)) {
-    fwrite(STDERR, "Usage: php scripts/publish.php LEDGER CONTACT REQUEST_ID EXPIRES_AT [--question | --reply MESSAGE] < input\n");
+    fwrite(STDERR, "Usage: php scripts/publish.php LEDGER CONTACT REQUEST_ID EXPIRES_AT [--question | --actions | --operation | --reply MESSAGE] < input\n");
     exit(2);
 }
 try {
     [, $ledger, $contact, $request_id, $expires_at] = $argv;
-    $text = stream_get_contents(STDIN, 16385);
+    $operation = ($argv[5] ?? '') === '--operation';
+    $text = stream_get_contents(STDIN, $operation ? 65535 : 16385);
+    if (strlen($text) >= 65535) throw new RuntimeException();
     $extra = [];
-    if ($argc===6 && $argv[5]==='--actions') {
+    if ($argc===6 && in_array($argv[5], ['--actions','--operation'], true)) {
+        $field = substr($argv[5], 2);
         $post = \Sowapps\SoHub\Protocol\Json::object($text);
-        if (!isset($post->text,$post->actions) || !$post->actions instanceof stdClass
-            || array_diff(array_keys((array)$post),['text','actions','reply'])
+        if (!isset($post->text,$post->$field) || !$post->$field instanceof stdClass
+            || array_diff(array_keys((array)$post),['text',$field,'reply'])
             || (property_exists($post,'reply') && !Uuid::isValid($post->reply))) throw new RuntimeException();
         $text = $post->text;
         $extra = (array)$post;
@@ -45,7 +48,7 @@ try {
     if (!Uuid::isValid($contact) || !Uuid::isValid($request_id)
         || !is_dir($ledger) || (fileperms($ledger) & 077) !== 0
         || !preg_match('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/D', $expires_at)
-        || strtotime($expires_at) <= time() || strtotime($expires_at) > time()+86400) {
+        || strtotime($expires_at) <= time() || strtotime($expires_at) > time()+($operation ? 300 : 86400)) {
         throw new RuntimeException();
     }
     $path = $ledger.'/'.$contact.'.sock';
@@ -54,6 +57,7 @@ try {
     }
     $wire = json_encode(compact('contact', 'request_id', 'expires_at', 'text')+$extra,
         JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n";
+    if (strlen($wire) >= 65536) throw new RuntimeException();
     // A rate limit is an explicit pre-admission refusal. Wait outside the
     // driver so that it can keep polling and delivering correlated replies.
     $socket = lstat($path);

@@ -17,6 +17,15 @@ const outbox = (() => {
         if (chat.syncing) chat.refreshAfterRead = true;
         else void syncHistory(false,true);
     }
+    // The progress command is an ordinary, ordered reply, independent of the draft.
+    function askProgress(chat,id) {
+        if (blocked || active!==chat || !canWrite(chat.point) || recovery.pending(chat)
+            || chat.ongoing?.id!==id || chat.point.archived_at || !navigator.onLine) return;
+        if (chat.queue.some(job=>job.intent?.input.in_reply_to===id && job.intent.input.content.text===t.progressRequest)) return;
+        enqueue(chat,t.progressRequest,id,'queue',[]);
+        refresh(chat);
+        void drain(chat);
+    }
     function submit(event) {
         event.preventDefault();
         const chat = active;
@@ -339,5 +348,5 @@ const outbox = (() => {
             }
         });
     }
-    return {bind,submit,render,drain,repeatable,repeat,confirm};
+    return {bind,submit,askProgress,render,drain,repeatable,repeat,confirm};
 })();

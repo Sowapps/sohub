@@ -84,6 +84,14 @@ ACTIONS = {'type':'object','additionalProperties':False,'required':['layout','it
 
 
 def post(args):
+    if 'operation' in args:
+        if 'actions' in args:
+            raise ValueError('Send actions in a separate message')
+        data = dict(text=EXCHANGE['text'](args['message']),
+                    operation=EXCHANGE['operation_report'](args['operation'], opening='reply' not in args))
+        if 'reply' in args:
+            data['reply'] = EXCHANGE['identifier'](args['reply'])
+        return routed('operation', args), json.dumps(data, ensure_ascii=False).encode()
     if 'actions' in args:
         group=arguments(ACTIONS,args['actions'])
         if not 1<=len(group['items'])<=6 or (len(group['items'])>1 and group['layout'] not in ('row','stack')):
@@ -211,10 +219,12 @@ TOOLS = {
                             dict(ROUTE, dialogue_id=text('Exact grant.'), text=text('Plain text.'),
                                  in_reply_to=text('Message of this dialogue.')), optional=('in_reply_to',)),
     'sohub_post': tool(post, 'Send an authorized update or an explicit channel response. Never duplicate an automatic final '
-                       'or a sohub_plan card.',
+                       'or a sohub_plan card. ' + EXCHANGE['OPERATION_GUIDE'] +
+                       ' To open independent work omit reply, supply title and use running or waiting. Send actions separately.',
                        dict(ROUTE, message=text('Approved message.'),
-                            actions=ACTIONS, reply=text('Message ID for a channel response or an earlier update to continue.')),
-                       optional=('reply','actions')),
+                            actions=ACTIONS, operation=EXCHANGE['OPERATION'],
+                            reply=text('Message ID for a channel response or an earlier update to continue.')),
+                       optional=('reply','actions','operation')),
     'sohub_plan': tool(plan, EXCHANGE['TERMINAL_PLAN'] + ' Check the receipt against the intended parent.',
                        dict(ROUTE, plan=PLAN,
                            message=text('Optional Markdown commentary above the card. Do not copy the plan here.'),

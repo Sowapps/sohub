@@ -290,6 +290,7 @@ $connection = static function () use ($offers, $escape, $label) {
                 </button>
                 <?php endif ?>
             </div>
+            <button id="operationStatus" type="button" aria-haspopup="dialog" hidden></button>
             <template id="sessionTemplates"></template>
             <p id="archive" role="status" hidden></p>
             <p id="localAttention" role="status" hidden></p>

@@ -363,11 +363,12 @@ def main(args):
     writing = len(args)==4 and args[:2]==['peer-send',contact]
     question = len(args)==4 and args[:2]==['question',contact]
     actions = len(args)==4 and args[:2]==['actions',contact]
+    operation = len(args)==4 and args[:2]==['operation',contact]
     starting = len(args)==4 and args[:2]==['start',contact]
     planning = len(args)==4 and args[:2]==['plan',contact]
     # A fifth argument identifies an incoming channel message or continues our own update.
     reply = LINKS['uuid_of'](args[4]) if len(args)==5 and args[0]=='post' else None
-    if len(args)!=(5 if reply else 4) or (not any((closing, starting, planning, writing, question, actions)) and args[:2]!=['post',contact]) or sys.stdin.isatty():
+    if len(args)!=(5 if reply else 4) or (not any((closing, starting, planning, writing, question, actions, operation)) and args[:2]!=['post',contact]) or sys.stdin.isatty():
         raise ValueError()
     request = LINKS['uuid_of'](args[2])
     expires = datetime.datetime.strptime(args[3],'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
@@ -378,7 +379,9 @@ def main(args):
     LINKS['owned'](check,stat.S_ISREG,0o600)
     if json.loads(check.read_text()) != receipt:
         raise ValueError()
-    body = sys.stdin.buffer.read(16385)
+    # The operation wrapper and JSON escapes must leave the entire text allowance available.
+    limit = 65534 if operation else 16384
+    body = sys.stdin.buffer.read(limit+1)
     if starting:
         # Keep the original text and key stable on an identical MCP retry.
         # The calling agent supplies the operator-facing objective and estimate.
@@ -388,12 +391,20 @@ def main(args):
         body = ('**'+title.strip()+'**\n\n'+estimate.strip()).encode()
     if planning:
         body = proposal(body)
-    if not body.strip() or len(body)>16384 or resolve() != (ledger,contact,client,pin):
+    if not body.strip() or len(body)>limit or resolve() != (ledger,contact,client,pin):
         raise ValueError()
     if closing:
         return finish_interaction(ledger,contact,json.loads(body),request,args[3])
     if writing:
         return dialogue(ledger,contact,json.loads(body),request,args[3])
+    if operation:
+        payload = json.loads(body)
+        if not isinstance(payload, dict) or set(payload) - {'text','operation','reply'}:
+            raise ValueError()
+        EXCHANGE['text'](payload['text'])
+        EXCHANGE['operation_report'](payload['operation'], opening='reply' not in payload)
+        if 'reply' in payload:
+            EXCHANGE['identifier'](payload['reply'])
     if question:
         payload = json.loads(body)
         if not isinstance(payload, dict) or 'plan' in payload:
@@ -403,7 +414,7 @@ def main(args):
             raise ValueError()
     command = ['bash','-ec','if [[ -f local/runtime/env.sh ]]; then source local/runtime/env.sh; fi; '
                'exec php scripts/publish.php "$@"','sohub-agent',str(ledger),contact,request,args[3],
-               *(['--actions'] if actions else ['--question'] if planning or question else ['--reply',reply] if reply else [])]
+               *(['--operation'] if operation else ['--actions'] if actions else ['--question'] if planning or question else ['--reply',reply] if reply else [])]
     env = dict(SOHUB_MANAGED_POST='1',PATH='/usr/local/bin:/usr/bin:/bin',HOME=str(Path.home()))
     if 'SOHUB_REMOTE_LEDGER' in os.environ:
         # Use the workstation CLI, without assuming the development host's runtime directory.

@@ -317,3 +317,6 @@ article.local button { min-height: 44px; margin-top: 6px; max-width: 100%; white
 .messageBody .codeBlock pre { flex:1; min-width:0; margin:0; touch-action:pan-x pan-y pinch-zoom }
 #history .codeBlock .copyBlock { display:grid; place-items:center; background:none; color:white; padding:0; width:44px; height:44px; margin:0 }
 .copyBlock svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8 }
+
+#conversation #operationStatus { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:7px 12px; text-align:start; color:var(--ink); background:var(--bg); margin:0; border:0; font-size:.875rem; min-height:36px; width:100% }
+#conversation #operationStatus[hidden] { display:none }

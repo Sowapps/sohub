@@ -36,9 +36,9 @@ try {
         public function resolve(stdClass $args): stdClass { throw new RuntimeException(); }
         public function peers(stdClass $args, bool $write): stdClass { throw new RuntimeException(); }
         public function publish(string $id, string $expires, string $text, ?array $form=null, ?string $reply=null,
-            ?bool $caption=null, array $images=[], ?\stdClass $actions=null): string
+            ?bool $caption=null, array $images=[], ?\stdClass $actions=null, ?\stdClass $operation=null): string
         {
-            $this->published[] = compact('text','reply','caption','images');
+            $this->published[] = $operation ? compact('text','reply','operation') : compact('text','reply','caption','images');
             return $this->receipt;
         }
     };
@@ -74,6 +74,17 @@ try {
         'Linked plan with generated text');
     checkChannel($publish($publisher,['text'=>'Update','reply'=>$other])===$out->receipt, 'Ordinary reply');
     checkChannel($publish($publisher,['text'=>'Independent proposal']+$plan)===$out->receipt, 'Independent plan');
+    $snapshot = ['text'=>'Four checks passed', 'reply'=>$other,
+        'operation'=>(object)['state'=>'running','label'=>'Reviewing','percent'=>40]];
+    checkChannel($publish($publisher, $snapshot) === $out->receipt && end($out->published) == $snapshot,
+        'Missing progress report or incorrect parent');
+    $count = count($out->published);
+    foreach ([$snapshot+$plan, $snapshot+['actions'=>(object)[]], ['operation'=>null]+$snapshot,
+        $snapshot+['images'=>[$image]], $snapshot+['caption'=>true],
+        ['reply'=>null]+$snapshot, ['reply'=>'']+$snapshot] as $invalid) {
+        checkChannel($publish($publisher,$invalid) === '' && count($out->published) === $count,
+            'Invalid operation reached the publisher');
+    }
     unset($publisher);
     $publisher = new LocalPublisher($folder,$owner,$out);
     foreach ([$parent,$bare,$parent,$other] as $source) $publisher->automatic($forward)(['input'=>['in_reply_to'=>$source]]);

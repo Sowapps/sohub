@@ -84,5 +84,9 @@ $call(Operation::History, $cursor + ['category'=>'media'] + $interactions, 400);
 $call(Operation::History, $cursor + array_diff_key($interactions, ['category'=>true]), 400);
 $call(Operation::History, $cursor + ['query'=>'name'] + $interactions, 400);
 $f->check(!$call(Operation::History, $interactions, actor:'other')['items'], 'A different browser sees no plan');
+$f->check($recent['ongoing'] === ['id'=>$waitingGo,'title'=>'Find a document','state'=>'approved','plan_id'=>$fourthPlan['id']]
+    && $call(Operation::History, $cursor + $interactions)['ongoing'] === $recent['ongoing'],
+    'Only the latest GO is current across history pages');
+require __DIR__.'/operations.php';
 
 require __DIR__.'/resolution.php';

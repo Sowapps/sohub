@@ -77,6 +77,29 @@ class Protocol(unittest.TestCase):
 
 
 class Dispatch(unittest.TestCase):
+    def test_operation_reports(self):
+        args = route(message='Initial review')
+        sent = []
+        opening = dict(title='Review', state='waiting', label='Checking', percent=0)
+        with patch.dict(bridge, run=lambda argv, body: sent.append((argv, json.loads(body))) or (0, 'accepted')):
+            self.assertFalse(invoke('sohub_post', dict(args, operation=opening))['isError'])
+            self.assertEqual(sent[-1], (['operation', args['contact'], args['request'], args['expires_at']],
+                                        dict(text=args['message'], operation=opening)))
+            for value in [dict(state='running'), dict(opening, state='completed')]:
+                self.assertTrue(invoke('sohub_post', dict(args, operation=value))['isError'])
+            args['reply'] = str(uuid.uuid4())
+            for state in ('running','waiting','failed','cancelled','completed'):
+                report = dict(state=state, percent=100)
+                self.assertFalse(invoke('sohub_post', dict(args, operation=report))['isError'])
+                self.assertEqual(sent[-1][1], dict(text=args['message'], reply=args['reply'], operation=report))
+            for value in [None, {}, dict(state='approved'), dict(opening, title=' '), dict(opening, label='a\nb'),
+                          dict(opening, percent=True), dict(opening, percent=101), dict(opening, percent=-1),
+                          dict(opening, title='x'*121), dict(opening, target='other')]:
+                self.assertTrue(invoke('sohub_post', dict(args, operation=value))['isError'])
+            self.assertTrue(invoke('sohub_post', dict(args, operation=opening, actions={}))['isError'])
+            self.assertTrue(invoke('sohub_post', dict(args, operation=opening, reply=''))['isError'])
+            self.assertEqual(len(sent), 6)
+
     def test_arguments_and_input(self):
         seen = []
         args = route()
@@ -291,6 +314,20 @@ class QuestionCLI(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     link(86401)
                 self.assertEqual(publish.call_count, 3)
+
+                report = dict(text='Progress', reply=str(uuid.uuid4()), operation=dict(state='running',percent=50))
+                for lifetime in (300,301):
+                    expiry = AGENT['EXCHANGE']['stamp'](now + lifetime)
+                    with patch.object(sys, 'stdin', io.TextIOWrapper(io.BytesIO(json.dumps(report).encode()))):
+                        command = ['operation',contact,args['request'],expiry]
+                        if lifetime > 300:
+                            with self.assertRaises(ValueError):
+                                AGENT['main'](command)
+                        else:
+                            self.assertEqual(AGENT['main'](command), 0)
+                self.assertEqual(publish.call_count, 4)
+                self.assertEqual(publish.call_args.args[0][-1], '--operation')
+                self.assertEqual(json.loads(publish.call_args.kwargs['input']), report)
 
 
 class OneShot(unittest.TestCase):

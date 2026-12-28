@@ -355,6 +355,10 @@ const questionBoard = (() => {
             throw new Error('request_conflict');
         }
         chat.change = (chat.change || 0) + 1;
+        const plan=item.form?.[0]?.plan;
+        if (plan && decision(content.answers)==='GO' && !item.earlier) {
+            chat.ongoing={id:result.id,plan_id:item.id,title:plan.title,state:'approved'};
+        }
         if (!chat.history.some(row => row.id === result.id)) {
             chat.history.push({ id: result.id, acceptedAt:result.created_at, text: content.text, replyTo: item.id,
                 earlier:item.earlier, decision:decision(content.answers), state: result.deliveries[0].state });

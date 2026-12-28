@@ -1,0 +1,52 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Application;
+
+use Sowapps\SoHub\Protocol\Fault;
+use stdClass;
+
+/** The opening message identifies the work throughout its lifetime. */
+final readonly class OngoingWork
+{
+    public function __construct(
+        private string $id,
+        private string $author,
+        private string $title,
+        private ?string $plan,
+        private ?array $report,
+        private bool $approvalExpired,
+    ) {}
+
+    public function visible(): ?array
+    {
+        if ($this->report === null && $this->approvalExpired) return null;
+        if ($this->closed()) return null;
+        return ['id'=>$this->id,'title'=>$this->title]
+            + ($this->report ?? ['state'=>'approved'])
+            + ($this->plan === null ? [] : ['plan_id'=>$this->plan]);
+    }
+
+    public function checkOpening(): void
+    {
+        // Earlier clients never sent progress. A GO alone cannot hold up the next plan.
+        if ($this->report && !$this->closed()) {
+            throw new Fault('operation_active',409,'Finish the current operation first.');
+        }
+    }
+
+    public function checkReport(string $source, bool $session, string $parent, stdClass $report): void
+    {
+        if ($this->id !== $parent || $this->author !== $source || ($this->plan && !$session)) {
+            throw Fault::hidden();
+        }
+        if ($this->closed()) throw new Fault('operation_closed',409,'The operation has ended.');
+        if (isset($report->title) && $this->title !== $report->title) throw Fault::invalid();
+    }
+
+    private function closed(): bool
+    {
+        return $this->report && !in_array($this->report['state'],['running','waiting'],true);
+    }
+}

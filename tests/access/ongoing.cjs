@@ -1,0 +1,58 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+const assert=require('node:assert/strict');
+const t=require('../../web/locales/fr.json');
+
+module.exports=async function ongoingTest(context,base) {
+    const page=await context.newPage(), writes=[], errors=[];
+    page.setDefaultTimeout(5000);
+    page.on('pageerror',err=>errors.push(err.message));
+    const point={name:'Orion',id:crypto.randomUUID(),capabilities:['text.receive.v1']};
+    const job={id:crypto.randomUUID(),plan_id:crypto.randomUUID(),title:'Vérification',state:'approved'};
+    let ongoing=job;
+    const items=[{id:crypto.randomUUID(),contact_point_id:point.id,direction:'incoming',
+        created_at:new Date().toISOString(),content:{text:'Départ'},deliveries:[{state:'received'}]}];
+    await page.route(base+'/app/v1/**',async route=>{
+        const req=route.request(), url=new URL(req.url());
+        const op=url.pathname.split('/').pop();
+        let result={items:[]};
+        if(op==='contacts.list.v1' && url.searchParams.get('filed')!=='true') result.items=[point];
+        if(op==='messages.list.v1' && url.searchParams.get('contact_point_id')===point.id)
+            result={items,history_scope:'same',ongoing};
+        if(op==='messages.send.v1') {
+            const payload=req.postDataJSON();
+            writes.push(payload.input);
+            result={...payload.input,id:crypto.randomUUID(),created_at:new Date().toISOString(),deliveries:[{state:'recorded'}]};
+            return route.fulfill({json:{request_id:payload.request_id,result}});
+        }
+        await route.fulfill({json:{result}});
+    });
+    try {
+        await page.goto(base+'/app/');
+        await page.locator('#rows .row').first().tap();
+        const status=page.locator('#operationStatus');
+        await status.getByText(t.workApproved,{exact:false}).or(page.locator('#operationStatus',{hasText:t.workApproved})).first().waitFor();
+        await page.waitForFunction(()=>active.initialized && !active.syncing);
+        await page.locator('#draft').fill('Ne pas envoyer ce brouillon');
+        ongoing={...job,state:'running',label:'Phase 2',percent:0};
+        await page.evaluate(()=>syncHistory(false,true));
+        assert.match(await status.innerText(),/Phase 2 · 0 %/);
+        await status.tap();
+        const ask=page.locator('#mediaDialog').getByRole('button',{name:t.askProgress});
+        await ask.tap();
+        await page.waitForFunction(()=>!active.sending && !active.queue.length);
+        assert.equal(await page.locator('#draft').inputValue(),'Ne pas envoyer ce brouillon');
+        assert.deepEqual(writes,[{in_reply_to:job.id,content:{type:'text',version:1,text:t.progressRequest}}]);
+        ongoing={id:crypto.randomUUID(),title:'Appareil',state:'waiting',label:'Refroidissement'};
+        await page.evaluate(()=>syncHistory(false,true));
+        assert.equal(await status.innerText(),'Appareil · Refroidissement');
+        await page.locator('#attach').tap();
+        await ask.waitFor();
+        ongoing=null;
+        await page.evaluate(()=>syncHistory(false,true));
+        assert(await status.isHidden());
+        if (await ask.isVisible()) await ask.tap();
+        assert.equal(writes.length,1);
+        assert.deepEqual(errors,[]);
+    } finally {await page.close();}
+};

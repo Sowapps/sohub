@@ -1,4 +1,9 @@
 {
+    "workApproved": "GO reçu",
+    "workRunning": "En cours",
+    "workWaiting": "En attente",
+    "askProgress": "Demander l’avancement",
+    "progressRequest": "Où en est cette opération ?",
     "updatingChat": "Actualisation des messages…",
     "emojiAll": "Tous les emojis",
     "emoji_faces": "Visages et émotions",

@@ -171,6 +171,7 @@ enum Operation: string
                         'actions' => MessageActions::schema(),
                         'form' => Form::schema(),
                         'answers' => Form::answersSchema(),
+                        'operation' => WorkProgress::report(),
                         'text' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 16384,
                             'description' => 'Nonblank plain text, at most 16384 UTF-8 bytes.'],
                     ], ['type', 'version', 'text']),
@@ -296,6 +297,7 @@ enum Operation: string
             if ($this === self::History) {
                 $result = self::object([
                     'items' => ['type' => 'array', 'items' => $result, 'maxItems' => 100],
+                    'ongoing' => WorkProgress::ongoing(),
                     'next_cursor' => $uuid, 'history_scope'=>$string, 'successor_id'=>$uuid, 'activity'=>$activity, 'session_until' => $time, 'archived_at' => $time,
                 ], ['items']);
             }

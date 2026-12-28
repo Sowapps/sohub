@@ -267,8 +267,16 @@ def reactions(root):
 
         # A confirmed outgoing message can be inspected, never reused as a mobile parent.
         gateway.request.side_effect = None
-        with patch.object(link.exchange,'record',return_value=outgoing):
+        with patch.object(link.exchange,'record',return_value=outgoing) as record:
             check(not channel.call('sohub_post',dict(reply=message,message='OK'))['isError'])
+            report = dict(reply=message, message='Four checks', operation=dict(state='running', percent=40))
+            check(not channel.call('sohub_post', report)['isError'])
+            intent = record.call_args.args[0]
+            check(intent['input'] == dict(in_reply_to=message,
+                  content=dict(type='text', version=1, text=report['message'], operation=report['operation'])))
+            check(not channel.call('sohub_post', report)['isError'] and record.call_args.args[0] == intent)
+            check(channel.call('sohub_post', dict(report, reply=outgoing))['isError'])
+            check(record.call_count == 3 and 'Four checks' not in link.path.read_text())
         own = dict(id=outgoing,reactions=[])
         receipt(own)
         verify('reactions',dict(message_id=outgoing),own)

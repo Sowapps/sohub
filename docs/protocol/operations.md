@@ -1,0 +1,35 @@
+# Long operations
+
+Use ordinary `messages.send.v1` messages. Every report has readable text for clients that do not display a work summary. The optional `content.operation` field carries a snapshot. It requires the same sender, recipient and delivery checks as any other message. Reporting work grants no execution, approval or cancellation rights.
+
+## Starting work
+
+For a plan, send the [structured GO answer](forms.md). Its message ID identifies the work. The approving device sees `approved` immediately. A text message saying GO has no effect on the summary. Only the original session can report on the approved plan, after receiving the answer. A reply-only session can do this without initiating a conversation.
+
+For independent work, a device or a session with permission to initiate sends a message with a target, a title and an initial state of `running` or `waiting`. Its message ID identifies the work. Only the original sender can update it.
+
+## Reporting and closing
+
+This example shows the input for an update. Use the usual request ID and deadline around it.
+
+```json
+{
+  "in_reply_to": "018fd6a5-6811-74fc-9e7f-191f852f894b",
+  "content": {
+    "type": "text",
+    "version": 1,
+    "text": "The first two folders have been checked.",
+    "operation": {"state": "running", "label": "Checking folders", "percent": 40}
+  }
+}
+```
+
+Always reply directly to the opening message or GO answer. The state is required. Optional `label` and `title` are nonblank single lines of up to 120 characters. The title stays fixed. Optional `percent` is an integer from 0 to 100. Omitting the label or percentage clears it. Use a separate message for forms, attachments, actions or guidance. An ordinary message requesting progress leaves the state unchanged.
+
+A report of `completed`, `failed` or `cancelled` closes the work. The session can close directly after a GO. Exact retries return the same receipt. Further reports on a closed operation fail. Keep the final report in history.
+
+## Reading the summary
+
+`messages.list.v1` with `contact_point_id` returns `result.ongoing` for that exact pair, independently of page boundaries. It contains `id`, `title`, `state` and any reported `label` or `percent`. For an approved plan, `plan_id` identifies the original card. An inactive pair returns `null`. Unfiltered history omits the field. An incoming report becomes visible only after delivery.
+
+Only the newest opening can be current. An approval without a report disappears at the GO message deadline so older plans do not remain visible indefinitely. A delivered GO can still receive a report after that deadline. An explicit `running` or `waiting` report keeps the operation current and prevents another opening or plan proposal for that pair until closure. A bare GO does not block a later plan.

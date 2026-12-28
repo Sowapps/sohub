@@ -287,6 +287,17 @@ $('#draft')?.addEventListener('blur',cancelKeyboard);
 function controls() {
     if (!active || blocked) return;
     const chat = active;
+    const job=chat.point.archived_at ? null : chat.ongoing;
+    const indicator=$('#operationStatus');
+    indicator.hidden=!job;
+    indicator.disabled=!job || !canWrite(chat.point) || recovery.pending(chat);
+    const stage=job && ({approved:t.workApproved,running:t.workRunning,waiting:t.workWaiting})[job.state];
+    const value=job ? [job.title,job.label || stage,Number.isInteger(job.percent)?job.percent+' %':null].filter(Boolean).join(' · ') : '';
+    if (indicator.textContent!==value) {
+        indicator.textContent=value;
+        indicator.title=value;
+    }
+    indicator.onclick=()=>{ if (active===chat && chat.ongoing===job) attachments.quick(chat); };
     if ($('#sync')) $('#sync').disabled = chat.syncing && navigator.onLine;
     $('#older').hidden = !chat.cursor;
     const label = chat.gap ? t.between : t.older;
@@ -617,6 +628,7 @@ function warmHistory(chat) {
     chat.history = [...prefix,...rows];
     chat.cursor = prefix.length ? chat.cursor : page.result.next_cursor;
     chat.historyScope = page.result.history_scope;
+    chat.ongoing = page.result.ongoing;
     chat.recent = page.result.recent;
     chat.confirmedTail = rows.at(-1).id;
     chat.updated = page.started;
@@ -829,6 +841,7 @@ async function syncHistory(older = false, background = false, supplement = false
         }
         if (older && !sameScope) {
             chat.history = [];
+            chat.ongoing = null;
             chat.gap = 0;
             chat.cursor = null;
             chat.expanded = false;
@@ -846,6 +859,7 @@ async function syncHistory(older = false, background = false, supplement = false
         }
         if (chat.previousDraft) chat.previousScope = result.history_scope;
         chat.historyScope = result.history_scope;
+        if (!older && !supplement) chat.ongoing = result.ongoing;
         // The server has now spoken for this conversation.
         chat.warm = null;
         const rows = historyRows(chat,result,chat.queue[0]);

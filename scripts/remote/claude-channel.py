@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from exchange import CHANNEL_PLAN, FILE_GUIDE, FORM, FORM_GUIDE, PLAN_GUIDE, identifier, plan_receipt, proposal, questions
 from exchange import INTERACTION_GUIDE, TASK_ROUTES, TASK_TITLES, task_schema, task_request
 from exchange import PEER_TOOLS, READ_FIELD, peer_arguments
+from exchange import OPERATION, OPERATION_GUIDE, operation_report
 from exchange import REACTION_ROUTES, REACTION_TITLES, REACTION_UNKNOWN, reaction_request, reaction_schema, reaction_receipt
 
 VERSIONS = ('2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05')
@@ -67,8 +68,8 @@ MESSAGE = dict(line(16384), description='Text for the person, up to 16384 UTF-8 
 DIALOGUE = dict(line(36), description='Exact dialogue UUID from sohub_peers.')
 PEER_TEXT = dict(line(8192), description='Private plain text for one agent, up to 8192 UTF-8 bytes.')
 TOOLS = {
-    'sohub_post': ('reply', 'Send an authorized mobile reply or update.',
-                   record({'reply': REPLY, 'message': MESSAGE})),
+    'sohub_post': ('reply', 'Send an authorized mobile reply or update. ' + OPERATION_GUIDE,
+                   record({'reply': REPLY, 'message': MESSAGE, 'operation': OPERATION}, ('operation',))),
     'sohub_question': ('question', FORM_GUIDE,
                        record({'reply': REPLY, 'message': MESSAGE, 'form': FORM})),
     'sohub_plan': ('plan', CHANNEL_PLAN,
@@ -104,9 +105,12 @@ for task_kind in TASK_ROUTES:
 
 def valid(schema, value):
     """Check the closed subset of JSON Schema used above and the SoHub line rules."""
-    if schema is FORM:
+    if schema is FORM or schema is OPERATION:
         try:
-            questions(value)
+            if schema is FORM:
+                questions(value)
+            else:
+                operation_report(value)
         except ValueError:
             return False
         return True

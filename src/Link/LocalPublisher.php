@@ -200,7 +200,11 @@ final class LocalPublisher
                 }
                 return;
             }
-            if (array_diff(array_keys((array) $data), ['contact', 'request_id', 'expires_at', 'text','form','reply','caption','images','actions'])
+            $report = property_exists($data, 'operation');
+            $fields = $report ? ['operation'] : ['form','caption','images','actions'];
+            if (array_diff(array_keys((array) $data), ['contact','request_id','expires_at','text','reply',...$fields])
+                || ($report && (!$data->operation instanceof \stdClass || (property_exists($data, 'reply')
+                    && (!is_string($data->reply) || !Uuid::isValid($data->reply)))))
                 || !isset($data->request_id, $data->expires_at, $data->text)) {
                 return;
             }
@@ -208,7 +212,8 @@ final class LocalPublisher
                 $this->validatePlan($data);
             }
             $id = $this->reply->publish($data->request_id, $data->expires_at, $data->text,
-                $data->form ?? null, $data->reply ?? null, $data->caption ?? null, $data->images ?? [],$data->actions ?? null);
+                $data->form ?? null, $data->reply ?? null, $data->caption ?? null, $data->images ?? [],
+                $data->actions ?? null, $data->operation ?? null);
             if (isset($data->caption,$data->reply)) {
                 if (!Uuid::isValid($id)) throw new RuntimeException('Unconfirmed plan.');
                 $path = $this->marker($data->reply);

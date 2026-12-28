@@ -201,3 +201,15 @@ When a plan is ready for approval, use `python3 -IB scripts/dev/agent.py plan CO
 ## Message reactions
 
 Use `sohub_reactions` to check the exact message and your current revision. Use `sohub_react` only for an intentional annotation. Replace your own emoji selection and optional short comment together. Omit the comment to remove it. Send an empty selection to clear both. On uncertainty, read again before deciding. A reaction never answers a question or approves work. See the [contract](protocol/reactions.md).
+
+## Reporting a long operation
+
+For an authorized [work report](protocol/operations.md), use `sohub_post` with a readable `message` and an `operation` object. Keep the usual [routing checks](#session-tools). For a plan, set `reply` to the outer UUID of the received structured GO answer on every report. The standalone Claude channel requires a received mobile parent. A report grants no approval or execution rights.
+
+```json
+{"state":"running","label":"Checking folders","percent":40}
+```
+
+The example shows the `operation` field. Use `running` or `waiting` while work continues. Report a percentage only when measured. Omitting `label` or `percent` clears that value. Send actions, attachments and forms separately. A final state of `completed`, `failed` or `cancelled` closes the operation. Keep any automatic terminal reply separate and avoid repeating its text.
+
+Only a session authorized to initiate can open independent work. On a paired terminal, omit `reply` for that opening, include a fixed `title` in `operation` and keep the returned message UUID as `reply` for every subsequent report. Each update uses its own request UUID and the usual five-minute deadline. An uncertain retry keeps the original request, deadline and content.

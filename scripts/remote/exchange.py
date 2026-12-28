@@ -554,6 +554,32 @@ def proposal(plan, commentary=None):
     return [field], fallback
 
 
+OPERATION = {
+    'type': 'object', 'additionalProperties': False, 'required': ['state'],
+    'properties': {
+        'state': {'type': 'string', 'enum': ['running', 'waiting', 'completed', 'failed', 'cancelled']},
+        'title': {'type': 'string', 'minLength': 1, 'maxLength': 120},
+        'label': {'type': 'string', 'minLength': 1, 'maxLength': 120},
+        'percent': {'type': 'integer', 'minimum': 0, 'maximum': 100},
+    },
+}
+OPERATION_GUIDE = ('For a work report, use operation and reply directly to the original GO answer or opening. '
+                   'Report actual progress only. A terminal state closes the operation. No execution rights are granted.')
+
+
+def operation_report(value, opening=False):
+    fields = OPERATION['properties']
+    check(isinstance(value, dict) and set(value) <= fields.keys() and value.get('state') in fields['state']['enum'])
+    if opening:
+        check('title' in value and value['state'] in ('running', 'waiting'))
+    for key in ('title', 'label'):
+        if key in value:
+            line(value[key], fields[key]['maxLength'])
+    if 'percent' in value:
+        check(type(value['percent']) is int and 0 <= value['percent'] <= 100)
+    return value
+
+
 def content(kind, args):
     check(isinstance(args, dict) and kind in ('reply', 'question', 'plan'))
     fields = {'reply', 'message'}
@@ -566,6 +592,9 @@ def content(kind, args):
     elif kind == 'question':
         check(set(args) == fields | {'form'})
         result['form'] = questions(args['form'])
+    elif 'operation' in args:
+        check(set(args) == fields | {'operation'})
+        result['operation'] = operation_report(args['operation'])
     else:
         check(set(args) == fields)
     if 'form' in result:

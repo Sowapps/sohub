@@ -26,6 +26,7 @@ final class Contract
         if ($operation === Operation::React) Reaction::check($input->input);
         if ($operation === Operation::Send) {
             self::text($input->input->content->text);
+            if (isset($input->input->content->operation)) WorkProgress::check($input->input);
             Form::check($input->input);
         }
         if ($operation === Operation::Peers && isset($input->dialogue_id, $input->notices)) {
@@ -120,7 +121,8 @@ final class Contract
             }
             return;
         }
-        if ($schema['type'] === 'object') {
+        if ($schema['type'] === ['object','null'] && $value === null) return;
+        if ($schema['type'] === 'object' || $schema['type'] === ['object','null']) {
             if (!$value instanceof stdClass) {
                 throw Fault::invalid();
             }

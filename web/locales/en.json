@@ -1,4 +1,9 @@
 {
+    "workApproved": "Approved",
+    "workRunning": "Running",
+    "workWaiting": "Waiting",
+    "askProgress": "Request progress",
+    "progressRequest": "What is the current progress of this operation?",
     "updatingChat": "Updating messages…",
     "emojiAll": "All emoji",
     "emoji_faces": "Smileys and emotion",

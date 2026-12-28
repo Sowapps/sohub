@@ -171,15 +171,25 @@ const attachments = (() => {
 
     function choose(chat, timingOnly = false) {
         const items = [];
+        const work=chat.ongoing;
+        if (!timingOnly && work && editable(chat)) {
+            const ask=button(t.askProgress,()=>{
+                dialog.close();
+                outbox.askProgress(chat,work.id);
+            },'again');
+            ask.disabled=!navigator.onLine;
+            items.push(ask);
+        }
+        const count=items.length;
         if (!timingOnly && allowed(chat) && !(chat.files?.length >= 4)) items.push(
             button(t.gallery,()=>pick(chat,'#gallery'),'gallery'),
             button(t.camera,()=>pick(chat,'#camera'),'camera'),
         );
-        if (items.length && navigator.clipboard?.read) items.push(button(t.pasteImage,()=>{
+        if (items.length>count && navigator.clipboard?.read) items.push(button(t.pasteImage,()=>{
             dialog.close();
             selecting(chat,()=>paste(chat));
         },'copy'));
-        if (items.length) items.push(element('p',t.imageLimit));
+        if (items.length>count) items.push(element('p',t.imageLimit));
         if (steerable(chat)) items.push(guidanceSwitch(chat));
         if (!timingOnly && window.SoHubActions?.available(chat)) {
             const entry = button('',()=>{
@@ -215,14 +225,14 @@ const attachments = (() => {
 
     function sync(chat,busy) {
         const plus = $('#attach');
-        const onlyActions = !steerable(chat) && (!allowed(chat) || chat.files?.length >= 4);
+        const onlyActions = !chat.ongoing && !steerable(chat) && (!allowed(chat) || chat.files?.length >= 4);
         const actions = window.SoHubActions;
         if (!onlyActions) plus.hidden = false;
         else if (!actions?.available(chat)) plus.hidden = true;
         else {
             if (plus.chat!==chat) plus.hidden = true;
             actions.menu(chat).then(key=>{
-                if (active===chat && !steerable(chat) && (!allowed(chat) || chat.files?.length>=4)) plus.hidden=!key;
+                if (active===chat && !chat.ongoing && !steerable(chat) && (!allowed(chat) || chat.files?.length>=4)) plus.hidden=!key;
             });
         }
         plus.chat = chat;
@@ -470,5 +480,5 @@ const attachments = (() => {
         cache.clear();
         dialog?.close();
     }
-    return {add, controls:sync, upload, sent, again, options, save, show, resetPreviews, queued, clear, schedule};
+    return {add, quick:choose, controls:sync, upload, sent, again, options, save, show, resetPreviews, queued, clear, schedule};
 })();
