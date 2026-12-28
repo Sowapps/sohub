@@ -263,7 +263,10 @@ module.exports = async function gestures(context, base) {
         await shot('picture');
         await figure.locator('button').first().tap();
         await page.locator('#terminalImage').waitFor();
-        assert.deepEqual(await page.locator('#terminalActions button:visible').evaluateAll(nodes => nodes.map(n => n.title)),[copy.terminalZoom,copy.saveImage,copy.removeItem,copy.close]);
+        assert.deepEqual(await page.locator('#terminalActions button:visible').evaluateAll(nodes => nodes.map(n => n.title)),[copy.saveImage,copy.removeItem]);
+        assert.equal(await page.locator('#terminalClose').getAttribute('aria-label'),copy.close);
+        await page.locator('#terminalImage').tap();
+        assert.equal(await page.locator('#terminalZoom').getAttribute('aria-pressed'),'true');
         await shot('viewer');
         await page.locator('#terminalClose').tap();
         await press(figure);

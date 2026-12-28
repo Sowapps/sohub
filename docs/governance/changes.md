@@ -1,6 +1,10 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 28 December 2026 · Open the next decision at closure
+
+The operator found that a short next-step line kept recent defects visible while earlier product goals disappeared. The [opening review](planning.md#opening-review) replaces deferring the investigation to a later proposal. Both supervisors apply it at every closure. Keep the final next-step line and the separate approval boundary. Evidence is reviewed by the holder, with blind reading cases S34 and S35 in the [authoring guide](authoring.md). The structural test checks coverage, not compliance.
+
 ## 27 December 2026 · Check the actual session tools before unattended work
 
 After unexpected prompts on a resumed session, the operator requested verification on both clients. [Managed tool access](../clients.md#managed-tool-access) now checks the local bridge at startup and the running client's options through [preflight](../../scripts/dev/preflight.py). This replaces reliance on a static tool list alone. Keep explicit prompts and denials. Verify the [client exercise](../../tests/mcp-launch.py) and [policy cases](../../tests/mcp-policy.py) after launcher changes. A tool list cannot establish mobile receipt.

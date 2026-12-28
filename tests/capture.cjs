@@ -1,6 +1,7 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 const assert = require('node:assert/strict');
+const copy = require('../web/locales/en.json');
 
 module.exports = async function capture(phone) {
     await phone.locator('#details').click();
@@ -23,33 +24,41 @@ module.exports = async function capture(phone) {
     const image = phone.locator('#terminalImage');
     await image.waitFor({timeout:18000});
     assert(await image.evaluate(node=>node.naturalWidth>100 && node.naturalHeight>60));
+    const play = phone.locator('#terminalPlayback');
+    await play.click();
+    assert.equal(await phone.locator('#history .screenShot').count(),0);
     assert.deepEqual(await phone.evaluate(async key=>{
         const load=async view=>(await fetch('/app/terminal-image/'+key,{headers:{'X-SoHub-View':view}})).status;
         return [await load(crypto.randomUUID()),await load(scope)];
     },ticket),[403,404]);
-    await phone.locator('#terminalZoom').click();
+    await image.click();
     assert.equal(await phone.locator('#terminalZoom').getAttribute('aria-pressed'),'true');
+    const menu = phone.locator('#itemMenu[open]');
+    await image.click({button:'right'});
     const dl=phone.waitForEvent('download');
-    await phone.locator('#terminalSave').click();
+    await menu.getByRole('button',{name:copy.saveImage,exact:true}).click();
     const file=await dl;
     assert.match(file.suggestedFilename(),/^ecran-[\d-]+\.png$/);
     assert.equal(require('node:fs').readFileSync(await file.path()).toString('hex',0,8),'89504e470d0a1a0a');
-    await phone.locator('#terminalRefresh').click();
-    await phone.waitForFunction(()=>document.querySelectorAll('#history .screenShot').length===2,null,{timeout:18000});
-    await image.waitFor({timeout:18000});
-    await phone.locator('#terminalClose').click();
-    assert.equal(await image.getAttribute('src'),null);
+    const save = async count=>{
+        await phone.locator('#terminalZoom').press('Shift+F10');
+        await menu.getByRole('button',{name:copy.terminalKeep,exact:true}).click();
+        await phone.waitForFunction(n=>document.querySelectorAll('#history .screenShot').length===n,count,{timeout:18000});
+    };
+    await save(1);
+    const previous = await image.getAttribute('src');
     const streamed = phone.waitForResponse(response=>response.url().includes('/app/terminal-image/')
         && response.request().method()==='GET' && response.status()===200,{timeout:31000});
-    await phone.locator('#terminalLive').click();
+    await play.click();
     const frame = await streamed;
     assert.equal(frame.request().headers()['x-sohub-live'],'1');
     assert.match(frame.headers()['cache-control'],/no-store/);
     assert.match(frame.headers()['sohub-idle-seconds'],/^[1246]$/);
-    await image.waitFor();
+    await phone.waitForFunction(src=>document.querySelector('#terminalImage').src!==src,previous);
     assert(await image.evaluate(node=>node.naturalWidth>100 && node.naturalHeight>60));
-    await phone.locator('#terminalPlayback').click();
+    await play.click();
     assert(await phone.locator('#terminalSave').isHidden());
+    await save(2);
     await phone.locator('#terminalClose').click();
     assert.equal(await image.getAttribute('src'),null);
     assert.equal(await phone.locator('#history .screenShot').count(),2,'Only the two manual pictures remain');
@@ -58,7 +67,8 @@ module.exports = async function capture(phone) {
     const kept = phone.locator('#history .screenShot');
     await kept.last().locator('button').first().click();
     await image.waitFor();
-    assert(await phone.locator('#terminalRefresh').isHidden());
+    assert(await play.isHidden());
+    assert(await phone.locator('#terminalSave').isVisible());
     await phone.locator('#terminalDelete').click();
     await phone.waitForFunction(()=>document.querySelectorAll('#history .screenShot').length===1);
     await kept.locator('.bubbleOptions').click();

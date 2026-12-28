@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Sowapps\SoHub\Link\DeliveryTransport;
+use Sowapps\SoHub\Link\DiscoverySignal;
 use Sowapps\SoHub\Link\GuardedPrompt;
 use Sowapps\SoHub\Link\LocalDelivery;
 use Sowapps\SoHub\Link\MachineLink;
@@ -10,6 +11,28 @@ use Sowapps\SoHub\Link\Submission;
 use Sowapps\SoHub\Link\SubmissionRequest;
 use Sowapps\SoHub\Protocol\Operation;
 use Symfony\Component\HttpFoundation\Request;
+
+// A signal only advances discovery. Silence, noise and loss of the observer
+// must preserve polling, while a burst must not create one poll per byte.
+(static function (Fixture $f): void {
+    [$reader,$writer] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
+    $hint = new DiscoverySignal($reader);
+    $hint->wait(1000);
+    $f->check(!$hint->ready(), 'An idle timeout is not a notification');
+    fwrite($writer, 'bad');
+    $hint->wait(500000);
+    $f->check(!$hint->ready(), 'A malformed notification does not authorize an early poll');
+    fwrite($writer, '!!!');
+    $hint->wait(500000);
+    $f->check($hint->ready() && !$hint->ready(), 'Coalesce an entire burst');
+    fwrite($writer, '!');
+    $f->check(!$hint->ready(), 'Keep the cooldown even with more traffic');
+    fclose($writer);
+    $f->check(!$hint->ready(), 'A closed pipe cannot dispatch a message');
+    $hint->wait(1000);
+    $f->check(!$hint->ready(), 'No repeated wake after a lost observer');
+    fclose($reader);
+})($f);
 
 $transport = new class($f) implements DeliveryTransport {
     public array $calls = [];

@@ -1,5 +1,20 @@
 # Release scope and deferred work
 
+## Mobile controls and workstation requests · v1.2.0-r26 development candidate · 28 December 2026
+
+Scope covers the [session preview](../design/session-r26.html), delivery wake-up, immediate dictation, [workstation requests](../workstation.md), and the [opening review](planning.md#opening-review). Use one version across the web, workstation and Android package. No stable release decision or change to the v1.1 denominator. A staged request does not establish a working external session. Keep workstation activation, an actual reply, protected operator decisions and physical phone checks separate.
+
+### Next product review · pending approval
+
+| Retained need | Next observable outcome | Boundary |
+| --- | --- | --- |
+| Cold launch and reuse | Measure system launch, browser handoff, first paint and usable conversation separately. Reproduce the reported dark gap and repeated mark after a cold start or resume. Reuse an installed version of the interface without mixing builds. | Keep identity and permissions current. Check eviction, offline start and update during an edit on Android. |
+| Conversation synchronization | When notified in another view, keep the latest complete authorized message and the recent window, five by default. Show them on entry and refresh only changes. | Preserve unread state until visible. Recheck changes before submission. Cover revocation, sign-out, tabs, notification loss, network recovery and storage limits. |
+| Declared actions and interactions | Discover a permitted action, render the same typed form on phone and desktop, validate, submit once, follow the outcome, and reopen it in context. Include API and MCP. | Keep chat replies, agent requests and server operations distinct. Confirm the scope of each adapter and the types still missing. A decision button alone never executes a deployment. |
+| Servers and folders | From an authorized host and folder find an agent or request its launch, then follow its state and rejoin it. | Confirm launcher and telemetry responsibilities with the host owner. Keep terminal input and group or organization sharing decisions open. |
+
+Review these needs against the original scenarios at the next opening. The [approved V2 increments](v2.md) count only their own scope. File services, media and site sharing remain later outcomes.
+
 ## Send timing and dictation · v1.2.0-r25 development candidate · 27 December 2026
 
 [Preview](../design/session-r24.html#modes) and [acceptance](acceptance.md) cover the three send choices on compatible sessions, priority over live terminal refreshes, the launch checks and long dictation on the isolated speech network. Keep the existing account preference. A conversation may select a separate native queue when advertised. The Android package and web application advance together. The stable version and v1.1 implementation denominator are unchanged.

@@ -100,6 +100,7 @@ module.exports = async function settings(context,base) {
         await page.getByText(contact.name,{exact:true}).tap();
         await page.waitForFunction(()=>active?.policy?.revision===1);
         await sheetMotion(page);
+        await require('./sheet-drag.cjs')(page);
         assert.equal(await page.locator('#history article small').innerText(),copy.replyReceived);
         assert.deepEqual(await page.evaluate(()=>{
             const first = {state:'transmitted',direction:'outgoing',queuedAt:1};
@@ -445,6 +446,16 @@ module.exports = async function settings(context,base) {
         await shot('focused');
         await page.emulateMedia({reducedMotion:'reduce'});
         assert.equal(await page.locator('.primary').evaluate(el=>getComputedStyle(el).animationName),'none');
+        // The management form remains a centred native dialog on a phone.
+        await page.unroute(base+'/app/v1/**',intercept);
+        await page.goto(base+'/app/access');
+        await page.locator('#sections').getByRole('button',{name:copy.createToken}).click();
+        const form=page.locator('#access dialog');
+        await form.waitFor();
+        assert.equal(await form.locator('.handle').count(),0);
+        await form.getByLabel(copy.accessName,{exact:true}).fill('Cancelled');
+        await form.getByRole('button',{name:copy.cancel,exact:true}).tap();
+        await form.waitFor({state:'hidden'});
         assert.deepEqual(errors,[]);
         console.log('Preview, evidence, cached sheet, concurrent change, revision refresh and mobile focus passed.');
     } finally {release?.();await page.close();}

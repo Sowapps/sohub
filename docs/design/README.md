@@ -1,5 +1,9 @@
 # Product design · 22 December 2026
 
+## [One terminal and direct manipulation](session-r26.html#sessionDetails)
+
+Open the conversation name, drag the sheet down and back up, then choose the terminal. In the [viewer](session-r26.html#live) hold the playback button to change the interval. From the [composer](session-r26.html#modes) change the icon to read its meaning without resizing the editor.
+
 ## [Send timing](session-r24.html#modes)
 
 Keep the mobile conversation, microphone and send row in place. Focus the field and cycle the existing timing control. Compare the next-send override under + with the saved session setting. Select the conversation name to review its choices.

@@ -1,5 +1,9 @@
 # Supervision decisions · 25 December 2026
 
+## 28 December · Opening review
+
+The operator requires a final lot that assesses the product beyond recent feedback. Follow the [opening review](../../docs/governance/planning.md#opening-review) before proposing a new plan. Check the original product scenarios even if a narrower register shows complete implementation. This adds no feature approval.
+
 ## 27 December · Mobile quota and delivery
 
 The operator approved scoped startup permissions for new SoHub clients. The [current session procedure](../../docs/agent.md#session-tools) supersedes relying on administrator fragments alone. Existing clients retain their original settings. The [launch tests](../../tests/mcp-launch.py) cover both clients. Any change to other projects or the host launcher remains with their owners.

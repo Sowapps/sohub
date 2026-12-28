@@ -107,8 +107,18 @@ module.exports = async function phone(context, base) {
         await page.goto(base+'/app/');
         await page.locator('#rows .row').tap();
         await page.waitForFunction(() => active?.initialized);
+        await page.evaluate(()=>{ AbortSignal.any=undefined; });
         await say();
         assert.equal(await page.locator('#draft').inputValue(),'SoHub pour Claude. Ready to review.','Keep both languages in the recognized text');
+        assert.deepEqual([native,server],[1,0]);
+        // A send during recognition cancels this request, not the next local dictation.
+        assert(await page.evaluate(async () => {
+            const stop = new AbortController();
+            const reading = phone.write(new Int16Array(16000),stop.signal);
+            stop.abort();
+            try { await reading; return false; }
+            catch (error) { return error.name==='AbortError' && phone.chosen(); }
+        }));
         assert.deepEqual([native,server],[1,0]);
         broken = true;
         await page.locator('#draft').fill('');

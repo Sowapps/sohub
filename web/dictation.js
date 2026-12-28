@@ -236,10 +236,10 @@ function dictationAudio(sound, rate) {
         sound = dictationAudio(sound,RATE);
         if (!sound.length) return '';
         // The phone first when the person chose it. Otherwise, or if it does not answer, the installation.
-        if (phone.chosen()) try { return names(await phone.write(sound)); } catch {}
+        if (phone.chosen()) try { return names(await phone.write(sound,signal)); } catch {}
         signal.throwIfAborted();
         const answer = await fetch('/app/dictation',{method:'POST',headers:{'X-SoHub-View':scope,'Content-Type':'audio/l16'},body:sound,
-            cache:'no-store',redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(30000)])}).catch(() => null);
+            cache:'no-store',redirect:'error',signal:speechSignal(30000,signal)}).catch(() => null);
         if (answer?.ok) return names((await answer.json()).text);
         throw Object.assign(new Error('unavailable'),{again:!answer || answer.status >= 500 || answer.status === 429});
     }

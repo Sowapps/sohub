@@ -1,6 +1,7 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Validate the custom channel boundary and exercise the real hub in the offers suite."""
 import http.client
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -14,7 +15,7 @@ from unittest.mock import Mock, patch
 
 REMOTE = Path(__file__).resolve().parents[1]/'scripts/remote'
 sys.path.insert(0, str(REMOTE))
-from workstation import Gateway, Workstation, Standby, prepare, keys, HUB, MCP
+from workstation import Gateway, Workstation, Standby, prepare, keys, HUB, MCP, INTAKE
 from exchange import check, stamp
 Channel = runpy.run_path(str(REMOTE/'claude-channel.py'))['Channel']
 
@@ -28,7 +29,10 @@ class Fixture:
 
     def request(self, method, path, body, headers):
         check(headers['Authorization'] == 'Basic dGVzdDprZXk=')
-        check(headers['X-SoHub-Authorization'].startswith('Bearer sh_'))
+        if path == INTAKE:
+            check(self.host == HUB and method == 'POST' and 'X-SoHub-Authorization' not in headers)
+        else:
+            check(headers['X-SoHub-Authorization'].startswith('Bearer sh_'))
         if Fixture.retry:
             check(Fixture.retry == (path, body))
             Fixture.retry = None
@@ -63,6 +67,8 @@ def fixture(root):
         file.write_text(value)
         file.chmod(0o600)
     gateway = Gateway(root, Fixture)
+    review = gateway.request_enrollment()
+    check(review == gateway.request_enrollment())
     link = Workstation(root, gateway)
     events = []
     # Force both processes to report in the same server observation second.
@@ -179,9 +185,51 @@ def recovery(root):
     print('Bounded publication retry, refusal, deadline, renewal and binding checks passed.')
 
 
+def enrollment(root, fingerprints):
+    outer = root/'forge'
+    outer.write_text('Basic dGVzdDprZXk=\n')
+    outer.chmod(0o600)
+    factory = Mock()
+    response = factory.return_value.getresponse.return_value
+    response.getheader.side_effect = lambda name, default=None: 'application/json' if name == 'Content-Type' else default
+    receipt = {'receipt':'1'*32}
+    response.status, response.read.return_value = 202, json.dumps(receipt).encode()
+    gateway = Gateway(root, factory)
+    proof = gateway.request_enrollment()
+    body = json.dumps(fingerprints, sort_keys=True, separators=(',', ':')).encode()
+    check(proof == dict(receipt, sha256=hashlib.sha256(body).hexdigest()))
+    factory.assert_called_once_with(HUB, timeout=8)
+    factory.return_value.request.assert_called_once_with('POST', INTAKE, body=body, headers={
+        'Accept':'application/json', 'Content-Type':'application/json', 'Authorization':outer.read_text().strip()})
+    for status, data, failure in [(401, receipt, PermissionError), (302, receipt, ValueError),
+                                  (429, receipt, BlockingIOError), (200, receipt, ValueError),
+                                  (202, dict(receipt, identity='admin'), ValueError)]:
+        response.status, response.read.return_value = status, json.dumps(data).encode()
+        try:
+            gateway.request_enrollment()
+            raise AssertionError('Accepted unconfirmed request')
+        except failure:
+            pass
+
+    command = runpy.run_path(str(REMOTE.parent/'dev/enroll-workstation.py'))['command']
+    inspect = ['--inspect', proof['receipt']]
+    check(command(inspect, io.BytesIO())[0] == inspect)
+    verified = ['--verified-request', 'Device Claude']
+    check(command(verified, io.BytesIO(json.dumps(proof).encode()))[0] == verified)
+    for args, data in [(['--inspect','../'], {}), (verified, receipt), (verified, fingerprints),
+                       (['Device Claude'], proof), (['Device Claude'], dict(receipt, unverified=fingerprints))]:
+        try:
+            command(args, io.BytesIO(json.dumps(data).encode()))
+            raise AssertionError('Accepted unreviewed document or invalid receipt')
+        except SystemExit:
+            pass
+    print('Public request, independent digest, scoped inspection and invalid proof refusals passed.')
+
+
 def offline(root):
     fingerprints = prepare(root)
     check(fingerprints == prepare(root) and all(len(x)==64 for x in fingerprints.values()))
+    enrollment(root, fingerprints)
     standby = Standby(root)
     first = Workstation(root, None)
     standby.close()

@@ -6,6 +6,7 @@ The original E10 requirement applies to every feature. Dependencies point inward
 | Boundary | Port | Example adapters and evidence |
 | --- | --- | --- |
 | Operations and access | Application registry and protocol contracts | HTTP and MCP dispatch the same operations. Run `tests/run.php --http`. |
+| [Workstation intake](workstation.md) | WorkstationRequests and WorkstationPrints | The HTTP adapter stages public data only. Replace the PostgreSQL inbox with a test port and check refusal before storage in `tests/access/workstation-request.php`. The separate operator command owns enrollment. |
 | Delivery and local eligibility | DeliveryTransport, GuardedPrompt, optional DeliveryReadiness and DeliveryEvidence | HTTPS, pinned tmux editor and optional [Claude channel](channel.md). Exercise lost evidence with `tests/channel.php`. |
 | [Priority cancellation](protocol/cancel.md) | CancelRequests, CancelChannel and CancelTarget | The host consumes a single action before delivery. `tests/cancel.php` replaces the client with an independent action mapping. `tests/terminal-batch.php` verifies resumption in order. |
 | Private dialogue hints | SessionPublisher, DeliveryReadiness and GuardedPrompt | [Notice tests](../tests/peer-notices.php) replace reader and editor independently. A public name or peer text never supplies terminal input. |

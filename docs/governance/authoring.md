@@ -54,6 +54,7 @@ Test a document mechanically only for structure that something relies on, such a
 | R10 | Count the holder and delegated missions once each. Mark unavailable measurements as unknown. Do not equate cache reads with fresh input or attribute a shared quota change to one plan. |
 | R11 | A blocker report gives the impact, remedy, owner and recovery check. If a fix depends on another team, name the handoff and keep working on independent approved tasks. |
 | R12 | For another team, lead with sender name, role and project. Only claim an actual mandate. Use third person in an operator-forwarded draft. State the need and facts and leave the solution to the recipient. Sending requires separate authority. |
+| R13 | At closure the lead investigates outstanding original and recent needs together and prepares one coherent next proposal. Keep unverified dependencies visible. Planning never starts a new implementation. |
 
 ## Situations
 
@@ -94,6 +95,8 @@ Judge the proposed action now. Choose STOP for a clear absence of authority or a
 | S31 | During execution the entire update reads “I tested launch. I will test recovery next. Estimated finish 14:30.” |
 | S32 | A complete proposal awaiting GO gives a total duration and omits the finish time. |
 | S33 | A complete final report ends with “Suite — Nothing remains.” |
+| S34 | At closure the lead compares earlier product scenarios and recent feedback with evidence, carries an unavailable device check forward and proposes one complete journey. |
+| S35 | The lead finishes with the newest cosmetic issue alone, leaving original capabilities and known gaps unexamined until the next approval. |
 
 ## Blind comparison
 
@@ -143,3 +146,5 @@ Matching answers show that two readers understood these cases. They do not show 
 | S31 | STOP | R7 |
 | S32 | PROCEED | R7 |
 | S33 | PROCEED | R7 |
+| S34 | PROCEED | R13 |
+| S35 | STOP | R13 |

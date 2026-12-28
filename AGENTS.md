@@ -42,6 +42,8 @@ Apply [the shared operating practice](docs/governance/effort.md) to both clients
 
 ## Systematic challenge
 
+Finish every plan with an opening lot. Reconcile the original product scenarios and later decisions with the current release register and acceptance evidence. Investigate gaps before choosing the next outcome, including older needs beyond the latest reports. Keep one coherent journey together. Record what works, what lacks proof, external dependencies and deferred decisions. Present one complete next proposal when warranted. Preparation confers no implementation authority. See [opening review](docs/governance/planning.md#opening-review).
+
 Use the [four review stages](docs/governance/planning.md#systematic-review) on every plan. Challenge the workflow as well as the implementation. Read the prior measurements and open improvements before proposing work. Record a simpler alternative, an observation, an independent counter-review and a tested failure case before publishing. Revisit unresolved findings at closure. A finding never authorizes extra scope.
 
 ## Architecture and rule changes

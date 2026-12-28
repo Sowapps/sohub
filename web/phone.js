@@ -1,6 +1,21 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 
+// Local and hosted speech share the same cancellation boundary. Older browsers
+// with timeout but no AbortSignal.any must still try the selected local model.
+function speechSignal(time, cancel) {
+    const deadline = AbortSignal.timeout(time);
+    if (!cancel) return deadline;
+    if (cancel.aborted) return cancel;
+    if (AbortSignal.any) return AbortSignal.any([cancel,deadline]);
+    const joined = new AbortController();
+    const abort = event => joined.abort(event.target.reason);
+    for (const source of [cancel,deadline]) {
+        source.addEventListener('abort',abort,{once:true,signal:joined.signal});
+    }
+    return joined.signal;
+}
+
 // The Android application introduces itself at launch and offers speech to text on the phone itself, on the loopback address.
 // Without the application nothing here is ever called, so the browser never asks anything.
 const phone = (() => {
@@ -21,7 +36,8 @@ const phone = (() => {
     // secret, which never travels: another application only sees noise, and its answers are refused.
     const bytes = text => new TextEncoder().encode(text);
     const join = parts => new Uint8Array(parts.flatMap(part => [...part]));
-    async function call(order, sound, time = 5000) {
+    async function call(order, sound, time = 5000, cancel) {
+        cancel?.throwIfAborted();
         const key = await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',bytes(read(secret) || '')),'AES-GCM',false,['encrypt','decrypt']);
         const iv = crypto.getRandomValues(new Uint8Array(12)), mark = crypto.getRandomValues(new Uint8Array(16)), now = new DataView(new ArrayBuffer(8));
         now.setBigInt64(0,BigInt(Date.now()));
@@ -31,7 +47,8 @@ const phone = (() => {
         if (sound) plain.set(new Uint8Array(sound.buffer,sound.byteOffset,sound.byteLength),head.length);
         const sealed = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:bytes('page')},key,plain));
         const answer = await fetch(base+'/',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:new Blob([iv,sealed]),
-            cache:'no-store',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(time)});
+            cache:'no-store',redirect:'error',credentials:'omit',
+            signal:speechSignal(time,cancel)});
         if (!answer.ok) throw Object.assign(new Error('phone'),{status:answer.status});
         const reply = new Uint8Array(await answer.arrayBuffer());
         const text = await crypto.subtle.decrypt({name:'AES-GCM',iv:reply.slice(0,12),additionalData:join([bytes('phone'),mark])},key,reply.slice(12));
@@ -46,13 +63,17 @@ const phone = (() => {
         state: () => call(0),
         install: () => call(1),
         remove: () => call(2),
-        async write(sound) {
+        async write(sound, cancel) {
             // The first passage also loads the model.
             try {
-                const {text} = await call(3,sound,45000);
+                const {text} = await call(3,sound,45000,cancel);
                 if (typeof text !== 'string') throw new Error('phone');
                 return text;
-            } catch (error) { rest = Date.now()+60000; throw error; }
+            } catch (error) {
+                // Sending the visible words early is not a failure of the local model.
+                if (!cancel?.aborted) rest = Date.now()+60000;
+                throw error;
+            }
         },
     };
 })();

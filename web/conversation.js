@@ -464,17 +464,6 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
     dialog.addEventListener('close', () => {
         if (!dialog.open) { ++sheet; selected = editing = null; }
     });
-    let start;
-    const handle = dialog.querySelector('.handle');
-    handle.onpointerdown = event => {
-        start = event.clientY;
-        handle.setPointerCapture(event.pointerId);
-    };
-    handle.onpointercancel = () => {start = null};
-    handle.onpointerup = event => {
-        if (start != null && event.clientY-start > 50) dialog.close();
-        start = null;
-    };
     discard.addEventListener('click',()=>{
         if (!editing || !selected || selected!==active || blocked || discard.hidden) return;
         forget(selected);

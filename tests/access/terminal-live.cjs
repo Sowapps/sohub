@@ -29,6 +29,7 @@ module.exports = async function terminalLive(context,base) {
             assert(request.url().endsWith(point.id));
             ticket = crypto.randomUUID();
             if (response==='deny') return route.fulfill({status:404});
+            if (response==='unavailable') return route.fulfill({status:503});
             if (response==='reserved') return route.fulfill({status:429,headers:{'Retry-After':'60'}});
             const headers = {'SoHub-Idle-Seconds': response==='slow' ? '6' : '1'};
             return route.fulfill({status:202,json:{ticket},headers});
@@ -37,13 +38,13 @@ module.exports = async function terminalLive(context,base) {
         if (response==='wait') await new Promise(resolve=>{ release = resolve; });
         return route.fulfill({contentType:'image/png',path:path.join(__dirname,'../../web/icon-192.png')});
     });
-    const live = page.locator('#terminalLive'), play = page.locator('#terminalPlayback');
-    const interval = page.locator('#terminalInterval'), image = page.locator('#terminalImage');
+    const live = page.locator('#terminalCapture'), play = page.locator('#terminalPlayback');
+    const interval = page.locator('#terminalPeriod'), image = page.locator('#terminalImage');
     const menu = page.locator('#itemMenu[open]');
-    const press = async () => {
-        await play.dispatchEvent('pointerdown',{isPrimary:true,pointerType:'touch'});
+    const press = async node => {
+        await node.dispatchEvent('pointerdown',{isPrimary:true,pointerType:'touch'});
         await menu.waitFor();
-        await play.dispatchEvent('pointerup',{isPrimary:true,pointerType:'touch'});
+        await node.dispatchEvent('pointerup',{isPrimary:true,pointerType:'touch'});
     };
     const album = () => page.evaluate(async ()=>(await pictures.album(active)).length);
     const dismissed = async () => {
@@ -58,21 +59,26 @@ module.exports = async function terminalLive(context,base) {
         await page.waitForFunction(()=>active?.authorized);
         await page.locator('#details').tap();
         await live.waitFor();
+        assert.equal(await page.locator('#sessionDetails .terminalEntry').count(),1);
         assert.deepEqual(calls,[],'Details alone cannot start any capture');
         await live.tap();
         await image.waitFor();
-        assert.equal(await interval.textContent(),'10 s');
+        assert.equal(await interval.textContent(),' · 10 s');
         assert.equal(await play.getAttribute('aria-label'),t.terminalPause);
         assert.deepEqual(calls,['POST','GET']);
         assert.equal(await album(),0);
-        for (const id of ['Save','Refresh','Delete']) assert(await page.locator('#terminal'+id).isHidden());
+        assert.deepEqual(await page.locator('#terminalActions button:visible').evaluateAll(nodes=>nodes.map(node=>node.id)),['terminalPlayback']);
+        const close = await page.locator('#terminalClose').boundingBox();
+        const screen = await image.boundingBox();
+        assert(close.y+close.height<=screen.y && close.x>screen.x+screen.width/2);
+        assert((await play.boundingBox()).y>=screen.y+screen.height);
         assert(await page.locator('#terminalViewer').evaluate(el=>el.scrollWidth<=el.clientWidth));
         if (process.env.SOHUB_TEST_SHOTS)
             await page.screenshot({path:path.join(process.env.SOHUB_TEST_SHOTS,'terminal-live.png')});
-        await page.locator('#terminalZoom').tap();
+        await image.tap();
         assert(await page.locator('#terminalViewport').evaluate(el=>el.scrollWidth>el.clientWidth));
         await play.tap();
-        await press();
+        await press(play);
         assert.deepEqual(await menu.locator('button').allTextContents(),['1 s','2 s','5 s','10 s ✓','20 s','30 s','60 s']);
         await menu.getByRole('button',{name:'1 s',exact:true}).tap();
         assert.equal(await play.getAttribute('aria-label'),t.terminalResume);
@@ -104,12 +110,15 @@ module.exports = async function terminalLive(context,base) {
         assert.equal(calls.length,5,'A reload remembers only the interval');
         await live.tap();
         await page.getByText(t.terminalLiveFailed).waitFor();
-        assert.equal(await interval.textContent(),'1 s');
+        assert.equal(await interval.textContent(),' · 1 s');
         assert.equal(await play.getAttribute('aria-label'),t.terminalResume);
         assert.equal(await image.getAttribute('src'),null);
-        await interval.tap();
+        await play.click({button:'right'});
+        await menu.waitFor();
+        await page.keyboard.press('Escape');
+        await play.press('Shift+F10');
         await menu.getByRole('button',{name:'10 s',exact:true}).tap();
-        assert.equal(await interval.textContent(),'10 s');
+        assert.equal(await interval.textContent(),' · 10 s');
         assert.equal(calls.length,6,'A refusal pauses playback');
         await page.clock.install({time:new Date()});
         response = 'reserved';
@@ -136,7 +145,54 @@ module.exports = async function terminalLive(context,base) {
         await page.clock.fastForward(61000);
         assert.equal(calls.length,stopped,'Conversation change cancels a deferred retry');
         assert.equal(calls.at(-1),'POST','No late read after a conversation change');
+        response = 'ready';
+        await live.tap();
+        await image.waitFor();
+        await image.click({button:'right'});
+        await menu.waitFor();
+        response = 'unavailable';
+        await page.clock.fastForward(11000);
+        await page.getByText(t.terminalLiveFailed).waitFor();
+        assert(await menu.isVisible() && await image.isVisible());
+        await page.keyboard.press('Escape');
+        assert.equal(await album(),0,'A failed refresh never saves the selected frame');
+        response = 'ready';
+        const reads = calls.length;
+        await press(image);
+        await page.keyboard.press('Escape');
+        assert.equal(await album(),0,'A dismissed menu cannot save a picture');
+        assert.equal(await page.locator('#terminalZoom').getAttribute('aria-pressed'),'false');
+        const keep = menu.getByRole('button',{name:t.terminalKeep,exact:true});
+        await image.click({button:'right'});
+        await keep.waitFor();
+        // Keep delivery of the click in the same task as the revocation.
+        // A scheduled contacts refresh can otherwise restore the fixture's grant.
+        await keep.evaluate(button=>{
+            active.authorized = false;
+            button.click();
+            active.authorized = true;
+        });
+        await menu.waitFor({state:'hidden'});
+        assert.equal(await album(),0,'A revoked grant invalidates the open menu');
+        await page.locator('#terminalZoom').press('Shift+F10');
+        // A delayed close event from the previous menu must not discard this selection.
+        await menu.dispatchEvent('close');
+        await keep.press('Enter');
+        await page.waitForFunction(async()=> (await pictures.album(active)).length===1);
+        await page.locator('#history .screenShot').waitFor();
+        assert.equal(await album(),1);
+        await page.locator('#terminalClose').tap();
+        await page.clock.fastForward(11000);
+        assert.equal(calls.length,reads,'Manual capture stores the visible image without another request');
+        assert.equal(await album(),1,'Closing preserves the explicit capture');
+        await page.locator('#closeDetails').tap();
+        await page.locator('#history .screenShot button').first().tap();
+        await image.waitFor();
+        assert(await play.isHidden());
+        await page.locator('#terminalDelete').tap();
+        await page.locator('#history .screenShot').waitFor({state:'detached'});
+        assert.equal(await album(),0);
         assert.deepEqual(errors,[]);
-        console.log('Live PNG viewer, intervals, zoom, refusal, throttling and no retained images passed.');
+        console.log('Single PNG viewer, intervals, zoom, refusal, throttling and explicit image retention passed.');
     } finally { release?.(); await page.close(); }
 };

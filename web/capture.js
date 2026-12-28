@@ -90,28 +90,31 @@
         if (tag==='button') node.type = 'button';
         return node;
     };
-    const entry = (id,name,help,path) => {
-        const button = element('button',id);
-        button.className = 'terminalEntry';
-        button.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">'
-            +'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="'+path+'"/></svg><span><strong></strong><small></small></span>';
-        button.querySelector('strong').textContent = name;
-        button.querySelector('small').textContent = help;
-        button.hidden = true;
-        $('#technical').before(button);
-        return button;
-    };
-    const watch = entry('terminalLive',t.terminalLive,t.terminalLiveHelp,'M10 8l6 4-6 4z');
-    const open = entry('terminalCapture',t.terminalCapture,t.terminalHelp,'m7 9 3 3-3 3M13 15h4');
+    const open = element('button','terminalCapture');
+    open.className = 'terminalEntry';
+    open.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">'
+        +'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg><span><strong></strong><small></small></span>';
+    open.querySelector('strong').textContent = t.terminalCapture;
+    open.querySelector('small').textContent = t.terminalLiveHelp;
+    open.hidden = true;
+    $('#technical').before(open);
     const dialog = element('dialog','terminalViewer');
     const title = element('h2','terminalTitle');
-    const status = element('p','terminalStatus');
+    const status = element('span','terminalStatus');
     status.setAttribute('role','status');
+    const interval = element('span','terminalPeriod');
+    const heading = element('div','terminalHeading');
+    heading.append(title,status,interval);
     const viewport = element('div','terminalViewport');
     const img = element('img','terminalImage');
     img.alt = t.terminalCapture;
-    viewport.append(img);
+    img.draggable = false;
+    const zoom = element('button','terminalZoom');
+    zoom.setAttribute('aria-label',t.terminalZoom);
+    zoom.append(img);
+    viewport.append(zoom);
     const actions = element('div','terminalActions');
+    const help = element('p','terminalHelp',t.terminalHelp);
     const tool = (id,icon,label) => {
         const node = element('button',id);
         node.className = 'iconButton';
@@ -120,32 +123,26 @@
         node.append(touch.icon(icon));
         return node;
     };
-    const zoom = tool('terminalZoom','zoom',t.terminalZoom);
     const download = tool('terminalSave','save',t.saveImage);
-    const refresh = tool('terminalRefresh','again',t.terminalRefresh);
     const erase = tool('terminalDelete','remove',t.removeItem);
     const close = tool('terminalClose','dismiss',t.close);
-    actions.append(zoom,download,refresh,erase,close);
+    actions.append(download,erase);
     dialog.setAttribute('aria-labelledby',title.id);
-    dialog.append(title,status,viewport,actions);
+    dialog.append(close,heading,viewport,actions,help);
     document.body.append(dialog);
     const eligible = point => point?.capabilities?.includes('terminal.capture.v1') && !point.archived_at;
-    const live = liveTerminal({frame,eligible,dialog,status,viewport,img,zoom,tool,close,dismiss});
+    const live = liveTerminal({frame,eligible,dialog,status,interval,viewport,img,zoom,tool,actions,help,dismiss});
 
-    let controller, shown, selected;
-    // Closing the viewer loses nothing: the picture stays in the conversation until the person deletes it.
+    let shown;
     function clear() {
         live.stop();
-        controller?.abort();
-        controller = shown = null;
+        shown = null;
         img.removeAttribute('src');
-        viewport.hidden = zoom.hidden = download.hidden = erase.hidden = true;
+        viewport.hidden = download.hidden = erase.hidden = true;
         zoom.setAttribute('aria-pressed','false');
         viewport.classList.remove('zoomed');
-        refresh.disabled = false;
     }
     function dismiss() {
-        selected = null;
         clear();
         dialog.close();
     }
@@ -156,44 +153,11 @@
         if (shown!==item) return;
         const at = new Date(item.at);
         status.textContent = at.toLocaleString(document.documentElement.lang,{dateStyle:'short',timeStyle:'short'});
-        viewport.hidden = download.hidden = zoom.hidden = erase.hidden = false;
-    }
-    async function capture(again = false) {
-        clear();
-        if (!selected || selected!==active || blocked || selected.point.archived_at) return dismiss();
-        const job = controller = new AbortController();
-        const limit = setTimeout(()=>job.abort(),30000);
-        const chat = selected;
-        const valid = () => controller===job && !blocked && chat===active && !chat.point.archived_at && dialog.open;
-        refresh.disabled = true;
-        status.textContent = t.terminalWaiting;
-        try {
-            const blob = await frame(chat.point.id,{signal:job.signal,valid});
-            if (!valid()) return;
-            const kept = await pictures.add(chat,blob);
-            if (!valid()) return;
-            // Without room to keep it, the picture still shows, and says so.
-            await display(kept || {id:crypto.randomUUID(),at:Date.now(),blob,loose:true});
-            erase.hidden = !kept;
-            refresh.disabled = false;
-        } catch {
-            if (controller!==job) return;
-            const expired = job.signal.aborted;
-            clear();
-            // One automatic new picture after a lost response. A picture changes nothing on the host.
-            if (again!==true && !expired && navigator.onLine && dialog.open) {
-                clearTimeout(limit);
-                status.textContent = t.terminalWaiting;
-                await new Promise(resolve=>setTimeout(resolve,1200));
-                if (!controller && dialog.open && selected) return capture(true);
-                return;
-            }
-            status.textContent = t.terminalFailed;
-        } finally { clearTimeout(limit); }
+        viewport.hidden = download.hidden = erase.hidden = false;
     }
     $('#details').addEventListener('click',async () => {
         const chat = active;
-        open.hidden = watch.hidden = !eligible(chat?.point);
+        open.hidden = !eligible(chat?.point);
         if (!chat || blocked || !chat.point.capabilities.includes('sync.session.v1') || !navigator.onLine) return;
         if (eligible(chat.point) || Date.now()<(chat.captureProbeAt || 0)) return;
         chat.captureProbeAt = Date.now()+10000;
@@ -204,27 +168,17 @@
             if (active!==chat || blocked || (!current && page.next_cursor)) return;
             if (eligible(current) && !eligible(chat.point))
                 chat.point = {...chat.point, capabilities:[...chat.point.capabilities,'terminal.capture.v1']};
-            if (sheet.open) open.hidden = watch.hidden = !eligible(current);
+            if (sheet.open) open.hidden = !eligible(current);
         } catch { /* The server rechecks the grant on every image operation. */ }
     });
-    watch.addEventListener('click',()=>{
+    open.addEventListener('click',()=>{
         if (blocked || !active?.authorized || !eligible(active.point) || dialog.open || !sheet.open) return;
         clear();
         title.textContent = active.point.name;
-        refresh.hidden = true;
         dialog.showModal();
         live.start(active);
     });
-    open.addEventListener('click',()=>{
-        if (blocked || !active || dialog.open) return;
-        selected = active;
-        title.textContent = t.computerScreen;
-        refresh.hidden = false;
-        dialog.showModal();
-        void capture();
-    });
     zoom.addEventListener('click',()=>zoom.setAttribute('aria-pressed',String(viewport.classList.toggle('zoomed'))));
-    refresh.addEventListener('click',()=>{ if (selected) void capture(); });
     download.addEventListener('click',()=>{ if (shown && !pictures.expired(shown)) attachments.save(pictures.file(shown)); });
     erase.addEventListener('click',()=>{
         const item = shown;
@@ -235,9 +189,8 @@
         if (blocked || dialog.open || !active || pictures.expired(event.detail)) return;
         clear();
         title.textContent = t.computerScreen;
-        refresh.hidden = true;
         dialog.showModal();
-        void display(event.detail).catch(()=>{ status.textContent = t.imageUnavailable; });
+        void display(event.detail).catch(()=>{ if (shown===event.detail) status.textContent = t.imageUnavailable; });
     });
     close.addEventListener('click',dismiss);
     document.addEventListener('sohub-picture-expired',event=>{ if (shown?.id===event.detail) dismiss(); });

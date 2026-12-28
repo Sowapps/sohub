@@ -32,4 +32,22 @@ final class DiscoverySignal
         $this->pending = false;
         return true;
     }
+
+    /** Interrupt only the normal idle sleep. Poll throttling and retries have their own clocks. */
+    public function wait(int $microseconds): void
+    {
+        // A burst cannot wake the loop again before the coalescing deadline.
+        $remaining = $this->after - hrtime(true);
+        if (!$this->stream || $remaining > 0) {
+            usleep($this->stream ? min($microseconds, (int) ceil($remaining / 1000)) : $microseconds);
+            return;
+        }
+        if ($this->pending) return;
+        $read = [$this->stream];
+        $write = $except = null;
+        if (@stream_select($read, $write, $except, 0, $microseconds) === false) {
+            // Loss of the optional observer must never turn into a busy loop.
+            usleep($microseconds);
+        }
+    }
 }

@@ -1,5 +1,18 @@
 # Acceptance cases
 
+## Mobile controls and workstation requests · v1.2.0-r26
+
+| Requirement and exercise | Success criterion | Counterexample |
+| --- | --- | --- |
+| [Submit a workstation request](../../tests/workstation.py) | The existing MCP sends only public fingerprints through the configured gateway. A retry preserves the receipt. | [A staged request](../../tests/access/workstation-request.php) cannot enroll a device. Reject mixed headers, wrong confirmation, expiry and excess requests. |
+| [Activate the actual workstation](../workstation.md) | The verified administrator confirms the receipt and digest. An inbound question and a linked answer reach the right conversation after a restart. | A startup probe without a channel notification or an unverified origin is insufficient. Leave real activation open until observed. |
+| [Explain timing](../../tests/access/preferences.cjs) | Each change announces the selected mode in the same composer, even while saving. | Never substitute guidance for an unavailable native queue. |
+| [Move a bottom sheet](../../tests/access/sheet-drag.cjs) | Measure displacement before release on details, message actions, attachments and item menus, then reverse, cancel or complete. | A horizontal move, second finger or interruption must not commit dismissal. Preserve centered forms, desktop and [horizontal navigation](../../tests/access/thread-drawer.cjs). |
+| [Watch the terminal](../../tests/access/terminal-live.cjs) | One entry and playback button, default ten seconds. Hold the button to set cadence. Explicitly save the selected frame once. | No live history on close, no late refresh after navigation and no save after loss of access. Verify [actual capture](../../tests/capture.cjs). |
+| [Receive an early wake](../../tests/terminal.py) | A new signal interrupts the idle sleep before a fresh authorized poll. Report time to first dispatch separately from client receipt. | [Malformed, repeated or lost hints](../../tests/machine.php) cannot trigger writes. [Busy delivery](../../tests/bridge.cjs) preserves order after restart. |
+| [Send visible dictation](../../tests/access/dictate.cjs) | Send immediately during recording or final recognition, with a second draft ready. | [Local cancellation](../../tests/access/phone.cjs) does not disable the next local request or send audio to the fallback. |
+| [Open the next decision](planning.md#opening-review) | Compare old and new scenarios, record missing evidence and prepare a coherent proposal. | Cases S34 and S35 in the [blind exercise](authoring.md) distinguish review from deferral. No new implementation without approval. |
+
 ## Send timing and dictation · v1.2.0-r25
 
 | Scenario | Accept when | Counterexample and evidence |

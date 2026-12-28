@@ -2,8 +2,8 @@
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
 declare(strict_types=1);
 
-use Sowapps\SoHub\Infrastructure\{BearerIdentity, Database, WorkstationGrant};
-use Sowapps\SoHub\Http\Workstation;
+use Sowapps\SoHub\Infrastructure\{BearerIdentity, Database, WorkstationGrant, WorkstationInbox};
+use Sowapps\SoHub\Http\{Workstation, WorkstationIntake};
 use Sowapps\SoHub\Protocol\{Fault, Operation};
 use Symfony\Component\HttpFoundation\Request;
 
@@ -15,7 +15,9 @@ use Symfony\Component\HttpFoundation\Request;
         $keys[$name] = 'sh_'.bin2hex(random_bytes(32));
         $prints[$name] = hash('sha256',$keys[$name]);
     }
-    $lease->provision($f->registry,$viewer->id,'Workstation',$prints);
+    $inbox = new WorkstationInbox($store);
+    $intake = new WorkstationIntake($inbox, true);
+    require __DIR__.'/workstation-request.php';
     try {
         $lease->provision($f->registry,$viewer->id,'Workstation',$prints);
         throw new RuntimeException('Duplicate enrollment accepted');
@@ -77,6 +79,7 @@ use Symfony\Component\HttpFoundation\Request;
             $req=Request::create('https://'.$hostName.$path,$method,[],[],[],$server,$body??'');
             $response=match($path) {
                 '/mcp'=>$mcp->handle($req),
+                WorkstationIntake::PATH=>$intake->handle($req),
                 '/api/v1/workstation/lease'=>$route->handle($req,BearerIdentity::workstation($req)),
                 default=>$api->handle($req),
             };

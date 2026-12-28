@@ -7,6 +7,7 @@ use Sowapps\SoHub\Http\Api;
 use Sowapps\SoHub\Http\HubSite;
 use Sowapps\SoHub\Http\Mcp\Transport;
 use Sowapps\SoHub\Http\Web;
+use Sowapps\SoHub\Http\WorkstationIntake;
 use Sowapps\SoHub\Http\Images;
 use Sowapps\SoHub\Http\TerminalImages;
 use Sowapps\SoHub\Http\TerminalControls;
@@ -74,6 +75,10 @@ function handleRequest(Request $request): Response
         return $result;
     }
     if (str_starts_with($path, '/api/')) {
+        if ($path === WorkstationIntake::PATH) {
+            $inbox = new Sowapps\SoHub\Infrastructure\WorkstationInbox($db);
+            return (new WorkstationIntake($inbox, getenv('SOHUB_FORGE_EDGE_AUTH') === '1'))->handle($request);
+        }
         if ($path === '/api/v1/workstation/lease') {
             $leases = new Sowapps\SoHub\Infrastructure\WorkstationGrant($db, (string)getenv('SOHUB_LOCAL_PAIRING_SOURCE'));
             return (new Sowapps\SoHub\Http\Workstation($leases))->handle($request, BearerIdentity::workstation($request));

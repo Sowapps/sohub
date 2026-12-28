@@ -249,7 +249,7 @@ const messageView = (() => {
         close.setAttribute('aria-label',t.close);
         close.onclick = () => dialog.close();
         heading.append(close);
-        dialog.replaceChildren(heading);
+        touch.fillSheet(dialog,heading);
         const icons = {
             info:'M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18M12 11v6M12 7v1',
             reply:'M9 5l-6 6 6 6M3 11h11a6 6 0 0 1 6 6v2',
@@ -315,7 +315,7 @@ const messageView = (() => {
                     && chat.point.activity?.client?.toLowerCase()==='codex') add(t.guide,t.interruptionPending);
             }
             add(t.messageId,item.id);
-            dialog.replaceChildren(heading,info);
+            touch.fillSheet(dialog,heading,info);
             action(t.copyId,async()=>{
                 try { await navigator.clipboard.writeText(item.id); dialog.close(); touch.say(t.copied); }
                 catch {
@@ -323,7 +323,7 @@ const messageView = (() => {
                     field.value = item.id;
                     field.readOnly = true;
                     field.setAttribute('aria-label',t.copyId);
-                    dialog.replaceChildren(heading,field);
+                    touch.fillSheet(dialog,heading,field);
                     field.select();
                 }
             },'copy');
@@ -346,7 +346,7 @@ const messageView = (() => {
                 action(t.forceMessage, async () => {
                     const result = await sessions.force(chat,item);
                     if (result === true) { if (dialog.open) dialog.close(); }
-                    else if (dialog.open) dialog.replaceChildren(heading,element('p',result));
+                    else if (dialog.open) touch.fillSheet(dialog,heading,element('p',result));
                 },'force');
                 if (before) dialog.lastElementChild.append(element('small', before === 1 ? t.forceOne : t.forceMany.replace('%d',before)));
                 dialog.lastElementChild.classList.add('force');
@@ -387,7 +387,7 @@ const messageView = (() => {
                 area.readOnly = true;
                 area.value = value;
                 area.setAttribute('aria-label',t.copyHint);
-                dialog.replaceChildren(heading,element('p',t.copyHint),area);
+                touch.fillSheet(dialog,heading,element('p',t.copyHint),area);
                 area.focus();
                 area.select();
             }
@@ -399,14 +399,14 @@ const messageView = (() => {
         if (sessions.waiting(item) && rights.includes('messages.send')) action(t.withdrawMessage,async()=>{
             const result = await sessions.withdraw(chat,item);
             if (result === true) { if (dialog.open) dialog.close(); }
-            else if (dialog.open) dialog.replaceChildren(heading,element('p',result));
+            else if (dialog.open) touch.fillSheet(dialog,heading,element('p',result));
         },'withdraw');
         action(t.copyText, () => copy(false),'copy');
         action(t.selectText, () => {
             const text = element('div','','messageBody selectable');
             renderItem(text,item,chat,false);
             text.tabIndex = 0;
-            dialog.replaceChildren(heading,element('p',t.selectHint),text);
+            touch.fillSheet(dialog,heading,element('p',t.selectHint),text);
             action(t.copyText, () => copy(false),'copy');
             if (dialog.style.top) dialog.style.top = '8px';
             text.focus({preventScroll:true});

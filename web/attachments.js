@@ -29,7 +29,9 @@ const attachments = (() => {
     }
 
     function open(...items) {
-        dialog.replaceChildren(...items, button(t.close, () => dialog.close()));
+        items.push(button(t.close, () => dialog.close()));
+        if (items[0] instanceof HTMLImageElement) dialog.replaceChildren(...items);
+        else touch.fillSheet(dialog,...items);
         if (!dialog.open) dialog.showModal();
     }
 

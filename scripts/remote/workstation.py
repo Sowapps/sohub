@@ -21,6 +21,7 @@ from exchange import Exchange, check, identifier, seconds, stamp, write
 
 HUB = 'sohub.forge.sowapps.com'
 MCP = 'sohub-mcp.forge.sowapps.com'
+INTAKE = '/api/v1/workstation/request'
 VERSION = '2026-07-28'
 ROOT = Path.home() / '.local/state/sohub/claude'
 API = ('deliveries.poll.v1', 'deliveries.dispatch.v1', 'deliveries.ack.v1', 'sessions.activity.v1')
@@ -68,13 +69,24 @@ class Gateway:
         self.credentials = keys(root)
         self.idle = 2
 
+    def request_enrollment(self):
+        prints = {k: hashlib.sha256(v.encode()).hexdigest() for k, v in self.credentials.items()}
+        body = json.dumps(prints, sort_keys=True, separators=(',', ':')).encode('ascii')
+        result = self.request('intake', INTAKE, body)
+        check(set(result) == {'receipt'} and re.fullmatch('[0-9a-f]{32}', result['receipt']))
+        return dict(receipt=result['receipt'], sha256=hashlib.sha256(body).hexdigest())
+
     def request(self, name, path, body, headers=None):
         host = MCP if name == 'session' else HUB
         outer = read(self.root/'forge').decode('ascii').removesuffix('\n').removesuffix('\r')
         check(re.fullmatch(r'Basic [a-zA-Z0-9+/]+=*', outer) and b':' in base64.b64decode(outer[6:], validate=True))
-        fields = {'Accept': 'application/json', 'Content-Type': 'application/json', 'Authorization': outer,
-                  'X-SoHub-Authorization': 'Bearer '+self.credentials[name]}
-        fields.update(headers or {})
+        fields = {'Accept': 'application/json', 'Content-Type': 'application/json', 'Authorization': outer}
+        if name == 'intake':
+            check(path == INTAKE and body is not None and headers is None)
+        else:
+            check(path != INTAKE)
+            fields['X-SoHub-Authorization'] = 'Bearer '+self.credentials[name]
+            fields.update(headers or {})
         connection = self.factory(host, timeout=8)
         try:
             connection.request('GET' if body is None else 'POST', path, body=body, headers=fields)
@@ -85,7 +97,8 @@ class Gateway:
                 raise BlockingIOError()
             if reply.status >= 500:
                 raise OSError()
-            check(reply.status in (200, 202) and reply.getheader('Content-Type','').split(';')[0] == 'application/json')
+            check(reply.status in ((202,) if name == 'intake' else (200, 202))
+                  and reply.getheader('Content-Type','').split(';')[0] == 'application/json')
             raw = reply.read(262145)
             check(len(raw) <= 262144)
             # A bounded HTTPResponse.read can silently return a short body on disconnect.
@@ -253,6 +266,11 @@ class Standby:
     def close(self):
         if self.link:
             self.link.close()
+
+
+def request_enrollment():
+    private(ROOT)
+    return Gateway(ROOT).request_enrollment()
 
 
 def connect():

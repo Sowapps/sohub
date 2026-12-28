@@ -280,7 +280,9 @@ try {
             }
         }
         // Check a held offer locally between polls, without shortening idle or server backoff.
-        usleep(max(50000, min(500000, intdiv($pollAt - hrtime(true), 1000))));
+        $delay = max(50000, min(500000, intdiv($pollAt - hrtime(true), 1000)));
+        if ($hints) $hints->wait($delay);
+        else usleep($delay);
     }
 } catch (Throwable $failure) {
     if (!$checkpoint && !isset($session) && ($managed ?? false) && getenv('SOHUB_RECOVER_SIGNALS') === '1'

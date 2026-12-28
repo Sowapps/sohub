@@ -118,9 +118,8 @@
 @media (pointer:coarse) { .messageBody { user-select: none } .messageBody a { user-select: text } }
 #messageOptions { position: fixed; inset: auto 0 0; width: min(100%, 540px); max-width: none; max-height: 90dvh;
     margin: 0 auto; border: 0; background: white; color: var(--ink); border-radius: 20px 20px 0 0;
-    box-shadow: 0 3px 25px #0002; border-top: 10px solid white; padding: 0 16px max(16px, env(safe-area-inset-bottom)) }
+    box-shadow: 0 3px 25px #0002; padding: 0 16px max(16px, env(safe-area-inset-bottom)) }
 #messageOptions::backdrop { background: rgb(20 13 10 / 35%) }
-#messageOptions::before { content: ''; display: block; width: 38px; height: 4px; background: #d6d1cd; margin: 0 auto 6px; border-radius: 8px }
 #messageOptions .messageTitle { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line) }
 #messageOptions .messageTitle button { font-size: 1.375rem; font-weight: normal; min-width: 44px }
 #messageOptions > button { display: flex; align-items: center; gap: 14px; text-align: left; min-height: 50px; width: 100%; font-size: 1rem; font-weight: 500; padding: 10px }
@@ -133,7 +132,6 @@
 #history article blockquote { padding: 6px 9px; background: #ffffffa8; border-radius: 4px }
 @media (min-width:860px) {
     #messageOptions { inset: auto; margin: 0; width: 300px; border-radius: 14px; padding: 10px }
-    #messageOptions::before { display: none }
     #messageOptions::backdrop { background: #0001 }
 }
 
@@ -189,7 +187,7 @@
 #mediaDialog:has(img) { width: fit-content }
 #mediaDialog img { display: block; max-width: 100%; max-height: 72dvh; object-fit: contain }
 @media (max-width: 600px) {
-    #mediaDialog:not(:has(img)) { margin: auto auto 0; max-width: none; border-radius: 20px 20px 0 0; padding-bottom: max(14px, env(safe-area-inset-bottom)) }
+    #mediaDialog:not(:has(img)) { margin: auto auto 0; max-width: none; border-radius: 20px 20px 0 0; padding-block: 0 max(14px, env(safe-area-inset-bottom)) }
 }
 #localAttention:not([hidden]) { margin:4px 0; padding:6px 10px; border-radius:10px; background:#fff1e8; color:#8d370b; font-size:.875rem }
 #conversation #timing { padding: 6px 12px; color: var(--accent); background: #fff1e8; border-radius: 22px; margin: 4px 0 }
@@ -244,7 +242,6 @@
 #sessionDetails details { margin:12px 0; border-block:1px solid var(--line) }
 #technical summary { cursor:pointer; padding:13px 0; font-size:.875rem; font-weight:600 }
 #sharingStatus:not(:empty) { margin-top:10px }
-#sessionDetails .handle { touch-action:none }
 #history article.local { background:#fff3e8; border:1px solid #efdbc8 }
 #history article.local button { padding:8px; color:var(--accent) }
 #shortcuts { display:none }
@@ -255,10 +252,6 @@
 #messageOptions dd { margin:2px 0 }
 @media (max-width:859px) {
     #sessionDetails { width:100%; max-width:none; margin:auto 0 0; border:0; border-radius:22px 22px 0 0; padding:0 20px max(12px,env(safe-area-inset-bottom)) }
-    /* Stays while the sheet scrolls. The rounded edge never cuts the text. */
-    #sessionDetails .handle { display:grid; justify-items:center; align-items:start; height:20px; padding-top:8px;
-        position:sticky; top:0; z-index:2; margin-inline:-20px; background:white }
-    #sessionDetails .handle::before { content:''; width:38px; height:4px; background:#d6d1cd; border-radius:8px }
     #conversation .compose:has(#draft:focus) { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; margin-top:4px }
     #conversation .compose:has(#draft:focus) .primary,
     #conversation .compose:has(#draft:focus) .composeTools:has(#shortcuts[hidden]) #attach {

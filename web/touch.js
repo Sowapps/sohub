@@ -40,6 +40,58 @@ const touch = (() => {
         fading = setTimeout(() => { if (toast.popover) toast.hidePopover(); toast.hidden = true; },2200);
     }
 
+    function fillSheet(dialog, ...content) {
+        dialog.replaceChildren(make('div','handle'), ...content);
+    }
+
+    // Only the sticky grip owns vertical motion. The contents keep their native
+    // scrolling, text selection and controls, even in a menu above another dialog.
+    document.addEventListener('pointerdown', event => {
+        const handle = event.target.closest?.('dialog[open] > .handle');
+        if (!handle?.offsetHeight || !event.isPrimary || event.button !== 0
+            || event.clientX < 24 || event.clientX > innerWidth-24 || window.visualViewport?.scale > 1) return;
+        const panel = handle.parentElement;
+        const {pointerId,clientX:x,clientY:y} = event;
+        const controls = new AbortController(), options = {signal:controls.signal};
+        let moving = false;
+        function finish(close) {
+            controls.abort();
+            if (panel.hasPointerCapture(pointerId)) panel.releasePointerCapture(pointerId);
+            panel.classList.remove('trackingSheet');
+            panel.style.transform = '';
+            if (close && panel.open) {
+                panel.classList.add('pulledSheet');
+                panel.close();
+                panel.addEventListener('beforetoggle', () => panel.classList.remove('pulledSheet'), {once:true});
+            }
+        }
+        const cancel = () => finish(false);
+        // The menu can redraw its contents while a message is loading.
+        panel.setPointerCapture(pointerId);
+        panel.addEventListener('pointermove', move => {
+            if (move.pointerId !== pointerId) return;
+            const dy = move.clientY-y, dx = Math.abs(move.clientX-x);
+            if (!moving) {
+                if (Math.max(dx, Math.abs(dy)) < 6) return;
+                if (dy <= dx) return cancel();
+                moving = true;
+                panel.classList.add('trackingSheet');
+            }
+            panel.style.transform = 'translateY('+Math.max(0,dy)+'px)';
+        },options);
+        panel.addEventListener('pointerup', up => {
+            if (up.pointerId === pointerId) finish(moving && up.clientY-y > 80);
+        },options);
+        for (const name of ['pointercancel','lostpointercapture']) panel.addEventListener(name,cancel,options);
+        // A second finger, Back or a new dialog cancels the gesture.
+        document.addEventListener('pointerdown',cancel,{...options,capture:true});
+        document.addEventListener('beforetoggle', e => {
+            if (e.target instanceof HTMLDialogElement) cancel();
+        },{...options,capture:true});
+        window.addEventListener('blur',cancel,options);
+        window.addEventListener('resize',cancel,options);
+    });
+
     const sheet = make('dialog','itemMenu');
     sheet.id = 'itemMenu';
     sheet.addEventListener('click', event => {
@@ -55,7 +107,7 @@ const touch = (() => {
         head.id = 'itemMenuTitle';
         head.tabIndex = -1;
         sheet.setAttribute('aria-labelledby',head.id);
-        sheet.replaceChildren(head);
+        fillSheet(sheet,head);
         if (help) sheet.append(make('p','',help));
         for (const entry of entries) {
             const button = make('button',entry.danger ? 'danger' : '');
@@ -256,5 +308,5 @@ const touch = (() => {
         const chat = document.querySelector('#conversation');
         if (chat) hold(chat,'.imageRail button:first-child, #history .imageRail button',node => attachments.options(node));
     });
-    return {say,menu,hold,icon,copy,still,held:() => !!down};
+    return {say,menu,fillSheet,hold,icon,copy,still,held:() => !!down};
 })();

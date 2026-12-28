@@ -34,6 +34,10 @@ module.exports = async function preferences(context,base) {
     const flip=async ()=>{
         await page.locator('#draft').focus();
         await contact.tap();
+        const mode=await contact.getAttribute('data-mode');
+        const text={steer:copy.interruptOn, queue:copy.interruptOff, native:copy.nativeMode}[mode];
+        assert(text);
+        assert.equal(await page.locator('.toast:visible').textContent(),text);
     };
     const checked=async (value,pending=false)=>{
         await page.waitForFunction(([expected,dirty])=>{

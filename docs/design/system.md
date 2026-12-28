@@ -1,5 +1,9 @@
 # Visual system · proposal
 
+## [Gesture and timing feedback](session-r26.html)
+
+Use the existing handle on sheets. While dragging, the surface moves with the pointer. Release or cancel settles it without trapping scroll. Keep centered dialogs independent. Place the single playback control below the frame, keep dismissal at the top, and use the frame for zoom. Describe a changed timing icon with a transient status message and a localized accessible label. Keep the 44 px target and the existing composer width.
+
 ## [Send timing](session-r24.html#modes)
 
 Use one 44 px target. A clock waits for idle, a filled orange bolt requests guidance, and a list sends to the client's own queue. Give each a spoken name and a text equivalent in session details. A two-state client skips the list. Keep the single override row and existing composer geometry.

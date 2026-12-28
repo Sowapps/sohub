@@ -43,6 +43,12 @@ Review earlier measurements before estimating. Separate reusable work, newly add
 - Derive progress from distinct pending outcomes in the [current release register](v1.1.md). Count each once, regardless of how many interfaces, tests or tasks it touches. Development plans should deliver a meaningful journey and target at least 5% of the current release scope. Go further when the work supports it. Research, documentation, tooling and verification alone earn no product credit.
 - When revising a plan, compare retained, added and removed outcomes and the time attributed to each. Explain changes in estimates with evidence. Preserve previous forecasts. Use the [calculator](../../scripts/dev/README.md) when helpful. Arithmetic cannot validate feasibility.
 
+## Opening review
+
+The final lot prepares the next decision. Apply the [shared rule](../../AGENTS.md#systematic-challenge) to every plan on both clients. Compare the original user journeys, including capabilities absent from the implementation denominator, with the current register. Check product behavior and the actual test assertions. Map each requirement to a scenario, a positive criterion, a refusal or counterexample and the strongest available evidence. Separate reproduced results from device observations and unresolved dependencies. Reconcile the release scope before proposing progress.
+
+Do the investigation within this lot, including alternatives and earlier measurements. Combine dependent work across clients, protocols and adapters. Carry unresolved needs forward with their trigger and owner. Include a substantive product outcome when feasible. Follow the [mobile proposal procedure](../agent.md#proposing-a-plan) once, keeping the previous report separate from the plan fields. A new approval is needed for implementation.
+
 ## During execution and at closure
 
 Apply [the model use rules](effort.md) to both clients. Choose a comparable baseline, budget the holder and missions together, check at lot boundaries and reconcile usage at closure.

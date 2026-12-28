@@ -168,7 +168,7 @@ module.exports = async function drawer(context,base) {
         await panel.getByRole('button',{name:copy.drawerMedia,exact:true}).tap();
         await panel.locator('.savedPicture button').tap();
         await page.locator('#terminalViewer').waitFor();
-        assert(await page.locator('#terminalRefresh').isHidden());
+        assert(await page.locator('#terminalPlayback').isHidden());
         await page.locator('#terminalDelete').click();
         await page.waitForFunction(async()=>!(await pictures.album(active,false)).length);
         media = true;

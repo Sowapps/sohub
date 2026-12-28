@@ -3,7 +3,7 @@
 
 // The live viewer owns a single displayed URL and one cancellable read.
 // Only the selected period survives a visit.
-function liveTerminal({frame,eligible,dialog,status,viewport,img,zoom,tool,close,dismiss}) {
+function liveTerminal({frame,eligible,dialog,status,interval,viewport,img,zoom,tool,actions,help,dismiss}) {
     const choices = [1,2,5,10,20,30,60];
     const key = 'sohub.terminal.period/'+(document.body.dataset.owner || scope);
     let period = 10;
@@ -20,14 +20,11 @@ function liveTerminal({frame,eligible,dialog,status,viewport,img,zoom,tool,close
     dial.setAttribute('aria-hidden','true');
     dial.innerHTML = '<circle cx="24" cy="24" r="22" pathLength="1"/>';
     play.append(dial);
-    const interval = document.createElement('button');
-    interval.type = 'button';
-    interval.id = 'terminalInterval';
-    interval.setAttribute('aria-haspopup','dialog');
-    play.hidden = interval.hidden = true;
-    close.before(play,interval);
+    play.setAttribute('aria-describedby',interval.id+' '+help.id);
+    play.hidden = interval.hidden = help.hidden = true;
+    actions.append(play);
 
-    let current, job, timer, progress, source, received, started, minimum;
+    let current, job, timer, progress, source, picture, started, minimum;
     const valid = () => current && current.chat===active && active.visit===current.visit &&
         active.authorized && active.point.id===current.contact && eligible(active.point) &&
         !blocked && dialog.open && !lateRead(current.epoch);
@@ -36,8 +33,7 @@ function liveTerminal({frame,eligible,dialog,status,viewport,img,zoom,tool,close
         glyph.setAttribute('d',playing ? 'M8 5v14M16 5v14' : triangle);
         play.title = label;
         play.setAttribute('aria-label',label);
-        interval.textContent = period+' s';
-        interval.setAttribute('aria-label',t.terminalInterval+' · '+interval.textContent);
+        interval.textContent = ' · '+period+' s';
     }
     function halt() {
         clearTimeout(timer);
@@ -48,20 +44,24 @@ function liveTerminal({frame,eligible,dialog,status,viewport,img,zoom,tool,close
     }
     function forget() {
         if (source) URL.revokeObjectURL(source);
-        source = received = null;
+        source = picture = null;
         img.removeAttribute('src');
-        viewport.hidden = zoom.hidden = true;
+        viewport.hidden = true;
+        const menu = document.querySelector('#itemMenu[open]');
+        if (menu?.dataset.picture==='terminal-picture') menu.close();
     }
     function stop() {
         if (!current) return;
         current = null;
         halt();
         forget();
-        play.hidden = interval.hidden = true;
+        play.hidden = interval.hidden = help.hidden = true;
+        zoom.removeAttribute('aria-describedby');
+        zoom.removeAttribute('aria-keyshortcuts');
         const menu = document.querySelector('#itemMenu[open]');
         if (menu?.dataset.picture==='terminal-period') menu.close();
     }
-    const stamp = () => (received ? ' · '+received.toLocaleTimeString(document.documentElement.lang) : '');
+    const stamp = () => (picture ? ' · '+picture.at.toLocaleTimeString(document.documentElement.lang) : '');
     function countdown() {
         progress?.cancel();
         const duration = Math.max(minimum,period)*1000;
@@ -114,15 +114,18 @@ function liveTerminal({frame,eligible,dialog,status,viewport,img,zoom,tool,close
             img.src = source = pending;
             pending = null;
             if (previous) URL.revokeObjectURL(previous);
-            viewport.hidden = zoom.hidden = false;
-            received = new Date();
+            viewport.hidden = false;
+            picture = {blob,at:new Date()};
             job = null;
             schedule();
-        } catch {
+        } catch (error) {
             if (job!==read) return;
             if (!valid()) return dismiss();
             halt();
-            forget();
+            // A transient failure must not discard a selected frame mid-menu.
+            // An access refusal still invalidates both image and menu immediately.
+            if (!document.querySelector('#itemMenu[open][data-picture="terminal-picture"]')
+                || !(error instanceof TypeError || error.status >= 500)) forget();
             status.textContent = t.terminalLiveFailed;
         } finally {
             if (pending) URL.revokeObjectURL(pending);
@@ -131,7 +134,9 @@ function liveTerminal({frame,eligible,dialog,status,viewport,img,zoom,tool,close
     }
     function start(chat) {
         current = {chat,visit:chat.visit,contact:chat.point.id,epoch:startRead()};
-        play.hidden = interval.hidden = false;
+        play.hidden = interval.hidden = help.hidden = false;
+        zoom.setAttribute('aria-describedby',help.id);
+        zoom.setAttribute('aria-keyshortcuts','Shift+F10');
         void next();
     }
     function choose() {
@@ -148,8 +153,45 @@ function liveTerminal({frame,eligible,dialog,status,viewport,img,zoom,tool,close
             },
         })),t.terminalSlowHelp,'terminal-period');
     }
-    touch.hold(play,'#terminalPlayback',choose);
-    interval.addEventListener('click',choose);
+    function snapshot() {
+        if (!valid() || !picture) return false;
+        // Keep the frame the person touched, even if a refresh finishes
+        // while the menu is open. Dismissing the menu releases it.
+        const session = current, selected = picture;
+        const available = () => current===session && valid();
+        let used = false;
+        touch.menu(t.computerScreen,[
+            {icon:'copy',label:t.terminalKeep,async run() {
+                if (used || !available()) return;
+                used = true;
+                const kept = await pictures.add(session.chat,selected.blob);
+                if (kept && available()) touch.say(t.terminalKept);
+            }},
+            {icon:'save',label:t.saveImage,run() {
+                if (used || !available()) return;
+                used = true;
+                attachments.save(pictures.file(selected));
+            }},
+        ],'','terminal-picture');
+        const menu = document.querySelector('#itemMenu');
+        // A previous close event can arrive after this shared menu reopens.
+        // Release callbacks only once the current menu really has closed.
+        function release() {
+            if (menu.open && menu.dataset.picture==='terminal-picture') return;
+            menu.removeEventListener('close',release);
+            if (menu.dataset.picture==='terminal-picture') menu.replaceChildren();
+        }
+        menu.addEventListener('close',release);
+        return true;
+    }
+    play.setAttribute('aria-keyshortcuts','Shift+F10');
+    for (const [node,open] of [[play,choose],[zoom,snapshot]]) {
+        touch.hold(node,'#'+node.id,open);
+        node.addEventListener('keydown',event=>{
+            if (event.key!=='ContextMenu' && !(event.key==='F10' && event.shiftKey)) return;
+            if (open()) event.preventDefault();
+        });
+    }
     play.addEventListener('click',()=>{
         if (!valid()) return dismiss();
         if (!job && timer==null) return void next();

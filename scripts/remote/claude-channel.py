@@ -230,7 +230,7 @@ class Channel:
             answer = {
                 'protocolVersion': asked if asked in VERSIONS else VERSIONS[0],
                 'capabilities': {'experimental': {'claude/channel': {}}, 'tools': {}},
-                'serverInfo': {'name': 'sohub', 'version': '1.2.0-r25'},
+                'serverInfo': {'name': 'sohub', 'version': '1.2.0-r26'},
                 'instructions': INSTRUCTIONS,
             }
             self.initialized = True
@@ -306,8 +306,12 @@ if __name__ == '__main__':
             from workstation import prepare
             print(json.dumps(prepare()))
             sys.exit(0)
+        if sys.argv[1:] == ['--request-enrollment']:
+            from workstation import request_enrollment
+            print(json.dumps(request_enrollment()))
+            sys.exit(0)
         if len(sys.argv) != 1:
-            sys.exit('Use --prepare for initial enrollment, or no arguments to start.')
+            sys.exit('Use --prepare, --request-enrollment or no arguments to start.')
         serve(sys.stdin.buffer, sys.stdout.buffer, connect())
     except (KeyboardInterrupt, BrokenPipeError):
         pass

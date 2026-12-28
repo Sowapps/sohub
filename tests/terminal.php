@@ -99,7 +99,7 @@ while ($line = fgets(STDIN)) {
             echo "idle\n";
             while (!$signal->ready() && hrtime(true) < $next) {
                 if (!$session->observe()) throw new LogicException('Lost session');
-                usleep(max(50000, min(500000, intdiv($next - hrtime(true), 1000))));
+                $signal->wait(max(50000, min(500000, intdiv($next - hrtime(true), 1000))));
             }
             stream_set_blocking(STDIN, true);
             $transport->empty = !is_file($directory.'/arrived');

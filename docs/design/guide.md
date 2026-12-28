@@ -1,5 +1,11 @@
 # Interface guide
 
+## [Session gestures and playback](session-r26.html#sessionDetails)
+
+Keep the conversation layout. Give the active send mode a short localized name on change, without persistent extra height. Use the same drag behavior on bottom sheets: follow the finger, allow reversal, dismiss only on a deliberate pull. Keep scrolling, text selection, horizontal gestures and Back independent. Honor reduced motion.
+
+Keep one terminal entry and viewer. Use one playback button, tap to toggle and hold for 1, 2, 5, 10, 20, 30 or 60 seconds. Provide the same choices via context menu and keyboard. Start at ten seconds, suspend on departure, save only an explicit snapshot. No timer button or separate live page.
+
 ## [Send timing](session-r24.html#modes)
 
 Cycle only through the modes offered by this session. Keep the saved choice separate from the next-send override. Explain a missing client queue in details. An input waiting in the hub can still be changed to guidance. A client queue receipt never means work has begun.

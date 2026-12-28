@@ -1,7 +1,7 @@
 {
   "name": "sohub",
   "description": "Send linked replies, questions and plans to an enrolled SoHub phone and receive its messages through an approved Claude Code channel.",
-  "version": "1.2.0-r25",
+  "version": "1.2.0-r26",
   "network": {
     "hosts": ["sohub.forge.sowapps.com", "sohub-mcp.forge.sowapps.com"]
   },

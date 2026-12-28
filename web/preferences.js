@@ -304,6 +304,7 @@ const timingPreferences = (() => {
             active.guide=null;
             choose(state(active.point.id),mode);
             controls();
+            touch.say(label(effective(active)));
         });
         find('#conversationTiming')?.addEventListener('change',event=>{
             if (!enabled(active)) return;
