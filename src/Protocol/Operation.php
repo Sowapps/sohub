@@ -45,6 +45,10 @@ enum Operation: string
     case PeerSend = 'agents.send.v1';
     case Resolve = 'agents.resolve.v1';
 
+    case Launches = 'launches.list.v1';
+    case Launch = 'launches.request.v1';
+    case ControlRun = 'launches.respond.v1';
+
     case Declare = 'actions.declare.v1';
     case Tasks = 'tasks.list.v1';
     case UpdateTask = 'tasks.update.v1';
@@ -85,6 +89,11 @@ enum Operation: string
         return in_array($this, [self::Peers, self::PeerSend, self::Resolve, self::Declare, self::Tasks, self::UpdateTask], true);
     }
 
+    public function launch(): bool
+    {
+        return in_array($this,[self::Launches,self::Launch,self::ControlRun],true);
+    }
+
     public function action(): bool
     {
         return in_array($this, [self::Declare, self::Tasks, self::UpdateTask, self::Actions, self::Execute, self::Respond], true);
@@ -117,11 +126,12 @@ enum Operation: string
     {
         return ($this->managed() && !in_array($this, [self::Preferences, self::Observe, self::Inbox, self::PairReview, self::Tokens, self::Members, self::Locks], true))
             || in_array($this, [self::Send, self::Dispatch, self::Acknowledge, self::PeerSend, self::Resolve, self::React,
-                self::Declare, self::UpdateTask, self::Execute, self::Respond], true);
+                self::Declare, self::UpdateTask, self::Execute, self::Respond, self::Launch, self::ControlRun], true);
     }
 
     public function input(): array
     {
+        if ($this->launch()) return LaunchContract::input($this);
         if ($this->action()) return ActionContract::input($this);
         if ($this->managed()) {
             return ManagementContract::input($this);
@@ -198,6 +208,7 @@ enum Operation: string
 
     public function output(): array
     {
+        if ($this->launch()) return LaunchContract::output($this);
         if ($this->action()) return ActionContract::output($this);
         if ($this->managed()) {
             return ManagementContract::output($this);

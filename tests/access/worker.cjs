@@ -80,6 +80,49 @@ function fire(name, notification) {
     assert.equal(alerts.at(-1).tag,'peer:reply');
     assert.equal(alerts.at(-1).renotify,true);
 
+    // An operation always opens the exact view and contact from its wake,
+    // even if another conversation sent a more recent alert.
+    const work = [];
+    for (const phase of ['start','progress','result']) {
+        result = {name:'Orion Codex',contact:'work',view:'phone',title:'Generic update',phase,label:'private'};
+        await fire('push');
+        const notice = alerts.at(-1);
+        assert.equal(notice.name,result.name);
+        assert.equal(notice.body,result.title);
+        assert.equal(notice.icon,'/app/notice-'+phase+'.png');
+        assert.equal(notice.tag,'work');
+        assert.equal(notice.renotify,false);
+        assert.deepEqual(Object.keys(notice.data).sort(),['contact','view']);
+        assert(!JSON.stringify(notice).includes('private'));
+        work.push(notice);
+    }
+    result = {name:'Other Claude',contact:'another',view:'desktop',phase:'../from-input'};
+    await fire('push');
+    assert.equal(alerts.at(-1).icon,'/app/icon-192.png');
+    for (const notice of work) {
+        await fire('notificationclick',{...notice,close(){}});
+        assert.equal(opened.at(-1),'/app/#view=phone&contact=work');
+    }
+    const count = alerts.length;
+    for (const partial of [{contact:'work'},{view:'phone'}]) {
+        result = {...partial, phase:'result'};
+        await fire('push');
+    }
+    assert.equal(alerts.length,count);
+    result = {quota:true,view:'phone',title:'Quota'};
+    await fire('push');
+    assert.equal(alerts.at(-1).icon,'/app/notice-quota.png');
+    assert.equal(alerts[1].icon,'/app/notice-permission.png');
+    assert.equal(alerts.find(a=>a.tag==='peer:reply').icon,'/app/notice-reply.png');
+    assert(alerts.every(a=>a.badge==='/app/notice-sh.png'));
+    for (const file of new Set(alerts.flatMap(a=>[a.icon,a.badge]))) {
+        const png = fs.readFileSync(__dirname+'/../../web/'+file.split('/').pop());
+        const size = file.endsWith('-sh.png') ? 96 : 192;
+        assert.equal(png.readUInt32BE(16),size);
+        assert.equal(png.readUInt32BE(20),size);
+    }
+    console.log('Work phases, generic artwork fallback and exact click destinations checked');
+
     // Recovery: nothing without permission, nothing new without the server's confirmation.
     const posts=[], subscribed=[];
     let held=true;

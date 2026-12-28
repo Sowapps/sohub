@@ -2,17 +2,51 @@
 'use strict';
 
 // Keep the full recording for segmentation, live edits and retries. Only
-// the recognizer's input can skip long stretches of digital silence at
-// the edges. Interior pauses and a margin around every utterance remain.
+// the recognizer's input can skip silence at the edges and sustained hiss.
 function dictationAudio(sound, rate) {
     const pad = Math.round(.35 * rate);
     let start = 0, end = sound.length;
-    // Both recognizers use a whole-clip RMS floor near 49 in PCM16.
-    // Stop at even one sample above 8. Quiet speech must not be gated.
     while (start < end && Math.abs(sound[start]) <= 8) start++;
     if (start === end) return sound.subarray(0,0);
     while (Math.abs(sound[end-1]) <= 8) end--;
-    return sound.subarray(Math.max(0,start-pad),Math.min(sound.length,end+pad));
+    let from = Math.max(0,start-pad), last = Math.min(sound.length,end+pad);
+    if (end-start < rate) return sound.subarray(from,last);
+
+    // Both providers can lose a quiet phrase when a long noisy pause lowers
+    // whole-clip RMS below 49 in PCM16. Require rapid sign changes and low
+    // power in *every* frame. Preserve quiet vowels, clicks and digital gaps.
+    const frame = Math.round(.02*rate);
+    function hiss(at,stop) {
+        let energy = 0, changes = 0;
+        for (let i = at; i < stop; i++) {
+            if (Math.abs(sound[i]) > 96) return false;
+            energy += sound[i]*sound[i];
+            if (i > at && sound[i]*sound[i-1] < 0) changes++;
+        }
+        return changes*3 >= stop-at && energy < 49*49*(stop-at);
+    }
+    let run = start, copy = null, written = 0;
+    for (let at = start; at <= end;) {
+        // Include a partial frame with its neighbour.
+        const stop = end-at < 2*frame ? end : at+frame;
+        if (at < end && hiss(at,stop)) { at = stop; continue; }
+        if (at-run >= rate) {
+            if (run === start && at === end) return sound.subarray(0,0);
+            if (run === start) from = at-pad;
+            else if (at === end) last = run+pad;
+            else {
+                copy ??= new Int16Array(last-from);
+                copy.set(sound.subarray(from,run+pad),written);
+                written += run+pad-from;
+                from = at-pad;
+            }
+        }
+        if (at === end) break;
+        run = at = stop;
+    }
+    if (!copy) return sound.subarray(from,last);
+    copy.set(sound.subarray(from,last),written);
+    return copy.subarray(0,written+last-from);
 }
 
 // Speak instead of typing. The sound goes to the local service of this installation, comes back as text in the editor,

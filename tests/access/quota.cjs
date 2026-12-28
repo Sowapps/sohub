@@ -62,7 +62,8 @@ module.exports = async function quota(browser) {
             row = {...row,threshold,remaining:threshold};
             await read(first,[row]);
             assert.equal(await notice(first).count(),1);
-            assert.match(await notice(first).innerText(),/Se renouvelle/);
+            assert.match(await notice(first).innerText(),/Claude : reste/);
+            assert((await notice(first).boundingBox()).height <= 56);
             await notice(first).locator('button').click();
             assert.deepEqual(await both(row),[0,0]);
         }
@@ -72,7 +73,7 @@ module.exports = async function quota(browser) {
         assert.match(await card.innerText(),/Quota épuisé/);
         row = {...row,renews:renewal+18000};
         await read(first,[row]);
-        assert.match(await notice(first).innerText(),/Quota épuisé.*Se renouvelle/s);
+        assert.match(await notice(first).innerText(),/Quota épuisé/);
         await read(first,[{...row,remaining:0.01}]);
         assert.match(await card.innerText(),/< 0,1/);
         assert.doesNotMatch(await notice(first).innerText(),/épuisé/);

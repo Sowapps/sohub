@@ -62,7 +62,9 @@ PLAN = {
         'key': text('Stable plan key.'), 'version': {'type': 'integer'}, 'title': text('Plan title.'),
         'objective': {'type': 'string'}, 'duration': text('Total estimate.'), 'progress': text('Progress.'),
         'lots': {'type': 'array', 'minItems': 1, 'items': {
-            'type': 'object', 'properties': {key: {'type': 'string'} for key in ('name', 'result', 'duration')},
+            'type': 'object', 'properties': {**{key: {'type': 'string'} for key in ('name', 'result', 'duration')},
+                'style': {'type':'string', 'enum':['regular','opening'],
+                          'description':'Optional. Regular by default. Opening subtly distinguishes analysis of next steps.'}},
             'required': ['name', 'result', 'duration']}},
     },
     'required': ['key', 'version', 'title', 'duration', 'progress', 'lots'],

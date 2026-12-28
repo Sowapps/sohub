@@ -46,7 +46,10 @@ module.exports=async function ongoingTest(context,base) {
         assert.deepEqual(writes,[{in_reply_to:job.id,content:{type:'text',version:1,text:t.progressRequest}}]);
         ongoing={id:crypto.randomUUID(),title:'Appareil',state:'waiting',label:'Refroidissement'};
         await page.evaluate(()=>syncHistory(false,true));
-        assert.equal(await status.innerText(),'Appareil · Refroidissement');
+        assert.equal(await status.innerText(),'Refroidissement');
+        assert.equal(await status.getAttribute('title'),'Appareil · Refroidissement');
+        assert.equal(await status.getAttribute('data-state'),'waiting');
+        assert((await status.boundingBox()).height <= 48);
         await page.locator('#attach').tap();
         await ask.waitFor();
         ongoing=null;

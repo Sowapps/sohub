@@ -7,10 +7,11 @@ const sessions = (() => {
     const bar = find('#sessionFilter');
     let filed = false, checked = 0, counting = 0;
 
-    async function post(path, body) {
+    async function post(path, body, join = false) {
         const response = await fetch(path, {method: 'POST', headers: {'X-SoHub-View': scope, 'Content-Type': 'text/plain'},
             body, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(6000)});
-        if (response.status !== 204) throw Object.assign(new Error('refused'), {status: response.status});
+        if (join && response.status === 200) return (await response.json()).contact;
+        if (join || response.status !== 204) throw Object.assign(new Error('refused'), {status: response.status});
         // Any list known so far can hold a row that has just moved.
         if (path === '/app/session') { knownLists.clear(); reading = null; }
     }
@@ -73,6 +74,13 @@ const sessions = (() => {
 
     // Narrows the loaded rows by server, then project folder. Rows are only hidden: the list itself is not touched.
     const place = find('#placeFilter'), agents = find('#folderAgents');
+    let runs;
+    document.addEventListener('DOMContentLoaded', () => {
+        if (place && rights.includes('launches.list')) {
+            runs = folderRuns(place, () => places());
+            places();
+        }
+    });
     let catalogue = [], catalogueSerial = 0, catalogueTime = 0, drawn = '', submitting = null, uncertain = false;
     let catalogueUntil = Infinity, expiryTimer;
     function drawAgents(server, project) {
@@ -98,20 +106,33 @@ const sessions = (() => {
             const state = uncertain ? 'unavailable' : row.state === 'running' && row.contact ? 'connected' : row.state;
             const line = document.createElement('article'), text = document.createElement('div');
             const name = document.createElement('strong'), label = document.createElement('small');
-            const button = document.createElement('button');
             name.textContent = row.label;
             label.dataset.state = state;
-            [label.textContent, button.textContent] = controls[state];
+            label.textContent = controls[state][0];
+            text.append(name, label);
+            line.append(text);
+            const managed = Object.hasOwn(row, 'actions');
+            const action = managed && !uncertain && Array.isArray(row.actions) && row.actions.length === 1
+                ? row.actions[0] : null;
+            const button = document.createElement('button');
+            if (managed) {
+                if (state === 'pending') label.textContent = t.folderChanging;
+                if (state === 'running') label.textContent = t.folderActive;
+                if (state === 'running' && action === 'join') button.textContent = t.folderJoin;
+                else if (state === 'running' && action === 'stop') button.textContent = t.folderEnd;
+                else if (state === 'stopped' && action === 'restart') button.textContent = t.folderRestart;
+                else if (state === 'stopped' && action === 'background') button.textContent = t.folderBackground;
+                else return line;
+            } else button.textContent = controls[state][1];
             button.type = 'button';
             button.setAttribute('aria-label', button.textContent + ' · ' + row.label);
             button.disabled = state === 'pending' || submitting === row.id;
             button.addEventListener('click', () => {
                 if (!button.isConnected || button.disabled || blocked) return;
-                if (state !== 'stopped' && state !== 'connected') return void refreshAgents(true);
-                void useAgent(row, button);
+                if (!managed && state !== 'stopped' && state !== 'connected') return void refreshAgents(true);
+                void useAgent(row, button, action);
             });
-            text.append(name, label);
-            line.append(text, button);
+            line.append(button);
             return line;
         }));
     }
@@ -147,7 +168,7 @@ const sessions = (() => {
         if (!uncertain && Number.isFinite(left)) expiryTimer = setTimeout(() => watchAgents(until), left);
         places();
     }
-    async function useAgent(row, button) {
+    async function useAgent(row, button, action) {
         if (submitting || document.hidden || !place.open) return;
         if (uncertain || !navigator.onLine || Date.now() >= catalogueUntil) {
             watchAgents(0);
@@ -158,21 +179,24 @@ const sessions = (() => {
         submitting = row.id;
         button.disabled = true;
         try {
-            if (row.contact) {
+            if (action === 'join' || (!action && row.contact)) {
                 const current = () => button.isConnected && !active && view === 'contacts' && !blocked
                     && !lateRead(epoch) && place.open && !document.hidden;
-                const point = await currentSession(row.contact, current);
+                const contact = action ? await post('/app/agents', row.id + ' join', true) : row.contact;
+                if (!current() || !contact) return;
+                const point = await currentSession(contact, current);
                 if (!current()) return;
                 const snapshot = await readAgents();
                 if (point && snapshot.until > Date.now() && snapshot.items.some(item =>
-                    item.id === row.id && item.state === 'running' && item.contact === point.id)) {
+                    item.id === row.id && item.state === 'running' && (action
+                        ? item.actions?.includes('join') : item.contact === point.id))) {
                     if (current()) select(point);
                     return;
                 }
                 throw Error();
             }
-            if (row.state !== 'stopped') return;
-            await post('/app/agents', row.id);
+            if (!action && row.state !== 'stopped') return;
+            await post('/app/agents', row.id + (action ? ' ' + action : ''));
             row.state = 'pending';
         } catch {
             if (!blocked) touch.say(t.folderMissing);
@@ -198,7 +222,7 @@ const sessions = (() => {
         morePages = more;
         const server = find('#placeServer'), project = find('#placeProject');
         const rows = contacts ? [...document.querySelectorAll('#rows .row:not(.leaving)')] : [];
-        const known = rows.map(row => row.point.activity || {}).concat(catalogue);
+        const known = rows.map(row => row.point.activity || {}).concat(catalogue, runs?.locations() || []);
         // Options never change under a select in use. They catch up when it loses focus.
         if (contacts && (known.length || agents) && document.activeElement !== server && document.activeElement !== project) {
             offer(server, known.map(item => item.server));
@@ -216,8 +240,10 @@ const sessions = (() => {
         }
         // A list still being read keeps the control as it was.
         if (!contacts) place.hidden = true;
+        else if (runs) place.hidden = false;
         else if (known.length || agents) place.hidden = !uncertain && !chosen.length && server.options.length < 2 && project.options.length < 2;
         drawAgents(server.value, project.value);
+        runs?.show(server.value, project.value);
         find('#placeChosen').textContent = chosen.length ? '· ' + chosen.join(' / ') : '';
         find('#placeReset').disabled = !chosen.length;
         const status = !rows.length || (!chosen.length && !(more && place.open)) ? ''
@@ -236,7 +262,8 @@ const sessions = (() => {
         const server = find('#placeServer'), project = find('#placeProject');
         server.addEventListener('change', () => {
             // A project that the new server does not have goes back to All.
-            const known = [...document.querySelectorAll('#rows .row:not(.leaving)')].map(row => row.point.activity || {}).concat(catalogue);
+            const known = [...document.querySelectorAll('#rows .row:not(.leaving)')].map(row => row.point.activity || {})
+                .concat(catalogue, runs?.locations() || []);
             const options = known.filter(item => !server.value || item.server === server.value).map(item => item.project);
             if (!options.includes(project.value)) project.value = '';
             offer(project, options);

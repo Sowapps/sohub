@@ -1,0 +1,120 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Application;
+
+use Psr\Clock\ClockInterface;
+use Sowapps\SoHub\Protocol\{Fault, Form, Operation};
+use stdClass;
+use Symfony\Component\Clock\Clock;
+use Symfony\Component\Uid\Uuid;
+
+final readonly class FolderRuns
+{
+    public function __construct(private LaunchStore $store, private ClockInterface $clock = new Clock()) {}
+
+    public function call(Context $viewer, Operation $op, stdClass $query): Outcome
+    {
+        if (!$op->writes()) return new Outcome($this->read($viewer,(array)$query));
+
+        $intent = hash('sha256',$op->value.Form::canon($query));
+        $prior = $this->store->receipt($viewer,$query->request_id,$intent);
+        if ($prior !== null) return new Outcome($prior,$query->request_id);
+        $ttl = strtotime($query->expires_at) - $this->clock->now()->getTimestamp();
+        if ($ttl <= 0) throw new Fault('expired',410,'This request has expired.');
+        if ($ttl > 300) throw Fault::invalid();
+
+        $input = $query->input;
+        $profiles = $this->store->offers($viewer);
+        if ($op === Operation::Launch) {
+            $profile = $profiles[$input->offer_id] ?? throw Fault::hidden();
+            if ($profile['revision'] !== $input->revision) throw self::changed();
+            $targets = self::select($profile);
+            if (!$targets) throw Fault::unavailable();
+            $items = array_map(fn($host) => $this->store->record($viewer,$profile,$host,$input->kind),$targets);
+        } else {
+            $run = $this->store->find($viewer,$input->run_id);
+            $profile = $profiles[$run['profile_id']] ?? throw Fault::denied();
+            if ($run['revision'] !== $input->expected_revision) throw self::changed();
+            $items = [$this->control($viewer,$profile,$run,$input->action)];
+        }
+        $result = ['items'=>array_map(self::present(...),$items)];
+        $this->store->remember($viewer,$query->request_id,$profile['id'],$intent,$result);
+        return new Outcome($result,$query->request_id,true);
+    }
+
+    private function control(Context $viewer, array $profile, array $run, string $action): array
+    {
+        if ($action === 'stop' && in_array($run['state'],['recorded','running','waiting'],true)) {
+            return $this->store->update($run,'stop_requested',$run['percent']);
+        }
+        if ($action === 'retry' && $run['retryable'] && $profile['revision'] === $run['offer_revision']) {
+            foreach (self::select($profile) as $host) {
+                if ($host['host_id'] === $run['host_id'] && $host['online']) {
+                    return $this->store->record($viewer,$profile,$host,$run['kind'],$run['id']);
+                }
+            }
+            throw Fault::unavailable();
+        }
+        if (in_array($action,['yes','no'],true) && $run['state'] === 'waiting' && $run['answer'] === null) {
+            return $this->store->update($run,'running',60,$action);
+        }
+        throw self::changed();
+    }
+
+    private static function changed(): Fault
+    {
+        return new Fault('conflict',409,'Review the current offer or run before continuing.');
+    }
+
+    public static function select(array $profile): array
+    {
+        $targets = $profile['hosts'];
+        if (!$profile['current'] || !$targets || count($targets)>32) return [];
+        if ($profile['scope'] === 'target' && count($targets)!==1) return [];
+        if ($profile['scope'] === 'all') return $targets;
+        foreach ($targets as $target) {
+            if ($target['online']) return [$target];
+        }
+        return [];
+    }
+
+    private static function present(array $row): array
+    {
+        $data = array_intersect_key($row,array_flip(['id','folder','server','author','state','kind',
+            'created_at','revision','percent','retryable','answer']));
+        if ($row['state']==='waiting') $data['question']='include_count';
+        if ($data['answer']===null) unset($data['answer']);
+        return $data;
+    }
+
+    private function read(Context $viewer, array $filter): array
+    {
+        $result = ['offers'=>[],'items'=>[]];
+        if (isset($filter['run_id'])) {
+            if (array_diff(array_keys($filter),['cursor','run_id'])) throw Fault::invalid();
+            $page = $filter['cursor'] ?? '1';
+            if (!preg_match('/^[1-9][0-9]{0,3}$/D',$page)) throw Fault::invalid();
+            $run = $this->store->find($viewer,$filter['run_id']);
+            $result['items'][] = self::present($run);
+            $result['lines'] = array_slice($run['output'],((int)$page-1)*20,20);
+            if (count($run['output']) > (int)$page*20) $result['next']=(string)((int)$page+1);
+            return $result;
+        }
+        if (isset($filter['cursor']) && !Uuid::isValid($filter['cursor'])) throw Fault::invalid();
+        if (isset($filter['date'])) {
+            $date = explode('-',$filter['date']);
+            if (!preg_match('/^\d{4}-\d\d-\d\d$/D',$filter['date'])
+                || !checkdate((int)$date[1],(int)$date[2],(int)$date[0])) throw Fault::invalid();
+        }
+        foreach ($this->store->offers($viewer) as $profile) {
+            $result['offers'][] = array_intersect_key($profile,array_flip(['id','revision','folder','group','scope']))
+                + ['available'=>(bool)self::select($profile),'server'=>$profile['hosts'][0]['label'] ?? $profile['group']];
+        }
+        $rows = $this->store->history($viewer,$filter);
+        if (count($rows)>20) $result['next']=$rows[19]['id'];
+        $result['items']=array_map(self::present(...),array_slice($rows,0,20));
+        return $result;
+    }
+}

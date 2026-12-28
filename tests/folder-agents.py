@@ -82,14 +82,14 @@ esac
     calls = root/'calls'
     sent = []
 
-    def step(request='', callback=None, failed=None):
+    def step(request='', callback=None, failed=None, hosts=None):
         def exchange(compose, env, inventory):
             sent.append(inventory)
             if callback:
                 callback()
             return request
         with patch.dict(check.__globals__, exchange=exchange):
-            return check(links, [], {}, failed)
+            return check(links, [], {}, failed, hosts)
 
     with contextlib.chdir(root), patch.object(sp, 'run', isolated_run):
         step()
@@ -140,9 +140,53 @@ esac
         save(spec, spec)
         refused(lambda: step(key))
         save(spec)
+        # A lifecycle declaration never falls back to launching a project wrapper.
+        save(dict(spec, mode='background'))
+        worker, = agents['declarations'](links, path)
+        step()
+        assert sent[-1][worker]['state'] == 'unavailable'
+        refused(lambda: step(worker))
+
+        class SimulatedHost:
+            run = None
+            state = 'stopped'
+            effects = []
+
+            def observe(self):
+                return self.state, self.run, None
+
+            def apply(self, action, expected_run):
+                assert self.run == expected_run
+                self.effects.append(action)
+                self.state = 'stopped' if action == 'stop' else 'running'
+                if self.state == 'running':
+                    self.run = str(uuid.uuid4())
+
+        host = SimulatedHost()
+        adapters = {worker: host}
+        def claim(action, callback=None):
+            return step(worker + ' ' + action, callback, hosts=adapters)
+
+        refused(lambda: claim('stop'))
+        refused(lambda: claim('background arbitrary'))
+        assert claim('background') is None
+        previous = host.run
+        refused(lambda: claim('background'))
+        refused(lambda: claim('stop ' + previous, lambda: setattr(host, 'run', str(uuid.uuid4()))))
+        refused(lambda: claim('stop ' + previous))
+        current = host.run
+        assert claim('stop ' + current) is None
+        refused(lambda: claim('stop ' + current))
+        refused(lambda: claim('restart ' + previous))
+        assert claim('restart ' + current) is None and host.run != current
+        refused(lambda: claim('restart ' + current))
+        refused(lambda: claim('stop ' + current))
+        assert host.effects == ['background', 'stop', 'restart']
+        assert calls.read_text().splitlines() == ['start']
+        save(spec)
         path.chmod(0o644)
         refused(lambda: step(key))
         save(spec)
         refused(lambda: step(key, lambda: script.write_text('exit 0\n')))
         assert calls.read_text().splitlines() == ['start']
-print('One start, isolated bad profile and refusal on running, stale, unknown or changed declarations passed.')
+print('One start, isolated bad profile, lifecycle substitution and refusal on stale or changed runs passed.')

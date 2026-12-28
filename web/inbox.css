@@ -4,7 +4,7 @@
     right: max(12px, calc((100vw - var(--width)) / 2 + 12px));
     display: flex; align-items: center; padding-inline: 2px; max-width: calc(100vw - 24px);
     background: var(--card); border: 1px solid var(--line); border-radius: 16px;
-    box-shadow: 0 3px 14px #20160a29;
+    box-shadow: 0 3px 14px var(--shade);
 }
 body:has(dialog[open]) #inboxNotice { display: none }
 #inboxNotice button { min-height: 44px; padding: 8px; font-weight: 600 }

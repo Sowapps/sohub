@@ -22,6 +22,8 @@ For a requested file or important link, include a readable message and optional 
 {"layout":"card","items":[{"kind":"download","url":"https://example.org/app.apk","label":"Download application","detail":"Android preview"}]}
 ```
 
+For a requested APK that should survive a night away, allow nearly a day for the action (for example 23 hours). Ordinary updates keep their five-minute limit.
+
 Choose one of `inline`, `icon`, `full` or `card` for one action. `row` and `stack` hold up to six. An optional icon matches the action, `link` for `open` or `download` for `download`. Keep forms and images separate from this action group. See the [mobile protocol](protocol/mobile-au.md).
 
 ### Closing a request
@@ -33,6 +35,10 @@ A receipt for closure never grants a GO. If an answer arrives after withdrawal, 
 For a keyboard decision starting a supervised plan, record the paired contact and original message ID in `keyboard_card` in the private opening record. The launcher requests `handled` for that card. Verify its receipt instead of closing twice.
 
 On the workstation Claude channel, supply only `message_id` and `resolution`. The client binds the session and supplies the short request lifetime. On a paired terminal, supply the usual `contact`, `request` and `expires_at` within five minutes, plus `message_id` and `resolution`. The hub rechecks both parties and the original question under lock. Never infer a decision from silence. Sessions that have not refreshed their tool list can use the one-shot adapter below.
+
+### Lot presentation
+
+Each plan lot can include `"style":"regular"` (default) or `"style":"opening"` (a quiet accent). Projects choose the meaning of the alternative style. SoHub uses it for the analysis of next steps after delivery. A presentation choice has no scheduling or approval effect. Leave it out when sending to an older tool.
 
 ### Choosing an interaction
 

@@ -290,12 +290,14 @@ function controls() {
     const job=chat.point.archived_at ? null : chat.ongoing;
     const indicator=$('#operationStatus');
     indicator.hidden=!job;
-    indicator.disabled=!job || job.pending || !canWrite(chat.point) || recovery.pending(chat);
+    indicator.disabled=!job || job.pending || !navigator.onLine || !canWrite(chat.point) || recovery.pending(chat);
+    const mode = job && (!navigator.onLine ? 'offline' : job.state);
+    if (job && indicator.dataset.state !== mode) indicator.dataset.state=mode;
     const stage=job && ({approved:t.workApproved,running:t.workRunning,waiting:t.workWaiting})[job.state];
-    const value=job ? [job.title,job.label || stage,Number.isInteger(job.percent)?job.percent+' %':null].filter(Boolean).join(' · ') : '';
+    const value=job ? [job.label || stage,Number.isInteger(job.percent)?job.percent+' %':null,mode==='offline'?t.offlineMessage:null].filter(Boolean).join(' · ') : '';
     if (indicator.textContent!==value) {
         indicator.textContent=value;
-        indicator.title=value;
+        indicator.title=job ? job.title+' · '+value : '';
     }
     indicator.onclick=()=>{ if (active===chat && chat.ongoing===job) attachments.quick(chat); };
     if ($('#sync')) $('#sync').disabled = chat.syncing && navigator.onLine;
@@ -342,7 +344,7 @@ function controls() {
         send.setAttribute('aria-label',label);
         send.querySelector('span').textContent = label;
     }
-    send.disabled = (recovery.eligible() && !chat.initialized) || !!chat.selecting || !navigator.onLine
+    send.disabled = (recovery.eligible() && !chat.initialized) || !!chat.selecting || !outbox.canSubmit(chat)
         || (!hasText && (speaking || !attached));
     $('#notice').textContent = chat.recoveryFailed ? t.recoveryFailed
         : chat.draftUnavailable ? t.draftUnavailable : chat.notice || (chat.draftFailed ? t.draftFailed : chat.memoryOnly ? t.memoryOnly : '');

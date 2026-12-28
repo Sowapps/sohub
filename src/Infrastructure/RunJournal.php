@@ -1,0 +1,142 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Infrastructure;
+
+use PDO;
+use Sowapps\SoHub\Application\{Context, LaunchStore};
+use Sowapps\SoHub\Protocol\Fault;
+use Symfony\Component\Uid\Uuid;
+
+final readonly class RunJournal implements LaunchStore
+{
+    public function __construct(private Database $db) {}
+
+    private function identity(Context $viewer): array
+    {
+        return [$viewer->id,$viewer->organization,$viewer->actor];
+    }
+
+    private const string VISIBLE = <<<'SQL'
+        JOIN launch_profile p ON p.id=r.profile_id
+        JOIN launch_access a ON a.profile_id=p.id
+        WHERE a.context_id=? AND p.organization_id=? AND p.owner_id=?
+        SQL;
+
+    public function offers(Context $viewer): array
+    {
+        $profiles = $this->db->run(<<<'SQL'
+            SELECT p.id,p.folder,p.team AS "group",p.scope,p.revision AS version,
+                   p.expires_at>clock_timestamp() AS current
+            FROM launch_profile p JOIN launch_access a ON p.id=a.profile_id
+            WHERE a.context_id=? AND p.organization_id=? AND p.owner_id=?
+            ORDER BY p.id LIMIT 64 FOR SHARE
+            SQL,$this->identity($viewer))->fetchAll(PDO::FETCH_ASSOC);
+        $offers=[];
+        foreach ($profiles as $profile) {
+            $hosts = $this->db->run(<<<'SQL'
+                SELECT host_id,label,definition,online_until>clock_timestamp() AS online
+                FROM launch_target WHERE profile_id=? ORDER BY priority,host_id LIMIT 33 FOR SHARE
+                SQL,[$profile['id']])->fetchAll(PDO::FETCH_ASSOC);
+            // A heartbeat may change availability but never authorize a different definition.
+            $bindings = array_map(static fn($h)=>[$h['host_id'],$h['definition'],$h['label']],$hosts);
+            $profile['revision']=hash('sha256',json_encode([$profile['id'],$profile['scope'],$profile['version'],
+                $profile['folder'],$profile['group'],$bindings],JSON_THROW_ON_ERROR));
+            $offers[$profile['id']]=$profile+['hosts'=>$hosts];
+        }
+        return $offers;
+    }
+
+    public function receipt(Context $viewer, string $request, string $intent): ?array
+    {
+        $this->db->run("SELECT pg_advisory_xact_lock(hashtextextended(?,0))",['launch/'.$viewer->id.'/'.$request]);
+        $row=$this->db->run('SELECT intent,result,profile_id FROM launch_receipt WHERE context_id=? AND request_id=?',
+            [$viewer->id,$request])->fetch(PDO::FETCH_ASSOC);
+        if (!$row) return null;
+        if (!isset($this->offers($viewer)[$row['profile_id']])) throw Fault::denied();
+        if ($intent!==$row['intent']) throw new Fault('conflict',409,'The request ID is already in use.');
+        return json_decode($row['result'],true,flags:JSON_THROW_ON_ERROR);
+    }
+
+    public function remember(Context $viewer, string $request, string $profile, string $intent, array $result): void
+    {
+        $this->db->run('INSERT INTO launch_receipt VALUES (?,?,?,?,?)',
+            [$viewer->id,$request,$profile,$intent,json_encode($result,JSON_THROW_ON_ERROR)]);
+    }
+
+    private const string FIELDS = <<<'SQL'
+        r.id, r.profile_id, r.context_id, r.host_id, r.definition, r.offer_revision, r.folder, r.server,
+        r.author, r.kind, CASE WHEN r.state='running' AND r.claimed_at < clock_timestamp()-interval '1 minute'
+            THEN 'unknown' ELSE r.state END AS state, r.claimed_at, r.revision, r.percent, r.answer,
+        to_char(r.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"') AS created_at,
+        (r.state='failed' AND NOT EXISTS(SELECT 1 FROM launch_run t WHERE t.retry_of=r.id)) AS retryable
+        SQL;
+
+    public function history(Context $viewer, array $filters): array
+    {
+        $sql='SELECT '.self::FIELDS.' FROM launch_run r '.self::VISIBLE;
+        $params=$this->identity($viewer);
+        foreach (['folder'=>'lower(r.folder)=lower(?)','author'=>'lower(r.author)=lower(?)','state'=>'r.state=?',
+                     'date'=>"(r.created_at AT TIME ZONE 'UTC')::date=?::date",'cursor'=>'r.id<?'] as $key=>$condition) {
+            if (isset($filters[$key])) {
+                $sql.=' AND '.$condition;
+                $params[]=$filters[$key];
+            }
+        }
+        return $this->db->run($sql.' ORDER BY r.id DESC LIMIT 21',$params)->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function find(Context $viewer, string $id): array
+    {
+        $row=$this->db->run('SELECT '.self::FIELDS.',r.output FROM launch_run r '.self::VISIBLE.
+            ' AND r.id=? FOR UPDATE OF r FOR SHARE OF p,a',[...$this->identity($viewer),$id])->fetch(PDO::FETCH_ASSOC);
+        if (!$row) throw Fault::hidden();
+        $row['output']=json_decode($row['output'],true,flags:JSON_THROW_ON_ERROR);
+        return $row;
+    }
+
+    public function record(Context $viewer, array $profile, array $host, string $kind, ?string $prior = null): array
+    {
+        $id=(string)Uuid::v7();
+        $this->db->run(<<<'SQL'
+            INSERT INTO launch_run (id,profile_id,context_id,host_id,definition,offer_revision,
+                author,folder,server,kind,state,retry_of)
+            VALUES (?,?,?,?,?,?,(SELECT left(name,120) FROM contact_point WHERE id=?),?,?,?,?,?)
+            SQL,[$id,$profile['id'],$viewer->id,$host['host_id'],$host['definition'],
+                $profile['revision'],$viewer->source,$profile['folder'],$host['label'],$kind,
+                $host['online']?'recorded':'failed',$prior]);
+        return $this->find($viewer,$id);
+    }
+
+    /** Persist the exclusive claim before reading files outside the transaction. */
+    public function claim(array $run): array
+    {
+        $statement=$this->db->run("UPDATE launch_run SET claimed_at=clock_timestamp()
+            WHERE id=? AND revision=? AND claimed_at IS NULL AND state='running' AND answer IS NOT NULL",
+            [$run['id'],$run['revision']]);
+        if (!$statement->rowCount()) throw Fault::unavailable();
+        return $this->update($run,'running',80);
+    }
+
+    /** Find only work addressed to this installed host and definition. */
+    public function pending(string $profile, string $host, string $definition): array
+    {
+        return $this->db->run("SELECT context_id,id FROM launch_run
+            WHERE profile_id=? AND host_id=? AND definition=?
+            AND (state='stop_requested' OR (state IN ('running','recorded') AND claimed_at IS NULL))
+            ORDER BY id LIMIT 32",[$profile,$host,$definition])->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function update(array $run, string $state, int $percent, ?string $answer = null, ?array $lines = null): array
+    {
+        $changed=$this->db->run(<<<'SQL'
+            UPDATE launch_run SET state=?,percent=?,revision=revision+1,answer=coalesce(?,answer),
+                output=coalesce(?::jsonb,output)
+            WHERE id=? AND revision=?
+            SQL,[$state,$percent,$answer,isset($lines)?json_encode($lines,JSON_THROW_ON_ERROR):null,$run['id'],$run['revision']]);
+        if (!$changed->rowCount()) throw new Fault('conflict',409,'The run has changed.');
+        return array_replace($run,['state'=>$state,'revision'=>$run['revision']+1,'percent'=>$percent,
+            'answer'=>$answer ?? $run['answer'],'retryable'=>$state==='failed']);
+    }
+}

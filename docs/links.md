@@ -44,6 +44,23 @@ An unreadable profile disables its own entry. An invalid or ambiguous declaratio
 
 Run `bash scripts/dev/checks.sh offers` for the HTTP and isolated wrapper exercises. Run the browser check with `SOHUB_BROWSER_ONLY=locations` for filtering, duplicate presses, expired observations, [read-only states](design/agents-status-r28.html) and chat selection. These checks use a substitute launcher and never prove a real cross-project launch.
 
+### Foreground and background exercises
+
+The same directory can host two isolated [process controllers](../tests/folder-hosts.py). Each test declaration pins one mode and a reviewed wrapper. The guard accepts a controller only for its private declaration digest. The installed guard has no such controllers. A missing controller makes the entry unavailable and cannot invoke the ordinary wrapper. Keep the existing declarations above for managed links.
+
+When `GET /app/agents` includes `actions` on a row, use only those choices. An empty list offers no control. The original start and open behavior remains available on rows without this field. Send the observation ID, one space and one action as plain text to `POST /app/agents`. Use the same authenticated owner, view and origin as for the original start. Each action also requires session configuration rights.
+
+| Action | Required observation | Result |
+| --- | --- | --- |
+| `join` | Running foreground process, history permission and a recent authorized contact matching the exact instance and thread | HTTP 200 returns the contact for the existing viewer. Terminal access remains independently checked. |
+| `background` | Stopped background entry without a previous run | HTTP 204 accepts one start. |
+| `stop` | Running background process | HTTP 204 accepts a stop for this run alone. |
+| `restart` | Confirmed exit of the previous background run | HTTP 204 accepts one replacement with a new run identity. |
+
+Read status again to confirm each effect. The guard consumes at most one pending request per pass and verifies the caller again. A repeated press or lost response cannot repeat the effect. A changed declaration, instance, observation or permission cancels the pending action. The host checks the same run again at execution. A reported outage disables only that host on the first observation. Loss of the entire guard still uses the one-minute lease. Recovery requires a fresh observation and request.
+
+The [HTTP exercise](../tests/access/folder-lifecycle.php) runs with the isolated database in `bash scripts/dev/checks.sh offers`. It includes the CLI exchange and two child processes in separate local directories. The [substitution test](../tests/folder-agents.py) also changes a run during a claim. This covers one guard, a simulated pair of hosts and an authorized conversation. Distributed selection, physical remote hosts and live terminal input remain outside this exercise.
+
 ## Profile
 
 Create `local/forge/links/NAME/config.json`. `NAME` is 1 to 32 lowercase letters, digits or hyphens. It must not start or end with a hyphen. All of the following are required:

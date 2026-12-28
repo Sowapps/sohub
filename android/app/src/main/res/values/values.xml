@@ -21,7 +21,7 @@
     <string name="missing_detail">Enable or install a browser on this phone, then reopen SoHub.</string>
     <string name="missing_action">Open settings</string>
     <string name="model_title">SoHub · Speech on this phone</string>
-    <color name="accent">#ff5f00</color>
+    <color name="accent">#075e93</color>
     <color name="paper">#ffffff</color>
     <style name="Launch" parent="Theme.AppCompat.Light.NoActionBar">
         <item name="android:windowBackground">@color/paper</item>

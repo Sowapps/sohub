@@ -24,9 +24,9 @@ Lead with the result the user will be able to observe. Show the few points that 
 
 | Lot | Observable outcome and acceptance | Estimated active time |
 | --- | --- | --- |
-| First useful change | State the behavior, including the most important refusal or failure case | Range |
-| Another lot | State its own result, independence or prerequisite | Range |
-| Integration | Check the complete journey and report remaining gaps | Range |
+| First useful change | State the behavior, including the most important refusal or failure case | Estimate |
+| Another lot | State its own result, independence or prerequisite | Estimate |
+| Integration | Check the complete journey and report remaining gaps | Estimate |
 
 Mention decisions that affect scope, time or authority. End the plan with **total estimated time · current release progress → target**, using the [v1.1 register](v1.1.md). Announce a finish time only once execution begins.
 
@@ -43,6 +43,12 @@ Review earlier measurements before estimating. Separate reusable work, newly add
 - Derive progress from distinct pending outcomes in the [current release register](v1.1.md). Count each once, regardless of how many interfaces, tests or tasks it touches. Development plans should deliver a meaningful journey and target at least 5% of the current release scope. Go further when the work supports it. Research, documentation, tooling and verification alone earn no product credit.
 - When revising a plan, compare retained, added and removed outcomes and the time attributed to each. Explain changes in estimates with evidence. Preserve previous forecasts. Use the [calculator](../../scripts/dev/README.md) when helpful. Arithmetic cannot validate feasibility.
 
+## Overnight work
+
+When asked for a full night, finish every approved lot. Only an explicit minimum invokes the separate cutoff policy. For all plans give one elapsed estimate, allowing for concurrency, and one corresponding finish after GO. Keep uncertainty, comparisons and earlier forecasts private. If evidence changes, replace the current forecast and say why. Keep progress distinct from hours.
+
+An authorized waiting job can use [capacity recovery](../../scripts/dev/README.md#capacity-recovery). Check the same approval, holder and assignment on return. A wake is never a new GO. Record an unavailable external verification with the precise remaining test. Keep working on independent lots.
+
 ## Delivery and opening without a minimum
 
 The supervisor may run independent regular lots together. Count parallel wall time once in the plan forecast. Record lot observations when they happen. When the approved last two lots are delivery followed by analysis alone, mark the [delivery boundary](../../scripts/dev/README.md#untimed-delivery) after every regular lot is complete. Refresh stale proofs there. Finish delivery before starting analysis. A partial report needs every gap recorded. Closing still requires the opening review. Never use this mode to omit a regular lot or to change a minimum.
@@ -53,7 +59,7 @@ Use the release exercise for ordinary checks, including during the day. Schedule
 
 If the operator sets a minimum duration, the approved clock runs continuously from GO, including interruptions. Start one regular lot at a time in proposal order. Parallel assignments belong only to that lot. At or after the threshold finish the regular lot in progress and its acceptance, then carry forward every unstarted regular lot. A lot finished exactly at the threshold leaves no work in progress. Never pad a plan. If all approved work is exhausted, say so. Always complete the delivery checks separately and then the final opening review, even after the threshold. Only explicit operator instructions can waive opening. Opening analyzes next steps against original uses or, when covered, reviews code, performance or security. It neither ships nor implements.
 
-Present a plan with ample approved reserve. Show the total charge separately from the minimum and the expected elapsed range. Give the first forecast after GO, including the possible overrun of the current lot plus delivery and opening. Preserve the approved order and estimate for each lot. On resumption use the [private evidence journal](../../scripts/dev/README.md#minimum-duration) before deciding whether to start anything. Handle a blocked lot by recording the missing outcome, remedy, owner and test. Progress on engaged work, carry-over, external checks and release implementation have different denominators. Give the names of deferred lots and reconsider them with the operator at the next decision. Deferred work is never implicit approval for another turn.
+Present a plan with ample approved reserve. Give one elapsed estimate and identify the minimum as a cutoff condition. Give the first forecast after GO, including the possible overrun of the current lot plus delivery and opening. Preserve the approved order and estimate for each lot. On resumption use the [private evidence journal](../../scripts/dev/README.md#minimum-duration) before deciding whether to start anything. Handle a blocked lot by recording the missing outcome, remedy, owner and test. Progress on engaged work, carry-over, external checks and release implementation have different denominators. Give the names of deferred lots and reconsider them with the operator at the next decision. Deferred work is never implicit approval for another turn.
 
 ## Opening review
 

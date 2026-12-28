@@ -1,7 +1,7 @@
 /* @author Florent HAZARD <f.hazard@sowapps.com> */
 .formFile, .formFiles { display:grid; min-width:0; gap:6px; grid-template-columns:minmax(0,1fr) }
 .formFile .formChoose { position:relative; border:1px solid currentColor; border-radius:12px; display:grid;
-    background:white; color:var(--accent); font-weight:600; padding:8px;
+    background:var(--card); color:var(--accent); font-weight:600; padding:8px;
     place-items:center; min-height:44px; cursor:pointer; overflow:hidden; }
 .formFile .formChoose input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer }
 .formFile .formChoose:focus-within { outline:2px solid currentColor; outline-offset:2px }

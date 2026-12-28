@@ -108,14 +108,19 @@ self.addEventListener('push', event => event.waitUntil((async () => {
         if ((await self.registration.pushManager.getSubscription())?.endpoint!==sub.endpoint) return;
     }
     if (!alert || (await self.registration.pushManager.getSubscription())?.endpoint!==sub.endpoint) return;
-    const {view, contact, name, title, intervention, reply, quota} = alert;
+    const {view, contact, name, title, intervention, reply, quota, phase} = alert;
+    // Keep the status silhouette independent of the large category artwork.
+    const badge = '/app/notice-sh.png';
     if (view && quota) return self.registration.showNotification('SoHub',
-        {body: title, icon: '/app/icon-192.png', tag: 'quota', renotify: true, data: {quota: true}});
+        {body: title, badge, icon: '/app/notice-quota.png', tag: 'quota', renotify: true, data: {quota: true}});
     if (!view || !contact) return;
+    const category = intervention ? 'permission' : reply ? 'reply'
+        : ['start','progress','result'].includes(phase) ? phase : null;
+    const icon = category ? '/app/notice-' + category + '.png' : '/app/icon-192.png';
     // Keep the generic body and opaque click destination. The issuer returns
     // the current authorized name only at wake time, never in the provider signal.
     const notification = self.registration.showNotification(name || 'SoHub',
-        {body: title, icon: '/app/icon-192.png',
+        {body: title, badge, icon,
             tag: intervention ? contact + ':permission' : (reply ? contact + ':reply' : contact),
             renotify: Boolean(intervention || reply), data: {view, contact}});
     await Promise.all([notification, intervention ? null : refreshInbox()]);

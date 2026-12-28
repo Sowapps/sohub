@@ -169,9 +169,14 @@ final readonly class CurrentAccess implements Access
             && in_array(Operation::History, $rights, true) && in_array(Operation::Contacts, $rights, true);
         $reactions = $row['source_id'] && !$host && in_array(Operation::Send, $rights, true)
             && ($kind === 'session' || ($human && in_array(Operation::History, $rights, true)));
+        $launch = !$kind && !$host && $row['source_id'] && !$row['represented_id'] && !$row['delegation_id']
+            && in_array($row['channel'], ['web','phone','mcp'], true)
+            && in_array(Operation::Launches,$rights,true)
+            && $this->db->run('SELECT 1 FROM launch_access WHERE context_id=? FOR SHARE',[$contextId])->fetchColumn();
         // Derived rights cannot be acquired through a stored grant.
         $permitted = static fn (Operation $op): bool => match (true) {
             in_array($op, [Operation::React, Operation::Reactions], true) => $reactions,
+            $op->launch() => $launch && in_array($op,$rights,true),
             $op->action() && $op->sessionOnly() => $kind === 'session' && in_array(Operation::Send, $rights, true),
             $op->action() => $actions,
             $op->sessionOnly() => $kind === 'session',

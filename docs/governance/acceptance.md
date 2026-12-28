@@ -1,5 +1,19 @@
 # Acceptance cases
 
+## Folder actions · v1.2.0-r31
+
+| Exercise | Accept | Counterexample |
+| --- | --- | --- |
+| [Capacity](../../tests/quota.py), [close](../../tests/evidence.py), [routing](../../tests/agent.py) | Resume once on fresh capacity, close after analysis, day-long APK action | Changed holder, stale sample, second release, long ordinary message |
+| [Boréal](../../tests/access/theme.cjs) | Persist three choices, follow system, measure phone and desktop contrast | Storage unavailable or shared browser |
+| [Cards](../../tests/access/guided.cjs), [quota](../../tests/access/quota.cjs), [work](../../tests/access/ongoing.cjs) | Distinguish opening, one threshold reminder, waiting cause and progress action | Unknown style, another tab, stale action after completion |
+| [Real HTTP](../../tests/access/launch-live.cjs) | One inspection after two taps and visible request to stop | No instant stop claim |
+| [Dispatch](../../tests/access/launches.php) | Separate receipt per target, two roots, single answer, restart, exact filter and pages | Stale definition, withdrawn scope, non-failure retry, alternate host |
+| [Agents](../../tests/access/folder-lifecycle.php) | Join by current identity, background start, stop and restart | Stale host, replaced instance, repeated lifecycle request |
+| [Voice](../../tests/speech-model.py) | Short and long references, pause, weak signal and English | No added word in silence or blanket language removal |
+| [Pictures](../../tests/access/android-transfer.cjs), [alerts](../../tests/access/worker.cjs) | Queue while offline, reopen in order, open correct thread from each alert | No storage, duplicate retry or missing target |
+| [History](../../tests/access/folder-runs.cjs) | Copy excerpt, page output, combine filters | Late response, lost receipt, unavailable selection |
+
 ## Android continuity · v1.2.0-r30
 
 | Exercise | Accept | Counterexample |

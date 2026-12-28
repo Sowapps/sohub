@@ -30,9 +30,9 @@
 #recipient > span { overflow:hidden; text-overflow:ellipsis }
 #details svg { color: var(--muted) }
 #sessionDetails { width: min(94vw, 430px); max-height: 88dvh; padding: 20px; border: 1px solid var(--line); border-radius: 16px; color: var(--ink) }
-#sessionDetails .unavailable:not([hidden]) { display: grid; gap: 2px; margin: 12px 0; padding: 10px 12px; background: #f8f6f3; border-radius: 10px; font-size: .875rem; color: var(--muted) }
+#sessionDetails .unavailable:not([hidden]) { display: grid; gap: 2px; margin: 12px 0; padding: 10px 12px; background: var(--bg); border-radius: 10px; font-size: .875rem; color: var(--muted) }
 #sessionDetails .unavailable strong { color: var(--ink) }
-#sessionDetails::backdrop { background: rgb(20 13 10 / 35%) }
+#sessionDetails::backdrop { background: var(--scrim) }
 /* Keep the fading sheet in the top layer. Native close still restores focus
    immediately and a quick reopen reverses the transition without a timer. */
 @media (prefers-reduced-motion:no-preference) {
@@ -51,9 +51,9 @@
 #sessionDetails h2 { overflow-wrap: anywhere; margin: 0 0 12px }
 #sessionDetails #binding { margin: 4px 0 16px; user-select: all }
 #sessionDetails label { display: block; font-size: .9rem; font-weight: 600; margin-bottom: 12px }
-#sessionDetails select { width: 100%; min-height: 44px; margin-top: 6px; padding: 6px; font: inherit; background: white; color: inherit; border: 1px solid var(--muted); border-radius: 10px }
+#sessionDetails select { width: 100%; min-height: 44px; margin-top: 6px; padding: 6px; font: inherit; background: var(--card); color: inherit; border: 1px solid var(--muted); border-radius: 10px }
 #sessionDetails button { width: 100%; font-weight: 600; margin-top: 6px }
-#sessionDetails #saveSharing { background: var(--accent); color: white; border-radius: 10px }
+#sessionDetails #saveSharing { background: var(--accent); color: var(--card); border-radius: 10px }
 #conversation #older {
     display:block; min-height:44px; max-width:100%; margin:0 auto 6px;
     padding:8px 14px; color:var(--accent); background:transparent; font-size:.875rem;
@@ -68,7 +68,7 @@
 }
 #conversation #jumpLatest {
     pointer-events:auto; position:absolute; bottom:4px; white-space:nowrap; padding:8px 14px;
-    min-height:44px; margin:0; border-radius:24px; box-shadow:0 2px 8px #0002;
+    min-height:44px; margin:0; border-radius:24px; box-shadow:0 2px 8px var(--shade);
     background:var(--card); color:var(--accent); font-size:.875rem;
 }
 /* Announced to assistive technology. The refresh control shows the state. */
@@ -91,9 +91,9 @@
 .messageBody h3 { font-size: 1rem; line-height: 1.28 }
 .messageBody h3[data-level="1"] { font-size: 1.125rem }
 .messageBody > * + h3 { margin-top: 15px }
-.messageBody blockquote { margin-inline: 0; border-left: 3px solid #c2410c; padding: 3px 10px }
+.messageBody blockquote { margin-inline: 0; border-left: 3px solid var(--accent); padding: 3px 10px }
 .messageBody blockquote + blockquote { margin-top: 0 }
-.messageBody hr { border: 0; border-top: 1px solid #0003 }
+.messageBody hr { border: 0; border-top: 1px solid var(--line) }
 .messageBody li + li, .messageBody li > :is(ul,ol) { margin-top: .25em }
 .messageBody :is(td,th) { vertical-align: top }
 .messageBody .tableWrap { max-width: 100% }
@@ -101,12 +101,12 @@
 .messageBody ul, .messageBody ol { padding-left: 1.5em }
 .messageBody pre, .messageBody .tableWrap { overflow-x: auto; overscroll-behavior-x: contain; border-radius: 9px }
 .messageBody code, .messageBody.source { font: .875rem/1.5 ui-monospace, monospace }
-.messageBody code { background: #fff9; border-radius: 4px; padding: 1px 3px }
-.messageBody pre { white-space: pre; overflow-wrap: normal; padding: 10px 12px; background: #252423; color: white; tab-size: 4 }
+.messageBody code { background: var(--card); border-radius: 4px; padding: 1px 3px }
+.messageBody pre { white-space: pre; overflow-wrap: normal; padding: 10px 12px; background: var(--terminal); color: var(--on-terminal); tab-size: 4 }
 .messageBody pre code { background: none; padding: 0 }
-.messageBody table { min-width: 100%; background: white; border-collapse: collapse; font-size: .875rem }
+.messageBody table { min-width: 100%; background: var(--card); border-collapse: collapse; font-size: .875rem }
 .messageBody td, .messageBody th { text-align: left; padding: 6px 9px; border-bottom: 1px solid var(--line); overflow-wrap: normal }
-.messageBody th { color: #58534f; font-size: .8125rem }
+.messageBody th { color: var(--muted); font-size: .8125rem }
 @media (max-width: 540px) {
     .messageBody .reportRows, .reportRows :is(tbody,tr,td) { display: block }
     .reportRows tr { border-bottom: 1px solid var(--line); padding: 6px 10px }
@@ -115,25 +115,25 @@
     .reportRows th + th::before { content: ' / ' }
     .reportRows td:first-child { font-weight: bold }
 }
-.messageBody a { color: #893609; text-decoration: underline; text-underline-offset: .15em; -webkit-touch-callout: default }
+.messageBody a { color: var(--accent); text-decoration: underline; text-underline-offset: .15em; -webkit-touch-callout: default }
 @media (pointer:coarse) { .messageBody { user-select: none } .messageBody a { user-select: text } }
 #messageOptions { position: fixed; inset: auto 0 0; width: min(100%, 540px); max-width: none; max-height: 90dvh;
-    margin: 0 auto; border: 0; background: white; color: var(--ink); border-radius: 20px 20px 0 0;
-    box-shadow: 0 3px 25px #0002; padding: 0 16px max(16px, env(safe-area-inset-bottom)) }
-#messageOptions::backdrop { background: rgb(20 13 10 / 35%) }
+    margin: 0 auto; border: 0; background: var(--card); color: var(--ink); border-radius: 20px 20px 0 0;
+    box-shadow: 0 3px 25px var(--shade); padding: 0 16px max(16px, env(safe-area-inset-bottom)) }
+#messageOptions::backdrop { background: var(--scrim) }
 #messageOptions .messageTitle { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line) }
 #messageOptions .messageTitle button { font-size: 1.375rem; font-weight: normal; min-width: 44px }
 #messageOptions > button { display: flex; align-items: center; gap: 14px; text-align: left; min-height: 50px; width: 100%; font-size: 1rem; font-weight: 500; padding: 10px }
 #messageOptions > button svg { flex: none; color: var(--accent) }
 #messageOptions > .force { color: var(--accent); font-weight: 700; flex-wrap: wrap }
 #messageOptions > .force small { flex-basis: 100%; margin: -8px 0 0 36px; font-weight: 400 }
-#messageOptions .holdReason { margin: 10px 0 4px; padding: 9px 12px; border-radius: 10px; background: #fff6e2; color: #7a4c00; font-size: .875rem }
+#messageOptions .holdReason { margin: 10px 0 4px; padding: 9px 12px; border-radius: 10px; background: var(--caution); color: var(--attention); font-size: .875rem }
 #messageOptions .holdReason + .holdReason { margin-top: 4px }
 #messageOptions textarea { width: 100% }
-#history article blockquote { padding: 6px 9px; background: #ffffffa8; border-radius: 4px }
+#history article blockquote { padding: 6px 9px; background: var(--card); border-radius: 4px }
 @media (min-width:860px) {
     #messageOptions { inset: auto; margin: 0; width: 300px; border-radius: 14px; padding: 10px }
-    #messageOptions::backdrop { background: #0001 }
+    #messageOptions::backdrop { background: var(--shade) }
 }
 
 #conversation .primary span { display:none }
@@ -141,8 +141,9 @@
 #conversation .compose { align-items: flex-end; gap: 6px }
 #conversation .compose button { margin: 0; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; padding: 0; flex: none }
 #conversation .compose svg, #conversation .mediaActions svg, #messageOptions svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round }
-#conversation .compose .primary:disabled { background: var(--line); color: #605e5c; opacity: 1 }
-#conversation #draft { width: 100%; min-width: 0; flex: 1 1 0; max-height: min(132px, 27dvh); padding: 0 12px; resize: none; border-color: white; border-block-width: 11px; outline: 1px solid #938d88; outline-offset: -1px; border-radius: 15px }
+#conversation .compose .primary:disabled { background: var(--line); color: var(--muted); opacity: 1 }
+#conversation #draft { width: 100%; min-width: 0; flex: 1 1 0; max-height: min(132px, 27dvh); padding: 0 12px; resize: none; border-color: var(--card); border-block-width: 11px; outline: 1px solid var(--border); outline-offset: -1px; border-radius: 15px }
+#conversation #draft:focus-visible { outline: 2px solid var(--accent) }
 @media (max-width:859px) {
     /* Follow the visual viewport, even if the keyboard or pinch zoom leaves
        the layout viewport at its original size. Leave browser zoom enabled. */
@@ -168,15 +169,15 @@
     #history article { max-width: 94% }
 }
 #conversation #draft:focus { min-height: min(68px, 27dvh); outline:2px solid var(--accent); outline-offset:-2px }
-#archive { margin: 4px 0; padding: 8px 10px; background: #fff3ec; border-radius: 10px; font-size: .875rem }
-#attach { color: var(--accent); background: #fff1e8 }
+#archive { margin: 4px 0; padding: 8px 10px; background: var(--soft); border-radius: 10px; font-size: .875rem }
+#attach { color: var(--accent); background: var(--soft) }
 .imageRail { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; padding: 6px 0; max-width: 100% }
 .imageRail > div { position: relative; flex: none; padding: 6px 10px 0 0 }
 #conversation .imageRail button { padding: 0; margin: 0; height: 66px; width: 72px; flex: none; overflow: hidden; background: var(--bg); border-radius: 12px }
 .imageRail img { width: 100%; height: 100%; object-fit: cover; display: block }
-#conversation #imageRail div button + button { position: absolute; top: -5px; right: -4px; background: radial-gradient(circle,#262626 11px,#fff 12px 13px,transparent 14px); color: white; font-size: 19px; width: 44px; height: 44px }
+#conversation #imageRail div button + button { position: absolute; top: -5px; right: -4px; background: radial-gradient(circle,var(--ink) 11px,var(--card) 12px 13px,transparent 14px); color: var(--card); font-size: 19px; width: 44px; height: 44px }
 #mediaDialog { width: min(440px, 100%); border: none; padding: 14px; border-radius: 20px; color: var(--ink) }
-#mediaDialog::backdrop { background: #1d1d1f66 }
+#mediaDialog::backdrop { background: var(--scrim) }
 #mediaDialog button { width: 100%; display: flex; align-items: center; gap: 14px; margin: 0; min-height: 48px; color: var(--ink) }
 #mediaDialog svg { color: var(--accent) }
 #mediaDialog .modeSwitch { gap:6px; padding-inline:8px; text-align:start; font-weight:600; overflow-wrap:anywhere }
@@ -190,8 +191,8 @@
 @media (max-width: 600px) {
     #mediaDialog:not(:has(img)) { margin: auto auto 0; max-width: none; border-radius: 20px 20px 0 0; padding-block: 0 max(14px, env(safe-area-inset-bottom)) }
 }
-#localAttention:not([hidden]) { margin:4px 0; padding:6px 10px; border-radius:10px; background:#fff1e8; color:#8d370b; font-size:.875rem }
-#conversation #timing { padding: 6px 12px; color: var(--accent); background: #fff1e8; border-radius: 22px; margin: 4px 0 }
+#localAttention:not([hidden]) { margin:4px 0; padding:6px 10px; border-radius:10px; background:var(--soft); color:var(--attention); font-size:.875rem }
+#conversation #timing { padding: 6px 12px; color: var(--accent); background: var(--soft); border-radius: 22px; margin: 4px 0 }
 
 #history article { position: relative; translate: var(--drag, 0) 0 }
 @media (max-width:859px) {
@@ -201,15 +202,15 @@
 #history .incoming.replyReady { box-shadow: inset 4px 0 var(--accent) }
 #history article.incoming :is(blockquote,small,.messageBody > :not(.tableWrap,pre)) { touch-action: pan-y pinch-zoom }
 #history article small { min-height: 20px; padding-right: 32px }
-#history article .byline { font-size: .75rem; color: #58585d; overflow-wrap: anywhere }
+#history article .byline { font-size: .75rem; color: var(--muted); overflow-wrap: anywhere }
 #history article .byline bdi { font-weight: 600 }
 #history .pendingMessage .byline { display: inline-block; padding-right: 32px }
 @media (pointer:coarse) { #history .pendingMessage > p { user-select: none } }
 #history article .byline + small { display: inline; margin: 0 }
 #history article .byline + small:not(:empty)::before { content: "\a0· " }
 #history article .bubbleOptions { position: absolute; bottom: 0; right: 0; padding: 8px 0 0;
-    width: 44px; height: 44px; color: #58534f; font-size: 1.15rem; line-height: 1 }
-#quoteDraft { border-inline-start: 3px solid var(--accent); background: #fff3ec; border-radius: 4px 12px 12px 4px;
+    width: 44px; height: 44px; color: var(--muted); font-size: 1.15rem; line-height: 1 }
+#quoteDraft { border-inline-start: 3px solid var(--accent); background: var(--soft); border-radius: 4px 12px 12px 4px;
     display: flex; align-items: center; padding-inline-start: 10px; margin-block: 4px; font-size: .875rem }
 #quoteDraft span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 #conversation #cancelReply { margin: 0; min-width: 44px; padding: 0; font-size: 1.35rem; font-weight: normal }
@@ -218,32 +219,32 @@
 #details .peer { display:grid; row-gap:2px; min-width:0; text-align:left; line-height:1.15 }
 #activity, .sessionState { color:var(--muted); font-size:.8125rem; font-weight:500; line-height:1.35 }
 #activity { white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
-#activity[data-state=idle], .sessionState[data-state=idle] { color:#17654d }
+#activity[data-state=idle], .sessionState[data-state=idle] { color:var(--success) }
 #activity[data-state=permission], .sessionState[data-state=permission] { color:var(--accent); font-weight:700 }
-#activity:is([data-state=working],[data-state=thinking]), .sessionState:is([data-state=working],[data-state=thinking]) { color:#215692 }
-#activity[data-state=error], .sessionState[data-state=error] { color:#a51b15 }
+#activity:is([data-state=working],[data-state=thinking]), .sessionState:is([data-state=working],[data-state=thinking]) { color:var(--accent) }
+#activity[data-state=error], .sessionState[data-state=error] { color:var(--critical) }
 #observation { white-space:pre-line; line-height:1.5; overflow-wrap:anywhere }
 
 /* Conversation overview and contact sheet */
 .row:has(.avatar) { display:grid; grid-template-columns:40px minmax(0,1fr) auto; gap:4px 12px }
-.avatar { position:relative; display:grid; place-items:center; grid-row:1/3; height:40px; border-radius:50%; font-weight:700; color:#aa3908; background:#fff1e7 }
-.avatar::after { content:''; position:absolute; bottom:-1px; right:0; width:10px; height:10px; border:2px solid white; border-radius:50%; background:#aaa6a3 }
-.row:has(.sessionState[data-state=idle]) .avatar::after, .avatar[data-state=online]::after { background:#198559 }
-.row:has(.sessionState:is([data-state=working],[data-state=thinking])) .avatar::after { background:#215692 }
+.avatar { position:relative; display:grid; place-items:center; grid-row:1/3; height:40px; border-radius:50%; font-weight:700; color:var(--accent); background:var(--soft) }
+.avatar::after { content:''; position:absolute; bottom:-1px; right:0; width:10px; height:10px; border:2px solid var(--card); border-radius:50%; background:var(--border) }
+.row:has(.sessionState[data-state=idle]) .avatar::after, .avatar[data-state=online]::after { background:var(--success) }
+.row:has(.sessionState:is([data-state=working],[data-state=thinking])) .avatar::after { background:var(--accent) }
 .row:has(.sessionState:is([data-state=permission],[data-state=question])) .avatar::after { background:var(--accent) }
-.row[data-archived] .avatar { color:#625e59; background:#eeeae6 }
+.row[data-archived] .avatar { color:var(--muted); background:var(--line) }
 .row[data-archived] .avatar::after { display:none }
 .row:has(.avatar) .detail { grid-area:1/2/3/3 }
 .row .excerpt, .row .detail strong { white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
-.row time, .row .unread { justify-self:end; grid-column:3; font-size:.75rem; color:#65605e }
-.row .unread { border-radius:20px; text-align:center; min-width:21px; padding:2px 6px; background:var(--accent); color:white; font-weight:700 }
+.row time, .row .unread { justify-self:end; grid-column:3; font-size:.75rem; color:var(--muted) }
+.row .unread { border-radius:20px; text-align:center; min-width:21px; padding:2px 6px; background:var(--accent); color:var(--card); font-weight:700 }
 .row:has(.unread) .excerpt { font-weight:600; color:var(--ink) }
 #sessionDetails h2 { font-size:1.15rem; color:var(--ink); letter-spacing:normal; text-transform:none; margin-bottom:4px }
 #detailExpiry { margin-top:4px }
 #sessionDetails details { margin:12px 0; border-block:1px solid var(--line) }
 #technical summary { cursor:pointer; padding:13px 0; font-size:.875rem; font-weight:600 }
 #sharingStatus:not(:empty) { margin-top:10px }
-#history article.local { background:#fff3e8; border:1px solid #efdbc8 }
+#history article.local { background:var(--soft); border:1px solid var(--line) }
 #history article.local button { padding:8px; color:var(--accent) }
 #shortcuts { display:none }
 .composeTools { display:flex; gap:6px; min-width:0; flex:none }
@@ -274,7 +275,7 @@
     .compose:has(#draft:focus) .composeTools { gap:8px; overflow-x:auto; scrollbar-width:none }
     .composeTools:not(:has(button:not([hidden]))) { display:none }
     .compose:has(#draft:focus) #shortcuts { display:flex; flex:1; align-items:center; gap:8px }
-    #conversation #shortcuts button { display:flex; flex:1 0 0; justify-content:center; min-width:max-content; width:auto; padding:6px 10px; gap:6px; align-items:center; border-radius:22px; background:#fff1e8; color:#a5380c }
+    #conversation #shortcuts button { display:flex; flex:1 0 0; justify-content:center; min-width:max-content; width:auto; padding:6px 10px; gap:6px; align-items:center; border-radius:22px; background:var(--soft); color:var(--accent) }
     #shortcuts svg { max-width:18px }
     .shell:has(#draft:focus) .tabs { display:none }
     @media (prefers-reduced-motion:no-preference) {
@@ -283,8 +284,8 @@
     }
 }
 @keyframes unfold { from { opacity:.45; transform:translateY(3px) } }
-.detail .savedHere { color: #a23810; font-weight: 600 }
-#history article.local .resumeSending { background: #c2410c; color: white; margin-right: 6px }
+.detail .savedHere { color: var(--accent); font-weight: 600 }
+#history article.local .resumeSending { background: var(--accent); color: var(--card); margin-right: 6px }
 article.local button { min-height: 44px; margin-top: 6px; max-width: 100%; white-space: normal }
 #history article blockquote:has(> .jump) { padding:0; border-inline-start:3px solid var(--accent) }
 #history article .jump { width:100%; min-height:44px; margin:0; padding:6px 9px; text-align:start; overflow-wrap:anywhere; color:inherit }
@@ -301,24 +302,44 @@ article.local button { min-height: 44px; margin-top: 6px; max-width: 100%; white
 #back { position:relative }
 #back[data-new]::after {
     content:""; position:absolute; top:3px; right:4px;
-    width:10px; height:10px; border-radius:50%; background:var(--accent); border:2px solid white;
+    width:10px; height:10px; border-radius:50%; background:var(--accent); border:2px solid var(--card);
 }
 
 #draftView { width: min(94vw, 26rem); padding: 16px; }
-#draftView pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 10px; background: #f4f1ed; border-radius: 8px; }
-#draftView button, #sessionDetails #showDraft { min-height: 44px; margin-block: 4px; padding: 4px 10px; border-radius: 22px; background: #fff1e8; color: #a43400; }
+#draftView pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 10px; background: var(--bg); border-radius: 8px; }
+#draftView button, #sessionDetails #showDraft { min-height: 44px; margin-block: 4px; padding: 4px 10px; border-radius: 22px; background: var(--soft); color: var(--accent); }
 #draftView button { width: 100%; }
 #draftView #closeDraft { background: transparent; }
 
 #history article .jump > span { display:block; font-size:.75rem; color:var(--muted); font-weight:600 }
 #history article .jump > bdi { display:block; line-height:1.4; margin-top:2px }
 .receiptMark { letter-spacing:-.12em; padding-inline-end:.15em; white-space:nowrap; font-weight:700 }
-.messageBody .codeBlock { display:flex; background:#252423; border-radius:9px; align-items:start; min-width:0 }
+.messageBody .codeBlock { display:flex; background:var(--terminal); border-radius:9px; align-items:start; min-width:0 }
 .messageBody .codeBlock pre { flex:1; min-width:0; margin:0; touch-action:pan-x pan-y pinch-zoom }
-#history .codeBlock .copyBlock { display:grid; place-items:center; background:none; color:white; padding:0; width:44px; height:44px; margin:0 }
+#history .codeBlock .copyBlock { display:grid; place-items:center; background:none; color:var(--on-terminal); padding:0; width:44px; height:44px; margin:0 }
 .copyBlock svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8 }
 
-#conversation #operationStatus { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:7px 12px; text-align:start; color:var(--ink); background:var(--bg); margin:0; border:0; font-size:.875rem; min-height:36px; width:100% }
+#conversation #operationStatus {
+    display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:9px 14px;
+    text-align:start; color:var(--success); background:var(--quiet); margin:4px 0; border:0;
+    border-radius:18px 18px 18px 5px; font-size:.875rem; min-height:44px; width:fit-content; max-width:96%
+}
+#operationStatus::before {
+    content:""; display:inline-block; width:12px; height:12px; border:2px solid currentColor;
+    border-inline-end-color:transparent; border-radius:50%; margin-inline-end:8px; vertical-align:middle
+}
+#operationStatus:enabled::after { content:"›"; margin-inline-start:10px }
+#conversation #operationStatus:is([data-state=waiting],[data-state=offline]) {
+    background:var(--hover); color:var(--attention)
+}
+#operationStatus:is([data-state=waiting],[data-state=offline])::before {
+    content:"Ⅱ"; border:0; vertical-align:baseline; font-weight:bold
+}
+#operationStatus[data-state=offline]::before { content:"!" }
+@media(prefers-reduced-motion:no-preference) {
+    #operationStatus[data-state=running]::before { animation:workPulse 1s linear infinite }
+}
+@keyframes workPulse { to { transform:rotate(360deg) } }
 #conversation #operationStatus[hidden] { display:none }
 
 #conversationSettings { border-block:1px solid var(--line); margin-block:12px; padding-top:12px }

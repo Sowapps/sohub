@@ -20,6 +20,7 @@ final class Plan
             'progress' => $line(60),
             'lots' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 12, 'items' => self::object([
                 'name' => $line(80), 'result' => $line(240), 'duration' => $line(40),
+                'style' => ['type' => 'string', 'enum' => ['regular', 'opening']],
             ], ['name', 'result', 'duration'])],
         ], ['key', 'version', 'title', 'duration', 'progress', 'lots']);
     }

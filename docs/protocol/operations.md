@@ -1,5 +1,7 @@
 # Long operations
 
+The [activity bubble](../design/activity-r31.html) stays beside the composer. Supply a short current label. For a wait, describe the actual cause and the next required action in the report text, with the cause in the label. Use a generic status only if no detail is available. Report waiting for input, a lost connection or a pending stop accurately. A request to stop needs confirmation. Publish a terminal report once to remove the live indication.
+
 Use ordinary `messages.send.v1` messages. Every report has readable text for clients that do not display a work summary. The optional `content.operation` field carries a snapshot. It requires the same sender, recipient and delivery checks as any other message. Reporting work grants no execution, approval or cancellation rights.
 
 ## Starting work

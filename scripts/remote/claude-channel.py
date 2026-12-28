@@ -61,7 +61,8 @@ def items(schema, low, high):
 PLAN = record({
     'key': line(32), 'version': {'type': 'integer', 'minimum': 1, 'maximum': 9999},
     'title': line(120), 'objective': line(300), 'duration': line(40), 'progress': line(60),
-    'lots': items(record({'name': line(80), 'result': line(240), 'duration': line(40)}), 1, 12),
+    'lots': items(record({'name': line(80), 'result': line(240), 'duration': line(40),
+                           'style': {'type': 'string', 'enum': ['regular', 'opening']}}, ('style',)), 1, 12),
 }, ('objective',))
 REPLY = dict(line(36), description='Exact message UUID from the outer mobile channel tag.')
 MESSAGE = dict(line(16384), description='Text for the person, up to 16384 UTF-8 bytes.')
@@ -385,7 +386,7 @@ class Channel:
             answer = {
                 'protocolVersion': asked if asked in VERSIONS else VERSIONS[0],
                 'capabilities': {'experimental': {'claude/channel': {}}, 'tools': {}},
-                'serverInfo': {'name': 'sohub', 'version': '1.2.0-r30'},
+                'serverInfo': {'name': 'sohub', 'version': '1.2.0-r31'},
                 'instructions': INSTRUCTIONS,
             }
             client = params.get('clientInfo')

@@ -26,10 +26,15 @@ const outbox = (() => {
         refresh(chat);
         void drain(chat);
     }
+    // Only a conversation already opened with a writable, recoverable draft
+    // can accept new Android photos without a network connection.
+    const canSubmit = chat => navigator.onLine || Boolean(/Android/i.test(navigator.userAgent)
+        && chat.initialized && chat.authorized && chat.release && !chat.memoryOnly
+        && chat.files?.length && chat.point.capabilities.includes('image.receive.v1'));
     function submit(event) {
         event.preventDefault();
         const chat = active;
-        if (!chat || blocked || !canWrite(chat.point) || $('.primary').disabled || !navigator.onLine) return;
+        if (!chat || blocked || !canWrite(chat.point) || $('.primary').disabled || !canSubmit(chat)) return;
         if (new TextEncoder().encode(chat.text).length > 16384) {
             chat.notice = t.invalid;
             return controls();
@@ -296,14 +301,17 @@ const outbox = (() => {
             attachments.queued(bubble,job);
             const first = job === chat.queue[0];
             const delayed = job.state==='retryScheduled';
+            const offlinePhoto = !navigator.onLine && job.files.length && job.slot && !job.uncertain;
             const status = chat.point.archived_at ? t.undelivered : expired(job) ? t.expired
                 : job.saving ? t.savingHere : job.stop ? t[job.stop]
+                : offlinePhoto ? t.localQueued+' · '+t.offlineMessage
                 : first && !navigator.onLine ? t.retryOnline
                 // It may already have arrived: what comes next is a check, not another send.
                 : delayed ? (job.uncertain ? t.unknown+' · '+t.checkAgain : t.retryScheduled)+' · '
                     +new Date(job.resumeAt).toLocaleTimeString(document.documentElement.lang)
                 : t[job.state];
-            bubble.append(element('p',content.text),element('small',status));
+            const caption = offlinePhoto && content.text===t.image ? t.image+' · '+job.files.length : content.text;
+            bubble.append(element('p',caption),element('small',status));
             if (job.volatile) bubble.append(element('small',t.memoryOnly));
             if (first && !chat.sending && canWrite(chat.point) && (delayed || job.stop || expired(job))) {
                 if (!expired(job) && (job.stop ? ['invalid','imageFailed'].includes(job.stop) : delayed)) {
@@ -348,5 +356,5 @@ const outbox = (() => {
             }
         });
     }
-    return {bind,submit,askProgress,render,drain,repeatable,repeat,confirm};
+    return {bind,canSubmit,submit,askProgress,render,drain,repeatable,repeat,confirm};
 })();

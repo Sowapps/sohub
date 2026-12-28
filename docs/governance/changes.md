@@ -1,6 +1,10 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 28 December 2026 · Overnight operation
+
+The operator requested [all overnight lots and a single forecast](planning.md#overnight-work) for both supervisors. This supersedes any inferred overnight cutoff and simultaneous public time ranges. Explicit minimums remain available. Forecasts are reviewed manually. The [capacity and closing checks](../../scripts/dev/README.md#capacity-recovery) test continuation after renewal, refusal on transfer and closing without repeat publication. Download actions should remain available through an absence, within the existing one-day limit. This follows an expired four-minute button. Compare both clients on a full night, an explicit minimum, renewal after handover and a completed delivery.
+
 ## 28 December 2026 · Short exercises and untimed delivery
 
 Following the operator's report of an unexpected 55-minute exercise and clarification that opening is analysis alone, [the supervisor practice](planning.md#delivery-and-opening-without-a-minimum) applies to both clients. It replaces unrestricted experimental endurance counts and reopening every earlier lot solely to refresh evidence on an untimed delivery. No change to release coverage, approval, minimum clocks or the scope inventory. [The journal checks and exercise refusal](../../scripts/dev/README.md#untimed-delivery) enforce the structural rules. The schedule and estimate remain human checks.

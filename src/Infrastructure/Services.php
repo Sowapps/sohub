@@ -34,6 +34,7 @@ final class Services
             new AgentDialogues($db, $access),
             new Actions(new AgentActions($db,$access),$messages),
             new DeviceReport(new PersonalDevices($db)),
+            new \Sowapps\SoHub\Application\FolderRuns(new RunJournal($db)),
         );
     }
 }

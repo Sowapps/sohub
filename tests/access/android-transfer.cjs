@@ -20,14 +20,14 @@ module.exports = async function androidTransfer(parent,base) {
         const page = await context.newPage();
         page.setDefaultTimeout(15000);
         page.on('pageerror',error=>errors.push(error.message));
-        await page.route(base+'/app/images/**',async route=>{
+        await context.route(base+'/app/images/**',async route=>{
             const request = route.request();
             if (request.method()!=='POST') return route.fulfill({status:404});
             images.push(new URL(request.url()).pathname.split('/').pop());
             await imageGate;
             return route.fulfill({json:{offset:request.postDataBuffer().length}});
         });
-        await page.route(base+'/app/v1/**',async route=>{
+        await context.route(base+'/app/v1/**',async route=>{
             const request = route.request(), url = new URL(request.url());
             if (url.pathname.endsWith('messages.send.v1')) {
                 const {request_id,input,expires_at} = request.postDataJSON();
@@ -77,7 +77,9 @@ module.exports = async function androidTransfer(parent,base) {
                     const {data,port} = structuredClone({data:message,port:ports[0]},{transfer:ports});
                     window.handoffs.push({data,committed:[...committed]});
                     port.postMessage('accepted');
-                    transmission.run(data.view,data.target).finally(()=>port.postMessage('finished'));
+                    transmission.run(data.view,data.target).catch(error=>{
+                        if (error.message!=='offline') throw error;
+                    }).finally(()=>port.postMessage('finished'));
                 }
             };
             Object.defineProperty(navigator.serviceWorker,'controller',{value:controller});
@@ -144,8 +146,78 @@ module.exports = async function androidTransfer(parent,base) {
         await page.waitForFunction(()=>!active.queue.length);
         assert.deepEqual(writes,['Photo','Volatile','Following']);
         assert.equal(receipts.size,3);
+
+        // Start disconnected, including selection. Text alone and an unavailable
+        // local store must still leave the draft intact.
+        await page.evaluate(async ()=>{
+            window.sample = await (await fetch('/app/icon-192.png')).blob();
+        });
+        await context.setOffline(true);
+        await page.waitForFunction(()=>!navigator.onLine);
+        await draft.fill('Offline caption');
+        assert(await send.isDisabled());
+        const paste = count=>page.evaluate(count=>{
+            const data = new DataTransfer();
+            for (let i=0;i<count;++i) data.items.add(new File([window.sample],i+'.png',{type:'image/png'}));
+            document.querySelector('#draft').dispatchEvent(new ClipboardEvent('paste',{clipboardData:data}));
+        },count);
+        await paste(2);
+        await page.waitForFunction(()=>active.files?.length===2 && !active.selecting);
+        await page.evaluate(()=>{active.memoryOnly=true;controls();});
+        assert(await send.isDisabled());
+        await page.evaluate(()=>{active.memoryOnly=false;controls();});
+        const queued = copy.localQueued+' · '+copy.offlineMessage;
+        const pending = page.locator('article.local');
+        // A storage failure after tapping Send requires keeping the page open.
+        // Never report a durable local queue or hand it to the worker.
+        const beforeFailure = await page.evaluate(()=>{window.failNextInsert=true;return window.handoffs.length;});
+        await send.tap();
+        await pending.getByText(copy.memoryOnly,{exact:true}).waitFor();
+        assert.equal(await pending.getByText(queued,{exact:true}).count(),0);
+        assert.equal(await page.evaluate(()=>window.handoffs.length),beforeFailure);
+        assert.equal(writes.length,3);
+        assert.equal(images.length,1);
+        await context.setOffline(false);
+        await page.waitForFunction(()=>navigator.onLine && !active.queue.length);
+        assert.deepEqual(writes.slice(3),['Offline caption']);
+        assert.equal(images.length,3);
+
+        await context.setOffline(true);
+        await page.waitForFunction(()=>!navigator.onLine);
+        await draft.fill('Saved caption');
+        await paste(2);
+        await page.waitForFunction(()=>active.files?.length===2 && !active.selecting);
+        await send.tap();
+        await pending.first().getByText(queued,{exact:true}).waitFor();
+        assert.equal(await pending.first().locator('img').count(),2);
+        await paste(1);
+        await page.locator('#imageRail img').waitFor();
+        await send.tap();
+        await pending.nth(1).getByText(queued,{exact:true}).waitFor();
+        await pending.nth(1).getByText(copy.image+' · 1',{exact:true}).waitFor();
+        await page.waitForFunction(()=>!active.draftSaving && active.queue.every(job=>job.slot && job.background));
+        const offline = await page.evaluate(async ()=>{
+            await Promise.all(active.queue.map(job=>job.transfer));
+            return active.queue.map(job=>({id:job.intent.request_id,images:job.files.map(file=>file.id)}));
+        });
+        assert.equal(writes.length,4);
+        assert.equal(images.length,3);
+        await page.close();
+        await context.setOffline(false);
+        // No worker control on the new page. Recover the committed slots after
+        // a new authorized history read and reconcile the same request IDs.
+        const reopened = await context.newPage();
+        reopened.on('pageerror',error=>errors.push(error.message));
+        await reopened.goto(base+'/app/');
+        await reopened.getByText(contact.name,{exact:true}).click();
+        await reopened.waitForFunction(()=>active?.initialized && !active.queue.length);
+        assert.deepEqual(writes.slice(4),['Saved caption',copy.image]);
+        assert.deepEqual(images.slice(3),offline.flatMap(job=>job.images));
+        for (const job of offline) assert.deepEqual(receipts.get(job.id).content.images,job.images);
+        assert.equal(await reopened.locator('#draft').inputValue(),'');
+        assert.equal(await reopened.locator('#imageRail img').count(),0);
         assert.deepEqual(errors,[]);
-        console.log('Android committed handoff, visible photo status, receipt lookup and volatile queue ordering passed');
+        console.log('Android handoff, offline photo queue after page close, receipt lookup and volatile queue ordering passed');
     } finally {
         finishImage();
         finishFirst();

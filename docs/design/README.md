@@ -1,5 +1,9 @@
 # Product design · 22 December 2026
 
+## [Boréal in SoHub](boreal-r30.php)
+
+In Settings under This device, a person can select Light, Dark or System. Reuse the three controls from the blue workshop. Apply the choice immediately to the directory, conversation, sheets, forms and settings. The choice follows that person across visits in this browser. On a shared browser, a second person starts with System. A browser that refuses storage can still show the chosen theme for this page and explains this limit. Keep the existing SH geometry and the separate account service's identity.
+
 ## [Agents by server and folder](servers-r28.html)
 
 Choose a server and folder in Messages. Find declared agents even without a loaded conversation. Start a stopped agent or open a verified existing chat. The [updated states](agents-status-r28.html) replace Resume with a read-only check and distinguish one unavailable profile from a server outage.

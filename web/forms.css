@@ -5,27 +5,27 @@
 }
 .structuredForm :is(input:not([type=checkbox],[type=file]), textarea, select) {
     width:100%; min-width:0; max-width:100%; min-height:44px; margin:0; padding:8px 10px;
-    background:white; border:1px solid #8e8279; border-radius:10px; font:inherit; color:inherit;
+    background:var(--card); border:1px solid var(--border); border-radius:10px; font:inherit; color:inherit;
 }
 .structuredForm textarea { resize:vertical }
 .structuredForm .formEntry select, #placeFilter select { appearance:none;padding-right:36px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-size:6px 6px;background-position:right 19px center,right 13px center;background-repeat:no-repeat }
 @media (forced-colors:active) {
     .structuredForm .formEntry select, #placeFilter select { appearance:auto; background-image:none }
 }
-.structuredForm [aria-invalid=true] { border-color:#ad2727 }
+.structuredForm [aria-invalid=true] { border-color:var(--critical) }
 .structuredForm .questionField input[type=range] {
     accent-color:var(--accent); background:transparent; border:none; padding:0;
 }
 .structuredForm .questionChoice { overflow-wrap:anywhere }
 .structuredForm .questionChoice span { min-width:0 }
-.structuredForm .formCardChoice { padding:10px; border:1px solid var(--line); background:white; border-radius:11px; cursor:pointer }
-.structuredForm .formCardChoice:has(:checked) { border-color:var(--accent); background:#fff1e9 }
+.structuredForm .formCardChoice { padding:10px; border:1px solid var(--line); background:var(--card); border-radius:11px; cursor:pointer }
+.structuredForm .formCardChoice:has(:checked) { border-color:var(--accent); background:var(--soft) }
 .structuredForm .questionGroup legend { margin-bottom:6px; max-width:100% }
 .structuredForm .questionLabel { text-align:start }
 .formBlock { min-width:0 }
 .formBlock[data-kind=callout] { border-left:3px solid var(--accent); padding-left:10px }
 .formBlock[data-kind=card], .formBlock[data-kind=slide], .formSlides, .formReview {
-    background:white; border-radius:10px; padding:10px; min-width:0;
+    background:var(--card); border-radius:10px; padding:10px; min-width:0;
 }
 .formSlides { touch-action:pan-y pinch-zoom }
 .formSlides .formBlock { padding:0 }
@@ -38,20 +38,20 @@
 .formSlideControls .questionMeta { text-align:center; font-variant-numeric:tabular-nums }
 .formSlideControls button, .formNavigation button {
     min-width:44px; min-height:44px; margin:0; padding:8px; font-weight:700; color:var(--accent);
-    background:white; border:1px solid var(--accent); overflow-wrap:anywhere; white-space:normal;
+    background:var(--card); border:1px solid var(--accent); overflow-wrap:anywhere; white-space:normal;
 }
 .formSlideControls button { font-size:1.25rem; padding:0 }
 .formNavigation button { flex:auto }
-.formNavigation .formNext { color:white; background:var(--accent) }
-.formNavigation .formNext:enabled:hover { background:#95310b }
+.formNavigation .formNext { color:var(--card); background:var(--accent) }
+.formNavigation .formNext:enabled:hover { background:var(--strong) }
 .formReview { margin:0 }
-.formReview dt { font-size:.875rem; color:#605e5c }
+.formReview dt { font-size:.875rem; color:var(--muted) }
 .formReview dd { margin:0; white-space:pre-wrap }
 .formReview dd + dt { margin-top:10px }
 
 .draftSharing {
     display:grid; gap:2px; min-width:0; border-top:1px solid var(--line); padding-top:6px;
-    color:#605e5c; font-size:.875rem; overflow-wrap:anywhere;
+    color:var(--muted); font-size:.875rem; overflow-wrap:anywhere;
 }
 .draftSharing button, #continuations button, #continuationEditor button {
     min-height:44px; margin:0; white-space:normal; overflow-wrap:anywhere;
@@ -61,19 +61,19 @@
 }
 .draftSharing p { font-size:.875rem; margin-block:6px }
 .draftSharing span:empty, .shell:has(nav [data-view=devices][aria-current]) #continuations { display:none }
-#continuations button { margin-bottom:8px; background:#fff8f2; text-align:start }
+#continuations button { margin-bottom:8px; background:var(--hover); text-align:start }
 #continuationEditor {
     width:min(480px,94vw); max-height:90dvh; padding:16px; border:none; border-radius:20px;
     color:var(--ink); overscroll-behavior:contain; overflow-wrap:anywhere; scroll-padding-top:72px;
 }
-#continuationEditor::backdrop { background:#1d1d1f66 }
+#continuationEditor::backdrop { background:var(--scrim) }
 .draftHeading {
     display:flex; align-items:center; justify-content:space-between; gap:8px; padding-block:8px;
-    position:sticky; top:-16px; z-index:1; background:white; border-bottom:1px solid var(--line);
+    position:sticky; top:-16px; z-index:1; background:var(--card); border-bottom:1px solid var(--line);
 }
 .draftHeading button { font-size:1.375rem; min-width:44px; padding:6px; color:var(--accent) }
 .draftEditor { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; margin-block:14px }
-.draftEditor small, #continuationEditor p { font-size:.9375rem; color:#605e5c }
+.draftEditor small, #continuationEditor p { font-size:.9375rem; color:var(--muted) }
 @media (max-width:600px) {
     #continuationEditor { width:100%; max-width:none; margin:auto auto 0; border-radius:20px 20px 0 0;
         padding-block:0 max(16px,env(safe-area-inset-bottom)); scroll-padding-top:92px }

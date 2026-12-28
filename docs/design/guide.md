@@ -1,8 +1,18 @@
 # Interface guide
 
-## [Boréal color review](boreal-r30.html)
+## [Activity in the thread](activity-r31.html)
 
-Compare the blue and sea-green preview in light, dark and system modes. Keep both paths of the installed SH mark. Review the palette separately before applying it anywhere in the app.
+Use one compact, visually separate status bubble near the latest exchange. Prefer the actual short label and cause of a wait. Fall back only if a client supplies none. Offer quick actions when available. Keep pending, working, waiting and disconnected distinguishable. Remove the bubble for a terminal outcome. Keep any result in the conversation.
+
+## [Folder work and continuity](folders-r31.html)
+
+Within Messages, keep the current server and folder selection. Separate live agents from read-only actions and run history. Pin the destination and delivery rule to the offered action. A group selection does not imply a broadcast. Show the receipt before any output. Show the current question in place, keep confirmed answers visible and differentiate a stop request from a confirmed stop. Keep the output page and its copy control together.
+
+A secondary opening lot uses a fine leading rule and tinted surface. Keep its description readable. A quota warning is a single compact link with a dismiss button. Retain the previous cross-tab threshold policy. A pending photo shows its local queue state before connectivity returns. A notification retains the SH silhouette in the status bar and may identify its category in the large artwork.
+
+## [Boréal appearance](boreal-r30.php)
+
+Use Light, Dark and System in a named group with 44 px targets. Mark exactly one choice as pressed, even when System matches an explicit choice. Show the effective mode beside the group. Follow device changes only in System. A shared browser taught us to scope this local choice to the person, independently of message timing permissions and conversation selection. Preserve keyboard focus while switching. Test the same controls on a narrow phone and a desktop in both modes.
 
 ## [In-thread tools and status](controls-r30.html)
 
@@ -194,13 +204,13 @@ Keep the original request intelligible in the thread and its detail view. [Inact
 
 ## Theme preview and icon ownership
 
-[Preview Boréal](boreal-r29.php) in all three modes before selecting a direction. The choice belongs to the prototype only. SSO keeps its own identity. Compare the same conversation and controls. A different palette must not rearrange them. Show default and secondary lots using a small difference in emphasis, equally legible. The project assigns the meaning, which must also be written in the lot label.
+The [blue Boréal reference](boreal-r30.php) supersedes the earlier indigo prototype. SSO keeps its own identity. Compare the same conversation and controls. A different palette must not rearrange them. Show default and secondary lots using a small difference in emphasis, equally legible. The project assigns the meaning, which must also be written in the lot label.
 
 Look up the shape in the [icon catalog](../../web/icons.php) before adding a control. Give each drawing a singular name and keep its geometry and optional view size in one entry. Describe each application action separately in that drawing’s `uses` map. For example, `device` illustrates the devices list. Playback and reopening a session both use `play`. Add another use to an existing drawing whenever it fits. Check the rendered result in the [gallery](boreal-r29.php#icons). The static tests reject duplicate paths and ambiguous action names. Reviewers check the meaning of each drawing name.
 
 Keep the accessible name on the control. Progress, quota and countdown rings display live data. The launcher mark and identity provider remain separate.
 
-Render the [workshop source](boreal-r29.php) from the project root with `php docs/design/boreal-r29.php`. Publish only the rendered HTML. The icon gallery and example conversation use the same paths as the app. Run `python3 -IB tests/icons.py` and the browser part `boreal` for static geometry and computed color pairs. Contrast checks cover the sampled text, symbols and input boundary in Chromium. They do not measure other native renderers.
+Render the [workshop source](boreal-r30.php) from the project root with `php docs/design/boreal-r30.php`. Publish only the rendered HTML. The icon gallery and example conversation use the same paths as the app. Run `python3 -IB tests/icons.py` and the browser parts `boreal` and `theme` for static geometry and computed color pairs. Contrast checks cover sampled text, symbols and input boundaries in Chromium. They do not measure other native renderers.
 
 ## [Unopened recent history](recent-r29.html)
 

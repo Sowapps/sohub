@@ -24,9 +24,13 @@ final readonly class LocalAgents implements AgentDirectory
                 $item['state'] = 'unavailable';
             } elseif (isset($row['request']) || isset($row['claimed'])) {
                 $item['state'] = 'pending';
-            } elseif ($row['state'] === 'running' && isset($row['thread'])) {
+            } elseif (!isset($row['mode']) && $row['state'] === 'running' && isset($row['thread'])) {
                 $contact = $this->contact($viewer, $row);
                 if ($contact) $item['contact'] = $contact;
+            }
+            if (isset($row['mode'])) {
+                $item['actions'] = FolderAgents::actions($viewer, $item + $row);
+                if ($item['actions'] === ['join'] && !$this->contact($viewer, $row)) $item['actions'] = [];
             }
             $out[] = $item;
         }
@@ -35,6 +39,7 @@ final readonly class LocalAgents implements AgentDirectory
         if (!$remaining) {
             foreach ($out as &$item) {
                 $item['state'] = 'unavailable';
+                if (isset($item['actions'])) $item['actions'] = [];
                 unset($item['contact']);
             }
         }
@@ -51,25 +56,27 @@ final readonly class LocalAgents implements AgentDirectory
             JOIN session_activity a ON a.contact_id=o.contact AND a.instance_id=o.instance_id
             WHERE o.actor_id=? AND o.source_id=? AND o.organization_id=? AND o.closed IS NULL
               AND a.server_name=? AND a.project=? AND a.observed_at >= statement_timestamp() - interval '15 seconds'
+              AND o.instance_id = coalesce(?::uuid, o.instance_id)
               AND NOT EXISTS (SELECT 1 FROM unavailable_session u WHERE u.contact_id=o.contact)
             SQL, [$viewer->id, $row['thread'], $viewer->actor, $viewer->source, $viewer->organization,
-                $row['server'], $row['project']])->fetchAll(\PDO::FETCH_COLUMN);
+                $row['server'], $row['project'], $row['run'] ?? null])->fetchAll(\PDO::FETCH_COLUMN);
         return count($contacts) === 1 && SessionWindow::bound($this->db, $viewer->actor,
             $viewer->organization, $contacts[0], $row['thread']) ? $contacts[0] : null;
     }
 
-    public function request(Context $viewer, string $observation): void
+    public function request(Context $viewer, string $observation, ?string $action = null): ?string
     {
         $owner = FolderAgents::owner($viewer);
-        $this->locked(static function (array &$rows) use ($viewer, $observation, $owner): void {
+        return $this->locked(function (array &$rows) use ($viewer, $observation, $owner, $action): ?string {
             foreach ($rows as &$row) {
                 if ($row['owner'] !== $owner || $row['id'] !== $observation) continue;
-                if ($row['state'] !== 'stopped') throw Fault::unavailable();
-                if (!isset($row['claimed'])) $row['request'] ??= [$viewer->id, time() + 60];
-                return;
+                if (!in_array($action, FolderAgents::actions($viewer, $row), true)) throw Fault::unavailable();
+                if ($action === 'join') return $this->contact($viewer, $row) ?? throw Fault::unavailable();
+                if (!isset($row['claimed'])) $row['request'] ??= [$viewer->id, time() + 60, $action];
+                return null;
             }
             throw Fault::hidden();
-        });
+        }, readOnly: $action === 'join');
     }
 
     /** Replace the snapshot and consume at most one matching intent before returning its private key to the guard. */
@@ -78,10 +85,17 @@ final readonly class LocalAgents implements AgentDirectory
         if (PHP_SAPI !== 'cli' || count($inventory) > 32) throw Fault::invalid();
         foreach ($inventory as $key => $row) {
             if (!is_string($key) || !preg_match('/^[0-9a-f]{64}$/D', $key) || !is_array($row)
-                || array_diff(array_keys($row), ['owner','server','project','label','state','thread'])
+                || count(array_filter($row, 'is_string')) !== count($row)
+                || array_diff(array_keys($row), ['owner','server','project','label','state','thread','mode','run'])
+                || !in_array($row['state'] ?? '', ['running','stopped','unavailable','failed'], true)
                 || !preg_match('/^[0-9a-f]{64}$/D', $row['owner'] ?? '')
                 || (isset($row['thread']) && !preg_match('/^[0-9a-f]{64}$/D', $row['thread']))
-                || !in_array($row['state'] ?? '', ['running','stopped','unavailable','failed'], true)) {
+                || (array_key_exists('mode', $row) && !in_array($row['mode'], ['foreground','background'], true))
+                || (array_key_exists('run', $row) && (!isset($row['mode'])
+                    || !preg_match('/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/D', $row['run'] ?? '')))
+                || (isset($row['mode']) && $row['state'] === 'running' && !isset($row['run']))
+                || (($row['mode'] ?? null) === 'foreground' && $row['state'] === 'running' && !isset($row['thread']))
+                || (($row['mode'] ?? null) === 'background' && isset($row['thread']))) {
                 throw Fault::invalid();
             }
             foreach (['label','server','project'] as $name) {
@@ -96,20 +110,25 @@ final readonly class LocalAgents implements AgentDirectory
             foreach ($inventory as $key => &$next) {
                 $old = $rows[$key] ?? [];
                 // A stale request cannot start an agent after a stop, replacement or loss of identity.
-                $same = $old && !isset($old['claimed']) && ($old['thread'] ?? null) === ($next['thread'] ?? null)
-                    && !array_diff_assoc($next, $old);
+                $previous = array_diff_key($old, array_flip(['id','request','claimed']));
+                ksort($previous);
+                ksort($next);
+                $same = !isset($old['claimed']) && $previous === $next;
                 $next['id'] = $same ? $old['id'] : bin2hex(random_bytes(16));
-                if (!$same || ($old['request'][1] ?? 0) <= time() || $next['state'] !== 'stopped') continue;
+                if (!$same || ($old['request'][1] ?? 0) <= time()) continue;
                 if ($chosen !== null) {
                     $next['request'] = $old['request'];
                     continue;
                 }
                 try {
-                    if (FolderAgents::owner($access->current($old['request'][0])) !== $next['owner']) continue;
+                    $viewer = $access->current($old['request'][0]);
+                    $action = $old['request'][2] ?? null;
+                    if (FolderAgents::owner($viewer) !== $next['owner'] || $action === 'join'
+                        || !in_array($action, FolderAgents::actions($viewer, $next), true)) continue;
                 } catch (Fault) {
                     continue;
                 }
-                $chosen = $key;
+                $chosen = $action === null ? $key : $key.' '.$action.(isset($next['run']) ? ' '.$next['run'] : '');
                 $next['claimed'] = true;
             }
             $rows = $inventory;
@@ -117,23 +136,30 @@ final readonly class LocalAgents implements AgentDirectory
         }, heartbeat: true);
     }
 
-    private function locked(?callable $work = null, bool $heartbeat = false): mixed
+    private function locked(?callable $work = null, bool $heartbeat = false, bool $readOnly = false): mixed
     {
-        $write = $work !== null;
+        $write = $work !== null && !$readOnly;
         $dir = getenv('SOHUB_ENROLLMENT_DIR');
         if (!$dir || realpath($dir) !== $dir || !is_dir($dir) || (fileperms($dir) & 0777) !== 0700) {
-            if (!$write) return [[], 0];
+            if ($work === null) return [[], 0];
             throw Fault::unavailable();
         }
         $path = $dir.'/agent-directory.json';
-        if (!$write && !is_file($path)) return [[], 0];
+        if (!$write && !is_file($path)) {
+            if ($work !== null) throw Fault::hidden();
+            return [[], 0];
+        }
         if (is_link($path) || !($file = @fopen($path, $write ? 'c+' : 'r'))) throw Fault::unavailable();
         try {
             if (!flock($file, $write ? LOCK_EX : LOCK_SH)) throw Fault::unavailable();
             $raw = json_decode(stream_get_contents($file, 65536), true);
             if (!$write) {
                 if (!is_array($raw['items'] ?? null) || !is_int($raw['until'] ?? null)) throw Fault::unavailable();
-                return [$raw['items'], $raw['until']];
+                if ($work === null) return [$raw['items'], $raw['until']];
+                if ($raw['until'] <= time()) throw Fault::hidden();
+                $result = $work($raw['items']);
+                if ($raw['until'] <= time()) throw Fault::unavailable();
+                return $result;
             }
             // An expired request or button cannot be revived by the next heartbeat.
             $rows = ($raw['until'] ?? 0) > time() ? $raw['items'] : [];

@@ -71,7 +71,7 @@ module.exports = async function quotaGauge(context,base) {
                 value===0?'18px':value===100?'10px':'12px');
             assert.equal(await gauge.locator('circle').last().getAttribute('stroke-dasharray'),value+' 100');
             if (value===0) {
-                assert.equal(await gauge.locator('b').evaluate(el=>getComputedStyle(el).color),'rgb(176, 32, 39)');
+                assert.equal(await gauge.locator('b').evaluate(el=>getComputedStyle(el).color),'rgb(183, 33, 82)');
                 assert.match(await gauge.getAttribute('aria-label'),/0\s*%/);
                 await gauge.tap();
                 assert.match(await details.locator('.quotaRow').first().innerText(),/0\s*%/);

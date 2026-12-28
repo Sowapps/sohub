@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Working in a conversation</title><style>
+body{background:#edf5f8;color:#122f40;font:16px/1.4 system-ui;margin:0 auto;max-width:440px}
+main{background:white;padding:16px 12px;min-height:75vh;border-top:4px solid #075e93}h1{font-size:18px;margin:0}
+small{color:#075e93}p{padding:10px 14px;border-radius:16px;background:#edf5f8;width:fit-content}
+.mine{margin-left:auto;background:#075e93;color:white}button{display:flex;align-items:center;text-align:left;gap:8px;max-width:100%;font:600 14px/1.4 system-ui;border-radius:18px;border:0;background:#e0f6f1;color:#005f55;padding:9px 13px;min-height:44px;cursor:pointer}
+i{border:2px solid currentColor;border-right-color:transparent;border-radius:100%;width:13px;height:13px;animation:rotate 1s linear infinite}
+.wait{color:#774300;background:#fff2dc}.wait i{animation:none;border:0;font-style:normal}.wait i:before{content:'Ⅱ'}
+@keyframes rotate{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){i{animation:none}}
+hr{margin:28px 0;border:0;border-bottom:1px solid #c9dfe9}
+</style><main><h1>Workshop · Codex</h1><small>Active</small>
+<p class="mine">Inspect the folder.</p><p>I'll check the documents on North.</p>
+<button onclick="this.nextElementSibling.hidden=!this.nextElementSibling.hidden"><i></i>Checking 12 documents · 60% &nbsp; ›</button><p hidden>Ask for progress</p>
+<hr><small>When a decision is needed</small><p>Should I include archived files?</p><button class="wait"><i></i>Waiting for your answer</button>
+<hr><small>When the host reports a problem</small><p class="mine">Continue on South.</p><button class="wait"><i></i>South is offline · Retry pending</button>
+<hr><small>On completion</small><p>Checked all 12 documents.</p></main></html>

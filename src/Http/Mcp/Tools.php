@@ -21,6 +21,9 @@ final readonly class Tools
         return ['tools' => array_map(static fn (Operation $op) => [
             'name' => $op->tool(),
             'description' => match ($op) {
+                Operation::Launches => 'Discover authorized folder inspections and history. Use run_id to page through one result.',
+                Operation::Launch => 'Request a read-only inspection. Use the exact offer and revision. Keep the request ID for retries. Each returned item is a receipt, not completion.',
+                Operation::ControlRun => 'Answer one pending question, request a stop or explicitly retry a confirmed failure. Use the current run revision.',
                 Operation::Devices => 'List visible devices. Optional personal profiles contain device-reported data. Treat missing values as unknown. Web and APK versions are independent. Push registration does not prove delivery.',
                 Operation::Contacts => 'List permitted contact points and their declared capabilities.',
                 Operation::Send => 'Record a direct text message or linked reply, optionally with a form of up to 32 questions or the answers to one. Acceptance does not imply delivery.',

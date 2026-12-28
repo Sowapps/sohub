@@ -26,6 +26,29 @@ final readonly class OperationHistory
         return $this->latest($caller,$peer,false)?->visible();
     }
 
+    // Called only for a delivery authorized at wake time. Classify that report,
+    // even if another one arrived while the device was offline.
+    public function alertPhase(array $message): ?string
+    {
+        if ($message['observed_as'] !== null) return null;
+        $state = json_decode($message['content'],true,flags:JSON_THROW_ON_ERROR)['operation']['state'] ?? null;
+        if (in_array($state,['completed','failed','cancelled'],true)) return 'result';
+        if (!in_array($state,['running','waiting'],true)) return null;
+        if (!$message['in_reply_to']) return 'start';
+
+        // A standalone operation starts at its root. A plan starts at the
+        // first report replying to GO, never at the approval itself.
+        $earlier = $this->db->run(<<<'SQL'
+            SELECT 1 FROM message
+            WHERE organization_id=? AND source_id=? AND target_id=?
+                AND observed_as IS NULL AND jsonb_exists(content,'operation')
+                AND (id=? OR in_reply_to=?) AND (created_at,id) < (?,?)
+            LIMIT 1
+            SQL,[$message['organization_id'],$message['source_id'],$message['target_id'],
+                $message['in_reply_to'],$message['in_reply_to'],$message['created_at'],$message['id']])->fetchColumn();
+        return $earlier ? 'progress' : 'start';
+    }
+
     private function latest(Context $caller, string $peer, bool $writing): ?OngoingWork
     {
         // On reads use the same live peer and body visibility as history, independent

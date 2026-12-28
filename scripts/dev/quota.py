@@ -2,6 +2,7 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Read Claude and Codex capacity on the Forge, independently of any agent session.
 
+  quota.py wait CLIENT PLAN  hold this approved job until the exhausted provider recovers once
   quota.py once     read both providers and record the result
   quota.py start    keep reading every ten minutes in a private background terminal
   quota.py status   tell whether the background reader runs, then show the last values
@@ -127,8 +128,54 @@ def running():
     return sp.run([*MUX, 'has-session', '-t', '='+SESSION], stdout=sp.DEVNULL, stderr=sp.DEVNULL).returncode == 0
 
 
+def capacity(sample, provider, now):
+    if sample['provider'] != provider or not 0 <= now - sample['observed'] < 90:
+        raise ValueError('Stale reading')
+    windows = {w['minutes']:w['used'] for w in sample['windows']}
+    if 10080 not in windows or (provider == 'claude' and 300 not in windows):
+        raise ValueError('Missing window')
+    return max(windows.values())
+
+
+def current(directory, plan):
+    adp = runpy.run_path(str(ROOT/'scripts/dev/adp.py'))
+    record = runpy.run_path(str(ROOT/'scripts/dev/authority.py'))['check'](directory,'edit','')
+    if record['plan'] != plan or record['holder'] != adp['holder'](directory):
+        raise ValueError('Plan changed')
+    adp['available'](directory,plan)
+    runpy.run_path(str(ROOT/'scripts/dev/evidence.py'))['baseline'](directory,record)
+    return record['baseline'], record['holder'], adp['binding'](directory,record['holder'])
+
+
+def wait_once(directory, provider, plan, read, *, active=current, sleep=time.sleep):
+    # No terminal input. The caller stays blocked here and receives one return on renewal.
+    identity = active(directory, plan)
+    first = read()
+    peak = capacity(first,provider,time.time())
+    if peak < 99:
+        return 'ready'
+    periods = {w['minutes'] for w in first['windows']}
+    while True:
+        sleep(60)
+        if active(directory, plan) != identity:
+            raise ValueError('Assignment changed')
+        try:
+            sample = read()
+            if periods <= {w['minutes'] for w in sample['windows']} and sample['observed'] > first['observed'] and (
+                    capacity(sample,provider,time.time()) < 99):
+                break
+        except (OSError,ValueError,TypeError,KeyError,sp.SubprocessError):
+            continue
+    if active(directory, plan) != identity:
+        raise ValueError('Plan ended')
+    return 'renewed'
+
+
 def main(args):
-    if args == ['once']:
+    if len(args)==3 and args[0]=='wait' and args[1] in ('codex','claude'):
+        directory = ROOT/'local/supervisor'
+        print(wait_once(directory,args[1],args[2],read_codex if args[1]=='codex' else read_claude))
+    elif args == ['once']:
         once()
     elif args == ['serve']:
         while True:

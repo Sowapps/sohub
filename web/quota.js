@@ -35,10 +35,8 @@
     const windowKey = row => [row.provider, row.account, row.minutes].join('/');
     const warningText = row => {
         const name = names[row.provider] || row.provider, read = fill(old(row) ? copy.quotaOld : copy.quotaRead, time(row.observed));
-        if (row.known && row.remaining > 0) return [fill(copy.quotaAlert, name, percent(row.remaining), period(row.minutes)),
-            row.account, read, renewal(row)].join(' · ');
-        return [name, row.account, period(row.minutes), left(row), row.known ? '' : fill(copy.quotaLast, percent(row.remaining)),
-            read, renewal(row)].filter(Boolean).join(' · ');
+        if (row.known && row.remaining > 0) return fill(copy.quotaAlert, name, percent(row.remaining), period(row.minutes));
+        return [name, left(row), !row.known && (renewed(row) ? renewal(row) : read)].filter(Boolean).join(' · ');
     };
 
     function appendWindows(box, group, header = box) {

@@ -40,3 +40,19 @@ assert backup['tables'](''.join(line % (i, i, name) for i, name in enumerate(nam
 refused(lambda: backup['tables'](''))
 refused(lambda: backup['tables'](line % (1, 1, 'message')))
 print('Backup listing and incomplete archive refusal passed.')
+# Exercise the waiting process without spending provider quota or sleeping.
+import time
+for provider,reading in [('codex',codex),('claude',claude)]:
+    now = int(time.time())
+    busy = dict(reading,observed=now-4,windows=[dict(w,used=100) for w in reading['windows']])
+    ready = dict(reading,observed=now,windows=[dict(w,used=20) for w in reading['windows']])
+    ticks = []
+    samples = iter([busy,dict(ready,windows=[]),busy,ready])
+    wait = quota['wait_once']
+    assert wait(None,provider,'TEST',lambda:next(samples),active=lambda *_:'bound',sleep=ticks.append)=='renewed'
+    assert ticks == [60]*3
+    for phase in (['bound','closed'], ['bound','bound','changed']):
+        stages = iter(phase)
+        samples = iter([busy,ready])
+        refused(lambda:wait(None,provider,'TEST',lambda:next(samples),active=lambda *_:next(stages),sleep=lambda _:None))
+print('Both providers, missing sample, one continuation and closure before renewal passed.')

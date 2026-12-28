@@ -43,15 +43,16 @@ $connection = static function () use ($offers, $escape, $label) {
 <?php };
 ?>
 <!doctype html>
-<html lang="<?= $escape($language) ?>">
+<html lang="<?= $escape($language) ?>" data-theme-owner="<?= hash('sha256', 'sohub.theme.v1/'.$viewer->actor) ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <link rel="manifest" crossorigin="use-credentials" href="/app/manifest.webmanifest">
     <link rel="apple-touch-icon" href="/app/icon-192.png">
-    <meta name="theme-color" content="#ff5f00">
+    <meta name="theme-color" content="#edf5f8">
     <title>SoHub</title>
     <link rel="stylesheet" href="/app/app.css">
+    <script src="/app/theme.js"></script>
     <?php if ($management): ?>
     <link rel="stylesheet" href="/app/manage.css">
     <?php endif ?>
@@ -77,6 +78,7 @@ $connection = static function () use ($offers, $escape, $label) {
     <script defer src="/app/outbox.js"></script>
     <script defer src="/app/actions.js"></script>
     <script defer src="/app/attachments.js"></script>
+    <script defer src="/app/folder-runs.js"></script>
     <script defer src="/app/sessions.js"></script>
     <script defer src="/app/touch.js"></script>
     <script defer src="/app/pictures.js"></script>
@@ -99,6 +101,7 @@ $connection = static function () use ($offers, $escape, $label) {
     <link rel="stylesheet" href="/app/inbox.css">
     <link rel="stylesheet" href="/app/quota.css">
     <link rel="stylesheet" href="/app/sessions.css">
+    <link rel="stylesheet" href="/app/folder-runs.css">
     <link rel="stylesheet" href="/app/touch.css">
     <script defer src="/app/quota.js"></script>
     <script defer src="/app/inbox.js"></script>
@@ -205,6 +208,16 @@ $connection = static function () use ($offers, $escape, $label) {
                 <h3><?= $label('notifications') ?></h3>
                 <p role="status"><?= $label('pushUnavailable') ?></p>
                 <button type="button" hidden></button>
+                <section id="appearance" hidden>
+                    <h3 id="appearanceTitle"><?= $label('appearance') ?></h3>
+                    <div role="group" aria-labelledby="appearanceTitle">
+                        <?php foreach (['light','dark','system'] as $mode): ?>
+                        <button type="button" data-choice="<?= $mode ?>"><?= $label('theme_'.$mode) ?></button>
+                        <?php endforeach ?>
+                    </div>
+                    <p aria-live="polite"><?= $label('themeCurrent') ?> <span></span></p>
+                    <p role="alert" hidden><?= $label('themeTemporary') ?></p>
+                </section>
             </div>
         </section>
         <?php endif ?>
@@ -290,7 +303,6 @@ $connection = static function () use ($offers, $escape, $label) {
                 </button>
                 <?php endif ?>
             </div>
-            <button id="operationStatus" type="button" aria-haspopup="dialog" hidden></button>
             <template id="sessionTemplates"></template>
             <p id="archive" role="status" hidden></p>
             <p id="localAttention" role="status" hidden></p>
@@ -301,6 +313,7 @@ $connection = static function () use ($offers, $escape, $label) {
             <div id="history" tabindex="0" role="log" aria-label="<?= $label('messages') ?>">
                 <button id="older" type="button" hidden><?= $label('older') ?></button>
             </div>
+            <button id="operationStatus" type="button" aria-haspopup="dialog" hidden></button>
             <div class="jumpBar"><button type="button" id="jumpLatest" hidden></button></div>
             <?php if ($can(Operation::Send)): ?>
             <form>

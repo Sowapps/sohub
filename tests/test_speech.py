@@ -3,6 +3,8 @@
 from math import pi, sin, sqrt
 from pathlib import Path
 import importlib.util
+import random
+import runpy
 import socket
 import struct
 import subprocess
@@ -22,8 +24,10 @@ const fs = require('node:fs'), vm = require('node:vm');
 const context = {document: {querySelector: () => null}};
 vm.runInNewContext(fs.readFileSync(process.argv[1],'utf8'),context);
 const raw = fs.readFileSync(0);
+const original = Buffer.from(raw);
 const pcm = new Int16Array(raw.buffer,raw.byteOffset,raw.byteLength/2);
 const result = context.dictationAudio(pcm,16000);
+if (!raw.equals(original)) throw new Error('Changed the recording');
 process.stdout.write(Buffer.from(result.buffer,result.byteOffset,result.byteLength));
 """
     return subprocess.check_output(['node', '-e', program, str(EDITOR)], input=raw)
@@ -93,6 +97,37 @@ node.process([[new Float32Array(1024).fill(42)]]);
         self.assertEqual(prepare(QUIET + phrase + QUIET), PAD + phrase + PAD)
         self.assertEqual(prepare(phrase + PAD), phrase + PAD)
         self.assertEqual(prepare(phrase), phrase)
+
+    def test_sustained_hiss(self):
+        rng = random.Random(42)
+        hiss = b''.join(struct.pack('<h',rng.randint(-32,32)) for _ in range(2*RATE))
+        voice = struct.pack('<h',3000)*RATE
+        # A long noisy pause on both sides and between several phrases.
+        margin = len(PAD)
+        inner = hiss[:margin]+hiss[-margin:]
+        self.assertEqual(prepare(hiss), b'')
+        self.assertEqual(prepare(hiss+voice+hiss+voice+hiss+voice+hiss),
+                         hiss[-margin:]+voice+inner+voice+inner+voice+hiss[:margin])
+        # Appending background noise should not change an already settled preview.
+        self.assertEqual(prepare(voice+hiss),prepare(voice+hiss+hiss[:150]))
+        self.assertEqual(prepare(voice+hiss[:RATE//2]+voice),voice+hiss[:RATE//2]+voice)
+
+    def test_quiet_speech_and_louder_noise(self):
+        voice = struct.pack('<h',3000)*RATE
+        # Low pitch, loud alternating samples, one isolated peak. None of
+        # these meet all three requirements for a sustained noisy pause.
+        for ending in (b''.join(struct.pack('<h',round(25*sin(2*pi*230*i/RATE))) for i in range(RATE)),
+                       struct.pack('<hh',-50,50)*(RATE//2),
+                       struct.pack('<hh',-25,25)*(RATE//2-1)+struct.pack('<hh',97,25)):
+            self.assertEqual(prepare(voice+ending),voice+ending)
+
+    def test_word_counts(self):
+        compare = runpy.run_path(str(Path(__file__).with_name('speech-model.py')))['differences']
+        self.assertEqual(compare(['la','porte'],['la','route','now']),
+                         dict(edits=2,substitutions=1,added=1,missing=0))
+        self.assertEqual(compare(['la','porte','now'],['la','porte']),
+                         dict(edits=1,substitutions=0,added=0,missing=1))
+        self.assertEqual(compare([],['hello']),dict(edits=1,substitutions=0,added=1,missing=0))
 
     def test_whole_clip_level(self):
         # Both supported recognizers reject a whole-clip RMS below .0015.

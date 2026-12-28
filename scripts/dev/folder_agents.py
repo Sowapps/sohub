@@ -9,9 +9,21 @@ import re
 import stat
 import subprocess as sp
 import time
+from typing import Protocol
 
 FIELDS = {'root', 'code', 'sha256', 'label', 'server', 'project', 'actor', 'org', 'source'}
 ERRORS = (ValueError, KeyError, TypeError, OSError, sp.SubprocessError)
+
+
+class AgentHost(Protocol):
+    """One local declaration. Compare and act on the same run under the host's own lock."""
+    def observe(self) -> tuple[str, str | None, str | None]:
+        """Return state, current or last run UUID, and foreground thread digest."""
+        ...
+
+    def apply(self, action: str, expected_run: str | None) -> None:
+        """Start once, stop only this run, or replace it once after confirmed exit."""
+        ...
 
 
 def digest(value):
@@ -51,7 +63,8 @@ def declarations(links, path):
         raise ValueError('Invalid declarations')
     terminals, names, projects, result = set(), set(), {}, {}
     for spec in specs:
-        if (not isinstance(spec, dict) or set(spec) not in (FIELDS, FIELDS | {'profile'})
+        if (not isinstance(spec, dict) or set(spec) not in (FIELDS, FIELDS | {'profile'}, FIELDS | {'mode'})
+                or ('mode' in spec and spec['mode'] not in ('foreground', 'background'))
                 or not all(isinstance(spec[field], str) for field in FIELDS)
                 or not links['NAME'].fullmatch(spec['root']) or not re.fullmatch('[A-Z0-9_-]{1,20}', spec['code'])
                 or not re.fullmatch('[0-9a-f]{64}', spec['sha256'])):
@@ -66,6 +79,8 @@ def declarations(links, path):
         terminals.add((root, code))
         names.add(name)
         owner = digest('/'.join(links['uuid_of'](spec[field]) for field in ('actor', 'org', 'source')))
+        if 'mode' in spec:
+            labels['mode'] = spec['mode']
         cfg = thread = None
         if 'profile' in spec:
             try:
@@ -78,11 +93,27 @@ def declarations(links, path):
     return result
 
 
-def observe(links, entry):
+def observe(links, entry, host: AgentHost | None = None):
     spec, root, cfg, thread, row = entry
     if 'profile' in spec and cfg is None:
         raise ValueError('Managed profile unavailable')
     script_for(root, spec['code'], spec['sha256'])
+    if 'mode' in spec:
+        if host is None:
+            raise ValueError('No lifecycle adapter')
+        state, run, thread = host.observe()
+        if state not in ('running', 'stopped') or (state == 'running' and not run):
+            raise ValueError('Unknown run')
+        seen = dict(row, state=state)
+        if run is not None:
+            seen['run'] = links['uuid_of'](run)
+        if spec['mode'] == 'foreground' and state == 'running':
+            if not isinstance(thread, str) or not re.fullmatch('[a-f0-9]{64}', thread):
+                raise ValueError('Unknown thread')
+            seen['thread'] = thread
+        elif thread is not None:
+            raise ValueError('Unexpected thread')
+        return seen
     try:
         socket, pane, pid = links['locate'](root, spec['code'])
     except sp.CalledProcessError as error:
@@ -103,7 +134,7 @@ def exchange(compose, env, inventory):
     return reply.stdout.strip()
 
 
-def check(links, compose, env, failed):
+def check(links, compose, env, failed, hosts: dict[str, AgentHost] | None = None):
     path = links['PRIVATE']/'agents.json'
     if not os.path.lexists(path):
         return None
@@ -112,10 +143,11 @@ def check(links, compose, env, failed):
     with os.fdopen(fd, 'r+') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         current = declarations(links, path)
+        hosts = hosts or {}
         inventory, observations = {}, {}
         for key, entry in current.items():
             try:
-                observations[key] = observe(links, entry)
+                observations[key] = observe(links, entry, hosts.get(key))
                 item = dict(observations[key])
                 if key == failed and item['state'] == 'stopped':
                     item['state'] = 'failed'
@@ -123,16 +155,38 @@ def check(links, compose, env, failed):
             except ERRORS:
                 inventory[key] = dict(entry[-1], state='unavailable')
         started = time.monotonic()
-        key = exchange(compose, env, inventory)
-        if not key:
+        claim = exchange(compose, env, inventory)
+        if not claim:
             # Report a failed attempt for one pass. Retry requires another stopped observation and a new press.
             return None
-        if inventory.get(key, {}).get('state') != 'stopped':
+        key, separator, instruction = claim.partition(' ')
+        row = inventory[key]
+        if 'mode' in row:
+            expected = {('running', True): 'stop', ('stopped', False): 'background',
+                        ('stopped', True): 'restart'}.get((row['state'], 'run' in row))
+            action = instruction.partition(' ')[0]
+            if (row['mode'] != 'background' or action != expected
+                    or instruction != action + (' ' + row['run'] if 'run' in row else '')):
+                raise ValueError('Invalid lifecycle claim')
+        elif separator or row['state'] != 'stopped':
             raise ValueError('No verified stopped agent')
         # Re-read the pinned selection after the claim. Never invoke a wrapper for a running terminal.
         entry = declarations(links, path)[key]
-        if observe(links, entry) != observations[key] or time.monotonic() - started > 15:
+        if observe(links, entry, hosts.get(key)) != observations[key] or time.monotonic() - started > 15:
             raise ValueError('Agent changed')
+        if 'mode' in row:
+            host = hosts[key]
+            try:
+                host.apply(action, row.get('run'))
+                after = observe(links, entry, host)
+                if action == 'stop':
+                    if after['state'] != 'stopped' or after.get('run') != row['run']:
+                        raise ValueError('Stop unconfirmed')
+                elif after['state'] != 'running' or after['run'] == row.get('run'):
+                    raise ValueError('New run unconfirmed')
+                return None
+            except ERRORS:
+                return key
         spec, root = entry[:2]
         script = script_for(root, spec['code'], spec['sha256'])
         try:

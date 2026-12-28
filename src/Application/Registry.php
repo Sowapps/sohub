@@ -22,6 +22,7 @@ final readonly class Registry
         private Peers $peers,
         private Actions $actions,
         private DeviceReport $deviceReport,
+        private ?FolderRuns $runs = null,
     ) {}
 
     public function reportDevice(string $contextId, stdClass $report): void
@@ -184,6 +185,8 @@ final readonly class Registry
                     Operation::Message => new Outcome($this->mailbox->get($caller, $input)),
                     Operation::Peers => new Outcome($this->peers->peers($caller, $input)),
                     Operation::PeerSend => $this->peers->send($caller, $input),
+                    Operation::Launches, Operation::Launch, Operation::ControlRun =>
+                        ($this->runs ?? throw Fault::hidden())->call($caller,$operation,$input),
                     Operation::Declare, Operation::Actions, Operation::Execute, Operation::Tasks,
                     Operation::UpdateTask, Operation::Respond => $this->actions->call($caller,$operation,$input),
                 };

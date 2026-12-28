@@ -12,8 +12,8 @@ try {
     if (!$payload || strlen($payload) > 65536) exit(2);
     $db = new Database(new PDO(getenv('SOHUB_DSN'), getenv('PGUSER') ?: null, getenv('PGPASSWORD') ?: null));
     $inventory = json_decode($payload, true, 6, JSON_THROW_ON_ERROR);
-    $key = (new LocalAgents($db))->exchange($inventory, new CurrentAccess($db));
-    if ($key !== null) echo $key."\n";
+    $claim = (new LocalAgents($db))->exchange($inventory, new CurrentAccess($db));
+    if ($claim !== null) echo $claim."\n";
 } catch (Throwable) {
     fwrite(STDERR, "Agent inventory unavailable.\n");
     exit(1);

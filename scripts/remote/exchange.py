@@ -541,7 +541,8 @@ def proposal(plan, commentary=None):
     if 'objective' in plan:
         lines.append(plan['objective'])
     for lot in plan['lots']:
-        check(isinstance(lot, dict) and set(lot) == {'name', 'result', 'duration'})
+        check(isinstance(lot, dict) and set(lot) - {'style'} == {'name', 'result', 'duration'})
+        check(lot.get('style', 'regular') in ('regular', 'opening'))
         for name, limit in dict(name=80, result=240, duration=40).items():
             line(lot[name], limit)
         lines.append(f"- **{lot['name']}** · {lot['duration']} : {lot['result']}")

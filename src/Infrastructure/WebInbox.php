@@ -95,8 +95,13 @@ final readonly class WebInbox
                     if ($row['needs_reply'] && !$this->db->run(
                         'SELECT 1 FROM message m WHERE m.id=? AND m.expires_at>clock_timestamp() AND ('
                         .InteractionState::ALERT.')', [$row['id']])->fetchColumn()) continue;
-                    return ['items'=>[['id'=>$row['delivery_id'], 'contact_point_id'=>$row['source_id'],
-                        'name'=>$point['name'], 'reply'=>$row['needs_reply']]]];
+                    $item = ['id'=>$row['delivery_id'], 'contact_point_id'=>$row['source_id'],
+                        'name'=>$point['name'], 'reply'=>$row['needs_reply']];
+                    if ($delivery && !$row['needs_reply']) {
+                        $phase = (new OperationHistory($this->db))->alertPhase($row);
+                        if ($phase) $item['phase'] = $phase;
+                    }
+                    return ['items'=>[$item]];
                 }
                 $items[] = ['id' => $row['delivery_id'], 'revision' => $row['delivery_revision'],
                     'contact_point_id' => $row['source_id'], 'message_id' => $row['id'],

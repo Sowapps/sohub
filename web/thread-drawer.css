@@ -16,7 +16,7 @@
     overscroll-behavior:contain;
 }
 #threadDrawer[open] { display:flex; flex-direction:column }
-#threadDrawer::backdrop { background:rgb(20 13 10 / 35%); opacity:var(--drawer-shade,1) }
+#threadDrawer::backdrop { background:var(--scrim); opacity:var(--drawer-shade,1) }
 #history, .drawerHeading, .drawerTabs, .drawerBody { touch-action:pan-y pinch-zoom }
 .drawerHeading, .drawerTabs, .drawerMessage { user-select:none }
 .drawerTabs { position:relative }
@@ -64,9 +64,9 @@
     padding:12px 10px; border-bottom:1px solid var(--line); font-size:.9375rem; font-weight:400;
 }
 .drawerMessage span { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; white-space:pre-line }
-.drawerMessage [data-state=drawerPending] { color:#885400 }
-.drawerMessage [data-state=questionAnswered] { color:#176b3e }
-.drawerLatest { background:#fff8f2; margin-top:4px }
+.drawerMessage [data-state=drawerPending] { color:var(--attention) }
+.drawerMessage [data-state=questionAnswered] { color:var(--success) }
+.drawerLatest { background:var(--hover); margin-top:4px }
 .drawerLatest > b { color:var(--accent); font-size:.875rem }
 .drawerGallery { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
 .drawerTile .imageRail { padding:0 }
@@ -89,10 +89,10 @@
 .messageActions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:10px 0; min-width:0 }
 .messageActions a {
     display:flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; color:var(--accent);
-    background:white; border:1px solid currentColor; border-radius:10px; padding:8px 12px;
+    background:var(--card); border:1px solid currentColor; border-radius:10px; padding:8px 12px;
     min-width:44px; min-height:44px; max-width:100%; font-size:.9375rem; font-weight:600; overflow-wrap:anywhere;
 }
-.messageActions a:hover { background:#fff8f2 }
+.messageActions a:hover { background:var(--hover) }
 .messageActions a:focus-visible { outline:2px solid currentColor; outline-offset:2px }
 .messageActions svg { width:20px; height:20px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
 .messageActions small { display:block; margin-top:3px; color:var(--muted); font-size:.8125rem; font-weight:400; overflow-wrap:anywhere }

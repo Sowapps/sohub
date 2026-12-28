@@ -83,6 +83,15 @@ try {
         [$running, $instance, $f->id('folder.observation')]);
     $f->check(($http()[0]['contact'] ?? null) === $running, 'The same observed and authorized existing conversation');
     $http($http()[0]['id'], 503);
+    require __DIR__.'/folder-lifecycle.php';
+    $grant('phone', Operation::Configure);
+    $foreignRun = ['mode'=>'foreground', 'run'=>$f->id('another.run'), 'thread'=>$thread, 'state'=>'running']+$item;
+    $adapter->exchange([$id=>$foreignRun], $access);
+    $mismatch = $http()[0];
+    $f->check($mismatch['actions'] === [], 'Same thread and name cannot substitute a different run');
+    $http($mismatch['id'].' join', 503);
+    $f->sql("DELETE FROM allowed_operation WHERE context_id=? AND operation='sessions.configure'", [$f->id('phone')]);
+    $adapter->exchange([$id=>['thread'=>$thread, 'state'=>'running']+$item], $access);
     $twin = $call(Operation::Register, ['thread_key'=>$thread,'instance'=>$f->id('another.run')]+$registration,
         bearer:$otherHost['credential'])['contact_point_id'];
     $f->check(!isset($http()[0]['contact']), 'Ambiguous thread never opens');
@@ -113,9 +122,10 @@ try {
         {
             return ['fresh'=>true, 'expires_in'=>10, 'items'=>[['label'=>'Sample']]];
         }
-        public function request(Context $viewer, string $observation): void
+        public function request(Context $viewer, string $observation, ?string $action = null): ?string
         {
             if (++$this->calls > 1) throw Fault::hidden();
+            return null;
         }
     };
     $directory = new Web($f->registry, $f, $origin, agents: new FolderAgents($substitute));

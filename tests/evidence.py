@@ -201,6 +201,9 @@ with tempfile.TemporaryDirectory() as work:
     test(regular+ship,phase='publish')
     test(regular+ship+opening,phase='work',denied=True)
     test(regular+ship+delivery[2:],denied=True)
-    test(regular+ship+[dict(one[1],at=70)]+delivery[2:]+opening)
+    completed = regular+ship+[dict(one[1],at=70)]+delivery[2:]+opening
+    test(completed,phase='close')
+    test(completed,phase='publish',denied=True)
+    test(completed,phase='deploy',denied=True)
     test(regular+ship+delivery[2:]+opening+[dict(one[1],at=80)],denied=True)
 print('Untimed delivery requires every regular lot and preserves the final opening review.')

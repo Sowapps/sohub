@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Folder activity</title>
+<style>
+:root{--surface:white;--floor:#edf5f8;--ink:#122f40;--blue:#075e93;--green:#00695c;--edge:#c9dfe9}
+*{box-sizing:border-box}body{margin:0 auto;background:var(--floor);color:var(--ink);font:15px/1.45 system-ui;max-width:52rem}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));gap:16px;padding:12px}
+h1,h2,p{margin:0}h1{font-size:23px}h2{font-size:16px}article,section{display:grid;align-content:start;gap:12px;min-width:0}
+article,header{padding:16px;background:var(--surface);border-radius:16px}header{border-top:4px solid var(--blue);border-radius:0}
+small{color:var(--green);font-weight:600}button,select,input{font:inherit;padding:9px 12px;border:1px solid var(--edge);background:var(--surface);color:var(--blue);border-radius:10px;max-width:100%;min-height:44px}
+select,input{display:block;width:100%;margin-top:5px;color:var(--ink)}button{cursor:pointer;font-weight:600}button.primary{color:var(--surface);background:var(--blue)}
+.row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px}
+.soft,blockquote{background:var(--floor);border-radius:8px;padding:8px;margin:0}blockquote{border-inline-start:3px solid var(--blue)}
+progress{width:100%;accent-color:var(--green)}pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}summary{cursor:pointer}
+</style>
+<header><small>Messages &nbsp; / &nbsp; North</small><h1>Workshop</h1></header>
+<main><section>
+<article><h2>Agents</h2><div class="row"><b>Editor · Codex</b><button>Join</button></div>
+<div class="row"><span>Reviewer · Claude</span><button>Start in background</button></div></article>
+<article><h2>Folder actions</h2><small>Read only</small>
+<label>Inspect files<select><option>North</option><option>First available · Studio</option><option>First available · Network</option><option>All · Studio</option></select></label>
+<label>File type<select><option>Documents</option><option>Images</option></select></label>
+<button class="primary" onclick="document.querySelector('#receipt').scrollIntoView({behavior:'smooth'})">Start inspection</button></article>
+<article><div class="row"><h2>Activity</h2><small>Today</small></div>
+<details><summary>Filter history</summary><label>Folder<input value="Workshop"></label><label>Author<input value="Sam"></label><label>Status<select><option>Completed</option></select></label><label>Date<input type="date"></label></details>
+<p>Inspect documents · North<br><small>Completed · Sam · 12:41</small></p><pre class="soft">README.md
+Guide.md</pre><div class="row"><button>Copy page</button><button>Next</button></div></article></section>
+<section>
+<article id="receipt"><small>Request accepted · North</small><h2>Inspect documents</h2><progress max="100" value="50"></progress>
+<div class="soft"><p>Include a file count?</p><div class="row"><button>Yes</button><button>No</button></div></div>
+<button>Request stop</button></article>
+<article><div class="row"><small>Claude · 10% remaining</small><button aria-label="Dismiss">×</button></div>
+<h2>Review the folder</h2><p><b>Inspection</b><br>Review documents on North.</p>
+<blockquote><b>Opening</b><br>Identify remaining work.</blockquote><button class="primary">GO</button></article>
+<article><b>Photo · 1</b><small>Queued on this device · Offline</small></article>
+</section></main></html>

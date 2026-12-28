@@ -58,7 +58,7 @@ const questionBoard = (() => {
             && q.label === 'Plan '+plan.key+' · version '+plan.version
             && line(plan.duration, 40) && line(plan.progress, 60) && (plan.objective === undefined || line(plan.objective, 300))
             && Array.isArray(plan.lots) && plan.lots.length >= 1 && plan.lots.length <= 12
-            && plan.lots.every(lot => lot && line(lot.name, 80) && line(lot.result, 240) && line(lot.duration, 40));
+            && plan.lots.every(lot => lot && (lot.style === undefined || ['regular','opening'].includes(lot.style)) && line(lot.name, 80) && line(lot.result, 240) && line(lot.duration, 40));
     }
 
     function title(plan) {
@@ -210,6 +210,7 @@ const questionBoard = (() => {
         const lots = element('ol', '', 'planLots');
         for (const lot of plan.lots) {
             const row = element('li', '');
+            if (lot.style === 'opening') row.classList.add('openingLot');
             row.append(element('strong', lot.name), element('span', lot.duration, 'questionMeta'), element('p', lot.result));
             lots.append(row);
         }

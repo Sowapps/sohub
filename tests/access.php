@@ -52,6 +52,11 @@ try {
     $grant = function (string $actor, Operation $op) use ($f): void {
         $f->sql('INSERT INTO allowed_operation VALUES (?, ?, ?)', [$f->id($actor), $op->operation(), $op->major()]);
     };
+    if (in_array('--launches', $argv, true)) {
+        require __DIR__.'/access/launches.php';
+        echo "Folder inspection checks passed: $f->checks\n";
+        return;
+    }
     if (in_array('--mobile', $argv, true)) {
         require __DIR__.'/access/mobile.php';
         echo "Mobile checks passed: $f->checks\n";

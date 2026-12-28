@@ -1,27 +1,27 @@
 /* @author Florent HAZARD <f.hazard@sowapps.com> */
-#history .taskLink { color:#94310b; padding-inline:0; text-align:start; display:block; min-height:44px }
+#history .taskLink { color:var(--accent); padding-inline:0; text-align:start; display:block; min-height:44px }
 #agentActions {
     width:min(480px,94vw); max-height:90dvh; padding:16px; border:none; border-radius:20px;
     color:var(--ink); overscroll-behavior:contain; overflow-wrap:anywhere; scroll-padding-top:72px;
 }
-#agentActions::backdrop { background:#1d1d1f66 }
+#agentActions::backdrop { background:var(--scrim) }
 #agentActions .actionHeading {
-    display:flex; align-items:center; gap:8px; position:sticky; top:-16px; z-index:1; background:white;
+    display:flex; align-items:center; gap:8px; position:sticky; top:-16px; z-index:1; background:var(--card);
     padding-block:8px; border-bottom:1px solid var(--line);
 }
 #agentActions .actionHeading div { flex:1; min-width:0 }
 #agentActions h2 { margin:0; color:inherit; font-size:1.125rem; text-transform:none; letter-spacing:normal }
 #agentActions h3 { margin:14px 0 4px; font-size:1rem }
 #agentActions p { margin-block:10px; white-space:pre-wrap; font-size:.9375rem }
-#agentActions [role=status] { font-size:.9375rem; color:#605e5c }
+#agentActions [role=status] { font-size:.9375rem; color:var(--muted) }
 #agentActions [role=status]:empty { display:none }
-#agentActions small { display:block; color:#605e5c }
+#agentActions small { display:block; color:var(--muted) }
 #agentActions .actionHeading button { font-size:1.375rem; min-width:44px; padding:6px; color:var(--accent) }
 #agentActions .taskControl { display:block; width:100%; margin-top:8px; color:var(--accent); font-size:1rem }
 #agentActions .actionState { font-weight:600 }
-#agentActions .actionState[data-state=question] { color:#885400 }
-#agentActions .actionState[data-state=completed] { color:#176b3e }
-#agentActions .actionState[data-state=failed] { color:#ad2727 }
+#agentActions .actionState[data-state=question] { color:var(--attention) }
+#agentActions .actionState[data-state=completed] { color:var(--success) }
+#agentActions .actionState[data-state=failed] { color:var(--critical) }
 #agentActions .taskResult { background:var(--bg); padding:14px; border-radius:14px }
 #agentActions .row { display:block; margin:0; width:100%; text-align:start; border-bottom:1px solid var(--line) }
 @media (max-width:600px) {

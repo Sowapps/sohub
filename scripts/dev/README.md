@@ -134,6 +134,12 @@ Run from the serving checkout. Output never contains message text, identifiers o
 
 `extend --apply` and `backup` need the matching scope in the active plan, or a dated operator instruction in the private, owner-only `local/supervisor/standing.json`, for example `{"extend": "Operator, 25 December 2026"}`. Sharing remains the person's choice in the app and has no command.
 
+### Capacity recovery
+
+Use `python3 -IB scripts/dev/quota.py wait codex PLAN` or `wait claude PLAN` in the active primary checkout as a blocking step **before** the next job. Start it while the client can still wait. A reading at 99% used or higher holds that caller. A fresh reading below the cutoff for all observed windows lets it proceed once. Missing measurements cannot establish renewal. Closure, transfer or a changed approval stops the wait. For a new Claude assignment use `python3 -IB scripts/dev/claude.py NAME --detach --wait-for-plan PLAN`. Check the status before retrying. Never replay partially executed work. A terminated client needs its existing launcher. The waiter neither enters a terminal nor buys capacity.
+
+Run `python3 -IB tests/quota.py` for the two providers and stop cases. Run `python3 -IB tests/evidence.py` to check closing after analysis without allowing publication again. The full `review.py close` checks the verified release through `authority.py close` and the close ledger phase.
+
 `python3 -IB scripts/dev/quota.py start` reads Claude and Codex every ten minutes in a private terminal, without any agent. Use `once`, `status` and `stop` for the other actions. Start it again after a host restart.
 
 ### Know when a phone message is held

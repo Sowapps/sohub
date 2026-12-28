@@ -179,7 +179,8 @@ final readonly class WebPush implements PushSubscriptions, PushRecovery
         // A queued request must never become an ordinary message in flight.
         if (!$item || ($kind === 'reply') !== $item['reply']) return [];
         return ['view'=>$caller->id, 'contact'=>$item['contact_point_id'], 'name'=>$item['name']]
-            + ($item['reply'] ? ['reply'=>true] : []);
+            + ($item['reply'] ? ['reply'=>true] : [])
+            + (isset($item['phase']) ? ['phase'=>$item['phase']] : []);
     }
 
     private function readWake(Context $caller, string $fingerprint, ?string $requestId = null): array

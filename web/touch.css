@@ -2,20 +2,20 @@
 /* The app reloads its own lists. The browser's pull would reload the whole page. */
 html, body { overscroll-behavior-y: contain }
 .toast:not([hidden]) { position: fixed; inset: auto auto calc(84px + env(safe-area-inset-bottom)) 50%; translate: -50% 0; width: max-content; max-width: 88vw; margin: 0;
-    padding: 10px 18px; border: 0; border-radius: 22px; background: var(--ink); color: white; font-size: .9375rem; font-weight: 600; z-index: 30; pointer-events: none }
-#itemMenu { position: fixed; inset: auto 0 0; width: min(100%, 540px); max-width: none; max-height: 90dvh; margin: 0 auto; background: white; color: var(--ink);
-    border: 0; border-radius: 20px 20px 0 0; box-shadow: 0 3px 25px #0002; padding: 0 16px max(16px, env(safe-area-inset-bottom)) }
-#itemMenu::backdrop { background: rgb(20 13 10 / 35%) }
+    padding: 10px 18px; border: 0; border-radius: 22px; background: var(--ink); color: var(--card); font-size: .9375rem; font-weight: 600; z-index: 30; pointer-events: none }
+#itemMenu { position: fixed; inset: auto 0 0; width: min(100%, 540px); max-width: none; max-height: 90dvh; margin: 0 auto; background: var(--card); color: var(--ink);
+    border: 0; border-radius: 20px 20px 0 0; box-shadow: 0 3px 25px var(--shade); padding: 0 16px max(16px, env(safe-area-inset-bottom)) }
+#itemMenu::backdrop { background: var(--scrim) }
 #itemMenu h2 { margin: 0 0 4px; padding: 6px 10px; font-size: 1.0625rem; color: var(--ink); text-transform: none; letter-spacing: normal; overflow-wrap: anywhere }
 #itemMenu h2:focus { outline: 0 }
 #itemMenu p { padding: 0 10px 8px; font-size: .9375rem; line-height: 1.4; color: var(--muted) }
 #itemMenu button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 10px; text-align: left; font-size: 1rem; font-weight: 500 }
 #itemMenu svg, .swipeUnder svg, .iconButton svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
 #itemMenu svg { color: var(--accent) }
-#itemMenu .danger, #itemMenu .danger svg { color: #ad2727 }
+#itemMenu .danger, #itemMenu .danger svg { color: var(--critical) }
 @media (min-width:860px) {
-    #itemMenu { inset: 0; margin: auto; height: max-content; width: 340px; border-radius: 16px; border-top: 10px solid white }
-    #itemMenu::before { content: ''; display: block; width: 38px; height: 4px; background: #d6d1cd; margin: 0 auto 8px; border-radius: 8px }
+    #itemMenu { inset: 0; margin: auto; height: max-content; width: 340px; border-radius: 16px; border-top: 10px solid var(--card) }
+    #itemMenu::before { content: ''; display: block; width: 38px; height: 4px; background: var(--line); margin: 0 auto 8px; border-radius: 8px }
 }
 
 /* Keep the rounded edge clear while the contents scroll. Only a bottom
@@ -23,8 +23,8 @@ html, body { overscroll-behavior-y: contain }
 dialog > .handle { display: none }
 @media (max-width:859px) {
     dialog > .handle { display: grid; justify-items: center; align-items: start; height: 20px; padding-top: 8px;
-        position: sticky; top: 0; z-index: 2; margin-inline: -16px; background: white; touch-action: pinch-zoom; user-select: none }
-    dialog > .handle::before { content: ''; width: 38px; height: 4px; background: #d6d1cd; border-radius: 8px }
+        position: sticky; top: 0; z-index: 2; margin-inline: -16px; background: var(--card); touch-action: pinch-zoom; user-select: none }
+    dialog > .handle::before { content: ''; width: 38px; height: 4px; background: var(--line); border-radius: 8px }
     #sessionDetails > .handle { margin-inline: -20px }
     #mediaDialog > .handle { margin-inline: -14px }
     :is(#sessionDetails,#messageOptions,#mediaDialog,#agentActions,#itemMenu).trackingSheet[open] { transition: none }
@@ -42,16 +42,16 @@ dialog > .handle { display: none }
 
 #rows, #rows section { position: relative }
 #rows .row { position: relative; touch-action: pan-y; -webkit-touch-callout: none; user-select: none; transition: translate .18s ease-out }
-#rows .row.sliding { z-index: 1; background: white; transition: none }
-.swipeUnder { position: absolute; inset-inline: 0; display: flex; align-items: center; gap: 10px; padding: 0 18px; border-radius: 10px; color: #176b3e; background: #e4f3ea; font-weight: 700 }
+#rows .row.sliding { z-index: 1; background: var(--card); transition: none }
+.swipeUnder { position: absolute; inset-inline: 0; display: flex; align-items: center; gap: 10px; padding: 0 18px; border-radius: 10px; color: var(--success); background: var(--quiet); font-weight: 700 }
 .swipeUnder.left { justify-content: flex-end }
-.swipeUnder.danger { color: #ad2727; background: #fbe9e7 }
-.swipeUnder.ready { color: white; background: #176b3e }
-.swipeUnder.danger.ready { background: #ad2727 }
+.swipeUnder.danger { color: var(--critical); background: var(--danger) }
+.swipeUnder.ready { color: var(--card); background: var(--success) }
+.swipeUnder.danger.ready { background: var(--critical) }
 
 .pull { height: 0; display: grid; place-items: center; overflow: hidden; transition: height .18s ease-out }
 .pull svg { width: 36px; height: 36px; fill: none; stroke-width: 2.5; rotate: -90deg }
-.pull circle { stroke: #f6cdb8 }
+.pull circle { stroke: var(--line) }
 .pull circle + circle { stroke: var(--accent); stroke-dasharray: var(--turn,0) 100 }
 .pull.turning svg { animation: syncTurn 1s linear infinite }
 .pull.turning circle + circle { stroke-dasharray: 28 100 }
@@ -67,12 +67,12 @@ dialog > .handle { display: none }
 
 /* The service is away for a moment. Above everything, never over a button. */
 #serviceState { position: fixed; inset: calc(6px + env(safe-area-inset-top)) auto auto 50%; translate: -50% 0; width: max-content; max-width: 92vw; padding: 8px 16px; border-radius: 20px;
-    background: #fff6e2; color: #7a4c00; border: 1px solid #e8c98a; font-size: .875rem; font-weight: 600; z-index: 40; pointer-events: none }
+    background: var(--caution); color: var(--attention); border: 1px solid var(--caution); font-size: .875rem; font-weight: 600; z-index: 40; pointer-events: none }
 
 #conversation .primary:not([data-now]) .secondArrow { display: none }
 /* The whole pill stops dictation. It expands only once the microphone delivers audio. */
-#conversation #dictate { color: var(--accent); background: #fff1e8; opacity: 1; border-radius: 22px; overflow: hidden }
-#conversation #dictate[data-state=listening] { color: white; background: #ad2727 }
+#conversation #dictate { color: var(--accent); background: var(--soft); opacity: 1; border-radius: 22px; overflow: hidden }
+#conversation #dictate[data-state=listening] { color: var(--card); background: var(--critical) }
 #conversation #dictate[data-state=opening] { opacity: .5 }
 #conversation #dictate:is([data-state=listening],[data-state=writing]) { width: 156px }
 #dictate:is([data-state=listening],[data-state=writing]) svg, #dictate:is([data-state=idle],[data-state=opening]) .voiceDetails,
@@ -113,7 +113,7 @@ dialog > .handle { display: none }
     #conversation .compose:has(#dictate:is([data-state=listening],[data-state=writing])) #shortcuts { display: none }
 }
 
-#rows .row.leaving { z-index: 1; min-height: 0; overflow: hidden; background: white; pointer-events: none; transition: translate .17s ease-in, height .17s ease-out, opacity .17s ease-out }
+#rows .row.leaving { z-index: 1; min-height: 0; overflow: hidden; background: var(--card); pointer-events: none; transition: translate .17s ease-in, height .17s ease-out, opacity .17s ease-out }
 .swipeUnder { transition: height .17s ease-out, opacity .17s ease-out }
 
 /* Screens come from where they are: a conversation from the right, the list from the left. */
@@ -135,15 +135,15 @@ dialog > .handle { display: none }
 
 /* First screen of the installed application. */
 #launch { display: none }
-#launch.on { display: grid; place-content: center; justify-items: center; gap: 28px; position: fixed; inset: 0; z-index: 90; background: white; transition: opacity .15s ease-out }
+#launch.on { display: grid; place-content: center; justify-items: center; gap: 28px; position: fixed; inset: 0; z-index: 90; background: var(--card); transition: opacity .15s ease-out }
 #launch.done { opacity: 0; pointer-events: none }
-#launch svg { width: 144px; height: 144px; fill: none; stroke: #222; stroke-width: 8; stroke-linecap: round }
-#launch svg path:first-child { stroke: #ff5f00 }
-#launch i { width: 120px; height: 3px; border-radius: 2px; background: #ff5f00; transform: scaleX(0); transform-origin: left; transition: transform .15s linear; opacity: 0; animation: launchLine 0s .35s forwards }
+#launch svg { width: 144px; height: 144px; fill: none; stroke: var(--ink); stroke-width: 8; stroke-linecap: round }
+#launch svg path:first-child { stroke: var(--accent) }
+#launch i { width: 120px; height: 3px; border-radius: 2px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .15s linear; opacity: 0; animation: launchLine 0s .35s forwards }
 @keyframes launchLine { to { opacity: 1 } }
 
 /* What another application shared, until a conversation is chosen. */
-#shared { display: flex; align-items: center; gap: 10px; margin: 10px 0; padding: 10px 14px; border-radius: 14px; background: #fff1e8; color: #7a2c0a }
+#shared { display: flex; align-items: center; gap: 10px; margin: 10px 0; padding: 10px 14px; border-radius: 14px; background: var(--soft); color: var(--attention) }
 #shared span { flex: 1; min-width: 0 }
 
 #conversation #eraseDictation { width:44px; height:44px; padding:10px; color:var(--accent); flex-shrink:0 }

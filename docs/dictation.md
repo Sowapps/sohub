@@ -111,11 +111,40 @@ The operator reported an unexpected English sentence after a French question. Th
 The phone and installation both check the average sound level over a whole passage. A long pause at either end
 can dilute a quiet voice below that threshold. Neither recognizer checks the user's intended language.
 
-Before each live or final recognition, the editor skips digital silence at the two edges. In signed 16-bit audio
-even one sample with absolute value above 8 stops the scan. Keep up to 350 ms of margin on each side and
-every pause inside the passage. A fully silent passage makes no request. The original timing, caret and
-correction boundaries stay unchanged. These checks do not remove words or select a language. Room noise
-can still reach the recognizer and a model can still return unexpected words.
+Before live or final recognition on either provider, the editor skips digital silence at the two edges. In
+signed 16-bit audio a sample with absolute value above 8 stops that scan. The editor keeps up to 350 ms
+of margin on either side and preserves digital pauses inside the passage. A fully silent passage makes no
+request.
+
+A second pass looks for at least one second of faint, sustained hiss. Every 20 ms frame must have an RMS
+below 49 and a peak no higher than 96. Sign changes between adjacent samples must number at least a third
+of the samples in each frame. The last frame includes any remainder. The RMS limit is just below both providers'
+whole-clip threshold. The peak and sign checks protect isolated sounds and low-pitched speech. A qualifying
+run alone makes no request. Beside speech, up to 350 ms remain at each boundary, including both sides of
+a noisy pause between phrases. Only the audio sent for recognition changes. The editor retains the original
+samples for cuts and corrections. No language detection or text filter decides which words to keep.
+
+This narrow test can miss louder or irregular noise. A sustained, unusually faint high-frequency sound can
+also resemble hiss. A decoder can still substitute words or add an unexpected sentence.
+
+Run `python3 -IB tests/speech-model.py --pauses` with the local image, model bundle, FFmpeg and Node.
+The benchmark runs the isolated model on the French and English bundle fixtures. It compares raw and
+prepared variants against the two isolated outputs, ignoring case and punctuation. It counts substitutions,
+additions and omissions separately and fails on any word difference after preparation. The hiss is uniform
+PCM16 noise from −32 to 32 with a fixed seed. No speech or transcript is saved.
+
+| Input to the installed int8 model | Raw observation | After preparation |
+| --- | --- | --- |
+| Eight seconds of silence or hiss | No words | No request |
+| French, eight seconds of hiss | All 22 words | All 22 words |
+| Same French at 1/50 amplitude, same tail | All 22 words missing | All 22 words |
+| French twice with 250 ms or five seconds of hiss | All 44 words | All 44 words |
+| French then English with 250 ms of hiss | All 39 words | All 39 words |
+| French then English with five seconds of hiss | All 17 English words missing | All 39 words |
+
+This local comparison reproduced omissions. It produced no substitutions or extra words in either run.
+It measures stability against isolated recognition. Accuracy on a person's own voice and the Android
+model still need separate checks.
 
 Run `python3 -IB tests/test_speech.py` with Node available. The test uses synthetic samples in memory.
 A one-second quiet tone above the recognizers' .0015 RMS threshold falls below it with four silent seconds

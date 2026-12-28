@@ -1,34 +1,66 @@
 /* @author Florent HAZARD <f.hazard@sowapps.com> */
 :root {
+    /* Boréal. The theme preference resolves System before the first paint. */
     color-scheme: light;
+    --floor: #edf5f8;
+    --surface: #ffffff;
+    --ink: #122f40;
+    --primary: #075e93;
+    --success: #066659;
+    --attention: #934800;
+    --critical: #b72152;
+    --terminal: #0b1821;
+    --on-terminal: #eaf6ff;
+    --scrim: rgb(11 24 33 / 45%);
+    --bg: var(--floor);
+    --card: var(--surface);
+    --brand: var(--primary);
+    --accent: var(--primary);
+    --muted: color-mix(in srgb,var(--ink) 75%,var(--surface));
+    --line: color-mix(in srgb,var(--ink) 15%,var(--surface));
+    --border: color-mix(in srgb,var(--ink) 61%,var(--surface));
+    --soft: color-mix(in srgb,var(--primary) 12%,var(--surface));
+    --quiet: color-mix(in srgb,var(--success) 10%,var(--surface));
+    --shade: color-mix(in srgb,var(--ink) 8%,transparent);
+    --band: linear-gradient(110deg,var(--primary),var(--success));
+    --caution: color-mix(in srgb,var(--attention) 8%,var(--surface));
+    --danger: color-mix(in srgb,var(--critical) 8%,var(--surface));
+    --hover: color-mix(in srgb,var(--primary) 6%,var(--surface));
+    --strong: color-mix(in srgb,var(--primary) 75%,var(--ink));
+    --thread: color-mix(in srgb,var(--floor) 75%,var(--surface));
+    accent-color: var(--accent);
     font: 100% system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    --brand: #ff5f00;
-    --card: #ffffff;
-    /* Use the mockup's darker orange for readable text on white and white on orange. */
-    --accent: #c2410c;
-    --ink: #1d1d1f;
-    --muted: #6b6b70;
-    --line: #e6e2dd;
-    --bg: #f4f1ed;
     --width: 480px;
     color: var(--ink);
     background: var(--bg);
     scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom));
 }
+:root[data-mode=dark] {
+    color-scheme: dark;
+    --floor: var(--terminal);
+    --surface: #142732;
+    --ink: var(--on-terminal);
+    --primary: #7dceff;
+    --success: #57debf;
+    --attention: #ffbe72;
+    --critical: #ff93ad;
+}
 * { box-sizing: border-box }
+a { color: var(--accent) }
+dialog { color: var(--ink); background: var(--card) }
 body, p { margin: 0 }
 [hidden] { display: none !important }
 button, input, textarea { font: inherit; color: inherit; background: none; border: 0; min-width: 0 }
 button, a { cursor: pointer; touch-action: manipulation }
 button { font-size: .875rem; font-weight: 700; min-height: 44px; padding: 9px 14px; border-radius: 10px }
 button:disabled, input:disabled { cursor: default; opacity: .6 }
-button:not(:disabled):hover { background: #fff8f2 }
+button:not(:disabled):hover { background: var(--hover) }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
 h1:focus { outline: 0 }
 .shell { max-width: var(--width); min-height: 100dvh; margin: auto; background: var(--card) }
 header, .heading, .row, #searchBox, .compose, .tabs { display: flex; align-items: center }
 header, .heading { justify-content: space-between; gap: 8px }
-header { border-top: 4px solid var(--brand); padding: 14px 18px 10px }
+header { border-top: 4px solid transparent; background: var(--band) top / 100% 4px no-repeat border-box; padding: 14px 18px 10px }
 .brand { color: var(--brand); text-decoration: none; font-size: 1.25rem }
 .brand span { color: var(--muted) }
 .who { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--card) }
@@ -37,15 +69,15 @@ main { padding: 4px 18px calc(90px + env(safe-area-inset-bottom)) }
 h1 { font-size: 1.375rem; margin: 10px 0 4px; overflow-wrap: anywhere }
 h2 { font-size: .9375rem; margin: 22px 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em }
 #refresh, #sync { display: grid; place-items: center; color: var(--muted); padding: 10px 12px; margin-right: -12px }
-#searchBox { margin: 6px 0; gap: 8px; padding: 0 10px; border: 1px solid #bdb8b2; border-radius: 10px; color: var(--muted) }
+#searchBox { margin: 6px 0; gap: 8px; padding: 0 10px; border: 1px solid var(--border); border-radius: 10px; color: var(--muted) }
 #searchBox input { flex: 1; min-height: 42px; color: var(--ink) }
 input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 #feedback:not(:empty), #notice:not(:empty), #network { color: var(--muted); font-size: .875rem; padding: 12px 0 }
-#network { background: #fff8f2; color: var(--ink); margin-bottom: 10px; padding: 12px; border: 1px solid var(--accent); border-radius: 14px }
+#network { background: var(--hover); color: var(--ink); margin-bottom: 10px; padding: 12px; border: 1px solid var(--accent); border-radius: 14px }
 .row { width: 100%; padding: 12px 0; text-align: left; gap: 12px; border-bottom: 1px solid var(--line); border-radius: 0; font-weight: 400 }
-.dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #b9b5b0 }
-.dot[data-state="online"] { background: #1f8f4e }
-.dot[data-state="busy"] { background: #c27c00 }
+.dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--border) }
+.dot[data-state="online"] { background: var(--success) }
+.dot[data-state="busy"] { background: var(--attention) }
 .detail { flex: 1; display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere }
 strong { font-size: 1rem; font-weight: 700 }
 small, .identifier { color: var(--muted); font-size: .8125rem; font-weight: 400 }
@@ -62,17 +94,17 @@ small, .identifier { color: var(--muted); font-size: .8125rem; font-weight: 400 
 #more, #back, #check, #older { color: var(--accent) }
 #back { margin: 0 0 -4px -14px }
 #syncStatus { color: var(--muted); font-size: .875rem }
-#history { margin-top: 10px }
-article { background: #ffe3cc; border-radius: 14px; padding: 10px 12px; margin: 8px 0 8px auto; max-width: 85%; font-size: .9375rem; line-height: 1.35 }
-article.incoming { margin-left: 0; margin-right: auto; background: #f1eeea }
+#history { margin-top: 10px; background: var(--thread) }
+article { background: var(--soft); border-radius: 14px; padding: 10px 12px; margin: 8px 0 8px auto; max-width: 85%; font-size: .9375rem; line-height: 1.35 }
+article.incoming { margin-left: 0; margin-right: auto; background: var(--card) }
 article p { overflow-wrap: anywhere; white-space: pre-wrap }
-article small { display: block; margin-top: 4px; font-size: .75rem; color: #58585d }
-article blockquote { margin: 0 0 8px; padding-left: 10px; border-left: 3px solid var(--accent); color: #58585d; font-size: .8125rem; overflow-wrap: anywhere }
+article small { display: block; margin-top: 4px; font-size: .75rem; color: var(--muted) }
+article blockquote { margin: 0 0 8px; padding-left: 10px; border-left: 3px solid var(--accent); color: var(--muted); font-size: .8125rem; overflow-wrap: anywhere }
 article blockquote > span:first-child { display: block; font-weight: 700 }
 .compose { gap: 8px; margin-top: 12px; align-items: flex-end }
-textarea { flex: 1; font-size: 1rem; line-height: 22px; min-height: 44px; max-height: 9rem; field-sizing: content; border: 1px solid #bdb8b2; border-radius: 10px; resize: vertical; padding: 10px }
+textarea { flex: 1; font-size: 1rem; line-height: 22px; min-height: 44px; max-height: 9rem; field-sizing: content; border: 1px solid var(--border); border-radius: 10px; resize: vertical; padding: 10px }
 .primary { background: var(--accent); color: var(--card) }
-.primary:not(:disabled):hover { background: #95310b }
+.primary:not(:disabled):hover { background: var(--strong) }
 .tabs {
     position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: var(--width);
     border-top: 1px solid var(--line); background: var(--card); padding-bottom: env(safe-area-inset-bottom);

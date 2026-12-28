@@ -199,6 +199,52 @@ $second = $tool($active['credential'], Operation::Send,
     ['request_id' => $f->id('push-second')] + $reply)['structuredContent']['result'];
 $simulated = $f->sql('SELECT 1 FROM delivery WHERE message_id = ?', [$second['id']])->fetchColumn();
 $f->check((bool) $simulated, 'A newer ordinary message waits');
+// Snapshot the same two incoming envelopes as independent work and as
+// reports replying to one GO. No work text may reach the lock screen.
+(function () use ($f,$push,$again,$ctx,$endpoint,$alertTarget,$first,$second,$original): void {
+    $later = $second['id'];
+    $saved = $f->sql('SELECT content, in_reply_to FROM message WHERE id=?',[$later])->fetch(PDO::FETCH_ASSOC);
+    $normal = static function (string $destination, bool $urgent) use ($f,$endpoint): int {
+        $f->check($destination === $endpoint && !$urgent,'Work follows the regular delivery rules');
+        return 201;
+    };
+    $expect = function (string $phase) use ($f,$push,$again,$ctx,$endpoint,$alertTarget,$normal): string {
+        $f->sql('UPDATE web_push SET last_delivery=NULL');
+        $again();
+        $f->check($push->tick($normal),'Work wake queued');
+        $receipt = (string) Uuid::v4();
+        $expected = $alertTarget+['phase'=>$phase];
+        $f->check($push->wake($ctx,$endpoint,$receipt) === $expected
+            && $push->wake($ctx,$endpoint,$receipt) === $expected,'Exact work phase and target on retry: '.$phase);
+        return $receipt;
+    };
+    $update = function (string $id,?string $parent,string $state) use ($f): void {
+        $content = ['text'=>'Private report','version'=>1,'type'=>'text',
+            'operation'=>['state'=>$state,'title'=>'Private operation','label'=>'Private reason','percent'=>35]];
+        $f->sql('UPDATE message SET content=?::jsonb, in_reply_to=? WHERE id=?',
+            [json_encode($content,JSON_THROW_ON_ERROR),$parent,$id]);
+    };
+    $update($later,null,'running');
+    $expect('start');
+    $update($later,$original['in_reply_to'],'running');
+    $expect('start');
+    $update($first,$original['in_reply_to'],'running');
+    $update($later,$original['in_reply_to'],'waiting');
+    $expect('progress');
+    $update($first,null,'running');
+    $update($later,$first,'running');
+    $expect('progress');
+    foreach (['completed','failed','cancelled'] as $state) {
+        $update($later,$first,$state);
+        $receipt = $expect('result');
+    }
+    $f->sql('UPDATE message SET silent=true WHERE id=?',[$later]);
+    $f->check(!$push->wake($ctx,$endpoint,$receipt),'A retry still honors silence');
+    foreach ([$first=>$original,$later=>$saved] as $id=>$row) {
+        $f->sql('UPDATE message SET content=?::jsonb, in_reply_to=?, silent=false WHERE id=?',
+            [$row['content'],$row['in_reply_to'],$id]);
+    }
+})();
 $f->sql('UPDATE message SET in_reply_to = NULL, content = content || ?::jsonb WHERE id = ?',
     ['{"form":[{"id":"choice","kind":"single","label":"Choice","options":["One","Two"]}]}', $first]);
 $f->sql('UPDATE web_push SET last_delivery = NULL');

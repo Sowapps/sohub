@@ -84,6 +84,7 @@ if in_part access1; then
 fi
 if in_part access2; then
     step php tests/access.php --offers
+    step php tests/access.php --launches
     step php tests/access.php --folders
     step python3 -IB tests/folder-agents.py
     step php tests/device-profile.php

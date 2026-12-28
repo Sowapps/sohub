@@ -1,5 +1,16 @@
 # Release scope and deferred work
 
+## Folder actions · v1.2.0-r31 development candidate · 28 December 2026
+
+One web, workstation and Android candidate. The v1.1 denominator remains 59 implemented needs. No stable publication. See [scenario checks](acceptance.md).
+
+- [Folder inspections](../protocol/launches.md) are opt-in. No grant, target, directory or fan-out is enabled by migration. Exercise isolated hosts first. Real remote provisioning, persistent terminal lifetimes and delegated participation require a separate decision.
+- [Boréal](../design/guide.md) applies to SoHub with the same SH paths. Account pages keep their identity. Appearance is local to this user and browser. The notification illustration can distinguish phases, while the status badge stays SH. Verify on a locked handset and check the reported version after installation.
+- [Progress](../protocol/operations.md) uses a compact bubble for one ongoing operation. Validate source labels and the new card and quota treatments with the operator. Test offline photos on physical Android, including a network change during suspension.
+- [Dictation](../dictation.md) has repeatable short, long and low-noise reference cases. Compare real French substitutions and unwanted trailing English on each provider with consent. A clean reference run cannot settle a user report.
+- Retain for the next design review the three-state lightning button outline, visible category shortcuts instead of the emoji category select, and live partial text for dictated comments. All future dictation surfaces should stream text by default and protect manual edits. Keep the existing selected, recent and frequent order.
+- Verify the authorized remote channel on its actual workstation independently of local fixture tests. No remote installation, new operator rights or automatic peer approval.
+
 ## Android continuity · v1.2.0-r30 development candidate · 28 December 2026
 
 One web, workstation and Android candidate. The v1.1 implementation denominator stays unchanged. No stable publication decision. See the [acceptance exercises](acceptance.md).

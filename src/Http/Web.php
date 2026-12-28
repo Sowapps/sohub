@@ -20,7 +20,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class Web
 {
-    private const string VERSION = 'v1.2.0-r30';
+    private const string VERSION = 'v1.2.0-r31';
     public const string RELEASE = self::VERSION;
     private const string ROOT = __DIR__.'/../../web/';
 
@@ -78,8 +78,18 @@ final readonly class Web
             }
             if (isset($result['contact']) || isset($result['quota'])) {
                 $language = $request->getPreferredLanguage(['en', 'fr']);
-                $result['title'] = json_decode(file_get_contents(self::ROOT.'locales/'.$language.'.json'), true)[isset($result['quota']) ? 'pushQuota'
-                    : (!empty($result['intervention']) ? 'pushPermission' : (!empty($result['reply']) ? 'pushReply' : 'pushTitle'))];
+                $key = match (true) {
+                    !empty($result['quota']) => 'pushQuota',
+                    !empty($result['intervention']) => 'pushPermission',
+                    !empty($result['reply']) => 'pushReply',
+                    default => match ($result['phase'] ?? null) {
+                        'start' => 'pushWorkStart',
+                        'progress' => 'pushWorkProgress',
+                        'result' => 'pushWorkResult',
+                        default => 'pushTitle',
+                    },
+                };
+                $result['title'] = json_decode(file_get_contents(self::ROOT.'locales/'.$language.'.json'), true)[$key];
             }
             return new JsonResponse((object) $result, 200, $headers);
         } catch (Fault $error) {
@@ -195,7 +205,9 @@ final readonly class Web
                 }
                 if ($request->getRealMethod() !== 'POST') return new Response('', 405, $headers);
                 $this->registry->admit($id);
-                $directory->request($this->registry->view($id), $body);
+                $parts = explode(' ', $body, 2);
+                $contact = $directory->request($this->registry->view($id), $parts[0], $parts[1] ?? null);
+                if ($contact !== null) return new JsonResponse(['contact' => $contact], 200, $headers);
                 return new Response('', 204, $headers);
             } catch (Fault $error) {
                 return new Response('', $error->status, $headers);
@@ -317,6 +329,9 @@ final readonly class Web
         $assets = ['manifest.webmanifest' => 'application/manifest+json', 'worker.js' => 'text/javascript',
             'transfer.js' => 'text/javascript',
             'icon-192.png' => 'image/png', 'icon-512.png' => 'image/png', 'signed-out.js' => 'text/javascript'];
+        foreach (['sh','permission','reply','quota','start','progress','result'] as $icon) {
+            $assets['notice-'.$icon.'.png'] = 'image/png';
+        }
         foreach ($assets as $name => $type) {
             if ($request->getPathInfo() === '/app/'.$name) {
                 if ($name === 'transfer.js' && $request->query->has('v')) {
@@ -379,11 +394,12 @@ final readonly class Web
                 'offer'=>$offers[0] ?? null], 200, $headers);
         }
         foreach (['network.js' => 'text/javascript', 'offer.js' => 'text/javascript', 'install.js' => 'text/javascript', 'scope.js' => 'text/javascript', 'app.css' => 'text/css', 'app.js' => 'text/javascript',
-            'phone.js' => 'text/javascript', 'launch.js' => 'text/javascript', 'share.js' => 'text/javascript', 'spoken.js' => 'text/javascript', 'peers.js' => 'text/javascript', 'preferences.js' => 'text/javascript', 'preferences.css' => 'text/css',
+            'phone.js' => 'text/javascript', 'launch.js' => 'text/javascript', 'share.js' => 'text/javascript', 'spoken.js' => 'text/javascript', 'peers.js' => 'text/javascript', 'theme.js' => 'text/javascript', 'preferences.js' => 'text/javascript', 'preferences.css' => 'text/css',
             'personal.js' => 'text/javascript', 'inbox.js' => 'text/javascript', 'inbox.css' => 'text/css',
             'device-profile.js' => 'text/javascript',
             'capture.js' => 'text/javascript', 'capture-live.js' => 'text/javascript', 'capture.css' => 'text/css',
             'cancel.js' => 'text/javascript', 'terminal-draft.js' => 'text/javascript',
+            'folder-runs.js' => 'text/javascript', 'folder-runs.css' => 'text/css',
             'quota.js' => 'text/javascript', 'quota.css' => 'text/css', 'sessions.js' => 'text/javascript', 'sessions.css' => 'text/css', 'touch.js' => 'text/javascript', 'touch.css' => 'text/css', 'pictures.js' => 'text/javascript', 'dictation.js' => 'text/javascript', 'recorder.js' => 'text/javascript',
             'conversation.css' => 'text/css', 'conversation.js' => 'text/javascript', 'messages.js' => 'text/javascript',
             'thread-drawer.css' => 'text/css', 'thread-drawer.js' => 'text/javascript',

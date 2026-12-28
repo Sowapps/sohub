@@ -149,8 +149,17 @@ def main():
     parser.add_argument('assignment',nargs='?')
     parser.add_argument('--write',action='store_true')
     parser.add_argument('--detach',action='store_true')
+    parser.add_argument('--wait-for-plan',metavar='PLAN',help='Wait for renewed capacity before starting this new assignment')
     args = parser.parse_args()
-    limits()
+    if args.wait_for_plan:
+        if not args.assignment:
+            parser.error('A specific approved assignment is required')
+        if not args.detach:
+            import runpy
+            quota = runpy.run_path(str(ROOT/'scripts/dev/quota.py'))
+            quota['wait_once'](ROOT/'local/supervisor','claude',args.wait_for_plan,quota['read_claude'])
+    if not (args.detach and args.wait_for_plan):
+        limits()
     if not args.assignment:
         return
     if not re.fullmatch('[a-z][a-z0-9-]{0,40}',args.assignment):
@@ -164,7 +173,12 @@ def main():
         socket = root/'team.sock'
         cmd = ['tmux','-S',str(socket),'-f','/dev/null','new-session','-d','-s',args.assignment,
                '-c',str(ROOT),sys.executable,'-IB',str(Path(__file__).resolve()),args.assignment]
+        if args.wait_for_plan:
+            cmd.extend(['--wait-for-plan',args.wait_for_plan])
         sp.run(cmd+(['--write'] if args.write else []),env=ENV,timeout=10,check=True)
+        if args.wait_for_plan:
+            print('Assignment scheduled. Check capacity and status before any retry.')
+            return
         for _ in range(60):
             if (job/'status.json').is_file():
                 print('Assignment started',args.assignment)

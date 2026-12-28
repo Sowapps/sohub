@@ -1,6 +1,8 @@
 # Visual system · proposal
 
-## [Boréal color review](boreal-r30.html)
+## [Boréal in SoHub](boreal-r30.php)
+
+Keep the mode pairs in `web/app.css`. Use a blue primary action, a sea-green success state and a thin gradient across the header. Derive line, muted text, field border, outgoing message and secondary surfaces from the mode bases. Use the surface color for text on filled primary controls. Apply the browser's native color scheme to fields and menus. Keep a visible focus ring and underline the pressed choice so selection survives forced colors. These roles supersede the warm palette in earlier SoHub examples. The account service keeps its original palette.
 
 The installed SVG supplies the geometry. Only the first stroke changes color. Keep drawing names singular and describe all actions separately in the catalogue. Test the SVG paths against the installed asset at each review.
 
@@ -39,7 +41,7 @@ Use the existing handle on sheets. While dragging, the surface moves with the po
 
 ## [Send timing](session-r24.html#modes)
 
-Use one 44 px target. A clock waits for idle, a filled orange bolt requests guidance, and a list sends to the client's own queue. Give each a spoken name and a text equivalent in session details. A two-state client skips the list. Keep the single override row and existing composer geometry.
+Use one 44 px target. A clock waits for idle, a filled accent bolt requests guidance, and a list sends to the client's own queue. Give each a spoken name and a text equivalent in session details. A two-state client skips the list. Keep the single override row and existing composer geometry.
 
 ## [Mobile session controls](session-r24.html)
 
@@ -75,12 +77,12 @@ Use the [recent conversation](recent-aq.md), [right drawer](drawer-aq.md) and [v
 
 [Screen reference](index.html?p=0) · [Conversation](index.html?p=2) · [Form](index.html?p=12) · [Component sheet](index.html?p=16)
 
-Keep the supplied design's white canvas, burnt-orange top rule, two-tone wordmark, compact rows, question cards and four mobile tabs. Use sample organization data only. The dark review bar belongs to the mockup. Production navigation contains only released, permitted destinations.
+Keep the supplied layout with a mode-specific canvas, a blue to sea-green top rule, two-tone wordmark, compact rows, question cards and four mobile tabs. Use sample organization data only. The dark review bar belongs to the mockup. Production navigation contains only released, permitted destinations.
 
 | Foundation | Rule |
 | --- | --- |
-| Color | Accent #c2410c for primary actions, focus and selected navigation. White #ffffff, surround #f4f1ed, text #1d1d1f, secondary #605e5c, separators #e6e2dd. Incoming #f1eeea, outgoing #ffe3cc, question #fff8f2. |
-| Meaning | Green #176b3e, amber #885400, red #ad2727. Pair each state with text. Neutral means unknown or unavailable. Never use a dot alone to communicate status. |
+| Color | Use the primary color for actions, focus and selected navigation. Show incoming messages on the card surface and outgoing messages on the soft surface. |
+| Meaning | Use success, attention and critical colors. Pair each state with text. Neutral means unknown or unavailable. Never use a dot alone to communicate status. |
 | Type | System sans. Title 22 px, section 15 px, row and input 16 px, body 15 px, metadata 13 px. Use monospace only for terminal content and codes. Localize labels separately from stable values. |
 | Geometry | 4 px rhythm, 18 px phone gutters, 12 px row gaps, 14 px card padding, 10 px controls and 14 px bubbles. Aim for 44 px controls. Keep the primary action close to its input. |
 | Layout | Mobile single column with bottom navigation. At 860 px introduce a persistent navigation column. At 1100 px add the conversation directory beside the thread. Constrain reading width and keep forms in the same order. |
@@ -110,7 +112,7 @@ Show only permitted controls. Use the existing form controls for host enrollment
 
 Keep the existing device review card, list rows, title, labels and confirmation styles. Describe the phone and the current organization before activation. A one-use code is selectable, disappears when closed and never belongs in the address bar. Show waiting, expired or refused and confirmed states. A failed proof never displays account details. Show installation guidance near devices. Offer notifications separately after activation, with a specific user gesture and a way to turn them off. On account change clear the previous view, dialogs and drafts before showing the next account. Keep lock-screen alerts generic. Reopen only an authorized conversation.
 
-The home screen icon uses the orange and ink initials from the wordmark on white. Keep the installation help and optional notification controls together in the access view. Refusal and missing support leave the conversation available. The lock screen preview contains only the product and a generic message notice.
+The home screen icon uses the blue and ink initials from the wordmark on white. Keep the installation help and optional notification controls together in the access view. Refusal and missing support leave the conversation available. The lock screen preview contains only the product and a generic message notice.
 
 ## Identity pages
 
@@ -180,13 +182,13 @@ The [composer](composer.html) expands to at least two lines on focus, before inp
 
 ### Activity and questions
 
-Use the existing compact 44 px heading. Stack one short 13 px status and an ellipsized name inside its details button. Use green for observed availability, blue #215692 for work, amber for local intervention, red for an observed failure and neutral for missing evidence. Always include a label. Keep the last-check time, input capability and signal reliability in details. Use secondary text for the server and folder. Offline, expiry and unknown outrank the last active color. A change must never shift focus. The details dialog separates recent evidence of a link from inferred activity and expected input handling. Use a short queue reason on recorded outgoing messages. Never claim immediate delivery from a status indication.
+Use the existing compact 44 px heading. Stack one short 13 px status and an ellipsized name inside its details button. Use green for observed availability, the primary blue for work, amber for local intervention, red for an observed failure and neutral for missing evidence. Always include a label. Keep the last-check time, input capability and signal reliability in details. Use secondary text for the server and folder. Offline, expiry and unknown outrank the last active color. A change must never shift focus. The details dialog separates recent evidence of a link from inferred activity and expected input handling. Use a short queue reason on recorded outgoing messages. Never claim immediate delivery from a status indication.
 
 Use the warm question surface, a 1 px accent border, 14 px radius and 12 px gaps. Use native text inputs, selects and labelled checkboxes. Keep labels above text and select fields. Expose required fields in text. Keep validation messages adjacent and put the primary submit action inside the card. Swap the action for a status after expiry or an answer. While awaiting confirmation, prevent a second click.
 
 ## Ordered conversations · 24 December
 
-Keep the account identity independent. Sowapps retains its #ff5f00 accent, white card, type and sign-in controls. Collapse the introductory panel on small screens, keeping the brand and app destination. SoHub uses its existing burnt orange #c2410c for actions, #fff1e7 for soft controls, #1d1d1f for text and a quiet neutral separator. Conversation rows have a 40px initial, labelled activity, one preview line, a local time and a compact unread badge. Keep history in a separate labelled section. Never use color alone for availability.
+Keep the account identity independent. Sowapps retains its #ff5f00 accent, white card, type and sign-in controls. Collapse the introductory panel on small screens, keeping the brand and app destination. SoHub uses the Boréal action color, soft controls, ink and a quiet neutral separator. Conversation rows have a 40px initial, labelled activity, one preview line, a local time and a compact unread badge. Keep history in a separate labelled section. Never use color alone for availability.
 
 At rest the mobile composer is one row. On focus move actions into a 44px toolbar above a full-width editor, with one full-width Send control below, at least 44px high. Group the image strip and quoted message above the tools. Limit motion to 140ms, honor reduced motion and keep composing after send. Only show supported actions. Keep a scrollable transcript with the latest message in view. Allow the toolbar to scroll horizontally before shrinking targets.
 
@@ -281,9 +283,9 @@ Android entry uses native focus. For a tap that landed during a protected draft 
 
 ### Personal preferences and delivery · AC
 
-[Interactive reference](preferences.html) for the operator-approved settings flow, 24 December. Use the existing SoHub surfaces, ink, muted text, line and burnt orange accent. Keep Messages, Devices and Settings in the same order wherever permitted. Personal defaults, this device, installation, notifications and personal credentials come first. Use a distinct Administration heading for permitted organization, enrollment and installation controls. The identity provider remains separate.
+[Interactive reference](preferences.html) for the operator-approved settings flow, 24 December. Use the existing SoHub surfaces, ink, muted text, line and blue accent. Keep Messages, Devices and Settings in the same order wherever permitted. Personal defaults, this device, installation, notifications and personal credentials come first. Use a distinct Administration heading for permitted organization, enrollment and installation controls. The identity provider remains separate.
 
-Use a 44 px minimum target and a compact switch with a sliding white thumb, neutral track when off and orange when on. Give the account switch a visible label and explanation. Beside the attachment tools in a compatible conversation, show a lightning symbol and switch for the continuing preference. Do not add a row, crowd the heading or shrink the focused editor. Changing this switch affects this conversation. Open conversation details to select the account default again or explicitly choose either mode. A selection under the plus menu overrides only the next submission. Only a temporary override gets a removable reminder. Hide these controls on unsupported or read-only conversations. Never promise that a busy client will act before it accepts the guidance.
+Use a 44 px minimum target and a compact switch with a sliding thumb in the surface color, a neutral track when off and blue when on. Give the account switch a visible label and explanation. Beside the attachment tools in a compatible conversation, show a lightning symbol and switch for the continuing preference. Do not add a row, crowd the heading or shrink the focused editor. Changing this switch affects this conversation. Open conversation details to select the account default again or explicitly choose either mode. A selection under the plus menu overrides only the next submission. Only a temporary override gets a removable reminder. Hide these controls on unsupported or read-only conversations. Never promise that a busy client will act before it accepts the guidance.
 
 Apply edits locally at once. Show a short pending or retry state and keep edits usable while the server is slow. Sharing changes take effect on the server only after the rights and current revision are verified. Preserve different edits, name the server choice, and offer an explicit choice between saving the local draft and retaining the server version. Do not show credentials, identifiers or transport details as labels.
 
@@ -330,9 +332,9 @@ Use the existing fieldset, a neutral disabled button, no hover flash, and a text
 
 Use a single compact summary per message with a 44 px hit area, one total per identical symbol and a separate outline comment mark. Allow wrapping inside details, truncate only the summary, and expose a text alternative. The sheet uses the existing surface and contrast tokens, visibly selected quick choices, an input accepting additional keyboard emoji and a counted optional comment. Keep one primary save button. Removing the last symbol clears that participant's comment on save. Announce stale or refused changes inline. No reaction acts as an approval.
 
-## [Boréal workshop and icon inventory](boreal-r29.php)
+## [Boréal workshop and icon inventory](boreal-r30.php)
 
-One set of semantic color roles derives from mode-specific bases. Indigo identifies the primary action, mint confirms a positive state and lavender distinguishes outgoing messages. System mode observes the device while open. Use the same values for the same meaning. Validate text at 4.5:1 and control boundaries, focus and meaningful non-text at 3:1. Keep explicit status labels in both modes. Keep the product palette until operator approval.
+One set of semantic color roles derives from mode-specific bases. A blue tint distinguishes outgoing messages. System mode observes the device while open. Use the same values for the same meaning. Validate text at 4.5:1 and control boundaries, focus and meaningful non-text at 3:1. Keep explicit status labels in both modes.
 
 The [icon catalog](guide.md#theme-preview-and-icon-ownership) stores each shape once with its application uses in English and a default 24-unit view. The consumer controls size, stroke and state. Sender data can select only an allowed action kind. Native status icons use the SH silhouette. A small event marker in the lower right of the larger notification artwork is a proposal only. The session name identifies the sender.
 

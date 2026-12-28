@@ -1,7 +1,20 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # Starting an agent or task on another device
 
-**Design only.** A person, an application or another agent can ask an authorized device to start a declared task or agent. The requester chooses who can follow it and how they can participate, within existing grants. The requester gets a tracking reference immediately. A closing phone tab or an MCP timeout does not determine the lifetime of the work.
+## Implemented subset in the r31 candidate
+
+`launches.list.v1`, `launches.request.v1` and `launches.respond.v1` share a [closed contract](../../src/Protocol/LaunchContract.php) through the registry, web and MCP. They are separate from session tools. A grant requires explicit allowed operations and a matching profile grant for that context. Each profile belongs to one organization and actor. The same owner can be granted separate contexts to follow work across devices. The service grants no access at install time.
+
+The installed contract `inspect.files.v1` accepts a file type (documents or images), lists at most 1,000 visible immediate regular files, skips symbolic links and asks whether to add a count. Keep the root and definition on the trusted inspection host. No command, remote folder path, free-form participant or executable input is accepted.
+
+1. An installer provisions the profile, ordered members and grants in the [launch tables](../../database/063_folder_runs.sql). Each profile represents one target, a group, an authorized network subset or an explicitly declared all-member action. Change the profile revision on edits and rotate the definition on any change to the installed root. Renew liveness separately. Poll only on trusted, explicitly configured hosts with access to the same database. No public remote worker transport is provided here.
+2. Select an available offer and return its exact ID and revision with the kind in a write envelope, expiring within five minutes. Reuse the complete envelope after a lost receipt. The request returns one recorded item per selected host. An unavailable broadcast member has its own confirmed pre-start failure. A single-target selection never expands on failure.
+3. [One bounded worker pass](../../scripts/inspect-folder.php) reads local SOHUB_INSPECTION_PROFILE, SOHUB_INSPECTION_HOST, SOHUB_INSPECTION_DEFINITION and SOHUB_INSPECTION_ROOT plus database configuration. Each call checks current authority. A committed claim precedes the read. A lost result becomes unknown after a minute. Only a confirmed failure can be retried on the same host by a fresh decision.
+4. Read by run ID and page the output using the returned cursor. Respond with the current run revision and yes, no, stop or retry. A stop request needs host confirmation. Query history by folder, author, state and UTC day. The test exercises independent processes on one development host with separate roots and PostgreSQL, plus a substitute reader.
+
+## Wider design
+
+The following describes the broader target. A person, an application or another agent can ask an authorized device to start a declared task or agent. The requester chooses who can follow it and how they can participate, within existing grants. The requester gets a tracking reference immediately. A closing phone tab or an MCP timeout does not determine the lifetime of the work.
 
 ## What exists today
 
@@ -11,7 +24,7 @@
 | [Session action](actions.md) | Validated inputs, receipt, task, question, result and cancellation request. | The original human owner selects a single **running** session. The execution schema requires its contact ID. Its claim protects a task in that session. |
 | [Protocol](README.md#identities-and-targets) | Authenticated actor, organization, one destination, versioned contract, request identity, deadline and revision. | The registry must first advertise the operation. Neither a chat message nor permission to send one authorizes a launch. |
 
-A distributed request changes the executor and the scope of the effect. Do not overload `actions.execute.v1`, the folder observation or a peer notice. A new operation can use the existing envelope without changing its major. No endpoint, client capability or grant is added here.
+A distributed request changes the executor and the scope of the effect. Do not overload `actions.execute.v1`, the folder observation or a peer notice. A new operation can use the existing envelope without changing its major. Only the subset above has an implemented operation.
 
 ## Proposed selection
 

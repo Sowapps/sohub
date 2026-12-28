@@ -5,7 +5,7 @@ declare(strict_types=1);
 // Runs after forms.php with the same session, phone and helpers.
 use Sowapps\SoHub\Protocol\Operation;
 
-$lots = [['name' => '1 · Search', 'result' => 'Find by title', 'duration' => '10 min']];
+$lots = [['name' => '1 · Search', 'result' => 'Find by title', 'duration' => '10 min', 'style' => 'opening']];
 $planOf = static fn (string $key, int $version, array $more = []) => $more + ['key' => $key, 'version' => $version,
     'title' => 'Find a document', 'objective' => 'Read it from the phone', 'duration' => '25–40 min', 'progress' => '40 % → 55 %', 'lots' => $lots];
 $decision = static fn (array $plan, array $more = []) => [$more + ['id' => 'decision', 'label' => 'Plan '.$plan['key'].' · version '.$plan['version'],
@@ -19,6 +19,7 @@ foreach ([
     'plan with another identifier' => $decision($planOf('AB', 1), ['id' => 'choice']),
     'optional plan' => $decision($planOf('AB', 1), ['required' => false]),
     'plan beside another question' => [...$decision($planOf('AB', 1)), $questions[0]],
+    'unknown lot style' => $decision($planOf('AB', 1, ['lots' => [['name'=>'A','duration'=>'1','result'=>'B','style'=>'fake']]])),
     'plan without lots' => $decision($planOf('AB', 1, ['lots' => []])),
     'plan with a line break' => $decision($planOf('AB', 1, ['title' => "Two\nlines"])),
     'plan with an unknown field' => $decision($planOf('AB', 1, ['command' => 'deploy'])),

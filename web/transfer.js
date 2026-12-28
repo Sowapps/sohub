@@ -178,6 +178,9 @@ const transmission = (() => {
                 continue;
             }
             if (!valid(record.id)) return;
+            // A page can commit photos while offline. Keep the wakeup pending
+            // without attempting a key fetch or consuming a retry.
+            if (navigator.onLine === false) throw new Error('offline');
             if (!key) {
                 const response = await exchange(view,'outbox-key');
                 key = await crypto.subtle.importKey('raw',await response.arrayBuffer(),'AES-GCM',false,['decrypt','encrypt']);

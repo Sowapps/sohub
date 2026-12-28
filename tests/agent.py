@@ -102,9 +102,15 @@ with tempfile.TemporaryDirectory() as root:
         with patch.dict(module,resolve=Mock(side_effect=[target,target,changed])):
             publish.side_effect=[subprocess.CompletedProcess([],1)]
             refused(lambda:announce(b'Checking recovery\n5 min, finish 10:42'))
+        with patch.object(sys,'stdin',io.TextIOWrapper(io.BytesIO(b'{"text":"Download"}'))):
+            expiry=time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(time.time()+23*3600))
+            publish.side_effect=[subprocess.CompletedProcess([],0)]
+            assert call(['actions',contact,str(uuid.uuid4()),expiry])==0
+            assert publish.call_args.args[0][-1]=='--actions'
+            refused(lambda:call(['post',contact,str(uuid.uuid4()),expiry]))
         target = changed
         refused(post)
-        assert publish.call_count==12
+        assert publish.call_count==13
 print('Agent routing, wrong caller, wrong answer, changed binding and explicit post passed.')
 
 # Exercise the real PHP command against a local fixture that never admits the
@@ -152,6 +158,10 @@ with tempfile.TemporaryDirectory(prefix='sh-') as tmp:
             proposal=json.loads(module['proposal'](json.dumps(dict(plan,version=revision,title='Mobile launch')).encode()))
             assert proposal['text'].splitlines()[0] == heading
             assert proposal['form'][0]['label'] == 'Plan T · version '+str(revision)
+        styled=dict(plan,lots=[dict(plan['lots'][0],style='opening')])
+        assert json.loads(module['proposal'](json.dumps(styled).encode()))['form'][0]['plan']==styled
+        styled['lots'][0]['style']='unknown'
+        refused(lambda: module['proposal'](json.dumps(styled).encode()))
         packed=module['proposal'](json.dumps(dict(plan=plan,reply=str(uuid.uuid4()),message='**Report**',
                                                 images=[str(uuid.uuid4())])).encode())
         command[4]=str(uuid.uuid4())

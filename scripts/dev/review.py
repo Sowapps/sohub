@@ -180,12 +180,13 @@ def main(phase):
         return
     if record.get('verified')!=head:
         sys.exit('This revision has no acceptance record.')
-    sp.run([sys.executable,'-IB','scripts/dev/authority.py','publish'],cwd=ROOT,check=True)
+    sp.run([sys.executable,'-IB','scripts/dev/authority.py','close' if phase == 'close' else 'publish'],cwd=ROOT,check=True)
     if phase in ('close','suspend'):
         review=record['review']
         low,high=review['minutes']
         elapsed=(time.time()-review['started'])/60
-        print(f'Elapsed {elapsed:.1f} min vs {low}–{high}.',
+        estimate = str(low) if low == high else f'{low}–{high}'
+        print(f'Elapsed {elapsed:.1f} min vs {estimate}.',
               'Recalibrate the next comparable plan.' if not low<=elapsed<=high else 'Within estimate.')
         if review.get('follow_up'):
             print('Carry unresolved improvements forward before archiving.')

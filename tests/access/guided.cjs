@@ -17,7 +17,7 @@ module.exports = async function guided(context, base) {
     activity('working');
     const plan = version => ({key:'AB',version,title:'Retrouver un document depuis le téléphone',objective:'Lire un fichier sans ordinateur',
         duration:'25–40 min',progress:'40 % → 55 %',lots:[{name:'1 · Recherche',result:'Trouver par titre et par date',duration:'10–15 min'},
-            {name:'2 · Livraison',result:'Essais puis mise en service',duration:'15–25 min'}]});
+            {name:'2 · Livraison',style:'opening',result:'Essais puis mise en service',duration:'15–25 min'}]});
     let second = 0;
     const stamp = () => new Date(Date.now()-60000+1000*second++).toISOString();
     const proposal = version => ({id:crypto.randomUUID(),contact_point_id:point.id,direction:'incoming',created_at:stamp(),
@@ -70,6 +70,7 @@ module.exports = async function guided(context, base) {
         assert(await page.locator('#draft').isEnabled());
         assert.equal(await page.locator('article .messageBody:visible').count(),0);
         assert.equal(await cards.first().locator('.planLots li').count(),2);
+        assert.equal(await cards.first().locator('.planLots li.openingLot').count(),1);
         const box = await go(cards.first()).boundingBox();
         assert(box.height >= 44 && box.width > 200);
         assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
@@ -164,7 +165,7 @@ module.exports = async function guided(context, base) {
         otherWindows.push({...quota,minutes:300,remaining:0,threshold:1});
         await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
         await warning.waitFor();
-        assert.match(await warning.innerText(),/Quota épuisé.*Se renouvelle/s);
+        assert.match(await warning.innerText(),/Quota épuisé/);
         assert.equal(await receipt.innerText(),require('../../web/locales/fr.json').waitWorking);
         assert.equal(sends.length,1);
         await warning.locator('button').click();
@@ -260,14 +261,15 @@ module.exports = async function guided(context, base) {
         quota = {...quota,remaining:4,threshold:5};
         await page.reload();
         await warning.waitFor();
-        assert.match(await warning.innerText(),/reste 4.*forge.*Relevé/s);
+        assert.match(await warning.innerText(),/reste 4/);
 
         // An open warning and the card stop presenting an old value as current.
         const claude = card.locator('section').first(), stale = require('../../web/locales/fr.json').quotaStale;
         quota = {...quota,observed:Math.floor(Date.now()/1000)-3600};
         await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
         await page.waitForFunction(()=>/Reste inconnu/.test(document.querySelector('#quotaNotice')?.textContent));
-        assert.match(await warning.innerText(),/Dernière valeur connue : 4/);
+        assert.match(await warning.innerText(),/Reste inconnu/);
+        assert.match(await claude.innerText(),/Dernière valeur connue : 4/);
         assert.match(await claude.innerText(),/Relevé ancien/);
         assert((await claude.innerText()).includes(stale));
         await shot('quota-old');

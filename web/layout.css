@@ -12,7 +12,7 @@ header { gap: 12px; border-bottom: 1px solid var(--line) }
 #access h2 { font-size: .8125rem; margin-top: 22px }
 #access .intro { color: var(--muted); margin: 0 0 20px }
 #access .card {
-    background: white; padding: 18px; border: 1px solid var(--line); border-radius: 14px; margin: 14px 0;
+    background: var(--card); padding: 18px; border: 1px solid var(--line); border-radius: 14px; margin: 14px 0;
 }
 #access .card label { gap: 6px; font-weight: 600; font-size: .9375rem }
 #access .card input { font-size: 1rem; font-weight: 400 }
@@ -25,7 +25,7 @@ header { gap: 12px; border-bottom: 1px solid var(--line) }
 #access .row:last-child { border-bottom: none; padding-bottom: 4px }
 #access .actions { max-width: 100% }
 #access .actions button { padding: 8px 12px }
-#access button:not(.primary, [role=switch], #connection button):hover { background: #fff8f2; border-color: var(--accent) }
+#access button:not(.primary, [role=switch], #connection button):hover { background: var(--hover); border-color: var(--accent) }
 #install button { margin-top: 10px }
 #install p { color: var(--muted); font-size: .9375rem }
 .setup main { padding-bottom: 32px }
@@ -46,8 +46,8 @@ header { gap: 12px; border-bottom: 1px solid var(--line) }
         padding: 13px 9px; border-radius: 10px; color: var(--ink); overflow-wrap: anywhere;
     }
     .shell .tabs svg { margin: 0; flex: none }
-    .shell .tabs [aria-current] { background: #fff1e5; color: var(--accent) }
-    .shell .tabs a:hover { background: #fff8f2 }
+    .shell .tabs [aria-current] { background: var(--soft); color: var(--accent) }
+    .shell .tabs a:hover { background: var(--hover) }
     .shell article { max-width: 78% }
     #access h1 { font-size: 1.75rem }
     #access .card { padding: 22px }
@@ -66,14 +66,14 @@ header { gap: 12px; border-bottom: 1px solid var(--line) }
     #conversation:not([hidden]) { grid-area: 2 / 2; min-width: 0; padding: 16px 26px 22px; overflow: hidden auto }
     #conversation #back { align-self: flex-start }
 }
-#connection .card { margin-block: 14px; padding: 18px; border-radius: 14px; border: 1px solid #f3d9c4; background: #fff8f2; overflow-wrap: anywhere }
+#connection .card { margin-block: 14px; padding: 18px; border-radius: 14px; border: 1px solid var(--line); background: var(--hover); overflow-wrap: anywhere }
 #connection h2 { font-size: .8125rem; margin: 0 0 10px }
 #connection p:not(:empty) { font-size: .9375rem; line-height: 1.45; margin: 8px 0 }
 #connection p.meta { font-size: .8125rem; color: var(--muted) }
 #connection .offerSharing { display: grid; gap: 4px; margin-block: 10px; font-size: .875rem; font-weight: 600 }
 #connection .offerSharing select { width: 100%; min-height: 44px }
-#connection button { background: var(--accent); color: white; margin-top: 6px; border: none }
-#connection button:not(:disabled):hover { background: #95310b }
+#connection button { background: var(--accent); color: var(--card); margin-top: 6px; border: none }
+#connection button:not(:disabled):hover { background: var(--strong) }
 
 .accessEnded { max-width: 430px; margin: 12vh auto 0 }
 .accessEnded a { display: block; min-height: 44px; margin-top: 20px; padding: 12px; text-decoration: none; font-weight: 600; border-radius: 10px }
@@ -88,7 +88,7 @@ header { gap: 12px; border-bottom: 1px solid var(--line) }
     #connection button { transition: opacity .14s ease }
 }
 #inboxStatus { display:none }
-#access #refreshDelay { font-size:.8125rem; color:#8d370b }
+#access #refreshDelay { font-size:.8125rem; color:var(--attention) }
 main:not(#access) #refreshDelay {
     position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
 }
@@ -96,12 +96,12 @@ main:not(#access) #refreshDelay {
 button[data-sync] { position:relative }
 button[data-sync]:not([data-sync=idle])::before, button[data-sync=updating]::after {
     content:""; position:absolute; inset:3px 5px; margin:auto; width:36px; height:36px; box-sizing:border-box;
-    border-radius:50%; border:2.5px solid #f6cdb8; pointer-events:none;
+    border-radius:50%; border:2.5px solid var(--line); pointer-events:none;
 }
 button[data-sync=updating]::after { border-color:var(--accent) transparent transparent; animation:syncTurn 1s linear infinite }
-button[data-sync=delayed]::before { border-color:#b07800 }
-button[data-sync=offline]::before { border-color:#76736f }
-button[data-sync=failed]::before { border-color:#ad2727 }
+button[data-sync=delayed]::before { border-color:var(--attention) }
+button[data-sync=offline]::before { border-color:var(--muted) }
+button[data-sync=failed]::before { border-color:var(--critical) }
 button[data-sync=failed] { animation:syncRefused .36s }
 button[data-sync] svg { transition:transform .14s ease-out }
 button[data-sync]:enabled:active svg { transform:scale(.86) }
@@ -114,7 +114,7 @@ button[data-sync]:enabled:active svg { transform:scale(.86) }
 }
 .tabs [data-new] { position:relative }
 .tabs [data-new]::after {
-    content:""; position:absolute; width:10px; height:10px; border:2px solid white;
+    content:""; position:absolute; width:10px; height:10px; border:2px solid var(--card);
     background:var(--accent); top:6px; left:calc(50% + 5px); border-radius:50%;
 }
 @media(min-width:860px) {
@@ -122,4 +122,4 @@ button[data-sync]:enabled:active svg { transform:scale(.86) }
 }
 
 .shell :is(button:enabled,a[href]):active { filter:brightness(.86) }
-.shell :is(button:enabled:not(.primary),a[href]):active { background-color:#fae3d8 }
+.shell :is(button:enabled:not(.primary),a[href]):active { background-color:var(--soft) }

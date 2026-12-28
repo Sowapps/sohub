@@ -1,0 +1,37 @@
+/* @author Florent HAZARD <f.hazard@sowapps.com> */
+.folderRuns, .folderRuns article, .folderRuns .runList {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+}
+.folderRuns { margin-top: 12px; color: var(--ink) }
+.folderRuns article {
+    padding: 12px;
+    background: var(--card);
+    border-radius: 16px;
+    border: 1px solid var(--line);
+}
+.folderRuns [hidden], .folderRuns p:empty { display: none }
+.folderRuns h2 { font-size: 1rem; margin: 0 }
+.folderRuns p { margin: 0 }
+.folderRuns small { display: block; color: var(--muted); font-weight: 500 }
+.folderRuns .runRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between }
+.folderRuns :is(button,input,textarea), #placeFilter .folderRuns select {
+    box-sizing: border-box;
+    background-color: var(--card);
+    min-height: 44px;
+    min-width: 0;
+    max-width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    color: var(--ink);
+    font-size: 1rem;
+    font-family: inherit;
+}
+.folderRuns :is(button,input,textarea) { padding: 8px 10px }
+.folderRuns button { color: var(--accent); font-weight: 600; text-align: start; white-space: normal; overflow-wrap: anywhere }
+.folderRuns button.runPrimary:enabled { color: var(--card); background: var(--accent); text-align: center }
+.folderRuns button:disabled { color: var(--muted) }
+.folderRuns .runQuestion, .folderRuns textarea { background: var(--soft); border-radius: 8px; padding: 8px }
+.folderRuns textarea { font: .9rem/1.5 monospace; resize: vertical; width: 100%; user-select: text }
+.folderRuns progress { flex: 1; min-width: 0; accent-color: var(--accent) }
