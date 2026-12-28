@@ -265,7 +265,7 @@ final readonly class TmuxEditor
     }
 
     // Never use copy-mode key bindings on a synchronized pane, selection or search.
-    private const string HISTORY = '#{pane_in_mode}|#{pane_mode}|#{synchronize-panes}|#{selection_present}|#{search_present}|#{scroll_position}|#{copy_cursor_x}|#{copy_cursor_y}|#{session_attached}';
+    private const string HISTORY = '#{pane_in_mode}|#{pane_mode}|#{synchronize-panes}|#{selection_present}|#{selection_active}|#{search_present}|#{scroll_position}|#{copy_cursor_x}|#{copy_cursor_y}|#{session_attached}|#{window_active_clients}';
 
     public function scrolled(): ?string
     {
@@ -273,9 +273,14 @@ final readonly class TmuxEditor
         return str_starts_with($mode, '1|copy-mode|') ? $mode : null;
     }
 
+    private static function resumable(?string $mode): bool
+    {
+        return $mode !== null && preg_match('/^1\|copy-mode\|0\|0?\|0?\|0?\|\d+\|\d+\|\d+\|\d+\|\d+$/D', $mode) === 1;
+    }
+
     public static function abandoned(?string $place): bool
     {
-        return $place !== null && preg_match('/^1\|copy-mode\|0\|0?\|0?\|\d+\|\d+\|\d+\|0$/D', $place) === 1;
+        return self::resumable($place) && str_ends_with($place, '|0|0');
     }
 
     /** No Escape or text reaches the client. A failed receipt is not a refusal. */
@@ -283,7 +288,7 @@ final readonly class TmuxEditor
     {
         if (!$this->readable()) return false;
         $mode = $this->scrolled();
-        if ($mode === null || !preg_match('/^1\|copy-mode\|0\|0?\|0?\|\d+\|\d+\|\d+\|\d+$/D', $mode)
+        if (!self::resumable($mode)
             || ($automatic !== null && ($mode !== $automatic || !self::abandoned($mode)))
             || hrtime(true) >= $until) return false;
         [, , $leader] = explode('/', $this->process);

@@ -338,11 +338,11 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
     }
 
     /** Only an unchanged, unobserved history qualifies. Never submit in the poll that closes it. */
-    public function readingHistory(int $delay = 60): bool
+    public function readingHistory(bool $immediate = false): bool
     {
         $editor = $this->log->editor;
         $place = $editor->scrolled();
-        if ($this->forgotten($this->place, $editor::abandoned($place) ? $place : null, $delay)) {
+        if ($this->forgotten($this->place, $editor::abandoned($place) ? $place : null, $immediate ? 10 : 60)) {
             $this->place = null;
             if ($this->session->active() && $this->session->binding === $editor->target) {
                 $this->log->verify();
@@ -395,7 +395,7 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
             return false;
         }
         if ($delivery !== null) {
-            if ($this->readingHistory($guideAt !== null ? 10 : 60)) return false;
+            if ($this->readingHistory($guideAt !== null)) return false;
             $protected = $this->protectEditor($guideAt);
             // Follow the text during a turn as well, so that a series does not start its wait again each time.
             if (!$protected) $draft = $this->leftDraft($guideAt);

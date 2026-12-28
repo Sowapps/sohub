@@ -140,13 +140,19 @@ try {
     $check(str_contains($editor->liveFrame()[0] ?? '', 'Ready') && $history() === $place, 'Live grid leaves the reader alone');
     $mode = $editor->scrolled();
     $check($editor::abandoned($mode), 'Detached history with no selection: '.$mode);
+    $check(!$editor::abandoned(substr($mode, 0, -3).'1|0') && !$editor::abandoned(substr($mode, 0, -1).'1'),
+        'A client attached to the session or viewing a linked window protects history');
     $until = hrtime(true) + 2_000_000_000;
     $check(!$editor->resumeHistory($until, $mode.'0') && !$editor->resumeHistory(0), 'Moved or expired');
     $tmux('send-keys', '-t', $live, '-X', 'begin-selection');
+    $check(!$editor::abandoned($editor->scrolled()), 'Selection anchor is protected');
     $tmux('send-keys', '-t', $live, '-X', 'cursor-left');
     $selection = $editor->scrolled();
     $check(!$editor->resumeHistory($until) && !$editor::abandoned($editor->scrolled()), 'Selection preserved: '.$selection);
     $tmux('send-keys', '-t', $live, '-X', 'clear-selection');
+    $tmux('set-window-option', '-t', $live, 'synchronize-panes', 'on');
+    $check(!$editor->resumeHistory($until) && $editor->liveFrame() !== null, 'A synchronized window stays readable only');
+    $tmux('set-window-option', '-t', $live, 'synchronize-panes', 'off');
     $check($editor->resumeHistory($until) && !$editor->resumeHistory($until), 'Exactly one return');
     $check($editor->current() && str_contains($editor->frame()[0] ?? '', 'Ready'),
         'The same client resumes by itself');
