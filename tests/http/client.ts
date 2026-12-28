@@ -76,7 +76,10 @@ assert.equal(receipt.result.deliveries[0].state, 'recorded');
 for (const version of [legacy, modern]) {
     const session = version === legacy ? hello!.session! : undefined;
     const tools = (await rpc('tools/list', {}, version, session))!.data.tools;
-    assert.equal(tools.length, 5);
+    assert.equal(tools.length, 7);
+    for (const name of ['sohub_1_messages_reactions_v1', 'sohub_1_messages_react_v1']) {
+        assert.ok(tools.some((tool: {name: string}) => tool.name === name));
+    }
     for (const [name, args, expected] of [
         ['sohub_1_devices_list_v1', {}, devices],
         ['sohub_1_messages_send_v1', send, receipt],
