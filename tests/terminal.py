@@ -1,6 +1,6 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Exercise real terminal UIs against a loopback-only synthetic model."""
-import os, re, json, shlex, shutil, signal, subprocess as sp, sys, tempfile, threading, time
+import os, re, json, select, shlex, shutil, signal, subprocess as sp, sys, tempfile, threading, time
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -1028,8 +1028,27 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
 
             server.release.set()
             server.mixed.set()
-            mux('kill-server',check=False)
-            server.shutdown()
+            # Closing the private server signals its clients asynchronously. A client
+            # can still be writing its final settings when TemporaryDirectory exits.
+            # Observe only the disposable panes. Never signal a PID by number.
+            children = []
+            try:
+                for pid in mux('list-panes','-a','-F','#{pane_pid}',check=False).splitlines():
+                    try:
+                        children.append(os.pidfd_open(int(pid)))
+                    except ProcessLookupError:
+                        pass
+                mux('kill-server',check=False)
+                server.shutdown()
+                deadline = time.monotonic() + 5
+                for fd in children:
+                    poll = select.poll()
+                    poll.register(fd, select.POLLIN)
+                    if not poll.poll(max(0, int((deadline-time.monotonic()) * 1000))):
+                        raise RuntimeError('Test terminal client did not exit')
+            finally:
+                for fd in children:
+                    os.close(fd)
 if __name__ == '__main__':
     if len(sys.argv) < 2 or not all(c in ('codex', 'claude', 'claude-full', 'claude-left', 'claude-shell',
                                         'codex-latency', 'claude-latency', 'codex-discovery', 'claude-discovery',

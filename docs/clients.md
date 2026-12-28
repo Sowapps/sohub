@@ -1,5 +1,9 @@
 # Client and host compatibility
 
+## End of a disposable terminal test · 28 December 2026
+
+Claude Code wrote to its private test directory after tmux acknowledged shutdown. Four model receipts were present but cleanup failed. The [terminal fixture](../tests/terminal.py) now waits for the pane processes before removing that directory. A missing exit within five seconds fails the test. The browser and client checks run on private tmux sockets with a loopback model. Do not apply fixture cleanup to a real conversation.
+
 ## Shared mobile reads · 28 December 2026
 
 A simulated phone reached 164 of 180 shared requests with 13 seconds left before the final switch from on-demand to continuous updates. The connector received a rate limit and the phone could remain on Checking. Measure request counts separately from processor load. Limit passive form discovery to the visible list, reuse recent timing preferences when opening details and respect Retry-After when checking the configured revision. Preserve immediate user refresh and prompt delivery. Test the switch in [both clients](../tests/bridge.cjs) and repeat [contact refresh](../tests/access/continuations.cjs) while a form remains available.
