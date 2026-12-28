@@ -19,6 +19,10 @@ The enrolled host writes `sessions.activity.v1` for one current contact and its 
 
 A sample normally follows a change or five seconds without a change. The latest accepted observation wins. Replaying a request cannot renew it. A late observation fails and the next sample can recover. After 15 seconds the status is unknown. A closed session is offline. An optional random incident UUID distinguishes two successive permission screens. Only the local process compares the displayed prompts. No fingerprint, command, chain of thought, prompt body or typed draft is transmitted by the observation channel.
 
+An enrolled workstation using the Claude channel sends a heartbeat every ten seconds. Before the first one, a retained web directory entry may carry `awaiting_workstation: true` without any activity object. A fresh workstation observation with unknown terminal state means connected. Show unconfirmed presence after 15 seconds and the link as offline after three missed heartbeats (30 seconds). This says nothing about power or keyboard readiness. Do not infer this from a suspended or offline phone. An open session accepts queued messages throughout, and the next heartbeat restores its connected label. Ending the session remains a separate event.
+
+The web device list can include `session_access: true` on an organization access entry issued to a session host. Keep it separate from personal devices and other shared access. This hint does not authorize viewing any additional sessions.
+
 The same authorized device requests retained sessions in contacts or history. Activity has a state, timestamp, client and optional server and project. Its reliability depends on fresh evidence.
 
 | State | Evidence and limits |

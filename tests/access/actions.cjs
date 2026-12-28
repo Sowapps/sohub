@@ -83,7 +83,17 @@ module.exports = async function actions(context,base) {
             updateLabel(node,active.point);
             return [fresh,offline,first,gap,suspended,node.textContent,queueLabel(active.point)===t.waitUnread];
         }),[t.activityConnected,t.workstationOffline,t.activityWaiting,t.activityUnknown,t.activityUnknown,t.activityConnected,false]);
+        // A stopped workstation is still a conversation. A fresh sample reuses it.
+        const paired=await page.evaluate(()=>active.point.id);
+        point.activity.observed_at=new Date(Date.now()-60000).toISOString();
+        await page.evaluate(()=>syncHistory(false,true));
+        await page.locator('#activity').filter({hasText:t.workstationOffline}).waitFor();
         await page.locator('#draft').fill('Mon brouillon');
+        point.activity.observed_at=new Date().toISOString();
+        await page.evaluate(()=>syncHistory(false,true));
+        await page.locator('#activity').filter({hasText:t.activityConnected}).waitFor();
+        assert.equal(await page.evaluate(()=>active.point.id),paired);
+        assert.equal(await page.locator('#draft').inputValue(),'Mon brouillon');
         const panel = page.locator('#agentActions');
         const button = name => panel.getByRole('button',{name,exact:true});
         const action = panel.getByRole('button',{name:/Rapport · v3/}).first();
