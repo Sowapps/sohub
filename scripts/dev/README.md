@@ -166,6 +166,16 @@ Check `forge agent where ADP` from this project and match the socket, pane, proc
 
 Use the terminal's own copy facilities. The [old copy helper](console.py) and [fixture](../../tests/console.py) exercise the legacy console only. Do not start a separate Claude terminal or load the old configuration into the shared terminal.
 
+### Transfer directory for a paired terminal
+
+The local operator can change where Codex or Claude receives temporary images and long text files. With a profile ledger named `ledger`, place a regular file named `ledger.CONTACT.transfer` beside it. Replace `CONTACT` with that pairing's contact UUID. Keep the profile under the account's control, with no group or public write access. Keep the setting private (0600), owned by the relay account, with no links. Use one UTF-8 line containing an existing absolute path or a path relative to the profile. The resolved directory must be private (0700), owned by the same account and accessible to the terminal. The default is `/tmp` with the sticky bit. The phone cannot select a destination.
+
+Replace the setting atomically to change the next submission. Removing it restores the default. A missing destination or unsafe setting defers the transfer until corrected. Plain text that needs no file remains available. The [relay](../../src/Link/TransferDirectory.php) resolves one absolute destination before downloading the first attachment and uses it for the group. Leave the old directory in place until the previous turn ends. Cleanup after a relay restart checks the original directory, private file identity and contents. Replaced files and older checkpoints without ownership evidence require local inspection.
+
+Run `php tests/transfer.php` to check two contacts, a configuration change during a transfer, cleanup after restart and refusal of unsafe destinations.
+
+Use `bash scripts/dev/checks.sh pictures` for the integrated journey. It adds policy and routing tests, including private MCP access to an active picture through both terminal clients with a local model. Check for `sohub_photo` by name on an already running session. Publishing code alone cannot change an inventory loaded at startup.
+
 ### Load a new delivery observer
 
 A relay-only reload leaves the Python supervisor running. For a registered Forge profile with an outdated supervisor use `python3 -IB scripts/dev/reload-supervisor.py check NAME` and then `python3 -IB scripts/dev/reload-supervisor.py apply NAME` from the serving checkout under the continuity scope. The guard must already be running. This operation interrupts one verified managed supervisor for normal recovery. An anonymous turn buffer, a pending submission, a changed target or a missing recovery frame stops the operation. Check each contact, relay and heartbeat before moving to another profile. On an uncertain result use [the diagnostic](../../docs/relay-check.md) first. Never stop the client or start an additional registration. Run `python3 -IB tests/links.py` and [the observer exercise](../../docs/link.md).

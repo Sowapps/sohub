@@ -1,5 +1,7 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Offline exercises of the stdio MCP bridge, its caller check and launch options. No client or credentials."""
+import base64
+import hashlib
 import io
 from contextlib import redirect_stdout, redirect_stderr
 from copy import deepcopy
@@ -64,13 +66,14 @@ class Protocol(unittest.TestCase):
                          'percent unless measured', 'completed', 'failed', 'cancelled', 'Never duplicate'):
                 self.assertIn(term, help_text)
         schemas = {entry['name']:entry['inputSchema']['properties'] for entry in answers[1]['result']['tools']}
+        self.assertEqual({'contact', 'reply', 'image_id'}, set(schemas['sohub_photo']))
         operation = schemas['sohub_post']['operation']
         self.assertEqual(['state'], operation['required'])
         self.assertEqual({'state', 'title', 'label', 'percent'}, set(operation['properties']))
         self.assertIn('reason', operation['properties']['label']['description'])
         lot = schemas['sohub_plan']['plan']['properties']['lots']['items']
         self.assertEqual(['regular', 'opening'], lot['properties']['style']['enum'])
-        self.assertEqual({'sohub_post', 'sohub_plan', 'sohub_start', 'sohub_status', 'sohub_file', 'sohub_message',
+        self.assertEqual({'sohub_post', 'sohub_plan', 'sohub_start', 'sohub_status', 'sohub_file', 'sohub_message', 'sohub_photo',
                           'sohub_declare', 'sohub_tasks', 'sohub_task_update', 'sohub_reactions', 'sohub_react',
                           'sohub_peers', 'sohub_peer_send', 'sohub_question', 'sohub_resolve', 'sohub_route'},
                          {item['name'] for item in answers[1]['result']['tools']})
@@ -419,6 +422,14 @@ class OneShot(unittest.TestCase):
         self.assertEqual(['--mcp', 'post', contact, args['request'], args['expires_at']], self.calls()[1][0])
         self.assertEqual('Été', self.calls()[1][1])
 
+    def test_text_only_client_refuses_photo_before_starting_server(self):
+        args = {key:str(uuid.uuid4()) for key in ('contact', 'reply', 'image_id')}
+        with patch('subprocess.Popen', side_effect=AssertionError('No server expected')):
+            code, output = self.run_call(self.input(dict(tool='sohub_photo', arguments=args)))
+        self.assertEqual(2, code)
+        self.assertIn('text-only', output)
+        self.assertEqual([], self.calls())
+
     def test_server_denial_is_not_retried(self):
         code, output = self.run_call(self.input(dict(tool='sohub_post', arguments=route(message='deny'))))
         self.assertEqual((1, 'Channel unconfirmed.'), (code, output))
@@ -488,6 +499,138 @@ class OneShot(unittest.TestCase):
         self.assertIn(b'sohub_post.operation: state, title, label, percent', done.stdout)
         done = sp.run([sys.executable, '-IB', str(self.server), 'other'], capture_output=True, timeout=30)
         self.assertEqual(2, done.returncode)
+
+
+class TerminalPhoto(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory(prefix='sh-')
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.args = {key:str(uuid.uuid4()) for key in ('contact', 'reply', 'image_id')}
+        self.body = b'\x89PNG\r\n\x1a\nphoto'
+        self.path = self.root/'private.png'
+        self.path.write_bytes(self.body)
+        self.path.chmod(0o600)
+        self.reply = dict(id=self.args['reply'], image_id=self.args['image_id'], path=str(self.path),
+                          digest=hashlib.sha256(self.body).hexdigest())
+
+    def test_selectors_and_unavailable_adapter(self):
+        with patch.dict(bridge, run=lambda *_: self.fail('Unexpected dispatch')):
+            for change in (dict(contact=''), dict(reply='quoted'), dict(image_id=str(self.path)),
+                           dict(path=str(self.path)), dict(page=1)):
+                self.assertTrue(invoke('sohub_photo', dict(self.args, **change))['isError'])
+        with patch.dict(bridge, run=lambda *_: (_ for _ in ()).throw(sp.TimeoutExpired('agent', 1))):
+            self.assertTrue(invoke('sohub_photo', self.args)['isError'])
+        for code, output in [(1, str(self.path)), (0, json.dumps(self.reply)), (0, 'not JSON'),
+                             (0, json.dumps(dict(mimeType='image/png', data='invalid')))]:
+            with patch.dict(bridge, run=lambda *_: (code, output)):
+                response = invoke('sohub_photo', self.args)
+                self.assertTrue(response['isError'])
+                self.assertNotIn(str(self.path), str(response))
+
+    def test_bound_file(self):
+        def read(**changes):
+            return AGENT['photo_content'](dict(self.reply, **changes), self.args['reply'], self.args['image_id'])
+
+        for change in (dict(id=self.args['contact']), dict(image_id=self.args['reply']), dict(path='relative.png'),
+                       dict(digest='0'*64), dict(extra=True)):
+            with self.assertRaises(ValueError):
+                read(**change)
+        with patch('os.getuid', return_value=os.getuid()+1), self.assertRaises(ValueError):
+            read()
+        unsupported = self.root/'private.dat'
+        unsupported.write_bytes(self.body)
+        unsupported.chmod(0o600)
+        with self.assertRaises(ValueError):
+            read(path=str(unsupported))
+        self.path.chmod(0o644)
+        with self.assertRaises(ValueError):
+            read()
+        self.path.chmod(0o600)
+        link = self.root/'link.png'
+        link.symlink_to(self.path)
+        with self.assertRaises((ValueError, OSError)):
+            read(path=str(link))
+        fifo = self.root/'pipe.png'
+        os.mkfifo(fifo, 0o600)
+        with self.assertRaises(ValueError):
+            read(path=str(fifo))
+        with self.path.open('wb') as file:
+            file.truncate(8388609)
+        with self.assertRaises(ValueError):
+            read(digest=hashlib.sha256(bytes(8388609)).hexdigest())
+
+    def test_image_only_and_type_substitution(self):
+        for suffix, media, body in [('png', 'image/png', self.body), ('jpg', 'image/jpeg', b'\xff\xd8\xffx'),
+                                    ('jpeg', 'image/jpeg', b'\xff\xd8\xffy'), ('webp', 'image/webp', b'RIFF1234WEBP')]:
+            path = self.root/('test.'+suffix)
+            path.write_bytes(body)
+            path.chmod(0o600)
+            answer = dict(self.reply, path=str(path), digest=hashlib.sha256(body).hexdigest())
+            output = AGENT['photo_content'](answer, self.args['reply'], self.args['image_id'])
+            self.assertEqual(BRIDGE['photo_result'](output), dict(isError=False, content=[
+                dict(type='image', mimeType=media, data=base64.b64encode(body).decode())]))
+            wrong = dict(json.loads(output), mimeType='image/jpeg' if suffix == 'png' else 'image/png')
+            self.assertTrue(BRIDGE['photo_result'](json.dumps(wrong))['isError'])
+
+    def test_pinned_socket_and_replacement_before_release(self):
+        contact = self.args['contact']
+        ledger = self.root/'l'
+        ledger.mkdir(mode=0o700)
+        pid = os.getpid()
+        binding = (ledger, contact, 'codex', (1, 2, 3, 4, False, pid))
+        calls, acknowledgements = [], []
+        server = socket.socket(socket.AF_UNIX)
+        self.addCleanup(server.close)
+        endpoint = ledger/(contact+'.sock')
+        server.bind(str(endpoint))
+        endpoint.chmod(0o600)
+        server.listen()
+        server.settimeout(4)
+
+        def relay():
+            reply = json.dumps(self.reply)
+            for response in (reply, reply, json.dumps(dict(self.reply, image_id=contact)),
+                             '{"path":"/wrong.png",'+reply[1:]):
+                with server.accept()[0] as channel:
+                    channel.settimeout(4)
+                    with channel.makefile('rb') as stream:
+                        calls.append(json.loads(stream.readline()))
+                    channel.sendall(response.encode()+b'\n')
+                    acknowledgements.append(channel.recv(1))
+
+        def run(argv, body):
+            self.assertEqual(body, b'')
+            with redirect_stdout(io.StringIO()) as out:
+                try:
+                    return AGENT['main'](argv), out.getvalue()
+                except (ValueError, OSError):
+                    self.assertFalse(out.getvalue())
+                    return 1, str(self.path)
+
+        with patch.dict(agent, MCP=True, resolve=lambda:binding), patch.dict(bridge, run=run), \
+                patch.dict(os.environ, {}, clear=True):
+            self.assertTrue(invoke('sohub_photo', self.args)['isError'])
+            self.assertFalse(invoke('sohub_route', dict(contact=contact))['isError'])
+            (self.root/('agent-'+contact+'.json')).chmod(0o600)
+            self.assertTrue(invoke('sohub_photo', dict(self.args, contact=self.args['reply']))['isError'])
+            with patch.dict(agent, MCP=False):
+                self.assertTrue(invoke('sohub_photo', self.args)['isError'])
+            worker = Thread(target=relay)
+            worker.start()
+            answer = invoke('sohub_photo', self.args)
+            self.assertEqual(answer, dict(isError=False, content=[
+                dict(type='image', mimeType='image/png', data=base64.b64encode(self.body).decode())]))
+            pins = iter([binding, binding, None])
+            with patch.dict(agent, resolve=lambda: next(pins)):
+                self.assertTrue(invoke('sohub_photo', self.args)['isError'])
+            self.assertTrue(invoke('sohub_photo', self.args)['isError'])
+            self.assertTrue(invoke('sohub_photo', self.args)['isError'])
+            worker.join(timeout=5)
+        expected = dict(contact=contact, process=[pid, agent['LINKS']['proc'](pid)[21]],
+                        message_id=self.args['reply'], image_id=self.args['image_id'])
+        self.assertEqual(calls, [expected]*4)
+        self.assertEqual(acknowledgements, [b'']*4)
 
 
 class ReactionSocket(unittest.TestCase):

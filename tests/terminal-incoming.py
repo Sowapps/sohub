@@ -1,6 +1,7 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """The fixture drives MCP on behalf of the local test model. Only its client ancestry is substituted."""
 from contextlib import redirect_stdout
+from base64 import b64decode
 from io import StringIO
 import json
 import os
@@ -14,10 +15,10 @@ from unittest.mock import patch
 
 
 def launch(client, root, args):
-    # Disposable client settings and a private ledger. Exercise only these two fixture calls.
+    # Disposable client settings and a private ledger. Exercise only these fixture calls.
     bridge = ['-IB', str(Path('scripts/dev/sohub-mcp.py').resolve())]
     env = dict(SOHUB_REMOTE_LEDGER=str(root/'ledger'))
-    tools = ['sohub_route', 'sohub_message']
+    tools = ['sohub_route', 'sohub_message', 'sohub_photo']
     if client == 'claude':
         config = dict(type='stdio', command=sys.executable, args=bridge, env=env)
         args += ['--mcp-config', json.dumps({'mcpServers': {'sohub-session':config}}),
@@ -100,6 +101,18 @@ def exercise(client, root, server, adapter, check):
                 assert tail[0]['id'] == second['id']
                 assert [row['text'] for row in tail] == ['🔔', 'Part 3', 'Part 4', 'Part 5']
                 assert [len(row['images']) for row in tail] == [0, 1, 0, 0]
+                photo = dict(contact=contact, reply=message_id, image_id=tail[1]['images'][0])
+                for key in photo:
+                    assert bridge('sohub_photo', dict(photo, **{key:str(uuid.uuid4())}))['isError']
+                assert bridge('sohub_photo', dict(photo, path='/tmp'))['isError']
+                block, = bridge('sohub_photo', photo)['content']
+                assert block['type'] == 'image' and block['mimeType'] == 'image/png'
+                assert b64decode(block['data'], validate=True) == Path('web/icon-192.png').read_bytes()
+                assert set(block) == {'type', 'mimeType', 'data'}
+                command('revoked')
+                assert bridge('sohub_photo', photo)['isError']
+                check('incoming-status', 'started')
+                command('listen')
             assert read() == result
             check('incoming-status', 'started')
             server.release.set()
@@ -108,6 +121,8 @@ def exercise(client, root, server, adapter, check):
             check('ready', 'yes')
             command('listen')
             assert read()['isError']
+            if kind == 'group':
+                assert bridge('sohub_photo', photo)['isError']
             check('incoming-status', 'absent')
     print(client, 'complete active text, ordered captions, revoked access, pin loss, checkpoint and cleanup passed')
 
@@ -115,15 +130,16 @@ def exercise(client, root, server, adapter, check):
     server.release.clear()
     server.accepted.clear()
     command('native')
-    contact, _, message_id = json.loads(adapter.stdout.readline())
+    contact, _, message_id, image_id = json.loads(adapter.stdout.readline())
     assert server.accepted.wait(5)
     calls = [('sohub_route', dict(contact=contact))] + [
         ('sohub_message', dict(contact=contact, message_id=message_id, page=i)) for i in range(1,5)]
+    calls.append(('sohub_photo', dict(contact=contact, reply=message_id, image_id=image_id)))
     seen = Event()
     received = []
 
     def mobile_call(chat):
-        if len(calls) < 4:
+        if len(calls) < 5:
             outputs = [record for record in chat if record.get('type') == 'function_call_output']
             if client == 'claude':
                 outputs = [item for record in chat if isinstance(record.get('content'), list)
@@ -143,9 +159,10 @@ def exercise(client, root, server, adapter, check):
     command('listen')
     server.release.set()
     assert seen.wait(18), 'No native tool result'
-    assert len(received) == 4
-    for i, response in enumerate(received, 1):
+    assert len(received) == 5
+    for i, response in enumerate(received[:4], 1):
         assert message_id in response and 'wxyz'[i-1]*4096 in response and f'sohub_message_{i}' in response, response[-240:]
+    assert 'sohub_photo_0' in received[4] and 'image' in received[4] and '/tmp/' not in received[4], received[4][:160]
     check('incoming-status', 'started')
     time.sleep(1.2)
     check('answer', 'sent')

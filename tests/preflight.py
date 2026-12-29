@@ -58,7 +58,7 @@ with redirect_stderr(io.StringIO()):
 for name, argv in (('codex',codex),('claude',claude)):
     assert 'missing' in report((name,[name,'--resume','private']))
     value = report((name,argv))
-    assert 'bridge lists 16 tools' in value and 'missing' not in value and 'verify access' in value
+    assert 'bridge lists 17 tools' in value and 'missing' not in value and 'verify access' in value
     redirected = [arg.replace('sohub-mcp.py','other.py') for arg in argv]
     assert 'missing' in report((name,redirected))
 assert 'missing' in report(('codex',[*codex,'-c','mcp_servers.sohub_session.enabled=false']))

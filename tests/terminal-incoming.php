@@ -16,6 +16,7 @@ switch (trim($line)) {
         $group = trim($line) === 'incoming-group';
         $native = trim($line) === 'incoming-native';
         if (!$group) unset($payload['result']['following']);
+        if ($native) $payload['result']['content']['images'] = [(string) Symfony\Component\Uid\Uuid::v7()];
         $payload['result']['content']['text'] = $native
             ? implode(array_map(static fn ($letter) => str_repeat($letter, 4096), ['w','x','y','z'])) : str_repeat('x', 16384);
         if ($group) {
@@ -43,7 +44,7 @@ switch (trim($line)) {
                 static fn (int $pid, bool $same) => $same && $pid === posix_getppid());
         if ($native) $publisher->bindClient($editor->publisherProcess(), $name, $argv[6], false);
         $waiting[] = [$last->message, 'Fixture metadata'];
-        echo json_encode([$session->contact, $editor->publisherProcess(), $last->message], JSON_THROW_ON_ERROR)."\n";
+        echo json_encode([$session->contact, $editor->publisherProcess(), $last->message, ...$last->images], JSON_THROW_ON_ERROR)."\n";
         break;
     case 'incoming-revoked':
     case 'incoming-listen':

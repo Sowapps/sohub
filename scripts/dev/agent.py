@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Check the calling agent's paired channel or publish through its existing private MCP link."""
+import base64
 import datetime
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -190,7 +192,34 @@ def reaction(ledger, contact, kind, data):
     return exchange(ledger, contact, wire, None, reaction_call=intent)
 
 
-def incoming(binding, check, receipt, message_id, page):
+def photo_fields(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError()
+    return fields
+
+
+def photo_content(answer, message_id, image_id):
+    """Only the pinned relay supplies a path. Return the checked bytes without any local metadata."""
+    if (not isinstance(answer, dict) or set(answer) != {'id', 'image_id', 'path', 'digest'}
+            or answer['id'] != message_id or answer['image_id'] != image_id or not isinstance(answer['path'], str)):
+        raise ValueError()
+    path = Path(answer['path'])
+    media = {'.png':'image/png', '.jpg':'image/jpeg', '.jpeg':'image/jpeg', '.webp':'image/webp'}.get(path.suffix.lower())
+    if not media or not path.is_absolute():
+        raise ValueError()
+    with open(path, 'rb', opener=lambda name, flags: os.open(name, flags | os.O_NONBLOCK | os.O_NOFOLLOW)) as source:
+        info = os.fstat(source.fileno())
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o600
+                or info.st_nlink != 1 or not 0 < info.st_size <= 8388608):
+            raise ValueError()
+        body = source.read(info.st_size + 1)
+    if len(body) != info.st_size or hashlib.sha256(body).hexdigest() != answer['digest']:
+        raise ValueError()
+    return json.dumps(dict(mimeType=media, data=base64.b64encode(body).decode('ascii')))
+
+
+def incoming(binding, check, receipt, message_id, page=None, *, image_id=None):
     """Read only the active envelope. Keep the socket until the complete response has passed the second pin check."""
     ledger, contact, client, pin = binding
     pid = int(pin[5])
@@ -205,7 +234,8 @@ def incoming(binding, check, receipt, message_id, page):
 
     if not verified():
         raise ValueError()
-    wire = json.dumps(dict(contact=contact, message_id=message_id, process=process, page=page)).encode()+b'\n'
+    selector = dict(page=page) if image_id is None else dict(image_id=image_id)
+    wire = json.dumps(dict(contact=contact, message_id=message_id, process=process, **selector)).encode()+b'\n'
     with socket.socket(socket.AF_UNIX) as channel:
         channel.settimeout(15)
         channel.connect(str(endpoint))
@@ -214,6 +244,13 @@ def incoming(binding, check, receipt, message_id, page):
             line = reply.readline(131073)
         if not line.endswith(b'\n') or len(line) > 131072:
             raise ValueError()
+        if image_id is not None:
+            answer = json.loads(line.decode(), object_pairs_hook=photo_fields)
+            output = photo_content(answer, message_id, image_id)
+            if not verified():
+                raise ValueError()
+            print(output, flush=True)
+            return 0
         answer = json.loads(line.decode())
         if (not isinstance(answer, dict) or set(answer) != {'id', 'messages', 'page', 'pages'}
                 or answer['id'] != message_id or type(answer['page']) is not int or answer['page'] != page
@@ -335,6 +372,9 @@ def main(args):
         return 0
     if MCP and not channel and len(args) == 4 and args[:2] == ['message', contact] and args[3] in ('1','2','3','4','5'):
         return incoming((ledger,contact,client,pin), check, receipt, EXCHANGE['identifier'](args[2]), int(args[3]))
+    if MCP and not channel and len(args) == 4 and args[:2] == ['photo', contact]:
+        return incoming((ledger,contact,client,pin), check, receipt, EXCHANGE['identifier'](args[2]),
+                        image_id=EXCHANGE['identifier'](args[3]))
     if len(args) == 3 and args[:2] == ['form-file',contact]:
         file_id = EXCHANGE['identifier'](args[2])
         LINKS['owned'](check,stat.S_ISREG,0o600)

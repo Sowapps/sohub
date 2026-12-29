@@ -155,11 +155,19 @@ final class LocalPublisher
             if (($data->contact ?? null) !== $this->session->contact) {
                 return;
             }
-            if (isset($data->message_id, $data->process, $data->page) && count((array) $data) === 4 && $this->incoming) {
+            if (isset($data->message_id, $data->process) && count((array) $data) === 4 && $this->incoming) {
                 $id = $data->message_id;
-                $page = $data->page;
                 if (!is_string($id) || !Uuid::isValid($id) || (string)Uuid::fromString($id) !== $id
-                    || !is_int($page) || !is_array($data->process) || !$this->reader || !LocalPeer::paired($client, $this->reader)) return;
+                    || !is_array($data->process) || !$this->reader || !LocalPeer::paired($client, $this->reader)) return;
+                if (isset($data->image_id)) {
+                    $image = $data->image_id;
+                    if (!is_string($image) || !Uuid::isValid($image) || (string)Uuid::fromString($image) !== $image) return;
+                    $photo = $this->incoming->photo($data->contact, $id, $data->process, $image);
+                    if ($photo && $this->session->observe()) @fwrite($client, json_encode($photo, JSON_THROW_ON_ERROR)."\n");
+                    return;
+                }
+                $page = $data->page ?? null;
+                if (!is_int($page)) return;
                 $this->incoming->readMessage($data->contact, $id, $data->process, $page,
                     function (array $messages, int $pages) use ($client, $id, $page): bool {
                         $body = json_encode(compact('id', 'page', 'pages', 'messages'), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)."\n";

@@ -20,6 +20,9 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, PeerReadiness,
     private ?array $crowded = null;
 
     private array $files = [];
+    private ?TransferDirectory $transfer = null;
+    /** @var array<string,array> Private file identities, also retained across relay replacement. */
+    private array $transfers = [];
     /** @var array<string,int> Files of an uncertain submission, with the time to remove them. */
     private array $kept = [];
     private ?int $quiet = null;
@@ -70,6 +73,7 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, PeerReadiness,
         $this->late = $state['late'];
         $this->intent = $state['intent'];
         $this->files = $state['files'];
+        $this->transfers = $state['transfers'] ?? [];
         // Absent from a checkpoint written by the previous version.
         $this->kept = $state['kept'] ?? [];
         $this->withheld = $state['withheld'] ?? [];
@@ -108,7 +112,8 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, PeerReadiness,
             $pending[] = $entry;
         }
         $this->buffer->save(['ack'=>$this->ack,'late'=>$this->late,'pending'=>$pending,
-            'files'=>$this->files,'intent'=>$this->intent,'kept'=>$this->kept,'withheld'=>$this->withheld,'peer'=>$this->peer]);
+            'files'=>$this->files,'transfers'=>$this->transfers,'intent'=>$this->intent,
+            'kept'=>$this->kept,'withheld'=>$this->withheld,'peer'=>$this->peer]);
     }
 
     // Both the immediate and delayed paths must retire the previous private audience.
@@ -133,7 +138,7 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, PeerReadiness,
         private readonly ?ImageTransport $images = null,
         private readonly bool $steering = false, ?ClientTurn $recovered = null, ?array $boundary = null,
         private readonly bool $hubQueue = false, private readonly ?\Closure $stopping = null,
-        private readonly bool $incomingMcp = false)
+        private readonly bool $incomingMcp = false, private readonly ?string $transferLedger = null)
     {
         if ($recovered) {
             $this->pending[] = ['turn' => $recovered, 'files' => 0, 'queued' => !$recovered->received(),
@@ -208,40 +213,46 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, PeerReadiness,
     private function clearImages(int $from = 0): void
     {
         foreach (array_splice($this->files, $from) as $file) {
-            @unlink($file);
+            $this->removeTransfer($file);
         }
     }
 
     public function __destruct()
     {
         if (!$this->preserve) $this->clearImages();
-        if (!$this->preserve) foreach (array_keys($this->kept) as $file) @unlink($file);
+        if (!$this->preserve) foreach (array_keys($this->kept) as $file) $this->removeTransfer($file);
     }
 
-    // Private to this account, and removed with the attachments of the same turn.
+    private function removeTransfer(string $file): void
+    {
+        TransferDirectory::remove($file, $this->transfers[$file] ?? null);
+        unset($this->transfers[$file]);
+    }
+
+    private function transferDigest(string $file): ?string
+    {
+        return $this->transfers[$file]['digest'] ?? null;
+    }
+
+    private function directory(): ?TransferDirectory
+    {
+        return $this->transfer ??= TransferDirectory::resolve($this->transferLedger, $this->session->contact);
+    }
+
     private function store(string $extension, string $bytes): ?string
     {
-        $mask = umask(0077);
-        try {
-            $file = '/tmp/sohub-'.bin2hex(random_bytes(16)).'.'.$extension;
-            $handle = fopen($file, 'xb');
-            if (!$handle) {
-                return null;
-            }
-            $this->files[] = $file;
-            try {
-                return fwrite($handle, $bytes) === strlen($bytes) ? $file : null;
-            } finally {
-                fclose($handle);
-            }
-        } finally {
-            umask($mask);
-        }
+        $stored = $this->directory()?->store($extension, $bytes);
+        if (!$stored) return null;
+        [$file, $proof] = $stored;
+        $this->files[] = $file;
+        $this->transfers[$file] = $proof;
+        return $file;
     }
 
     private function download(SubmissionRequest $request): ?SubmissionRequest
     {
-        if (!$this->images || !$this->ready($request->delivery, $request->guideAt, $request->nativeQueue)) {
+        if (!$this->images || !$this->ready($request->delivery, $request->guideAt, $request->nativeQueue)
+            || !$this->directory()) {
             return null;
         }
         $start = count($this->files);
@@ -311,12 +322,10 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, PeerReadiness,
         $this->save();
     }
 
-    public function readMessage(string $contact, string $message, array $process, int $page, callable $deliver): bool
+    private function activeReader(string $contact, string $message, array $process): bool
     {
         $entry = $this->pending[0] ?? null;
-        $through = $entry['through'] ?? 0;
-        if (!$this->incomingMcp || $page < 1 || $page > $through + 1
-            || !isset($entry['incoming'][$page-1]) || $entry['message'] !== $message
+        if (!$this->incomingMcp || !$entry || $entry['message'] !== $message
             || $contact !== $this->session->contact || $this->session->binding !== $this->log->editor->target
             || !$this->session->active() || $this->uncertain || $this->intent
             || ($this->stopping && ($this->stopping)()) || $process !== $this->log->editor->publisherProcess()) {
@@ -333,6 +342,24 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, PeerReadiness,
         } finally {
             $this->log->resume($cursor);
         }
+        return true;
+    }
+
+    public function photo(string $contact, string $message, array $process, string $image): ?array
+    {
+        $file = $this->pending[0]['photos'][$image] ?? null;
+        if (!$file || !$this->activeReader($contact, $message, $process)
+            || !TransferDirectory::matches($file, $this->transfers[$file] ?? null)
+            || !($digest = $this->transferDigest($file))) return null;
+        return ['id'=>$message, 'image_id'=>$image, 'path'=>$file, 'digest'=>$digest];
+    }
+
+    public function readMessage(string $contact, string $message, array $process, int $page, callable $deliver): bool
+    {
+        $entry = $this->pending[0] ?? null;
+        $through = $entry['through'] ?? 0;
+        if ($page < 1 || $page > $through + 1 || !isset($entry['incoming'][$page-1])
+            || !$this->activeReader($contact, $message, $process)) return false;
         $pages = count($entry['incoming']);
         if (!$deliver($entry['incoming'][$page-1], $pages)) return false;
         $this->pending[0]['through'] = max($through, $page);
@@ -363,7 +390,7 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, PeerReadiness,
                 // A pointer alone proves only that the client received the reference.
                 // Older checkpoints have the private file cue but no explicit flag.
                 if (!($entry['read'] ?? true) || str_contains($turn->literal,
-                    '[SoHub '.$turn->message.'] "Full message from the phone, read it entirely in this file:\n/tmp/sohub-')) continue;
+                    '[SoHub '.$turn->message.'] "Full message from the phone, read it entirely in this file:\n/')) continue;
                 $result['started_message'] ??= $turn->message;
             } elseif ($entry['queued'] && ($this->late['message'] ?? null) !== $turn->message) {
                 $result['queued_messages'][] = $turn->message;
@@ -559,6 +586,7 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, PeerReadiness,
         try {
             return $result = $this->submitGuarded($request, $from);
         } finally {
+            $this->transfer = null;
             if (($result ?? null) === Submission::Deferred || (!isset($result) && !$this->uncertain && !$this->late)) {
                 $this->clearImages($from);
                 if ($aside) $this->log->editor->unstash();
@@ -588,6 +616,11 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, PeerReadiness,
         }
         $literal = $indirect ? null : $this->log->editor->literal($request);
         $pointer = [];
+        if ($this->incomingMcp && count($this->files) > $from) {
+            $ids = array_merge($original->images, ...array_column($original->following, 'images'));
+            // Only the current envelope owns these files, even when a prior turn is retained.
+            $pointer['photos'] = array_combine($ids, array_slice($this->files, $from));
+        }
         if ($literal === null) {
             if (!$this->ready($request->delivery, $request->guideAt, $request->nativeQueue)) return Submission::Deferred;
             $pointer['read'] = false;
@@ -610,7 +643,8 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, PeerReadiness,
             if (count($this->unsupported) >= 1024) {
                 array_shift($this->unsupported);
             }
-            if (!$batch) $this->unsupported[$request->delivery] = true;
+            // A different local directory can shorten a file cue on a later attempt.
+            if (!$batch && count($this->files) === $from) $this->unsupported[$request->delivery] = true;
             return Submission::Deferred;
         }
         if (!$this->ready($request->delivery, $request->guideAt, $request->nativeQueue)) {
@@ -811,7 +845,7 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, PeerReadiness,
         }
         foreach ($this->kept as $file => $until) {
             if ($until < time()) {
-                @unlink($file);
+                $this->removeTransfer($file);
                 unset($this->kept[$file]);
             }
         }
@@ -939,7 +973,7 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, PeerReadiness,
             $count = 0;
         }
         foreach (array_splice($this->files, 0, $count) as $file) {
-            @unlink($file);
+            $this->removeTransfer($file);
         }
         if ($this->pending) {
             $this->pending[0]['offset'] = $done['end'] ?? $this->log->position();

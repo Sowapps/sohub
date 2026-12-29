@@ -52,8 +52,8 @@ if [[ "$action" == log && $# == 2 && $2 =~ ^[a-zA-Z0-9-]+$ ]]; then
     exit 0
 fi
 case "$action" in
-    interactions|archive-core|archive-access[12]|archive-phone|archive-web[1-3]|restore|remote|endurance|inbox|activity|archive|offers|sharing|window|browser|account|codex|claude|outage|permission|terminal|console|peers) ;;
-    *) echo 'Usage: checks.sh status|review NAME|log RUN|archive[-core|-access1|-access2|-phone|-web1|-web2|-web3]|restore|remote|endurance|inbox|activity|offers|sharing|interactions|window|browser|account|codex|claude|outage|permission|terminal|console|peers' >&2; exit 2 ;;
+    interactions|archive-core|archive-access[12]|archive-phone|archive-web[1-3]|restore|remote|endurance|inbox|activity|archive|offers|sharing|window|browser|account|codex|claude|outage|permission|terminal|console|peers|pictures) ;;
+    *) echo 'Usage: checks.sh status|review NAME|log RUN|archive[-core|-access1|-access2|-phone|-web1|-web2|-web3]|restore|remote|endurance|inbox|activity|offers|sharing|interactions|window|browser|account|codex|claude|outage|permission|terminal|console|peers|pictures' >&2; exit 2 ;;
 esac
 [[ $# == 1 ]] || exit 2
 python3 -IB scripts/dev/authority.py --hook verify
@@ -111,6 +111,13 @@ esac
 case "$action" in
     restore) python3 -IBu tests/recovery.py; exit ;;
     console) python3 -IBu tests/console.py; exit ;;
+    pictures)
+        php tests/transfer.php
+        python3 -IB tests/test_mcp_client.py
+        python3 -IB tests/mcp-policy.py
+        python3 -IB tests/preflight.py
+        python3 -IBu tests/terminal.py codex-incoming claude-incoming
+        exit ;;
     outage) SOHUB_TEST_OFFER=1 python3 -IBu tests/bridge.py codex; exit ;;
     permission|terminal)
         SOHUB_TEST_CANCEL=1 python3 -IBu tests/bridge.py codex

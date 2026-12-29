@@ -120,7 +120,8 @@ try {
     $stopping = static function () use (&$stop): bool { return $stop; };
     $incoming = $outbound && $session->recipient && !$channel;
     $prompt = new TmuxPrompt($session, $log, $images ? $host : null, $steering, $recovered ?? null, $boundary ?? null,
-        hubQueue: $steering && ($queue === '1' || ($queue === false && $forge)), stopping: $stopping, incomingMcp: $incoming);
+        hubQueue: $steering && ($queue === '1' || ($queue === false && $forge)), stopping: $stopping, incomingMcp: $incoming,
+        transferLedger: $ledger);
     // A channel has no terminal writes and no automatic final reply. Select only once per registration.
     $input = $channel ? new Sowapps\SoHub\Link\ChannelPrompt($ledger, $session->contact, $session->instance,
         static function (?int $guideAt) use ($session, $log, $steering): bool {
