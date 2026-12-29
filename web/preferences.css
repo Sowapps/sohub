@@ -28,7 +28,7 @@
     color:var(--accent);
 }
 #conversation .compose #interrupt[data-mode=native] { background:var(--quiet); color:var(--success) }
-#conversation .compose #interrupt svg { height:22px; width:22px }
+#conversation .compose #interrupt svg { height:24px; width:24px }
 #conversation .compose #interrupt[data-mode=steer] svg { fill:currentColor }
 .modeSwitch[data-pending]::after { content:""; width:9px; height:9px; border-radius:50%; background:var(--accent); border:2px solid var(--card); position:absolute; top:3px; right:0 }
 .modeSwitch[data-conflict]::after { content:"!"; color:var(--card); background:var(--attention); width:17px; height:17px; font-size:12px; line-height:17px }

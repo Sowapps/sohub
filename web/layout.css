@@ -64,7 +64,7 @@ header { gap: 12px; border-bottom: 1px solid var(--line) }
         grid-area: 2 / 1; overflow: hidden auto; border-right: 1px solid var(--line); padding: 14px 16px;
     }
     #conversation:not([hidden]) { grid-area: 2 / 2; min-width: 0; padding: 16px 26px 22px; overflow: hidden auto }
-    #conversation #back { align-self: flex-start }
+    #conversation #back { align-self: center }
 }
 #connection .card { margin-block: 14px; padding: 18px; border-radius: 14px; border: 1px solid var(--line); background: var(--hover); overflow-wrap: anywhere }
 #connection h2 { font-size: .8125rem; margin: 0 0 10px }
