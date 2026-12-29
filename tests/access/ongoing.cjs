@@ -9,7 +9,7 @@ module.exports=async function ongoingTest(context,base) {
     page.on('pageerror',err=>errors.push(err.message));
     const point={name:'Orion',id:crypto.randomUUID(),capabilities:['text.receive.v1']};
     const job={id:crypto.randomUUID(),plan_id:crypto.randomUUID(),title:'Vérification',state:'approved'};
-    let paging=false;
+    let paging=false, prompts;
     let ongoing={...job,pending:true};
     const items=[{id:crypto.randomUUID(),contact_point_id:point.id,direction:'incoming',
         created_at:new Date().toISOString(),content:{text:'Départ'},deliveries:[{state:'received'}]}];
@@ -32,6 +32,8 @@ module.exports=async function ongoingTest(context,base) {
             result.items=url.searchParams.has('category') ? [] : items.slice(start,end);
             if (result.items.length && end<items.length) result.next_cursor=String(end);
         }
+        if (prompts && result.items===items && url.searchParams.get('category')==='interactions')
+            result.items=prompts;
         if(op==='messages.send.v1') {
             const payload=req.postDataJSON();
             writes.push(payload.input);
@@ -251,6 +253,67 @@ module.exports=async function ongoingTest(context,base) {
         assert.equal(await reports.locator('#operationStatus').count(),0);
         assert.match(await reports.first().innerText(),/Paged work details/);
         assert.match(await reports.last().innerText(),/Paged result details/);
+        paging=false;
+        const hold=update('Consultation du document public','waiting');
+        items.unshift(hold);
+        ongoing={...job,report_id:hold.id,state:'waiting',label:hold.content.operation.label};
+        const prompt={
+            ...update(''),content:{text:'Accéder au document ?',form:[{
+                id:'sohub_choice_abc00123456789ef',kind:'single',required:true,label:'Lecture',cards:true,
+                choices:[{value:'deny',label:'Refuser (n)'},{value:'read',label:'Une fois (y)'},
+                    {value:'stop',label:'Interrompre (Esc)'}]
+            }]},question_until:new Date(Date.now()+90000).toISOString()
+        };
+        const drawer=page.locator('#threadDrawer');
+        const form=drawer.locator('.questionCard:visible');
+        const dismiss=async()=>{await drawer.evaluate(node=>node.close()); await drawer.waitFor({state:'hidden'});};
+        const openRequest=async()=>{
+            await sample('permission','codex');
+            await status.tap();
+        };
+        const verifyRequest=async()=>{
+            await form.waitFor();
+            assert.deepEqual(await form.locator('input[type=radio]').count(),3);
+            assert.equal(await form.locator('input:checked').count(),0);
+            assert.match(await form.innerText(),/Refuser \(n\)[\s\S]*Une fois \(y\)[\s\S]*Interrompre \(Esc\)/);
+            assert(await page.locator('#mediaDialog').isHidden());
+        };
+        await page.evaluate(()=>syncHistory(false,true));
+        const baseline=writes.length;
+        for (const obsolete of [{superseded:true},{question_until:new Date(Date.now()-1000).toISOString()}]) {
+            prompts=[{...prompt,...obsolete,id:crypto.randomUUID()}];
+            await openRequest();
+            await drawer.getByText(t.terminalOnly).waitFor();
+            assert.equal(await form.count(),0);
+            await dismiss();
+        }
+        prompts=[prompt,{...prompt,id:crypto.randomUUID()}];
+        await openRequest();
+        await drawer.locator('.drawerRows > button').nth(1).waitFor();
+        assert.equal(await form.count(),0,'Do not guess which client request to answer');
+        await dismiss();
+        prompts=[prompt];
+        await openRequest();
+        await verifyRequest();
+        await dismiss();
+        await page.locator('#details').tap();
+        await page.locator('#reviewRequest').tap();
+        await verifyRequest();
+        await dismiss();
+        await page.locator('#openDrawer').tap();
+        await drawer.locator('[data-message="'+prompt.id+'"]').tap();
+        await verifyRequest();
+        await dismiss();
+        await sample('permission','codex');
+        await page.evaluate(()=>document.dispatchEvent(new Event('sohub-permission-notice')));
+        await verifyRequest();
+        await form.locator('label',{hasText:'Refuser (n)'}).tap();
+        await form.locator('.questionSend').evaluate(button=>{button.click(); button.click();});
+        await page.waitForFunction(()=>!active.formPending);
+        assert.equal(writes.length,baseline+1);
+        assert.equal(writes.at(-1).in_reply_to,prompt.id);
+        assert.deepEqual(writes.at(-1).content.answers,[{id:prompt.content.form[0].id,values:['deny']}]);
+        await dismiss();
         assert.deepEqual(errors,[]);
     } finally {await page.close();}
 };

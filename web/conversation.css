@@ -321,7 +321,8 @@ article.local button { min-height: 44px; margin-top: 6px; max-width: 100%; white
 
 #draftView { width: min(94vw, 26rem); padding: 16px; }
 #draftView pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 10px; background: var(--bg); border-radius: 8px; }
-#draftView button, #sessionDetails #showDraft { min-height: 44px; margin-block: 4px; padding: 4px 10px; border-radius: 22px; background: var(--soft); color: var(--accent); }
+#draftView button, #sessionDetails :is(#showDraft,#reviewRequest) { min-height: 44px; margin-block: 4px; padding: 4px 10px; border-radius: 22px; background: var(--soft); color: var(--accent); }
+#localAttention button { color:inherit; font:inherit; background:none; text-decoration:underline; min-height:44px }
 #draftView button { width: 100%; }
 #draftView #closeDraft { background: transparent; }
 

@@ -176,10 +176,30 @@ function placeWorkControl(indicator,job) {
     else if (!row && indicator.closest('article')) $('#detailState').after(indicator);
 }
 
+function pendingRequest(chat) {
+    if (!chat || chat.point.archived_at || blocked || !navigator.onLine) return false;
+    return ['permission','question'].includes(activityState(chat.point)) || chat.ongoing?.state==='waiting';
+}
+
+function reviewRequest(chat) {
+    if (chat !== active || !pendingRequest(chat)) return;
+    if ($('#sessionDetails').open) $('#sessionDetails').close();
+    threadDrawer?.resolve(chat);
+}
+
+document.addEventListener('sohub-permission-notice', () => {
+    if (active && activityState(active.point)==='permission' && !document.querySelector('dialog[open]'))
+        reviewRequest(active);
+});
+
 function showWork(chat) {
     const indicator = $('#operationStatus');
     const summary = workSummary(chat);
     placeWorkControl(indicator,summary?.job);
+    const resolve = pendingRequest(chat);
+    const shortcut = $('#reviewRequest');
+    shortcut.hidden = !resolve || (!!summary?.job && indicator.closest('#sessionDetails') && !summary.job.pending);
+    shortcut.onclick = resolve ? () => reviewRequest(chat) : null;
     if (indicator.hidden !== !summary) indicator.hidden = !summary;
     const {mode, value='', job} = summary || {};
     indicator.classList.toggle('overdue',!!summary?.overdue);
@@ -196,6 +216,7 @@ function showWork(chat) {
     if (indicator.dataset.state !== mode) indicator.dataset.state = mode;
     indicator.onclick = () => {
         if (active !== chat || blocked || !workSummary(chat)) return;
+        if (resolve) return reviewRequest(chat);
         if (job && chat.ongoing === job) {
             if ($('#sessionDetails').open) $('#sessionDetails').close();
             attachments.quick(chat);
@@ -284,7 +305,17 @@ function showActivity() {
     const action = {permission:t.localPermission,draft:t.localDraft,question:t.localQuestion,
         paused:t.localPaused,error:t.localError}[state] || '';
     attention.hidden = !action;
-    if (attention.textContent !== action) attention.textContent = action;
+    const review = pendingRequest(active) && ['permission','question'].includes(state);
+    if (attention.dataset.action !== state || !!attention.firstElementChild !== review) {
+        attention.dataset.action = state;
+        attention.textContent = action;
+        if (review) {
+            const button = element('button',t.reviewRequest);
+            button.type = 'button';
+            button.onclick = () => reviewRequest(active);
+            attention.append(' ',button);
+        }
+    }
     const readiness = state === 'idle' ? t.inputRecheck : guiding ? t.inputGuide
         : ['unknown','offline'].includes(state) ? t.inputUnknown : t.inputWait;
     for (const receipt of document.querySelectorAll('#history :is([data-queued=guide],[data-queued=forced])')) {

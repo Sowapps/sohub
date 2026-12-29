@@ -58,6 +58,7 @@ declare(strict_types=1);
                     </button>
                 </div>
                 <small class="sessionState" id="detailState"></small>
+                <button id="reviewRequest" type="button" aria-haspopup="dialog" hidden><?= $label('reviewRequest') ?></button>
                 <button id="operationStatus" type="button" aria-haspopup="dialog" hidden>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><?= $symbols['pause']['svg'] ?></svg>
                     <span></span>

@@ -30,11 +30,19 @@ The same authorized device requests retained sessions in contacts or history. Ac
 | idle | Recognized empty editor, with a completed turn where the client supplies that signal. Input is rechecked at the delivery boundary. |
 | working, thinking | A current turn or native progress indicator. Thinking requires a specific visible indicator. The generic state covers undifferentiated work. |
 | draft, paused | Occupied editor or pane not available for normal input. A wrapped or ambiguous draft may yield unknown. |
-| permission | Supported native approval dialog. Handle it locally. Other prompt shapes and languages may go unrecognized. |
+| permission | A detected approval dialog. The session can link to an explicit client request. A terminal observation alone offers no remote choices. |
 | question, error | Available to clients that report these states explicitly. Structured messages are independently answerable in the chat. |
 | unknown, offline | Insufficient or expired evidence, or a confirmed end. Never infer readiness from silence. |
 
 Activity never authorizes delivery. The host checks the exact process, transcript, editor and requested timing again. Guidance requires a separate capability and explicit selection. Read [notification consent](alerts.md), [live updates](live.md) and [answer validation](forms.md) separately.
+
+### Reviewing a blocked request
+
+The current report, session details and a live permission alert open the same interaction drawer. The drawer reads its current page from the server. It can select a single open question linked to the operation, or an unambiguous standalone client question for this contact. An expired, replaced, closed, earlier or already answered card is never selected. If several questions qualify, choose from the list. A client with no structured request can still offer terminal inspection and manual cancellation in session details.
+
+This is a navigation convention for existing forms. A client declares a single required field of kind `single` with an id of `sohub_choice_` followed by 16 lowercase hex digits and a finite question deadline. Use `cards: true`, stable values and labels with the client's actual shortcuts in the desired order. No default. On an adapter supporting composite replies, address the input using `in_reply_to` with the interaction part and caption. The local relay currently limits that combination to plans. An unlinked request can be selected automatically only with a fresh permission or question observation. Before replacement close the old question with `agents.resolve.v1`. The client checks the original sender, session, still pending question and field, deadline and allowed value once before acting. A label, field name, shortcut or screenshot cannot establish authority or send a keystroke.
+
+The existing [workstation Read request](../workstation.md#optional-read-permission) uses `sohub_read_once_` with the same suffix and its own restricted choices. No generic terminal adapter acquires this capability from an activity sample. See the drawer and stale request checks in `tests/access/ongoing.cjs`.
 
 ## Optional per-message observations
 

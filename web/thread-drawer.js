@@ -58,7 +58,13 @@ const threadDrawer = (() => {
     const status = element('p','');
     status.setAttribute('role','status');
     const more = button(t.more,()=>{ if (current?.cursor) void load(current); },'drawerMore');
-    body.append(filter,rows,empty,status,more);
+    const terminal = button(t.terminalOnly,()=>{
+        if (!current || !valid(current) || !pendingRequest(active)) return;
+        panel.close();
+        $('#details').click();
+    },'drawerMessage');
+    terminal.hidden = true;
+    body.append(terminal,filter,rows,empty,status,more);
     // Each side can be visible during the drag. The neighboring shell uses
     // CSS placeholders only, so a tentative swipe cannot trigger a media read.
     const viewport = element('div','','drawerViewport');
@@ -238,7 +244,7 @@ const threadDrawer = (() => {
         clearTimeout(current?.recheck);
         if (current) delete current.chat.drawerImages;
         current = null;
-        filter.hidden = empty.hidden = true;
+        terminal.hidden = filter.hidden = empty.hidden = true;
         rows.replaceChildren();
         status.textContent = '';
         more.hidden = true;
@@ -406,6 +412,27 @@ const threadDrawer = (() => {
         return (start ? '…' : '')+text.slice(start,start+175)+(text.length>start+175 ? '…' : '');
     }
 
+    // Reuse the authorized first interactions page. Never choose between
+    // multiple live requests, or interpret the visible terminal text.
+    function resolvePage(state,page) {
+        if (state.kind!=='interactions' || state.cursor || state.detail || closing) return;
+        const chat=state.chat;
+        const resolve=state.resolve;
+        delete state.resolve;
+        terminal.hidden=true;
+        if (page.archived_at || !pendingRequest(chat) || (chat.historyScope && page.history_scope!==chat.historyScope)) return;
+        const candidates=historyRows(chat,page).filter(item=>questionBoard.pendingChoice(chat,item));
+        const job=chat.ongoing;
+        const linked=candidates.filter(item=>item.replyTo && job && [job.id,job.report_id].includes(item.replyTo));
+        const clientWaiting=['permission','question'].includes(activityState(chat.point));
+        const matches=linked.length || !clientWaiting ? linked : candidates.filter(item=>!item.replyTo);
+        terminal.hidden=matches.length>0 || !clientWaiting;
+        if (!resolve || resolve.job!==job?.id || resolve.visit!==chat.visit || matches.length!==1) return;
+        const item=matches[0];
+        const row=Array.from(rows.children).find(node=>node.dataset.message===item.id);
+        if (row) showDetail(state,item,row);
+    }
+
     function result(state,item) {
         if (!item.content || state.seen.has(item.id)) return;
         state.seen.add(item.id);
@@ -540,6 +567,7 @@ const threadDrawer = (() => {
                 });
             }
             updateBadges(state);
+            resolvePage(state,page);
             if (state.focus) {
                 Array.from(rows.children).find(row=>row.dataset.message===state.focus)?.focus({preventScroll:true});
                 state.focus = null;
@@ -615,6 +643,11 @@ const threadDrawer = (() => {
     document.addEventListener('visibilitychange',refresh);
     window.addEventListener('online',refresh);
     return {
+        resolve(chat) {
+            if (chat!==active || panel.open || document.querySelector('dialog[open]')) return;
+            open();
+            if (current) current.resolve={job:chat.ongoing?.id,visit:chat.visit};
+        },
         review(chat,item) {
             if (chat !== active || panel.open) return;
             open();

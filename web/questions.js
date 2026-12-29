@@ -658,7 +658,18 @@ const questionBoard = (() => {
         }
     }
 
-    return { card, review, refresh, forget, revisions, shortcut, discover, title, summary, decision };
+    // A field name is only a navigation hint. Only the originating client
+    // can bind an answer to a live native prompt and interpret its values.
+    function pendingChoice(chat, item) {
+        const [field] = item.form || [];
+        if (item.earlier || item.form?.length !== 1 || field?.kind !== 'single' || !field.required || field.plan || field.action
+            || !/^sohub_(read_once|choice)_[a-f0-9]{16}$/.test(field.id)
+            || !Number.isFinite(until(item)) || !card(chat,item)) return false;
+        const state = registry.get(chat).get(item.id);
+        return mode(state)==='open' && !state.sending;
+    }
+
+    return { card, review, refresh, forget, revisions, shortcut, discover, title, summary, decision, pendingChoice };
 })();
 
 function questionCard(chat, item) { return questionBoard.card(chat, item); }

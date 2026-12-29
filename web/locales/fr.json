@@ -538,6 +538,8 @@
     "localPaused": "La saisie est suspendue dans le terminal.",
     "localError": "Vérifie l’erreur signalée dans le terminal.",
     "localPermission": "Vérifie la demande d’autorisation dans le terminal.",
+    "reviewRequest": "Examiner la demande",
+    "terminalOnly": "Aucun choix transmis. Consulte le terminal pour répondre ou annule la demande si le client le permet.",
     "localDraft": "Un brouillon dans le terminal retient les envois.",
     "localQuestion": "Une question attend ta réponse dans le terminal.",
     "staleInbox": "Actualisation interrompue. Nouvelle tentative automatique…",

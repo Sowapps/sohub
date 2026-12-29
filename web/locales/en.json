@@ -538,6 +538,8 @@
     "localPaused": "Input is paused in the terminal.",
     "localError": "Check the error in the terminal.",
     "localPermission": "Review the permission request in the terminal.",
+    "reviewRequest": "Review request",
+    "terminalOnly": "No choices received. Check the terminal to respond or cancel the request if supported.",
     "localDraft": "A draft in the terminal is holding up delivery.",
     "localQuestion": "A question needs your answer in the terminal.",
     "staleInbox": "Updates interrupted. Retrying automatically…",
