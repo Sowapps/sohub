@@ -160,14 +160,34 @@ module.exports = async function peers(context,base) {
         fault = 0;
         await close();
 
-        // A replaced participant can find an old grant without inheriting it.
-        grants = [{id:crypto.randomUUID(),first:crypto.randomUUID(),first_head:atlas.id,second:studio.id}];
+        // A live replacement cannot rename the original author or inherit its grant.
+        const historic = {id:crypto.randomUUID(),first:crypto.randomUUID(),first_head:atlas.id,
+            first_name:'Original · Codex',first_ended:true,second:studio.id,second_name:studio.name,
+            second_ended:false,second_available_until:new Date(Date.now()+3000).toISOString()};
+        grants = [historic];
         await open(atlas);
+        await cards.getByText(copy.peerAvailable,{exact:true}).waitFor();
+        assert.equal(await cards.locator('strong').innerText(),studio.name);
         await cards.locator('.peerShow').tap();
         await cards.locator('.peerMessage').waitFor();
+        assert.equal(await cards.locator('.peerMessage small').innerText(),historic.first_name);
         assert.equal(await cards.locator('.peerMessage.other').count(),0);
+        await cards.getByText(copy.peerUnavailable,{exact:true}).waitFor();
+        await close();
+        await open(studio);
+        await cards.getByText(copy.peerEnded,{exact:true}).waitFor();
+        assert.equal(await cards.locator('strong').innerText(),historic.first_name);
+        await cards.locator('.peerShow').tap();
         await cards.locator('.peerRevoke').tap();
         await said(copy.peerRevoked);
+        await close();
+
+        // An explicitly withheld name wins over a still-cached directory row.
+        grants = [{id:crypto.randomUUID(),first:atlas.id,second:studio.id,second_name:null,second_ended:null}];
+        await open(atlas);
+        await cards.getByText(copy.peerGone,{exact:true}).waitFor();
+        assert.equal(await cards.locator('small').innerText(),copy.peerUnavailable);
+        assert(!(await cards.innerText()).includes(studio.name));
         await close();
 
         // An ended session starts nothing and can still withdraw.

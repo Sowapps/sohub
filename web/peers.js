@@ -12,7 +12,7 @@
     // Everything below belongs to one opening of the sheet. A new epoch makes every older reply worthless.
     let epoch = 0, chat = null, items = null, messages = null, opened = null, unreadable = false;
     let points = new Map(), named = 0, loading = false, busy = false, failures = 0, trouble = '', outcome = '';
-    let timer, drawn = '', offered = '';
+    let timer, expiry, drawn = '', offered = '';
 
     const session = point => !!point && !point.archived_at && !!point.capabilities?.includes('sync.session.v1')
         && Date.parse(point.session_until) > Date.now();
@@ -40,6 +40,7 @@
     function reset() {
         ++epoch;
         clearTimeout(timer);
+        clearTimeout(expiry);
         chat = items = messages = opened = null;
         unreadable = loading = busy = false;
         points = new Map();
@@ -51,10 +52,24 @@
         panel.hidden = form.hidden = true;
     }
 
-    // Not loaded yet is not missing.
-    function name(id) {
+    function name(item,id) {
+        const key = id === item.first ? 'first_name' : 'second_name';
+        // Explicitly withheld names override even the last successful directory read.
+        if (key in item) return item[key] || t.peerGone;
+        // Older servers only supplied IDs. Never borrow a replacement's name.
         if (id === chat.point.id) return chat.point.name;
-        return points.get(id)?.name ?? (named ? t.peerGone + ' · ' + id.slice(0, 8) : t.peerLoading);
+        return points.get(id)?.name ?? (named ? t.peerGone : t.peerLoading);
+    }
+
+    function peer(item) {
+        const id = chat.point.id;
+        const side = id === item.first || (id !== item.second && id === item.first_head) ? 'second' : 'first';
+        const label = name(item,item[side]);
+        if (item[side+'_ended'] === true) return {label,state:t.peerEnded};
+        const until = Date.parse(item[side+'_available_until']) - clockOffset;
+        if (item[side+'_name'] && item[side+'_ended'] === false && navigator.onLine && !document.hidden
+            && until > Date.now()) return {label,state:t.peerAvailable,until};
+        return {label,state:t.peerUnavailable};
     }
 
     function message(item, entry) {
@@ -64,19 +79,19 @@
         const head = sender === item.first ? item.first_head : item.second_head;
         const other = known && sender !== chat.point.id && head !== chat.point.id;
         const bubble = element('div', '', 'peerMessage' + (other ? ' other' : ''));
-        if (known) bubble.append(element('small', name(sender)));
+        if (known) bubble.append(element('small', name(item,sender)));
         const words = element('p', entry.content?.text ?? entry.text ?? t.archiveUnavailable);
         words.dir = 'auto';
         bubble.append(words);
         return bubble;
     }
 
-    function card(item) {
+    function card(item,{label,state}) {
         const node = element('div', '', 'peerDialogue'), title = element('strong', '');
-        title.append(element('bdi', name(item.first)), ' ↔ ', element('bdi', name(item.second)));
+        title.append(element('bdi',label));
         const show = element('button', '', 'peerShow');
-        show.append(title);
-        show.setAttribute('aria-label', (opened === item.id ? t.peerHide : t.peerShow) + ' · ' + title.textContent);
+        show.append(title,element('small',state));
+        show.setAttribute('aria-label', (opened === item.id ? t.peerHide : t.peerShow) + ' · ' + label + ' · ' + state);
         show.type = 'button';
         show.dataset.key = 'show ' + item.id;
         // A new epoch during a change would leave that change without its end.
@@ -120,14 +135,17 @@
         if (status.textContent !== text) status.textContent = text;
 
         // Rewrite only real changes: a redraw would move the reader and the focus.
-        const next = JSON.stringify([items, opened, messages, unreadable, busy, chat.point.name,
-            (items || []).map(item => [name(item.first), name(item.second)])]);
+        const peers = (items || []).map(peer);
+        clearTimeout(expiry);
+        const nextExpiry = peers.reduce((next,entry)=>Math.min(next,entry.until ?? Infinity),Infinity);
+        if (Number.isFinite(nextExpiry)) expiry = setTimeout(draw,Math.max(0,nextExpiry-Date.now()));
+        const next = JSON.stringify([items, opened, messages, unreadable, busy, chat.point.name, peers]);
         if (next !== drawn) {
             drawn = next;
             const focus = document.activeElement?.closest('#peerList')
                 ? document.activeElement.dataset.key : null;
             const scrolled = list.querySelector('.peerExchange')?.scrollTop;
-            list.replaceChildren(...(items || []).map(card));
+            list.replaceChildren(...(items || []).map((item,index)=>card(item,peers[index])));
             const exchange = list.querySelector('.peerExchange');
             if (exchange && scrolled) exchange.scrollTop = scrolled;
             if (focus) [...list.querySelectorAll('button')].find(node => node.dataset.key === focus)?.focus({preventScroll: true});

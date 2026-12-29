@@ -3,6 +3,18 @@
 
 ## Managed local profiles
 
+For an existing, locally paired lead, set the private launcher selection described below. Run
+`python3 -IB scripts/dev/links.py follow NAME` once per approved profile, then check the guard.
+Each client keeps its own binding. A profile follows only its own project selection
+in `local/supervisor/holder` with that exact client and thread. The host checks a private
+snapshot of its scope and transcript identity, the common launcher's foreground client,
+the explicit resume and its live conversation. A checkpoint takes precedence.
+Without one, the guard may ask only for a continuation of an already authorized thread.
+An unknown thread, changed source, missing local pairing policy or absent owner is refused.
+An older peer grant never moves. An explicit `stop NAME` disables following.
+Check both clients, a switched owner and a changed process with `python3 -IB tests/links.py`.
+The sharing check also exercises the continuation-only host command with an isolated database.
+
 On installations with local pairing enabled, a restarted relay keeps the latest
 sharing mode, detail and catch-up depth of its own closed thread. First use
 still starts in explicit mode. The pending continuation is single-use. The

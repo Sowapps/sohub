@@ -282,7 +282,7 @@ def remember(folder, cfg, pinned, recovering):
     os.replace(pending,target)
 
 
-def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume_turns=None, enrollment=None):
+def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume_turns=None, enrollment=None, following=False):
     cfg = load(name)
     if profile is not None and cfg != profile:
         raise ValueError("Renewal profile changed")
@@ -315,7 +315,9 @@ def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume
     compose, env, deadline = runtime(cfg['until'])
     # A new offer names its conversation, so that the phone continues the same thread after a close.
     offer_cmd = [*compose, 'php', 'scripts/offer.php', cfg['actor'], cfg['org'], cfg['label'], deadline,
-                 *(renewal or ('--thread', thread_key(cfg)))]
+                 *(renewal or ('--continue-thread' if following else '--thread', thread_key(cfg)))]
+    if following and (package or holder_target(name, cfg)!=(cfg, pinned)):
+        raise ValueError('Holder changed')
     if enrollment is not None:
         # A local migration can supply a one-time registration pipe. It may
         # only address its exact, still running client and never an active link.
@@ -598,18 +600,20 @@ def resume(name, expected=None, *, check_only=False):
                   env=env, cwd=ROOT, stdin=sp.DEVNULL, timeout=15).returncode
 
 
-def start(name):
-    cfg = load(name)
+def start(name, *, following=False):
     fd = os.open(BASE / '.lock', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, 'w'):
         fcntl.flock(fd, fcntl.LOCK_EX)
         if active(name):
             return report(name)
+        if following:
+            prepare_holder(name)
+        cfg = load(name)
         identity(cfg)
         exclusive(name, cfg)
         open_log(name).close()
         sp.run([*mux(name), 'new-session', '-d', '-s', session(name), '-c', str(ROOT),
-                sys.executable, '-IB', str(Path(__file__).resolve()), '_serve', name], check=True)
+                sys.executable, '-IB', str(Path(__file__).resolve()), '_follow' if following else '_serve', name], check=True)
     for _ in range(24):
         time.sleep(.5)
         if not active(name) or WAITING in tail(name) or b'Session registered.' in tail(name):
@@ -709,7 +713,10 @@ def report(name):
 
 
 def stop(name):
-    profile_dir(name)
+    directory = profile_dir(name)
+    with (BASE/'.lock').open('a') as guard:
+        fcntl.flock(guard,fcntl.LOCK_EX)
+        (directory/'follow.json').unlink(missing_ok=True)
     if watching(name):
         sp.run([*mux(name),'kill-session','-t','='+session(name)+'-renew'],check=True)
     # A deliberate stop leaves nothing to resume, neither before the supervisor ends nor after its last write.
@@ -828,7 +835,7 @@ def rotate(name, folder, cfg, pinned):
     return True
 
 
-def managed_terminal(directory):
+def launcher(directory):
     """Only the project operator sets the project directory and code. Neither comes from a message."""
     location = directory/'launcher.json'
     if not os.path.lexists(location):
@@ -840,7 +847,12 @@ def managed_terminal(directory):
     if (set(spec)!={'root','code'} or not re.fullmatch('[a-zA-Z0-9_-]{1,20}',code)
             or base.resolve()!=base or not base.is_dir() or base.parent!=ROOT.parent):
         raise ValueError('Invalid launcher selection')
-    return locate(base,code)
+    return base,code
+
+
+def managed_terminal(directory):
+    spec = launcher(directory)
+    return locate(*spec) if spec else None
 
 
 def locate(base,code):
@@ -857,9 +869,12 @@ def locate(base,code):
     return fields['socket'], fields['pane'], fields['pid']
 
 
-def resumed_client(cfg, previous, rows, endpoint=None):
+def resumed_client(cfg, previous, rows, endpoint=None, *, bound_log=None):
     """Match one explicit resume on the original server. A label, cwd or pane alone is never evidence."""
-    if len(previous) != 11 or Path('/proc',previous[5]).exists():
+    if previous is None:
+        if not endpoint or not bound_log:
+            raise ValueError('Missing holder selection')
+    elif len(previous) != 11 or Path('/proc',previous[5]).exists():
         raise ValueError('Previous client still present')
     log = Path(cfg['log'])
     thread = log.stem[-36:]
@@ -886,7 +901,7 @@ def resumed_client(cfg, previous, rows, endpoint=None):
             if endpoint:
                 proposed['socket'] = endpoint[0]
             pin = identity(proposed)
-            if pin[9:]!=tuple(previous[9:]):
+            if pin[9:]!=(bound_log if previous is None else tuple(previous[9:])):
                 continue
             if endpoint and (pin[2],pin[5])!=endpoint[1:]:
                 continue
@@ -908,6 +923,72 @@ def resumed_client(cfg, previous, rows, endpoint=None):
             continue
     candidate, = candidates
     return candidate
+
+
+def holder_policy(directory, cfg):
+    """Local opt-in for one existing binding. No selection from the phone or a display label."""
+    project, code = launcher(directory) or (None,None)
+    if code != 'ADP':
+        raise ValueError('Expected a managed project lead')
+    home = project/'local/supervisor'
+    owned(home,stat.S_ISDIR)
+    bound = home/('thread' if cfg['client']=='codex' else 'claude-lead.json')
+    owned(bound,stat.S_ISREG)
+    thread = (bound.read_text().strip() if cfg['client']=='codex'
+              else json.loads(bound.read_bytes())['thread'])
+    log = Path(cfg['log'])
+    if home.resolve()!=home or uuid_of(thread)!=log.stem[-36:]:
+        raise ValueError('Different lead conversation')
+    info = log.stat()
+    scope = {k:v for k,v in cfg.items() if k not in ('until','pane','bash_child','socket','binary')}
+    return dict(project=str(project), scope=scope, log=[info.st_dev,info.st_ino])
+
+
+def enable_holder(name):
+    directory = profile_dir(name)
+    policy = holder_policy(directory,load(name,expiry=False,retired=True))
+    with (directory/'follow.json').open('x') as out:
+        json.dump(policy,out)
+
+
+def holder_target(name, cfg):
+    directory = profile_dir(name)
+    owned(directory/'follow.json',stat.S_ISREG,0o600)
+    policy = holder_policy(directory,cfg)
+    if json.loads((directory/'follow.json').read_bytes())!=policy:
+        raise ValueError('Profile changed')
+    choice = Path(policy['project'])/'local/supervisor/holder'
+    owned(choice,stat.S_ISREG)
+    if choice.read_text().strip()!=cfg['client']+' '+Path(cfg['log']).stem[-36:]:
+        return None
+    endpoint = managed_terminal(directory)
+    if not endpoint:
+        raise ValueError('Missing launcher')
+    rows = sp.check_output(['tmux','-S',endpoint[0],'list-panes','-a','-F',
+        '#{pane_id}|#{pane_pid}|#{pane_dead}|#{synchronize-panes}'],text=True,timeout=12).splitlines()
+    return resumed_client(cfg,None,rows,endpoint,bound_log=tuple(policy['log']))
+
+
+def prepare_holder(name):
+    """Under the controller lock. Validate again before publishing the replacement endpoint."""
+    directory = profile_dir(name)
+    cfg = load(name,expiry=False,retired=True)
+    candidate = holder_target(name,cfg)
+    if not candidate or (driver['vault'](name)/'frame').exists():
+        raise ValueError('Not a cold continuation')
+    proposed,pin = candidate
+    if any(str(p) in listening() for p in (directory/'ledger').glob('*.sock')):
+        raise ValueError('Publisher still active')
+    exclusive(name,proposed)
+    pending = directory/str(uuid.uuid4())
+    try:
+        with pending.open('x') as stream:
+            json.dump(dict(proposed,until=int(time.time())+86390),stream)
+        if load(name,expiry=False,retired=True)!=cfg or holder_target(name,cfg)!=candidate:
+            raise ValueError('Lead changed during handover')
+        os.replace(pending,directory/'config.json')
+    finally:
+        pending.unlink(missing_ok=True)
 
 
 def follow_resume(name, folder, cfg):
@@ -963,8 +1044,13 @@ def recover(name):
     if active(name):
         return False
     folder = Path('/run/user')/str(os.getuid())/'sohub-links'/name
-    if not (folder/'frame').is_file():
+    follow = (BASE/name/'follow.json').is_file()
+    if follow and not holder_target(name,load(name,expiry=False,retired=True)):
         return False
+    if not (folder/'frame').is_file():
+        if not follow:
+            return False
+        return start(name,following=True)==0
     if folder != driver['vault'](name):
         raise ValueError('Unexpected recovery folder')
     try:
@@ -999,6 +1085,10 @@ def reopen(threads):
                 continue
             cfg = load(name, expiry=False)
             if thread_key(cfg) not in threads:
+                continue
+            if os.path.lexists(profile_dir(name)/'follow.json'):
+                if recover(name):
+                    opened.append(name)
                 continue
             # A request from a waking phone must not overwrite an in-flight recovery deadline.
             if (Path('/run/user')/str(os.getuid())/'sohub-links'/name/'frame').is_file():
@@ -1100,6 +1190,11 @@ def main():
         return listing()
     if len(args) == 2 and args[0] == 'guard' and args[1] in ('start', 'stop', 'status', '_run'):
         return guard(args[1])
+    if len(args)==2 and args[0]=='follow':
+        enable_holder(args[1])
+        return 0
+    if len(args)==2 and args[0]=='_follow':
+        return serve(args[1],following=True)
     if len(args) != 2 or args[0] not in ('start', 'resume', 'stop', 'status', 'watch', '_watch', '_serve', 'check-upgrade', 'upgrade', '_upgrade', 'check-completed', 'upgrade-completed', '_completed', 'reload'):
         sys.exit('Usage: python3 -IB scripts/dev/links.py list|start NAME|resume NAME|status NAME|watch NAME|check-upgrade NAME|upgrade NAME|check-completed NAME|upgrade-completed NAME|reload NAME|stop NAME|guard start|stop|status')
     command, name = args

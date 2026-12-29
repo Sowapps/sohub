@@ -108,12 +108,29 @@ final readonly class AgentDialogues implements Peers
     {
         // The owner may review an old grant from its replacement conversation.
         // The actual participants never change. A replacement needs its own grant.
+        // Resolve names only inside the current owner's authorized history.
         $items = $this->db->run('WITH family AS ('.SessionWindow::continuous().') '.<<<'SQL'
+            , participant AS (
+                SELECT f.contact, f.head, f.closed IS NOT NULL AS ended,
+                    CASE WHEN a.client IN ('codex','claude') AND lower(f.name) !~ ('\m' || a.client || '$')
+                        THEN f.name || ' ' || initcap(a.client) ELSE f.name END AS name,
+                    CASE WHEN f.closed IS NULL AND p.capabilities @> '["send.device.v1"]'::jsonb
+                        AND a.observed_at > statement_timestamp() - interval '15 seconds'
+                        AND NOT EXISTS (SELECT FROM unavailable_session u WHERE u.contact_id=f.contact)
+                        THEN to_char(least(f.deadline, a.observed_at + interval '15 seconds'),
+                            'YYYY-MM-DD"T"HH24:MI:SS"Z"') END AS available_until
+                FROM family f
+                JOIN contact_point p ON p.id=f.contact
+                LEFT JOIN session_activity a ON a.contact_id=f.contact AND a.instance_id=f.instance_id
+            )
             SELECT d.id, d.first_id AS first, d.second_id AS second,
-                a.head AS first_head, b.head AS second_head
+                a.head AS first_head, b.head AS second_head,
+                a.name AS first_name, b.name AS second_name,
+                a.ended AS first_ended, b.ended AS second_ended,
+                a.available_until AS first_available_until, b.available_until AS second_available_until
             FROM agent_dialogue d
-            LEFT JOIN family a ON a.contact = d.first_id
-            LEFT JOIN family b ON b.contact = d.second_id
+            LEFT JOIN participant a ON a.contact = d.first_id
+            LEFT JOIN participant b ON b.contact = d.second_id
             WHERE d.organization_id = :organization AND owner_id = :actor AND phone_id = :source
                 AND revoked_at IS NULL ORDER BY d.id
             SQL, ['context' => $owner->id, 'actor' => $owner->actor, 'organization' => $owner->organization,

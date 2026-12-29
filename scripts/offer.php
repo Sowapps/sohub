@@ -19,7 +19,8 @@ try {
         $pdo = new PDO(getenv('SOHUB_DSN'), getenv('PGUSER') ?: null, getenv('PGPASSWORD') ?: null);
         $db = new Database($pdo);
         $pair = [$argv[5], $argv[6]];
-        if ($argv[5] === '--thread') {
+        $continuation = $argv[5] === '--continue-thread';
+        if ($continuation || $argv[5] === '--thread') {
             if ($argc !== 7 || !preg_match('/^[0-9a-f]{64}$/D', $argv[6])) {
                 throw new InvalidArgumentException('Invalid thread.');
             }
@@ -37,7 +38,10 @@ try {
         // Only a locally provisioned installation may initiate this. A remote
         // request, a phone wake-up and a bare offer cannot nominate the owner.
         $source = getenv('SOHUB_LOCAL_PAIRING_SOURCE');
-        if ($source && $argv[5] === '--thread') {
+        // A managed holder returning without a volatile checkpoint cannot
+        // initiate a first pairing or leave a pending offer on the phone.
+        if ($continuation && (!$prior || !$source)) throw new RuntimeException('Prior authorization required');
+        if ($source && ($continuation || $argv[5] === '--thread')) {
             $contexts = $db->run(<<<'SQL'
                 SELECT id FROM access_context
                 WHERE actor_id=? AND organization_id=? AND source_id=? AND channel IN ('web','phone')

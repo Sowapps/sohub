@@ -25,9 +25,11 @@ final class Fixture implements IdentityProvider, \Sowapps\SoHub\Infrastructure\A
     }
 
     // Public, deterministic fixture data for independent test processes only.
+    public const string AUDIT_TEST_BYTES = '12345678901234567890123456789012';
+
     public function forOrganization(string $organization): string
     {
-        return hash('sha256', 'fixture:'.$organization, true);
+        return hash_hkdf('sha256',self::AUDIT_TEST_BYTES,32,'sohub.audit.v1.'.$organization);
     }
 
     public function id(string $key): string

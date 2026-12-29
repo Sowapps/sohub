@@ -501,6 +501,60 @@ for client in ('claude','codex'):
     resume_cases(client)
 print('Explicit same-thread resumes verified on both clients. Ambiguous and unrelated clients refused.')
 
+
+def managed_holder(client):
+    with tempfile.TemporaryDirectory() as raw:
+        root=Path(raw).resolve()/'project'
+        private=root/'local/forge'
+        private.mkdir(mode=0o700,parents=True)
+        (private/'links').mkdir(mode=0o700)
+        profile,cfg=fixture(private,'holder',client)
+        home=root/'local/supervisor'
+        home.mkdir(mode=0o700)
+        thread=Path(cfg['log']).stem[-36:]
+        def put(path,value):
+            path.write_text(value)
+            path.chmod(0o600)
+        put(profile/'launcher.json',json.dumps(dict(root=str(root),code='ADP')))
+        put(home/'thread',thread)
+        put(home/'claude-lead.json',json.dumps(dict(thread=thread)))
+        put(home/'holder',client+' '+thread)
+        old=Path(cfg['log']).stat()
+        endpoint=(cfg['socket'],'%2','222')
+        proposed=dict(cfg,pane='%2',bash_child=False)
+        match=Mock(return_value=(proposed,PIN))
+        with patch.dict(glob,ROOT=root,PRIVATE=private,BASE=private/'links',locate=lambda *_:endpoint,
+                        resumed_client=match,exclusive=Mock(),listening=lambda:set()), \
+                patch.dict(glob['driver'],vault=lambda _:home),patch('subprocess.check_output',return_value='%2|222|0|0'):
+            links['enable_holder']('holder')
+            (profile/'follow.json').chmod(0o600)
+            current=links['load']('holder')
+            assert links['holder_target']('holder',current)==(proposed,PIN)
+            assert match.call_args.kwargs['bound_log']==(old.st_dev,old.st_ino)
+            put(home/'holder','other '+thread)
+            assert links['holder_target']('holder',current) is None
+            refused(lambda:links['prepare_holder']('holder'),'wrong lead')
+            put(home/'holder',client+' '+thread)
+            refused(lambda:links['holder_target']('holder',dict(current,actor=str(uuid.uuid4()))),'wrong owner')
+            put(home/'frame','in flight')
+            refused(lambda:links['prepare_holder']('holder'),'in-flight continuation')
+            (home/'frame').unlink()
+            match.side_effect=[(proposed,PIN),None]
+            refused(lambda:links['prepare_holder']('holder'),'holder changed during selection')
+            assert links['load']('holder')==current
+            match.side_effect=None
+            oldmask=os.umask(0o077)
+            try:
+                links['prepare_holder']('holder')
+            finally:
+                os.umask(oldmask)
+            assert links['load']('holder')['pane']=='%2'
+
+
+for client in ('claude','codex'):
+    managed_holder(client)
+print('Managed lead handover selects only the configured owner, client and transcript.')
+
 # A delivery observer upgrade must preserve its managed supervisor's pairing.
 # Test the maintenance decision using mocks, never actual processes or signals.
 refresh = runpy.run_path(str(source/'scripts/dev/reload-supervisor.py'))

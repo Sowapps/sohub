@@ -21,7 +21,7 @@ PROC = Path('/proc')
 RUNTIME = Path('/run/user')
 # A reload waits up to a minute, and the supervisor then refuses a deadline within another minute.
 MARGIN = 180
-SUPERVISING = (b'_serve', b'_watch', b'_upgrade', b'_completed')
+SUPERVISING = (b'_serve', b'_follow', b'_watch', b'_upgrade', b'_completed')
 USAGE = 'Usage: python3 -IB scripts/dev/relay-check.py NAME [--json]'
 
 

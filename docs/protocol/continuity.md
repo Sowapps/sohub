@@ -104,6 +104,14 @@ The optional `history_scope` is a change indicator for the selected membership o
 
 For browser renewal, check the exact offer receipt on the original authenticated view. An approved receipt becomes linked when its own host registers. Automatic opening requires one unambiguous active contact, a recent renewal tap and a fresh authorized directory result. A dropped response or a navigation reload allows another receipt read. Only a new user gesture can approve again.
 
+### Agent conversations in session details
+
+The owner's grant list at `/app/dialogues` keeps the original `first` and `second` contacts. A `first_head` or `second_head` can surface the grant from a replacement conversation. A replacement needs its own grant to participate. The agent APIs and the grant checks are unchanged.
+
+For each participant the list includes a name, an end flag and a temporary availability deadline, for example `first_name`, `first_ended` and `first_available_until`. Resolve the original name and client inside the current owner's authorized history. If access to that contact is missing, all three fields are null. Ignore cached names in this case. Keep the grant revocable.
+
+Show **Ended** only for confirmed closure or expiry. **Available** requires a current observation of the original instance and expires after 15 seconds or at the session deadline, whichever comes first. Otherwise show **Unavailable**. An unavailable observation does not erase an authorized name or end a dialogue. Display status never authorizes a send.
+
 ## Device receipt across conversations
 
 Use exactly one selector with `messages.inbox.v1`. The original `contact_point_id` filters one source. The explicit `scope=all` selects eligible envelopes for the current authenticated source and instance across its authorized peers. It also reports an optional Boolean `unopened` for received entries in authorized conversations. For a personal browser or phone this general indicator excludes threads the viewer has filed. Their envelopes and individual receipts remain available. The server checks authorization again before handing over content. Neither selector changes a contact's sharing policy. Process at most 20 envelopes per page and reread after receipts.

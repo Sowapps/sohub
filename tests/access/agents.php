@@ -74,6 +74,18 @@ $f->check(count($granted) === 1 && $granted[0]['first'] === $one && $granted[0][
 $dialogue = $granted[0]['id'];
 $f->check($owner(['first' => $two, 'second' => $one] + $allow)['items'] === $granted, 'Active grant kept');
 $f->check($owner()['items'] === $granted && $owner(who: 'other')['items'] === [], 'Grants are private to their operator');
+$f->check($granted[0]['first_name'] === 'alpha' && $granted[0]['second_name'] === 'beta'
+    && $granted[0]['second_ended'] === false && $granted[0]['second_available_until'] === null,
+    'The owner sees the original names without assuming activity');
+$f->sql("INSERT INTO session_activity (contact_id, instance_id, request_id, state, client, observed_at)
+    VALUES (?, ?, ?, 'idle', 'claude', clock_timestamp())", [$two,$f->id('peer.beta'),$f->id('peer.beta.activity')]);
+$current = $browser(null,200)['items'][0];
+$f->check($current['second_name'] === 'beta Claude' && $current['second_available_until'] !== null,
+    'Fresh activity names the exact client for the owner');
+$f->sql("UPDATE session_activity SET observed_at=now()-interval '16 seconds' WHERE contact_id=?",[$two]);
+$stale = $owner()['items'][0];
+$f->check($stale['second_name'] === 'beta Claude' && $stale['second_available_until'] === null
+    && $stale['second_ended'] === false, 'Stale activity cannot claim availability or closure');
 $read = ['action' => 'read', 'dialogue_id' => $dialogue];
 $revoke = ['action' => 'revoke', 'dialogue_id' => $dialogue];
 foreach (['other', 'outsider'] as $who) {
@@ -192,7 +204,14 @@ $replacement = $call(Operation::Register, ['name' => 'beta', 'valid_until' => $u
 $historic = $owner()['items'][0];
 $f->check($historic['second_head'] === $replacement['contact_point_id'] && $historic['second'] === $two,
     'Only the owner can follow the old grant to the newer conversation');
+$f->check($historic['second_name'] === 'beta Claude' && $historic['second_ended'] === true
+    && $historic['second_available_until'] === null, 'Original name and closure survive a replacement');
 $refused(fn () => $list($replacement, $next), 'not_found');
+$f->sql('DELETE FROM allowed_contact WHERE context_id=? AND contact_id=?',[$f->id('phone'),$two]);
+$hidden = $owner()['items'][0];
+$f->check($hidden['id'] === $next && $hidden['second_head'] === null && $hidden['second_name'] === null
+    && $hidden['second_ended'] === null && $hidden['second_available_until'] === null,
+    'Losing access withholds the name and lifecycle without hiding the revocation control');
 $f->check($owner(['action' => 'revoke', 'dialogue_id' => $next])['items'] === [], 'Closed pair still revocable');
 $fresh = $owner(['action' => 'allow', 'first' => $one, 'second' => $replacement['contact_point_id']])['items'][0]['id'];
 $f->check($fresh !== $next && $list($replacement, $fresh)['messages'] === [], 'Replacement receives a fresh dialogue');

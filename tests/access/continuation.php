@@ -6,7 +6,7 @@ use Sowapps\SoHub\Application\LocalPairing;
 use Sowapps\SoHub\Infrastructure\SessionWindow;
 use Sowapps\SoHub\Protocol\Operation;
 
-(function () use ($f, $call, $registration, $choices, $summary) {
+(function () use ($f, $call, $registration, $choices, $summary, $schema) {
     $owner = $f->registry->view($f->id('phone'));
     $pair = new LocalPairing($f->registry, $owner->source);
     $name = 'Restarted relay';
@@ -30,7 +30,27 @@ use Sowapps\SoHub\Protocol\Operation;
     $choice = ['mode'=>'continuous','detail'=>'progress','catch_up'=>3];
     $call(Operation::Configure, $choice + ['contact_point_id'=>$binding['contact_point_id']], revision:1);
     $prior = $close($binding, $first);
-    $host = $enroll($prior);
+    // The guard has neither a live checkpoint nor authority to request a first pairing.
+    $continuation = function (string $key, string $source, bool $allowed=false) use ($f,$owner,$name,$schema): string {
+        $audit=tmpfile();
+        fwrite($audit,Fixture::AUDIT_TEST_BYTES);
+        fflush($audit);
+        $process=proc_open([PHP_BINARY,'scripts/offer.php',$owner->actor,$owner->organization,$name,
+            gmdate('c',time()+7000),'--continue-thread',$key],
+            [['pipe','r'],['pipe','w'],['pipe','w']],$pipes,dirname(__DIR__,2),
+            ['SOHUB_LOCAL_PAIRING_SOURCE'=>$source,'SOHUB_DSN'=>getenv('SOHUB_TEST_DSN'),
+                'PGOPTIONS'=>'-c search_path='.$schema,'SOHUB_AUDIT_KEY_FILE'=>stream_get_meta_data($audit)['uri']]+getenv());
+        fclose($pipes[0]);
+        $result=trim(stream_get_contents($pipes[1]));
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $f->check((proc_close($process)===0)===$allowed && ($result!=='')===$allowed,
+            'Continuation requires a known thread and its configured source');
+        return $result;
+    };
+    $continuation($thread,'');
+    $continuation(hash('sha256','unknown thread'),$owner->source);
+    $host = $continuation($thread,$owner->source,true);
     $racing = $enroll($prior);
     $other = $enroll($prior);
     $different = $register($other, hash('sha256','different'));
