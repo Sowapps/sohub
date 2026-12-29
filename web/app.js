@@ -13,6 +13,7 @@ let generation = 0;
 let next = null;
 let directoryUpdate;
 let blocked = false;
+const draftEditor = bindDraftEditor($('#draft'));
 let typing;
 let retryAt = 0;
 let loadingDirectory = false;
@@ -330,6 +331,7 @@ function controls() {
     $('#draft').placeholder = waiting ? t.restoringDraft : t.placeholder;
     $('#draft').required = !attached;
     $('#draft').readOnly = Boolean(waiting);
+    draftEditor?.sync();
     if (!waiting && keyboardFor === chat) {
         cancelKeyboard();
         if (canWrite(chat.point)) requestKeyboard($('#draft'));

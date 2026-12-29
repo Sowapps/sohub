@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoHub · Éditeur compact</title>
+<style>
+*{box-sizing:border-box}
+:root{--surface:white;--ink:#122f40;--primary:#075e93;--floor:#edf5f8;--soft:color-mix(in srgb,var(--primary) 12%,var(--surface));--line:color-mix(in srgb,var(--ink) 15%,var(--surface));--muted:color-mix(in srgb,var(--ink) 75%,var(--surface));font:100% system-ui,sans-serif;color:var(--ink);background:var(--floor)}
+@media(prefers-color-scheme:dark){:root{--surface:#142732;--ink:#eaf6ff;--primary:#7dceff;--floor:#0b1821}}
+body{margin:0 auto;width:min(760px,100%);padding:16px 10px 40px}
+h1{font-size:1.18rem}h2{font-size:1rem;margin:20px 4px 8px}small{color:var(--muted)}
+section{padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:18px;display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.note{margin:4px 0 12px;padding:12px;background:var(--floor);border-radius:12px 12px 12px 3px;width:fit-content}
+.row,.tools{display:flex;align-items:center;gap:6px;min-width:0}.tools{overflow-x:auto;gap:2px}
+button{font:inherit;font-weight:600;min-width:44px;min-height:44px;border:0;border-radius:12px;background:transparent;color:var(--primary);display:grid;place-items:center;flex:none;padding:0 8px}
+.row button{border-radius:50%}.active,.row button:first-child,mark{background:var(--soft);color:var(--primary)}
+.row .send{background:var(--primary);color:var(--surface)}svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.text{flex:1;padding:10px;line-height:22px;border:1px solid var(--muted);border-radius:10px;overflow-wrap:anywhere;min-width:0}.box{padding:10px;border-radius:12px;background:var(--floor)}.link{color:var(--primary);text-decoration:underline}
+.address{display:flex;gap:6px;align-items:center}.address button{background:var(--soft)}
+@media(max-width:500px){.writing{flex-wrap:wrap}.writing .text,.writing .send{flex:1 0 100%;border-radius:12px}.writing .send{display:flex;justify-content:center;align-items:center;gap:8px}.writing .send:after{content:"Envoyer"}}
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="microphone" viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21m-3.5 0h7"/></symbol>
+<symbol id="send" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
+</svg>
+<h1>SoHub · Éditeur compact</h1>
+<h2 id="compact">Écriture</h2>
+<section><strong>ADP Codex</strong><div class="note">Le guide est prêt pour la relecture.</div>
+<div class="row"><button aria-label="Ajouter"><svg><use href="#add"/></svg></button><button aria-label="Mise en forme">Aa</button><button aria-label="Dicter"><svg><use href="#microphone"/></svg></button><div class="text">Merci</div><button class="send" aria-label="Envoyer"><svg><use href="#send"/></svg></button></div></section>
+<h2 id="selection">Sélection · Lien</h2>
+<section><div class="tools"><button aria-label="Gras"><b>G</b></button><button aria-label="Italique"><i>I</i></button><button aria-label="Code">&lt;/&gt;</button><button class="active">Lien</button><button aria-label="Mentionner">@</button><button>Aperçu</button><button>Annuler</button></div>
+<div class="address"><div class="text">https://example.org/guide</div><button>Insérer</button></div>
+<div class="row writing"><button aria-label="Ajouter"><svg><use href="#add"/></svg></button><button class="active" aria-label="Mise en forme">Aa</button><button aria-label="Dicter"><svg><use href="#microphone"/></svg></button><div class="text">Merci @ADP Codex, valide le <mark>guide</mark>.</div><button class="send" aria-label="Envoyer"><svg><use href="#send"/></svg></button></div></section>
+<h2 id="mention">Participant de cette conversation</h2>
+<section><div class="tools"><button class="active" aria-label="Mentionner">@</button><button>@ADP Codex</button></div><small>Texte uniquement, sans notification.</small></section>
+<h2 id="preview">Aperçu local</h2>
+<section><div class="tools"><button aria-label="Gras"><b>G</b></button><button aria-label="Italique"><i>I</i></button><button aria-label="Code">&lt;/&gt;</button><button>Lien</button><button aria-label="Mentionner">@</button><button class="active">Aperçu</button><button>Annuler</button></div>
+<div class="box">Merci @ADP Codex, <strong>valide</strong> le <span class="link">guide</span>.</div>
+<div class="row writing"><button aria-label="Ajouter"><svg><use href="#add"/></svg></button><button class="active" aria-label="Mise en forme">Aa</button><button aria-label="Dicter"><svg><use href="#microphone"/></svg></button><div class="text">Merci @ADP Codex, **valide** le [guide](https://example.org/guide).</div><button class="send" aria-label="Envoyer"><svg><use href="#send"/></svg></button></div></section>
+</html>

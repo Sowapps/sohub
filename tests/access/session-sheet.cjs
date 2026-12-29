@@ -465,8 +465,8 @@ module.exports = async function settings(context,base) {
         await page.waitForTimeout(170);
         for (const [width,height] of [[320,420],[360,460],[393,487],[430,720]]) {
             await page.setViewportSize({width,height});
-            const [box,plus,gallery,camera,send]=await Promise.all(
-                ['#draft','#attach','#shortcuts button:first-child','#shortcuts button:last-child','.primary']
+            const [box,plus,format,gallery,camera,send]=await Promise.all(
+                ['#draft','#attach','#formatDraft','#shortcuts button:first-child','#shortcuts button:last-child','.primary']
                     .map(selector=>page.locator(selector).boundingBox()));
             const right=rect=>rect.x+rect.width;
             const bottom=rect=>rect.y+rect.height;
@@ -480,7 +480,9 @@ module.exports = async function settings(context,base) {
             assert.equal(box.width,width-24);
             assert.equal(plus.x,box.x);
             assert.equal(plus.width,44);
-            assert.equal(gallery.x-right(plus),8);
+            assert.equal(format.x-right(plus),8);
+            assert.equal(format.width,44);
+            assert.equal(gallery.x-right(format),8);
             assert.equal(camera.x-right(gallery),8);
             assert.equal(camera.width,gallery.width);
             assert.equal(right(camera),right(box));

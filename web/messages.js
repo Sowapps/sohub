@@ -612,11 +612,19 @@ const messageView = (() => {
         return body;
     };
     // A provisional read may show formatting but may not grant any action.
-    view.passive = (text,literal=false) => {
+    view.linkable = url => !/[<>"()]/.test(url) && !!anchor(url,'');
+    view.passive = (text,literal=false,markLinks=false) => {
         const node = element('div','');
         if (literal) node.append(element('p',text));
         else render(node,text,false);
-        for (const link of node.querySelectorAll('a')) link.replaceWith(...link.childNodes);
+        for (const link of node.querySelectorAll('a')) {
+            if (!markLinks) link.replaceWith(...link.childNodes);
+            else {
+                const label = element('span','','draftLink');
+                label.append(...link.childNodes);
+                link.replaceWith(label);
+            }
+        }
         node.classList.add('messageBody');
         return node;
     };
