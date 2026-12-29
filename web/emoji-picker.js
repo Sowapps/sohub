@@ -28,20 +28,26 @@ const emojiPicker = (()=>{
     function suggestions(selected) {
         const recent=read(), frequent=[...recent].sort((a,b)=>b.count-a.count);
         const items=[...selected,...recent.slice(0,3).map(r=>r.symbol),...frequent.map(r=>r.symbol),...defaults];
-        return [...new Map(items.map(v=>[key(v),v])).values()].slice(0,Math.max(selected.length,6));
+        const distinct=new Map();
+        for (const value of items) if (!distinct.has(key(value))) distinct.set(key(value),value);
+        return [...distinct.values()].slice(0,selected.length+6);
     }
-    function mount(host,selected,toggle,labels) {
+    function mount(host,selected,toggle,labels,addIcon=labels.emojiAll) {
         const row=document.createElement('div'), grid=document.createElement('div');
         row.className='emojiRow';
         grid.className='emojiCatalogue';
         grid.hidden=true;
         const expand=document.createElement('button');
         expand.type='button';
-        expand.textContent='＋';
+        expand.className='emojiExpand';
+        expand.append(addIcon);
         expand.setAttribute('aria-label',labels.emojiAll);
         expand.setAttribute('aria-expanded','false');
-        const groups=document.createElement('select');
+        const groups=document.createElement('div'), caption=document.createElement('strong');
+        groups.className='emojiGroups';
+        groups.setAttribute('role','group');
         groups.setAttribute('aria-label',labels.emojiAll);
+        caption.setAttribute('aria-live','polite');
         const body=document.createElement('div');
         body.className='emojiGrid';
         let locked=false, active=new Set();
@@ -54,20 +60,34 @@ const emojiPicker = (()=>{
             button.onclick=()=>toggle(value);
             return button;
         }
-        function show() {
-            if (!groups.length) return;
-            body.replaceChildren(...emojiGroups[groups.value].map(symbol));
+        function show(id) {
+            caption.textContent=labels['emoji_'+id];
+            for (const button of groups.children) button.setAttribute('aria-pressed',String(button.value===id));
+            body.replaceChildren(...emojiGroups[id].map(symbol));
             body.scrollTop=0;
         }
+        const icons={faces:'😀',people:'👋',nature:'🐻',food:'🍎',places:'🚗',activities:'⚽',objects:'💡',symbols:'🔣',flags:'🏁'};
+        for (const id of Object.keys(emojiGroups)) {
+            const button=document.createElement('button');
+            button.type='button';
+            button.value=id;
+            button.textContent=icons[id];
+            button.title=labels['emoji_'+id];
+            button.setAttribute('aria-label',button.title);
+            button.onclick=()=>show(id);
+            groups.append(button);
+        }
         function update(values,disabled) {
+            const changed=locked!==disabled || active.size!==values.length || values.some(v=>!active.has(key(v)));
             locked=disabled;
             active=new Set(values.map(key));
-            groups.disabled=expand.disabled=disabled;
+            expand.disabled=disabled;
+            for (const button of groups.children) button.disabled=disabled;
             const visible=suggestions(values);
             const before=row.querySelector('button:focus')?.textContent;
             row.replaceChildren(...visible.map(symbol));
-            if (before) Array.from(row.children).find(button=>button.textContent===before)?.focus({preventScroll:true});
-            if (grid.hidden) return;
+            if (before) (Array.from(row.children).find(button=>button.textContent===before) || row.firstChild)?.focus();
+            if (!changed) return;
             for (const button of body.children) {
                 button.setAttribute('aria-pressed',String(active.has(key(button.textContent))));
                 button.disabled=disabled;
@@ -77,14 +97,10 @@ const emojiPicker = (()=>{
             grid.hidden=!grid.hidden;
             expand.setAttribute('aria-expanded',String(!grid.hidden));
             if (grid.hidden) return;
-            if (!groups.length) {
-                for (const id of Object.keys(emojiGroups)) groups.add(new Option(labels['emoji_'+id],id));
-            }
-            show();
-            groups.focus({preventScroll:true});
+            if (!body.childElementCount) show(groups.firstChild.value);
+            groups.querySelector('[aria-pressed=true]').focus({preventScroll:true});
         };
-        groups.onchange=show;
-        grid.append(groups,body);
+        grid.append(groups,caption,body);
         host.replaceChildren(row,expand,grid);
         update(selected,false);
         return update;

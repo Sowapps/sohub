@@ -175,6 +175,13 @@
 .imageRail > div { position: relative; flex: none; padding: 6px 10px 0 0 }
 #conversation .imageRail button { padding: 0; margin: 0; height: 66px; width: 72px; flex: none; overflow: hidden; background: var(--bg); border-radius: 12px }
 .imageRail img { width: 100%; height: 100%; object-fit: cover; display: block }
+#conversation .imageRail button:first-child, #conversation .imageRail > button,
+.drawerTile .imageRail button, .savedPicture img { border:1px solid var(--border) }
+#conversation :is(#cancelReply, #imageRail div button + button, #messageOptions .messageTitle button) { display:grid; place-items:center; padding:0; border:0 }
+#conversation :is(#cancelReply, #imageRail div button + button, .messageTitle button, #timing) svg {
+    width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round;
+}
+#timing svg { margin-inline-start:5px; vertical-align:middle }
 #conversation #imageRail div button + button { position: absolute; top: -5px; right: -4px; background: radial-gradient(circle,var(--ink) 11px,var(--card) 12px 13px,transparent 14px); color: var(--card); font-size: 19px; width: 44px; height: 44px }
 #mediaDialog { width: min(440px, 100%); border: none; padding: 14px; border-radius: 20px; color: var(--ink) }
 #mediaDialog::backdrop { background: var(--scrim) }
@@ -321,7 +328,7 @@ article.local button { min-height: 44px; margin-top: 6px; max-width: 100%; white
 
 #conversation #operationStatus {
     display:flex; align-items:center; gap:8px; padding:9px 14px; flex:none;
-    text-align:start; color:var(--success); background:var(--quiet); margin:4px 0; border:0;
+    text-align:start; color:var(--success); background:var(--quiet); margin:6px 0; border:1px solid var(--line);
     border-radius:18px 18px 18px 5px; font-size:.875rem; min-height:44px; width:fit-content; max-width:96%
 }
 #operationStatus::before {

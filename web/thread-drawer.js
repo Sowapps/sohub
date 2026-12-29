@@ -19,9 +19,13 @@ const threadDrawer = (() => {
     const top = element('div','','drawerHeading');
     const title = element('h2','');
     title.id = 'threadDrawerTitle';
-    const close = button('×',dismiss);
+    title.tabIndex = -1;
+    title.autofocus = true;
+    const close = button('',dismiss);
+    close.append(touch.icon('dismiss'));
     close.setAttribute('aria-label',t.close);
-    const back = button('←',()=>leaveDetail(true),'drawerBack');
+    const back = button('',()=>leaveDetail(true),'drawerBack');
+    back.append(touch.icon('back'));
     back.setAttribute('aria-label',t.drawerBack);
     back.hidden = true;
     top.append(back,title,close);
@@ -277,7 +281,7 @@ const threadDrawer = (() => {
         const group = !item.form && messageView.actions(item.actions);
         if (group) detail.append(group);
         detail.scrollTop = 0;
-        back.focus({preventScroll:true});
+        title.focus({preventScroll:true});
     }
 
     function leaveDetail(restoreFocus) {

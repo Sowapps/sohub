@@ -80,7 +80,7 @@ $drawings = [
         'svg' => '<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>',
     ],
     'downChevron' => [
-        'uses' => ['details' => 'Toggle session details or open work details'], 'size' => 20,
+        'uses' => ['details' => 'Open session details, work details or the delivery selector'], 'size' => 20, 'dynamic' => true,
         'svg' => '<path d="m5 8 5 5 5-5"/>',
     ],
     'envelope' => [
@@ -96,7 +96,7 @@ $drawings = [
         'svg' => '<path d="M3 4h18v16H3zM3 17l5-5 4 4 4-6 5 7M8 8h1"/>',
     ],
     'leftArrow' => [
-        'uses' => ['back' => 'Return to the list'],
+        'uses' => ['back' => 'Return to the message list or drawer list'], 'dynamic' => true,
         'svg' => '<path d="M20 12H4M11 5l-7 7 7 7"/>',
     ],
     'lightningBolt' => [

@@ -21,23 +21,30 @@ html, body { overscroll-behavior-y: contain }
 /* Keep the rounded edge clear while the contents scroll. Only a bottom
    sheet exposes a grip, leaving centred dialogs and image previews alone. */
 dialog > .handle { display: none }
+dialog > .handle + :is(.actionHeading,.draftHeading,.messageTitle) :is(h2,time,strong)[tabindex="-1"]:focus { outline:none }
 @media (max-width:859px) {
     dialog > .handle { display: grid; justify-items: center; align-items: start; height: 20px; padding-top: 8px;
-        position: sticky; top: 0; z-index: 2; margin-inline: -16px; background: var(--card); touch-action: pinch-zoom; user-select: none }
+        position: sticky; top: 0; z-index: 2; margin-inline: -16px; background: var(--card); --sheet-pull:1; touch-action: pinch-zoom; user-select: none }
     dialog > .handle::before { content: ''; width: 38px; height: 4px; background: var(--line); border-radius: 8px }
+    dialog > .handle + :is(h2,.sessionTitle,.messageTitle) { --sheet-pull:1; touch-action:pinch-zoom; user-select:none }
     #sessionDetails > .handle { margin-inline: -20px }
     #mediaDialog > .handle { margin-inline: -14px }
-    :is(#sessionDetails,#messageOptions,#mediaDialog,#agentActions,#itemMenu).trackingSheet[open] { transition: none }
+    dialog.trackingSheet[open]:is(#sessionDetails,#messageOptions,#mediaDialog,#agentActions,#continuationEditor,#reactionPanel,#itemMenu) { transition: none }
 }
-@media (width > 600px) { :is(#mediaDialog,#agentActions) > .handle { display: none } }
+@media (width < 640px) {
+    #reactionPanel > .reactionHead { --sheet-pull:1; touch-action:pinch-zoom; user-select:none }
+}
+@media (max-width:600px) {
+    dialog > .handle + :is(.actionHeading,.draftHeading) { --sheet-pull:1; touch-action:pinch-zoom; user-select:none }
+}
+@media (width > 600px) { :is(#mediaDialog,#agentActions,#continuationEditor) > .handle { display: none } }
 @media (max-width:859px) and (prefers-reduced-motion:no-preference) {
-    :is(#messageOptions,#mediaDialog,#agentActions,#itemMenu):has(> .handle) { transition: transform .17s ease-out }
-    :is(#sessionDetails,#messageOptions,#mediaDialog,#agentActions,#itemMenu).pulledSheet:not([open]),
-    :is(#sessionDetails,#messageOptions,#mediaDialog,#agentActions,#itemMenu).pulledSheet:not([open])::backdrop {
+    :is(#messageOptions,#mediaDialog,#agentActions,#itemMenu,#continuationEditor):has(> .handle), #reactionPanel { transition: transform .17s ease-out }
+    :is(#sessionDetails,dialog).pulledSheet:not([open]), :is(#sessionDetails,dialog).pulledSheet:not([open])::backdrop {
         transition: opacity .17s, transform .17s, display .17s allow-discrete, overlay .17s allow-discrete;
         opacity: 0; pointer-events: none; interactivity: inert;
     }
-    :is(#sessionDetails,#messageOptions,#mediaDialog,#agentActions,#itemMenu).pulledSheet:not([open]) { transform: translateY(100%) }
+    :is(#sessionDetails,dialog).pulledSheet:not([open]) { transform: translateY(100%) }
 }
 
 #rows, #rows section { position: relative }

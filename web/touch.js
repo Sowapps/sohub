@@ -33,16 +33,25 @@ const touch = (() => {
     }
 
     function fillSheet(dialog, ...content) {
+        const title = content[0];
+        if (title?.matches?.('h2,.messageTitle,.actionHeading,.draftHeading')) {
+            // Opening an action list must not select its first action or its Back button.
+            const heading = title.querySelector('h2,time,strong') || title;
+            heading.tabIndex = -1;
+            heading.autofocus = true;
+        }
         dialog.replaceChildren(make('div','handle'), ...content);
     }
 
-    // Only the sticky grip owns vertical motion. The contents keep their native
-    // scrolling, text selection and controls, even in a menu above another dialog.
+    // The title and grip share the same pull. Check the original target so icons
+    // inside buttons keep their taps. Body scrolling and horizontal drawers stay native.
     document.addEventListener('pointerdown', event => {
-        const handle = event.target.closest?.('dialog[open] > .handle');
-        if (!handle?.offsetHeight || !event.isPrimary || event.button !== 0
+        const bar = event.target.closest?.('dialog[open] > *');
+        if (!bar || !event.isPrimary || event.button !== 0
+            || event.target.closest('button,a,input,select,textarea,[role=button],[contenteditable]')
+            || getComputedStyle(bar).getPropertyValue('--sheet-pull').trim() !== '1'
             || event.clientX < 24 || event.clientX > innerWidth-24 || window.visualViewport?.scale > 1) return;
-        const panel = handle.parentElement;
+        const panel = bar.parentElement;
         const {pointerId,clientX:x,clientY:y} = event;
         const controls = new AbortController(), options = {signal:controls.signal};
         let moving = false;

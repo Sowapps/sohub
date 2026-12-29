@@ -14,22 +14,27 @@ declare(strict_types=1);
             <dialog id="reactionPanel" aria-labelledby="reactionTitle">
                 <div class="reactionHead">
                     <h2 id="reactionTitle"><?= $label('reactions') ?></h2>
-                    <button type="button" aria-label="<?= $label('close') ?>">×</button>
+                    <button type="button" aria-label="<?= $label('close') ?>">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><?= $symbols['dismiss']['svg'] ?></svg>
+                    </button>
                 </div>
                 <div class="reactionPeer"></div>
                 <div id="reactionForm">
                     <strong><?= $label('reactMine') ?></strong>
-                    <div class="reactionChoices"></div>
-                    <label for="reactionEmojis"><?= $label('reactSymbols') ?></label>
-                    <input id="reactionEmojis" autocomplete="off" spellcheck="false" autocapitalize="off">
-                    <label for="reactionComment"><?= $label('reactComment') ?></label>
-                    <div class="commentInput">
-                        <input id="reactionComment" autocomplete="off" dir="auto">
-                        <button type="button" class="reactionMic" aria-label="<?= $label('dictate') ?>" hidden>
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><?= $symbols['microphone']['svg'] ?></svg>
-                        </button>
-                    </div>
-                    <output for="reactionComment"></output>
+                    <template class="reactionAdd">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><?= $symbols['add']['svg'] ?></svg>
+                    </template>
+                    <div class="reactionChoices" role="group" aria-label="<?= $label('reactSymbols') ?>"></div>
+                    <details class="reactionDetails">
+                        <summary><span id="reactionCommentLabel"><?= $label('reactComment') ?></span><bdi></bdi></summary>
+                        <div class="commentInput">
+                            <input id="reactionComment" aria-labelledby="reactionCommentLabel" autocomplete="off" dir="auto">
+                            <button type="button" class="reactionMic" aria-label="<?= $label('dictate') ?>" hidden>
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><?= $symbols['microphone']['svg'] ?></svg>
+                            </button>
+                        </div>
+                        <output for="reactionComment"></output>
+                    </details>
                     <p role="status"></p>
                     <button type="button" class="reactionSave"><?= $label('reactSave') ?></button>
                     <button type="button" class="reactionClear"><?= $label('reactClear') ?></button>
@@ -46,14 +51,18 @@ declare(strict_types=1);
             </dialog>
             <dialog id="sessionDetails" aria-labelledby="detailTitle">
                 <div class="handle"></div>
-                <h2 id="detailTitle"></h2>
+                <div class="sessionTitle">
+                    <h2 id="detailTitle" tabindex="-1" autofocus></h2>
+                    <button id="closeDetails" type="button" aria-label="<?= $label('close') ?>">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><?= $symbols['dismiss']['svg'] ?></svg>
+                    </button>
+                </div>
                 <small class="sessionState" id="detailState"></small>
                 <p id="detailExpiry" hidden></p>
-                <label id="screenAccess" hidden>
-                    <input type="checkbox" id="allowScreens">
-                    <span><?= $label('allowScreens') ?><small><?= $label('allowScreensHelp') ?></small></span>
-                </label>
-                <button type="button" id="showDraft" hidden><?= $label('terminalDraft') ?></button>
+                <section id="sessionQuota" hidden>
+                    <h3><?= $label('quotaShared') ?></h3>
+                    <div class="quotaList"></div>
+                </section>
                 <section id="cancelPanel">
                     <button id="terminalResume" type="button" hidden>
                         <svg viewBox="0 0 24 24" aria-hidden="true"><?= $symbols['resume']['svg'] ?></svg>
@@ -64,10 +73,8 @@ declare(strict_types=1);
                         <span><strong><?= $label('cancel') ?></strong><small><?= $label('cancelExplain') ?></small></span>
                     </button>
                     <p role="status" id="cancelResult"></p>
-                    <label id="autoCancelLabel" hidden><input type="checkbox" id="autoCancel">
-                        <span><strong></strong><small><?= $label('autoCancelHelp') ?></small></span>
-                    </label>
                 </section>
+                <button type="button" id="showDraft" hidden><?= $label('terminalDraft') ?></button>
                 <section id="conversationSettings">
                     <div id="timingPreferences" hidden>
                         <label><?= $label('sendTiming') ?>
@@ -110,9 +117,14 @@ declare(strict_types=1);
                     </div>
                     <p id="sharingStatus" role="status"></p>
                 </section>
-                <section id="sessionQuota" hidden>
-                    <h3><?= $label('quotaShared') ?></h3>
-                    <div class="quotaList"></div>
+                <section class="terminalSettings">
+                    <label id="screenAccess" hidden>
+                        <input type="checkbox" id="allowScreens">
+                        <span><?= $label('allowScreens') ?><small><?= $label('allowScreensHelp') ?></small></span>
+                    </label>
+                    <label id="autoCancelLabel" hidden><input type="checkbox" id="autoCancel">
+                        <span><strong></strong><small><?= $label('autoCancelHelp') ?></small></span>
+                    </label>
                 </section>
                 <section id="peers" aria-labelledby="peersTitle" hidden>
                     <h3 id="peersTitle"><?= $label('peerTitle') ?></h3>
@@ -142,5 +154,4 @@ declare(strict_types=1);
                     </div>
                     <p id="sessionStatus" role="status"></p>
                 </div>
-                <button id="closeDetails" type="button"><?= $label('close') ?></button>
             </dialog>

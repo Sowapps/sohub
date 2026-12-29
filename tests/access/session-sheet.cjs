@@ -44,6 +44,49 @@ async function sheetMotion(page) {
     await page.emulateMedia({reducedMotion:'no-preference'});
 }
 
+async function pullTitles(page) {
+    const cdp = await page.context().newCDPSession(page);
+    const finger = (type,...touchPoints) => cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+    const settled = panel => panel.evaluate(node=>Promise.all(node.getAnimations().map(anim=>anim.finished)));
+    async function pull(panel, selector, dismiss, control=false) {
+        await settled(panel);
+        const box = await panel.locator(selector).boundingBox();
+        const x = box.x+box.width/2, y = box.y+box.height/2;
+        const top = (await panel.boundingBox()).y;
+        await finger('touchStart',{x,y});
+        for (const distance of dismiss || control ? [36,96] : [96,18]) {
+            await finger('touchMove',{x,y:y+distance});
+            await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+            const delta = (await panel.boundingBox()).y-top;
+            assert(Math.abs(delta-(control ? 0 : distance))<2,selector+' moved '+delta);
+        }
+        await finger(control ? 'touchCancel' : 'touchEnd');
+        await settled(panel);
+        assert.equal(await panel.evaluate(node=>node.open),!dismiss);
+    }
+    try {
+        const sheet = page.locator('#sessionDetails');
+        await page.locator('#details').tap();
+        assert(await sheet.locator('#detailTitle').evaluate(node=>node===document.activeElement));
+        await page.keyboard.press('Tab');
+        assert(await sheet.locator('#closeDetails').evaluate(node=>node===document.activeElement));
+        await pull(sheet,'#closeDetails svg',false,true);
+        await pull(sheet,'#detailTitle',false);
+        await pull(sheet,'#detailTitle',true);
+        await sheet.waitFor({state:'hidden'});
+
+        const menu = page.locator('#messageOptions');
+        await page.locator('.bubbleOptions').tap();
+        await pull(menu,'.messageTitle time',false);
+        await pull(menu,'.messageTitle button',false,true);
+        await menu.locator('.messageTitle button').tap();
+        await menu.waitFor({state:'hidden'});
+        await page.locator('.bubbleOptions').tap();
+        await pull(menu,'.messageTitle time',true);
+        await menu.waitFor({state:'hidden'});
+    } finally { await cdp.detach(); }
+}
+
 module.exports = async function settings(context,base) {
     const page = await context.newPage();
     page.setDefaultTimeout(20000);
@@ -100,6 +143,7 @@ module.exports = async function settings(context,base) {
         await page.getByText(contact.name,{exact:true}).tap();
         await page.waitForFunction(()=>active?.policy?.revision===1);
         await sheetMotion(page);
+        await pullTitles(page);
         await require('./sheet-drag.cjs')(page);
         assert.equal(await page.locator('#history article small').innerText(),copy.replyReceived);
         assert.deepEqual(await page.evaluate(()=>{
@@ -226,8 +270,8 @@ module.exports = async function settings(context,base) {
         await page.getByText(/Synchronisation en attente/).last().waitFor();
         // The top margin holds while the sheet scrolls. The rounded edge never cuts the text.
         assert.deepEqual(await page.locator('#sessionDetails').evaluate(node=>
-            Array.from(node.querySelectorAll('#terminalCapture,#showDraft,#cancelPanel,#conversationTiming,#shareMode,#sessionQuota,#technical,#sessionActions'),el=>el.id)),
-            ['terminalCapture','showDraft','cancelPanel','conversationTiming','shareMode','sessionQuota','technical','sessionActions']);
+            Array.from(node.querySelectorAll('#sessionQuota,#cancelPanel,#showDraft,#conversationTiming,#shareMode,#terminalCapture,#screenAccess,#autoCancelLabel,#peers,#technical,#sessionActions'),el=>el.id)),
+            ['sessionQuota','cancelPanel','showDraft','conversationTiming','shareMode','terminalCapture','screenAccess','autoCancelLabel','peers','technical','sessionActions']);
         assert.equal(await page.locator('#conversationSettings #shareMode').count(),1);
         const edge = await page.locator('#sessionDetails').evaluate(sheet => {
             const height = sheet.style.maxHeight;

@@ -100,6 +100,7 @@
         if (records.some(({target}) => target === log || target.closest('blockquote'))) position();
     }).observe(log, {childList: true, subtree: true});
     new ResizeObserver(position).observe(log);
+    new ResizeObserver(position).observe(document.querySelector('#operationStatus'));
     new MutationObserver(() => {
         if (!active) {
             contact = anchor = sent = null;

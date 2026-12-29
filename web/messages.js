@@ -258,7 +258,8 @@ const messageView = (() => {
         const time = element('time',item.acceptedAt ? date(item.acceptedAt) : t.message);
         if (item.acceptedAt) time.dateTime = item.acceptedAt;
         heading.append(time);
-        const close = element('button','×');
+        const close = element('button','');
+        close.append(touch.icon('dismiss'));
         close.type = 'button';
         close.setAttribute('aria-label',t.close);
         close.onclick = () => dialog.close();
@@ -492,6 +493,8 @@ const messageView = (() => {
                 && e.clientX-x>=60 && e.clientX-x>2*Math.abs(e.clientY-y);
             reset();
             if (answer && !$('#messageOptions').open) {
+                // A compatibility click on the message must not reclaim focus.
+                held=true;
                 selectReply(chat,item);
             }
         });

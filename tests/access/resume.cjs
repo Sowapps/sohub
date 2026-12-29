@@ -52,6 +52,11 @@ module.exports = async function resume(context, base) {
         await page.evaluate(()=>window.sleepPage(false));
         await page.clock.runFor(500);
         await page.locator('#syncStatus[data-loading]').waitFor({timeout:3000});
+        assert(await page.locator('#syncStatus').evaluate(node=>{
+            const rect=node.getBoundingClientRect();
+            return node.textContent && rect.top>=0 && rect.bottom<=visualViewport.height
+                && node.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2));
+        }), 'The wake indicator is in the viewport above the retained thread');
         release();
         hold=null;
         await page.clock.runFor(2500);

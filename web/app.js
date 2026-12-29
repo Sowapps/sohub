@@ -255,7 +255,9 @@ function selectReply(chat, item) {
     chat.reply = item.id;
     recovery.draft(chat);
     controls();
-    $('#draft').focus({preventScroll:true});
+    const field = $('#draft');
+    field.focus({preventScroll:true});
+    requestKeyboard(field);
 }
 
 function cancelReply() {
@@ -278,7 +280,7 @@ cancelQuote?.addEventListener('touchend', event => {
     cancelTouch = null;
     if (!start || !event.cancelable || event.touches.length || start.identifier !== end.identifier
         || Math.hypot(start.clientX-end.clientX,start.clientY-end.clientY) > 10
-        || document.elementFromPoint(end.clientX,end.clientY) !== cancelQuote) return;
+        || !cancelQuote.contains(document.elementFromPoint(end.clientX,end.clientY))) return;
     event.preventDefault();
     cancelReply();
 }, {passive:false});
@@ -287,6 +289,10 @@ cancelQuote?.addEventListener('touchend', event => {
 // Request the keyboard once when that same, still focused editor unlocks.
 let keyboardFor;
 function cancelKeyboard() { keyboardFor = null; }
+function requestKeyboard(field) {
+    if (document.hidden || document.activeElement !== field || field.readOnly || !navigator.userActivation?.isActive) return;
+    try { navigator.virtualKeyboard?.show(); } catch { /* Native focus remains available. */ }
+}
 document.addEventListener('pointerdown',cancelKeyboard,true);
 document.addEventListener('visibilitychange',cancelKeyboard);
 window.addEventListener('blur',cancelKeyboard);
@@ -326,10 +332,7 @@ function controls() {
     $('#draft').readOnly = Boolean(waiting);
     if (!waiting && keyboardFor === chat) {
         cancelKeyboard();
-        if (!document.hidden && document.activeElement === $('#draft') && canWrite(chat.point)
-            && navigator.userActivation?.isActive) {
-            try { navigator.virtualKeyboard?.show(); } catch { /* Native focus remains available. */ }
-        }
+        if (canWrite(chat.point)) requestKeyboard($('#draft'));
     }
     const send = $('.primary'), hasText = !!chat.text.trim(), speaking = !!dictation?.owns(chat);
     const immediate = speaking && hasText;
@@ -473,9 +476,10 @@ function renderChat() {
         && !revisions.has(visible.get(focused.questionId))
         && JSON.stringify(visible.get(focused.questionId)) === focused.questionSnapshot ? focused : null;
     const older = $('#older');
+    const activity = $('#operationStatus');
     history.prepend(older);
     for (const node of [...history.children]) {
-        if (node !== anchor && node !== older) node.remove();
+        if (node !== anchor && node !== older && node !== activity) node.remove();
     }
     let unavailable = false;
     for (const [index,entry] of active.history.entries()) {
@@ -602,6 +606,12 @@ function renderChat() {
     }
     outbox.render(active,history);
     pictures.place(active,history);
+    // Activity scrolls with the conversation but is never a message, reply
+    // target or unread receipt. Preserve focus during a refresh.
+    if (history.lastElementChild !== activity) {
+        if (history.moveBefore) history.moveBefore(activity,null);
+        else history.append(activity);
+    }
     if ($('#threadDrawer')?.open) questionRefresh(active);
     questionBoard.shortcut(active,history);
     showActivity();
@@ -731,7 +741,9 @@ async function syncHistory(older = false, background = false, supplement = false
         chat.slowStart = true;
         controls();
     }, 750);
-    chat.refreshingChat = first || (!older && !chat.updated && !chat.history.length);
+    // Keep the wake indicator through the four-row supplement when the
+    // first row is already on screen. Ordinary background polls stay quiet.
+    chat.refreshingChat = first || supplement;
     if (!background) chat.syncNotice = t.loading;
     let changed = false;
     controls();

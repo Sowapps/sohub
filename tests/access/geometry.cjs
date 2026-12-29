@@ -17,7 +17,7 @@ function geometry() {
         }
     }
     const controls = ['#back','#recipient','#openDrawer','#sync','#draft','.compose .primary',
-        '#history article.outgoing:last-child .bubbleOptions'];
+        '#history article.outgoing:last-of-type .bubbleOptions'];
     if (!get('#draft').matches(':focus')) controls.push('.tabs');
     for (const selector of controls) {
         const el = get(selector), r = el.getBoundingClientRect();

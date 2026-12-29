@@ -95,6 +95,10 @@ module.exports = async function drawer(context,base) {
         for(const [label,state] of [['First choice','answered'],['Closed question','expired']]){
             await panel.getByText(label,{exact:true}).tap();
             await detail.locator('[data-state='+state+']').waitFor();
+            assert(await back.evaluate(button=>{
+                const box=button.getBoundingClientRect(), icon=button.querySelector('svg').getBoundingClientRect();
+                return document.activeElement!==button && Math.abs(box.top+box.height/2-icon.top-icon.height/2)<1;
+            }),'Back is centred without receiving automatic focus');
             assert.equal(await detail.locator('.questionSend:visible:disabled').count(),1);
             await back.tap();
         }

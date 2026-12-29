@@ -34,6 +34,9 @@ body:has(dialog[open]) #inboxNotice { display: none }
     #recentInbox article { max-width: 94% }
 }
 
-#conversation #syncStatus[data-loading] { display:block; margin:0; text-align:center; font-size:.875rem; padding:6px; color:var(--accent) }
+#conversation #syncStatus[data-loading] {
+    display:block; margin:0; text-align:center; font-size:.875rem; font-weight:600;
+    padding:6px; color:var(--accent); background:var(--soft); border-radius:12px;
+}
 #syncStatus[data-loading]::before { content:""; display:inline-block; width:.75em; height:.75em; border:2px solid currentColor; border-top-color:transparent; border-radius:50%; vertical-align:middle; margin-right:6px }
 @media(prefers-reduced-motion:no-preference) { #syncStatus[data-loading]::before { animation:syncTurn 1s linear infinite } }

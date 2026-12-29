@@ -243,7 +243,8 @@ const attachments = (() => {
         timingPreferences.update();
         timing.hidden = chat.guide == null;
         timing.disabled = busy;
-        timing.textContent = timingPreferences.nextLabel(chat.guide)+' ⌄';
+        const nextLabel = timingPreferences.nextLabel(chat.guide);
+        if (timing.textContent !== nextLabel) timing.replaceChildren(nextLabel,touch.icon('details'));
         timing.onclick = () => choose(chat, true);
         plus.onclick = () => choose(chat);
         const tools = $('#shortcuts');
@@ -276,7 +277,7 @@ const attachments = (() => {
                     notice(chat,'');
                 };
                 view.picture = {source:async()=>file,drop};
-                const remove = button('×',drop);
+                const remove = button('',drop,'dismiss');
                 remove.disabled = busy;
                 remove.setAttribute('aria-label',t.removeImage+' '+(index+1));
                 tile.append(view,remove);

@@ -65,15 +65,33 @@ module.exports=async function reactions(context,base) {
         await page.locator('article').first().press('Shift+F10');
         await page.locator('#messageOptions').getByRole('button',{name:t.react}).click();
         const all=dialog.getByRole('button',{name:t.emojiAll});
+        const summary=dialog.locator('.reactionDetails summary');
+        const groups=dialog.locator('.emojiGroups button'),grid=dialog.locator('.emojiGrid');
+        const category=id=>dialog.locator('.emojiGroups').getByRole('button',{name:t['emoji_'+id],exact:true});
+        const choose=value=>grid.getByText(value,{exact:true}).tap();
+        const selected=()=>dialog.locator('.emojiRow [aria-pressed=true]').allTextContents();
+        assert.deepEqual(await dialog.locator('input').evaluateAll(nodes=>nodes.map(node=>node.id)),['reactionComment']);
+        assert(await text.isHidden());
+        assert.equal(await dialog.locator('.reactionHead button svg,.emojiExpand svg').count(),2);
+        assert.equal(await grid.locator('button').count(),0);
+        assert(await save.isDisabled());
         await all.tap();
-        assert.equal(await dialog.locator('.emojiCatalogue option').count(),9);
+        assert.equal(await groups.count(),9);
+        assert(await groups.evaluateAll(buttons=>buttons.every(b=>b.getBoundingClientRect().width>=44 && b.title)));
         assert.equal(await page.evaluate(()=>new Set(Object.values(emojiGroups).flat()).size),3944);
-        await dialog.locator('.emojiCatalogue select').selectOption('flags');
-        await dialog.locator('.emojiGrid button').getByText('🇫🇷',{exact:true}).tap();
-        assert.equal(await dialog.locator('#reactionEmojis').inputValue(),'🇫🇷');
+        for (const id of await page.evaluate(()=>Object.keys(emojiGroups))) {
+            await category(id).tap();
+            assert.equal(await category(id).getAttribute('aria-pressed'),'true');
+            assert.equal(await dialog.locator('.emojiCatalogue strong').textContent(),t['emoji_'+id]);
+            assert.equal(await grid.locator('button').count(),await page.evaluate(key=>emojiGroups[key].length,id));
+        }
+        await choose('🇫🇷');
+        assert.deepEqual(await selected(),['🇫🇷']);
         assert.equal(await dialog.locator('.emojiRow button').first().textContent(),'🇫🇷');
         await all.tap();
         assert(await dialog.locator('.emojiCatalogue').isHidden());
+        await summary.tap();
+        assert(await text.isVisible());
         await page.evaluate(()=>{
             emojiPicker.remember(['🌿']);
             emojiPicker.remember(['🌿','✨','🔥','⚡']);
@@ -82,6 +100,7 @@ module.exports=async function reactions(context,base) {
             dictation.short=({signal})=>{
                 let done;
                 const result=new Promise(resolve=>{done=resolve;});
+                window.lastRecording={signal,done};
                 return {stop(){done('Bonjour '+ '🌱'.repeat(140));},result};
             };
             document.querySelector('#reactionComment').dispatchEvent(new Event('input'));
@@ -96,10 +115,30 @@ module.exports=async function reactions(context,base) {
         assert.equal(Array.from(await text.inputValue()).length,120);
         await mic.tap();
         await text.fill('Ma correction');
+        assert(await page.evaluate(()=>window.lastRecording.signal.aborted));
+        await page.evaluate(()=>window.lastRecording.done('Late result'));
+        assert.equal(await text.inputValue(),'Ma correction');
         await mic.tap();
+        await summary.tap();
+        await page.waitForFunction(()=>window.lastRecording.signal.aborted);
+        await page.evaluate(()=>window.lastRecording.done('Collapsed result'));
+        await summary.tap();
         assert.equal(await text.inputValue(),'Ma correction');
         await page.evaluate(()=>{[dictation.short,document.querySelector('#dictate').hidden]=window.restoreShort;});
-        await dialog.locator('#reactionEmojis').fill('👍🏾👨‍👩‍👧‍👦❤️❤️');
+        await dialog.locator('.emojiRow button').first().tap();
+        assert.deepEqual(await selected(),[]);
+        assert(await save.isDisabled());
+        await all.tap();
+        assert.equal(await grid.getByText('🇫🇷',{exact:true}).getAttribute('aria-pressed'),'false');
+        await category('people').tap();
+        await choose('👍🏾');
+        await choose('👨‍👩‍👧‍👦');
+        await category('faces').tap();
+        await choose('❤️');
+        await choose('❤️');
+        assert.deepEqual(await selected(),['👍🏾','👨‍👩‍👧‍👦']);
+        await choose('❤️');
+        await all.tap();
         await text.fill('🌱'.repeat(121));
         assert.ok(await save.isDisabled());
         await text.fill('🌱'.repeat(120));
@@ -113,7 +152,12 @@ module.exports=async function reactions(context,base) {
         await strip.click();
         assert.ok((await dialog.innerText()).includes(peer.comment));
         assert.equal(await dialog.locator('.reactionPeer b').count(),0);
+        assert(await text.isHidden());
+        assert.deepEqual(await selected(),['👍🏾','👨‍👩‍👧‍👦','❤️']);
+        await summary.tap();
         await text.fill('Bien reçu');
+        await summary.tap();
+        assert.equal(await dialog.locator('summary bdi').textContent(),'Bien reçu');
         for(const width of [320,390,1024]) {
             await page.setViewportSize({width,height:640});
             assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth && el.getBoundingClientRect().right<=innerWidth));
@@ -129,7 +173,10 @@ module.exports=async function reactions(context,base) {
         assert.equal(await strip.innerText(),'❤️');
         conflict=true;
         await strip.click();
-        await dialog.locator('#reactionEmojis').fill('🎉');
+        await all.tap();
+        await category('activities').tap();
+        await choose('🎉');
+        await all.tap();
         message.reactions=[{mine:true,revision:4,emojis:['👏'],comment:'Autre écran'},peer];
         await save.click();
         await dialog.getByText(t.reactChanged).waitFor();
@@ -142,6 +189,7 @@ module.exports=async function reactions(context,base) {
         await strip.click();
         assert.equal(await text.inputValue(),'Autre écran');
         conflict=false;
+        await summary.tap();
         await text.fill('Nouvelle réponse');
         await save.click();
         await dialog.waitFor({state:'hidden'});
@@ -150,6 +198,7 @@ module.exports=async function reactions(context,base) {
         // A recognized receipt may already have been replaced on another device.
         conflict='superseded';
         await strip.click();
+        await summary.tap();
         await text.fill('Révision suivante');
         message.reactions=[{mine:true,revision:7,emojis:['🤔'],comment:'Déjà remplacée'},peer];
         await save.click();
@@ -161,7 +210,8 @@ module.exports=async function reactions(context,base) {
         const purged=async()=>{
             await dialog.waitFor({state:'hidden'});
             assert.equal(await text.inputValue(),'');
-            assert.equal(await dialog.locator('#reactionEmojis').inputValue(),'');
+            assert.equal(await dialog.locator('summary bdi').textContent(),'');
+            assert.equal(await dialog.locator('details[open]').count(),0);
             assert.equal(await dialog.locator('.reactionPeer').textContent(),'');
             assert.equal(await dialog.locator('.reactionChoices button').count(),0);
         };
@@ -183,6 +233,7 @@ module.exports=async function reactions(context,base) {
         await reload();
         await page.locator('#older').click();
         await strip.click();
+        await summary.tap();
         await text.fill('Brouillon privé');
         scope='third';
         await reload();

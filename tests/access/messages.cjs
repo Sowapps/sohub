@@ -195,15 +195,27 @@ module.exports = async function messages(context, base) {
             }
             await move('touchEnd',0);
         };
+        const draftFocused=()=>page.locator('#draft').evaluate(field=>field===document.activeElement && !field.readOnly);
+        await page.locator('#draft').blur();
         await swipe(30);
         assert.equal(await quote.isVisible(),false);
+        assert(!await draftFocused());
         await swipe(90);
         await quote.waitFor();
+        await page.waitForTimeout(190);
+        assert(await draftFocused(),'The completed swipe opens the editor even when it started folded');
         assert.match(await quote.innerText(),/After unlock/);
         await page.setViewportSize({width:360,height:720});
         await page.locator('#cancelReply').tap();
         await quote.waitFor({state:'hidden'});
         assert.equal(await page.locator('#draft').inputValue(), 'Still writing');
+        await page.locator('#draft').blur();
+        await late.locator('.bubbleOptions').tap();
+        await button(copy.reply).tap();
+        await quote.waitFor();
+        assert(await draftFocused(),'Reply from the menu opens the editor on the same gesture');
+        await page.locator('#cancelReply').tap();
+        await quote.waitFor({state:'hidden'});
         await page.evaluate(()=>syncHistory(false,true));
         await plan.locator('.bubbleOptions').tap();
         await button(copy.reply).tap();

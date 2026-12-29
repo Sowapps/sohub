@@ -94,6 +94,20 @@ module.exports = async function images(context,base) {
         });
         const rail = page.locator('#imageRail');
         await rail.locator('img').nth(3).waitFor();
+        await rail.evaluate(node=>{
+            const root=document.documentElement;
+            const initial=root.dataset.mode;
+            for (const mode of ['light','dark']) {
+                root.dataset.mode=mode;
+                for (const image of node.querySelectorAll('img')) {
+                    const box=getComputedStyle(image.parentElement);
+                    if (box.borderStyle!=='solid' || parseFloat(box.borderWidth)<1 || box.borderColor===box.backgroundColor)
+                        throw Error('Missing image boundary in '+mode);
+                }
+            }
+            if (initial) root.dataset.mode=initial;
+            else delete root.dataset.mode;
+        });
         assert(await rail.evaluate(el=>el.scrollWidth>el.clientWidth && el.offsetHeight < 100));
         assert.equal(await page.locator('#draft').inputValue(),'Review this');
         const reply = async () => {

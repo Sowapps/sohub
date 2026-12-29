@@ -28,6 +28,14 @@
 #rows .filedMark { color: var(--muted) }
 #rows .unread[title] { position: relative }
 #rows .unread[title]::before { content: ''; position: absolute; right: 0; top: 50%; width: 44px; height: 44px; transform: translateY(-50%) }
+#sessionDetails { scroll-padding-block-start:20px }
+#sessionDetails .sessionTitle { display:flex; align-items:start; gap:8px }
+#sessionDetails #detailTitle { display:flex; align-items:center; flex:1; min-width:0; min-height:44px; margin:0 }
+#sessionDetails #detailTitle:focus { outline:none }
+#sessionDetails #closeDetails { display:grid; place-items:center; flex:none; margin:0; width:44px; height:44px; padding:0; color:var(--accent) }
+#closeDetails svg { width:22px; height:22px; stroke:currentColor; stroke-width:1.8; stroke-linecap:round }
+#sessionDetails .terminalSettings:has(> :not([hidden])) { border-top:1px solid var(--line); margin-top:16px; padding-top:4px }
+#autoCancelLabel small { display:block; font-size:.8125rem; color:var(--muted); font-weight:400 }
 #sessionDetails #sessionActions:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 8px; margin: 16px 0 }
 #sessionDetails #sessionActions button { min-height: 44px; margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 10px }
 #sessionDetails #sessionActions .danger { color: var(--critical); border-color: var(--critical) }

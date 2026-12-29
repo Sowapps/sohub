@@ -313,12 +313,12 @@ $connection = static function () use ($offers, $escape, $label) {
             <dialog id="agentActions" aria-label="<?= $label('agentActions') ?>"></dialog>
             <div id="history" tabindex="0" role="log" aria-label="<?= $label('messages') ?>">
                 <button id="older" type="button" hidden><?= $label('older') ?></button>
+                <button id="operationStatus" type="button" aria-haspopup="dialog" hidden>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><?= $symbols['pause']['svg'] ?></svg>
+                    <span></span>
+                    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><?= $symbols['details']['svg'] ?></svg>
+                </button>
             </div>
-            <button id="operationStatus" type="button" aria-haspopup="dialog" hidden>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><?= $symbols['pause']['svg'] ?></svg>
-                <span></span>
-                <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><?= $symbols['details']['svg'] ?></svg>
-            </button>
             <div class="jumpBar"><button type="button" id="jumpLatest" hidden></button></div>
             <?php if ($can(Operation::Send)): ?>
             <form>
@@ -326,7 +326,7 @@ $connection = static function () use ($offers, $escape, $label) {
                 <button id="timing" type="button" aria-haspopup="dialog" hidden></button>
                 <div id="quoteDraft" hidden>
                     <span dir="auto" role="status"></span>
-                    <button id="cancelReply" type="button" aria-label="<?= $label('cancelReply') ?>">×</button>
+                    <button id="cancelReply" type="button" aria-label="<?= $label('cancelReply') ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $symbols['dismiss']['svg'] ?></svg></button>
                 </div>
                 <div id="imageRail" class="imageRail" hidden></div>
                 </div>

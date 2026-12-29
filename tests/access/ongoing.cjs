@@ -38,6 +38,8 @@ module.exports=async function ongoingTest(context,base) {
         ongoing={...job,state:'running',label:'Phase 2',percent:0};
         await page.evaluate(()=>syncHistory(false,true));
         assert.match(await status.innerText(),/Phase 2 · 0 %/);
+        assert(await status.evaluate(node=>node.parentElement.id==='history' && !node.nextElementSibling
+            && !node.closest('article')), 'Activity scrolls with the latest message without becoming a receipt');
         await status.tap();
         const ask=page.locator('#mediaDialog').getByRole('button',{name:t.askProgress});
         await ask.tap();

@@ -5,13 +5,9 @@
 const reactions = (() => {
     const panel=document.querySelector('#reactionPanel');
     const field=selector=>panel.querySelector(selector);
-    const symbols=field('#reactionEmojis'), comment=field('#reactionComment');
+    const comment=field('#reactionComment'), details=field('.reactionDetails'), preview=field('summary bdi');
     const save=field('.reactionSave'), remove=field('.reactionClear'), choices=field('.reactionChoices');
     const status=field('[role=status]'), count=field('output'), peer=field('.reactionPeer');
-    const segmenter=typeof Intl.Segmenter==='function' && new Intl.Segmenter(undefined,{granularity:'grapheme'});
-    const pictograph=String.raw`\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?`;
-    const emoji=new RegExp('^(?:\\p{Regional_Indicator}{2}|[0-9#*]\\uFE0F?\\u20E3|\\u{1F3F4}[\\u{E0020}-\\u{E007E}]+\\u{E007F}|'
-        +pictograph+'(?:\\u200D'+pictograph+')*)$','u');
     const {key}=emojiPicker;
     const mic=field('.reactionMic');
     const own=items=>items.find(row=>row.mine) || {revision:0,emojis:[]};
@@ -22,24 +18,21 @@ const reactions = (() => {
     const uncertain=new WeakSet();
     let edit;
 
-    function parse() {
-        const input=symbols.value.trim().split(/\s+/u).filter(Boolean);
-        const tokens=segmenter ? input.flatMap(word=>Array.from(segmenter.segment(word),part=>part.segment)) : input;
-        return Array.from(new Map(tokens.map(value=>[key(value),value])).values());
-    }
     function refresh() {
         if (!edit) return;
-        const values=parse(), length=Array.from(comment.value).length;
-        const invalid=length>120 || values.some(value=>!emoji.test(value))
+        const values=edit.selected, length=Array.from(comment.value).length;
+        // The protocol counts each escaped UTF-16 unit as six bytes.
+        const invalid=length>120 || JSON.stringify(values).replace(/[^\x00-\x7f]/g,'......').length>16384
             || comment.value.trim() && (!values.length || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(comment.value));
         const locked=edit.sending || edit.uncertain;
-        edit.update?.(values.filter(v=>emoji.test(v)),locked);
+        edit.update?.(values,!!locked);
         mic.hidden=!edit.update || !dictation?.short || document.querySelector('#dictate').hidden;
         mic.disabled=locked || !!edit.voice?.finishing;
         mic.setAttribute('aria-pressed',String(!!edit.voice));
         mic.setAttribute('aria-label',edit.voice?t.dictateStop:t.dictate);
         count.textContent=length+' / 120';
-        symbols.disabled=comment.disabled=remove.disabled=locked;
+        preview.textContent=comment.value.trim();
+        comment.disabled=remove.disabled=locked;
         remove.hidden=!edit.mine.emojis.length;
         save.disabled=locked || !!edit.voice || !!invalid || !values.length && !edit.mine.emojis.length;
         status.textContent=edit.notice || (invalid?t.reactInvalid:'');
@@ -48,7 +41,8 @@ const reactions = (() => {
         edit?.voice?.cancel.abort();
         edit=null;
         if (panel.open) panel.close();
-        symbols.value=comment.value=status.textContent=count.textContent='';
+        details.open=false;
+        preview.textContent=comment.value=status.textContent=count.textContent='';
         peer.replaceChildren();
         choices.replaceChildren();
     }
@@ -66,7 +60,7 @@ const reactions = (() => {
         const item=chat.history.find(row=>row.id===id);
         if (!item || !available(chat,item)) return;
         const mine=own(item.reactions);
-        edit={chat,visit:chat.visit,scope:chat.historyScope,contact:chat.point.id,id:item.id,mine};
+        edit={chat,visit:chat.visit,scope:chat.historyScope,contact:chat.point.id,id:item.id,mine,selected:[]};
         if (uncertain.has(item)) {
             edit.uncertain=true;
             edit.notice=t.loading;
@@ -87,12 +81,13 @@ const reactions = (() => {
             peer.append(element('strong',chat.point.name),element('p',other.emojis.join(' ')));
             if (other.comment) peer.append(element('p',other.comment));
         }
-        edit.update=emojiPicker.mount(choices,mine.emojis,symbol=>{
-            const items=parse(), keep=items.filter(value=>key(value)!==key(symbol));
-            symbols.value=(keep.length===items.length ? items.concat(symbol) : keep).join(' ');
+        edit.selected=[...mine.emojis];
+        edit.update=emojiPicker.mount(choices,edit.selected,symbol=>{
+            const items=edit.selected, index=items.findIndex(value=>key(value)===key(symbol));
+            if (index<0) items.push(symbol);
+            else items.splice(index,1);
             refresh();
-        },t);
-        symbols.value=mine.emojis.join(' ');
+        },t,field('.reactionAdd').content.cloneNode(true));
         comment.value=mine.comment || '';
         refresh();
     }
@@ -159,7 +154,7 @@ const reactions = (() => {
         uncertain.add(row);
         state.notice=t.loading;
         refresh();
-        const input={message_id:row.id,emojis:clear?[]:parse()};
+        const input={message_id:row.id,emojis:clear?[]:[...state.selected]};
         if (!clear && comment.value.trim()) input.comment=comment.value.trim();
         const write={request_id:crypto.randomUUID(),expected_revision:state.mine.revision,input,
             expires_at:new Date(Date.now()+clockOffset+180000).toISOString().replace(/\.\d+Z$/,'Z')};
@@ -215,7 +210,7 @@ const reactions = (() => {
 
     mic.onclick=async()=>{
         const state=edit;
-        if (!state || !current(state) || state.sending || state.uncertain) return;
+        if (!state || !current(state) || state.sending || state.uncertain || !details.open) return;
         if (state.voice) {
             state.voice.finishing=true;
             state.voice.handle.stop();
@@ -230,13 +225,13 @@ const reactions = (() => {
         refresh();
         try {
             const transcript=await handle.result;
-            if (cancel.signal.aborted || !current(state) || comment.value!==before) return;
+            if (cancel.signal.aborted || !current(state) || !details.open || comment.value!==before) return;
             const words=transcript.replace(/\s+/gu,' ').trim();
             if (words) comment.value=Array.from([before.trimEnd(),words].filter(Boolean).join(' ')).slice(0,120).join('');
         } catch {
             if (!cancel.signal.aborted) state.notice=t.dictateFailed;
         } finally {
-            state.voice=null;
+            if (state.voice?.handle===handle) state.voice=null;
             if (current(state)) refresh();
         }
     };
@@ -244,8 +239,16 @@ const reactions = (() => {
     panel.addEventListener('close',()=>{ if (!panel.open) leave(); });
     for (const event of ['sohub-ended','sohub-suspending']) document.addEventListener(event,leave);
     addEventListener('popstate',leave);
-    symbols.oninput=refresh;
-    comment.oninput=()=>{ edit?.voice?.cancel.abort(); refresh(); };
+    function stopVoice() {
+        if (edit?.voice) {
+            edit.voice.cancel.abort();
+            edit.voice=null;
+            edit.notice='';
+        }
+        refresh();
+    }
+    details.ontoggle=()=>{ if (!details.open) stopVoice(); };
+    comment.oninput=stopVoice;
     save.onclick=()=>apply(false);
     remove.onclick=()=>apply(true);
     return {available,open,decorate,leave,reconcile};

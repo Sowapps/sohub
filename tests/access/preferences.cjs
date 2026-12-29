@@ -33,6 +33,11 @@ module.exports = async function preferences(context,base) {
     // The bolt only shows while writing.
     const flip=async ()=>{
         await page.locator('#draft').focus();
+        assert(await contact.evaluate(node=>{
+            const rect=node.getBoundingClientRect(), icon=node.querySelector('svg').getBoundingClientRect();
+            return rect.width===44 && rect.height===44 && getComputedStyle(node).boxShadow==='none'
+                && Math.abs(rect.y+22-icon.y-icon.height/2)<1 && Math.abs(rect.x+22-icon.x-icon.width/2)<1;
+        }), 'The three timing symbols share the same centre and outline');
         await contact.tap();
         const mode=await contact.getAttribute('data-mode');
         const text={steer:copy.interruptOn, queue:copy.interruptOff, native:copy.nativeMode}[mode];
