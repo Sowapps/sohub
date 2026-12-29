@@ -130,7 +130,9 @@ def exercise(client, root, server, adapter, check):
     server.release.clear()
     server.accepted.clear()
     command('native')
-    contact, _, message_id, image_id = json.loads(adapter.stdout.readline())
+    contact, _, message_id, *images = json.loads(adapter.stdout.readline())
+    assert len(images) == 4
+    image_id = images[-1]
     assert server.accepted.wait(5)
     calls = [('sohub_route', dict(contact=contact))] + [
         ('sohub_message', dict(contact=contact, message_id=message_id, page=i)) for i in range(1,5)]
@@ -164,8 +166,9 @@ def exercise(client, root, server, adapter, check):
         assert message_id in response and 'wxyz'[i-1]*4096 in response and f'sohub_message_{i}' in response, response[-240:]
     assert 'sohub_photo_0' in received[4] and 'image' in received[4] and 'iVBORw0KGgo' in received[4], received[4][:160]
     # Clients may append a local cache annotation. No relay transfer path can be in the MCP result.
-    assert '/tmp/sohub-' not in received[4], received[4][-180:]
+    assert 'folder'*32 not in received[4] and 'Photo unavailable' not in received[4]
     check('incoming-status', 'started')
     time.sleep(1.2)
     check('answer', 'sent')
+    assert not list((root/('folder'*32)).glob('sohub-*'))
     print(client, 'native MCP route, caller, complete result and correlated reply passed')

@@ -16,7 +16,15 @@ switch (trim($line)) {
         $group = trim($line) === 'incoming-group';
         $native = trim($line) === 'incoming-native';
         if (!$group) unset($payload['result']['following']);
-        if ($native) $payload['result']['content']['images'] = [(string) Symfony\Component\Uid\Uuid::v7()];
+        if ($native) {
+            $payload['result']['content']['images'] = array_map(
+                static fn () => (string) Symfony\Component\Uid\Uuid::v7(), range(1,4));
+            $long = $directory.'/'.str_repeat('folder', 32);
+            mkdir($long, 0700);
+            $setting = $directory.'/ledger.'.$session->contact.'.transfer';
+            file_put_contents($setting, $long);
+            chmod($setting, 0600);
+        }
         $payload['result']['content']['text'] = $native
             ? implode(array_map(static fn ($letter) => str_repeat($letter, 4096), ['w','x','y','z'])) : str_repeat('x', 16384);
         if ($group) {
@@ -25,7 +33,8 @@ switch (trim($line)) {
         }
         $last = SubmissionRequest::fromDispatch($payload, $payload['request_id'], batch: true);
         $checkpoint = new TurnBuffer(fopen('php://temp','w+b'), [$session->instance]);
-        $open = static fn () => new TmuxPrompt($session, new NativeTranscript($editor, $argv[6]), $images, incomingMcp: true);
+        $open = static fn () => new TmuxPrompt($session, new NativeTranscript($editor, $argv[6]), $images,
+            incomingMcp: true, transferLedger: $directory.'/ledger');
         $prompt = $open();
         $prompt->attach($checkpoint);
         $driver = new LocalDelivery($directory.'/ledger', $session->contact, $session->instance, $prompt);
@@ -33,6 +42,7 @@ switch (trim($line)) {
             throw new LogicException('Expected an exact cue without any start proof.');
         }
         $prompt->evidence(null);
+        if ($native && count(glob($long.'/sohub-*.png')) !== 4) throw new LogicException('Expected four private images.');
         // The anonymous checkpoint must survive a driver replacement before the tool call.
         $prompt->preserve();
         $prompt = $open();

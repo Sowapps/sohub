@@ -174,6 +174,8 @@ Replace the setting atomically to change the next submission. Removing it restor
 
 Run `php tests/transfer.php` to check two contacts, a configuration change during a transfer, cleanup after restart and refusal of unsafe destinations.
 
+On 29 December 2026 both Codex CLI 0.180.0 and Claude Code 2.1.358 forwarded native MCP image content to a local test model. Claude also wrote a separate client-managed image under its own tool results and annotated the response with its location. Deleting a relay transfer does not delete the client's copy. Keep client storage private. For a terminal cue too long to include local paths, the relay refers to the image IDs through `sohub_message` and `sohub_photo` instead.
+
 Use `bash scripts/dev/checks.sh pictures` for the integrated journey. It adds policy and routing tests, including private MCP access to an active picture through both terminal clients with a local model. Check for `sohub_photo` by name on an already running session. Publishing code alone cannot change an inventory loaded at startup.
 
 ### Load a new delivery observer

@@ -631,6 +631,9 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, PeerReadiness,
                     return Submission::Deferred;
                 }
                 $request = $original->withMessageCue(array_slice($this->files, $from));
+                if (isset($pointer['photos']) && $this->log->editor->literal($request) === null) {
+                    $request = $original->withMessageCue(null);
+                }
             } else {
                 $file = $this->store('txt', $request->text);
                 if (!$file) return Submission::Deferred;

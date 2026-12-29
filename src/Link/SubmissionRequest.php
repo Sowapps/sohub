@@ -78,16 +78,17 @@ final readonly class SubmissionRequest
         return $pages;
     }
 
-    public function withMessageCue(array $paths): self
+    public function withMessageCue(?array $paths): self
     {
         $images = array_merge($this->images, ...array_column($this->following, 'images'));
-        if (count($images) !== count($paths)) throw new \LogicException('Incomplete attachments.');
+        if ($paths !== null && count($images) !== count($paths)) throw new \LogicException('Incomplete attachments.');
         $cue = new self($this->delivery, $this->revision, $this->attempt, $this->message, $this->contact,
             $this->instance, $this->channel,
             'Read the full mobile text via sohub_message with message_id='.$this->message
-            .' and the contact from sohub_status after sohub_route. Read every page. Reply once. For older tools see the agent guide.',
-            $this->deadline, $images, $this->guideAt, $this->parent, $this->excerpt, nativeQueue: $this->nativeQueue);
-        return $images ? $cue->withPaths($paths) : $cue;
+            .' and the contact from sohub_status after sohub_route. Read every page. Reply once. For older tools see the agent guide.'
+            .($paths === null ? ' Use sohub_photo with the outer UUID and each returned image ID.' : ''),
+            $this->deadline, $paths === null ? [] : $images, $this->guideAt, $this->parent, $this->excerpt, nativeQueue: $this->nativeQueue);
+        return $paths ? $cue->withPaths($paths) : $cue;
     }
 
     /** A terminal without a paired local publisher retains the private file fallback. */
