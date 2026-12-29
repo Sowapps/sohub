@@ -1,5 +1,9 @@
 # Visual system · proposal
 
+## [Conversation and notices](day-r35-alerts.html)
+
+Reuse the message typography and width in the first view. Use the existing work line for the plan phase. For foreground notices use a single line, a session name with client suffix, a short label and one drawing. Use the checklist for a pending answer, the download arrow for a shared file, and the speech bubble for a message. Keep the timed close ring separate. Ellipsize only the session stem. Keep a labelled native select in personal preferences.
+
 ## [Chat controls](mobile-r32.html)
 
 Use the shared icon drawings for the centred back arrow, close, microphone and

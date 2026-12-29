@@ -1,5 +1,9 @@
 # Product design · 22 December 2026
 
+## [First paint and foreground alerts](day-r35-alerts.html)
+
+Show the newest formatted message without moving the reader. A visible app uses one selected channel for new events outside the current thread. A reader who keeps a form open should not miss an unrelated request. Keep progress in the conversation.
+
 ## [Work in the conversation](work-r34.html#history)
 
 Compare two chronological reports around a user message, a blocked decision reached from different surfaces, and the compact reading view for code. Use the same state and vocabulary in the conversation, notification and interaction list.

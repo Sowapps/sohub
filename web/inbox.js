@@ -177,12 +177,16 @@ function watchInbox(managing, visible, stale) {
         if (!offline) panel.append(element('p',checking));
         else previewTimer = setTimeout(clearPanel,Math.max(0,record.until-Date.now()));
         for (const line of record.lines) {
+            // Directory previews are capped at 120 code points. A cut fence
+            // or link would otherwise change meaning on the next frame.
+            if (record!==cached ? [...line.text].length>=120 : line.text.length>=2048) continue;
             const article = element('article','',line.direction);
-            article.append(element('p',line.text));
+            article.append(messageView.passive(line.text));
             if (line.date) article.append(element('small',new Date(line.date).toLocaleTimeString(
                 document.documentElement.lang,{hour:'2-digit',minute:'2-digit'})));
             panel.append(article);
         }
+        if (!panel.childElementCount) return clearPanel();
         log.before(panel);
         panel.scrollTop = panel.scrollHeight;
         // A background read can leave an empty status unchanged. Observe the

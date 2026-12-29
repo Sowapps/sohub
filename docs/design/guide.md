@@ -1,5 +1,11 @@
 # Interface guide
 
+## [Reading and attention](day-r35-alerts.html)
+
+Show a formatted complete preview or a loading state. Do not expose a raw intermediate message. Preserve the reading anchor when media or the keyboard changes the viewport. Keep a plan's current phase distinct from ordinary work. Waiting takes priority over running. Keep completed reports in history.
+
+Use one foreground channel per viewer, defaulting to in-app notices. Keep the current conversation quiet. Defer a covered notice until the dialog closes and recheck relevance. A tap opens the relevant message in context without submitting or downloading anything. Preserve unread status independently.
+
 ## [Work in the conversation](work-r34.html)
 
 Keep each authored report in its message slot, with a compact state line, the original text, its time and the usual message tools. Preserve it after completion and when older pages load. Only the current report can expose live controls. Never move a summary to the end of the conversation. Show the age of the current report after five minutes. Keep transient client activity in the session state. A pause and a free client may coexist.

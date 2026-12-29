@@ -3,6 +3,11 @@
 const assert = require('node:assert/strict');
 
 module.exports = async function recent(context,base) {
+    await openLatest(context,base,true);
+    await openLatest(context,base,false);
+};
+
+async function openLatest(context,base,cut) {
     const page = await context.newPage();
     page.setDefaultTimeout(9000);
     const errors = [], reads = [], sends = [];
@@ -11,6 +16,8 @@ module.exports = async function recent(context,base) {
     const messages = Array.from({length:500},(_,i)=>({id:crypto.randomUUID(),contact_point_id:point.id,
         direction:'incoming',created_at:new Date().toISOString(),content:{text:'Update '+i},deliveries:[{state:'received'}]}));
     point.preview = {id:messages[0].id,text:'Update 0',direction:'incoming'};
+    messages[0].content.text = point.preview.text = '**Update 0** [link](https://example.test/)';
+    if (cut) point.preview.text = '**'+'x'.repeat(118);
     let first, more;
     const opening = new Promise(resolve=>{first=resolve}), supplement = new Promise(resolve=>{more=resolve});
     await page.route(base+'/app/v1/**',async route=>{
@@ -37,7 +44,17 @@ module.exports = async function recent(context,base) {
     try {
         await page.goto(base+'/app/');
         await page.getByText('Latest',{exact:true}).click();
-        await page.locator('#recentInbox').getByText('Update 0').waitFor();
+        if (cut) {
+            await page.locator('#recentInbox > p').waitFor();
+            assert.equal(await page.locator('#recentInbox article').count(),0);
+            first();
+            await page.locator('#history strong').first().waitFor();
+            return;
+        }
+        await page.locator('#recentInbox article').waitFor();
+        assert.equal(await page.locator('#recentInbox strong').count(),1);
+        assert.equal(await page.locator('#recentInbox a,#recentInbox button').count(),0);
+        assert(!(await page.locator('#recentInbox').textContent()).includes('**'));
         await page.locator('#draft:not([readonly])').fill('During slow read');
         assert(await page.locator('.primary').isDisabled());
         first();
@@ -49,7 +66,7 @@ module.exports = async function recent(context,base) {
         assert.deepEqual(reads,[[0,1],[1,4]]);
         more();
         await page.waitForFunction(()=>!active.syncing);
-        assert.deepEqual(await page.evaluate(()=>active.history.map(m=>m.text)),['Update 0','During slow read']);
+        assert.deepEqual(await page.evaluate(()=>active.history.map(m=>m.text)),[point.preview.text,'During slow read']);
         await page.evaluate(()=>syncHistory(false,true));
         assert.deepEqual(sends,['During slow read']);
         assert.deepEqual(reads.at(-1),[0,5]);
@@ -79,7 +96,16 @@ module.exports = async function recent(context,base) {
         assert(await page.evaluate(()=>active.syncing && !active.authorized && !active.initialized));
         resumeNew();
         await page.waitForFunction(()=>active.initialized && active.authorized);
+        // Late layout changes must respect both a pinned conversation and a reader.
+        const firstRow = page.locator('#history > article').first();
+        await firstRow.evaluate(el=>el.style.minHeight='1500px');
+        await page.waitForFunction(()=>{const el=document.querySelector('#history');return el.scrollHeight-el.clientHeight-el.scrollTop<=4 && el.scrollTop>0;});
+        await page.locator('#history').evaluate(log=>log.scrollTop=70);
+        await page.waitForFunction(()=>active.reading);
+        await firstRow.evaluate(el=>el.style.minHeight='1650px');
+        await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+        assert.equal(await page.locator('#history').evaluate(el=>el.scrollTop),70);
         assert.deepEqual(errors,[]);
         console.log('500 rows, cached preview, draft before first response, reply before supplement, no stale overwrite');
     } finally {first();more();await page.close();}
-};
+}

@@ -614,9 +614,16 @@ const messageView = (() => {
         renderItem(body,item,chat,false);
         return body;
     };
-    view.preview = text => {
+    // A provisional read may show formatting but may not grant any action.
+    view.passive = text => {
         const node = element('div','');
         render(node,text,false);
+        for (const link of node.querySelectorAll('a')) link.replaceWith(...link.childNodes);
+        node.classList.add('messageBody');
+        return node;
+    };
+    view.preview = text => {
+        const node = view.passive(text);
         for (const child of node.querySelectorAll('p,h3,li,th,td,pre,br,blockquote,hr')) child.after(' ');
         return node.textContent;
     };

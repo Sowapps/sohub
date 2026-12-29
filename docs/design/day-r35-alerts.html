@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoHub · Reading and alerts</title><link rel="stylesheet" href="../../web/app.css">
+<style>
+*{box-sizing:border-box}body{max-width:480px;margin:auto;padding:0 12px;color:var(--ink);background:var(--floor);font:1rem/1.45 system-ui}
+header,article,aside,fieldset{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px;margin:12px 0}
+header{margin:0 -12px;border-top:4px solid var(--primary);border-radius:0}
+small,legend{color:var(--muted)}small{display:block}button,select{min-height:44px;font:inherit;background:var(--soft);border:0;border-radius:12px;color:var(--primary);padding:6px 10px}
+article{max-width:94%}article.mine{margin-left:auto;background:var(--soft);width:fit-content}article.work{border-left:3px solid var(--primary)}
+b{color:var(--primary)}ul,p{margin:4px 0}fieldset{min-width:0}select{width:100%;margin-top:8px}nav{display:flex;flex-wrap:wrap;gap:4px;margin:12px 0}
+aside{display:flex;align-items:center;font-size:.85rem;font-weight:600;box-shadow:0 3px 14px var(--shade);padding:0 5px 0 12px;width:fit-content;max-width:100%;margin-left:auto}
+aside span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;flex:none;color:var(--primary);margin-right:6px}
+aside button{width:44px;background:transparent;flex:none;padding:6px}aside button svg{width:31px;height:31px;vertical-align:middle;stroke-width:1.5;margin:0}aside[hidden]{display:none}
+aside{white-space:nowrap}aside strong{font:inherit;flex:none}aside button{min-width:40px}header{justify-content:space-between}@media(max-width:360px){aside{font-size:.77rem}}</style>
+<header><strong>Atlas · Codex</strong><small>Plan in progress · 40%</small></header>
+<aside id="toast"><svg viewBox="0 0 24 24"><path id="icon"/></svg><span>Studio</span>&nbsp;Claude ·&nbsp;<strong id="label"></strong><button aria-label="Close" onclick="toast.hidden=true"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" stroke-dasharray="63 26"/><path d="M12 12l8 8m-8 0 8-8"/></svg></button></aside>
+<article class="mine">How did the checks go?<small>09:23</small></article>
+<article class="work"><b>Checking the release</b><p>The first <strong>two tests</strong> passed.</p><ul><li>Offline recovery</li><li>Form submission</li></ul><small>09:24</small></article>
+<fieldset id="settings"><label>When SoHub is visible<select id="mode"><option>In-app notices</option><option>System notifications</option><option>None</option></select></label><small>Background notifications stay unchanged.</small></fieldset>
+<nav aria-label="Preview"><button>Message</button><button>Request</button><button>File</button><button>Loading</button></nav>
+<p id="result" role="status"></p>
+<script>
+const paths=['M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM7 9h10M7 13h7','M8 5h13M8 12h13M8 19h13M2 4l1 2 3-4M2 11l1 2 3-4M2 18l1 2 3-4','M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4'];
+let kind=1;
+function show(){
+ document.querySelectorAll('article').forEach(node=>node.hidden=kind===3);
+ toast.hidden=kind===3 || mode.selectedIndex!==0;
+ icon.setAttribute('d',paths[kind]||'');
+ label.textContent=['Message','Reply needed','File'][kind]||'';
+ result.textContent=kind===3?'Loading messages…':['','System notice only','No alert'][mode.selectedIndex];
+}
+document.querySelectorAll('nav button').forEach((btn,i)=>btn.onclick=()=>{kind=i;show()});
+mode.onchange=show; show();
+</script></html>

@@ -89,17 +89,22 @@
     log.addEventListener('scroll', () => {
         // A resize can clamp the scroll offset before ResizeObserver runs.
         // Keep the previous reader anchor until the new geometry is positioned.
-        if (width === log.clientWidth && height === log.clientHeight) remember();
+        if (width === log.clientWidth && height === log.clientHeight && extent === log.scrollHeight) remember();
     }, {passive: true});
     // A deliberate jump outranks the pre-keyboard reading position even
     // when the field loses focus before the resize callback.
     log.addEventListener('sohub-reveal',remember);
-    // A quote fetched outside the five recent messages can wrap after the
-    // articles have been placed. Only rows and quote changes need repositioning.
+    // Media and fonts can resize a row without resizing the scroll container.
+    const sizes = new ResizeObserver(position);
+    sizes.observe(log);
     new MutationObserver(records => {
+        for (const {target,addedNodes,removedNodes} of records) {
+            if (target!==log) continue;
+            for (const row of removedNodes) if (row.nodeType===1) sizes.unobserve(row);
+            for (const row of addedNodes) if (row.nodeType===1) sizes.observe(row);
+        }
         if (records.some(({target}) => target === log || target.closest('blockquote'))) position();
     }).observe(log, {childList: true, subtree: true});
-    new ResizeObserver(position).observe(log);
     new ResizeObserver(position).observe(document.querySelector('#operationStatus'));
     new MutationObserver(() => {
         if (!active) {
