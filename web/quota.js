@@ -1,6 +1,18 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 
+// Only the local reader uses the server label as an account. Identical
+// provider and server strings on a workstation do not identify that account.
+function sharedQuotaWindows(point, rows) {
+    if (!sessionActive(point) || workstationChannel(point)) return [];
+    const provider = point.activity?.client?.toLowerCase();
+    const server = point.activity?.server?.toLowerCase();
+    if (!provider || !server) return [];
+    const matched = rows.filter(row => row.provider === provider);
+    return new Set(matched.map(row=>row.account)).size === 1 &&
+        matched[0].account.toLowerCase() === server ? matched : [];
+}
+
 // Remaining provider capacity, for the signed-in person only. A missing, old or renewed
 // reading is unknown, never zero. Providers and accounts always stay separate.
 (() => {
@@ -59,23 +71,28 @@
         }
     }
 
-    // The local reader labels a shared account with the server name.
-    // A provider name alone never identifies the account on another host.
     const gauge = document.querySelector('#quotaGauge');
     const session = document.querySelector('#sessionQuota');
+    // Outside a conversation the person's global thresholds still apply.
+    function visibleReadings(rows) {
+        const point = conversation();
+        return point ? sharedQuotaWindows(point,rows) : rows;
+    }
+
     let displayed;
     function drawSession(rows) {
         if (!gauge || !session || ended) return;
-        const client = conversation();
-        const provider = Object.hasOwn(names,client) ? client : null;
-        const server = provider && active.point.activity?.server?.toLowerCase();
-        const matched = !server ? [] : rows.filter(row => row.provider === provider);
-        const windows = new Set(matched.map(row=>row.account)).size === 1 &&
-            matched[0].account.toLowerCase() === server ? matched : [];
-        const snapshot = JSON.stringify([provider,server,windows]);
+        const point = conversation();
+        const client = point?.activity?.client?.toLowerCase();
+        const provider = sessionActive(point) && Object.hasOwn(names,client) ? client : null;
+        const remote = point && workstationChannel(point);
+        const windows = sharedQuotaWindows(point,rows);
+        const snapshot = JSON.stringify([point?.id,provider,remote,point?.session_until,point?.archived_at,
+            windows.map(row=>[row,old(row),renewed(row)])]);
         if (snapshot === displayed) return;
         displayed = snapshot;
-        gauge.hidden = session.hidden = !provider;
+        gauge.hidden = !provider;
+        session.hidden = !point?.session_until || !!point.archived_at;
         document.querySelector('#sessionChevron').toggleAttribute('hidden',!!provider);
         const list = session.querySelector('.quotaList');
         list.replaceChildren();
@@ -92,9 +109,9 @@
         gauge.querySelector('circle+circle').setAttribute('stroke-dasharray',(remaining ?? 0)+' 100');
         gauge.setAttribute('aria-label',[copy.quotaShared,limiting ? left(limiting) : copy.quotaUnknown,
             limiting && period(limiting.minutes)].filter(Boolean).join(' · '));
-        if (!provider) return;
+        if (session.hidden) return;
         if (!windows.length) {
-            list.append(node('small',copy.quotaUnknown));
+            list.append(node('small',remote ? copy.quotaChannel : copy.quotaUnknown));
             return;
         }
         list.append(node('small',names[provider]+' · '+windows[0].account));
@@ -120,19 +137,14 @@
         card.querySelector('.quotaEmpty').hidden = rows.length > 0;
     }
 
-    // The client of the open conversation, an empty name when unknown, or null outside a conversation.
+    // The current contact, or null outside a conversation.
     function conversation() {
         const chat = document.querySelector('#conversation');
         if (!chat || chat.hidden || typeof active === 'undefined' || !active) return null;
-        return (active.point.activity?.client || '').toLowerCase();
+        return active.point;
     }
-    document.addEventListener('sohub-quota-identity',()=>drawSession(aged()));
-    document.addEventListener('sohub-contact', () => {
-        drawSession(aged());
-        const notice = document.querySelector('#quotaNotice');
-        if (notice && conversation() !== null && notice.dataset.provider !== conversation()) notice.remove();
-        void read();
-    });
+    document.addEventListener('sohub-quota-identity',show);
+    document.addEventListener('sohub-contact', read);
 
     const chat = document.querySelector('#conversation');
     if (chat) new MutationObserver(() => {
@@ -148,10 +160,8 @@
         if (document.querySelector('dialog[open]')) return;
         try { remembered = JSON.parse(localStorage.getItem(seen)) || remembered; } catch {}
         let urgent, period;
-        // Inside a conversation only its own client matters. The others wait for the list.
-        const client = conversation();
-        for (const row of rows) {
-            if (!alertable(row) || (client !== null && row.provider !== client)) continue;
+        for (const row of visibleReadings(rows)) {
+            if (!alertable(row)) continue;
             const key = windowKey(row), previous = remembered[key];
             const same = previous && Math.abs(row.renews - previous.renews) < 7200;
             // Read old rounded keys on upgrade, without replacing an exact period.
@@ -201,12 +211,12 @@
         drawSession(rows);
         const notice = document.querySelector('#quotaNotice');
         if (!notice) return;
-        const row = rows.find(item => windowKey(item) === notice.dataset.window);
+        const row = visibleReadings(rows).find(item => windowKey(item) === notice.dataset.window);
         // A new threshold must win the cross-tab lock before it can appear.
         // Never silently promote an older open notice in a second tab.
         const replaced = row?.known && (!alertable(row) || row.threshold !== Number(notice.dataset.threshold)
             || Math.abs(row.renews - Number(notice.dataset.renews)) >= 7200);
-        if (!row || replaced || (conversation() !== null && row.provider !== conversation())) notice.remove();
+        if (!row || replaced) notice.remove();
         else {
             const link = notice.querySelector('a'), text = warningText(row);
             if (link.textContent !== text) link.textContent = text;
@@ -249,6 +259,8 @@
         displayed = undefined;
         if (gauge && session) {
             gauge.hidden = session.hidden = true;
+            const features = document.querySelector('#connectionFeatures');
+            if (features) features.hidden = true;
             session.querySelector('.quotaList').replaceChildren();
         }
         remembered = {};

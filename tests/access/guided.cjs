@@ -26,7 +26,7 @@ module.exports = async function guided(context, base) {
     const text = (body,state='recorded') => ({id:crypto.randomUUID(),contact_point_id:point.id,direction:'outgoing',created_at:stamp(),
         content:{text:body},deliveries:[{state}]});
     const items = [proposal(1)], sends = [], otherWindows = [];
-    let quota = {known:true,provider:'claude',account:'forge',minutes:10080,remaining:17,renews:Math.floor(Date.now()/1000)+90000,resets:null,
+    let quota = {known:true,provider:'claude',account:'orion',minutes:10080,remaining:17,renews:Math.floor(Date.now()/1000)+90000,resets:null,
         observed:Math.floor(Date.now()/1000),threshold:20};
     await page.route(base+'/app/quota', route => route.fulfill({json:{readings:[quota,
         {...quota,known:false,provider:'codex',remaining:2,threshold:null,resets:0}, ...otherWindows]}}));

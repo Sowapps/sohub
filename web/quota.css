@@ -31,7 +31,12 @@
 .quotaGauge b.full { font-size:10px }
 .quotaGauge b.exhausted { font-size:18px }
 .quotaGauge[hidden], #details #sessionChevron[hidden] { display:none }
-#sessionQuota { margin-block:12px; padding:12px; background:var(--bg); border-radius:14px; overflow-wrap:anywhere; font-size:.875rem }
+#connectionFeatures { margin-block:12px; padding:12px; background:var(--bg); border-radius:14px; overflow-wrap:anywhere; font-size:.875rem }
+#connectionFeatures h3 { margin:0; font-size:.9375rem }
+#connectionFeatures dl { margin:0 }
+#connectionFeatures dl div { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; padding-top:6px; margin-top:6px; border-top:1px solid var(--line) }
+#connectionFeatures dd { margin:0; margin-inline-start:auto; color:var(--muted); font-size:.8125rem; text-align:end }
+#sessionQuota { margin-top:8px }
 #sessionQuota .quotaBar { height:6px }
 #sessionQuota small { font-size:.8125rem; color:var(--muted) }
 #sessionQuota .quotaList > small { margin-top:4px }

@@ -2,6 +2,8 @@
 'use strict';
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const copy = require('../../web/locales/fr.json');
+require('./connection-features.cjs');
 
 module.exports = async function quotaGauge(context,base) {
     const page = await context.newPage(), errors = [];
@@ -17,7 +19,12 @@ module.exports = async function quotaGauge(context,base) {
     const weekly = {...initial,minutes:10080,remaining:100,renews:at+90000};
     let rows = [initial,weekly,{...initial,provider:'codex',remaining:3}];
     const gauge = page.locator('#quotaGauge'), details = page.locator('#sessionQuota');
+    const features = page.locator('#connectionFeatures');
     await page.route(base+'/app/quota',route=>route.fulfill(rows===null ? {status:403} : {json:{readings:rows}}));
+    await page.route(base+'/app/dialogues',route=>{
+        assert.equal(route.request().method(),'GET');
+        return route.fulfill({json:{items:[],messages:[]}});
+    });
     await page.route(base+'/app/v1/**',route=>{
         const url = route.request().url();
         const result = url.includes('contacts.list') ? {items:[point]} : {items:[],activity:point.activity,session_until:point.session_until};
@@ -57,6 +64,11 @@ module.exports = async function quotaGauge(context,base) {
         }));
         await gauge.tap();
         await details.waitFor();
+        assert(await features.isVisible());
+        assert.equal(await features.locator('button, input, select').count(),0);
+        assert.equal(await features.locator('#featureTerminal').innerText(),copy.featureUnavailable);
+        assert.equal(await features.locator('#featureImages').innerText(),copy.featureNotOffered);
+        assert.equal(await features.locator('#featurePeers').innerText(),copy.featureNotOffered);
         const text=await details.innerText();
         for(const label of ['5 heures','7 jours','50','100','Relevé','Se renouvelle']) assert(text.includes(label),text);
         assert(!text.includes('Codex'));
@@ -87,7 +99,49 @@ module.exports = async function quotaGauge(context,base) {
             await read(values);
             await expect('–','unknown');
         }
+        await read([{...initial,remaining:0,observed:at-1600}]);
+        await gauge.tap();
+        await details.locator('.quotaOld').first().waitFor();
+        assert((await details.innerText()).includes(copy.quotaUnknown));
+        assert(!(await details.innerText()).includes(copy.quotaExhausted.split('·')[0]));
+        await page.keyboard.press('Escape');
+        await page.locator('#sessionDetails').waitFor({state:'hidden'});
         await read([initial,{...weekly,provider:'codex',remaining:1}]);
+        await expect('50','normal');
+        // A shared account and a workstation can have the same provider and host label.
+        // Only the actual capabilities on this contact belong to the open sheet.
+        const change = async (remote,capabilities) => {
+            point.activity.workstation = remote;
+            point.activity.observed_at = new Date().toISOString();
+            point.capabilities = capabilities;
+            await page.evaluate(({activity,capabilities})=>{
+                active.point.activity = activity;
+                active.point.capabilities = capabilities;
+                showActivity();
+            },point);
+        };
+        const basic = point.capabilities;
+        const extras = [...basic,'send.device.v1','image.receive.v1','terminal.capture.v1'];
+        await page.waitForFunction(()=>active?.authorized);
+        await change(false,extras);
+        await gauge.tap();
+        assert.equal(await features.locator('#featureTerminal').innerText(),copy.featureAvailable);
+        assert.equal(await features.locator('#featureImages').innerText(),copy.featureSupported);
+        assert.equal(await features.locator('#featurePeers').innerText(),copy.featureByPermission);
+        await change(true,extras);
+        assert.equal(await features.locator('#featureTerminal').innerText(),copy.featureUnsupported);
+        assert.equal(await features.locator('#featureImages').innerText(),copy.featureSupported);
+        assert.equal(await details.locator('.quotaList').innerText(),copy.quotaChannel);
+        assert.equal(await gauge.locator('b').textContent(),'–');
+        assert(await features.evaluate(node=>node.closest('dialog').scrollWidth<=node.closest('dialog').clientWidth));
+        await page.keyboard.press('Escape');
+        await page.locator('#sessionDetails').waitFor({state:'hidden'});
+        await read([{...initial,remaining:0,threshold:1}]);
+        await page.evaluate(()=>navigator.locks.request('sohub.quota.v1/'+document.body.dataset.scope,()=>{}));
+        assert.equal(await details.locator('.quotaRow').count(),0);
+        assert.equal(await page.locator('#quotaNotice').count(),0);
+        await read([initial,{...weekly,provider:'codex',remaining:1}]);
+        await change(false,basic);
         await expect('50','normal');
         // Keep history reads on resume consistent with the new activity identity.
         // The first redraw must work without a new quota response.

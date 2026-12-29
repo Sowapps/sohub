@@ -170,6 +170,40 @@ function showWork(chat) {
     };
 }
 
+// The directory advertises capabilities for this contact. A channel heartbeat
+// says nothing about local terminal access or the provider's account.
+function workstationChannel(point) {
+    return !!(point.awaiting_workstation || point.activity?.workstation);
+}
+
+function sessionActive(point) {
+    return !!point && !point.archived_at && Date.parse(point.session_until)>Date.now()+clockOffset;
+}
+
+function showConnectionFeatures(chat) {
+    const panel = $('#connectionFeatures');
+    if (!panel) return;
+    const point = chat?.point;
+    const hidden = !point?.session_until || !!point.archived_at || blocked;
+    if (panel.hidden !== hidden) panel.hidden = hidden;
+    if (panel.hidden) return;
+    const remote = workstationChannel(point);
+    const channel = workstationStatus(point);
+    const available = chat.authorized && navigator.onLine && sessionActive(point)
+        && !['workstationOffline','activityWaiting','activityUnknown'].includes(channel);
+    const write = (id, label) => {
+        const node = $(id);
+        if (node.textContent !== label) node.textContent = label;
+    };
+    const has = name => point.capabilities?.includes(name);
+    write('#featureTerminal', remote ? t.featureUnsupported : available && has('terminal.capture.v1')
+        ? t.featureAvailable : t.featureUnavailable);
+    write('#featureImages', !has('image.receive.v1') ? t.featureNotOffered
+        : available && canWrite(point) ? t.featureSupported : t.featureUnavailable);
+    write('#featurePeers', !dialogueEndpoint(point) ? t.featureNotOffered
+        : available && dialogueRights() ? t.featureByPermission : t.featureUnavailable);
+}
+
 let quotaIdentity;
 function showActivity() {
     if (!active || blocked) return;
@@ -182,7 +216,9 @@ function showActivity() {
     showWork(active);
     explainHold(active.point);
     const data = active.point.activity;
-    const identity = JSON.stringify([active.point.id,data?.client,data?.server]);
+    if ($('#sessionDetails')?.open) showConnectionFeatures(active);
+    const identity = JSON.stringify([active.point.id,data?.client,data?.server,workstationChannel(active.point),
+        active.point.archived_at,active.point.session_until,sessionActive(active.point)]);
     if (identity !== quotaIdentity) {
         quotaIdentity = identity;
         document.dispatchEvent(new Event('sohub-quota-identity'));

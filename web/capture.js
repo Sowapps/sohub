@@ -175,7 +175,10 @@
             if (active!==chat || blocked || (!current && page.next_cursor)) return;
             if (eligible(current) && !eligible(chat.point))
                 chat.point = {...chat.point, capabilities:[...chat.point.capabilities,'terminal.capture.v1']};
-            if (sheet.open) open.hidden = !eligible(current);
+            if (sheet.open) {
+                open.hidden = !eligible(current);
+                showConnectionFeatures(chat);
+            }
         } catch { /* The server rechecks the grant on every image operation. */ }
     });
     open.addEventListener('click',()=>{

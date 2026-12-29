@@ -439,6 +439,7 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
         editing = null;
         $('#technical').open = false;
         $('#detailTitle').textContent = chat.point.name;
+        showConnectionFeatures(chat);
         $('#detailState').hidden = !chat.point.activity && !chat.point.awaiting_workstation;
         const date = chat.point.archived_at || chat.point.session_until;
         $('#detailExpiry').hidden = !date;

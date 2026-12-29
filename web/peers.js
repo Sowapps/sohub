@@ -1,11 +1,16 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 
+// Supporting a dialogue never implies a grant for a particular pair.
+const dialogueRights = () => ['contacts.list', 'messages.list', 'sessions.configure'].every(name => rights.includes(name));
+const dialogueEndpoint = point => !!point && !point.archived_at && Date.parse(point.session_until) > Date.now()+clockOffset
+    && ['sync.session.v1','text.receive.v1','send.device.v1'].every(name => point.capabilities?.includes(name));
+
 // The owner lets two of their sessions write to each other, reads that exchange only, and can withdraw it.
 // Nothing here is evidence of authority: the server decides every read and change. Nothing is stored.
 (() => {
     const dialog = $('#sessionDetails'), panel = $('#peers');
-    if (!dialog || !panel || !['contacts.list', 'messages.list', 'sessions.configure'].every(name => rights.includes(name))) return;
+    if (!dialog || !panel || !dialogueRights()) return;
     const list = $('#peerList'), status = $('#peerStatus'), form = $('#peerForm');
     const choice = $('#peerChoice'), allow = $('#allowPeer'), none = $('#peerNone');
 
@@ -14,10 +19,6 @@
     let points = new Map(), named = 0, loading = false, busy = false, failures = 0, trouble = '', outcome = '';
     let timer, expiry, drawn = '', offered = '';
 
-    const session = point => !!point && !point.archived_at && !!point.capabilities?.includes('sync.session.v1')
-        && Date.parse(point.session_until) > Date.now();
-    const reachable = point => session(point) && point.capabilities.includes('text.receive.v1')
-        && point.capabilities.includes('send.device.v1');
     const current = n => n === epoch && !blocked && dialog.open && !!chat && active === chat;
     const involves = (item, id) => item.first === id || item.second === id;
 
@@ -128,7 +129,7 @@
 
     function draw() {
         if (!chat) return;
-        const creatable = reachable(chat.point);
+        const creatable = dialogueEndpoint(chat.point);
         // An ended session cannot start a dialogue. What it was allowed can still be withdrawn.
         panel.hidden = !creatable && !items?.length && !trouble && !outcome;
         const text = trouble || outcome || (items ? '' : t.peerLoading);
@@ -152,7 +153,7 @@
         }
 
         form.hidden = !creatable || !items || !named;
-        const others = [...points.values()].filter(point => point.id !== chat.point.id && reachable(point)
+        const others = [...points.values()].filter(point => point.id !== chat.point.id && dialogueEndpoint(point)
             && !items?.some(item => involves(item, chat.point.id) && involves(item, point.id)));
         const options = JSON.stringify(others.map(point => [point.id, point.name]));
         if (options !== offered) {
@@ -296,7 +297,7 @@
     $('#details').addEventListener('click', open);
     choice.addEventListener('change', () => { outcome = ''; draw(); });
     allow.addEventListener('click', () => {
-        if (!chat || !reachable(chat.point) || !reachable(points.get(choice.value))) return draw();
+        if (!chat || !dialogueEndpoint(chat.point) || !dialogueEndpoint(points.get(choice.value))) return draw();
         void change({action: 'allow', first: chat.point.id, second: choice.value}, () => {
             outcome = t.peerAllowed;
         });

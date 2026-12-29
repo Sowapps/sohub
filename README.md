@@ -12,6 +12,7 @@ SoHub lets you send a message from a phone to a running agent on a connected com
 | --- | --- |
 | Set up an instance and sign in | [Installation](docs/install.md) · [Accounts](docs/protocol/identity.md) |
 | Connect a running agent | [Host link and supported clients](docs/link.md) · [Multiple sessions](docs/links.md) |
+| Check features and quota availability | [Connection comparison](docs/connections.md) |
 | Manage access and data | [Permissions](docs/protocol/access.md) · [Personal data](docs/protocol/personal-data.md) |
 | Maintain a deployment | [Database updates, health and recovery](docs/operations.md) |
 

@@ -59,9 +59,17 @@ declare(strict_types=1);
                 </div>
                 <small class="sessionState" id="detailState"></small>
                 <p id="detailExpiry" hidden></p>
-                <section id="sessionQuota" hidden>
-                    <h3><?= $label('quotaShared') ?></h3>
-                    <div class="quotaList"></div>
+                <section id="connectionFeatures" aria-labelledby="featuresTitle" hidden>
+                    <h3 id="featuresTitle"><?= $label('connectionFeatures') ?></h3>
+                    <div id="sessionQuota" hidden>
+                        <strong><?= $label('quotaShared') ?></strong>
+                        <div class="quotaList"></div>
+                    </div>
+                    <dl>
+                        <div><dt><?= $label('computerScreen') ?></dt><dd id="featureTerminal"></dd></div>
+                        <div><dt><?= $label('featureImages') ?></dt><dd id="featureImages"></dd></div>
+                        <div><dt><?= $label('peerTitle') ?></dt><dd id="featurePeers"></dd></div>
+                    </dl>
                 </section>
                 <section id="cancelPanel">
                     <button id="terminalResume" type="button" hidden>
