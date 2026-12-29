@@ -164,7 +164,7 @@ module.exports = async function remote(context,base,cycles=1) {
             document.addEventListener('sohub-permission-notice',()=>window.noticeActions.push(active.point.id));
         });
         assert.equal(await tap(a,view,true),true);
-        await page.waitForFunction(()=>!pendingDestination);
+        await page.waitForFunction(()=>!pendingDestination && !restoring);
         assert.deepEqual(await page.evaluate(()=>window.noticeActions),[],'A cleared permission cannot reopen');
         assert.equal(await draft.inputValue(),'Still here');
         assert.equal(await tap(b),true);

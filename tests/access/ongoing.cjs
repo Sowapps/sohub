@@ -9,7 +9,7 @@ module.exports=async function ongoingTest(context,base) {
     page.on('pageerror',err=>errors.push(err.message));
     const point={name:'Orion',id:crypto.randomUUID(),capabilities:['text.receive.v1']};
     const job={id:crypto.randomUUID(),plan_id:crypto.randomUUID(),title:'Vérification',state:'approved'};
-    let paging=false, prompts, otherPage=false, currentWork;
+    let paging=false, prompts, otherPage=false, currentWork, pauseRead;
     let ongoing={...job,pending:true};
     const items=[{id:crypto.randomUUID(),contact_point_id:point.id,direction:'incoming',
         created_at:new Date().toISOString(),content:{text:'Départ'},deliveries:[{state:'received'}]}];
@@ -36,6 +36,10 @@ module.exports=async function ongoingTest(context,base) {
             result.items=prompts;
             if (otherPage) result.next_cursor='unverified';
             if (currentWork!==undefined) result.ongoing=currentWork;
+        } else if (result.items===items && pauseRead) {
+            const stop=pauseRead;
+            pauseRead=null;
+            await stop();
         }
         if(op==='messages.send.v1') {
             const payload=req.postDataJSON();
@@ -334,6 +338,22 @@ module.exports=async function ongoingTest(context,base) {
         await page.goto(destination);
         await verifyRequest();
         await dismiss();
+        await page.waitForFunction(()=>!active.syncing);
+        const newer=update('Nouvelle demande','waiting');
+        items.unshift(newer);
+        ongoing={...ongoing,report_id:newer.id,label:newer.content.operation.label};
+        let resume;
+        const gate=new Promise(resolve=>{resume=resolve;});
+        const started=new Promise(resolve=>{pauseRead=()=>{resolve();return gate;};});
+        await page.evaluate(()=>{void syncHistory(false,true);});
+        await started;
+        try {
+            await page.goto(destination);
+            await page.waitForFunction(()=>!pendingDestination && !location.hash);
+            assert(await drawer.isHidden(),'An alert must join a refresh already in flight');
+        } finally { resume(); }
+        await verifyRequest();
+        await dismiss();
         await page.goto('about:blank');
         point.activity.observed_at=new Date().toISOString();
         await page.goto(destination,{timeout:15000});
@@ -346,6 +366,29 @@ module.exports=async function ongoingTest(context,base) {
         assert.equal(writes.length,baseline+1);
         assert.equal(writes.at(-1).in_reply_to,prompt.id);
         assert.deepEqual(writes.at(-1).content.answers,[{id:prompt.content.form[0].id,values:['deny']}]);
+        await dismiss();
+        const survey={...prompt,id:crypto.randomUUID(),in_reply_to:null,content:{
+            text:'Votre choix',form:[
+                {id:'colors',kind:'multiple',label:'Colors',required:true,choices:[
+                    {value:'blue',label:'Blue',labels:{fr:'Bleu',en:'Blue'}},
+                    {value:'red',label:'Red',labels:{fr:'Rouge',en:'Red'}}
+                ]},
+                {id:'note',kind:'textarea',label:'Comment',required:false}
+            ]}};
+        prompts=[survey];
+        await page.locator('#openDrawer').tap();
+        await drawer.locator('[data-message="'+survey.id+'"]').tap();
+        await form.getByLabel('Bleu').check();
+        await form.getByLabel('Rouge').check();
+        const note='Étape 1\nAutre ligne';
+        await form.locator('textarea').fill(note);
+        await form.locator('.questionSend').tap();
+        await page.waitForFunction(()=>!active.formPending);
+        assert.equal(writes.length,baseline+2);
+        assert.equal(writes.at(-1).in_reply_to,survey.id);
+        assert.deepEqual(writes.at(-1).content.answers,[
+            {id:'colors',values:['blue','red']},{id:'note',values:[note]}
+        ]);
         await dismiss();
         assert.deepEqual(errors,[]);
     } finally {await page.close();}

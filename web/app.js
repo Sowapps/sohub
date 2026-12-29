@@ -729,7 +729,11 @@ async function syncHistory(older = false, background = false, supplement = false
     const epoch = startRead();
     // Browser timeouts may also freeze. A read from before suspension
     // must not hold the current refresh or release its lock when it ends.
-    if (chat.syncing && (older || chat.syncEpoch === epoch)) return;
+    if (chat.syncing && (older || chat.syncEpoch === epoch)) return older ? undefined : chat.readDone;
+    // Notification routing needs the actual result of an in-flight refresh.
+    // Each visit has its own completion, even if a suspended fetch ends later.
+    let finishRead;
+    chat.readDone = new Promise(resolve=>{ finishRead=resolve; });
     chat.syncing = true;
     chat.syncEpoch = epoch;
     const generation = chat.change || 0;
@@ -979,8 +983,10 @@ async function syncHistory(older = false, background = false, supplement = false
         chat.missed = (chat.missed || 0)+1;
         if (!lateRead(epoch)) chat.syncNotice = background && chat.updated ? t.staleInbox : chat.missed < 4 ? '' : t.stillLoading;
     } finally {
+        finishRead();
         if (waiting) clearTimeout(waiting);
         if (chat.visit !== visit || chat.syncEpoch !== epoch) return;
+        delete chat.readDone;
         if (chat.syncNotice === t.loading) chat.syncNotice = '';
         chat.syncing = false;
         if (active === chat) {
@@ -1401,7 +1407,7 @@ async function restoreThread(state) {
                     // A cold launch does not know that report until the first read.
                     const visit = active.visit;
                     if (reading) await reading;
-                    if (active?.visit===visit && active?.point.id===point.id && !lateRead(epoch)
+                    if (restoring===owner && active?.visit===visit && active?.point.id===point.id && !lateRead(epoch)
                         && activityState(active.point)==='permission')
                         document.dispatchEvent(new Event('sohub-permission-notice'));
                 }
