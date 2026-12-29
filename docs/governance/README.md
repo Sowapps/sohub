@@ -8,6 +8,8 @@ The operator owns outcomes, approval and changes of direction. The project lead 
 
 ## Public repository
 
+Follow the [shared release decisions](../../AGENTS.md#release-decisions) when selecting a candidate and checking authority to publish a stable release.
+
 **Operator decision, 23 December 2026.** The project lead manages GitHub publication for Sowapps/sohub. Pull and push on main and project branches are authorized without advance notice. Announce intended publications in plans, including tags, releases and assets. In supervised checkouts, name each tag with its full commit in the approved plan. Check the exact revision and verify the resulting remote reference. Publishing a commit does not establish release readiness or authorize a production deployment.
 
 Keep the [front page](../../README.md) organized by reader goal. Product and operating guides live directly under docs, interface references in design, contracts in protocol, contributor practices and delivery history in governance, and tool instructions beside the scripts. Keep raw correspondence, account setup, session records and measurements out of all public branches and release assets.
@@ -17,11 +19,11 @@ Keep the [front page](../../README.md) organized by reader goal. Product and ope
 Preserve reusable findings beside the decision or test they inform. Link the source, record what it establishes and identify what still needs verification. Distinguish operator requirements, outside examples, proposals and results reproduced in SoHub. Retain private evidence locally and publish only a description that is safe to share.
 
 - [Approved V2 scope](v2.md) separates planned outcomes from the remaining outline.
-- [Release scope and deferred work](releases.md) tracks retained needs, future releases and assignment criteria.
+- [Release scope and deferred work](releases.md) identifies the current target and progress baseline, retained needs, future releases and assignment criteria.
 - [Changes to working practices](changes.md) records each process change, decision, superseded rule and verification.
-- [Planning and reporting](planning.md) covers the operator view, scope changes and acceptance during each lot.
+- [Planning and reporting](planning.md) covers the operator view, scope changes, [nightly studies](planning.md#overnight-work) and acceptance during each lot.
 - [Lessons](lessons.md) explain which mistakes changed the process.
-- [v1.1 register](v1.1.md) gives the common basis for current progress percentages. The [V1 register](v1.md) is complete and closed.
+- The [v1.1 register](v1.1.md) preserves the implementation count incorporated into v1.2.0. The [V1 register](v1.md) is complete and closed.
 - [Development tools](../../scripts/dev/README.md) lists the available scripts and their limits.
 
 ## From request to release

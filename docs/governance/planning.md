@@ -12,6 +12,8 @@ Run the [review checks](../../scripts/dev/README.md#unattended-diagnostics). A m
 
 Review the [release register](releases.md), including work without a release. Include eligible needs in the proposed scope or carry forward the reason and next review. Reconcile changes with the implementation register before quoting progress. Keep prior reports on their original baseline.
 
+Apply the [shared release decisions](../../AGENTS.md#release-decisions) to the whole candidate. Compare the included changes with the frozen baseline, including effects on existing clients and stored data. Record the change that determines the target and the evidence for compatibility. Keep the candidate revision, freeze decision and authority to publish separate. See [delivery numbering](releases.md#delivery-numbering).
+
 Identify the user's intended result and the starting revision. Check the existing design, code, tests, known dependencies and previous measurements. Resolve any ambiguity about the requested result with the operator. A known requirement stays in effect until changed.
 
 Design belongs **before the plan or inside an approved lot during execution**. If the approach still needs investigation, state the question, evidence needed, time allowance and consequence of failure. During drafting, summarize the work and its estimate. Keep design choices and implementation details out of the proposal.
@@ -28,7 +30,7 @@ Lead with the result the user will be able to observe. Show the few points that 
 | Another lot | State its own result, independence or prerequisite | Estimate |
 | Integration | Check the complete journey and report remaining gaps | Estimate |
 
-Mention decisions that affect scope, time or authority. End the plan with **total estimated time · current release progress → target**, using the [v1.1 register](v1.1.md). Announce a finish time only once execution begins.
+Mention decisions that affect scope, time or authority. End the plan with **total estimated time · current release progress → target**, using the [current release register](releases.md). Announce a finish time only once execution begins.
 
 ## One approval for multiple lots
 
@@ -42,10 +44,12 @@ Review earlier measurements before estimating. Separate reusable work, newly add
 
 - Estimate each lot independently from comparable work, including any design still needed, implementation, acceptance, corrections and integration. State when evidence is weak. Distinguish active time, external waits and the operator's preferred check-in interval.
 - Sum sequential ranges. Count genuinely parallel work once for elapsed time. Describe constraints on simultaneous work. A two-hour autonomy window can be a checkpoint within a longer plan.
-- Derive progress from distinct pending outcomes in the [current release register](v1.1.md). Count each once, regardless of how many interfaces, tests or tasks it touches. Development plans should deliver a meaningful journey and target at least 5% of the current release scope. Go further when the work supports it. Research, documentation, tooling and verification alone earn no product credit.
+- Derive progress from distinct pending outcomes in the [current release register](releases.md). Count each once, regardless of how many interfaces, tests or tasks it touches. Development plans should deliver a meaningful journey and target at least 5% of the current release scope. Go further when the work supports it. Research, documentation, tooling and verification alone earn no product credit.
 - When revising a plan, compare retained, added and removed outcomes and the time attributed to each. Explain changes in estimates with evidence. Preserve previous forecasts. Use the [calculator](../../scripts/dev/README.md) when helpful. Arithmetic cannot validate feasibility.
 
 ## Overnight work
+
+Reserve time each night for the [four studies](../../AGENTS.md#nightly-studies). Include the time in the forecast and keep the evidence in the private review. Use the approved scope and available observations. For example, compare latency under the same workload, check existing access-denial evidence, quantify avoidable repeated work and identify duplicated logic with the tests that protect its behavior. Rank the findings by impact and strength of evidence. Carry any missing measurement forward with its next check. Review the priorities when selecting the next plan.
 
 When asked for a full night, finish every approved lot. Only an explicit minimum invokes the separate cutoff policy. For all plans give one elapsed estimate, allowing for concurrency, and one corresponding finish after GO. Keep uncertainty, comparisons and earlier forecasts private. If evidence changes, replace the current forecast and say why. Keep progress distinct from hours.
 

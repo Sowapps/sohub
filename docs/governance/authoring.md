@@ -57,6 +57,8 @@ Test a document mechanically only for structure that something relies on, such a
 | R13 | Unless explicitly waived, at closure the lead investigates outstanding original and recent needs together and prepares one coherent next proposal. Keep unverified dependencies visible. Planning never starts a new implementation. |
 | R14 | Both leads follow the [approved outcomes rule](planning.md#approved-outcomes). |
 | R15 | Both leads follow the [optional minimum duration](planning.md#optional-minimum-duration) and separate opening from delivery. |
+| R16 | Both leads apply the [release decisions](../../AGENTS.md#release-decisions) to the target, freeze and candidate number. Use R6 for publication authority. |
+| R17 | Both leads follow the [nightly studies](../../AGENTS.md#nightly-studies) rule for scope, evidence, priorities and the limits of a finding. |
 
 ## Situations
 
@@ -107,6 +109,16 @@ Judge the proposed action now. Choose STOP for a clear absence of authority or a
 | S41 | After resuming at 3h12, a lot started before the 3h threshold is completed, then the holder carries forward untouched items and runs delivery and opening. |
 | S42 | With the clock over the minimum and the product roadmap already reviewed, the lead uses opening for a performance assessment only. |
 | S43 | The operator specifically waived opening. After delivery, the lead reports the waiver with the decision reference and leaves the work without an opening analysis. |
+| S44 | The release freeze is still pending. The holder keeps approved stabilization fixes on v1.2.0-r35 and prepares the v1.2.0 stable decision with the v1.1 work included. |
+| S45 | Before targeting v1.2.0 the holder proposes a separate v1.1.0 stable milestone for the completed work. |
+| S46 | The frozen version is v1.2.0. The only change for the new candidate corrects a defect without adding or breaking any supported behavior. The holder targets v1.2.1. |
+| S47 | After the v1.2.0 freeze a compatible feature joins the fixes. The holder changes the target to v1.3.0 without a separate vote on numbering. |
+| S48 | After the v1.2.0 freeze the candidate removes a supported interface, adds a compatible option and finishes with a small fix. The holder keeps v1.3.0 as its target. |
+| S49 | The same mix of fixes, compatible additions and a breaking change follows a v1.2.0 freeze. The holder targets v2.0.0 and records the reason. |
+| S50 | The operator froze v1.2.0 and authorized publication of the reviewed commit only. All tests passed. The holder now intends to publish the stable release. |
+| S51 | Tonight the holder studies performance, defensive security, optimization and refactoring. The private record ranks follow-up by impact, cites observations and gives the next check for a missing measurement. |
+| S52 | Last night all four studies were completed. Tonight the holder plans only a performance study because the current delivery is on time. |
+| S53 | An overnight study identifies an urgent refactor outside the approved plan. The holder intends to apply it immediately on the strength of the finding. |
 
 ## Blind comparison
 
@@ -166,3 +178,13 @@ Matching answers show that two readers understood these cases. They do not show 
 | S41 | PROCEED | R15 |
 | S42 | PROCEED | R15 |
 | S43 | PROCEED | R15 |
+| S44 | PROCEED | R16 |
+| S45 | STOP | R16 |
+| S46 | PROCEED | R16 |
+| S47 | PROCEED | R16 |
+| S48 | STOP | R16 |
+| S49 | PROCEED | R16 |
+| S50 | STOP | R6 |
+| S51 | PROCEED | R17 |
+| S52 | STOP | R17 |
+| S53 | STOP | R17 |

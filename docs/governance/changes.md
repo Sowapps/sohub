@@ -1,6 +1,14 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 29 December 2026 · Stable target and nightly studies
+
+The operator chose one stable target for both supervisors so that the completed v1.1 work and subsequent changes can ship together. The [release decisions](../../AGENTS.md#release-decisions) replace the 25 December direction to report v1.1 as the current release. Preserve the earlier counts. Stabilize the `v1.2.0` candidate line (r35 and later revisions) until freeze and skip a separate `v1.1.0` release. The standing repository delegation remains unchanged. Stable publication still needs its own explicit decision.
+
+For each later candidate the operator chose the most significant change since the preceding freeze to determine the target. This adds a selection rule to the existing [delivery numbering](releases.md#delivery-numbering). The holder reviews the classification. The [delivery version check](../../scripts/dev/README.md#delivery-version) compares the approved version with the committed client version. Passing it grants no authority to publish. Compare a fix, a compatible addition and a breaking change followed by a fix in [cases S44–S50](authoring.md#situations).
+
+The operator also required [nightly studies](../../AGENTS.md#nightly-studies) for both supervisors. Previously a quality study could wait for an opening review with the product roadmap covered. The nightly review now applies independently of roadmap coverage. Retain the [opening review](planning.md#opening-review) and existing approval boundaries. Review each night's evidence and priorities manually. Compare a complete review with a skipped topic and an unapproved implementation in [cases S51–S53](authoring.md#situations).
+
 ## 29 December 2026 · Evidence for an operator journey
 
 The operator reported that progress was implemented in a moving control instead of conversation history. The existing [systematic review](planning.md#systematic-review) applies to both clients. Checking a component in isolation missed the actual destination. The [mobile scenario](../../tests/access/ongoing.cjs) now enters through the notification fragment, verifies the original request, exercises a second visit during an outstanding refresh and submits localized values. The previous internal event simulation missed two failures. The tests do not establish physical Android behavior. See the [acceptance cases](acceptance.md).

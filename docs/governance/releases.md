@@ -1,5 +1,16 @@
 # Release scope and deferred work
 
+## Stable target · 29 December 2026
+
+The operator selected **v1.2.0** as the next stable release, including the completed v1.1 scope. The latest stable tag remains v1.0.0. The [v1.1 register](v1.1.md) still measures 59 of 59 items. It does not measure readiness for v1.2.0. Keep this baseline for the approved day plan. Set the new denominator from the agreed freeze scope before reporting a v1.2.0 percentage.
+
+Use the [release decisions](../../AGENTS.md#release-decisions) with the [numbering scheme](#delivery-numbering). After a v1.2.0 freeze, corrections start at v1.2.1, compatible additions raise that target to v1.3.0 and breaking changes raise it to v2.0.0. The decision to publish a stable release is separate.
+
+### Pending checks and follow-up
+
+- Keep reports in chronological order. The operator wants one compact entry per lot with an icon and at most two lines, updated in place by the creator or from observed state. Keep a direct action for an actual blocker. Retain the requested user or server choice of detail. Wait for visual approval before changing this display.
+- Review the [editor reserve](#retained-work-for-the-next-decision) and assess whether clients can identify dictated passages, including edited or mixed input. Study corrections without retaining audio by default. Include all [nightly studies](../../AGENTS.md#nightly-studies).
+
 ## Progress and decisions · v1.2.0-r34 development candidate · 29 December 2026
 
 [Reports](../protocol/operations.md) stay in the conversation. The current report can lead to a [declared request](../protocol/activity.md#reviewing-a-blocked-request). An observed terminal permission does not supply native choices. Retain the need for other clients to declare their own options and confirm execution against the original request. Keep the existing workstation restriction in place. [Form answers](../protocol/forms.md) preserve stable values through forced dispatch. Coordinate upgrades of the optional [local channel](../channel.md).
