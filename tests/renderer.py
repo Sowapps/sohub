@@ -34,8 +34,18 @@ $run=function($time)use($cap){
     } while($cap->rendering());
     return $result;
 };
+$late=new Sowapps\SoHub\Link\PaneRender(null);
+$old=new Sowapps\SoHub\Link\PaneRender("8\nLate");
+$old->poll();
+usleep(300000);
 touch('slow');
 assert($run(0)===null && !$cap->available());
+try { $late->poll(); assert(false); }
+catch (RuntimeException $error) { assert($error->getMessage()==='timeout'); }
+unset($late);
+try { $old->poll(); assert(false); }
+catch (RuntimeException $error) { assert($error->getMessage()==='timeout'); }
+unset($old);
 unlink('slow');
 assert($events===[['timeout',2]]);
 touch('fail');

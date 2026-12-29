@@ -27,7 +27,7 @@ module.exports = async function terminalLive(context,base) {
         calls.push(request.method());
         if (request.method()==='POST') {
             assert(request.url().endsWith(point.id));
-            ticket = crypto.randomUUID();
+            if (response!=='expired') ticket = crypto.randomUUID();
             if (response==='deny') return route.fulfill({status:404});
             if (response==='unavailable') return route.fulfill({status:503});
             if (response==='reserved') return route.fulfill({status:429,headers:{'Retry-After':'60'}});
@@ -35,8 +35,10 @@ module.exports = async function terminalLive(context,base) {
             return route.fulfill({status:202,json:{ticket},headers});
         }
         assert(request.url().endsWith(ticket));
+        if (response==='expired') return route.fulfill({status:404});
         if (response==='wait') await new Promise(resolve=>{ release = resolve; });
-        return route.fulfill({contentType:'image/png',path:path.join(__dirname,'../../web/icon-192.png')});
+        const icon=response==='fresh' ? 'icon-512.png' : 'icon-192.png';
+        return route.fulfill({contentType:'image/png',path:path.join(__dirname,'../../web',icon)});
     });
     const live = page.locator('#terminalCapture'), play = page.locator('#terminalPlayback');
     const interval = page.locator('#terminalPeriod'), image = page.locator('#terminalImage');
@@ -165,6 +167,19 @@ module.exports = async function terminalLive(context,base) {
             return photo.src && photo.src!==old && photo.naturalWidth>0;
         },stale);
         assert.deepEqual(calls.slice(failed),['POST','GET'],'Resume the same viewer after a temporary fault');
+        const missing = calls.length;
+        const claimed = ticket;
+        response='expired';
+        await page.clock.fastForward(11000);
+        await page.getByText(t.terminalRetry.replace('{seconds}','2')).waitFor();
+        assert.equal(await image.getAttribute('src'),null);
+        assert.equal(ticket,claimed);
+        response='fresh';
+        await page.clock.fastForward(2100);
+        await image.waitFor();
+        assert.notEqual(ticket,claimed);
+        assert.equal(await image.evaluate(node=>node.naturalWidth),512);
+        assert.deepEqual(calls.slice(missing),['POST','GET','POST','GET'],'Revalidate access after ticket expiry');
         const reads = calls.length;
         await press(image);
         await page.keyboard.press('Escape');

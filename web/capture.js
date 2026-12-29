@@ -54,6 +54,9 @@
             pace?.(seconds);
             await wait(seconds);
             const response = await load(ticket,'GET');
+            // A ticket can expire, be consumed in a second window or lose
+            // access. Discard its frame. Only a fresh POST can admit a viewer.
+            if (pace && response.status===404) throw {expiredTicket:true};
             seconds = delay(response);
             if (response.status===202) continue;
             if (response.status!==200 || response.headers.get('Content-Type')!=='image/png') throw response;

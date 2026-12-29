@@ -60,6 +60,7 @@ final class PaneRender
         if ($part === false || strlen($this->output)+strlen($part)>1048576) throw new \RuntimeException('output');
         $this->output .= $part;
         $status = proc_get_status($this->process);
+        if (hrtime(true)>=$this->deadline) throw new \RuntimeException('timeout');
         if (!$status['running'] && feof($this->pipes[1])) {
             if ($status['exitcode']!==0 || $this->remaining!=='' ||
                 ($this->probe ? $this->output!=='' : !str_starts_with($this->output,"\x89PNG\r\n\x1a\n"))) {
@@ -67,7 +68,6 @@ final class PaneRender
             }
             return $this->output;
         }
-        if (hrtime(true)>=$this->deadline) throw new \RuntimeException('timeout');
         return null;
     }
 

@@ -29,7 +29,7 @@ function liveTerminal({frame,eligible,dialog,status,interval,viewport,img,zoom,t
     let failures = 0;
     const retrySeconds = [2,5,15,60];
     const valid = () => current && current.chat===active && active.visit===current.visit &&
-        active.authorized && active.point.id===current.contact && eligible(active.point) &&
+        active.authorized && active.point.id===current.contact && !active.point.archived_at &&
         !blocked && dialog.open && !lateRead(current.epoch);
     function controls(playing) {
         const label = playing ? t.terminalPause : t.terminalResume;
@@ -131,7 +131,7 @@ function liveTerminal({frame,eligible,dialog,status,interval,viewport,img,zoom,t
             // An access refusal still invalidates both image and menu immediately.
             if (!document.querySelector('#itemMenu[open][data-picture="terminal-picture"]')
                 || !temporary) forget();
-            if (!temporary) {
+            if (!temporary && !error.expiredTicket) {
                 status.textContent = t.terminalLiveFailed;
                 return;
             }
@@ -145,6 +145,7 @@ function liveTerminal({frame,eligible,dialog,status,interval,viewport,img,zoom,t
         }
     }
     function start(chat) {
+        if (!eligible(chat.point)) return dismiss();
         failures = 0;
         current = {chat,visit:chat.visit,contact:chat.point.id,epoch:startRead()};
         play.hidden = interval.hidden = help.hidden = false;
