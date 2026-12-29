@@ -1,5 +1,13 @@
 # Release scope and deferred work
 
+## Night controls · v1.2.0-r37 development candidate · 30 December 2026
+
+[Tree messages](../protocol/trees.md) support optional icons, expansion and search. Refresh session tools before relying on the new field. The [navigation](../design/navigation-r37.md) and [compact editor](../protocol/editor.md) keep replies, Markdown, mentions and [dictated edits](../dictation.md) in the conversation. Spoken endings with echo still need work.
+
+Check [remote binding](../remote.md) on an isolated installation first. Neither a direct channel nor a new remote terminal silently takes over an existing channel. [Folder search and one-agent starts](../protocol/launches.md) require migrations 068 and 069. Apply both before the new readers and workers. Existing profiles grant neither hidden names nor agent starts. Keep both new grants disabled during a rollback. Stop new workers and reconcile outstanding starts first. Older readers cannot safely interpret an agent profile or a hidden run. Use the reviewed recovery procedure if such rows exist.
+
+[Notification categories](../protocol/alerts.md) remain a design study. [Fixed progress rows](../design/etapes-r35-bleu.html) await visual approval. Retain the request to add a selected proposal to the night plan through a dedicated action. Keep that action distinct from the existing explicit GON instruction. Carry mobile hierarchy and visual density feedback into the next workshop. Pending evidence includes physical Android checks and real remote host integration. [Acceptance](acceptance.md) and [quality observations](../protocol/peer-test.md) accompany this candidate. No stable publication.
+
 ## Daytime controls · v1.2.0-r36 development candidate · 29 December 2026
 
 Links use the reader's existing preference. The terminal controls sit next to usage. Tracking returns to its source and can show the latest eligible result directly. [Read-only plans](../protocol/plans.md) close approval and explain unavailable scheduling. No scheduler is installed. Refresh a running client's tool catalogue before relying on new fields. Check [mobile acceptance](acceptance.md) separately from the APK build. No stable publication.

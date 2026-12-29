@@ -1,5 +1,21 @@
 # Acceptance cases
 
+## Night controls · v1.2.0-r37
+
+| Journey | Accept | Counterexample |
+| --- | --- | --- |
+| [Trees](../protocol/trees.md) | Open four levels, search a leaf with its ancestors and enlarge | Invalid or oversized data cannot block chat |
+| [Navigation](../design/navigation-r37.md) | Close a refreshed sheet by title, handle, button and Back | Swipe to reply does not change conversations |
+| [Editor](../protocol/editor.md) | Format selected text, preview Markdown, undo and redo a spoken insertion | A late result cannot replace subsequent typing or expose a removed participant |
+| [Voice comparison](../dictation.md) | Preserve spoken endings and leave silence alone | Open gap. Echo hid a deliberate ending in both raw and prepared input |
+| [Remote](../remote.md) | Verify a matching terminal and recover disconnected delivery on disposable hosts | Refuse a different thread or simultaneous readers |
+| [Search](../protocol/launches.md) | Match beyond the first page and distinguish empty from refused | Hidden listings require both host and context permission, including after navigation |
+| [Agent start](../protocol/launches.md) | One target or the available group member retains the same receipt | No second start after a lost response, expired claim or unknown result |
+| [Upgrade](../../tests/upgrade-launch.php) | Retry from a populated 067 schema without widening access | A conflict in 069 also rolls back 068 |
+| Field | On both supported Android targets check the installed version, keyboard, gestures, foreground and background notification behavior | A signed build or an emulated viewport alone cannot satisfy the field check |
+
+The [notification study](../protocol/alerts.md) and [progress workshop](../design/etapes-r35-bleu.html) contain no change to the running notification categories or progress layout.
+
 ## Daytime controls · v1.2.0-r36
 
 | Journey | Accept | Counterexample |

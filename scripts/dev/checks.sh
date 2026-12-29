@@ -160,7 +160,7 @@ case "$action" in
         php tests/peer-notices.php
         python3 -IB tests/workstation-exchange.py
         python3 -IBu tests/terminal.py codex-peer claude-peer ;;
-    offers) php tests/access.php --launches && php tests/access.php --offers && php tests/access.php --folders && python3 -IB tests/folder-agents.py ;;
+    offers) php tests/upgrade-launch.php && php tests/access.php --launches && php tests/access.php --offers && php tests/access.php --folders && python3 -IB tests/folder-agents.py ;;
     interactions)
         node tests/access/launch-cache.cjs
         node tests/access/form-schema.cjs
