@@ -61,7 +61,7 @@ module.exports = async function pendingMenu(context,base) {
         assert.equal(await reply.locator('.byline time').getAttribute('datetime'),pending.created_at);
         await reply.locator('.bubbleOptions').tap();
         await info.waitFor();
-        assert.deepEqual(await menu.locator(':scope > button').allInnerTexts(),[copy.messageInfo]);
+        assert.deepEqual(await menu.locator(':scope > button').allInnerTexts(),[copy.messageInfo,copy.close]);
         assert.match(await menu.locator('time').innerText(),/:53:41/);
         assert.equal(await menu.locator('p').innerText(),await status.innerText());
         await close();

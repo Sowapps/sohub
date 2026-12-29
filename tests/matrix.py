@@ -70,11 +70,15 @@ with patch.dict(glob, run=fake):
 
 # Each terminal suite already launches its own group of clients.
 pools = Mock(wraps=glob['ThreadPoolExecutor'])
-with patch.dict(glob, run=lambda *_: True, ThreadPoolExecutor=pools):
-    for jobs, limits in ((['codex','claude','archive-web1'], [1,1]), (['archive-web1','archive-web2'], [1,2])):
+with patch.dict(glob, run=lambda name,*_: calls.append(name) or True, ThreadPoolExecutor=pools):
+    for jobs in (['codex','claude','archive-web1'], ['archive-web1','archive-web2']):
         pools.reset_mock()
+        calls.clear()
         assert matrix['execute'](jobs, {}, 'd'*40) == ([],[])
-        assert [invocation.args[0] for invocation in pools.call_args_list] == limits
+        pools.assert_called_once_with(2)
+        assert sorted(calls) == sorted(jobs)
+        if 'codex' in jobs:
+            assert calls == ['codex','claude','archive-web1']
 
 calls.clear()
 with patch.dict(glob, run=fake):

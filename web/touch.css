@@ -110,7 +110,7 @@ dialog > .handle + :is(.actionHeading,.draftHeading,.messageTitle) :is(h2,time,s
         display: flex; justify-content: center; align-items: center; gap: 8px; width: 100%; border-radius: 14px;
     }
     #conversation .compose:has(#dictate:is([data-state=listening],[data-state=writing])) .primary span { display: inline }
-    #conversation .composeTools:has(#dictate:not([hidden])) #shortcuts { min-width: 0; overflow-x: auto; scrollbar-width: none }
+    #conversation .composeTools #shortcuts { min-width: 0; overflow-x: auto; scrollbar-width: none }
     /* A steerable text-only contact hides shortcuts. Keep its extra actions from taking the stop button's space. */
     #conversation .compose:has(#draft:focus) .composeTools:has(#shortcuts[hidden]):has(#dictate:not([hidden])) #attach {
         width: 44px; border-radius: 50%;

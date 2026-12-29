@@ -20,13 +20,14 @@ async function destinations() {
         history:{replaceState(state){this.state=state;},pushState(state){this.state=state;}},
         window:{addEventListener(){},setInterval(){}},outbox:{bind(){}},
         document:{body:{dataset:{scope:'phone',copy:'{}',operations:'["contacts.list","messages.list"]'}},
-            querySelector:key=>key==='#install'?null:node,querySelectorAll:()=>[],addEventListener(){},
+            querySelector:key=>['#install','#draft'].includes(key)?null:node,querySelectorAll:()=>[],addEventListener(){},
             dispatchEvent:event=>reviews.push(event.type)},
         navigator:{onLine:true,serviceWorker:{controller:{},register:async()=>{},
             addEventListener:(key,handler)=>{ handlers[key]=handler; }}}
     });
     const file = name=>fs.readFileSync(__dirname+'/../../web/'+name+'.js','utf8');
     vm.runInContext(file('live'),context);
+    vm.runInContext(file('editor'),context);
     vm.runInContext(file('app')+`
         function directory(name){view=name;active=null;}
         function select(point){active={point};opened.push(point.id);}

@@ -219,18 +219,16 @@ def run(suite, env, head, observed=None):
 
 
 def execute(suites, env, head, observed=None):
-    # Each terminal suite already runs multiple clients and browsers. Overlapping
-    # them on the shared host delays input and can exhaust the local admission window.
-    # Terminal already runs five independent sessions. Reserve the host lane
-    # until their teardown completes, including when there are no other clients.
+    # Each terminal suite already runs multiple clients and browsers. Overlap
+    # with a browser share can exhaust local registration and input deadlines.
     failed = []
     args = (env, head, observed) if observed is not None else (env, head)
-    if 'terminal' in suites and not run('terminal', *args):
-        failed.append('terminal')
-    slow = [name for name in suites if name in CLIENTS and name != 'terminal']
+    for name in ('terminal', *(s for s in CLIENTS if s != 'terminal')):
+        if name in suites and not run(name, *args):
+            failed.append(name)
     quick = [name for name in suites if name not in CLIENTS]
-    with ThreadPoolExecutor(1) as real, ThreadPoolExecutor(1 if slow else 2) as app:
-        jobs = {name: (real if name in CLIENTS else app).submit(run, name, *args) for name in [*slow, *quick]}
+    with ThreadPoolExecutor(2) as app:
+        jobs = {name: app.submit(run, name, *args) for name in quick}
         failed.extend(name for name, job in jobs.items() if not job.result())
     unstable = [name for name in failed if run(name, *args)]
     return [name for name in failed if name not in unstable], unstable

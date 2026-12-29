@@ -115,7 +115,8 @@ module.exports = async function preferences(context,base) {
             await page.waitForTimeout(180);
             assert(await contact.evaluate(node=>{
                 const r=node.getBoundingClientRect(), tools=node.parentNode, bolt=node.querySelector('svg');
-                return r.width===44 && r.height===44 && r.left>=0 && r.right<=innerWidth
+                const format = document.querySelector('#formatDraft').getBoundingClientRect();
+                return format.width===44 && format.right<=r.left && r.width===44 && r.height===44 && r.left>=0 && r.right<=innerWidth
                     && node.children.length===1 && node.getAttribute('role')==='switch'
                     && bolt.getBoundingClientRect().width===24 && getComputedStyle(bolt).fill!=='none'
                     && tools.scrollWidth<=tools.clientWidth+1 && document.documentElement.scrollWidth<=innerWidth;
