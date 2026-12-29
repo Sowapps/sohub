@@ -144,6 +144,10 @@ def run(root, record, mode):
     revision = git(root,'rev-parse','HEAD').decode().strip()
     if not pinned(root,revision):
         raise ValueError('Commit before acceptance')
+    if mode in ('release','stable'):
+        # Fail before any long client checks if a cached plugin would identify
+        # this candidate as an earlier release. The archive checks it again.
+        sp.run([sys.executable,'-IB','tests/version-manifest.py'],cwd=root,check=True)
     checks = root/'local/checks'
     if checks.resolve()!=checks:
         raise ValueError()

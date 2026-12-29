@@ -66,7 +66,11 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         await page.locator('#install').getByRole('heading', {name:copy.notifications}).waitFor();
         assert.deepEqual(await page.locator('.personalGroup > h2').allTextContents(),
             [copy.messaging,copy.quota,copy.thisDevice,copy.devices,copy.accountAccess]);
-        assert.equal(await page.locator('.personalGroup > .card:visible').count(), 5);
+        const cards = page.locator('.personalGroup > .card:visible');
+        const expected = ['accountTiming','quota','install','browserLinks',copy.devices,copy.accountAccess];
+        assert.deepEqual(await cards.evaluateAll(nodes=>nodes.map(node=>
+            node.id || node.parentElement.querySelector('h2').textContent)),expected);
+        await page.locator('#browserLinks').getByRole('switch',{name:copy.browserLinks}).waitFor();
         // The token fixture has no browser device name and must not invent one.
         assert.equal(await page.locator('#install .current').count(), 0);
         assert.equal(await page.locator('.tabs [aria-current] svg path').count(), 1);

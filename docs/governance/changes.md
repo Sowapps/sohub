@@ -7,6 +7,8 @@ The operator asked for fewer narrowly authorized entry points. Both supervisors 
 
 ## 29 December 2026 · Resuming release checks
 
+The candidate check exposed a stale manifest in a hidden directory. The holder added an early [version comparison](../../tests/version-manifest.py) to [the release launcher](../../scripts/dev/work.py) for both supervisors. Compare the web version, the installed plugin and the running channel before long tests. Keep the independent archive check. Test a mismatched version in an isolated copy.
+
 The operator approved retaining successful checks on a repeated candidate run. For both supervisors this replaces rerunning every selected suite after one failure. In the same approved checkout run `python3 -IB scripts/dev/work.py release` again. The [release matrix](../../scripts/dev/matrix.py) still selects the complete set under the usual lock. Its `Reused` line and the [private receipt](../../scripts/dev/README.md#acceptance-ledger) distinguish previous successes from this run's checks. Suite durations describe the underlying exercises. The total describes this invocation.
 
 Only a direct success in a finished release run can supply a private proof. The matrix compares the full commit, local approval record, host, client versions, exported environment, runtime, tool binaries, dependency files and caches before and after the checks. It records digests without copying environment values. Missing observations, changed inputs or a later attempt in either checkout require a fresh check. An input change during reuse stops the run. Review any retry separately. Work and stable runs always execute their selected suites. Historical receipts cannot supply proofs for reuse.

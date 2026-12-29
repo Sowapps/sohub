@@ -59,4 +59,7 @@ root = Path(__file__).resolve().parents[1]
 plugin = json.loads((root/'scripts/remote/.claude-plugin/plugin.json').read_text())
 release, = re.findall(r"private const string VERSION = 'v([^']+)';", (root/'src/Http/Web.php').read_text())
 assert plugin['version'] == release, 'The installed channel must identify the same release as the server'
+channel = (root/'scripts/remote/claude-channel.py').read_text()
+announced, = re.findall(r"'serverInfo':\s*\{'name': 'sohub', 'version': '([^']+)'\}", channel)
+assert announced == release, 'The running channel must identify the same release as the server'
 print('Version manifest checks passed')
