@@ -136,10 +136,14 @@ function workSummary(chat) {
     const stage = {approved:t.workApproved, running:t.workRunning, waiting:t.workWaiting}[job.state];
     const minutes = Math.floor((Date.now()+clockOffset-Date.parse(job.reported_at))/60000);
     const overdue = minutes>=5;
-    const mode = !navigator.onLine ? 'offline' : hold || (overdue && wait) ? 'waiting'
+    // A client can be free while a background task is paused. Preserve the
+    // authored reason even after the freshness window closes.
+    const waiting = job.state==='waiting';
+    const mode = !navigator.onLine ? 'offline' : waiting || hold || (overdue && wait) ? 'waiting'
         : overdue ? (detected ? 'running' : 'stale') : job.state;
     const observed = detected || (state==='idle' ? t.activityIdle : null);
-    const value = [hold || (overdue ? wait || observed : job.label || stage),
+    const reason = waiting ? job.label || stage : hold || (overdue ? wait || observed : job.label || stage);
+    const value = [reason,
         !overdue && Number.isInteger(job.percent) ? job.percent+' %' : null,
         overdue ? t.lastReportAge.replace('{minutes}',String(minutes)) : null,
         mode==='offline' ? t.offlineMessage : null].filter(Boolean).join(' · ');

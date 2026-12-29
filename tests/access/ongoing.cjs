@@ -9,6 +9,7 @@ module.exports=async function ongoingTest(context,base) {
     page.on('pageerror',err=>errors.push(err.message));
     const point={name:'Orion',id:crypto.randomUUID(),capabilities:['text.receive.v1']};
     const job={id:crypto.randomUUID(),plan_id:crypto.randomUUID(),title:'Vérification',state:'approved'};
+    let paging=false;
     let ongoing={...job,pending:true};
     const items=[{id:crypto.randomUUID(),contact_point_id:point.id,direction:'incoming',
         created_at:new Date().toISOString(),content:{text:'Départ'},deliveries:[{state:'received'}]}];
@@ -25,6 +26,12 @@ module.exports=async function ongoingTest(context,base) {
         if(op==='contacts.list.v1' && url.searchParams.get('filed')!=='true') result.items=[point];
         if(op==='messages.list.v1' && url.searchParams.get('contact_point_id')===point.id)
             result={items,history_scope:'same',ongoing};
+        if (paging && result.items===items) {
+            const start=Number(url.searchParams.get('cursor')||0);
+            const end=start+Number(url.searchParams.get('limit'));
+            result.items=url.searchParams.has('category') ? [] : items.slice(start,end);
+            if (result.items.length && end<items.length) result.next_cursor=String(end);
+        }
         if(op==='messages.send.v1') {
             const payload=req.postDataJSON();
             writes.push(payload.input);
@@ -66,6 +73,13 @@ module.exports=async function ongoingTest(context,base) {
         const age=t.lastReportAge.replace('{minutes}','5');
         assert.deepEqual(checks.map(item=>item.value),[t.activityPermission+' · '+age,t.activityWorking+' · '+age,age]);
         assert.deepEqual(checks.map(item=>item.mode),['waiting','running','stale']);
+        const paused=await page.evaluate(()=>{
+            const now=Date.now()+clockOffset;
+            return workSummary({point:{activity:{state:'idle',observed_at:new Date(now).toISOString()}},
+                ongoing:{state:'waiting',label:'En pause',percent:52,reported_at:new Date(now-365000).toISOString()}});
+        });
+        assert.equal(paused.mode,'waiting');
+        assert.equal(paused.value,'En pause · '+t.lastReportAge.replace('{minutes}','6'));
         const size=page.viewportSize();
         await page.setViewportSize({width:320,height:650});
         assert(await page.evaluate(()=>{
@@ -203,6 +217,25 @@ module.exports=async function ongoingTest(context,base) {
             }
         }
         assert.equal(writes.length,1);
+        // A report outside the last five is available through details only.
+        const old=update('Paged work');
+        delete old.in_reply_to;
+        old.content.operation.title='Export';
+        const later=Array.from({length:5},(_,i)=>({...user,id:crypto.randomUUID(),content:{text:'New '+i}}));
+        items.splice(0,items.length,...later,old);
+        ongoing={id:old.id,report_id:old.id,title:'Export',...old.content.operation};
+        paging=true;
+        await page.evaluate(()=>syncHistory(false,true));
+        assert.equal(await reports.count(),0);
+        await page.locator('#details').click();
+        await page.locator('#sessionDetails #operationStatus').waitFor();
+        assert.equal(await status.innerText(),'Paged work');
+        await page.locator('#closeDetails').click();
+        await page.locator('#older').click();
+        await reports.first().waitFor();
+        assert.equal(await reports.count(),1);
+        assert.equal(await page.locator('#history > article').count(),6);
+        assert.equal(await status.evaluate(node=>node.closest('article')===document.querySelector('#history > article')),true);
         assert.deepEqual(errors,[]);
     } finally {await page.close();}
 };
