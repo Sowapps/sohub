@@ -1,5 +1,7 @@
 # Resume here · 29 December 2026
 
+For [daytime reading and alerts](../../docs/governance/releases.md), check the [alert contract](../../docs/protocol/alerts.md), migration 067 and pending device evidence. A browser simulation cannot confirm the sound heard on a locked handset. Keep the compact per-lot presentation pending explicit visual approval. Apply the updated [candidate and nightly rules](../../AGENTS.md#release-decisions).
+
 The [progress and decisions candidate](../../docs/governance/releases.md) keeps work reports in message order and revalidates the current decision before showing it. Consult the [form contract](../../docs/protocol/forms.md) for answers and the [local channel upgrade notes](../../docs/channel.md) before changing an active deployment. Keep the [Android field checks](../../docs/governance/acceptance.md) open until observed. The editor, plan-specific status and distributed launch candidates still require a separate decision.
 
 The [reliable sessions candidate](../../docs/governance/releases.md) keeps [connection features](../../docs/connections.md) separate from actual permission. Verify the current holder and observed client before following a launcher. Never transfer access to another conversation. See [field checks](../../docs/governance/acceptance.md) for native input, browser switching and pending handset coverage.

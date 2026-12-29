@@ -1,5 +1,11 @@
 # Release scope and deferred work
 
+## Daytime reading and alerts · v1.2.0-r35 development candidate · 29 December 2026
+
+The reader formats the first usable preview and preserves the reading position through delayed layout. [Foreground alerts](../protocol/alerts.md) can use in-app notices, system notifications or neither. An open conversation keeps its updates in the thread. Routine progress remains silent. A notice prioritizes an outstanding reply over a file, checks access again on tap and opens the corresponding item.
+
+Deploy migration 067 before the application. Check the [acceptance cases](acceptance.md) and verify visible and locked behavior on the operator's Android device and a recent device separately. The compact progress mockup is still awaiting review. No stable publication.
+
 ## Stable target · 29 December 2026
 
 The operator selected **v1.2.0** as the next stable release, including the completed v1.1 scope. The latest stable tag remains v1.0.0. The [v1.1 register](v1.1.md) still measures 59 of 59 items. It does not measure readiness for v1.2.0. Keep this baseline for the approved day plan. Set the new denominator from the agreed freeze scope before reporting a v1.2.0 percentage.
