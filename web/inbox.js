@@ -179,7 +179,7 @@ function watchInbox(managing, visible, stale) {
         for (const line of record.lines) {
             // Directory previews are capped at 120 code points. A cut fence
             // or link would otherwise change meaning on the next frame.
-            if (record!==cached ? [...line.text].length>=120 : line.text.length>=2048) continue;
+            if (record!==cached || line.directory ? [...line.text].length>=120 : line.text.length>=2048) continue;
             const article = element('article','',line.direction);
             article.append(messageView.passive(line.text,line.literal));
             if (line.date) article.append(element('small',new Date(line.date).toLocaleTimeString(
@@ -292,9 +292,10 @@ function watchInbox(managing, visible, stale) {
             replyTo:item.in_reply_to, answeredBy:item.answered_by, resolution:item.resolution
         })).reverse();
         const record = {id,latest,until:Date.now()+60000,lines:rows.reverse().map((item,index)=>{
-            const label = previews && questionBoard.summary(previews[index],previews)
-                || (item.id===point.preview?.id && point.preview.literal && point.preview.text);
-            return {text:(label || item.content.text).slice(0,2048), literal:!!label, date:item.created_at,
+            const full = previews && questionBoard.summary(previews[index],previews);
+            const label = full || (item.id===point.preview?.id && point.preview.literal && point.preview.text);
+            return {text:(label || item.content.text).slice(0,2048), literal:!!label, directory:!!label && !full,
+                date:item.created_at,
                 direction:item.observed_as==='local'?'outgoing':item.direction};
         })};
         remember(record);
