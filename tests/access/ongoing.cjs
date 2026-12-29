@@ -236,6 +236,21 @@ module.exports=async function ongoingTest(context,base) {
         assert.equal(await reports.count(),1);
         assert.equal(await page.locator('#history > article').count(),6);
         assert.equal(await status.evaluate(node=>node.closest('article')===document.querySelector('#history > article')),true);
+        // Refresh with an overlap while the older page is retained. The live
+        // control must leave that exact row on closure, without removing it.
+        await page.evaluate(()=>syncHistory(false,true));
+        assert.equal(await reports.count(),1);
+        assert.equal(await reports.locator('#operationStatus').count(),1);
+        await page.evaluate(()=>{active.reading=true;});
+        const final=update('Paged result','completed');
+        final.in_reply_to=old.id;
+        items.unshift(final);
+        ongoing=null;
+        await page.evaluate(()=>syncHistory(false,true));
+        assert.equal(await reports.count(),2);
+        assert.equal(await reports.locator('#operationStatus').count(),0);
+        assert.match(await reports.first().innerText(),/Paged work details/);
+        assert.match(await reports.last().innerText(),/Paged result details/);
         assert.deepEqual(errors,[]);
     } finally {await page.close();}
 };
