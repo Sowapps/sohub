@@ -335,7 +335,7 @@ article.local button { min-height: 44px; margin-top: 6px; max-width: 100%; white
 .messageBody .codeHeading strong { font-size:.875rem; overflow-wrap:anywhere; min-width:0 }
 .messageBody .codeHeading .copyBlock { background:var(--soft); color:var(--primary); min-width:44px; min-height:44px; padding:8px 12px; margin:0 }
 .messageBody .codeHeading .copyBlock:focus-visible { outline-color:var(--on-terminal) }
-.messageBody .codeBlock pre { margin:0; user-select:text; touch-action:pan-x pan-y pinch-zoom }
+.messageBody .codeBlock pre { margin:0; user-select:text; -webkit-touch-callout:default; touch-action:pan-x pan-y pinch-zoom }
 
 #history article.workReport { border-inline-start:3px solid var(--primary) }
 #history article.workReport[data-work-state=waiting] { border-color:var(--attention) }

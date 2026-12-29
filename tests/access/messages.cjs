@@ -111,6 +111,12 @@ module.exports = async function messages(context, base) {
         assert.doesNotMatch(await content.textContent(),/Automation_example|genui|display_automation/);
         const samples = await page.evaluate(({frame,literal})=>{
             const render = text=>messageView.formatted({text});
+            const marker = '\ue200genui\ue202{}\ue201';
+            const sample = JSON.stringify({example:marker,code:'**literal**'},null,2);
+            if (render(sample).textContent!==sample) throw Error('A JSON example changed');
+            const inside = 'A ` '+marker+' ` B';
+            if (render('``'+inside+'``').querySelector('code')?.textContent!==inside)
+                throw Error('Nested ticks must protect a presentation example');
             const malformed = '\ue200genui\ue202{invalid}\ue201';
             const other = '\ue200genui\ue202{"widget":"https://example.org/hidden","html":"<script>"}\ue201';
             const preview = render('Avant '+other+' après '+frame);

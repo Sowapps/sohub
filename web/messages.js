@@ -111,7 +111,7 @@ const messageView = (() => {
     // Unclosed delimiters stay literal. Never feed message text to an HTML parser.
     function inline(node, value, plain = false, links = true) {
         const bare = /\ue200genui\ue202[^\ue200\ue201]*\ue201|https?:\/\/[^\s<>"'`\ue200]+/ig;
-        const tokens = /\\([\\`*_[\]|])|`([^`\n]+)`|\ue200genui\ue202[^\ue200\ue201]*\ue201|\[([^\]\n]{1,512})\]\((https?:\/\/(?:[^\s<>"()]|\([^\s<>"()]*\))+)\)|https?:\/\/[^\s<>"'`\ue200]+|\*{1,3}|_{1,3}/ig;
+        const tokens = /\\([\\`*_[\]|])|(`+)|\ue200genui\ue202[^\ue200\ue201]*\ue201|\[([^\]\n]{1,512})\]\((https?:\/\/(?:[^\s<>"()]|\([^\s<>"()]*\))+)\)|https?:\/\/[^\s<>"'`\ue200]+|\*{1,3}|_{1,3}/ig;
         const stack = [];
         let offset = 0;
         function close(matched) {
@@ -120,13 +120,28 @@ const messageView = (() => {
             else parent.append(marker,...Array.from(node.childNodes));
             node = parent;
         }
-        for (const match of value.matchAll(plain ? bare : tokens)) {
+        // Match a whole backtick run to the next equally long run. Index
+        // once so embedded ticks and presentation examples stay literal.
+        const ends = new Map(), next = new Map();
+        if (!plain && value.includes('`')) {
+            for (const run of Array.from(value.matchAll(/`+/g)).reverse()) {
+                const width = run[0].length;
+                if (next.has(width)) ends.set(run.index,next.get(width));
+                next.set(width,run.index);
+            }
+        }
+        const pattern = plain ? bare : tokens;
+        for (let match; (match=pattern.exec(value));) {
             const [text, escaped, code, label, href] = match;
             if (match.index > offset) node.append(value.slice(offset,match.index));
             offset = match.index+text.length;
             if (text.startsWith('\ue200')) node.append(plain ? text : presentation(text));
             else if (escaped) node.append(escaped);
-            else if (code) node.append(element('code',code));
+            else if (code && ends.has(match.index)) {
+                const end = ends.get(match.index);
+                node.append(element('code',value.slice(offset,end)));
+                offset = pattern.lastIndex = end+code.length;
+            } else if (code) node.append(code);
             else if (label) {
                 const link = links && anchor(href,'');
                 if (link) {
@@ -225,6 +240,15 @@ const messageView = (() => {
     function render(body, text, source) {
         body.replaceChildren();
         body.classList.toggle('source', source);
+        // A complete serialized example is data, including any client
+        // markers inside its strings. No Markdown or presentation conversion.
+        if (!source && /^\s*[[{"]/.test(text)) {
+            try {
+                JSON.parse(text);
+                body.append(element('p',text));
+                return;
+            } catch { /* Markdown may also start with a bracket or quote. */ }
+        }
         if (source) {
             const p = element('p','');
             inline(p, text, true);
