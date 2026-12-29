@@ -110,9 +110,10 @@ function explainHold(point) {
 // Ignore an observation left over from an operation that has just disappeared.
 function acceptWork(chat, result) {
     if (!result.ongoing) {
-        const closed = result.items.findLast(item=>
-            ['completed','cancelled','failed'].includes(item.content?.operation?.state));
-        const until = closed?.created_at || (chat.ongoing ? chat.point.activity?.observed_at : null);
+        // History is newest first and can include a predecessor's rows.
+        const closed = result.items.find(item=>item.contact_point_id===chat.point.id
+            && ['completed','cancelled','failed'].includes(item.content?.operation?.state));
+        const until = closed?.created_at ?? (chat.ongoing ? chat.point.activity?.observed_at : null);
         if (until) chat.closedSample = Math.max(chat.closedSample || 0, Date.parse(until));
     }
     chat.ongoing = result.ongoing;

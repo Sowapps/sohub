@@ -110,9 +110,11 @@ module.exports=async function ongoingTest(context,base) {
             for (const state of ['completed','failed','cancelled']) {
                 const modes = await page.evaluate(state=>{
                     const time=Date.now()+clockOffset;
-                    const point={activity:{state:'working',observed_at:new Date(time-1000).toISOString()}};
+                    const point={id:'current',activity:{state:'working',observed_at:new Date(time-1000).toISOString()}};
                     const chat={point};
-                    acceptWork(chat,{items:[{created_at:new Date(time).toISOString(),content:{operation:{state}}}]});
+                    const close=(id,offset)=>({contact_point_id:id,created_at:new Date(time+offset).toISOString(),
+                        content:{operation:{state}}});
+                    acceptWork(chat,{items:[close('other',300),close('current',0),close('current',-2000)]});
                     const stale=workSummary(chat);
                     point.activity.observed_at=new Date(time+100).toISOString();
                     return [stale,workSummary(chat)?.mode];
