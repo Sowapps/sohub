@@ -142,17 +142,30 @@ const pictures = (() => {
         return list.filter(item=>contacts.has(item.contact) && !expired(item)).reverse();
     }
     // Keep consent beside the local pictures. Re-read for every request, including changes in another tab.
+    const suspended=new Set();
     async function access(contact, enabled) {
+        const key='sohub:screen-stop:'+owner+':'+contact;
+        if (enabled===false) {
+            suspended.add(contact);
+            try { localStorage.setItem(key,'1'); } catch { /* IndexedDB is authoritative when available. */ }
+        }
+        const paused=()=>{
+            if (suspended.has(contact)) return true;
+            try { return localStorage.getItem(key)==='1'; } catch { return false; }
+        };
+        if (enabled===undefined && paused()) return false;
         await open();
         const id='access:'+contact;
         if (typeof enabled==='boolean') {
             await store('readwrite',items=>items.put({id,owner,contact,enabled}));
+            suspended.delete(contact);
+            try { localStorage.removeItem(key); } catch { /* A retained stop can only deny access. */ }
         }
         const grant=await store('readonly',items=>items.get(id));
-        return !grant || (grant.owner===owner && grant.enabled===true);
+        return !paused() && (!grant || (grant.owner===owner && grant.enabled===true));
     }
     async function requested(contact, image) {
-        await open();
+        if (!await access(contact)) return null;
         const rows=await store('readonly',items=>image ? items.get(image) : items.getAll());
         const allowed=row=>row?.owner===owner && row.contact===contact && row.blob?.type==='image/png' && !expired(row);
         if (!await access(contact)) return null;

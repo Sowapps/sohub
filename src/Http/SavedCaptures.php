@@ -78,6 +78,12 @@ final readonly class SavedCaptures
             if ($web && $method==='GET' && $path===$base) {
                 return new JsonResponse(['items'=>$this->captures->pending($id)],200,self::HEADERS);
             }
+            if ($web && $method==='POST' && $path===$base) {
+                $contact = self::uuid($request->headers->get('X-SoHub-Contact'));
+                if (self::json($request)!==['withdraw'=>true]) throw Fault::invalid();
+                $this->captures->withdraw($id,$contact);
+                return new JsonResponse(['ok'=>true],200,self::HEADERS);
+            }
             if (!str_starts_with($path,$base.'/')) throw Fault::invalid();
             $key = self::uuid(substr($path,strlen($base)+1));
             if ($web) {

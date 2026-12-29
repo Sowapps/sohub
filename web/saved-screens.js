@@ -12,18 +12,34 @@
     document.addEventListener('visibilitychange',()=>{ if (document.hidden) cancel(); });
     window.addEventListener('pagehide',cancel);
 
+    async function withdraw(contact) {
+        const answer=await fetch('/app/saved-captures',{method:'POST',cache:'no-store',redirect:'error',
+            signal:AbortSignal.timeout(4500),headers:{'X-SoHub-View':scope,'X-SoHub-Contact':contact,
+                'Content-Type':'application/json'},body:JSON.stringify({withdraw:true})});
+        if (!answer.ok || (await answer.json()).ok!==true) throw Error();
+    }
+
     async function permission(change) {
         const chat=active, point=chat?.point, attempt=++revision;
         row.hidden=blocked || !chat?.authorized || !!point?.archived_at || !point?.capabilities.includes('sync.session.v1');
         if (row.hidden) return;
         toggle.disabled=toggle.indeterminate=true;
         try {
+            const withdrawal=change===false ? withdraw(point.id).catch(()=>{
+                if (!blocked) touch.say(t.withdrawScreensFailed);
+            }) : null;
             const enabled=await pictures.access(point.id,change);
+            await withdrawal;
             if (attempt!==revision || active!==chat) return;
             toggle.checked=enabled;
             toggle.disabled=toggle.indeterminate=false;
         } catch {
-            if (attempt===revision && active===chat) touch.say(t.actionFailed);
+            if (attempt===revision && active===chat) {
+                touch.say(change===false ? t.screenSettingFailed : t.actionFailed);
+                toggle.indeterminate=false;
+                toggle.checked=false;
+                toggle.disabled=false;
+            }
         }
     }
     $('#details').addEventListener('click',()=>void permission());

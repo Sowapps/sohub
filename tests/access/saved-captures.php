@@ -92,6 +92,22 @@ use Symfony\Component\HttpFoundation\Request;
     $f->check($ask($deny)->getStatusCode()===202 && $browser($deny,'{"denied":true}')->getStatusCode()===200
         && $ask($deny)->getStatusCode()===404 && $browser($deny,'{"items":[]}')->getStatusCode()===404,
         'Browser denial is final for this request');
+    $withdraw = fn ($actor='phone') => $web->handle(Request::create($origin.'/app/saved-captures','POST',
+        server:['HTTP_ORIGIN'=>$origin,'HTTP_X_SOHUB_VIEW'=>$f->id($actor),'HTTP_X_SOHUB_CONTACT'=>$contact,
+            'HTTP_AUTHORIZATION'=>'Bearer test-web-'.$actor,'CONTENT_TYPE'=>'application/json'],content:'{"withdraw":true}'));
+    foreach (['pending','list','picture'] as $case) {
+        $key=$f->id('withdraw.'.$case);
+        $body=$case==='picture' ? $intent : '{}';
+        $f->check($ask($key,$body)->getStatusCode()===202,'Created an exchange before local opt-out');
+        if ($case==='list') $browser($key,json_encode($items));
+        if ($case==='picture') $browser($key,$png,extra:$binary);
+        $withdraw('other');
+        $f->check($f->sql('SELECT state FROM saved_capture WHERE request_id=?',[$key])->fetchColumn()
+            ===($case==='pending'?'pending':'ready'),'No effect on another owner');
+        $f->check($withdraw()->getStatusCode()===200 && $ask($key,$body)->getStatusCode()===404
+            && $ask($key,null)->getStatusCode()===404 && $browser($key,json_encode($items))->getStatusCode()===404,
+            'Local opt-out discards the in-flight response and refuses late delivery');
+    }
     $expired = $f->id('saved.expired');
     $ask($expired,$intent);
     $browser($expired,$png,extra:$binary);
@@ -104,7 +120,9 @@ use Symfony\Component\HttpFoundation\Request;
     $substitute = new class implements Captures {
         public function request(string $session,string $request,?string $image): ?array { return []; }
         public function take(string $session,string $request): string { throw Fault::hidden(); }
+        public function waiting(string $viewer): bool { return false; }
         public function pending(string $viewer): array { throw Fault::hidden(); }
+        public function withdraw(string $viewer,string $contact): void { throw Fault::hidden(); }
         public function answer(string $viewer,string $contact,string $request,?array $items,?string $png): void
         { throw Fault::hidden(); }
     };

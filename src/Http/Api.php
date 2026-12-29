@@ -100,7 +100,7 @@ final readonly class Api
             $payload = $outcome->payload();
             if ($this->audience === 'web' && $this->saved && $request->headers->get('X-SoHub-Saved') === '1') {
                 try {
-                    if ($this->saved->pending($context)) $headers['X-SoHub-Saved'] = '1';
+                    if ($this->saved->waiting($context)) $headers['X-SoHub-Saved'] = '1';
                 } catch (\Throwable) {
                     // This optional hint must not disrupt an ordinary chat read.
                 }

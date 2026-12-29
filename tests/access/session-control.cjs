@@ -17,11 +17,17 @@ module.exports=async(context,base)=>{
     let another=false,holdFirst=false,releaseFirst;
     let delayed,unblock,lose=true;
     let count=0,commands=0,down=false,results=0,details=0,deny=false;
-    let captureQuery=null;
+    let captureQuery=null,withdrawals=0;
     const answers=[];
     await page.route(base+'/app/saved-captures**',async route=>{
         const req=route.request();
         if (req.method()==='GET') return route.fulfill({json:{items:captureQuery ? [captureQuery] : []}});
+        if (req.url().endsWith('/app/saved-captures')) {
+            assert.deepEqual(req.postDataJSON(),{withdraw:true});
+            assert.equal(req.headers()['x-sohub-contact'],id);
+            withdrawals++;
+            return route.fulfill({json:{ok:true}});
+        }
         assert.equal(req.headers()['x-sohub-contact'],captureQuery.contact);
         assert(req.url().endsWith('/'+captureQuery.request));
         answers.push(req.headers()['content-type']==='image/png' ? req.postDataBuffer() : req.postDataJSON());
@@ -105,10 +111,34 @@ module.exports=async(context,base)=>{
         assert.equal((await query(id,items[0].id)).subarray(1,4).toString(),'PNG');
         await access.uncheck();
         await page.waitForFunction(()=>!document.querySelector('#allowScreens').disabled);
+        assert.equal(withdrawals,1);
         assert.deepEqual(await query(),{denied:true});
         assert.deepEqual(await query(id,items[0].id),{denied:true});
         assert.equal(count,1,'Reading a saved screen never captures a new one');
         await access.check();
+        await page.waitForFunction(()=>!document.querySelector('#allowScreens').disabled);
+        const otherTab=await context.newPage();
+        try {
+            await otherTab.goto(base+'/app/');
+            await page.evaluate(()=>{
+                const put=IDBObjectStore.prototype.put;
+                IDBObjectStore.prototype.put=function(value,...args){
+                    if(value.enabled===false){
+                        IDBObjectStore.prototype.put=put;
+                        this.transaction.abort();
+                        return;
+                    }
+                    return put.call(this,value,...args);
+                };
+            });
+            await access.uncheck();
+            await page.waitForFunction(()=>!document.querySelector('#allowScreens').disabled);
+            assert(!await page.evaluate(id=>pictures.access(id),id));
+            assert(!await otherTab.evaluate(id=>pictures.access(id),id));
+            await access.check();
+            await page.waitForFunction(()=>!document.querySelector('#allowScreens').disabled);
+            assert(await otherTab.evaluate(id=>pictures.access(id),id));
+        } finally { await otherTab.close(); }
         await page.locator('#autoCancel').check();
         await page.waitForFunction(()=>!document.querySelector('#autoCancel').disabled);
         assert(control.automatic);

@@ -95,6 +95,8 @@
     "terminalLive": "En direct",
     "terminalLiveHelp": "En direct. Maintiens Lecture ou Pause pour changer la fréquence.",
     "allowScreens": "Autoriser cet agent à voir les captures",
+    "screenSettingFailed": "Partage suspendu dans cet onglet. Enregistrement du réglage impossible.",
+    "withdrawScreensFailed": "Accès local coupé. Un transfert déjà engagé peut encore aboutir pendant 20 secondes.",
     "allowScreensHelp": "Uniquement les captures de cette session sur cet appareil. Le direct reste privé.",
     "terminalPause": "Mettre en pause",
     "terminalResume": "Reprendre le direct",

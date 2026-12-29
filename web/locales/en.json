@@ -95,6 +95,8 @@
     "terminalLive": "Live",
     "terminalLiveHelp": "Live view. Hold Play or Pause to change the refresh interval.",
     "allowScreens": "Let this agent view saved screens",
+    "screenSettingFailed": "Sharing paused in this tab. The setting could not be saved.",
+    "withdrawScreensFailed": "Local access stopped. A transfer already in progress may still complete within 20 seconds.",
     "allowScreensHelp": "Only this session on this device. Live video is excluded.",
     "terminalPause": "Pause",
     "terminalResume": "Resume live view",

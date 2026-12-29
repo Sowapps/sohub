@@ -103,6 +103,13 @@ final readonly class SavedCaptures implements Captures
         });
     }
 
+    // The authenticated view gets only an opaque wake hint. Recheck grants before showing any ID.
+    public function waiting(string $viewer): bool
+    {
+        return (bool)$this->db->run("SELECT 1 FROM saved_capture WHERE viewer_id=?
+            AND state='pending' AND deadline>clock_timestamp() LIMIT 1",[$viewer])->fetchColumn();
+    }
+
     public function pending(string $viewer): array
     {
         return $this->db->transaction(function () use ($viewer) {
@@ -122,6 +129,16 @@ final readonly class SavedCaptures implements Captures
                 $items[] = array_filter(['contact'=>$row['contact_id'],'request'=>$row['request_id'],'image_id'=>$row['image_id']]);
             }
             return $items;
+        });
+    }
+
+    public function withdraw(string $viewer, string $contact): void
+    {
+        $this->db->transaction(function () use ($viewer,$contact) {
+            $this->access->current($viewer);
+            // The original viewer can always retract an unconsumed response. No access is granted.
+            $this->db->run("UPDATE saved_capture SET state='denied',image=NULL,items=NULL
+                WHERE viewer_id=? AND contact_id=? AND state IN ('pending','ready')", [$viewer,$contact]);
         });
     }
 
