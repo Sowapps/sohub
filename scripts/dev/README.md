@@ -45,6 +45,8 @@ Run from the repository root. These tools reuse the development environment. The
 | `bash scripts/dev/forge.sh receipts` | Read-only instance counts of devices, bindings, subscriptions and web exchanges started in the past 24 hours. Includes aggregate login expiry and host approval to first registration. Stage timings show count, median and maximum seconds between known server events. Missing intervals are excluded. The first interval starts after the upload, and cannot measure client transfer time. An absent delivery row means zero. Browser receipt cannot prove a particular phone showed a notification. |
 | `python3 -IB scripts/dev/diagnose.py` | Read-only checks for the installation, browser gateway, account redirect, queue access boundary, pinned foreground conversation and dedicated link. Requires host process visibility. |
 | `python3 -IB scripts/dev/forge-link.py start\|status\|stop\|watch` | Manage only the [prepared development session](../../docs/link.md#prepared-development-session) |
+| `python3 -IB scripts/dev/relay-check.py --batch PROFILE-A PROFILE-B` | Read health and reload readiness in one call. Supply up to 12 distinct lowercase profile names. Use `--json` for an ordered array. Any refusal gives a nonzero exit. Never reload from a partial report. |
+| `python3 -IB scripts/dev/work.py browser links messages` | Check up to 12 distinct browser cases in order. Stops on the first failure. Uses disposable instances through `checks.sh`. A focused pass cannot serve as a release receipt. Use the offers fixture for `launch-live`. |
 | `bash scripts/dev/check-docker.sh` | Read-only local container preflight |
 | `bash scripts/dev/test-docker.sh --check` | Validate Compose. Without the option this runs and cleans up a disposable test stack |
 

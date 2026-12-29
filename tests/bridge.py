@@ -181,6 +181,8 @@ DocumentRoot "{doc}"
 if __name__ == '__main__':
     if len(sys.argv)<2 or not all(c in ('codex','claude') for c in sys.argv[1:]):
         sys.exit('Usage: python3 -IB tests/bridge.py codex [claude]')
+    if os.getenv('SOHUB_TEST_RENEWAL') == '1':
+        runpy.run_path('tests/test_reconnect.py')['check']()
     # The model terminal runs inside this process: a stop signal must reach its cleanup and ours.
     runpy.run_path('tests/terminal.py')['interruptible']()
     for name in sys.argv[1:]:

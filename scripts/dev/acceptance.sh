@@ -35,6 +35,7 @@ if in_part core; then
     step python3 -IB tests/test_policy.py
     step python3 -IB tests/test_effort.py
     step python3 -IB tests/test_work.py
+    step python3 -IB tests/test_reconnect.py
     step python3 -IB tests/test_budget.py
     step python3 -IB tests/test_assignments.py
     step python3 -IB tests/test_channel.py

@@ -1,7 +1,16 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
-const {chromium, devices} = require(process.env.PW);
 const assert = require('node:assert/strict');
+
+// Require the next exact status. Never print an unexpected line from the driver.
+async function expectStatus(lines, expected) {
+    const {value, done} = await lines.next();
+    assert(!done && value === expected, 'Missing or unexpected driver status. Expected '+expected);
+}
+module.exports = {expectStatus};
+if (require.main !== module) return;
+
+const {chromium, devices} = require(process.env.PW);
 const copy = require('../web/locales/en.json');
 const {spawn, execFileSync} = require('node:child_process');
 const {createInterface} = require('node:readline');
@@ -454,7 +463,7 @@ async function sharing(phone, lines) {
     await echo.waitFor({timeout:20000+extra*1000});
     assert.equal(await echo.count(),1);
     console.log('Recovery ms', Date.now()-started, 'admission window remaining s', extra);
-    assert.equal((await lines.next()).value, 'Reply confirmed.');
+    await expectStatus(lines, 'Reply confirmed.');
     if (e.SOHUB_SESSION_IMAGES) {
         // Reload starts with five messages, then the recovered send and reply.
         // Request earlier rows explicitly and still verify the complete sequence.
@@ -506,7 +515,7 @@ async function sharing(phone, lines) {
         const result = articles.filter({hasText:'Guided result'});
         await result.waitFor();
         assert.equal(await result.locator('blockquote bdi').textContent(), 'Please review');
-        assert.equal((await lines.next()).value, 'Reply confirmed.');
+        await expectStatus(lines, 'Reply confirmed.');
         assert(await phone.locator('#timing').isHidden());
         assert.equal(await articles.count(), 13);
         console.log('Guidance on active local work matched exactly one phone reply');
@@ -581,7 +590,7 @@ async function sharing(phone, lines) {
             } finally { fs.rmSync(barrier,{force:true}); }
             for (const [i,text] of ['Photos received','Reply to queue 1','Reply to queue 2'].entries()) {
                 await articles.nth(16+i).filter({hasText:text}).waitFor();
-                assert.equal((await lines.next()).value,'Reply confirmed.');
+                await expectStatus(lines, 'Reply confirmed.');
             }
             assert.equal(await draft.evaluate(node=>node.value),'Unrelated text');
             console.log('Three transmissions before local completion, image paths and linked answers in order');
@@ -696,7 +705,7 @@ async function exchange(phone, token, renewed=false) {
         } else {
             link.stdin.end(token+'\n');
         }
-        assert.equal((await lines.next()).value, 'Session registered.');
+        await expectStatus(lines, 'Session registered.');
         if (crash) {
             assert.equal(execFileSync('psql',['-XAtc','SELECT count(*),count(revoked_at) FROM host_binding'],
                 {encoding:'utf8'}).trim(),'1|0');
@@ -755,7 +764,7 @@ async function exchange(phone, token, renewed=false) {
             assert.equal(await resumed.count(),1);
             await phone.locator('#activity[data-state=idle]').waitFor();
             assert.equal(requests.filter(([method])=>method==='POST').length,1,'A second cancellation was issued');
-            assert.equal((await lines.next()).value,'Reply confirmed.');
+            await expectStatus(lines, 'Reply confirmed.');
             return phone;
         }
         if (renewed) {
@@ -768,7 +777,7 @@ async function exchange(phone, token, renewed=false) {
             await phone.locator('#draft').fill('After renewal');
             await phone.locator('button.primary').click();
             await phone.locator('#history article.incoming').getByText('Renewal confirmed',{exact:true}).waitFor();
-            assert.equal((await lines.next()).value,'Reply confirmed.');
+            await expectStatus(lines, 'Reply confirmed.');
             assert.equal(await phone.evaluate(()=>active.history.filter(item=>!item.earlier).length),2);
             assert(await phone.evaluate(()=>active.history.some(item=>item.earlier)));
             // Count the original and renewed instances before adding the independent peers.
@@ -798,7 +807,7 @@ async function exchange(phone, token, renewed=false) {
                 await phone.locator('#draft').fill('Unrelated draft');
                 await card.locator('.questionSend').click();
                 await phone.locator('#history article.incoming').getByText('Priority confirmed',{exact:true}).waitFor();
-                assert.equal((await lines.next()).value,'Reply confirmed.');
+                await expectStatus(lines, 'Reply confirmed.');
                 assert.equal(await phone.locator('#draft').evaluate(node=>node.value),'Unrelated draft');
                 assert.equal(await card.getAttribute('data-state'),'answered');
                 console.log(e.TEST_NAME,'activity, structured question, terminal answer, reply and draft passed');
@@ -814,7 +823,7 @@ async function exchange(phone, token, renewed=false) {
                 assert.equal(await release.locator('select').count(),0);
                 await button.tap();
                 await phone.locator('#history article.incoming').getByText('Synthetic decision received',{exact:true}).waitFor();
-                assert.equal((await lines.next()).value,'Reply confirmed.');
+                await expectStatus(lines, 'Reply confirmed.');
                 assert.equal(await phone.locator('#draft').evaluate(node=>node.value),'Unrelated draft');
                 assert.equal(await release.getAttribute('data-state'),'answered');
                 console.log(e.TEST_NAME,'one named decision and linked response on a fictional release passed');
@@ -845,7 +854,7 @@ async function exchange(phone, token, renewed=false) {
         await phone.locator('article.outgoing').filter({hasText:e.TEST_SAMPLE}).waitFor();
         const reply = phone.locator('article.incoming').filter({hasText:'Echo local 42'});
         await reply.waitFor({timeout:25000});
-        assert.equal((await lines.next()).value, 'Reply confirmed.');
+        await expectStatus(lines, 'Reply confirmed.');
         await phone.locator('#sync').click();
         await phone.waitForFunction(() => !document.querySelector('#sync').disabled);
         assert.equal(await reply.count(), 1);
@@ -859,7 +868,7 @@ async function exchange(phone, token, renewed=false) {
         await phone.locator('article.outgoing:not(.local)').nth(1).waitFor();
         await phone.context().setOffline(true);
         await phone.locator('#network').waitFor();
-        assert.equal((await lines.next()).value, 'Reply confirmed.');
+        await expectStatus(lines, 'Reply confirmed.');
         await phone.context().setOffline(false);
         const second = phone.locator('article.incoming').nth(1);
         await second.locator('p').filter({hasText:'With another line.'}).waitFor();
@@ -897,12 +906,12 @@ async function exchange(phone, token, renewed=false) {
                 assert((requests.match(/GET \/api\/v1\/deliveries\.poll\.v1 503/g) ?? []).length >= 2,
                     'Expected repeated discovery failures');
             }
-            assert.equal((await lines.next()).value, 'Reply confirmed.');
+            await expectStatus(lines, 'Reply confirmed.');
             phone = await wake(context, view, contact, name);
         } else {
             await send.click();
             await reply.nth(1).waitFor({timeout:25000});
-            assert.equal((await lines.next()).value, 'Reply confirmed.');
+            await expectStatus(lines, 'Reply confirmed.');
         }
         await checkViewport(phone, 360, 420);
         await checkNotification(phone);
@@ -932,7 +941,8 @@ async function exchange(phone, token, renewed=false) {
         return phone;
     } finally {
         link.kill('SIGTERM');
-        await exited;
+        const code = await exited;
+        if (crash) assert.equal(code,0,'Recovery fixture exited without a verified driver');
     }
 }
 

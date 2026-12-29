@@ -10,67 +10,122 @@ import sys
 import tempfile
 import time
 
-assert os.environ.get('TEST_RENEWAL') and os.environ.get('TEST_LEDGER') == sys.argv[-3]
-assert sys.argv[1:3] == ['php','-d'] and sys.argv[4]=='scripts/link.php'
-start=runpy.run_path('scripts/dev/driver.py')['supervise']
-deadline=int(time.mktime(time.strptime(sys.argv[-1],'%Y-%m-%dT%H:%M:%SZ'))-time.timezone)
-spawn=sp.Popen
-child=None
-crashed=0
-verified=False
-offset=0
-waiting=Path(os.environ['TEST_LEDGER']).parent/'pending-turn'
-recovering=None
-def launch(*args,**kwargs):
-    global child
-    process=spawn(*args,**kwargs)
-    if args and args[0][0]=="php": child=process
-    return process
-def finish(*_):
-    raise SystemExit(0)
 
-signal.signal(signal.SIGTERM,finish)
-with tempfile.TemporaryFile() as output:
-    def monitor():
-        global crashed,offset,verified,recovering
-        if verified and not recovering and waiting.exists():
-            sql="SELECT count(*) FROM delivery WHERE state='transmitted'"
-            if int(sp.check_output(['psql','-XAtc',sql],text=True)):
-                recovering=waiting
-                verified=False
-                child.terminate()
-        lines=os.pread(output.fileno(),65536,offset).splitlines(keepends=True)
-        for line in lines:
-            if not line.endswith(b'\n'): break
-            offset+=len(line)
-            if line==b'Session registered.\n' and crashed < 2:
-                if crashed == 0:
+class DriverEvents:
+    """One startup for the browser. Each replacement needs its own server verification."""
+    def __init__(self):
+        self.phase = 'initial'
+        self.crashed = 0
+        self.announced = False
+        self.pending = False
+
+    def replace(self):
+        if self.phase != 'ready' or self.pending:
+            raise RuntimeError('No verified driver to replace')
+        self.pending = True
+        self.phase = 'stopping'
+
+    def observe(self, line):
+        if line == b'Reconnecting the same session.\n':
+            # Both PHP and its controller can report the same restart.
+            self.phase = 'reconnecting'
+            return 'restart'
+        if line == b'Original session verified by server.\n':
+            if not self.crashed or self.phase != 'reconnecting':
+                raise RuntimeError('Unexpected server verification')
+            self.phase = 'verified'
+            return 'verified'
+        if line == b'Session registered.\n':
+            if self.phase == 'initial':
+                self.phase = 'stopping'
+                self.crashed = 1
+                return 'kill'
+            if self.phase != 'verified':
+                raise RuntimeError('Registration without fresh server verification')
+            if self.crashed == 1:
+                self.phase = 'stopping'
+                self.crashed = 2
+                return 'hangup'
+            self.phase = 'ready'
+            if not self.announced:
+                self.announced = True
+                return 'forward'
+            if self.pending:
+                self.pending = False
+                return 'replacement'
+            return 'extra'
+        if line == b'Reply confirmed.\n':
+            if self.phase != 'ready':
+                raise RuntimeError('Reply without a verified registration')
+            return 'forward'
+        return 'diagnostic'
+
+
+def main():
+    assert os.environ.get('TEST_RENEWAL') and os.environ.get('TEST_LEDGER') == sys.argv[-3]
+    assert sys.argv[1:3] == ['php','-d'] and sys.argv[4]=='scripts/link.php'
+    start = runpy.run_path('scripts/dev/driver.py')['supervise']
+    deadline = int(time.mktime(time.strptime(sys.argv[-1],'%Y-%m-%dT%H:%M:%SZ'))-time.timezone)
+    spawn = sp.Popen
+    child = None
+    offset = 0
+    waiting = Path(os.environ['TEST_LEDGER']).parent/'pending-turn'
+    events = DriverEvents()
+
+    def launch(*args, **kwargs):
+        nonlocal child
+        process = spawn(*args, **kwargs)
+        if args and args[0][0] == 'php':
+            child = process
+        return process
+
+    def finish(*_):
+        if events.phase != 'ready':
+            raise SystemExit('Driver stopped before verified registration')
+        raise SystemExit(0)
+
+    signal.signal(signal.SIGTERM,finish)
+    with tempfile.TemporaryFile() as output:
+        def monitor():
+            nonlocal offset
+            lines = os.pread(output.fileno(),65536,offset).splitlines(keepends=True)
+            for line in lines:
+                if not line.endswith(b'\n'):
+                    break
+                offset += len(line)
+                event = events.observe(line)
+                if event == 'kill':
                     child.kill()
-                else:
-                    assert verified
-                    verified=False
+                elif event == 'hangup':
                     child.send_signal(signal.SIGHUP)
-                crashed+=1
-            elif line==b'Original session verified by server.\n':
-                assert crashed
-                verified=True
-            elif line in (b'Session registered.\n',b'Reply confirmed.\n'):
-                assert verified
-                if recovering and line==b'Session registered.\n':
-                    recovering.unlink()
+                elif event == 'forward':
+                    sys.stdout.buffer.write(line)
+                    sys.stdout.flush()
+                elif event == 'replacement':
+                    waiting.unlink()
                     print('Verified replacement during pending answer',file=sys.stderr)
-                    recovering=None
-                    continue
-                sys.stdout.buffer.write(line)
-                sys.stdout.flush()
-            elif line==b'Reconnecting the same session.\n':
-                print('Restarting isolated link after child failure',file=sys.stderr)
-            else:
-                print('Bridge driver status',line[:90],file=sys.stderr)
-    with patch('subprocess.Popen',launch):
-        with tempfile.TemporaryDirectory() as volatile:
-            status=start([],os.environ,sys.argv[1:],os.environ,output,monitor,lambda:None,
-                         deadline,sys.stdin.buffer.readline(256),folder=Path(volatile))
-            if not status and not verified:
+                elif event == 'extra':
+                    print('Verified additional driver registration',file=sys.stderr)
+                elif event == 'restart':
+                    print('Restarting isolated link after child failure',file=sys.stderr)
+                elif event == 'diagnostic':
+                    print('Bridge driver diagnostic',file=sys.stderr)
+            # Drain buffered registration events before arming the pending-turn barrier.
+            # Only a later verified replacement may release the model.
+            if events.phase == 'ready' and waiting.exists():
+                sql = "SELECT count(*) FROM delivery WHERE state='transmitted'"
+                if (int(sp.check_output(['psql','-XAtc',sql],text=True))
+                        and child.poll() is None and offset == os.fstat(output.fileno()).st_size):
+                    events.replace()
+                    child.terminate()
+
+        with patch('subprocess.Popen',launch), tempfile.TemporaryDirectory() as volatile:
+            status = start([],os.environ,sys.argv[1:],os.environ,output,monitor,lambda:None,
+                           deadline,sys.stdin.buffer.readline(256),folder=Path(volatile))
+            if not status and events.phase != 'ready':
                 sys.exit('A technical signal closed the authorized session')
             sys.exit(status)
+
+
+if __name__ == '__main__':
+    main()

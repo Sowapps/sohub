@@ -1,6 +1,10 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 29 December 2026 · Repeated session and browser checks
+
+The operator asked for fewer narrowly authorized entry points. Both supervisors can use [the existing launchers](../../scripts/dev/README.md#repeatable-checks) instead of constructing several commands to inspect active relays or exercise selected browser cases. This replaces repeated per-profile and per-case calls for the same diagnosis. It does not change approvals. Check a mixed pair of profiles in [the relay test](../../tests/test_relay_check.py) and a failing second browser case in [the work test](../../tests/test_work.py). The [reconnection test](../../tests/test_reconnect.py) accepts additional verified registrations under load only when the expected reply still arrives.
+
 ## 29 December 2026 · Resuming release checks
 
 The operator approved retaining successful checks on a repeated candidate run. For both supervisors this replaces rerunning every selected suite after one failure. In the same approved checkout run `python3 -IB scripts/dev/work.py release` again. The [release matrix](../../scripts/dev/matrix.py) still selects the complete set under the usual lock. Its `Reused` line and the [private receipt](../../scripts/dev/README.md#acceptance-ledger) distinguish previous successes from this run's checks. Suite durations describe the underlying exercises. The total describes this invocation.

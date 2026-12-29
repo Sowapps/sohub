@@ -95,6 +95,17 @@ class RelayCheckTest(unittest.TestCase):
             code = main(args)
         return code, out.getvalue(), err.getvalue()
 
+    def test_batch_keeps_denials_and_never_acts(self):
+        before = self.snapshot()
+        with patch('os.kill') as kill:
+            code, out, _ = self.output(['--batch','alpha','missing','--json'])
+        self.assertEqual(code,1)
+        self.assertEqual([row['ready_for_reload'] for row in json.loads(out)],[True,False])
+        self.assertEqual(self.snapshot(),before)
+        kill.assert_not_called()
+        for args in ([],['alpha','alpha'],['alpha','../other'],['alpha','--force'],list('abcdefghijklm')):
+            self.assertEqual(self.output(['--batch',*args])[0],2)
+
     def test_ready_without_changes_or_signals(self):
         before = self.snapshot()
         with patch('os.kill') as kill:

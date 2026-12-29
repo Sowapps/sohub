@@ -31,6 +31,9 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         parts.push('android-transfer');
         parts.push('ongoing');
         parts.push('links');
+        if (process.env.SOHUB_BROWSER_ONLY) {
+            assert(parts.includes(process.env.SOHUB_BROWSER_ONLY),'Unknown browser case');
+        }
         for (const [index, name] of parts.entries()) {
             if (process.env.SOHUB_BROWSER_ONLY ? process.env.SOHUB_BROWSER_ONLY !== name : of > 1 && index % of !== share-1) continue;
             const begun = Date.now();

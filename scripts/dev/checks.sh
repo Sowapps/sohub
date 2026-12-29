@@ -94,6 +94,9 @@ if [[ -f local/runtime/env.sh ]]; then
 fi
 unset SOHUB_TEST_CANCEL SOHUB_REMOTE_CYCLES SOHUB_TEST_OFFER SOHUB_TEST_NGINX SOHUB_TEST_SHARING SOHUB_TEST_RENEWAL SOHUB_TEST_DIALOG SOHUB_CODEX_BASH_CHILD SOHUB_TEST_DSN
 export PW="$(dirname "$(realpath "$(command -v playwright)")")"
+# A focused case can only narrow an explicit working-tree browser run.
+# Archive and release checks always exercise their complete assigned share.
+if [[ "$action" != browser ]]; then unset SOHUB_BROWSER_ONLY SOHUB_BROWSER_PART; fi
 export SOHUB_TEST_SHOTS=${record%.log}
 mkdir "$SOHUB_TEST_SHOTS"
 case "$action" in

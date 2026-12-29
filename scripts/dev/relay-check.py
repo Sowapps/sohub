@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # @author Florent HAZARD <f.hazard@sowapps.com>
-"""Read-only diagnostic of one managed relay. It changes nothing, sends no signal and never prompts.
+"""Read-only diagnostics of selected managed relays. No changes, signals or prompts.
 
 Only fixed codes, booleans, durations and the chosen profile name are printed. Any doubt refuses the reload.
 """
@@ -22,7 +22,7 @@ RUNTIME = Path('/run/user')
 # A reload waits up to a minute, and the supervisor then refuses a deadline within another minute.
 MARGIN = 180
 SUPERVISING = (b'_serve', b'_follow', b'_watch', b'_upgrade', b'_completed')
-USAGE = 'Usage: python3 -IB scripts/dev/relay-check.py NAME [--json]'
+USAGE = 'Usage: python3 -IB scripts/dev/relay-check.py NAME [--json] or --batch NAME [NAME ...] [--json]'
 
 
 def renderer_event(path):
@@ -248,13 +248,18 @@ def text(report):
 
 def main(args):
     """Exit 0 when a reload is ready, 1 when it is refused, 2 on a wrong command."""
-    names = [item for item in args if item != '--json']
-    if len(names) != 1 or len(args) - len(names) > 1 or not G['NAME'].fullmatch(names[0]):
+    batch = args[:1] == ['--batch']
+    names = [item for item in args[int(batch):] if item != '--json']
+    if (not 1 <= len(names) <= (12 if batch else 1) or len(set(names)) != len(names)
+            or args.count('--json') > 1 or not all(G['NAME'].fullmatch(name) for name in names)):
         print(USAGE, file=sys.stderr)
         return 2
-    report = inspect(names[0])
-    print(json.dumps(report) if '--json' in args else text(report))
-    return 0 if report['ready_for_reload'] else 1
+    reports = [inspect(name) for name in names]
+    if '--json' in args:
+        print(json.dumps(reports if batch else reports[0]))
+    else:
+        print(*(text(report) for report in reports), sep='\n')
+    return 0 if all(report['ready_for_reload'] for report in reports) else 1
 
 
 if __name__ == '__main__':

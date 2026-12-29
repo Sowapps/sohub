@@ -6,6 +6,7 @@ import runpy
 import subprocess as sp
 import tempfile
 import unittest
+from unittest.mock import patch
 
 tool = runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/dev/work.py'))
 summary = tool['summary']
@@ -34,6 +35,18 @@ class Work(unittest.TestCase):
         self.private.mkdir(parents=True)
         (self.private/'active.json').write_text(json.dumps(self.record))
         (self.private/'holder').write_text('private')
+
+    def test_focused_cases_are_separate_and_stop_on_failure(self):
+        cases = tool['browser_cases']
+        with patch.object(sp,'run') as run:
+            for names in ([],['test','test'],['../test'],['launch-live'],['--help']):
+                self.assertRaises(ValueError,cases,self.root,names)
+            run.assert_not_called()
+            run.side_effect = [sp.CompletedProcess([],code) for code in (0,1)]
+            self.assertEqual(cases(self.root,['links','messages','force']),1)
+            self.assertEqual([call.kwargs['env']['SOHUB_BROWSER_ONLY'] for call in run.call_args_list],
+                             ['links','messages'])
+            self.assertTrue(all(call.args[0]==['bash','scripts/dev/checks.sh','browser'] for call in run.call_args_list))
 
     def test_prepare(self):
         prepare(self.root,self.record)

@@ -172,15 +172,35 @@ def run(root, record, mode):
     return status
 
 
+def browser_cases(root, names):
+    """Run focused cases without manufacturing release evidence."""
+    if not 1 <= len(names) <= 12 or len(set(names)) != len(names) or any(
+            not SUITE.fullmatch(name) or name=='launch-live' for name in names):
+        raise ValueError('Choose distinct browser cases. For launch-live use the offers fixture.')
+    env = {k:v for k,v in os.environ.items() if k not in ('SOHUB_BROWSER_PART','SOHUB_REMOTE_CYCLES')}
+    for name in names:
+        print('Browser case',name,flush=True)
+        result = sp.run(['bash','scripts/dev/checks.sh','browser'],cwd=root,stdin=sp.DEVNULL,
+                        env=dict(env,SOHUB_BROWSER_ONLY=name))
+        if result.returncode:
+            return result.returncode
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action',choices=['prepare','audit','work','release','stable'])
+    parser.add_argument('action',choices=['prepare','audit','work','release','stable','browser'])
+    parser.add_argument('cases',nargs='*')
     args = parser.parse_args()
     action = args.action
+    if (action=='browser') != bool(args.cases):
+        parser.error('Only browser requires case names')
     os.umask(0o077)
     sp.run([sys.executable,'-IB',DEV/'authority.py','edit' if action=='prepare' else 'verify'],
            cwd=ROOT,check=True,stdout=sp.DEVNULL)
     record = METER['record_for'](ROOT)
+    if action=='browser':
+        return browser_cases(ROOT,args.cases)
     if action=='prepare':
         print(prepare(ROOT, record))
     else:
