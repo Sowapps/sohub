@@ -38,7 +38,8 @@
 #reactionPanel .emojiGroups button { flex:0 0 44px; background:transparent }
 .emojiCatalogue strong { display:block; font-size:.875rem; color:var(--muted); margin:8px 0 }
 .emojiGrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(44px,1fr)); gap:3px; max-height:29dvh; overflow:auto; overscroll-behavior:contain }
-.emojiGrid button { content-visibility:auto; contain-intrinsic-size:44px }
+/* Lazy and painted rows have identical geometry, even for a family sequence. */
+.emojiGrid button { height:44px; overflow:hidden; white-space:nowrap; content-visibility:auto }
 .commentInput { display:flex; gap:6px }
 #reactionPanel .commentInput input { min-width:0 }
 #reactionPanel .reactionMic { width:44px; flex:none; color:var(--accent); background:var(--bg) }

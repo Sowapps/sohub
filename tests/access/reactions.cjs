@@ -135,8 +135,10 @@ module.exports=async function reactions(context,base) {
         await all.tap();
         assert.equal(await grid.getByText('🇫🇷',{exact:true}).getAttribute('aria-pressed'),'false');
         await category('people').tap();
+        const extent=await grid.evaluate(node=>node.scrollHeight);
         await choose('👍🏾');
         await choose('👨‍👩‍👧‍👦');
+        assert.equal(await grid.evaluate(node=>node.scrollHeight),extent,'Rendering new emoji rows cannot shift a touch target');
         await category('faces').tap();
         await choose('❤️');
         await choose('❤️');

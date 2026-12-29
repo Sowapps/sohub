@@ -79,6 +79,7 @@ const emojiPicker = (()=>{
         }
         function update(values,disabled) {
             const changed=locked!==disabled || active.size!==values.length || values.some(v=>!active.has(key(v)));
+            if (!changed && row.childElementCount) return;
             locked=disabled;
             active=new Set(values.map(key));
             expand.disabled=disabled;
@@ -87,10 +88,10 @@ const emojiPicker = (()=>{
             const before=row.querySelector('button:focus')?.textContent;
             row.replaceChildren(...visible.map(symbol));
             if (before) (Array.from(row.children).find(button=>button.textContent===before) || row.firstChild)?.focus();
-            if (!changed) return;
             for (const button of body.children) {
-                button.setAttribute('aria-pressed',String(active.has(key(button.textContent))));
-                button.disabled=disabled;
+                const pressed=String(active.has(key(button.textContent)));
+                if (button.getAttribute('aria-pressed')!==pressed) button.setAttribute('aria-pressed',pressed);
+                if (button.disabled!==disabled) button.disabled=disabled;
             }
         }
         expand.onclick=()=>{
