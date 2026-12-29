@@ -83,8 +83,11 @@ module.exports=async function taskHandoff(context,base) {
         const field=first.locator('input');
         await field.fill('Réponse en cours');
         await field.evaluate(input=>{input.dataset.original='true';input.setSelectionRange(3,5);});
+        projection=preview;
         await focusCheck(phone);
         await phone.waitForTimeout(100);
+        assert.equal(await first.locator('.planCard').count(),0);
+        projection=undefined;
         assert.deepEqual(await field.evaluate(e=>[e.dataset.original,e.value,e.selectionStart,e.selectionEnd]),
             ['true','Réponse en cours',3,5]);
         await setup(desktop,1024);
@@ -117,6 +120,10 @@ module.exports=async function taskHandoff(context,base) {
         assert.equal(await first.locator('.planCard').count(),1);
         assert.equal(writes.length,1);
         projection={...preview,task_id:uuid()};
+        await phone.evaluate(()=>window.dispatchEvent(new Event('focus')));
+        await first.locator('.planCard').waitFor({state:'detached'});
+        await first.getByText(t.actionRequest,{exact:true}).waitFor();
+        assert.equal(writes.length,1);
         await first.locator('.taskLatest').click();
         await first.getByText('PDF disponible').waitFor();
         assert.equal(await first.locator('.planCard').count(),0);

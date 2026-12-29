@@ -54,6 +54,8 @@ module.exports = async function actions(context,base) {
                 assert.equal(write.expected_revision,8);
                 assert.deepEqual(write.input,{contact_point_id:point.id,action_id:entry.id,version:3,
                     answers:[{id:'subject',values:['Avril']}]});
+                entry.revision++;
+                selected.revision++;
                 started=true;
             } else {
                 assert.equal(write.expected_revision,task.revision);
@@ -223,7 +225,11 @@ module.exports = async function actions(context,base) {
         await source.evaluate(node=>{node.dataset.old='yes'});
         await page.evaluate(()=>window.dispatchEvent(new Event('online')));
         await page.waitForFunction(()=>document.querySelector('#threadDrawer [data-task-source]:not([data-old])'));
-        await page.keyboard.press('Escape');
+        // A repeated system Back can force a non-cancelable close in Chromium.
+        await panel.evaluate(node=>{
+            node.dispatchEvent(new Event('cancel',{cancelable:false}));
+            node.close();
+        });
         await panel.waitFor({state:'hidden'});
         const drawer = page.locator('#threadDrawer[open]');
         await drawer.waitFor();

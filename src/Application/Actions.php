@@ -74,7 +74,8 @@ final readonly class Actions
                 // A waiting or withdrawn phone input cannot be recovered through a second channel.
                 $detail = false;
             }
-            if (!$agent && ($detail || isset($query->action_id)) && $task['current']
+            if (!$agent && $task['data']['state'] === 'completed' && $task['current']
+                && ($detail || isset($query->action_id))
                 && in_array(Operation::Message,$caller->operations,true)
                 && ($message = $this->store->previewMessage($pair,$task['id']))) {
                 // A reference alone grants nothing. Reuse normal message visibility.

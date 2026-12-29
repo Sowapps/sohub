@@ -34,7 +34,7 @@ Use the [normal envelope](README.md#identifier-ownership) with a fresh `request_
 An owner's exact `action_id` lookup returns at most one entry in `items`. It is the latest task summary for that action version and binding, even beyond the first history page. A different version starts empty. No result or parameters are included. Session-side declaration lookup is unchanged.
 
 A session can reply to its task notice with a [read-only plan](plans.md).
-An exact task or selected action read may include a separate `preview`
+For a completed task, an exact task or selected action read may include a separate `preview`
 with `task_id`, `message_id`, `created_at` and the read-only `form`.
 It requires message read access on the original contact and delivery to the
 same device. Only the latest linked plan qualifies. Withdrawing it, publishing

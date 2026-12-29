@@ -89,16 +89,21 @@ window.SoHubActions = (() => {
         const position = outside?.scrollTop;
         const source = caller?.dataset.taskSource;
         let origin, listing, pages = 0;
+        const visit = chat.visit;
+        function restoreSource() {
+            if (chat.visit!==visit || !outside?.isConnected) return;
+        // Both the chat and the drawer can redraw while tracking is open.
+        const target = source && outside?.querySelector('[data-task-source="'+CSS.escape(source)+'"]');
+        if (target && active===chat && chat.point.id===contact && available(chat) && !blocked) {
+            target.focus({preventScroll:true});
+            outside.scrollTop = position;
+        }
+        }
         function previous() {
             if (busy) return;
             if (notice) {
                 panel.close();
-                // Both the chat and the drawer can redraw while tracking is open.
-                const target = source && outside?.querySelector('[data-task-source="'+CSS.escape(source)+'"]');
-                if (target && active===chat && chat.point.id===contact && available(chat) && !blocked) {
-                    target.focus({preventScroll:true});
-                    outside.scrollTop = position;
-                }
+                restoreSource();
                 return;
             }
             if (!origin) return list(null,listing);
@@ -192,12 +197,12 @@ window.SoHubActions = (() => {
             }
         }
 
-        function displayPreview(task, preview) {
-            if (!preview || preview.task_id!==task.id || !preview.message_id
+        function displayPreview(task, preview, target=content) {
+            if (task.state!=='completed' || !preview || preview.task_id!==task.id || !preview.message_id
                 || !Number.isFinite(Date.parse(preview.created_at))) return false;
             const card = questionBoard.preview(preview.form);
             if (!card) return false;
-            content.append(element('small',date.format(new Date(preview.created_at))),card);
+            target.append(element('small',date.format(new Date(preview.created_at))),card);
             return true;
         }
 
@@ -208,12 +213,17 @@ window.SoHubActions = (() => {
                 const result = await read({action_id:item.id});
                 if (!valid(n)) return;
                 const action = result.actions[0];
-                if (action?.id !== item.id || action.version !== item.version || action.revision !== item.revision) {
+                // Executing consumes the selected revision. Back reads the current
+                // revision of that version, without replaying the old selection.
+                if (action?.id !== item.id || action.version !== item.version
+                    || !Number.isSafeInteger(action.revision)
+                    || (restore ? action.revision < item.revision : action.revision !== item.revision)) {
                     return failure(()=>list(),t.actionRefused);
                 }
                 note.textContent = '';
                 content.append(element('h3',title(action)),element('p',action.description));
                 const last=result.items?.[0];
+                const projection=element('div','');
                 let update = false;
                 if (last?.action_id===action.id && last.version===action.version && last.id) {
                     const prior=button('',()=>{
@@ -222,9 +232,11 @@ window.SoHubActions = (() => {
                     },'row taskLatest');
                     prior.append(element('strong',t.taskLatest),element('small',status(last)));
                     content.append(prior);
-                    update = displayPreview(last,result.preview);
+                    update = displayPreview(last,result.preview,projection);
+                    if (update) content.append(projection);
                 }
-                editor(action,false,update);
+                const submit=editor(action,false,update);
+                if (update) watchPreview(n,action,last,projection,submit);
                 if (restore) {
                     content.querySelector('.taskLatest')?.focus({preventScroll:true});
                     panel.scrollTop = restore.top;
@@ -232,6 +244,41 @@ window.SoHubActions = (() => {
             } catch {
                 if (valid(n)) failure(()=>list());
             }
+        }
+
+        // Only refresh the projection. Refreshing the editor would lose the
+        // current selection and could overwrite edits made during the read.
+        function watchPreview(n,action,last,projection,submit) {
+            let checking=false;
+            function replace(preview) {
+                projection.replaceChildren();
+                projection.hidden=!displayPreview(last,preview,projection);
+                submit.textContent=projection.hidden?t.actionRequest:t.actionUpdate;
+            }
+            async function check() {
+                if (!valid(n) || busy || checking) return;
+                clearTimeout(timer);
+                checking=true;
+                try {
+                    const result=await read({action_id:action.id});
+                    if (!valid(n) || busy) return;
+                    const fresh=result.actions[0], task=result.items?.[0];
+                    if (fresh?.id!==action.id || fresh.version!==action.version
+                        || fresh.revision!==action.revision || task?.id!==last.id || task.state!==last.state) {
+                        return failure(()=>list(),t.actionRefused);
+                    }
+                    replace(result.preview);
+                } catch (error) {
+                    if (!valid(n) || busy) return;
+                    if (refused(error)) return failure(()=>list(),t.actionRefused);
+                    replace(null);
+                } finally {
+                    checking=false;
+                    if (valid(n) && !busy) timer=setTimeout(check,30000);
+                }
+            }
+            state.refresh=check;
+            timer=setTimeout(check,30000);
         }
 
         const draftKey = (entry,answering) => entry.id+'?'+new URLSearchParams({
@@ -282,6 +329,7 @@ window.SoHubActions = (() => {
             }
             if (!entry.form) card.append(send);
             content.append(card);
+            return send;
         }
 
         function show(task,receipt=false) {
@@ -353,7 +401,7 @@ window.SoHubActions = (() => {
             const result=await read({task_id:id});
             const task=result.items[0];
             if (task?.id!==id) throw new Error('Task mismatch');
-            if (result.preview?.task_id===id) task.preview = result.preview;
+            if (task.state==='completed' && result.preview?.task_id===id) task.preview = result.preview;
             return task;
         }
         async function track(id, displayed) {
@@ -436,10 +484,11 @@ window.SoHubActions = (() => {
                 if (event.cancelable) {
                     event.preventDefault();
                     previous();
-                } else if (!notice) {
+                } else if (notice) {
+                    state.restoreParent = restoreSource;
+                } else {
                     // Chromium can enforce a native close on repeated Back.
                     // Restore only the parent of this exact authorized visit.
-                    const visit = chat.visit;
                     state.restoreParent = () => {
                         delete state.restoreParent;
                         if (blocked || active!==chat || chat.visit!==visit || chat.point.id!==contact
