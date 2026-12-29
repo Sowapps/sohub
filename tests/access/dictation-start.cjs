@@ -61,15 +61,19 @@ module.exports = async function earlyVoice(page) {
         const test = window.voiceTest;
         test.feed = null;
         const controller = new AbortController();
-        const take = dictation.short({signal:controller.signal,onReady:()=>take.stop()});
+        const take = dictation.short({signal:controller.signal,onPreview:text=>test.partial=text});
+        test.stop = take.stop;
         test.comment = take.result;
     });
     await page.waitForFunction(()=>!!window.voiceTest.feed);
+    await page.evaluate(()=>window.voiceTest.feed());
+    await page.waitForFunction(()=>window.voiceTest.partial==='Nouveau');
     const comment = await page.evaluate(()=>{
-        window.voiceTest.feed();
+        window.voiceTest.stop();
         return window.voiceTest.comment;
     });
     assert.equal(comment,'Nouveau');
+    assert.equal(await page.evaluate(()=>window.voiceTest.calls.length),4);
     assert.equal(await field.inputValue(),'Avant manuel Nouveau');
     await page.evaluate(()=>{
         const test = window.voiceTest;

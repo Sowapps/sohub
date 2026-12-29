@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoHub · Live reaction comment</title>
+<link rel="stylesheet" href="../../web/app.css">
+<style>
+body{margin:0 auto;width:min(100%,420px);color:var(--ink);background:var(--thread);font:16px/1.45 system-ui}
+main{background:var(--surface);padding:16px;border-radius:20px;margin:12px}
+div{display:flex;gap:6px;margin-block:8px}
+body button,body input{display:grid;place-items:center;min-height:44px;width:44px;padding:7px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--primary);font:inherit;margin:0}
+body input{min-width:0;flex:1;color:var(--ink)}
+button[aria-pressed=true]{color:var(--surface);background:var(--primary)}
+svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+small{color:var(--muted)}
+</style>
+<main><b>Reactions</b>
+<div>👍 🙂 👏</div>
+<details open><summary>Comment</summary><div>
+<input aria-label="Comment" value="Yes,"><button aria-label="Dictate" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21m-3.5 0h7"/></svg></button>
+</div></details><small>Tap the mic to simulate speech. Edit the comment to take over.</small></main>
+<script>
+const mic=document.querySelector('button'), field=document.querySelector('input'), details=document.querySelector('details');
+let timer;
+function stop(){clearInterval(timer);timer=null;mic.ariaPressed='false'}
+field.oninput=stop;
+details.ontoggle=()=>{if(!details.open)stop()};
+mic.onclick=()=>{
+    if(timer)return stop();
+    const prefix=field.value.trimEnd(), words=['this','this is','this is ready.'];
+    mic.ariaPressed='true';
+    timer=setInterval(()=>{
+        field.value=Array.from([prefix,words.shift()].filter(Boolean).join(' ')).slice(0,120).join('');
+        if(!words.length)stop();
+    },900);
+};
+</script></html>

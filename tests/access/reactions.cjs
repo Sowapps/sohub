@@ -101,10 +101,10 @@ module.exports=async function reactions(context,base) {
             emojiPicker.remember(['🌿','✨','🔥','⚡']);
             window.restoreShort=[dictation?.short,document.querySelector('#dictate').hidden];
             document.querySelector('#dictate').hidden=false;
-            dictation.short=({signal})=>{
+            dictation.short=({signal,onPreview})=>{
                 let done;
                 const result=new Promise(resolve=>{done=resolve;});
-                window.lastRecording={signal,done};
+                window.lastRecording={signal,done,onPreview};
                 return {stop(){done('Bonjour '+ '🌱'.repeat(140));},result};
             };
             document.querySelector('#reactionComment').dispatchEvent(new Event('input'));
@@ -113,6 +113,10 @@ module.exports=async function reactions(context,base) {
         assert.deepEqual(suggested.slice(0,5),['🇫🇷','⚡','🔥','✨','🌿']);
         const mic=dialog.locator('.reactionMic');
         await mic.tap();
+        await page.evaluate(()=>window.lastRecording.onPreview('Bon'));
+        assert.equal(await text.inputValue(),'Bon');
+        await page.evaluate(()=>window.lastRecording.onPreview('Bonjour à tous'));
+        assert.equal(await text.inputValue(),'Bonjour à tous');
         assert(await save.isDisabled());
         await mic.tap();
         await page.waitForFunction(()=>document.querySelector('#reactionComment').value.startsWith('Bonjour'));
@@ -120,6 +124,7 @@ module.exports=async function reactions(context,base) {
         await mic.tap();
         await text.fill('Ma correction');
         assert(await page.evaluate(()=>window.lastRecording.signal.aborted));
+        await page.evaluate(()=>window.lastRecording.onPreview('Delayed preview'));
         await page.evaluate(()=>window.lastRecording.done('Late result'));
         assert.equal(await text.inputValue(),'Ma correction');
         await mic.tap();

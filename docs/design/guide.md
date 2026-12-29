@@ -1,5 +1,12 @@
 # Interface guide
 
+## [Live comment dictation](voice-r32.html)
+
+Use the existing comment input for partial and final text. Each preview replaces
+only the current take, preserving earlier text and the 120 code point limit.
+Manual input takes precedence. Closing the editor cancels pending recognition.
+Respect the same live transcription setting as the main composer.
+
 ## [One-handed chat controls](mobile-r32.html)
 
 The handle and title both move the session sheet. Keep the content scrollable.

@@ -218,16 +218,23 @@ const reactions = (() => {
             return refresh();
         }
         const cancel=new AbortController(), before=comment.value;
-        const handle=dictation.short({signal:cancel.signal});
+        let displayed=before;
+        const insert=transcript=>{
+            if (cancel.signal.aborted || !current(state) || !details.open || comment.value!==displayed) return;
+            const words=transcript.replace(/\s+/gu,' ').trim();
+            if (!words) return;
+            const next=Array.from([before.trimEnd(),words].filter(Boolean).join(' ')).slice(0,120).join('');
+            if (next===displayed) return;
+            comment.value=displayed=next;
+            refresh();
+        };
+        const handle=dictation.short({signal:cancel.signal,onPreview:insert});
         if (!handle) return touch.say(t.dictateAbsent);
         state.voice={handle,cancel};
         state.notice='';
         refresh();
         try {
-            const transcript=await handle.result;
-            if (cancel.signal.aborted || !current(state) || !details.open || comment.value!==before) return;
-            const words=transcript.replace(/\s+/gu,' ').trim();
-            if (words) comment.value=Array.from([before.trimEnd(),words].filter(Boolean).join(' ')).slice(0,120).join('');
+            insert(await handle.result);
         } catch {
             if (!cancel.signal.aborted) state.notice=t.dictateFailed;
         } finally {

@@ -493,8 +493,8 @@ function dictationAudio(sound, rate) {
     }
     // Synchronous handle for a short comment, or null when the mic is busy.
     // onReady fires once on first audio. The caller owns text limits and
-    // insertion, and aborts its signal on dismissal. Only result is async.
-    function short({signal,onReady}) {
+    // insertion, and aborts its signal on dismissal. A preview is the whole take.
+    function short({signal,onReady,onPreview}) {
         if (session || comment || blocked || button.hidden || signal.aborted) return null;
         const job = comment = {cancel:new AbortController(),chat:active};
         let resolve, reject, length = 0;
@@ -507,13 +507,35 @@ function dictationAudio(sound, rate) {
         };
         job.abort = abort;
         signal.addEventListener('abort',abort,{once:true});
+        // Keep only the newest samples while the recognizer is busy. The final
+        // pass shares its queue and reuses an identical successful preview.
+        let tried = 0, pending = false, previous, work = Promise.resolve(null);
+        const preview = ()=>{
+            if (!live || !onPreview || pending || job.stopped || length-tried < .9*RATE) return;
+            tried = length;
+            const sound = dictationAudio(pcm(chunks,length),RATE);
+            if (matches(previous,sound)) return;
+            previous = sound;
+            pending = true;
+            work = ask(sound,job.cancel.signal).catch(()=>null);
+            void work.then(text=>{
+                pending = false;
+                if (job.stopped) return;
+                if (text===null) previous = null;
+                if (text) onPreview(text);
+                preview();
+            });
+        };
         const complete = ()=>{
             if (job.stopped) return;
             stop(job);
             const sound = dictationAudio(pcm(chunks,length),RATE);
             chunks.length = 0;
             if (length<=RATE/4) resolve('');
-            else write(sound,job.cancel.signal).then(resolve,reject);
+            else work.then(text=>{
+                job.cancel.signal.throwIfAborted();
+                return text!==null && matches(previous,sound) ? text : write(sound,job.cancel.signal);
+            }).then(resolve,reject);
         };
         void capture(job,chunk=>{
             const part = chunk.subarray(0,20*RATE-length);
@@ -521,6 +543,7 @@ function dictationAudio(sound, rate) {
             length += part.length;
             if (!job.heard) { job.heard = true; onReady?.(); }
             if (length>=20*RATE) complete();
+            else preview();
         },complete).catch(error=>{
             if (job.stopped) return;
             if (length) return complete();
