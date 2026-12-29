@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory() as shared:
 
 def choice(mode, files=(), proof=proof, current=same, ancestor=0):
     done = type('Done', (), dict(returncode=ancestor))
-    with patch.dict(glob, changed=lambda _: list(files)), patch('subprocess.run', return_value=done):
+    with patch.dict(glob, changed=lambda _: list(files),git=lambda *args: 'f'*40), patch('subprocess.run', return_value=done):
         return set(matrix['choose'](mode, 'b'*40, proof, current)[0])
 
 
@@ -42,7 +42,8 @@ application = SHARES | {'endurance'}
 everything = application | {'restore', 'console'}
 assert choice('release') == application and choice('release', ['scripts/dev/console.py']) == application | {'console'}
 assert choice('release', ['web/app.js', 'src/Http/Web.php', 'docs/link.md']) == application
-for name in ['tests/capture.cjs', 'tests/terminal.php', 'tests/terminal.py', 'tests/channel.php', 'tests/test_channel.py',
+assert choice('release',proof=dict(proof,revision='f'*40)) == application | CLIENTS
+for name in ['tests/reconnect.py','tests/capture.cjs', 'tests/terminal.php', 'tests/terminal.py', 'tests/channel.php', 'tests/test_channel.py',
              'tests/peers.cjs', 'src/Infrastructure/AgentDialogues.php']:
     assert choice('release', [name]) == application | CLIENTS, name
 for reason in (dict(files=['src/Link/TmuxPrompt.php']), dict(files=['src/Infrastructure/HostLink.php']), dict(files=['scripts/dev/driver.py']), dict(proof=None),
@@ -144,6 +145,12 @@ with tempfile.TemporaryDirectory() as work:
         assert composer.call_args.kwargs['env']['COMPOSER_DISABLE_NETWORK'] == '1'
     initial = matrix['inventory']([playwright])
     assert initial == matrix['inventory']([playwright])
+    dangling = playwright/'manual'
+    dangling.symlink_to('optional-file')
+    absent = matrix['inventory']([playwright])
+    assert initial != absent
+    (playwright/'optional-file').write_text('now installed')
+    assert absent != matrix['inventory']([playwright])
     binary.write_text('changed')
     assert initial != matrix['inventory']([playwright])
     head = 'f'*40
@@ -209,6 +216,17 @@ with tempfile.TemporaryDirectory() as work:
         assert exercise(selected=['restore'])[0]['retried'] == ['restore']
         assert 'reused' not in exercise(selected=['restore'])[0]
         assert exercise(selected=['restore'])[0]['reused'].keys() == {'restore'}
+        # A previous same-revision client receipt must not make a later
+        # terminal failure disappear, in either checkout.
+        for directory in (primary,folder):
+            time.sleep(0.01)
+            (directory/f'{head[:10]}-terminal-failed.log').write_text(f'Start {head} terminal\nEnd terminal 1s exit 1\n')
+            executed.clear()
+            with patch.dict(glob, changed=lambda _: []), patch('subprocess.run',return_value=Mock(returncode=0)):
+                selected,_ = matrix['choose']('release',None,json.loads((folder/'clients.json').read_text()),same)
+            assert CLIENTS <= set(selected)
+            outcome,_ = exercise(selected=selected)
+            assert 'terminal' in executed and 'terminal' not in outcome.get('reused',{})
         # Simulate a later failure in the other checkout before the next release.
         time.sleep(0.01)
         (primary/f'{head[:10]}-restore-failed.log').write_text(f'Start {head} restore\nEnd restore 1s exit 1\n')

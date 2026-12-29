@@ -39,7 +39,7 @@ COST = {'codex': 145, 'claude': 110, 'terminal': 78, 'outage': 68, 'endurance': 
 # What the real clients exercise. Anything here makes them run again.
 # Operator decision, 25 December 2026: real clients run when they are the subject, never as a routine.
 RELAY = re.compile(r'src/Link/|src/Infrastructure/(HostLink|SessionAccess|LocalEnrollment|AgentDialogues)\.php|scripts/(link|offer|snapshot|publish|reopen)\.'
-                   r'|tests/(bridge|capture|peer|terminal|channel|test_channel)|scripts/remote/|scripts/dev/(driver|renewal|queued|agent|sohub-mcp|channel|channel-peer)\.py')
+                   r'|tests/(bridge|reconnect|test_reconnect|capture|peer|terminal|channel|test_channel)|scripts/remote/|scripts/dev/(driver|renewal|queued|agent|sohub-mcp|channel|channel-peer)\.py')
 TOUCHES = ((re.compile(r'tests/(access|account|run|Fixture)[^/]*\.php|tests/(account|http)/|composer\.|public/'), SHARES),
            (re.compile(r'web/|tests/access/.*\.cjs|src/Http/'), ('archive-web1', 'archive-web2', 'archive-web3', 'archive-phone')),
            (re.compile(r'src/(Infrastructure|Application|Http|Protocol|Identity)/|database/|tests/access/.*\.php'), ('archive-access1', 'archive-access2', 'archive-core')),
@@ -77,7 +77,8 @@ def dependencies(env):
     """Resolve the actual tools, installed libraries, offline packages and browser cache."""
     paths = [ROOT/'composer.lock', ROOT/'composer.json', ROOT/'vendor', Path('/var/lib/dpkg/status')]
     for tool in ('bash', 'python3', 'git', 'tmux', 'php', 'composer', 'node', 'playwright', 'nginx',
-                 'initdb', 'pg_ctl', 'createdb', 'psql', 'codex', 'claude'):
+                 'openssl', 'tar', 'initdb', 'pg_ctl', 'createdb', 'dropdb', 'psql', 'pg_dump', 'pg_restore',
+                 'codex', 'claude'):
         binary = shutil.which(tool, path=env['PATH'])
         if not binary:
             raise ValueError()
@@ -105,7 +106,16 @@ def inventory(paths):
         raise ValueError()
 
     def visit(path):
-        resolved = path.resolve(strict=True)
+        # A partial development installation may contain dangling links to
+        # documentation. Record that absence and detect a newly installed target.
+        try:
+            resolved = path.resolve(strict=True)
+        except FileNotFoundError:
+            if not path.is_symlink() or path in paths:
+                raise
+            info = path.lstat()
+            digest.update(json.dumps(['dangling', str(path), os.readlink(path), info.st_ctime_ns]).encode())
+            return
         info = resolved.stat()
         digest.update(json.dumps([str(path), str(resolved), info.st_dev, info.st_ino, info.st_size,
                                   info.st_mode, info.st_mtime_ns, info.st_ctime_ns]).encode())
@@ -171,6 +181,10 @@ def choose(mode, since, proof, current):
     files = changed('origin/main')
     needed = {suite for pattern, group in TOUCHES if any(pattern.match(name) for name in files) for suite in group}
     suites = [*SHARES, 'endurance', *(name for name in OTHERS if mode == 'stable' or name in needed)]
+    # A previous success on this candidate must not hide a later failed
+    # attempt. Keep the four suites visible to the per-suite evidence check.
+    if not due and proof['revision'] == git('rev-parse', 'HEAD'):
+        due = 'verify latest client evidence for this revision'
     if due:
         suites += CLIENTS
     return sorted(suites, key=lambda name: -COST[name]), due or 'real clients still covered by '+proof['revision'][:10]
