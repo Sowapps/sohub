@@ -16,6 +16,7 @@ module.exports = async function actions(context,base) {
     const task = {id:crypto.randomUUID(), action_id:entry.id, key:entry.key, title:entry.title,
         cancellable:true, version:entry.version, revision:1, state:'recorded', created_at:new Date().toISOString()};
     let selected = {...entry,form:schema}, lost = false, started = false, checks = 0;
+    let paged=false;
     const notice = {id:crypto.randomUUID(),contact_point_id:point.id,direction:'incoming',
         created_at:task.created_at,content:{type:'text',version:1,text:'Internal notification'},
         deliveries:[{state:'received'}]};
@@ -36,6 +37,10 @@ module.exports = async function actions(context,base) {
             result.actions=declared ? [entry] : [];
             if (url.searchParams.has('action_id')) result.actions=[selected];
             else if (started) result.items=[task];
+            if (paged && !url.searchParams.has('task_id') && !url.searchParams.has('cursor')) {
+                result.items=Array.from({length:15},(_,index)=>({...task,id:crypto.randomUUID(),title:'Autre '+index}));
+                result.next_cursor='next';
+            }
             if (url.searchParams.has('original_request_id')) {
                 assert.equal(url.searchParams.get('original_request_id'),writes.at(-1).request_id);
                 checks++;
@@ -123,6 +128,9 @@ module.exports = async function actions(context,base) {
         await button(t.actionRequest).evaluate(el=>{el.click();el.click();});
         await panel.getByText(t.taskRecorded,{exact:false}).waitFor();
         assert.equal(writes.length,1);
+        await button(t.drawerBack).click();
+        await panel.locator('input').waitFor();
+        assert.equal(writes.length,1,'Back restores the action without invoking it');
         await button(t.close).click();
         assert.equal(await page.locator('#draft').inputValue(),'Mon brouillon');
         task.state='question';
@@ -168,16 +176,46 @@ module.exports = async function actions(context,base) {
         interrupted = false;
         await button(t.refresh).click();
         await panel.getByText(task.result,{exact:true}).waitFor();
-        await button(t.close).click();
+        await button(t.drawerBack).click();
+        await panel.waitFor({state:'hidden'});
+        assert(await link.evaluate(n=>document.activeElement===n));
+        assert.equal(await page.locator('#draft').inputValue(),'Mon brouillon');
         declared = false;
         await page.locator('#attach').click();
         await page.locator('#mediaDialog').getByRole('button',{name:t.taskHistory,exact:true}).click();
         await panel.getByRole('button',{name:/Rapport/}).first().waitFor();
         assert.equal(await panel.getByText(t.actionNone).count(),0);
+        paged=true;
+        await button(t.refresh).click();
+        await button(t.more).click();
+        const latest = panel.locator('[data-entry="'+task.id+'"]');
+        const top=await latest.evaluate(row=>{
+            const sheet=row.closest('dialog');
+            sheet.scrollTop=sheet.scrollHeight;
+            const y=sheet.scrollTop;
+            row.click();
+            return y;
+        });
+        assert(top>0);
+        await panel.getByText(task.result,{exact:true}).waitFor();
+        await button(t.drawerBack).click();
+        await latest.waitFor();
+        assert.equal(await panel.evaluate(n=>n.scrollTop),top);
+        assert(await latest.evaluate(n=>document.activeElement===n));
+        paged=false;
         await button(t.close).click();
         await page.locator('#openDrawer').click();
         await page.locator('#threadDrawer .drawerMessage').filter({hasText:'Rapport · v3'}).first().click();
         await panel.getByText(task.result,{exact:true}).waitFor();
+        await page.keyboard.press('Escape');
+        await panel.waitFor({state:'hidden'});
+        const drawer = page.locator('#threadDrawer[open]');
+        await drawer.waitFor();
+        assert(await drawer.locator('.drawerMessage:focus').count());
+        await drawer.locator('.drawerMessage').filter({hasText:'Rapport · v3'}).first().click();
+        await panel.getByText(task.result,{exact:true}).waitFor();
+        await button(t.drawerBack).click();
+        await drawer.waitFor();
         assert.equal(writes.length,3);
         assert.deepEqual(errors,[]);
     } finally { await page.close(); }

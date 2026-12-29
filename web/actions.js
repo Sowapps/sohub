@@ -67,7 +67,7 @@ window.SoHubActions = (() => {
     })[task.state] ?? t.taskUnknown;
     const summary = task => title(task) + '\n' + label(task);
 
-    function open(chat, notice) {
+    function open(chat, notice, caller) {
         if (active !== chat || !available(chat) || blocked) return;
         const contact = chat.point.id;
         const state = current = {};
@@ -79,17 +79,31 @@ window.SoHubActions = (() => {
         const heading = element('div','','actionHeading');
         const name = element('div','');
         name.append(element('h2',t.agentActions),element('small',chat.point.name));
-        const close = button('×',()=>panel.close(),'');
+        const close = button('',()=>panel.close(),'');
+        close.append(touch.icon('dismiss'));
         close.setAttribute('aria-label',t.close);
-        let origin;
+        // Keep only navigation anchors. Read action definitions and task values
+        // again on Back so a withdrawn result can never be restored from a cache.
+        const outside = caller?.closest('.drawerBody,#history');
+        const position = outside?.scrollTop;
+        let origin, listing, pages = 0;
         function previous() {
-            if (notice) return panel.close();
-            if (!origin) return list();
-            const action=origin;
-            origin=null;
-            select(action);
+            if (busy) return;
+            if (notice) {
+                panel.close();
+                if (active===chat && !blocked && caller?.isConnected && outside?.contains(caller)) {
+                    caller.focus({preventScroll:true});
+                    outside.scrollTop = position;
+                }
+                return;
+            }
+            if (!origin) return list(null,listing);
+            const saved = origin;
+            origin = null;
+            select(saved.action,saved);
         }
-        const back = button('←',previous,'');
+        const back = button('',previous,'');
+        back.append(touch.icon('back'));
         back.setAttribute('aria-label',t.drawerBack);
         heading.append(back,name,close);
         const note = element('p','');
@@ -119,12 +133,20 @@ window.SoHubActions = (() => {
         }
 
         function row(entry, subtitle, choose) {
-            const node = button('',choose,'row');
+            const node = button('',()=>{
+                listing = {id:entry.id,top:panel.scrollTop,pages};
+                choose();
+            },'row');
+            node.dataset.entry = entry.id;
             node.append(element('strong',title(entry)),element('small',subtitle));
             return node;
         }
 
-        async function list(cursor) {
+        async function list(cursor, restore) {
+            if (!cursor) {
+                pages = 0;
+                origin = listing = null;
+            }
             const n = cursor ? ++epoch : reset(false);
             note.textContent = t.loading;
             try {
@@ -147,17 +169,26 @@ window.SoHubActions = (() => {
                 for (const task of page.items) {
                     content.append(row(task,status(task),()=>track(task.id)));
                 }
+                pages++;
+                if (page.next_cursor && pages < restore?.pages) return list(page.next_cursor,restore);
                 if (page.next_cursor) {
                     const more = button(t.more,()=>{ more.remove(); list(page.next_cursor); });
                     content.append(more);
                 }
-                if (!cursor) content.append(button(t.refresh,()=>list()));
+                if (!cursor || restore) content.append(button(t.refresh,()=>list()));
+                if (restore) {
+                    const target = Array.from(content.querySelectorAll('[data-entry]')).find(row=>row.dataset.entry===restore.id);
+                    if (target) {
+                        target.focus({preventScroll:true});
+                        panel.scrollTop = restore.top;
+                    }
+                }
             } catch {
                 if (valid(n)) failure(()=>list());
             }
         }
 
-        async function select(item) {
+        async function select(item, restore) {
             const n = reset();
             note.textContent = t.loading;
             try {
@@ -172,13 +203,17 @@ window.SoHubActions = (() => {
                 const last=result.items?.[0];
                 if (last?.action_id===action.id && last.version===action.version && last.id) {
                     const prior=button('',()=>{
-                        origin=action;
+                        origin={action,top:panel.scrollTop};
                         track(last.id);
                     },'row taskLatest');
                     prior.append(element('strong',t.taskLatest),element('small',status(last)));
                     content.append(prior);
                 }
                 editor(action,false);
+                if (restore) {
+                    content.querySelector('.taskLatest')?.focus({preventScroll:true});
+                    panel.scrollTop = restore.top;
+                }
             } catch {
                 if (valid(n)) failure(()=>list());
             }
@@ -338,6 +373,7 @@ window.SoHubActions = (() => {
 
         async function submit(entry, respond, values) {
             if (busy || !valid(epoch)) return;
+            if (!respond) origin = {action:entry,top:panel.scrollTop};
             const n = ++epoch;
             clearTimeout(timer);
             busy = back.disabled = true;
@@ -379,7 +415,7 @@ window.SoHubActions = (() => {
         }
 
         panel.oncancel = event => {
-            if (!notice && !back.hidden && !busy) {
+            if (!back.hidden && !busy) {
                 event.preventDefault();
                 previous();
             }

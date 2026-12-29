@@ -563,7 +563,7 @@ function renderChat() {
             const chat = active;
             const track = element('button',t.actionTrack,'taskLink');
             track.type = 'button';
-            track.onclick = ()=>window.SoHubActions.open(chat,item.task);
+            track.onclick = ()=>window.SoHubActions.open(chat,item.task,track);
             bubble.querySelector('.messageBody')?.after(track);
         }
         attachments.show(bubble, item, active);

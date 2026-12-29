@@ -65,7 +65,14 @@ module.exports=async function taskHandoff(context,base) {
     try {
         await setup(phone,320);
         const first=panel(phone), second=panel(desktop);
-        await first.locator('.taskLatest').click();
+        await phone.setViewportSize({width:320,height:265});
+        const anchor = await first.locator('.taskLatest').evaluate(node=>{
+            node.scrollIntoView({block:'center'});
+            const top=node.closest('dialog').scrollTop;
+            node.click();
+            return top;
+        });
+        assert(anchor>0);
         await first.getByText('Dossier initial').waitFor();
         const field=first.locator('input');
         await field.fill('Réponse en cours');
@@ -86,6 +93,9 @@ module.exports=async function taskHandoff(context,base) {
         await phone.keyboard.press('Escape');
         await first.locator('.taskLatest').waitFor();
         assert.equal(await first.locator('input').inputValue(),'');
+        assert.equal(await first.evaluate(el=>el.scrollTop),anchor);
+        assert.equal(await first.locator('.taskLatest:focus').count(),1);
+        await phone.setViewportSize({width:320,height:710});
         Object.assign(task,{revision:5,state:'completed',result:'PDF disponible'});
         await first.locator('.taskLatest').click();
         await first.getByText('PDF disponible').waitFor();
