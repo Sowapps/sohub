@@ -77,6 +77,8 @@ for address, hint in (('https://host.example/app/#private', 'matches'),
                       ('https://host.example:8443/app/', 'differs'),
                       ('http://host.example/app/', 'differs'),
                       ('host.example', 'could not be established'),
+                      ('https://other.example:oops', 'could not be established'),
+                      ('https://other.example:99999', 'could not be established'),
                       ('https://[private', 'could not be established')):
     tree = screen().replace('private words', address)
     instance, _ = phone({'get-state': 'device', 'shell dumpsys activity': activities(), 'exec-out uiautomator': tree})

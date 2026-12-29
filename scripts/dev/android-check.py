@@ -234,7 +234,8 @@ def address_hint(text, expected):
         address = urlsplit(text)
         if address.scheme in ('https', 'http') and address.hostname and address.username is None \
                 and re.fullmatch(r'[a-z0-9.-]+', address.hostname):
-            if address.hostname != expected or address.scheme != 'https' or address.port not in (None, 443):
+            port = address.port  # Validate even when the host already differs.
+            if address.hostname != expected or address.scheme != 'https' or port not in (None, 443):
                 return 'The displayed origin differs from the launch origin.'
             return 'The displayed origin matches the launch origin.'
     except ValueError:
