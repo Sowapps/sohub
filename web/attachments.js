@@ -215,13 +215,7 @@ const attachments = (() => {
         open(...items);
     }
 
-    document.querySelector('#draft')?.addEventListener('paste',event=>{
-        const files = Array.from(event.clipboardData?.files || []);
-        if (files.length) {
-            event.preventDefault();
-            add(active,files);
-        }
-    });
+    bindDraftKeyboard(document.querySelector('#draft'),files=>add(active,files),()=>notice(active,t.imageLimit));
 
     function sync(chat,busy) {
         const plus = $('#attach');

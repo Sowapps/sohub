@@ -144,6 +144,9 @@
 #conversation .compose .primary:disabled { background: var(--line); color: var(--muted); opacity: 1 }
 #conversation #draft { width: 100%; min-width: 0; flex: 1 1 0; max-height: min(132px, 27dvh); padding: 0 12px; resize: none; border-color: var(--card); border-block-width: 11px; outline: 1px solid var(--border); outline-offset: -1px; border-radius: 15px }
 #conversation #draft:focus-visible { outline: 2px solid var(--accent) }
+#conversation div#draft { border-style:solid; border-inline-width:1px; min-height:44px; line-height:22px; white-space:pre-wrap; overflow-wrap:anywhere; overflow:auto }
+#conversation div#draft:empty::before { content:attr(aria-placeholder); color:var(--muted); pointer-events:none }
+#conversation div#draft img { display:none }
 @media (max-width:859px) {
     /* Follow the visual viewport, even if the keyboard or pinch zoom leaves
        the layout viewport at its original size. Leave browser zoom enabled. */

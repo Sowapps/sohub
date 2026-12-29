@@ -4,6 +4,82 @@ const assert = require('node:assert/strict');
 const {devices} = require(process.env.PW);
 const copy = require('../../web/locales/fr.json');
 
+// Exercise Chrome's editing events. Only a physical keyboard can confirm
+// whether a particular Android version offers a clipboard thumbnail.
+async function androidKeyboard(page,draft) {
+    assert.equal(await draft.getAttribute('contenteditable'),'true');
+    const state = () => draft.evaluate(field=>[field.value,active.text,field.selectionStart,field.selectionEnd]);
+    await draft.evaluate(field=>{
+        field.blur();
+        field.value='Prê';
+        field.dispatchEvent(new Event('input',{bubbles:true}));
+        field.focus();
+    });
+    await page.keyboard.type('t');
+    await draft.press('Enter');
+    const ime = await page.context().newCDPSession(page);
+    await ime.send('Input.imeSetComposition',{text:'té',selectionStart:2,selectionEnd:2});
+    await ime.send('Input.insertText',{text:'tête'});
+    await ime.detach();
+    assert.deepEqual(await state(),['Prêt\ntête','Prêt\ntête',9,9]);
+    await draft.evaluate(field=>{
+        field.setSelectionRange(5,9);
+        const data = new DataTransfer();
+        data.setData('text/html','<b>HTML</b>');
+        data.setData('text/plain','A\r\nB');
+        field.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,cancelable:true}));
+    });
+    assert.deepEqual(await state(),['Prêt\nA\nB','Prêt\nA\nB',8,8]);
+    assert.equal(await draft.locator('b').count(),0);
+
+    await draft.fill('Photo');
+    const paste = valid => draft.evaluate(async (field,valid)=>{
+        field.setSelectionRange(1,4);
+        const data = new DataTransfer();
+        data.setData('text/plain','Do not replace the caption');
+        const content = valid ? await (await fetch('/app/icon-192.png')).blob() : 'Invalid';
+        data.items.add(new File([content],'img.png',{type:'image/png'}));
+        return field.dispatchEvent(new InputEvent('beforeinput',{
+            inputType:'insertFromPaste',dataTransfer:data,cancelable:true,bubbles:true
+        }));
+    },valid);
+    assert.equal(await paste(false),false);
+    await page.waitForFunction(message=>active.notice===message && !active.selecting,copy.imageLimit);
+    assert.equal(await page.locator('#imageRail img').count(),0);
+    assert.deepEqual(await state(),['Photo','Photo',1,4]);
+    assert.equal(await paste(true),false);
+    await page.locator('#imageRail img').waitFor();
+    assert.deepEqual(await state(),['Photo','Photo',1,4]);
+    await page.getByRole('button',{name:copy.removeImage+' 1',exact:true}).tap();
+    await page.locator('#imageRail img').waitFor({state:'detached'});
+
+    // Use the headless browser's own clipboard and real paste dispatch.
+    await page.context().grantPermissions(['clipboard-write']);
+    try {
+        await draft.focus();
+        await draft.evaluate(async field=>{
+            field.setSelectionRange(1,4);
+            const png = await new Promise(resolve=>document.createElement('canvas').toBlob(resolve));
+            await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
+        });
+        await page.keyboard.press('Control+v');
+        await page.locator('#imageRail img').waitFor();
+        assert.deepEqual(await state(),['Photo','Photo',1,4]);
+        await page.getByRole('button',{name:copy.removeImage+' 1',exact:true}).tap();
+        await page.locator('#imageRail img').waitFor({state:'detached'});
+    } finally { await page.context().clearPermissions(); }
+
+    // Chrome can insert a local image without a preceding paste event.
+    await draft.focus();
+    await draft.evaluate(field=>{
+        field.setSelectionRange(1,4);
+        document.execCommand('insertImage',false,document.createElement('canvas').toDataURL());
+    });
+    await page.locator('#imageRail img').waitFor();
+    assert.equal(await draft.locator('img').count(),0);
+    assert.deepEqual(await state(),['Photo','Photo',1,4]);
+}
+
 module.exports = async function androidTransfer(parent,base) {
     // Keep the worker's requests on the page routes. background.cjs exercises the
     // real worker lifecycle against an HTTP fixture after its client disappears.
@@ -86,13 +162,7 @@ module.exports = async function androidTransfer(parent,base) {
         });
 
         const draft = page.locator('#draft'), send = page.locator('.primary');
-        await draft.fill('Photo');
-        await page.evaluate(async ()=>{
-            const data = new DataTransfer();
-            data.items.add(new File([await (await fetch('/app/icon-192.png')).blob()],'img.png',{type:'image/png'}));
-            document.querySelector('#draft').dispatchEvent(new ClipboardEvent('paste',{clipboardData:data}));
-        });
-        await page.locator('#imageRail img').waitFor();
+        await androidKeyboard(page,draft);
         const uploading = page.waitForRequest(request=>request.method()==='POST' && request.url().startsWith(base+'/app/images/'));
         await send.tap();
         await uploading;
@@ -214,7 +284,7 @@ module.exports = async function androidTransfer(parent,base) {
         assert.deepEqual(writes.slice(4),['Saved caption',copy.image]);
         assert.deepEqual(images.slice(3),offline.flatMap(job=>job.images));
         for (const job of offline) assert.deepEqual(receipts.get(job.id).content.images,job.images);
-        assert.equal(await reopened.locator('#draft').inputValue(),'');
+        assert.equal(await reopened.locator('#draft').evaluate(field=>field.value),'');
         assert.equal(await reopened.locator('#imageRail img').count(),0);
         assert.deepEqual(errors,[]);
         console.log('Android handoff, offline photo queue after page close, receipt lookup and volatile queue ordering passed');
@@ -223,4 +293,5 @@ module.exports = async function androidTransfer(parent,base) {
         finishFirst();
         await context.close();
     }
+    await require('./dictate.cjs')(parent,base,{androidCaret:true});
 };

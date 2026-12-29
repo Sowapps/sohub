@@ -412,7 +412,8 @@ final readonly class Web
             'actions.css' => 'text/css', 'actions.js' => 'text/javascript',
             'emoji-data.js' => 'text/javascript', 'emoji-picker.js' => 'text/javascript',
             'reactions.js' => 'text/javascript', 'reactions.css' => 'text/css',
-            'questions.js' => 'text/javascript', 'questions.css' => 'text/css', 'live.js' => 'text/javascript', 'recovery.js' => 'text/javascript', 'outbox.js' => 'text/javascript', 'attachments.js' => 'text/javascript',
+            'questions.js' => 'text/javascript', 'questions.css' => 'text/css', 'live.js' => 'text/javascript', 'recovery.js' => 'text/javascript', 'outbox.js' => 'text/javascript',
+            'keyboard.js' => 'text/javascript', 'attachments.js' => 'text/javascript',
             'layout.css' => 'text/css', 'manage.css' => 'text/css', 'manage.js' => 'text/javascript'] as $name => $type) {
             if ($request->getPathInfo() === '/app/'.$name) {
                 // The page names each file with its version. That exact file never changes, so the device keeps it.

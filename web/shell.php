@@ -77,6 +77,7 @@ $connection = static function () use ($offers, $escape, $label) {
     <script defer src="/app/recovery.js"></script>
     <script defer src="/app/outbox.js"></script>
     <script defer src="/app/actions.js"></script>
+    <script defer src="/app/keyboard.js"></script>
     <script defer src="/app/attachments.js"></script>
     <script defer src="/app/folder-runs.js"></script>
     <script defer src="/app/sessions.js"></script>

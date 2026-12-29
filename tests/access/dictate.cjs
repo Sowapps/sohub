@@ -5,11 +5,13 @@ const { chromium } = require(process.env.PW);
 
 // Speech becomes text in the editor, at the caret, and is never sent by itself. A refused try is repeated.
 // SOHUB_SPEECH_SOUND and SOHUB_SPEECH_REAL use a real recording and the real service instead of the simulated one, SOHUB_SPEECH_LIVE from its first words.
-module.exports = async function dictate(context, base) {
+module.exports = async function dictate(context, base, {androidCaret=false}={}) {
     const sound = process.env.SOHUB_SPEECH_SOUND, real = process.env.SOHUB_SPEECH_REAL;
     const browser = await chromium.launch({args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream',
         ...(sound ? ['--use-file-for-fake-audio-capture='+sound+'%noloop'] : [])]});
-    const page = await browser.newPage({locale:'fr-FR', viewport:{width:360,height:780}, isMobile:true, hasTouch:true, permissions:['microphone'], bypassCSP:true,
+    const page = await browser.newPage({
+        ...(androidCaret ? {userAgent:require(process.env.PW).devices['Pixel 7'].userAgent} : {}),
+        locale:'fr-FR', viewport:{width:360,height:780}, isMobile:true, hasTouch:true, permissions:['microphone'], bypassCSP:true,
         extraHTTPHeaders:{'X-Fixture-Key':process.env.SOHUB_FIXTURE_KEY, Authorization:'Bearer test-web-phone'}});
     page.setDefaultTimeout(20000);
     const errors = [], sizes = [], sends = [], shots = process.env.SOHUB_TEST_SHOTS;
@@ -86,13 +88,19 @@ module.exports = async function dictate(context, base) {
         await checkSendNow();
         await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
         await page.waitForFunction(width => document.querySelector('#dictate').offsetWidth === width,compact);
-        const text = await field.inputValue();
+        const text = await field.evaluate(node=>node.value);
         if (!sizes.length) console.log('Nothing recorded');
         if (real) console.log('Heard:',text);
         else assert.equal(text,'Avant SoHub, Sowapps, Codex, Omniscenda. moncodex et codex.fr après');
         assert.equal(sizes.length,2,'One recording, asked again after a refusal');
         assert(sizes[0] === sizes[1] && sizes[0] > 16000 && sizes[0] < 32000*12);
         assert.equal(sends.length,0,'The person sends, never the dictation');
+        if (androidCaret) {
+            assert.equal(await field.getAttribute('contenteditable'),'true');
+            assert.equal(await field.textContent(),text);
+            assert.deepEqual(errors,[]);
+            return;
+        }
         // Back to the list: the microphone closes at once, and the words wait for their conversation without touching its draft.
         await page.evaluate(() => { window.released = false; });
         const draft = await field.inputValue();

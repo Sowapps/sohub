@@ -372,7 +372,7 @@ async function sharing(phone, lines) {
     await phone.locator('#draftView pre').waitFor();
     assert.equal(await phone.locator('#draftView pre').textContent(),'k');
     await phone.locator('#recoverDraft').click();
-    assert.equal(await draft.inputValue(),'Private k');
+    assert.equal(await draft.evaluate(node=>node.value),'Private k');
     await phone.locator('#eraseDraft').click();
     await phone.getByText(copy.draftCleared,{exact:true}).waitFor();
     await phone.locator('#closeDraft').click();
@@ -383,7 +383,7 @@ async function sharing(phone, lines) {
     await articles.nth(6).filter({hasText:'Fixture metadata'}).waitFor();
     assert.equal(await articles.nth(5).locator('p').textContent(), 'Question from the terminal');
     assert(await articles.nth(5).evaluate(node => node.classList.contains('outgoing')));
-    assert.equal(await draft.inputValue(), 'Private draft');
+    assert.equal(await draft.evaluate(node=>node.value), 'Private draft');
     await mode('demand');
     await phone.locator('#sourceStatus').waitFor({state:'hidden'});
     await local('Later local question');
@@ -583,7 +583,7 @@ async function sharing(phone, lines) {
                 await articles.nth(16+i).filter({hasText:text}).waitFor();
                 assert.equal((await lines.next()).value,'Reply confirmed.');
             }
-            assert.equal(await draft.inputValue(),'Unrelated text');
+            assert.equal(await draft.evaluate(node=>node.value),'Unrelated text');
             console.log('Three transmissions before local completion, image paths and linked answers in order');
         }
     }
@@ -764,7 +764,7 @@ async function exchange(phone, token, renewed=false) {
             const archived = await phone.evaluate(()=>active.history.filter(item=>item.earlier).length);
             assert(archived>0);
             assert(await phone.evaluate(()=>active.history.filter(item=>item.earlier).every(item=>!canReply(active,item))));
-            assert.equal(await phone.locator('#draft').inputValue(),'');
+            assert.equal(await phone.locator('#draft').evaluate(node=>node.value),'');
             await phone.locator('#draft').fill('After renewal');
             await phone.locator('button.primary').click();
             await phone.locator('#history article.incoming').getByText('Renewal confirmed',{exact:true}).waitFor();
@@ -799,7 +799,7 @@ async function exchange(phone, token, renewed=false) {
                 await card.locator('.questionSend').click();
                 await phone.locator('#history article.incoming').getByText('Priority confirmed',{exact:true}).waitFor();
                 assert.equal((await lines.next()).value,'Reply confirmed.');
-                assert.equal(await phone.locator('#draft').inputValue(),'Unrelated draft');
+                assert.equal(await phone.locator('#draft').evaluate(node=>node.value),'Unrelated draft');
                 assert.equal(await card.getAttribute('data-state'),'answered');
                 console.log(e.TEST_NAME,'activity, structured question, terminal answer, reply and draft passed');
                 const action = {text:'Synthetic release',form:[{id:'action',kind:'single',label:'Studio v1.2.3',
@@ -815,7 +815,7 @@ async function exchange(phone, token, renewed=false) {
                 await button.tap();
                 await phone.locator('#history article.incoming').getByText('Synthetic decision received',{exact:true}).waitFor();
                 assert.equal((await lines.next()).value,'Reply confirmed.');
-                assert.equal(await phone.locator('#draft').inputValue(),'Unrelated draft');
+                assert.equal(await phone.locator('#draft').evaluate(node=>node.value),'Unrelated draft');
                 assert.equal(await release.getAttribute('data-state'),'answered');
                 console.log(e.TEST_NAME,'one named decision and linked response on a fictional release passed');
             }
@@ -839,7 +839,7 @@ async function exchange(phone, token, renewed=false) {
         await phone.context().setOffline(false);
         await phone.locator('#network').waitFor({state:'hidden'});
         await phone.waitForFunction(() => !document.querySelector('#sync').disabled);
-        assert.equal(await draft.inputValue(), e.TEST_SAMPLE);
+        assert.equal(await draft.evaluate(node=>node.value), e.TEST_SAMPLE);
         assert.equal(writes, 0);
         await send.click();
         await phone.locator('article.outgoing').filter({hasText:e.TEST_SAMPLE}).waitFor();
