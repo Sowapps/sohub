@@ -259,6 +259,7 @@ module.exports = async function inbox(context,base) {
         assert.equal(await page.evaluate(()=>active.point.id),b);
         await page.locator('#back:not([data-new])').waitFor();
         await page.locator('#back').click();
+        await page.locator('nav [data-view=contacts]').click();
         await rows.first().click();
         missing=true;
         add('Withdrawn peer');
