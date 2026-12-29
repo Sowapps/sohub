@@ -74,6 +74,22 @@ function folderRuns(place, locationsChanged) {
     for (const input of [offer,kind,hiddenNames]) input.addEventListener('change',()=>{ if (current) open(null); });
     offer.addEventListener('blur', () => drawOffers());
 
+    // Keep an effectful action separate from the read-only inspection selector.
+    const launcher = element('section','','agentLaunch');
+    launcher.hidden = true;
+    form.after(launcher);
+    launcher.append(element('h2',t.runLaunch));
+    const destination = field(launcher,t.runDestination,'select');
+    const rule = element('small');
+    const launch = button(t.runStartAgent,()=>{
+        const choice = chosenAgent();
+        if (canStart && choice?.available) submit('request',{offer_id:choice.id,revision:choice.revision,kind:'agent'});
+    });
+    launch.className = 'runPrimary';
+    launcher.append(rule,launch);
+    destination.addEventListener('change',controls);
+    destination.addEventListener('blur',drawOffers);
+
     const filters = element('form');
     filters.hidden = true;
     const toggle = button(t.runFilters, () => {
@@ -115,10 +131,15 @@ function folderRuns(place, locationsChanged) {
     });
 
     let server = '', folder = '', offers = [], query = {}, current = '', batch = [];
-    let lastOffers, lastRows, lastDetail, intent, reading, writing = false, serial = 0;
+    let lastOffers, lastAgents, lastRows, lastDetail, intent, reading, writing = false, serial = 0;
     let live = false, wasOpen = false;
     const visible = () => !blocked && !document.hidden && view === 'contacts' && !active && place.open && !place.hidden;
-    const selected = () => offers.find(item => item.id === offer.value);
+    const selected = () => offers.find(item => !item.contract && item.id===offer.value);
+    const isAgent = item=>item.contract==='agent.start.v1' && item.agent && ['target','group'].includes(item.scope);
+    const agentInScope = item=>isAgent(item) && (!folder || folder===item.folder)
+        && (!server || item.scope!=='target' || server===item.server);
+    const chosenAgent = ()=>offers.find(item=>agentInScope(item) && item.id===destination.value
+        && item.revision===destination.selectedOptions[0]?.dataset.revision);
     const locations = () => offers.map(item => ({server:item.scope === 'target' ? item.server : '', project:item.folder}));
     function controls() {
         const busy = !live || !!intent || writing || !navigator.onLine;
@@ -128,11 +149,32 @@ function folderRuns(place, locationsChanged) {
         if (!allowed) hiddenNames.checked=false;
         hiddenNames.disabled = !allowed || !!intent;
         permission.textContent = allowed ? t.runNamesOnly : t.runHiddenDenied;
+        const agent = chosenAgent();
+        destination.disabled = !!intent;
+        launch.disabled = busy || !agent?.available || !!destination.selectedOptions[0]?.disabled;
+        rule.textContent = !agent ? t.runOneHost : !agent.available ? t.runUnavailable
+            : agent.scope==='group' ? t.runPreviewHost+' '+agent.server+'. '+t.runReceiptHost
+                : t.runOnlyHost+' '+agent.server;
         for (const node of receipt.querySelectorAll('[data-response]')) node.disabled = busy;
     }
 
     function drawOffers() {
-        const options = offers.filter(item => (!folder || folder === item.folder)
+        const agents = offers.filter(agentInScope);
+        const versions = JSON.stringify(agents);
+        launcher.hidden = !canStart || !agents.length;
+        if (versions!==lastAgents && document.activeElement!==destination) {
+            lastAgents = versions;
+            const before = chosenAgent();
+            destination.replaceChildren(new Option(t.runChooseHost,''),...agents.map(item=>{
+                const target = item.scope==='target' ? item.server : t.runFirst+' · '+item.group;
+                const option = new Option([item.agent,item.folder,target,!item.available && t.runUnavailable].filter(Boolean).join(' · '),item.id);
+                option.dataset.revision = item.revision;
+                option.disabled = !item.available;
+                return option;
+            }));
+            destination.value = before?.id || '';
+        }
+        const options = offers.filter(item => !item.contract && (!folder || folder === item.folder)
             && (!server || item.scope !== 'target' || item.server === server));
         const signature = JSON.stringify(options);
         if (signature !== lastOffers && document.activeElement !== offer) {
@@ -194,12 +236,14 @@ function folderRuns(place, locationsChanged) {
         }
     }
     function title(item) {
+        if (item.kind==='agent') return [item.agent,item.folder,item.server].join(' · ');
         return [types[item.kind], item.folder, item.server, item.hidden_names && t.runIncludingHidden].filter(Boolean).join(' · ');
     }
     function summary(item) {
         const date = new Date(item.created_at).toLocaleString(document.documentElement.lang || undefined,
             {dateStyle:'short',timeStyle:'short'});
-        return [states[item.state] || t.runUnknown, item.author, date].join(' · ');
+        const state = item.kind==='agent' && item.state==='completed' ? t.runStarted : states[item.state] || t.runUnknown;
+        return [state, item.author, date].join(' · ');
     }
     function entry(item, accepted) {
         const node = button(title(item), () => open(item, accepted));
@@ -254,6 +298,13 @@ function folderRuns(place, locationsChanged) {
         const close = button(t.close, () => open(null));
         heading.replaceChildren(row(element('small', batch.length ? t.runAccepted : t.runActivity),close),
             element('h2',title(item)), element('small',summary(item)), row(progress, element('span',item.percent+'%')));
+        if (item.kind==='agent') {
+            if (item.state==='unknown') heading.append(element('p',t.runStartUnknown));
+            if (item.state==='failed') heading.append(element('p',t.runStartFailed));
+            search.parentElement.hidden = true;
+            results.replaceChildren();
+            return controls();
+        }
         if (item.question) heading.append(element('p', item.question === 'include_count' ? t.runCount : item.question, 'runQuestion'));
         if (item.answer) heading.append(element('strong', item.answer === 'yes' ? t.runYes : t.runNo));
         if (item.state==='failed') heading.append(element('p',t.runCannotList));
@@ -371,6 +422,7 @@ function folderRuns(place, locationsChanged) {
         folder = project;
         if (changed) {
             fields.folder.value = folder;
+            destination.value = '';
             hiddenNames.checked = false;
             if (!intent) {
                 open(null);

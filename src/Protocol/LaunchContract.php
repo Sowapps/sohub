@@ -24,7 +24,7 @@ final class LaunchContract
                 'author'=>self::NAME,'state'=>self::STATE,'date'=>self::NAME],[]);
         }
         $input = $op === Operation::Launch
-            ? ['offer_id'=>self::ID,'revision'=>self::NAME,'kind'=>['enum'=>['documents','images']]]
+            ? ['offer_id'=>self::ID,'revision'=>self::NAME,'kind'=>['enum'=>['documents','images','agent']]]
             : ['run_id'=>self::ID,'expected_revision'=>self::REV,'action'=>['enum'=>['yes','no','stop','retry']]];
         $required=array_keys($input);
         if ($op===Operation::Launch) $input['hidden_names']=['type'=>'boolean'];
@@ -36,12 +36,14 @@ final class LaunchContract
         $offer = ['id'=>self::ID,'revision'=>self::NAME,'folder'=>self::NAME,
             'group'=>self::NAME,'server'=>self::NAME,'available'=>['type'=>'boolean'],
             'scope'=>['enum'=>['target','group','network','all']]];
-        $offer = self::fields($offer+['hidden_names'=>['type'=>'boolean']],array_keys($offer));
+        $offer = self::fields($offer+['hidden_names'=>['type'=>'boolean'],'contract'=>['enum'=>['agent.start.v1']],
+            'agent'=>self::NAME],array_keys($offer));
         $run = ['id'=>self::ID,'folder'=>self::NAME,'server'=>self::NAME,'author'=>self::NAME,
             'state'=>self::STATE,'created_at'=>self::TIME,'revision'=>self::REV,
-            'kind'=>['enum'=>['documents','images']],'percent'=>['type'=>'integer','minimum'=>0,'maximum'=>100],'retryable'=>['type'=>'boolean']];
+            'kind'=>['enum'=>['documents','images','agent']],'percent'=>['type'=>'integer','minimum'=>0,'maximum'=>100],'retryable'=>['type'=>'boolean']];
         $items = ['type'=>'array','maxItems'=>32,'items'=>self::fields($run + [
-            'question'=>self::NAME,'answer'=>['enum'=>['yes','no']],'hidden_names'=>['type'=>'boolean']],array_keys($run))];
+            'question'=>self::NAME,'answer'=>['enum'=>['yes','no']],'hidden_names'=>['type'=>'boolean'],
+            'agent'=>self::NAME],array_keys($run))];
         if ($op->writes()) return self::fields(['request_id'=>self::ID,'result'=>self::fields(['items'=>$items])]);
         return self::fields(['result'=>self::fields(['offers'=>['type'=>'array','maxItems'=>64,'items'=>$offer],
             'items'=>$items,'lines'=>['type'=>'array','maxItems'=>20,'items'=>['type'=>'string','maxLength'=>256]],

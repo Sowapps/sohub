@@ -43,6 +43,7 @@ final readonly class InspectionWorker
     {
         $step = $this->transactions->transaction(function () use ($contextId,$id) {
             $run = $this->assigned($contextId,$id);
+            if ($run['kind']==='agent') throw Fault::denied();
             if ($run['claimed_at']!==null || !in_array($run['state'],['stop_requested','recorded','running'],true)) {
                 return $run['state'];
             }

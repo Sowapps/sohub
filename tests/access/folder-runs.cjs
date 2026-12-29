@@ -246,6 +246,7 @@ async function exercise(browser) {
         assert.deepEqual(errors,[]);
         console.log('Folder selection, host actions, receipt replay, responses, output and filtered history passed.');
     } finally { await page.close(); }
+    await require('./agent-start.cjs')(browser);
 }
 
 module.exports = async context => exercise(context.browser());

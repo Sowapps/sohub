@@ -244,3 +244,4 @@ try {
     foreach (new FilesystemIterator($path) as $entry) unlink($entry->getPathname());
     rmdir($path);
 }
+require __DIR__.'/agent-start.php';

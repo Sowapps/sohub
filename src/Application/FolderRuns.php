@@ -30,11 +30,17 @@ final readonly class FolderRuns
         if ($op === Operation::Launch) {
             $profile = $profiles[$input->offer_id] ?? throw Fault::hidden();
             if ($profile['revision'] !== $input->revision) throw self::changed();
+            $agent=$input->kind==='agent';
+            if ($agent !== ($profile['contract']==='agent.start.v1') || ($agent && isset($input->hidden_names))) {
+                throw Fault::invalid();
+            }
+            if ($agent && $profile['consumed']) throw self::changed();
             $hidden = $input->hidden_names ?? false;
             if ($hidden && empty($profile['hidden_names'])) throw Fault::hidden();
             $targets = self::select($profile);
             if (!$targets) throw Fault::unavailable();
-            $items = array_map(fn($host) => $this->store->record($viewer,$profile,$host,$input->kind,hidden:$hidden),$targets);
+            $items = array_map(fn($host) => $this->store->record($viewer,$profile,$host,$input->kind,
+                hidden:$hidden,startUntil:$agent?$query->expires_at:null),$targets);
         } else {
             $run = $this->store->find($viewer,$input->run_id);
             $profile = $profiles[$run['profile_id']] ?? throw Fault::denied();
@@ -48,6 +54,7 @@ final readonly class FolderRuns
 
     private function control(Context $viewer, array $profile, array $run, string $action): array
     {
+        if ($run['kind']==='agent') throw self::changed();
         if ($action === 'stop' && in_array($run['state'],['recorded','running','waiting'],true)) {
             return $this->store->update($run,'stop_requested',$run['percent']);
         }
@@ -72,6 +79,8 @@ final readonly class FolderRuns
 
     public static function select(array $profile): array
     {
+        if (($profile['contract'] ?? null)==='agent.start.v1'
+            && ($profile['consumed'] || !in_array($profile['scope'],['target','group'],true))) return [];
         $targets = $profile['hosts'];
         if (!$profile['current'] || !$targets || count($targets)>32) return [];
         if ($profile['scope'] === 'target' && count($targets)!==1) return [];
@@ -87,6 +96,7 @@ final readonly class FolderRuns
         $data = array_intersect_key($row,array_flip(['id','folder','server','author','state','kind',
             'created_at','revision','percent','retryable','answer']));
         if ($row['state']==='waiting') $data['question']='include_count';
+        if ($row['kind']==='agent') $data['agent']=$row['agent'];
         if (!empty($row['hidden_names'])) $data['hidden_names']=true;
         if ($data['answer']===null) unset($data['answer']);
         return $data;
@@ -100,6 +110,7 @@ final readonly class FolderRuns
             $page = $filter['cursor'] ?? '1';
             if (!preg_match('/^[1-9][0-9]{0,3}$/D',$page)) throw Fault::invalid();
             $run = $this->store->find($viewer,$filter['run_id']);
+            if ($run['kind']==='agent' && isset($filter['name'])) throw Fault::invalid();
             $result['items'][] = self::present($run);
             $lines=$run['output'];
             if (isset($filter['name'])) {
@@ -127,6 +138,7 @@ final readonly class FolderRuns
                 : ($profile['hosts'][0]['label'] ?? $profile['group']);
             $result['offers'][] = array_intersect_key($profile,array_flip(['id','revision','folder','group','scope']))
                 + ['available'=>(bool)$targets,'server'=>$server]
+                + ($profile['contract']==='agent.start.v1' ? ['contract'=>$profile['contract'],'agent'=>$profile['agent']] : [])
                 + (!empty($profile['hidden_names']) && $profile['current'] ? ['hidden_names'=>true] : []);
         }
         $rows = $this->store->history($viewer,$filter);

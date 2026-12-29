@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Lancement d’agent</title>
+<style>
+:root{--surface:white;--floor:#edf5f8;--ink:#122f40;--primary:#075e93;--line:color-mix(in srgb,var(--ink) 18%,var(--surface));--muted:color-mix(in srgb,var(--ink) 75%,var(--surface));font:100%/1.45 system-ui,sans-serif;background:var(--floor);color:var(--ink)}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--floor:#0b1821;--surface:#142732;--ink:#eaf6ff;--primary:#7dceff}}
+*{box-sizing:border-box}body{max-width:504px;margin:0 auto;padding:12px}
+section{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:14px;background:var(--surface);border:1px solid var(--line);border-radius:16px;margin-block:12px}
+h1,h2,p{margin:0}h1{font-size:1.35rem}h2{font-size:1rem}
+small{color:var(--muted)}button,select{font:inherit;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:8px 10px;width:100%;min-height:44px}
+button{cursor:pointer;background:var(--primary);color:var(--surface);font-weight:600}
+button:disabled{background:var(--floor);color:var(--muted);cursor:default}
+label{display:grid;gap:4px}progress{width:100%;accent-color:var(--primary)}
+[hidden]{display:none}
+</style>
+<header><small>Messages · Dossier</small><h1>Atelier</h1></header>
+<section id="launch">
+<h2>Lancement d’agent</h2>
+<label>Agent et destination<select id="target">
+<option value="">Choisir une destination</option>
+<option value="named">Relecture · Atelier · Nord</option>
+<option value="group">Synthèse · Atelier · Premier disponible · Studio</option>
+<option value="offline" disabled>Traduction · Atelier · Ouest · Indisponible</option>
+</select></label>
+<small id="rule">Un seul poste exécutera la demande.</small>
+<button id="start" disabled>Démarrer une fois</button>
+</section>
+<section id="receipt" role="status" hidden>
+<small>Demande reçue</small><h2 id="picked"></h2>
+<progress value="80" max="100" aria-label="Progression"></progress>
+<p id="outcome"></p></section>
+<section><h2>Activité</h2><p>Documentation · Atelier · Nord</p><small>Lancement confirmé · 18 h 20</small></section>
+<script>
+const $=id=>document.getElementById(id);
+const target=$('target'), start=$('start'), used=new Set();
+target.onchange=()=>{
+ start.disabled=!target.value||used.has(target.value);
+ $('rule').textContent=target.value==='group'?'Premier poste disponible du groupe Studio. Pour le moment, Sud. Le reçu confirmera le poste choisi.':target.value?'Seul le poste Nord peut démarrer cet agent.':'Un seul poste exécutera la demande.';
+};
+start.onclick=()=>{
+ if(start.disabled)return;
+ const group=target.value==='group';
+ used.add(target.value);
+ start.disabled=true;
+ $('receipt').hidden=false;
+ $('picked').textContent=group?'Synthèse · Atelier · Sud':'Relecture · Atelier · Nord';
+ document.querySelector('progress').value=group?80:100;
+ $('outcome').textContent=group?'Lancement non confirmé. Vérifie le poste choisi avant toute nouvelle demande.':'Lancement confirmé.';
+};
+</script></html>

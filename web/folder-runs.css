@@ -1,11 +1,11 @@
 /* @author Florent HAZARD <f.hazard@sowapps.com> */
-.folderRuns, .folderRuns article, .folderRuns .runList, .folderRuns .runDetails, .folderRuns .runResults {
+.folderRuns, .folderRuns article, .folderRuns .agentLaunch, .folderRuns .runList, .folderRuns .runDetails, .folderRuns .runResults {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
 }
 .folderRuns { margin-top: 12px; color: var(--ink) }
-.folderRuns article {
+.folderRuns article, .folderRuns .agentLaunch {
     padding: 12px;
     background: var(--card);
     border-radius: 16px;

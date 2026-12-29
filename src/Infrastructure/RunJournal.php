@@ -23,16 +23,21 @@ final readonly class RunJournal implements LaunchStore
         JOIN launch_access a ON a.profile_id=p.id
         WHERE a.context_id=? AND p.organization_id=? AND p.owner_id=?
             AND (NOT r.hidden_names OR (a.hidden_names AND p.expires_at>clock_timestamp()))
+            AND ((r.kind='agent' AND p.contract='agent.start.v1' AND a.agent_start)
+                 OR (r.kind<>'agent' AND p.contract='inspect.files.v1'))
         SQL;
 
     public function offers(Context $viewer): array
     {
         $profiles = $this->db->run(<<<'SQL'
-            SELECT p.id,p.folder,p.team AS "group",p.scope,p.revision AS version,
+            SELECT p.id,p.folder,p.team AS "group",p.scope,p.revision AS version,p.contract,p.agent_name AS agent,
+                   EXISTS (SELECT 1 FROM launch_run r WHERE r.profile_id=p.id AND r.kind='agent'
+                        AND r.agent_revision=p.revision) AS consumed,
                    p.expires_at>clock_timestamp() AS current,a.hidden_names
             FROM launch_profile p JOIN launch_access a ON p.id=a.profile_id
             WHERE a.context_id=? AND p.organization_id=? AND p.owner_id=?
-            ORDER BY p.id LIMIT 64 FOR SHARE
+                AND (p.contract='inspect.files.v1' OR (p.contract='agent.start.v1' AND a.agent_start))
+            ORDER BY p.id LIMIT 64 FOR SHARE OF p,a
             SQL,$this->identity($viewer))->fetchAll(PDO::FETCH_ASSOC);
         $offers=[];
         foreach ($profiles as $profile) {
@@ -42,8 +47,12 @@ final readonly class RunJournal implements LaunchStore
                 SQL,[$profile['id']])->fetchAll(PDO::FETCH_ASSOC);
             // A heartbeat may change availability but never authorize a different definition.
             $bindings = array_map(static fn($h)=>[$h['host_id'],$h['definition'],$h['label']],$hosts);
-            $profile['revision']=hash('sha256',json_encode([$profile['id'],$profile['scope'],$profile['version'],
-                $profile['folder'],$profile['group'],$bindings],JSON_THROW_ON_ERROR));
+            $identity=[$profile['id'],$profile['scope'],$profile['version'],$profile['folder'],$profile['group'],$bindings];
+            if ($profile['contract']==='agent.start.v1') {
+                $identity[]=[$profile['contract'],$profile['agent']];
+                $profile['hidden_names']=false;
+            }
+            $profile['revision']=hash('sha256',json_encode($identity,JSON_THROW_ON_ERROR));
             $offers[$profile['id']]=$profile+['hosts'=>$hosts];
         }
         return $offers;
@@ -58,6 +67,7 @@ final readonly class RunJournal implements LaunchStore
         $profile=$this->offers($viewer)[$row['profile_id']] ?? throw Fault::denied();
         if ($intent!==$row['intent']) throw new Fault('conflict',409,'The request ID is already in use.');
         $result=json_decode($row['result'],true,flags:JSON_THROW_ON_ERROR);
+        if (($result['items'][0]['kind']==='agent') !== ($profile['contract']==='agent.start.v1')) throw Fault::hidden();
         if (!empty($result['items'][0]['hidden_names']) && (!$profile['current'] || !$profile['hidden_names'])) {
             throw Fault::hidden();
         }
@@ -72,10 +82,12 @@ final readonly class RunJournal implements LaunchStore
 
     private const string FIELDS = <<<'SQL'
         r.id, r.profile_id, r.context_id, r.host_id, r.definition, r.offer_revision, r.folder, r.server,
-        r.author, r.kind, r.hidden_names, CASE WHEN r.state IN ('running','stop_requested') AND r.claimed_at < clock_timestamp()-interval '1 minute'
+        r.author, r.kind, r.hidden_names, r.agent_name AS agent, r.agent_revision,
+        r.agent_until>clock_timestamp() AS within_deadline,
+        CASE WHEN r.state IN ('running','stop_requested') AND r.claimed_at < clock_timestamp()-interval '1 minute'
             THEN 'unknown' ELSE r.state END AS state, r.claimed_at, r.revision, r.percent, r.answer,
         to_char(r.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"') AS created_at,
-        (r.state='failed' AND NOT EXISTS(SELECT 1 FROM launch_run t WHERE t.retry_of=r.id)) AS retryable
+        (r.kind<>'agent' AND r.state='failed' AND NOT EXISTS(SELECT 1 FROM launch_run t WHERE t.retry_of=r.id)) AS retryable
         SQL;
 
     public function history(Context $viewer, array $filters): array
@@ -102,16 +114,19 @@ final readonly class RunJournal implements LaunchStore
     }
 
     public function record(Context $viewer, array $profile, array $host, string $kind,
-        ?string $prior = null, bool $hidden = false): array
+        ?string $prior = null, bool $hidden = false, ?string $startUntil = null): array
     {
         $id=(string)Uuid::v7();
-        $this->db->run(<<<'SQL'
+        $statement=$this->db->run(<<<'SQL'
             INSERT INTO launch_run (id,profile_id,context_id,host_id,definition,offer_revision,
-                author,folder,server,kind,state,retry_of,hidden_names)
-            VALUES (?,?,?,?,?,?,(SELECT left(name,120) FROM contact_point WHERE id=?),?,?,?,?,?,?)
+                author,folder,server,kind,state,retry_of,hidden_names,agent_name,agent_revision,agent_until)
+            VALUES (?,?,?,?,?,?,(SELECT left(name,120) FROM contact_point WHERE id=?),?,?,?,?,?,?,?,?,?)
+            ON CONFLICT (profile_id,agent_revision) WHERE kind='agent' DO NOTHING
             SQL,[$id,$profile['id'],$viewer->id,$host['host_id'],$host['definition'],
                 $profile['revision'],$viewer->source,$profile['folder'],$host['label'],$kind,
-                $host['online']?'recorded':'failed',$prior,$hidden?'true':'false']);
+                $host['online']?'recorded':'failed',$prior,$hidden?'true':'false',
+                $profile['agent'],$kind==='agent'?$profile['version']:null,$startUntil]);
+        if (!$statement->rowCount()) throw new Fault('conflict',409,'Review the original launch receipt.');
         return $this->find($viewer,$id);
     }
 
@@ -128,19 +143,20 @@ final readonly class RunJournal implements LaunchStore
     public function claim(array $run): array
     {
         $statement=$this->db->run("UPDATE launch_run SET claimed_at=clock_timestamp()
-            WHERE id=? AND revision=? AND claimed_at IS NULL AND state='running' AND answer IS NOT NULL",
+            WHERE id=? AND revision=? AND claimed_at IS NULL
+              AND ((kind='agent' AND state='recorded') OR (kind<>'agent' AND state='running' AND answer IS NOT NULL))",
             [$run['id'],$run['revision']]);
         if (!$statement->rowCount()) throw Fault::unavailable();
         return $this->update($run,'running',80);
     }
 
     /** Find only work addressed to this installed host and definition. */
-    public function pending(string $profile, string $host, string $definition): array
+    public function pending(string $profile, string $host, string $definition, bool $agents=false): array
     {
         return $this->db->run("SELECT context_id,id FROM launch_run
-            WHERE profile_id=? AND host_id=? AND definition=?
+            WHERE profile_id=? AND host_id=? AND definition=? AND (kind='agent')=?::boolean
             AND state IN ('stop_requested','running','recorded') AND claimed_at IS NULL
-            ORDER BY id LIMIT 32",[$profile,$host,$definition])->fetchAll(PDO::FETCH_ASSOC);
+            ORDER BY id LIMIT 32",[$profile,$host,$definition,$agents?'true':'false'])->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function update(array $run, string $state, int $percent, ?string $answer = null, ?array $lines = null): array
@@ -152,6 +168,6 @@ final readonly class RunJournal implements LaunchStore
             SQL,[$state,$percent,$answer,isset($lines)?json_encode($lines,JSON_THROW_ON_ERROR):null,$run['id'],$run['revision']]);
         if (!$changed->rowCount()) throw new Fault('conflict',409,'The run has changed.');
         return array_replace($run,['state'=>$state,'revision'=>$run['revision']+1,'percent'=>$percent,
-            'answer'=>$answer ?? $run['answer'],'retryable'=>$state==='failed']);
+            'answer'=>$answer ?? $run['answer'],'retryable'=>$state==='failed' && $run['kind']!=='agent']);
     }
 }

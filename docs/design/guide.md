@@ -294,3 +294,5 @@ Reserve one entry at the chronological position of each lot. Update its short de
 [Compact draft tools](editor-r37.md) · [Workshop target](editor-r37.html)
 
 [Declared folders](explore-r37.md) · [Workshop target](explore-r37.html)
+
+[Agent start](launch-r37.md) · [Workshop target](launch-r37.html)

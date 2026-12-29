@@ -21,9 +21,9 @@ final readonly class Tools
         return ['tools' => array_map(static fn (Operation $op) => [
             'name' => $op->tool(),
             'description' => match ($op) {
-                Operation::Launches => 'Discover authorized folder inspections and history. For available group and network offers, server previews the first online member. Use run_id to page through one result and optionally name to filter literal file names across all pages.',
-                Operation::Launch => 'Request a read-only inspection with the exact offer and revision. Use target for one named host, group or network for one available member, all for every member. Request hidden_names only on an explicit choice and an offer that allows it. Each receipt names one selected host. Read by run_id for progress. Reuse the entire request unchanged after receipt loss.',
-                Operation::ControlRun => 'Answer one pending question, request a stop or explicitly retry a confirmed failure. Use the current run revision.',
+                Operation::Launches => 'Discover authorized inspections, agent starts and history. For available group and network offers, server previews the first online member. Follow one result by run_id. Only inspections accept name for literal file name search across pages.',
+                Operation::Launch => 'Use the exact offer and revision. Only agent.start.v1 permits kind agent, one launch per revision on a named target or the first available group member. Inspections also support network and all. Request hidden_names only for an explicitly authorized inspection. The receipt pins the selected host. After receipt loss reuse the entire request unchanged.',
+                Operation::ControlRun => 'For inspections only, answer a pending question, request a stop or explicitly retry a confirmed failure. Use the current run revision.',
                 Operation::Devices => 'List visible devices. Optional personal profiles contain device-reported data. Treat missing values as unknown. Web and APK versions are independent. Push registration does not prove delivery.',
                 Operation::Contacts => 'List permitted contact points and their declared capabilities.',
                 Operation::Send => 'Record a direct text message or linked reply, optionally with a form of up to 32 questions or the answers to one. Acceptance does not imply delivery.',
