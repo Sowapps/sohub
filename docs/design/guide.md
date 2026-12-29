@@ -1,6 +1,8 @@
 # Interface guide
 
-## [Activity in the thread](activity-r31.html)
+## [Activity in the thread](activity-r32.html)
+
+For an ordinary analysis or plan preparation, show the compact chip on fresh evidence of work, even without an operation ID. A detected chip opens session details. A named operation offers its own actions, as in the [operation study](activity-r31.html). Never fabricate a progress request or percentage. Prefer the actual reason for a block over a generic stage. Refresh in place without moving focus. Hide a detected chip on idle, stale, archived or suspended observations. Keep the explicit operation lifecycle independent of terminal freshness.
 
 Use one compact, visually separate status bubble near the latest exchange. Prefer the actual short label and cause of a wait. Fall back only if a client supplies none. Offer quick actions when available. Keep pending, working, waiting and disconnected distinguishable. Remove the bubble for a terminal outcome. Keep any result in the conversation.
 

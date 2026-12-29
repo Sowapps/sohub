@@ -107,9 +107,53 @@ function explainHold(point) {
     if (node.textContent !== text) node.textContent = text;
 }
 
+// A sample never creates an operation, a message, or a target for a progress request.
+function workSummary(chat) {
+    if (chat.point.archived_at) return null;
+    const job = chat.ongoing;
+    const state = activityState(chat.point);
+    const wait = {permission:t.activityPermission, question:t.activityQuestion,
+        paused:t.activityPaused, error:t.activityError}[state];
+    if (wait && (!job || job.plan_id) && !(job?.state==='waiting' && job.label))
+        return {mode:'waiting', value:wait};
+    const detected = {thinking:t.activityThinking, working:t.activityWorking}[state];
+    if (!job) return detected ? {mode:'running', value:detected} : null;
+    if (job.state === 'approved' && !job.pending && detected)
+        return {mode:'running', value:detected, job};
+    const mode = navigator.onLine ? job.state : 'offline';
+    const stage = {approved:t.workApproved, running:t.workRunning, waiting:t.workWaiting}[job.state];
+    const value = [job.label || stage, Number.isInteger(job.percent) ? job.percent+' %' : null,
+        mode==='offline' ? t.offlineMessage : null].filter(Boolean).join(' · ');
+    return {mode, value, job};
+}
+
+function showWork(chat) {
+    const indicator = $('#operationStatus');
+    const summary = workSummary(chat);
+    if (indicator.hidden !== !summary) indicator.hidden = !summary;
+    const {mode, value='', job} = summary || {};
+    const title = job ? job.title+' · '+value : value;
+    const label = indicator.querySelector('span');
+    if (label.textContent !== value) label.textContent = value;
+    if (indicator.title !== title) indicator.title = title;
+    if (!summary) {
+        indicator.onclick = null;
+        return;
+    }
+    const disabled = !!job && (job.pending || !navigator.onLine || !canWrite(chat.point) || recovery.pending(chat));
+    if (indicator.disabled !== disabled) indicator.disabled = disabled;
+    if (indicator.dataset.state !== mode) indicator.dataset.state = mode;
+    indicator.onclick = () => {
+        if (active !== chat || blocked || !workSummary(chat)) return;
+        if (!job) $('#details').click();
+        else if (chat.ongoing === job) attachments.quick(chat);
+    };
+}
+
 let quotaIdentity;
 function showActivity() {
     if (!active || blocked) return;
+    showWork(active);
     explainHold(active.point);
     const data = active.point.activity;
     const identity = JSON.stringify([active.point.id,data?.client,data?.server]);

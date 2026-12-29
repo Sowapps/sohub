@@ -1,5 +1,11 @@
 # Release scope and deferred work
 
+## Continuity and dictation · v1.2.0-r32 development candidate · 29 December 2026
+
+The v1.1 implementation denominator remains 59. No stable publication. [Work indication](../protocol/operations.md) also uses fresh terminal observations. Verify [the actual MCP contract](../agent.md#reporting-a-long-operation) on the connected client. An earlier client can keep the old tool schema. The [branch review](lot-review.md) now includes the next step of each user journey.
+
+Track peer notification in busy clients, private attachment access and contact transfer directories, prompt detection, scoped terminal history, continuous sharing after reconnect, mobile navigation, reactions and streaming dictation. Reserve field exercises for an isolated outbound host, the actual workstation and background Android transfers. Preserve physical acceptance separately from automated evidence.
+
 ## Folder actions · v1.2.0-r31 development candidate · 28 December 2026
 
 One web, workstation and Android candidate. The v1.1 denominator remains 59 implemented needs. No stable publication. See [scenario checks](acceptance.md).

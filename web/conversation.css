@@ -320,22 +320,25 @@ article.local button { min-height: 44px; margin-top: 6px; max-width: 100%; white
 .copyBlock svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8 }
 
 #conversation #operationStatus {
-    display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:9px 14px;
+    display:flex; align-items:center; gap:8px; padding:9px 14px; flex:none;
     text-align:start; color:var(--success); background:var(--quiet); margin:4px 0; border:0;
     border-radius:18px 18px 18px 5px; font-size:.875rem; min-height:44px; width:fit-content; max-width:96%
 }
 #operationStatus::before {
     content:""; display:inline-block; width:12px; height:12px; border:2px solid currentColor;
-    border-inline-end-color:transparent; border-radius:50%; margin-inline-end:8px; vertical-align:middle
+    border-inline-end-color:transparent; border-radius:50%; flex:none
 }
-#operationStatus:enabled::after { content:"›"; margin-inline-start:10px }
+#operationStatus span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+#operationStatus svg { flex:none }
+#operationStatus svg:last-child { transform:rotate(-90deg) }
+#operationStatus:disabled svg:last-child,
+#operationStatus:not([data-state=waiting],[data-state=offline]) svg:first-child { display:none }
 #conversation #operationStatus:is([data-state=waiting],[data-state=offline]) {
     background:var(--hover); color:var(--attention)
 }
 #operationStatus:is([data-state=waiting],[data-state=offline])::before {
-    content:"Ⅱ"; border:0; vertical-align:baseline; font-weight:bold
+    content:none
 }
-#operationStatus[data-state=offline]::before { content:"!" }
 @media(prefers-reduced-motion:no-preference) {
     #operationStatus[data-state=running]::before { animation:workPulse 1s linear infinite }
 }

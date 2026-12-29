@@ -57,6 +57,35 @@ module.exports=async function ongoingTest(context,base) {
         assert(await status.isHidden());
         if (await ask.isVisible()) await ask.tap();
         assert.equal(writes.length,1);
+        await page.evaluate(()=>document.querySelector('#mediaDialog').close());
+        // No GO or work report. Observe actual terminal activity without producing a request.
+        const sample = (state,client,age=0) => page.evaluate(({state,client,age})=>{
+            active.point.activity={state,client,observed_at:new Date(Date.now()+clockOffset-age).toISOString()};
+            showActivity();
+        }, {state,client,age});
+        for (const client of ['codex','claude']) {
+            await sample('thinking',client);
+            assert.equal(await status.innerText(),t.activityThinking);
+            await sample('working',client);
+            assert.equal(await status.innerText(),t.activityWorking);
+            await sample('permission',client);
+            assert.equal(await status.innerText(),t.activityPermission);
+            assert.equal(await status.getAttribute('data-state'),'waiting');
+            await status.tap();
+            await page.locator('#sessionDetails').waitFor();
+            await page.evaluate(()=>document.querySelector('#sessionDetails').close());
+            await sample('working',client);
+            assert.equal(await status.getAttribute('data-state'),'running');
+            await sample('idle',client);
+            assert(await status.isHidden());
+            await sample('working',client,15500);
+            assert(await status.isHidden());
+            await sample('working',client,14600);
+            await status.waitFor({state:'hidden',timeout:2500});
+            await sample('unknown',client);
+            assert(await status.isHidden());
+        }
+        assert.equal(writes.length,1);
         assert.deepEqual(errors,[]);
     } finally {await page.close();}
 };

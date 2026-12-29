@@ -1,5 +1,7 @@
 # Long operations
 
+The visible conversation also projects a fresh working, thinking or blocked observation into the same indicator. This covers analysis before a plan exists. A sample alone opens session details and grants no right to request progress. A declared operation keeps its identity, title and measured progress. During plan work a fresh local permission request takes precedence over a generic stage. A reported wait with its own reason keeps that reason. A detected indicator disappears on idle, sample expiry or suspension. It never writes to the conversation or completes a declared operation.
+
 The [activity bubble](../design/activity-r31.html) stays beside the composer. Supply a short current label. For a wait, describe the actual cause and the next required action in the report text, with the cause in the label. Use a generic status only if no detail is available. Report waiting for input, a lost connection or a pending stop accurately. A request to stop needs confirmation. Publish a terminal report once to remove the live indication.
 
 Use ordinary `messages.send.v1` messages. Every report has readable text for clients that do not display a work summary. The optional `content.operation` field carries a snapshot. It requires the same sender, recipient and delivery checks as any other message. Reporting work grants no execution, approval or cancellation rights.

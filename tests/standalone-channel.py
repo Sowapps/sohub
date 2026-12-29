@@ -121,6 +121,14 @@ def exercise(child, directory):
     assert 'private' not in notice['content']
     send('tools/list')
     tools = {item['name']: item for item in read()['result']['tools']}
+    for guide in (init['instructions'], tools['sohub_post']['description']):
+        assert 'reason and next action' in guide and 'percent unless measured' in guide
+        assert 'completed, failed or cancelled' in guide and 'GO answer' in guide
+    post = tools['sohub_post']['inputSchema']
+    assert set(post['required']) == {'reply', 'message'}
+    assert set(post['properties']['operation']['properties']) == {'state', 'title', 'label', 'percent'}
+    lot = tools['sohub_plan']['inputSchema']['properties']['plan']['properties']['lots']['items']
+    assert lot['properties']['style']['enum'] == ['regular', 'opening']
     assert set(tools) == {'sohub_post', 'sohub_question', 'sohub_plan', 'sohub_file',
                           'sohub_declare', 'sohub_tasks', 'sohub_task_update', 'sohub_peers', 'sohub_peer_send',
                           'sohub_photo', 'sohub_resolve', 'sohub_reactions', 'sohub_react'}

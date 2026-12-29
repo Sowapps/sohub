@@ -104,7 +104,7 @@ For an existing session without verified native permissions, use the documented 
 A client tool permission authorizes no plan, publication or change of contact. Explicit operator approval of the current proposal is required to start work. When an approval's scope is unclear, ask the operator before work.
 
 1. Call `sohub_status` to get your paired contact. After reading this guide, acknowledge the indicated final reply mode and explicit separate updates with `sohub_route` on that contact. This local routing check neither sends a message nor grants access. Repeat after any process, guide or contact change.
-2. Use `sohub_start` once for approved long work, `sohub_post` for authorized updates, [`sohub_plan` with `reply` for a mobile proposal](#proposing-a-plan) and `sohub_question` for a form. Supply the confirmed `contact`, a unique `request` UUID and UTC `expires_at`. Only retry the same intent with identical fields before expiry. A timeout alone cannot prove a failure. Never replay a final response.
+2. Use `sohub_start` once for approved long work, [`sohub_post` with `operation` for activity updates](#reporting-a-long-operation), [`sohub_plan` with `reply` for a mobile proposal](#proposing-a-plan) and `sohub_question` for a form. Supply the confirmed `contact`, a unique `request` UUID and UTC `expires_at`. Only retry the same intent with identical fields before expiry. A timeout alone cannot prove a failure. Never replay a final response.
 3. If the native server is absent or its permissions have not been verified, use the [one-shot call](#one-shot-call-without-native-tools) below, or the commands in this guide in the paired environment. Client permissions still apply.
 
 ### Reading a long mobile message
@@ -210,12 +210,19 @@ Use `sohub_reactions` to check the exact message and your current revision. Use 
 
 ## Reporting a long operation
 
-For an authorized [work report](protocol/operations.md), use `sohub_post` with a readable `message` and an `operation` object. Keep the usual [routing checks](#session-tools). For a plan, set `reply` to the outer UUID of the received structured GO answer on every report. The standalone Claude channel requires a received mobile parent. A report grants no approval or execution rights.
+**Use one `sohub_post` to update the activity bubble and tell the person what changed.** Include a readable `message` and an `operation` object in the same [authorized report](protocol/operations.md). For a plan, set `reply` to the outer UUID of the received structured GO answer every time. Never use the proposal, a quotation or an intermediate update as the parent. A report grants no approval or execution rights.
+
+In Codex and Claude, compare the fields your client offers with the server's `tools/list`. After the [usual routing checks](#session-tools), a successful `sohub_status` on an updated terminal bridge lists its loaded `sohub_post.operation` fields and `sohub_plan.plan.lots[].style` choices. The standalone Claude channel exposes the schemas through `tools/list` alone and requires a received mobile parent. A fresh one-shot server or an updated file cannot establish what an already running client offers. If the client lacks `operation`, report the gap and check the [permitted routes](#session-tools) before sending. Omit unsupported lot styles.
+
+Use `running` with a short `label` naming the current step. When blocked, use `waiting`, put the cause in the label and say why work stopped and who does what next in the message. These are the two content fields of one update. Add the parent and the routing fields for your client.
 
 ```json
-{"state":"running","label":"Checking folders","percent":40}
+{
+  "message": "The phone went offline during the check. Please reconnect it so I can resume.",
+  "operation": {"state": "waiting", "label": "Phone offline"}
+}
 ```
 
-The example shows the `operation` field. Use `running` or `waiting` while work continues. Report a percentage only when measured. Omitting `label` or `percent` clears that value. Send actions, attachments and forms separately. A final state of `completed`, `failed` or `cancelled` closes the operation. Keep any automatic terminal reply separate and avoid repeating its text.
+Include `percent` only for measured progress. Omitting `label` or `percent` clears that value. Send actions, attachments and forms separately. Close the bubble once with `completed`, `failed` or `cancelled` after confirming the outcome. A stop request alone cannot establish cancellation. Avoid repeating a report in chat or in the automatic terminal reply.
 
 Only a session authorized to initiate can open independent work. On a paired terminal, omit `reply` for that opening, include a fixed `title` in `operation` and keep the returned message UUID as `reply` for every subsequent report. Each update uses its own request UUID and the usual five-minute deadline. An uncertain retry keeps the original request, deadline and content.

@@ -557,15 +557,26 @@ def proposal(plan, commentary=None):
 
 OPERATION = {
     'type': 'object', 'additionalProperties': False, 'required': ['state'],
+    'description': 'Show progress in the activity bubble. For updates, reply to the GO answer or original opening.',
     'properties': {
-        'state': {'type': 'string', 'enum': ['running', 'waiting', 'completed', 'failed', 'cancelled']},
-        'title': {'type': 'string', 'minLength': 1, 'maxLength': 120},
-        'label': {'type': 'string', 'minLength': 1, 'maxLength': 120},
-        'percent': {'type': 'integer', 'minimum': 0, 'maximum': 100},
+        'state': {'type': 'string', 'enum': ['running', 'waiting', 'completed', 'failed', 'cancelled'],
+                  'description': 'Report the actual state. A stop request alone does not confirm cancellation.'},
+        'title': {'type': 'string', 'minLength': 1, 'maxLength': 120,
+                  'description': 'Fixed work title. Omit for a plan.'},
+        'label': {'type': 'string', 'minLength': 1, 'maxLength': 120,
+                  'description': 'Short current step or reason for waiting, e.g. Awaiting device connection.'},
+        'percent': {'type': 'integer', 'minimum': 0, 'maximum': 100,
+                    'description': 'Measured progress only. Omit when unknown.'},
     },
 }
-OPERATION_GUIDE = ('For a work report, use operation and reply directly to the original GO answer or opening. '
-                   'Report actual progress only. A terminal state closes the operation. No execution rights are granted.')
+OPERATION_GUIDE = (
+    'For authorized long work, update the activity bubble with sohub_post using message and operation. '
+    'For a plan always set reply to the outer UUID of the received structured GO answer. '
+    'Use state running with a short label naming the current step. When blocked use waiting, label the cause '
+    'and give the reason and next action in message. Omit percent unless measured. '
+    'Close once with completed, failed or cancelled after confirming the outcome. Never duplicate the update in chat. '
+    'Reporting grants no execution rights.'
+)
 
 
 def operation_report(value, opening=False):

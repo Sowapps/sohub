@@ -2,6 +2,7 @@
 """Offline exercises of the stdio MCP bridge, its caller check and launch options. No client or credentials."""
 import io
 from contextlib import redirect_stdout, redirect_stderr
+from copy import deepcopy
 import socket
 from threading import Thread
 import json
@@ -58,6 +59,17 @@ class Protocol(unittest.TestCase):
         self.assertIn(guide, answers[0]['result']['instructions'])
         descriptions = {entry['name']:entry['description'] for entry in answers[1]['result']['tools']}
         self.assertIn(guide, descriptions['sohub_plan'])
+        for help_text in (answers[0]['result']['instructions'], descriptions['sohub_post']):
+            for term in ('sohub_post', 'operation', 'GO answer', 'short label', 'waiting', 'reason and next action',
+                         'percent unless measured', 'completed', 'failed', 'cancelled', 'Never duplicate'):
+                self.assertIn(term, help_text)
+        schemas = {entry['name']:entry['inputSchema']['properties'] for entry in answers[1]['result']['tools']}
+        operation = schemas['sohub_post']['operation']
+        self.assertEqual(['state'], operation['required'])
+        self.assertEqual({'state', 'title', 'label', 'percent'}, set(operation['properties']))
+        self.assertIn('reason', operation['properties']['label']['description'])
+        lot = schemas['sohub_plan']['plan']['properties']['lots']['items']
+        self.assertEqual(['regular', 'opening'], lot['properties']['style']['enum'])
         self.assertEqual({'sohub_post', 'sohub_plan', 'sohub_start', 'sohub_status', 'sohub_file', 'sohub_message',
                           'sohub_declare', 'sohub_tasks', 'sohub_task_update', 'sohub_reactions', 'sohub_react',
                           'sohub_peers', 'sohub_peer_send', 'sohub_question', 'sohub_resolve', 'sohub_route'},
@@ -77,6 +89,29 @@ class Protocol(unittest.TestCase):
 
 
 class Dispatch(unittest.TestCase):
+    def test_status_uses_loaded_schemas(self):
+        tools = deepcopy(bridge['TOOLS'])
+        post = tools['sohub_post']['schema']['properties']
+        lot = tools['sohub_plan']['schema']['properties']['plan']['properties']['lots']['items']['properties']
+        with patch.dict(bridge, TOOLS=tools, run=lambda *_: (0, 'Paired')):
+            details = invoke('sohub_status', {})['content'][0]['text']
+            self.assertIn('sohub_post.operation: state, title, label, percent', details)
+            self.assertIn('sohub_plan.plan.lots[].style: regular, opening', details)
+            self.assertIn('reason and next action', details)
+            del post['operation']['properties']['label']
+            lot['style']['enum'] = ['regular']
+            details = invoke('sohub_status', {})['content'][0]['text']
+            self.assertIn('sohub_post.operation: state, title, percent', details)
+            self.assertNotIn('label', details)
+            self.assertNotIn('opening', details)
+            del post['operation'], lot['style']
+            details = invoke('sohub_status', {})['content'][0]['text']
+            self.assertIn('sohub_post.operation: absent', details)
+            self.assertIn('sohub_plan.plan.lots[].style: absent', details)
+            self.assertNotIn('reason and next action', details)
+            del tools['sohub_post'], tools['sohub_plan']
+            self.assertEqual(details, invoke('sohub_status', {})['content'][0]['text'])
+
     def test_operation_reports(self):
         args = route(message='Initial review')
         sent = []
@@ -375,7 +410,10 @@ class OneShot(unittest.TestCase):
                     ('sohub_peers', dict(contact=contact)),
                     ('sohub_peer_send', dict(args, dialogue_id=grant, text='One')))
         for name, arguments in requests:
-            self.assertEqual((0, 'Accepted é.'), self.run_call(self.input(dict(tool=name, arguments=arguments))), name)
+            expected = 'Accepted é.'
+            if name == 'sohub_status':
+                expected += '\n' + BRIDGE['activity_status']()
+            self.assertEqual((0, expected), self.run_call(self.input(dict(tool=name, arguments=arguments))), name)
         self.assertEqual(['status', 'post', 'plan', 'question', 'peers', 'peer-send'],
                          [argv[1] for argv, _ in self.calls()])
         self.assertEqual(['--mcp', 'post', contact, args['request'], args['expires_at']], self.calls()[1][0])
@@ -445,7 +483,9 @@ class OneShot(unittest.TestCase):
         path = self.input(dict(tool='sohub_status', arguments={}))
         done = sp.run([sys.executable, '-IB', str(self.server), 'call', str(path)], capture_output=True,
                       stdin=sp.DEVNULL, timeout=30)
-        self.assertEqual((0, 'Accepted é.\n'.encode(), b''), (done.returncode, done.stdout, done.stderr))
+        self.assertEqual((0, b''), (done.returncode, done.stderr))
+        self.assertTrue(done.stdout.decode().startswith('Accepted é.\n'))
+        self.assertIn(b'sohub_post.operation: state, title, label, percent', done.stdout)
         done = sp.run([sys.executable, '-IB', str(self.server), 'other'], capture_output=True, timeout=30)
         self.assertEqual(2, done.returncode)
 

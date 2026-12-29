@@ -80,7 +80,7 @@ $drawings = [
         'svg' => '<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>',
     ],
     'downChevron' => [
-        'uses' => ['details' => 'Toggle session details'], 'size' => 20,
+        'uses' => ['details' => 'Toggle session details or open work details'], 'size' => 20,
         'svg' => '<path d="m5 8 5 5 5-5"/>',
     ],
     'envelope' => [
@@ -120,7 +120,7 @@ $drawings = [
         'svg' => '<path d="M14 4h6v6M20 4 9 15M9 5H4v15h15v-5"/>',
     ],
     'pause' => [
-        'uses' => ['pause' => 'Pause live terminal updates'], 'dynamic' => true,
+        'uses' => ['pause' => 'Pause live terminal updates or indicate waiting work'], 'dynamic' => true,
         'svg' => '<path d="M8 5v14M16 5v14"/>',
     ],
     'person' => [

@@ -287,19 +287,7 @@ $('#draft')?.addEventListener('blur',cancelKeyboard);
 function controls() {
     if (!active || blocked) return;
     const chat = active;
-    const job=chat.point.archived_at ? null : chat.ongoing;
-    const indicator=$('#operationStatus');
-    indicator.hidden=!job;
-    indicator.disabled=!job || job.pending || !navigator.onLine || !canWrite(chat.point) || recovery.pending(chat);
-    const mode = job && (!navigator.onLine ? 'offline' : job.state);
-    if (job && indicator.dataset.state !== mode) indicator.dataset.state=mode;
-    const stage=job && ({approved:t.workApproved,running:t.workRunning,waiting:t.workWaiting})[job.state];
-    const value=job ? [job.label || stage,Number.isInteger(job.percent)?job.percent+' %':null,mode==='offline'?t.offlineMessage:null].filter(Boolean).join(' · ') : '';
-    if (indicator.textContent!==value) {
-        indicator.textContent=value;
-        indicator.title=job ? job.title+' · '+value : '';
-    }
-    indicator.onclick=()=>{ if (active===chat && chat.ongoing===job) attachments.quick(chat); };
+    showWork(chat);
     if ($('#sync')) $('#sync').disabled = chat.syncing && navigator.onLine;
     $('#older').hidden = !chat.cursor;
     const label = chat.gap ? t.between : t.older;

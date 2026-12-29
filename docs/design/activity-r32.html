@@ -1,0 +1,46 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Live activity</title>
+<style>
+:root{color-scheme:light dark;--paper:light-dark(#fff,#112532);--ink:light-dark(#133344,#edf6fb);--sea:light-dark(#006557,#7ce8d2);--blue:light-dark(#065f94,#8bcdf3);--faint:color-mix(in srgb,var(--blue) 8%,var(--paper));--wait:light-dark(#844800,#ffd58b)}
+*{box-sizing:border-box}
+body{margin:0 auto;background:var(--faint);font:16px/1.45 system-ui;color:var(--ink);max-width:480px}
+main{background:var(--paper);border-top:4px solid var(--blue);padding:16px 12px 12px;box-shadow:0 12px 38px #1231}
+header{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--faint);padding:0 6px 12px}
+strong{font-size:17px}small{display:block;color:var(--blue)}.avatar{display:grid;place-items:center;background:var(--faint);color:var(--blue);border-radius:50%;width:40px;height:40px;font-weight:bold}
+p{margin:32px 0 16px auto;width:fit-content;background:var(--blue);color:var(--paper);padding:10px 14px;border-radius:20px 20px 5px 20px}
+button,input{font:inherit;background:var(--paper);border:1px solid var(--blue);border-radius:21px;padding:8px 13px;color:inherit;min-height:44px}
+#chip{display:flex;align-items:center;font-size:14px;gap:10px;border:none;font-weight:600;max-width:100%;border-radius:18px 18px 18px 5px;color:var(--sea);background:color-mix(in srgb,currentColor 10%,var(--paper))}
+#chip[hidden],#chip:not(.wait) svg,#chip.wait i{display:none}
+#chip.wait{color:var(--wait)}i{border:2px solid currentColor;border-right-color:transparent;border-radius:50%;width:15px;height:15px}
+@media(prefers-reduced-motion:no-preference){i{animation:rotate .9s linear infinite}}
+@keyframes rotate{to{transform:rotate(360deg)}}
+input{width:100%;margin-top:10px;border-color:color-mix(in srgb,var(--ink) 32%,var(--paper))}
+section{display:flex;flex-wrap:wrap;gap:8px;padding:20px 12px}section button{font-size:14px;color:var(--blue)}section button[aria-pressed=true]{color:var(--paper);background:var(--blue)}
+</style>
+<main><header><span class="avatar">A</span><strong>Atlas · Codex<small id="state">Working</small></strong></header>
+<p>What changed since the last test?</p>
+<button id="chip"><i></i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 5v14M16 5v14"/></svg><span>Working</span></button>
+<input readonly placeholder="Message" aria-label="Message"></main>
+<section aria-label="Simulated events"></section>
+<script>
+const chip=document.querySelector('#chip'), state=document.querySelector('#state'), panel=document.querySelector('section');
+for (const [label,status,text,wait] of [
+ ['Detected','Working','Working'],['Agent update','Working','Comparing test results · 60 %'],
+ ['Blocked','Waiting','Local permission needed',true],['Resumed','Working','Checking the fix'],['Finished','Idle','']
+]) {
+ const button=document.createElement('button');
+ button.textContent=label;
+ button.onclick=()=>{
+  chip.hidden=!text;
+  state.textContent=status;
+  chip.classList.toggle('wait',!!wait);
+  chip.querySelector('span').textContent=text;
+  for(const other of panel.children) other.setAttribute('aria-pressed',String(other===button));
+ };
+ panel.append(button);
+}
+panel.firstChild.click();
+chip.onclick=()=>panel.children[1].focus();
+</script></html>

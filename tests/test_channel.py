@@ -123,7 +123,7 @@ class Channel(unittest.TestCase):
 
     def test_handshake_delivery_and_tools(self):
         self.request('notifications/initialized', notify=True)
-        self.request('initialize')
+        init = self.request('initialize')
         self.request('notifications/initialized', ['invalid'], notify=True)
         self.assertFalse(select.select([self.server.stdout], [], [], .25)[0])
         self.assertFalse(self.path.exists())
@@ -143,6 +143,11 @@ class Channel(unittest.TestCase):
         self.assertIn('sohub_task_update', tools)
         status = self.request('tools/call', dict(name='sohub_status'))
         self.assertIn('sohub_post', status['content'][-1]['text'])
+        for help_text in (init['instructions'], tools['sohub_post']['description'], status['content'][0]['text']):
+            self.assertIn('reason and next action', help_text)
+            self.assertIn('cancelled after confirming', help_text)
+        self.assertIn('operation', tools['sohub_post']['inputSchema']['properties'])
+        self.assertIn('sohub_plan.plan.lots[].style: regular, opening', status['content'][0]['text'])
         args = dict(contact=self.contact, request=str(uuid.uuid4()), expires_at='2030-01-01T00:00:00Z',
                     reply=self.packet['message'], message='Answer')
         posted = self.request('tools/call', dict(name='sohub_post', arguments=args))
