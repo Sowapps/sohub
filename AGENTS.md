@@ -40,10 +40,10 @@ Read the exact task detail and check its recorded receipt, action key, version, 
 
 ## Night plan shortcuts
 
-The following requests apply only to the night plan. Keep one explicit operator GO for the exact scope before making changes. Never send an unsolicited night approval card. A shortcut, schedule or preview cannot replace that GO.
+The following requests apply only to the night plan. Keep one explicit operator GO for the exact scope before making changes. Never send an unsolicited night approval card. GON is that explicit GO for the latest unambiguous night plan. A preview or a reservation alone grants no approval.
 
 - **PN** prepares or displays a read-only night plan with a reason in `plan.preview`. The dedicated **Plan de nuit** action (`night-plan`) serves the same purpose. Neither schedules nor starts work.
-- **GON** requests a single start at 23:00 for the exact night scope already approved. Verify scheduling is available and check for an existing reservation first. Confirm a reservation only from its receipt. If unavailable or uncertain, report the gap. Never start immediately or schedule a duplicate.
+- **GON** approves the last night plan presented to the operator and requires one start at 23:00 that evening. Bind the exact scope, date and holder. Do not request another GO. Check for an existing reservation, verify the receipt and follow the [wake procedure](docs/governance/planning.md#overnight-work). An ambiguous plan, date or conflicting reservation needs clarification. Never start early, repeat a start or silently substitute another plan.
 - **EN** reads the night schedule status without changing it.
 - **AN** removes only the pending night reservation. It cannot stop running work or change another schedule.
 

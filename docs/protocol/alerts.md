@@ -140,3 +140,40 @@ never a grant. When a dialog covers the alert, retain only the address and
 category in memory. Recheck the contact and the exact message on close.
 Do not announce a resolved question or steal focus from the form.
 See [inbox journeys](../../tests/access/inbox.cjs).
+
+## Android channel decision · design only
+
+The installed wrapper declares `DelegationService` in the Android manifest.
+The worker uses [showNotification](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerRegistration/showNotification)
+with a contact tag and structured state. It does not choose an Android channel.
+The [delegation API](https://developer.android.com/reference/androidx/browser/trusted/TrustedWebActivityService)
+receives a channel name from the browser. A single category in Android settings
+is consistent with that path. The exact label on a handset still needs to be
+observed. Browser installations and delegated notifications can have different owners.
+
+Give users one useful distinction. Someone who mutes ordinary traffic should
+still be able to hear a question that needs an answer. Evaluate just these
+two [Android channels](https://developer.android.com/develop/ui/views/notifications/channels).
+
+| Proposed channel | Eligibility | Never promote |
+| --- | --- | --- |
+| Messages | Ordinary conversation, attachments, download links, final results | A file or a failure without a requested response |
+| Action required | An active request for a human decision, including permissions, questions and plan approval | Read-only plan, revoked or answered request, passive wait |
+
+Notes and routine progress remain silent. Existing quota routing stays independent.
+Keep the session title, privacy policy, one live alert per contact and exact
+tap target. Never infer intent from the text, icon or translated channel name.
+A category selects a user preference. It cannot grant consent or override mute.
+
+Before introducing a setting, prove reliable delivery of the structured class
+through the actual browser and wrapper. Keep today's path when the class cannot
+be identified. A second sender could duplicate alerts. Avoid it. Preserve
+existing user choices during upgrade, including previous opt-outs.
+
+Run `node tests/access/worker.cjs` to check the web baseline. Separately, on
+both reference handsets, compare a browser installation with the signed wrapper.
+Record the owner and channel of each notice. Mute Messages and send a file,
+a question, a newer ordinary message, then resolve the question on another
+device. Check the question still alerts once, survives the later message and
+retires without a second sound. Repeat with both muted and with the conversation
+visible. These are future device tests, not evidence of native routing today.

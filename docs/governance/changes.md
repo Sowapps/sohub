@@ -1,6 +1,10 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 29 December 2026 · A single approval for the night
+
+The operator clarified that [GON](../../AGENTS.md#night-plan-shortcuts) both approves the presented night scope and sets a single 23:00 start. This supersedes the requirement for a separate prior GO. Both supervisors apply the same meaning. The [waiting procedure](planning.md#overnight-work) distinguishes a live turn from a persistent scheduler. The first live sleep exercise resumed after an intervening message with one start. Check S64–S72 in [the blind comparison](authoring.md) and verify that neither duplicate delivery nor early wake creates another execution.
+
 ## 29 December 2026 · Progress messages, supervisor actions and the night plan
 
 The operator changed the reporting schedule for all supervisors using Codex or Claude. To keep transitions visible without repeated messages, the [shared communication rule](../../AGENTS.md#operator-communication) replaces the earlier instruction to report at each significant change and within five minutes. Report at each lot start and end, combine adjacent boundaries and otherwise report every 20 minutes, including waits. The [example](planning.md#during-execution-and-at-closure) separates reporting from operator replies, transport expiry and live status freshness. Review message timing manually against the private lot record. Compare [S54–S57](authoring.md#situations).
