@@ -1,0 +1,196 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Étapes dans la conversation</title><style>/* @author Florent HAZARD <f.hazard@sowapps.com> */
+:root {
+    /* Boréal. The theme preference resolves System before the first paint. */
+    color-scheme: light;
+    --floor: #edf5f8;
+    --surface: #ffffff;
+    --ink: #122f40;
+    --primary: #075e93;
+    --success: #066659;
+    --attention: #934800;
+    --critical: #b72152;
+    --terminal: #0b1821;
+    --on-terminal: #eaf6ff;
+    --scrim: rgb(11 24 33 / 45%);
+    --bg: var(--floor);
+    --card: var(--surface);
+    --brand: var(--primary);
+    --accent: var(--primary);
+    --muted: color-mix(in srgb,var(--ink) 75%,var(--surface));
+    --line: color-mix(in srgb,var(--ink) 15%,var(--surface));
+    --border: color-mix(in srgb,var(--ink) 61%,var(--surface));
+    --soft: color-mix(in srgb,var(--primary) 12%,var(--surface));
+    --quiet: color-mix(in srgb,var(--success) 10%,var(--surface));
+    --shade: color-mix(in srgb,var(--ink) 8%,transparent);
+    --band: linear-gradient(110deg,var(--primary),var(--success));
+    --caution: color-mix(in srgb,var(--attention) 8%,var(--surface));
+    --danger: color-mix(in srgb,var(--critical) 8%,var(--surface));
+    --hover: color-mix(in srgb,var(--primary) 6%,var(--surface));
+    --strong: color-mix(in srgb,var(--primary) 75%,var(--ink));
+    --thread: color-mix(in srgb,var(--floor) 75%,var(--surface));
+    accent-color: var(--accent);
+    font: 100% system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --width: 480px;
+    color: var(--ink);
+    background: var(--bg);
+    scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom));
+}
+:root[data-mode=dark] {
+    color-scheme: dark;
+    --floor: var(--terminal);
+    --surface: #142732;
+    --ink: var(--on-terminal);
+    --primary: #7dceff;
+    --success: #57debf;
+    --attention: #ffbe72;
+    --critical: #ff93ad;
+}
+* { box-sizing: border-box }
+a { color: var(--accent) }
+dialog { color: var(--ink); background: var(--card) }
+body, p { margin: 0 }
+[hidden] { display: none !important }
+button, input, textarea { font: inherit; color: inherit; background: none; border: 0; min-width: 0 }
+button, a { cursor: pointer; touch-action: manipulation }
+button { font-size: .875rem; font-weight: 700; min-height: 44px; padding: 9px 14px; border-radius: 10px }
+button:disabled, input:disabled { cursor: default; opacity: .6 }
+button:not(:disabled):hover { background: var(--hover) }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
+h1:focus { outline: 0 }
+.shell { max-width: var(--width); min-height: 100dvh; margin: auto; background: var(--card) }
+header, .heading, .row, #searchBox, .compose, .tabs { display: flex; align-items: center }
+header, .heading { justify-content: space-between; gap: 8px }
+header { border-top: 4px solid transparent; background: var(--band) top / 100% 4px no-repeat border-box; padding: 14px 18px 10px }
+.brand { color: var(--brand); text-decoration: none; font-size: 1.25rem }
+.brand span { color: var(--muted) }
+.who { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--card) }
+.who svg, .tabs svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8 }
+main { padding: 4px 18px calc(90px + env(safe-area-inset-bottom)) }
+h1 { font-size: 1.375rem; margin: 10px 0 4px; overflow-wrap: anywhere }
+h2 { font-size: .9375rem; margin: 22px 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em }
+#refresh, #sync { display: grid; place-items: center; color: var(--muted); padding: 10px 12px; margin-right: -12px }
+#searchBox { margin: 6px 0; gap: 8px; padding: 0 10px; border: 1px solid var(--border); border-radius: 10px; color: var(--muted) }
+#searchBox input { flex: 1; min-height: 42px; color: var(--ink) }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
+#feedback:not(:empty), #notice:not(:empty), #network { color: var(--muted); font-size: .875rem; padding: 12px 0 }
+#network { background: var(--hover); color: var(--ink); margin-bottom: 10px; padding: 12px; border: 1px solid var(--accent); border-radius: 14px }
+.row { width: 100%; padding: 12px 0; text-align: left; gap: 12px; border-bottom: 1px solid var(--line); border-radius: 0; font-weight: 400 }
+.dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--border) }
+.dot[data-state="online"] { background: var(--success) }
+.dot[data-state="busy"] { background: var(--attention) }
+.detail { flex: 1; display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere }
+strong { font-size: 1rem; font-weight: 700 }
+small, .identifier { color: var(--muted); font-size: .8125rem; font-weight: 400 }
+.identifier { overflow-wrap: anywhere }
+.row .identifier { font-size: .75rem; border: 1px solid var(--line); border-radius: 8px; padding: 2px 6px }
+#directory[data-view=devices] :is(#searchBox,#sessionFilter,#placeFilter,#placeStatus) { display:none }
+.row.deviceReport { display:block; padding:8px 0; overflow-wrap:anywhere; line-height:1.45 }
+.deviceReport summary { cursor:pointer; padding:10px 0; min-height:44px; font-weight:700 }
+.deviceReport summary::marker { color:var(--accent) }
+.deviceReport dl { display:grid; grid-template-columns:42% minmax(0,1fr); gap:8px 12px; font-size:.875rem; margin:6px 0 10px }
+.deviceReport dd { margin:0 }
+.deviceReport dt, .deviceReport small { color:var(--muted); font-size:.875rem }
+.deviceReport small { display:block }
+#more, #back, #check, #older { color: var(--accent) }
+#back { margin: 0 0 -4px -14px }
+#syncStatus { color: var(--muted); font-size: .875rem }
+#history { margin-top: 10px; background: var(--thread) }
+article { background: var(--soft); border-radius: 14px; padding: 10px 12px; margin: 8px 0 8px auto; max-width: 85%; font-size: .9375rem; line-height: 1.35 }
+article.incoming { margin-left: 0; margin-right: auto; background: var(--card) }
+article p { overflow-wrap: anywhere; white-space: pre-wrap }
+article small { display: block; margin-top: 4px; font-size: .75rem; color: var(--muted) }
+article blockquote { margin: 0 0 8px; padding-left: 10px; border-left: 3px solid var(--accent); color: var(--muted); font-size: .8125rem; overflow-wrap: anywhere }
+article blockquote > span:first-child { display: block; font-weight: 700 }
+.compose { gap: 8px; margin-top: 12px; align-items: flex-end }
+textarea { flex: 1; font-size: 1rem; line-height: 22px; min-height: 44px; max-height: 9rem; field-sizing: content; border: 1px solid var(--border); border-radius: 10px; resize: vertical; padding: 10px }
+.primary { background: var(--accent); color: var(--card) }
+.primary:not(:disabled):hover { background: var(--strong) }
+.tabs {
+    position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: var(--width);
+    border-top: 1px solid var(--line); background: var(--card); padding-bottom: env(safe-area-inset-bottom);
+}
+.tabs button { flex: 1; padding: 10px 0 12px; font-size: .75rem; font-weight: 600; color: var(--muted) }
+.tabs svg { display: block; margin: 0 auto 3px }
+.tabs [aria-current] { color: var(--accent) }
+.end { padding: 32px; text-align: center }
+.level{display:flex;align-items:center;gap:12px;padding:8px 14px;font-size:14px}.level select{min-width:0;flex:1;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--surface);color:var(--ink)}
+</style>
+<style>
+*{box-sizing:border-box}body{display:block;max-width:480px;margin:auto;background:var(--floor);color:var(--ink);height:auto;font:16px/1.4 system-ui}
+nav,header,article,footer,dialog{background:var(--surface)}nav,header,footer,.step,.meta{display:flex;align-items:center;gap:8px}
+nav{padding:7px;gap:2px;background:var(--terminal);border-radius:0 0 15px 15px}
+button{color:inherit;border:0;background:transparent;cursor:pointer;padding:0;min-height:44px;font:inherit}
+nav button{flex:1;color:var(--on-terminal);font-size:13px;border-radius:10px;font-weight:600}nav button[aria-pressed=true]{background:var(--surface);color:var(--ink)}
+header{justify-content:flex-start;border-top:4px solid var(--primary);padding:10px 12px;gap:12px}header b{font-size:17px}small,time{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}small{display:block}
+svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+article{border-radius:16px 16px 16px 4px;margin:12px 10px;padding:9px 13px;width:fit-content;max-width:90%}
+.mine{margin-left:auto;background:var(--soft);border-radius:16px 16px 4px 16px}
+.meta{margin-top:5px;justify-content:flex-end}
+.step{font-size:14px;font-weight:600;margin:7px 10px;padding:0 10px;width:fit-content;max-width:calc(100% - 20px);height:3.25rem;border-radius:14px;text-align:left;transition:background .22s ease,color .22s ease}
+.step span{min-width:0;font-size:13px;line-height:1.125rem}
+.step strong,.step .caption{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.step strong{font-size:14px}
+.step time{font-weight:400;padding-left:4px;flex:none}.step svg:last-child{width:15px}
+.pending{color:var(--primary);background:var(--soft)}
+.blocked{color:var(--attention);background:var(--caution)}
+.done,.past{color:var(--success);background:var(--quiet)}
+.failed{color:var(--critical);background:var(--danger)}
+.pending svg:first-child{animation:roll 1.4s linear infinite}
+@keyframes roll{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.pending svg{animation:none}}
+footer{padding:12px;color:var(--muted);margin:14px 0}footer span{flex:1;border:1px solid var(--line);border-radius:24px;padding:9px 14px}
+dialog{color:var(--ink);border:0;border-radius:20px;padding:18px;width:min(92vw,400px)}dialog::backdrop{background:var(--scrim)}dialog button{background:var(--soft);border-radius:12px;display:block;width:100%;margin-top:10px}
+h2{font-size:17px;margin:0}p{font-size:15px}main{overflow:visible;display:block;height:auto;padding:2px 0}
+</style>
+<nav aria-label="Exemples"><button>En cours</button><button>Blocage</button><button>Terminé</button><button>Échec</button></nav>
+<label class="level">Suivi <select id="level"><option value="lot">Par lot</option><option value="plan">Par plan</option><option value="server">Réglage du serveur · par lot</option></select></label>
+<header><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg><div><b>ADP SoHub Codex</b><small id="state"></small></div></header>
+<main id="steps"></main>
+<footer><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Message</span><svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></footer>
+<dialog><h2></h2><p></p><button id="action"></button><button onclick="this.parentNode.close()">Fermer</button></dialog>
+<script>
+const icons={past:'M5 12l5 5L20 6',pending:'M20 8a9 9 0 1 1-8-5',blocked:'M6 4v16M15 4v16',done:'M5 12l5 5L20 6',failed:'M5 5l14 14M19 5 5 19',next:'M9 5l7 7-7 7'};
+const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[k]+'"/></svg>';
+const panel=document.querySelector('dialog'),buttons=Array.from(document.querySelectorAll('nav button'));
+function message(text,time,mine=false){
+ const row=document.createElement('article');
+ if(mine)row.className='mine';
+ row.innerHTML=text+'<div class="meta"><time>'+time+'</time></div>';
+ steps.append(row);
+}
+function report(kind,text,time,detail,id='now'){
+ const row=document.getElementById(id)||document.createElement('button');
+ row.id=id;row.className='step '+kind;
+ const title=level.value==='plan'?'Suivi de jour':id==='past'?'Lecture sans saut':'Alertes';
+ row.innerHTML=icon(kind)+'<span><strong>'+title+'</strong><span class="caption">'+text+'</span></span><time>'+time+'</time>'+(kind==='blocked'?icon('next'):'');
+ row.onclick=()=>{
+   panel.querySelector('h2').textContent=title+' · '+text;
+   panel.querySelector('p').textContent=detail;
+   action.hidden=!['pending','blocked'].includes(kind);
+   action.textContent=kind==='blocked'?'Autoriser une fois · démo':'Demander l’avancement · démo';
+   action.onclick=()=>{if(kind==='blocked'){panel.close();show(2)}else{action.hidden=true;panel.querySelector('p').textContent='Demande envoyée · simulation'}};
+   panel.showModal();
+ };
+ if (!row.isConnected) steps.append(row);
+}
+let position=0;
+function show(index){
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
+ document.querySelector('#state').textContent=['Plan en cours','Réponse attendue','Disponible','En pause'][index];
+ position=index;
+ if(!steps.childElementCount){
+   message('GO pour le plan de jour','16:01',true);
+   if(level.value!=='plan')report('past','5 parcours vérifiés','16:09','Les cinq parcours passent, y compris au ralenti.','past');
+   message('Et si une image arrive plus tard ?','16:10',true);
+   message('Le passage que tu lis reste en place.','16:11');
+ }
+ if(index===0)report('pending','Mode silencieux · 40 %','16:12','Je vérifie le passage aux paramètres. Fin prévue à 16 h 30.');
+ if(index===1)report('blocked','Accord requis · Android','16:16','Exemple de demande · Lancer le test sur le téléphone de recette.');
+ if(index===2)report('done','Tests terminés','16:24','Les six parcours ont été vérifiés. Aucune action en attente.');
+ if(index===3)report('failed','Téléphone hors ligne','16:17','Le test Android a été interrompu. Il restera à le relancer.');
+}
+level.onchange=()=>{steps.replaceChildren();show(position)};
+buttons.forEach((b,i)=>b.onclick=()=>show(i));show(0);
+</script></html>

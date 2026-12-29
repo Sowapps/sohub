@@ -278,3 +278,9 @@ Show the latest existing request for this action version separately from the for
 ## [Session controls and read-only plans](pilotage-r36.html)
 
 Render message links inline. The user's external link preference applies to the original link. Keep protected destinations on their existing path. Place compact terminal and cancel controls beside each other close to quota, ahead of settings. Hide terminal controls on workstation channels with no terminal. Always retain Cancel on terminal sessions, including during unknown activity or without capture. Keep the tracking caller and its reading position on Back. A consultation shows the latest known result with its age. Requesting an update is a separate gesture. A preview keeps a visibly disabled GO with its reason directly below. Unavailable scheduling explains why, without offering a false confirmation.
+
+## Progress in the conversation
+
+[Fixed-height lot states](etapes-r35-bleu.html) is a proposal awaiting visual approval. Keep the current renderer until approval. A plan start alone is insufficient.
+
+Reserve one entry at the chronological position of each lot. Update its short description and icon in place, keeping a two-line height even for a short label. Use informational blue for active work and pair color with a distinct status icon. Keep an ordinary response separate. With lot-level reporting selected, a refresh or a repeated event must not add another entry. Expose a current blocker directly on the affected entry and through the session menu. Never reactivate an obsolete decision from history. Verify both themes, all states, larger text, multiple lots interleaved with replies and a reconnect before accepting implementation.
