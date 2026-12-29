@@ -16,7 +16,7 @@ $push = new class implements PushSubscriptions, PushRecovery, PushNotices {
     public function current(string $context, string $endpoint, array $notices): array
     {
         $this->checks[] = [$context,$endpoint,$notices];
-        return [true,false];
+        return [true,false,true];
     }
 
     public function recover(string $context, string $endpoint, string $previous = ''): array
@@ -84,8 +84,11 @@ $f->check($worker('current',['notices'=>$visible])->getStatusCode()===403
     && $browser($stale,'current',['notices'=>$visible])->getStatusCode()===403 && !$push->checks,
     'Only the current exact view can revalidate displayed notifications');
 $response = $browser($phone,'current',['notices'=>$visible]);
-$f->check($response->getStatusCode()===200 && json_decode($response->getContent(),true)===['current'=>[true,false]]
-    && $push->checks===[[$phone,'https://push.test/device',$visible]],'The visibility port returns flags only');
+$answer=json_decode($response->getContent(),true);
+$f->check($response->getStatusCode()===200 && $answer['current']===[true,false]
+    && $answer['restore_reply']===[1] && $answer['reply_title']==='Action required · Reply requested'
+    && $push->checks===[[$phone,'https://push.test/device',[...$visible,['kind'=>'reply','contact'=>$visible[1]['contact']]]]],
+    'Only promote a still pending question under a cleared permission at that same index');
 $f->check($worker('wake', ['request_id'=>$wakeId])->getStatusCode() === 200
     && $worker('wake', ['request_id'=>null])->getStatusCode() === 400
     && $browser($stale, 'wake')->getStatusCode() === 403

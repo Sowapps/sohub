@@ -140,10 +140,25 @@ async function recheck(list,endpoint) {
             return null;
         }
         if (response.status!==200) return null;
-        const {current} = await response.json();
+        const {current,restore_reply:restore=[],reply_title:title} = await response.json();
         if (!Array.isArray(current) || current.length!==list.length || !current.every(flag=>typeof flag==='boolean')) return null;
+        if (restore.length && (await wakeSubscription())?.endpoint!==endpoint) return null;
+        const valid = list.filter((_,index)=>current[index]);
         for (const [index,item] of list.entries()) if (!current[index]) item.close();
-        return list.filter((_,index)=>current[index]);
+        for (const index of restore) {
+            const notice = list[index];
+            if (!notice || current[index] || kindOf(notice)!=='permission' || !title) continue;
+            const contact = notice.data.contact;
+            if (valid.some(item=>item.data.contact===contact && priority(kindOf(item))>0)) continue;
+            // Replace the same tag without a second sound. No push contents
+            // or cached verdicts are needed to reconstruct the pending action.
+            await self.registration.showNotification(notice.title || 'SoHub',
+                {body:title, badge:'/app/notice-sh.png', icon:'/app/notice-reply.png',
+                    tag:contact, renotify:false, data:{view,contact}});
+            const promoted=(await displayed()).find(item=>item.tag===contact && item.data.view===view && kindOf(item)==='reply');
+            if (promoted) valid.push(promoted);
+        }
+        return valid;
     } catch { return null; }
 }
 
@@ -191,7 +206,7 @@ async function show(alert,endpoint) {
         if (!current || (await wakeSubscription())?.endpoint!==endpoint) return;
         const keep = current.sort(strongest)[0];
         if (keep!==incoming) {
-            for (const item of previous) if (item!==keep) item.close();
+            for (const item of previous) if (item!==keep && item.tag!==keep?.tag) item.close();
             return;
         }
     }

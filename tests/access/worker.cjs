@@ -13,14 +13,14 @@ const registration = {
     getNotifications: async () => [...visible],
     showNotification: async (name, value) => {
         for (const prior of visible) if (prior.tag===value.tag) prior.close();
-        const notice = {name,...value,close:()=>visible.delete(notice)};
+        const notice = {name,title:name,...value,close:()=>visible.delete(notice)};
         visible.add(notice);
         alerts.push(notice);
     }
 };
 const self = {location:{origin:'https://hub.test'},registration, addEventListener: (name, callback) => { listeners[name] = callback; }};
 const checks=[];
-let flags=[];
+let flags=[], promote=[];
 const wakes=[], saved=new Map();
 const storage = {put:async(k,v)=>saved.set(k,await v.text()), delete:async k=>saved.delete(k)};
 const context = {
@@ -36,7 +36,7 @@ const context = {
         if (JSON.parse(options.body).action==='current') {
             checks.push([options.headers['X-SoHub-View'],JSON.parse(options.body)]);
             if (flags===null) throw Error('Offline');
-            return {status:200,json:async()=>({current:flags})};
+            return {status:200,json:async()=>({current:flags,restore_reply:promote,reply_title:'Action'})};
         }
         wakes.push(JSON.parse(options.body).request_id);
         calls++;
@@ -201,6 +201,34 @@ function fire(name, notification) {
     await review();
     assert.equal(visible.size,0);
     assert.equal(checks.at(-1)[1].notices[0].kind,'permission');
+    for (const permissionFirst of [true,false]) {
+        flags=[true,true];
+        for (const permission of [permissionFirst,!permissionFirst]) {
+            result={name:'Twin',title:permission?'Permission':'Action',view:'viewer',contact:'peer',
+                intervention:permission,reply:!permission};
+            await fire('push');
+        }
+        assert.equal(active('peer')[0].body,'Permission');
+        // Restart with only the browser registration and a fresh server check.
+        vm.runInNewContext(fs.readFileSync(__dirname + '/../../web/worker.js', 'utf8'), {...context});
+        promote=[0];
+        if (permissionFirst) {
+            flags=[false,true];
+            result={name:'Twin',title:'Info',view:'viewer',contact:'peer'};
+            await fire('push');
+        } else {
+            flags=[false];
+            await review();
+        }
+        assert.equal(active('peer').length,1);
+        assert.equal(active('peer')[0].body,'Action');
+        assert.equal(active('peer')[0].title,'Twin');
+        assert.equal(active('peer')[0].renotify,false);
+        promote=[];
+        flags=[false];
+        await review();
+        assert.equal(active('peer').length,0);
+    }
     // Crossed pushes still leave one current action and preserve other conversations.
     result={name:'Twin',title:'Action',view:'viewer',contact:'one',reply:true};
     await fire('push');

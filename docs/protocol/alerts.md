@@ -14,8 +14,11 @@ message identifier belongs on the lock screen.
 On a visible page, receipt, resume or change, the worker can recheck displayed
 alerts. It sends the original view header, subscription endpoint and up to
 16 pairs of contact and category to the existing push endpoint with action
-`current`. The response contains only validity flags in the same order. No
-wake, receipt or read is consumed. A deferred receipt keeps an alert eligible.
+`current`. The response contains validity flags in the same order. A cleared
+permission may also return its index in `restore_reply` and a generic localized
+`reply_title` when a question still needs an answer. Restore that alert silently
+on the same conversation even after a worker restart. No wake, receipt or read
+is consumed. A deferred receipt keeps an alert eligible.
 Opening the message, resolving or replacing a request, expiry and loss of
 access retire the corresponding category. A disconnected device can retain a
 stale notification until its next authorized check.

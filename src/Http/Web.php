@@ -78,7 +78,26 @@ final readonly class Web
                         throw Fault::invalid();
                     }
                 }
-                $result = ['current'=>$this->push->current($id, $endpoint, $notices)];
+                // A higher-priority permission may have hidden a question.
+                // Check both in one read, even after the worker has restarted.
+                $checks = $notices;
+                $under = [];
+                foreach ($notices as $index => $notice) {
+                    if ($notice['kind'] !== 'permission') continue;
+                    $under[$index] = count($checks);
+                    $checks[] = ['kind'=>'reply', 'contact'=>$notice['contact']];
+                }
+                $flags = $this->push->current($id, $endpoint, $checks);
+                $result = ['current'=>array_slice($flags, 0, count($notices))];
+                foreach ($under as $index => $reply) {
+                    if (!$flags[$index] && $flags[$reply]) {
+                        $result['restore_reply'][] = $index;
+                    }
+                }
+                if (isset($result['restore_reply'])) {
+                    $language = $request->getPreferredLanguage(['en','fr']);
+                    $result['reply_title'] = json_decode(file_get_contents(self::ROOT.'locales/'.$language.'.json'), true)['pushReply'];
+                }
             } elseif ($data['action'] === 'recover' || ($data['action'] === 'wake' && array_key_exists('request_id', $data))) {
                 if (!$this->push instanceof PushRecovery) throw Fault::denied();
                 if ($data['action'] === 'wake') {
