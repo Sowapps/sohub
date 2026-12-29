@@ -152,11 +152,19 @@ module.exports = async function terminalLive(context,base) {
         await menu.waitFor();
         response = 'unavailable';
         await page.clock.fastForward(11000);
-        await page.getByText(t.terminalLiveFailed).waitFor();
+        await page.getByText(t.terminalRetry.replace('{seconds}','2')).waitFor();
         assert(await menu.isVisible() && await image.isVisible());
         await page.keyboard.press('Escape');
         assert.equal(await album(),0,'A failed refresh never saves the selected frame');
         response = 'ready';
+        const failed = calls.length;
+        const stale = await image.getAttribute('src');
+        await page.clock.fastForward(2100);
+        await page.waitForFunction(old=>{
+            const photo = document.querySelector('#terminalImage');
+            return photo.src && photo.src!==old && photo.naturalWidth>0;
+        },stale);
+        assert.deepEqual(calls.slice(failed),['POST','GET'],'Resume the same viewer after a temporary fault');
         const reads = calls.length;
         await press(image);
         await page.keyboard.press('Escape');

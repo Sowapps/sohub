@@ -26,6 +26,8 @@ function liveTerminal({frame,eligible,dialog,status,interval,viewport,img,zoom,t
     actions.append(play);
 
     let current, job, timer, progress, source, picture, started, minimum;
+    let failures = 0;
+    const retrySeconds = [2,5,15,60];
     const valid = () => current && current.chat===active && active.visit===current.visit &&
         active.authorized && active.point.id===current.contact && eligible(active.point) &&
         !blocked && dialog.open && !lateRead(current.epoch);
@@ -87,7 +89,7 @@ function liveTerminal({frame,eligible,dialog,status,interval,viewport,img,zoom,t
         minimum = 1;
         const read = job = new AbortController();
         const deadline = seconds => setTimeout(()=>read.abort(),seconds*1000);
-        let limit = deadline(30);
+        let limit = deadline(27);
         controls(true);
         countdown();
         status.textContent = source ? t.terminalLive+stamp() : t.terminalWaiting;
@@ -101,7 +103,7 @@ function liveTerminal({frame,eligible,dialog,status,interval,viewport,img,zoom,t
             };
             const defer = seconds => {
                 clearTimeout(limit);
-                limit = deadline(seconds+30);
+                limit = deadline(seconds+27);
             };
             const blob = await frame(current.contact,{signal:read.signal,valid,pace,defer});
             if (job!==read) return;
@@ -117,23 +119,33 @@ function liveTerminal({frame,eligible,dialog,status,interval,viewport,img,zoom,t
             if (previous) URL.revokeObjectURL(previous);
             viewport.hidden = false;
             picture = {blob,at:new Date()};
+            failures = 0;
             job = null;
             schedule();
         } catch (error) {
             if (job!==read) return;
             if (!valid()) return dismiss();
+            const temporary = read.signal.aborted || error instanceof TypeError || error.status >= 500;
             halt();
             // A transient failure must not discard a selected frame mid-menu.
             // An access refusal still invalidates both image and menu immediately.
             if (!document.querySelector('#itemMenu[open][data-picture="terminal-picture"]')
-                || !(error instanceof TypeError || error.status >= 500)) forget();
-            status.textContent = t.terminalLiveFailed;
+                || !temporary) forget();
+            if (!temporary) {
+                status.textContent = t.terminalLiveFailed;
+                return;
+            }
+            const delay = retrySeconds[Math.min(failures++,retrySeconds.length-1)];
+            status.textContent = t.terminalRetry.replace('{seconds}',String(delay));
+            controls(true);
+            timer = setTimeout(next,delay*1000);
         } finally {
             if (pending) URL.revokeObjectURL(pending);
             clearTimeout(limit);
         }
     }
     function start(chat) {
+        failures = 0;
         current = {chat,visit:chat.visit,contact:chat.point.id,epoch:startRead()};
         play.hidden = interval.hidden = help.hidden = false;
         zoom.setAttribute('aria-describedby',help.id);
@@ -149,7 +161,7 @@ function liveTerminal({frame,eligible,dialog,status,interval,viewport,img,zoom,t
                 period = seconds;
                 try { localStorage.setItem(key,String(period)); } catch {}
                 controls(!!job || timer!=null);
-                if (timer!=null) schedule();
+                if (timer!=null && !failures) schedule();
                 else if (job) countdown();
             },
         })),t.terminalSlowHelp,'terminal-period');

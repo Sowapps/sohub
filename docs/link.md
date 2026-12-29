@@ -212,6 +212,8 @@ A still authorized paired agent can answer a previously transmitted request even
 
 ## Temporary terminal images · v1.1.0-r1
 
+Since v1.2.0-r33 a local check and a frame each have two seconds, in slices of up to four milliseconds per relay pass. When the renderer fails the relay stops advertising and checks again after 2, 5, 15 and then 60 seconds. A successful check restores eligibility only. The next ticket must supply a fresh frame. No failed ticket is replayed. A live viewer retries temporary failures while visible. Pause, dismissal and denial stop retries. See [renderer recovery](../tests/renderer.py).
+
 Set `SOHUB_SESSION_CAPTURE=1` alongside `SOHUB_SESSION_SHARING=1` only on a trusted host where the registering device may inspect the visible contents of the pinned agent pane. The two managed development launchers opt in. Standalone links default to off. This is separate from sharing messages and uploading a photo. Turning off automatic dialogue publication does not turn off capture. To withdraw support, remove the host opt-in and restart the verified link. A powered-down or unsupported host stops advertising within 20 seconds.
 
 The optional renderer runs locally with Python 3, Pillow and regular and bold DejaVu Sans Mono. Check with `python3 -IB scripts/snapshot.py --check` under the link runtime. Missing support must leave ordinary chat usable. Only the current grid (up to 400 columns and 150 rows) is rendered. A pane can be detached or in a background window. The image can contain sensitive text, including local drafts, prompts and credentials. It excludes other panes, scrollback and the surrounding desktop. Cursor, glyphs and colors may differ. Both viewers are read-only.

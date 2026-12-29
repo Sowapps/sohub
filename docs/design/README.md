@@ -1,5 +1,9 @@
 # Product design · 22 December 2026
 
+## [Sessions and mobile input](sessions-r33.html)
+
+Keep the current Boréal conversation. Retry live frames, distinguish provider support from availability in details, and accept a keyboard picture without changing the text. The linked reference covers recovery, replies, historical names, capability reporting and external links.
+
 ## [Boréal in SoHub](boreal-r30.php)
 
 In Settings under This device, a person can select Light, Dark or System. Reuse the three controls from the blue workshop. Apply the choice immediately to the directory, conversation, sheets, forms and settings. The choice follows that person across visits in this browser. On a shared browser, a second person starts with System. A browser that refuses storage can still show the chosen theme for this page and explains this limit. Keep the existing SH geometry and the separate account service's identity.

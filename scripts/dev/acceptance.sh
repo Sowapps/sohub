@@ -63,6 +63,7 @@ if in_part core; then
     step python3 -IB tests/android-check.py
     step python3 -IB tests/version-manifest.py
     step python3 -IB tests/snapshot.py
+    step python3 -IB tests/renderer.py
     step python3 -IB tests/driver.py
 fi
 if in_part access1; then

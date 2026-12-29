@@ -111,8 +111,10 @@ try {
         $session = HostSession::register($host, $pane, $name, $until, $accept, $sharing, $outbound, $images, $steering, $log->threadKey())
             ?? throw new RuntimeException();
     }
-    if ($sharing && getenv('SOHUB_SESSION_CAPTURE') === '1' && Sowapps\SoHub\Link\PaneImage::supported()) {
-        $host->enableImagesOf($session);
+    if ($sharing && getenv('SOHUB_SESSION_CAPTURE') === '1') {
+        $host->enableImagesOf($session, new Sowapps\SoHub\Link\CaptureAvailability(
+            static fn (string $reason, int $delay) => fwrite(STDERR,"Terminal renderer $reason retry=$delay\n")
+        ));
     }
     $feed = $sharing && !$channel ? $log->feed($host, $session) : null;
     $unavailable = false;
@@ -242,7 +244,6 @@ try {
                 // Include optional capture and notice work in the idle interval.
                 $pollAt = $advanced || $cursor ? 0 : hrtime(true) + $host->idleSeconds() * 1_000_000_000;
                 $connectionChanged?->__invoke(true);
-                if (!$stop) $host->capture($log, $session);
                 if (!$advanced && !$cursor && !$stop && $session->active()) $notices?->tick(time(), $host->idleSeconds());
             }
         } catch (LinkThrottled $refusal) {
@@ -288,6 +289,7 @@ try {
         }
         // Check a held offer locally between polls, without shortening idle or server backoff.
         $delay = max(50000, min(500000, intdiv($pollAt - hrtime(true), 1000)));
+        if (!$stop && $host->tickCapture($log,$session)) $delay = 5000;
         if ($hints) $hints->wait($delay);
         else usleep($delay);
     }

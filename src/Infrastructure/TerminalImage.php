@@ -82,13 +82,23 @@ final readonly class TerminalImage implements CaptureRequests
         });
     }
 
-    public function request(Context $caller, string $contact, ?string $episode=null): string
+    public function request(Context $caller, string $contact, ?string $episode=null, bool $live=false): string
     {
         $row = $this->db->run("SELECT host_id,instance_id,viewer_id,automatic_episode,
                 deadline>clock_timestamp() AND ticket IS NOT NULL AS waiting,
                 CASE WHEN deadline>clock_timestamp() AND image IS NULL THEN ticket END AS current
             FROM terminal_image WHERE contact_id=?
             AND announced_at>clock_timestamp()-interval '20 seconds' FOR UPDATE",[$contact])->fetch(PDO::FETCH_ASSOC);
+        if (!$row && $live && $episode===null) {
+            // A missing heartbeat can be temporary. Only a verified owner may
+            // distinguish a recovering relay from an unknown or retired target.
+            $binding = $this->db->run('SELECT context_id, instance_id FROM host_binding
+                WHERE target_id=? AND revoked_at IS NULL',[$contact])->fetch(PDO::FETCH_ASSOC);
+            if ($binding) {
+                $this->viewer($caller,$contact,$binding['instance_id'],$binding['context_id']);
+                throw Fault::unavailable();
+            }
+        }
         if (!$row) throw Fault::hidden();
         $this->viewer($caller,$contact,$row['instance_id'],$row['host_id']);
         if ($episode!==null) {

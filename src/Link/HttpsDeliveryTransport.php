@@ -18,6 +18,7 @@ final class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport,
     private int $idle = 1;
     private ?string $capture = null;
     private ?string $binding = null;
+    private ?CaptureAvailability $images = null;
     private ?string $control = null;
     private ?string $link = null;
     private ?array $draft = null;
@@ -70,27 +71,38 @@ final class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport,
         $this->endpoint->request('/api/v1/terminal-cancel/'.$ticket, $body, ['Accept: application/json']);
     }
 
-    public function enableImagesOf(HostSession $session): void
+    public function enableImagesOf(HostSession $session, CaptureAvailability $images): void
     {
         $this->binding = $session->contact.'/'.$session->instance;
+        $this->images = $images;
     }
 
-    /** A capture failure is independent of the delivery currently being polled. */
-    public function capture(NativeTranscript $log, HostSession $session): void
+    /** Keep render work off the delivery path and verify the binding on both sides of the render. */
+    public function tickCapture(NativeTranscript $log, HostSession $session): bool
     {
+        if (!$this->images || $this->binding !== $session->contact.'/'.$session->instance || !$session->active()) return false;
         $ticket = $this->capture;
         $this->capture = null;
-        if (!$ticket || $this->binding !== $session->contact.'/'.$session->instance || !$session->active()) return;
+        $now = intdiv(hrtime(true),1_000_000_000);
         try {
-            $automatic = str_starts_with($ticket, 'auto/');
-            if ($automatic) $ticket = substr($ticket, 5);
-            $png = PaneImage::snapshot($log, $automatic);
-            if ($png && $session->active()) {
-                $this->endpoint->request('/api/v1/terminal-image/'.$ticket, $png, ['Accept: application/json'], png: true);
+            $frame = $this->images->refreshCaptureAvailability($now);
+            if ($frame && $session->active()) {
+                [$key,$png] = $frame;
+                $log->verify();
+                if ($log->editor->readable()) {
+                    $this->endpoint->request('/api/v1/terminal-image/'.$key, $png, ['Accept: application/json'], png: true);
+                }
+            }
+            if ($ticket && $this->images->available() && !$this->images->rendering()) {
+                $automatic = str_starts_with($ticket,'auto/');
+                $grid = PaneImage::grid($log,$automatic);
+                if ($grid !== null) $this->images->request($automatic ? substr($ticket,5) : $ticket,$grid,$now);
             }
         } catch (\Throwable) {
+            // Do not retry a claimed ticket or put the terminal output in a log.
             fwrite(STDERR,"Terminal image unavailable.\n");
         }
+        return $this->images->rendering();
     }
 
     public function idleSeconds(): int
@@ -138,7 +150,8 @@ final class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport,
             $path .= '?'.http_build_query($parameters, '', '&', PHP_QUERY_RFC3986);
         }
         $headers = ['Accept: application/json'];
-        if ($operation === Operation::Poll && $this->binding) $headers[]='SoHub-Capture: '.$this->binding;
+        $announce = $operation === Operation::Poll && $this->images?->available() && !$this->images->rendering();
+        if ($announce) $headers[]='SoHub-Capture: '.$this->binding;
         $poll = $operation === Operation::Poll && $this->control;
         if ($poll) {
             $this->cancel = null;
@@ -162,7 +175,7 @@ final class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport,
         if ($poll && $action && $action['link'] === $this->link && ($action['action'] !== 'resume' || $this->resume)) {
             $this->cancel = $action + ['until'=>$until];
         }
-        if ($operation === Operation::Poll && $this->binding) $this->capture = $ticket;
+        if ($announce && $ticket) $this->capture = $ticket;
         if ($operation === Operation::Poll) $this->idle = $idle;
         return $raw;
     }

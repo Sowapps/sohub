@@ -64,6 +64,10 @@ use Symfony\Component\HttpFoundation\Request;
     $live = fn ($method,$id,$actor='phone') => $http->handle(Request::create($origin.'/app/terminal-image/'.$id,$method,
         server:['HTTP_ORIGIN'=>$origin,'HTTP_X_SOHUB_LIVE'=>'1','HTTP_AUTHORIZATION'=>'Bearer test-web-'.$actor,
             'HTTP_X_SOHUB_VIEW'=>$f->id($actor)]));
+    $f->sql("UPDATE terminal_image SET announced_at=now()-interval '25 seconds'");
+    $f->check($live('POST',$contact,'other')->getStatusCode()===404,'Missing heartbeat never reveals foreign access');
+    $f->check($live('POST',$contact)->getStatusCode()===503,'Only owner can retry missing heartbeat');
+    $f->check($poll()===null,'Reappearing renderer has no pending capture');
     $budget = $f->id('live.viewer.budget');
     $f->sql("INSERT INTO request_budget(id,capacity,window_seconds,used,resets_at)
         VALUES (?,12,60,6,now()+interval '60 seconds')",[$budget]);

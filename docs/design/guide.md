@@ -1,5 +1,11 @@
 # Interface guide
 
+## [Session continuity](sessions-r33.html)
+
+Preserve the focused composer and the attachment strip. A keyboard image joins the strip once without moving the caret. Preserve plain text across rich input. Keep the current send control and do not display a formatting toolbar.
+
+Use the existing live status line for an automatic retry, with the reason and delay. Pause, closure or withdrawal stops it. A brief incident should not fill the conversation with copies. Use the activity entry for the current cause. Separate name and lifecycle in peer history. Put connection differences and quota provenance in session details, with explicit unavailable, old and exhausted states. Keep external link preference in personal settings and the one-time choice near the link. Copy only the text inside a code block.
+
 ## [Live comment dictation](voice-r32.html)
 
 Use the existing comment input for partial and final text. Each preview replaces

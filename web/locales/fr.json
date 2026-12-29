@@ -105,6 +105,7 @@
     "terminalSlower": "Direct ralenti",
     "terminalSlowHelp": "Les images peuvent arriver moins vite si la connexion ou le serveur ralentit.",
     "terminalLiveFailed": "Direct indisponible. Touche Lecture pour réessayer.",
+    "terminalRetry": "Terminal temporairement indisponible. Nouvel essai dans {seconds} s.",
     "terminalCapture": "Voir le terminal",
     "terminalHelp": "Touche l’image pour zoomer. Maintiens l’image pour la garder, Lecture ou Pause pour choisir la fréquence.",
     "terminalKeep": "Garder cette image dans la conversation",
