@@ -145,7 +145,8 @@ class FormFiles(unittest.TestCase):
             link.refresh_at,link.exchange = time.time()+120,True
             channel = CHANNEL(io.BytesIO(),link)
             content = dict(type='text',version=1,text='File: "'+FILE+'"',answers=[dict(id='file',values=[FILE])])
-            event = incoming(dict(message_id=MESSAGE,content=content,channel='phone'))
+            event = incoming(dict(message_id=MESSAGE,content=content,channel='phone',
+                                  reply_context=dict(id=str(uuid.uuid4()))))
             args = dict(reply=MESSAGE,file_id=FILE)
             self.assertTrue(channel.call('sohub_file',args)['isError'])
             self.assertTrue(channel.emit(event))

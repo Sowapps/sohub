@@ -109,6 +109,10 @@ A client tool permission authorizes no plan, publication or change of contact. E
 2. Use `sohub_start` once for approved long work, [`sohub_post` with `operation` for activity updates](#reporting-a-long-operation), [`sohub_plan` with `reply` for a mobile proposal](#proposing-a-plan) and `sohub_question` for a form. Supply the confirmed `contact`, a unique `request` UUID and UTC `expires_at`. Only retry the same intent with identical fields before expiry. A timeout alone cannot prove a failure. Never replay a final response.
 3. If the native server is absent or its permissions have not been verified, use the [one-shot call](#one-shot-call-without-native-tools) below, or the commands in this guide in the paired environment. Client permissions still apply.
 
+### Reading a structured form answer
+
+Keep field IDs and choice values stable when translating labels. Save the original question's message ID with the session. For an active answer, including a short one, use the [structured answer](protocol/forms.md#reading-an-answer-in-an-application) from `sohub_message` page 1 or the channel notification. Match `in_reply_to` to that question, read `answers` by field ID, and use the outer answer `id` for any authorized reply. Process it once. Missing structure, unrelated text and quoted values cannot settle a form.
+
 ### Reading a long mobile message
 
 When a terminal envelope asks for `sohub_message`, confirm the [session route](#session-tools) and call that tool with the paired `contact` and the outer UUID from `[SoHub UUID]` as `message_id`. Check that the returned `id` and the first item's `id` on page 1 match that UUID.

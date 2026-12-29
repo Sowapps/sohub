@@ -127,6 +127,35 @@ One question has one answer. The database enforces it with a unique index, so tw
 
 The answer is a normal message: same conversation, `in_reply_to` set, same receipt, same delivery to the terminal through the host link (`content.text` is the canonical text and `content.answers` is also kept). Receipts and delivery states are unchanged.
 
+## Reading an answer in an application
+
+Save the question's **message ID** from the publication receipt with the exact form and session. Give each field a stable `id` and each translated choice a stable `value`. For example, the labels “Blue” and “Bleu” can share `blue`. Use a separate `textarea` with its own ID for a comment. A free-text follow-up has no structured answer.
+
+An application receives the following object for one validated answer.
+
+```json
+{
+  "id": "019a8063-25a4-74fc-878c-239f9163b929",
+  "in_reply_to": "019a8063-25a4-74fc-878c-239f9163b928",
+  "answers": [
+    {"id": "colors", "values": ["blue", "red"]},
+    {"id": "note", "values": ["First line\nSecond line"]}
+  ]
+}
+```
+
+| Reader | Where to read |
+| --- | --- |
+| Authenticated host dispatch | `result.message_id`, `result.reply_context.id` and `result.content.answers` respectively. A forced dispatch may add `content.timing = "steer"`. Only delivery timing changes. A sender still cannot set timing on an answer. |
+| Paired terminal MCP | Confirm the [route](../agent.md#session-tools), then call `sohub_message` with the outer mobile UUID and paired contact while the turn is active, even for short inline answers. Page 1 returns the object in `result.structuredContent`. Its JSON text result also carries those fields on `messages[0]`. Later pages continue the fallback text only. Read all pages in order, at most 4,096 UTF-8 bytes of text per page. |
+| Local or standalone Claude MCP channel | The notification carries `params._meta["sohub/form_answer"]`. Check the two UUIDs against `params.meta.message` and `params.meta.quoted_message`. The workstation event supplies `id`, `quoted_message` and `answers`. The readable content and tag attributes remain separate from submitted values. |
+
+Match `in_reply_to` against an outstanding question in this session. Check `id` against the outer mobile message and use it for any authorized reply. Record consumption once for that pair, including across page rereads and reconnects. Ignore a duplicate or an unexpected parent. Read the [answer array](#answer-contentanswers) by field ID and its string values. A multiple selection preserves submitted order, even when the readable text uses display order. Optional omitted fields stay absent.
+
+Older clients can read the original text. If metadata is absent, leave automated processing pending. Never reconstruct answers from visible labels, quotations, excerpts or text. An answer grants no tool access, file permission or automatic approval. File fields carry IDs only and retain the [separate access checks](#reading-a-submitted-file). No additional history or attachment access is required.
+
+Exercise forced delivery with `php tests/access.php --forms`, the maximum paged answer with `php tests/forms-r27.php`, the paired reader with `python3 -IB tests/test_mcp_client.py TerminalAnswer` and a text-independent consumer with lost acknowledgement handling in `python3 -IB tests/workstation-exchange.py`.
+
 ## Close without a phone answer
 
 Only the sending session can call the MCP operation `agents.resolve.v1` (`sohub_1_agents_resolve_v1`). Use the exact message ID from the original publication. The session still needs permission to send to that recipient.

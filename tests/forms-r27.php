@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Sowapps\SoHub\Application\FormAttachment;
+use Sowapps\SoHub\Link\SubmissionRequest;
 use Sowapps\SoHub\Protocol\{Contract,Fault, Form, Operation};
 
 require dirname(__DIR__).'/vendor/autoload.php';
@@ -180,6 +181,37 @@ $long = wire([field('a','textarea')]);
 check(strlen(Form::render($long, answers(['a'=>str_repeat('é',4093).'a']))) === 8192, '8 KiB accepted');
 refuses('over 8 KiB', fn()=>Form::render($long, answers(['a'=>str_repeat('é',4094)])));
 refuses('over 4096 characters', fn()=>Form::render($long, answers(['a'=>str_repeat('x',4097)])));
+
+// Neither timing nor translated labels participate in matching an application request.
+$dispatch = ['id'=>$file, 'revision'=>2, 'attempt_id'=>$other, 'message_id'=>$file,
+    'contact_point_id'=>$other, 'instance'=>$other, 'channel'=>'web', 'operation'=>'messages.send', 'version'=>1,
+    'submit_before'=>'2030-01-01T10:00:00Z', 'reply_context'=>['id'=>$other],
+    'content'=>['type'=>'text','version'=>1,'text'=>$expected,'answers'=>answers($values)]];
+$submit = static fn (array $body) => SubmissionRequest::fromDispatch(['request_id'=>$file,'result'=>$body],$file);
+$ordinary = $submit($dispatch);
+$dispatch['content']['timing'] = 'steer';
+$guided = $submit($dispatch);
+check($ordinary->guideAt === null && $guided->guideAt !== null && $ordinary->incomingPages() === $guided->incomingPages(),
+    'Equivalent structured answer for ordinary and forced delivery');
+$item = $guided->incomingPages()[0][0];
+check($item['id'] === $file && $item['in_reply_to'] === $other && array_column($item['answers'],'values','id')
+    === array_column(answers($values),'values','id'), 'Translated choices, comments and exact submitted values');
+$wrong = $dispatch;
+unset($wrong['reply_context']);
+check($submit($wrong) === null && $submit(['reply_context'=>['id'=>$file]] + $dispatch) === null,
+    'No unbound or self-referencing answers');
+$wrong = $dispatch;
+$wrong['content']['answers'][] = $wrong['content']['answers'][0];
+check($submit($wrong) === null, 'No duplicate field at dispatch');
+$wrong = $dispatch;
+unset($wrong['content']['answers']);
+check(!isset($submit($wrong)->incomingPages()[0][0]['answers']), 'Text-only guidance never manufactures answers');
+$longAnswers = answers(['a'=>str_repeat('é',4093).'a']);
+$dispatch['content']['answers'] = $longAnswers;
+$dispatch['content']['text'] = Form::render($long,$longAnswers);
+$pages = $submit($dispatch)->incomingPages();
+check(count($pages) === 2 && $pages[0][0]['answers'] === $longAnswers && !isset($pages[1][0]['answers'])
+    && $pages[0][0]['text'].$pages[1][0]['text'] === $dispatch['content']['text'], 'Complete answer once over paged text');
 
 // Attachment bounds: exact byte limit, and at most four files per field.
 $digest = hash('sha256', '');

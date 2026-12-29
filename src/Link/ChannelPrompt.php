@@ -7,7 +7,7 @@ namespace Sowapps\SoHub\Link;
 use Closure;
 
 /**
- * An explicitly selected, text-only MCP channel on this host. The owning client checks
+ * An explicitly selected MCP channel on this host. The owning client checks
  * the publisher process again. A lost acknowledgement must never fall back to another writer.
  */
 final readonly class ChannelPrompt implements GuardedPrompt, DeliveryReadiness
@@ -54,6 +54,9 @@ final readonly class ChannelPrompt implements GuardedPrompt, DeliveryReadiness
             }
             if (strlen($text)>16384) return Submission::Deferred;
             $frame['text'] = $text;
+            if ($request->answers !== null) {
+                $frame += ['in_reply_to'=>$request->parent, 'answers'=>$request->answers];
+            }
         }
         if (time() >= $request->deadline) return Submission::Deferred;
         $wire = json_encode($frame, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)."\n";

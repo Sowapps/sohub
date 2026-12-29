@@ -122,7 +122,8 @@ def fixture(root):
     link.refresh_at = 0
     check(link.step(lambda event: events.append(event) is None))
     check([event['id'] for event in events] == [message, selection])
-    check(events[-1]['quoted_message'] == question and events[-1]['text'].startswith('Color: "Blue"'))
+    check(events[-1]['quoted_message'] == question and events[-1]['answers'] == [dict(id='color',values=['Blue'])])
+    check(events[-1]['text'].startswith('Color: "Blue"'))
     link.publish('reply', dict(reply=selection, message='Selection received'))
     check(not link.step(lambda event: events.append(event) is None) and len(events) == 2)
     check(json.loads(link.publish('peers', {}))['items'] == [])

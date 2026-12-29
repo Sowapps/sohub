@@ -292,12 +292,11 @@ final readonly class HostLink implements Link
         ] + $this->replyContext($host, $row);
     }
 
-    // The host reads a forced message as guidance. An answer to a form travels as its complete text.
+    // Guidance changes delivery timing only. Preserve the accepted answer and its original text.
     private static function content(array $row): stdClass
     {
         $content = json_decode($row['content'], flags: JSON_THROW_ON_ERROR);
         if ($row['forced_at'] !== null) {
-            unset($content->answers);
             $content->timing = 'steer';
         }
         return $content;

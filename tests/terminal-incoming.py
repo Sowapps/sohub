@@ -48,11 +48,11 @@ def exercise(client, root, server, adapter, check):
     def read(**changes):
         return bridge('sohub_message', dict(args, **changes))
 
-    for kind in ('single', 'group'):
+    for kind in ('single', 'group', 'answer'):
         server.release.clear()
         server.accepted.clear()
         command(kind)
-        contact, (pid, start), message_id = json.loads(adapter.stdout.readline())
+        contact, (pid, start), message_id, *references = json.loads(adapter.stdout.readline())
         assert server.accepted.wait(5) and server.references[-1] == message_id
         args = dict(contact=contact, message_id=message_id)
         binding = (root/'ledger', contact, client, (1, 2, 3, 4, False, pid, start))
@@ -69,7 +69,9 @@ def exercise(client, root, server, adapter, check):
                 os.umask(mask)
             command('revoked')
             assert read()['isError']
-            check('incoming-status', 'absent')
+            # A complete inline answer does not need a tool read to prove receipt.
+            status = 'started' if kind == 'answer' else 'absent'
+            check('incoming-status', status)
             command('listen')
             assert read(message_id=str(uuid.uuid4()))['isError']
             # A different process before the reply must never see the returned text or acknowledge it.
@@ -77,7 +79,7 @@ def exercise(client, root, server, adapter, check):
             with patch.dict(agent.__globals__, resolve=lambda: next(responses)):
                 denied = read()
                 assert denied['isError'] and '/private' not in str(denied) and 'xxxxx' not in str(denied)
-            check('incoming-status', 'absent')
+            check('incoming-status', status)
             command('listen')
             assert read(page=2)['isError']
             result = read()
@@ -85,7 +87,13 @@ def exercise(client, root, server, adapter, check):
             answer = json.loads(result['content'][0]['text'])
             rows = answer['messages']
             assert answer['id'] == rows[0]['id'] == message_id and '/tmp/' not in str(answer)
-            if kind == 'single':
+            if kind == 'answer':
+                question, = references
+                assert result['structuredContent'] == dict(id=message_id, in_reply_to=question,
+                                                            answers=[dict(id='priority', values=['High'])])
+                assert answer['pages'] == 1 and rows[0]['text'] == 'Priority: "High"'
+                assert read(message_id=question)['isError']
+            elif kind == 'single':
                 assert answer['pages'] == 4 and rows == [dict(id=message_id, text='x'*4096, images=[])]
                 assert read(page=4)['isError']
                 for page in range(2, 5):

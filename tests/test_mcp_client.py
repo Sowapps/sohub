@@ -501,6 +501,74 @@ class OneShot(unittest.TestCase):
         self.assertEqual(2, done.returncode)
 
 
+class TerminalAnswer(unittest.TestCase):
+    def test_scoped_first_page_and_legacy_reader(self):
+        contact, question, message = (str(uuid.uuid4()) for _ in range(3))
+        values = [dict(id='colors',values=['blue','red']),dict(id='note',values=['🟢'*1900+'\n\t"yes"'])]
+        row = dict(id=message, text='x'*4096, images=[])
+        head = dict(row, answers=values, in_reply_to=question)
+        args = dict(contact=contact, message_id=message)
+        expected = dict(id=message, in_reply_to=question, answers=values)
+        requests, acks = [], []
+
+        def relay():
+            # Empty first read simulates an older publisher that does not know the selector.
+            for page,item in [(1,head),(1,head),(2,row),(1,dict(head,id=question)),(1,dict(head,answers=values*2)),
+                              (1,dict(head,path='/private')),(1,None),(1,row)]:
+                with server.accept()[0] as channel:
+                    channel.settimeout(4)
+                    with channel.makefile('rb') as stream:
+                        requests.append(json.loads(stream.readline()))
+                        if item:
+                            reply = dict(id=message,page=page,pages=2,messages=[item])
+                            channel.sendall(json.dumps(reply, ensure_ascii=False).encode()+b'\n')
+                            acks.append(stream.readline())
+
+        def run(argv, body):
+            self.assertFalse(body)
+            with redirect_stdout(io.StringIO()) as out:
+                try:
+                    return AGENT['main'](argv), out.getvalue()
+                except (ValueError,OSError):
+                    self.assertFalse(out.getvalue())
+                    return 1, ''
+
+        with tempfile.TemporaryDirectory() as work, socket.socket(socket.AF_UNIX) as server:
+            ledger = Path(work)/'l'
+            ledger.mkdir(mode=0o700)
+            binding = (ledger, contact, 'codex', (1,2,3,4,False,os.getpid()))
+            endpoint = ledger/(contact+'.sock')
+            server.bind(str(endpoint))
+            endpoint.chmod(0o600)
+            server.listen()
+            server.settimeout(4)
+            with patch.dict(agent, MCP=True, resolve=lambda:binding), patch.dict(bridge,run=run), \
+                    patch.dict(os.environ,{},clear=True):
+                self.assertTrue(invoke('sohub_message',args)['isError'])
+                self.assertFalse(invoke('sohub_route',dict(contact=contact))['isError'])
+                (ledger.parent/('agent-'+contact+'.json')).chmod(0o600)
+                worker = Thread(target=relay)
+                worker.start()
+                for _ in range(2):
+                    self.assertEqual(invoke('sohub_message',args)['structuredContent'], expected)
+                tail = invoke('sohub_message',dict(args,page=2))
+                self.assertFalse(tail['isError'])
+                self.assertNotIn('structuredContent',tail)
+                for _ in range(3):
+                    refused = invoke('sohub_message',args)
+                    self.assertTrue(refused['isError'])
+                    self.assertNotIn('structuredContent',refused)
+                    self.assertNotIn('/private',str(refused))
+                legacy = invoke('sohub_message',args)
+                self.assertFalse(legacy['isError'])
+                self.assertNotIn('structuredContent',legacy)
+                self.assertEqual(json.loads(legacy['content'][0]['text'])['messages'],[row])
+                worker.join(timeout=5)
+        self.assertEqual([request.get('structured') for request in requests], [True,True,None,True,True,True,True,None])
+        first = (message+'/1\n').encode()
+        self.assertEqual(acks,[first,first,(message+'/2\n').encode(),b'',b'',b'',first])
+
+
 class TerminalPhoto(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory(prefix='sh-')

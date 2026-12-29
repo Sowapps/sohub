@@ -77,7 +77,7 @@ def receive(peer, binding, sink, stop, notices):
     uuid_of = AGENT['LINKS']['uuid_of']
     message = uuid_of(data.get('message'))
     common = {'contact', 'message', 'deadline'}
-    if set(data) == common | {'text'}:
+    if set(data) in (common | {'text'}, common | {'text','in_reply_to','answers'}):
         text = data['text']
         if not isinstance(text, str) or not text.strip() or len(text.encode()) > 16384:
             return
@@ -105,6 +105,10 @@ def receive(peer, binding, sink, stop, notices):
     if meta['type'] == 'peer':
         notices.add(message)
     params = {'content': text, 'meta': meta}
+    if 'answers' in data:
+        params['_meta'] = {'sohub/form_answer': AGENT['EXCHANGE']['form_answer'](
+            message, data['in_reply_to'], data['answers'])}
+        meta['quoted_message'] = data['in_reply_to']
     event = {'jsonrpc': '2.0', 'method': 'notifications/claude/channel', 'params': params}
     # Both producers use a single write per frame on the same thread-safe buffered stream.
     sink.write(json.dumps(event).encode() + b'\n')

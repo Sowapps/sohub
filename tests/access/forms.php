@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Sowapps\SoHub\Protocol\Operation;
+use Sowapps\SoHub\Link\SubmissionRequest;
 
 // Runs after sharing.php: $enabled is a session allowed to initiate towards the
 // approving browser (phone.point), $tool speaks MCP, $call is the browser.
@@ -139,7 +140,8 @@ $delivery = $sent['deliveries'][0];
 $dispatch = $effect(Operation::Dispatch, ['delivery_id' => $delivery['id'], 'instance' => $f->id('outbound.run')],
     $delivery['revision'], $key);
 $f->check($dispatch['message_id'] === $sent['id'] && $dispatch['content']['text'] === $canonical
-    && $dispatch['content']['answers'] == $good, 'The terminal reads the canonical text');
+    && $dispatch['content']['answers'] == $good && $dispatch['reply_context']['id'] === $one['id'],
+    'The terminal receives the readable text and the exact answered question');
 $effect(Operation::Acknowledge, ['delivery_id'=>$delivery['id'],'attempt_id'=>$dispatch['attempt_id'],
     'evidence'=>'transmitted'], $dispatch['revision'], $key);
 
@@ -179,8 +181,23 @@ try {
 }
 $f->check($stored, 'The database refuses a form with timing');
 
-// Drain the previous answer through the host before exercising another dispatch.
-$simulate($partial, $f->id('outbound.run'), $key);
+// Forcing a pending answer changes only dispatch timing, never the stored phone submission.
+$f->sql("UPDATE contact_point SET capabilities=capabilities || '[\"turn.steer.v1\"]'::jsonb WHERE id=?", [$room]);
+$f->registry->force($f->id('phone'), $partial['id']);
+$forced = $partial['deliveries'][0];
+$claim = ['delivery_id'=>$forced['id'], 'instance'=>$f->id('outbound.run')];
+$effect(Operation::Dispatch, $claim, $forced['revision'], $key, 409);
+$guided = $effect(Operation::Dispatch, $claim, $forced['revision'] + 1, $key);
+$request = $f->id('forced.claim');
+$submission = SubmissionRequest::fromDispatch(['request_id'=>$request,'result'=>$guided], $request);
+$answer = $submission->incomingPages()[0][0];
+$stored = $find($partial['id'])['content'];
+$f->check($submission->guideAt !== null && $guided['content']['timing'] === 'steer' && !isset($stored['timing'])
+    && $answer['id'] === $partial['id'] && $answer['in_reply_to'] === $two['id']
+    && $answer['text'] === $stored['text'] && array_column($answer['answers'],'values','id') === [
+        'name'=>['Grace'], 'color'=>['red']], 'Steering keeps the answer, original question and omitted field');
+$effect(Operation::Acknowledge, ['delivery_id'=>$forced['id'],'attempt_id'=>$guided['attempt_id'],
+    'evidence'=>'transmitted'], $guided['revision'], $key);
 require __DIR__.'/named-action.php';
 
 // Work plans use the same live session.

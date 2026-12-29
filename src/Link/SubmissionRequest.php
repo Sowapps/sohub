@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Sowapps\SoHub\Link;
 
 use Sowapps\SoHub\Protocol\Contract;
+use Sowapps\SoHub\Protocol\Fault;
+use Sowapps\SoHub\Protocol\Form;
 use Sowapps\SoHub\Protocol\Operation;
 use Symfony\Component\Uid\Uuid;
 
@@ -29,6 +31,7 @@ final readonly class SubmissionRequest
         /** @var list<self> Other deliveries of this same native input, in server order. */
         public array $following = [],
         public bool $nativeQueue = false,
+        public ?array $answers = null,
     ) {}
 
     // Build locally. No name, text, URL or instruction from the other agent enters the prompt.
@@ -74,6 +77,10 @@ final readonly class SubmissionRequest
                 $remaining -= strlen($piece);
                 $text = substr($text, strlen($piece));
             }
+        }
+        // A form response is never batched. Include it once, even when its fallback spans pages.
+        if ($this->answers !== null) {
+            $pages[0][0] += ['in_reply_to'=>$this->parent, 'answers'=>$this->answers];
         }
         return $pages;
     }
@@ -166,6 +173,22 @@ final readonly class SubmissionRequest
         // A person can force a message between the poll and this response. It is then guidance from now.
         $guideAt = ($content->timing ?? null) === 'steer' ? $guideAt ?? time() : null;
         $reference = (object) ($result->reply_context ?? []);
+        $answers = null;
+        if (isset($content->answers)) {
+            if (!isset($reference->id) || $reference->id === $result->message_id
+                || !in_array($result->channel, ['web','phone'], true)
+                || (isset($content->timing) && $content->timing !== 'steer') || strlen($content->text) > 8192) return null;
+            // Only dispatch may overlay effective steer timing on an already validated answer.
+            $answer = clone $content;
+            unset($answer->timing);
+            $answers = $answer->answers = array_map(static fn ($row) => (object) $row, $answer->answers);
+            try {
+                Contract::declaration(Form::answersSchema(), $answers);
+                Form::check((object) ['content'=>$answer, 'in_reply_to'=>$reference->id]);
+            } catch (Fault) {
+                return null;
+            }
+        }
         if (isset($reference->excerpt)) {
             Contract::text($reference->excerpt);
             if (preg_match('/[\p{C}\p{Zl}\p{Zp}]/u', $reference->excerpt)) {
@@ -176,7 +199,7 @@ final readonly class SubmissionRequest
             $result->id, $result->revision, $result->attempt_id, $result->message_id,
             $result->contact_point_id, $result->instance, $result->channel, $content->text,
             strtotime($result->submit_before), $content->images ?? [], $guideAt, $reference->id ?? null, $reference->excerpt ?? null,
-            following: $following, nativeQueue: ($content->timing ?? null) === 'native',
+            following: $following, nativeQueue: ($content->timing ?? null) === 'native', answers: $answers,
         );
     }
 }

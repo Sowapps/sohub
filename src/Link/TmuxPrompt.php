@@ -626,15 +626,18 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, PeerReadiness,
             // Only the current envelope owns these files, even when a prior turn is retained.
             $pointer['photos'] = array_combine($ids, array_slice($this->files, $from));
         }
+        // A short answer remains readable inline, with the same optional structured read as a long one.
+        if ($this->incomingMcp && ($literal === null || $original->answers !== null)) {
+            // Keep room for queue metadata and the reply in the bounded supervisor checkpoint.
+            $pointer['incoming'] = $original->incomingPages();
+            if (strlen(json_encode([...array_column($this->pending, 'incoming'), $pointer['incoming']], JSON_THROW_ON_ERROR)) > 524288) {
+                return Submission::Deferred;
+            }
+        }
         if ($literal === null) {
             if (!$this->ready($request->delivery, $request->guideAt, $request->nativeQueue)) return Submission::Deferred;
             $pointer['read'] = false;
             if ($this->incomingMcp) {
-                // Keep room for queue metadata and the reply in the bounded supervisor checkpoint.
-                $pointer['incoming'] = $original->incomingPages();
-                if (strlen(json_encode([...array_column($this->pending, 'incoming'), $pointer['incoming']], JSON_THROW_ON_ERROR)) > 524288) {
-                    return Submission::Deferred;
-                }
                 $request = $original->withMessageCue(array_slice($this->files, $from));
                 if (isset($pointer['photos']) && $this->log->editor->literal($request) === null) {
                     $request = $original->withMessageCue(null);

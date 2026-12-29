@@ -253,7 +253,7 @@ def saved_captures(endpoint, verified, contact, process, request, image):
     raise ValueError()
 
 
-def incoming(binding, check, receipt, message_id, page=None, *, image_id=None, saved=False):
+def incoming(binding, check, receipt, message_id, page=None, *, image_id=None, saved=False, structured=True):
     """Read only the active envelope. Keep the socket until the complete response has passed the second pin check."""
     ledger, contact, client, pin = binding
     pid = int(pin[5])
@@ -271,6 +271,8 @@ def incoming(binding, check, receipt, message_id, page=None, *, image_id=None, s
     if saved:
         return saved_captures(endpoint, verified, contact, process, message_id, image_id)
     selector = dict(page=page) if image_id is None else dict(image_id=image_id)
+    if page == 1 and structured:
+        selector['structured'] = True
     wire = json.dumps(dict(contact=contact, message_id=message_id, process=process, **selector)).encode()+b'\n'
     with socket.socket(socket.AF_UNIX) as channel:
         channel.settimeout(15)
@@ -278,6 +280,9 @@ def incoming(binding, check, receipt, message_id, page=None, *, image_id=None, s
         channel.sendall(wire)
         with channel.makefile('rb') as reply:
             line = reply.readline(131073)
+        if not line and 'structured' in selector and verified():
+            # A pre-upgrade publisher closes on an unknown selector. Retry only an empty first-page read.
+            return incoming(binding, check, receipt, message_id, page, structured=False)
         if not line.endswith(b'\n') or len(line) > 131072:
             raise ValueError()
         if image_id is not None:
@@ -287,7 +292,7 @@ def incoming(binding, check, receipt, message_id, page=None, *, image_id=None, s
                 raise ValueError()
             print(output, flush=True)
             return 0
-        answer = json.loads(line.decode())
+        answer = json.loads(line.decode(), object_pairs_hook=photo_fields)
         if (not isinstance(answer, dict) or set(answer) != {'id', 'messages', 'page', 'pages'}
                 or answer['id'] != message_id or type(answer['page']) is not int or answer['page'] != page
                 or type(answer['pages']) is not int or not 1 <= page <= answer['pages'] <= 5):
@@ -297,7 +302,13 @@ def incoming(binding, check, receipt, message_id, page=None, *, image_id=None, s
             raise ValueError()
         seen = set()
         for item in items:
-            if (not isinstance(item, dict) or set(item) != {'id', 'text', 'images'}
+            fields = {'id', 'text', 'images'}
+            if isinstance(item, dict) and 'answers' in item:
+                if 'structured' not in selector or len(items) != 1 or item.get('images') != []:
+                    raise ValueError()
+                EXCHANGE['form_answer'](message_id, item.get('in_reply_to'), item['answers'])
+                fields |= {'in_reply_to', 'answers'}
+            if (not isinstance(item, dict) or set(item) != fields
                     or EXCHANGE['identifier'](item['id']) in seen or not isinstance(item['text'], str)
                     or not item['text'] or not isinstance(item['images'], list)):
                 raise ValueError()

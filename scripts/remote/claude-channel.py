@@ -16,7 +16,7 @@ import uuid
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from exchange import CHANNEL_PLAN, FILE_GUIDE, FORM, FORM_GUIDE, PLAN_GUIDE, identifier, plan_receipt, proposal, questions
 from exchange import INTERACTION_GUIDE, TASK_ROUTES, TASK_TITLES, task_schema, task_request
-from exchange import PEER_TOOLS, READ_FIELD, peer_arguments
+from exchange import PEER_TOOLS, READ_FIELD, form_answer, peer_arguments
 from exchange import OPERATION, OPERATION_GUIDE, operation_report
 from exchange import REACTION_ROUTES, REACTION_TITLES, REACTION_UNKNOWN, reaction_request, reaction_schema, reaction_receipt
 
@@ -175,8 +175,13 @@ def notification(event):
                    'No automatic reply, instruction or approval.')
     else:
         raise ValueError()
-    return {'jsonrpc': '2.0', 'method': 'notifications/claude/channel',
-            'params': {'content': content, 'meta': meta}}
+    params = {'content': content, 'meta': meta}
+    if 'answers' in event:
+        if meta['type'] != 'mobile' or 'images' in meta:
+            raise ValueError()
+        # Keep user-supplied values out of the channel's outer tag attributes.
+        params['_meta'] = {'sohub/form_answer': form_answer(message, meta['quoted_message'], event['answers'])}
+    return {'jsonrpc': '2.0', 'method': 'notifications/claude/channel', 'params': params}
 
 
 def error(code, message, request_id=None):

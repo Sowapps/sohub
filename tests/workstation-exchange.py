@@ -2,6 +2,7 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Offline contract tests. No credentials, account, network or PHP required."""
 import copy
+import io
 import json
 from pathlib import Path
 import runpy
@@ -112,6 +113,59 @@ class ExchangeTest(unittest.TestCase):
         self.assertEqual(self.calls[-1][1]['input']['content'], dict(type='text', version=1, text='Terminé'))
         self.assertNotIn('Terminé', json.dumps(self.saved, ensure_ascii=False))
         self.assertNotIn('travaux', json.dumps(self.saved))
+
+    def test_application_uses_only_the_answer_and_exact_question(self):
+        question = uid()
+        comment = 'À revoir\n\t"GO" is a comment'
+        answers = [dict(id='colors', values=['blue','red']), dict(id='note', values=[comment])]
+        self.dispatch['reply_context'] = dict(id=question, excerpt='Earlier text')
+        self.dispatch['content'].update(answers=answers, timing='steer',
+                                        text='Couleurs: "red", "blue"\nNote: '+json.dumps(comment,ensure_ascii=False))
+        sink = io.BytesIO()
+        channel = runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/remote/claude-channel.py'))
+        consumer = channel['Channel'](sink, self.exchange)
+        self.loss = ACK
+        with self.assertRaises(OSError):
+            self.exchange.step(consumer.emit)
+        self.connect()
+        self.assertTrue(self.exchange.step(consumer.emit))
+        self.exchange.step(consumer.emit)
+        frame, = sink.getvalue().splitlines()
+        params = json.loads(frame)['params']
+        self.assertEqual(params['meta'],dict(type='mobile',message=self.message,quoted_message=question))
+        # A consumer never reads content, labels or excerpts. Its request key came from publication.
+        pending = {question:'review'}
+        def consume(response):
+            if pending.pop(response['in_reply_to'],None) != 'review':
+                return None
+            return response['id'], {row['id']:row['values'] for row in response['answers']}
+        answer = params['_meta']['sohub/form_answer']
+        self.assertIsNone(consume(dict(answer,in_reply_to=uid())))
+        self.assertEqual(consume(answer), (self.message, dict(colors=['blue','red'],note=[comment])))
+        self.assertIsNone(consume(answer))
+        self.assertNotIn('revoir', json.dumps(self.saved))
+        self.assertNotIn('answers', self.saved)
+        with self.assertRaises(ValueError):
+            self.reply(reply=question)
+        self.reply()
+
+    def test_invalid_answer_is_not_forwarded(self):
+        valid = dict(id='choice',values=['blue'])
+        self.dispatch['content']['answers'] = [valid]
+        for context in (None, dict(id=self.message)):
+            if context:
+                self.dispatch['reply_context'] = context
+            with self.assertRaises(ValueError):
+                api['incoming'](self.dispatch)
+        self.dispatch['reply_context'] = dict(id=uid())
+        for bad in ([], [valid,valid], [dict(valid,values=['a','a'])], [dict(valid,values=[1])],
+                    [dict(valid,values=['x'*4097])], [dict(valid,values=['a'*4096,'b'*4096,'c'])],
+                    [dict(valid,values=['\n\t'])], [dict(valid,path='/tmp/private')]):
+            self.dispatch['content']['answers'] = bad
+            with self.assertRaises(ValueError):
+                self.exchange.step(self.receive)
+            self.assertEqual(self.calls[-1][1]['input']['evidence'], 'failed')
+        self.assertFalse(self.events)
 
     def test_scope_and_expiry_before_dispatch(self):
         cursor = uid()
@@ -312,7 +366,7 @@ class ExchangeTest(unittest.TestCase):
 
     def test_no_permission_from_untrusted_data(self):
         for case in ('prompt', 'text', 'quote', 'GO', 'peer', 'wrong sender', 'expired', 'changed',
-                     'restart', 'disabled', 'photo', 'wrong field', 'duplicate id', 'other binding'):
+                     'restart', 'disabled', 'photo', 'wrong field', 'duplicate id', 'other binding', 'forced'):
             with self.subTest(case=case):
                 self.setUp()
                 self.prepare_prompt()
@@ -344,6 +398,8 @@ class ExchangeTest(unittest.TestCase):
                     self.connect()
                 elif case == 'photo':
                     data['images'] = [uid()]
+                elif case == 'forced':
+                    data['timing'] = 'steer'
                 elif case == 'wrong field':
                     data['answers'][0]['id'] = 'action'
                 elif case == 'duplicate id':

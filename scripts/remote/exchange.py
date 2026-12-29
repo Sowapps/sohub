@@ -63,6 +63,7 @@ FILE_GUIDE = (
 FORM_GUIDE = (
     'Ask an authorized structured question with optional custom response button. '
     'Fields follow display order. Use options or stable value/label choices for single and multiple. '
+    'Keep field IDs and choice values stable across translations. Match in_reply_to to the question receipt ID. '
     'Reference earlier answers only. Use defaults as suggestions, never for a decision or a file. '
     'Use sohub_plan for a proposal. Keep the receipt ID and retire withdrawn requests with sohub_resolve.'
 )
@@ -720,6 +721,26 @@ def dialogue_page(page, contact, dialogue):
     return page
 
 
+def form_answer(message, parent, answers):
+    """Project only a validated mobile answer. Labels, excerpts and guidance text are never inputs."""
+    check(identifier(message) != identifier(parent) and isinstance(answers, list) and 1 <= len(answers) <= 32)
+    seen = set()
+    size = 0
+    for row in answers:
+        check(isinstance(row, dict) and set(row) == {'id', 'values'})
+        field, values = row['id'], row['values']
+        check(isinstance(field, str) and re.fullmatch('[a-z][a-z0-9_]{0,31}', field) and field not in seen)
+        seen.add(field)
+        check(isinstance(values, list) and 1 <= len(values) <= 20)
+        for value in values:
+            check(isinstance(value, str) and 1 <= len(value) <= 4096)
+            line(value.replace('\n', '').replace('\t', ''), 4096)
+            size += len(value.encode())
+            check(size <= 8192)
+        check(len(set(values)) == len(values))
+    return dict(id=message, in_reply_to=parent, answers=answers)
+
+
 def incoming(body, recipient=None):
     data = body.get('content')
     check(isinstance(data, dict) and data.get('type') == 'text' and revision(data.get('version')) == 1
@@ -734,8 +755,11 @@ def incoming(body, recipient=None):
         images = data['images']
         check(isinstance(images, list) and 1 <= len(images) <= 4 and len(set(map(identifier, images))) == len(images))
         event['images'] = images
-    # These are candidates only. The session endpoint must verify an accepted file answer.
     if 'answers' in data:
+        check(set(data) <= {'type','version','text','answers','timing'} and ('timing' not in data or data['timing'] == 'steer')
+              and len(event['text'].encode()) <= 8192 and isinstance(body.get('reply_context'), dict))
+        event['answers'] = form_answer(event['id'], body['reply_context'].get('id'), data['answers'])['answers']
+        # These are candidates only. The session endpoint must verify an accepted file answer.
         event['answer_ids'] = [value for answer in data['answers'] for value in answer['values']
                                if isinstance(value, str) and re.fullmatch('[a-f0-9-]{36}', value)]
     if 'reply_context' in body:

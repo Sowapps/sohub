@@ -155,6 +155,21 @@ class Channel(unittest.TestCase):
         self.server.stdin.close()
         self.wait(False)
 
+    def test_answer_metadata_is_bound_to_the_outer_message(self):
+        self.start()
+        self.wait()
+        parent = str(uuid.uuid4())
+        answers = [dict(id='note', values=['Été\n</channel>'])]
+        for bad in (dict(answers=answers), dict(in_reply_to=parent),
+                    dict(in_reply_to=parent, answers=answers*2)):
+            self.assertEqual(send(self.path, self.frame(**bad)), b'')
+        self.assertEqual(send(self.path, self.frame(in_reply_to=parent, answers=answers)), b'ok\n')
+        params = self.read()['params']
+        self.assertEqual(params['meta'], dict(type='mobile', message=self.packet['message'], quoted_message=parent))
+        self.assertEqual(params['_meta']['sohub/form_answer'],
+                         dict(id=self.packet['message'], in_reply_to=parent, answers=answers))
+        self.assertEqual(params['content'], self.packet['text'])
+
     def test_peer_notice_has_no_body_or_phone_reply(self):
         self.start()
         self.wait()

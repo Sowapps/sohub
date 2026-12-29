@@ -9,11 +9,13 @@ require_once __DIR__.'/terminal-batch.php';
 switch (trim($line)) {
     case 'incoming-single':
     case 'incoming-group':
+    case 'incoming-answer':
     case 'incoming-native':
         unset($publisher);
         $host->binding = ['contact_point_id'=>$session->contact, 'instance'=>$session->instance];
         $payload = terminalBatch($session->contact, $session->instance);
         $group = trim($line) === 'incoming-group';
+        $formAnswer = trim($line) === 'incoming-answer';
         $native = trim($line) === 'incoming-native';
         if (!$group) unset($payload['result']['following']);
         if ($native) {
@@ -31,6 +33,12 @@ switch (trim($line)) {
             $payload['result']['content']['text'] = "/private\n".str_repeat("é\t", 1362).'!';
             $payload['result']['following'][0]['content']['text'] = str_repeat('b', 4095).'🔔';
         }
+        if ($formAnswer) {
+            $payload['result']['content'] = ['type'=>'text', 'version'=>1, 'text'=>'Priority: "High"',
+                'answers'=>[['id'=>'priority','values'=>['High']]], 'timing'=>'steer'];
+            $payload['result']['reply_context'] = ['id'=>(string) Symfony\Component\Uid\Uuid::v7(),
+                'excerpt'=>'Pick a priority'];
+        }
         $last = SubmissionRequest::fromDispatch($payload, $payload['request_id'], batch: true);
         $checkpoint = new TurnBuffer(fopen('php://temp','w+b'), [$session->instance]);
         $open = static fn () => new TmuxPrompt($session, new NativeTranscript($editor, $argv[6]), $images,
@@ -38,7 +46,7 @@ switch (trim($line)) {
         $prompt = $open();
         $prompt->attach($checkpoint);
         $driver = new LocalDelivery($directory.'/ledger', $session->contact, $session->instance, $prompt);
-        if ($driver->submit($last) !== Submission::Transmitted || $prompt->milestones()) {
+        if ($driver->submit($last) !== Submission::Transmitted || (!$formAnswer && $prompt->milestones())) {
             throw new LogicException('Expected an exact cue without any start proof.');
         }
         $prompt->evidence(null);
@@ -71,8 +79,9 @@ switch (trim($line)) {
             $native ? Sowapps\SoHub\Link\LocalPeer::messageReader(...) :
                 static fn (int $pid, bool $same) => $same && $pid === posix_getppid());
         if ($native) $publisher->bindClient($editor->publisherProcess(), $name, $argv[6], false);
-        $waiting[] = [$last->message, 'Fixture metadata'];
-        echo json_encode([$session->contact, $editor->publisherProcess(), $last->message, ...$last->images], JSON_THROW_ON_ERROR)."\n";
+        $waiting[] = [$last->message, $formAnswer ? 'Priority confirmed' : 'Fixture metadata'];
+        $references = $formAnswer ? [$last->parent] : $last->images;
+        echo json_encode([$session->contact, $editor->publisherProcess(), $last->message, ...$references], JSON_THROW_ON_ERROR)."\n";
         break;
     case 'incoming-revoked':
     case 'incoming-listen':
