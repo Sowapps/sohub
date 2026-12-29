@@ -99,7 +99,7 @@ function bindDraftEditor(field) {
             hint.textContent = t.invalid;
             return;
         }
-        previous = {...item,after};
+        previous = {...item,after, restoreVoice:dictation?.format?.(item,after,offset,width)};
         show(null);
         const start = item.from+offset;
         write(after,start,start+width);
@@ -153,6 +153,7 @@ function bindDraftEditor(field) {
             const saved = previous;
             previous = null;
             show(null);
+            saved.restoreVoice?.();
             return write(saved.text,saved.from,saved.to);
         }
         if (action==='mention') {

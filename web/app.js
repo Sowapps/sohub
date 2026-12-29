@@ -1481,6 +1481,7 @@ $('#back')?.addEventListener('click', () => {
 });
 $('#draft')?.addEventListener('input', event => {
     if (!active || blocked) return;
+    dictation?.edited?.();
     active.text = event.target.value;
     recovery.draft(active);
     controls();

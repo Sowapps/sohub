@@ -305,8 +305,8 @@ function voiceOrigin(draft) {
         field.setSelectionRange(target.from,target.to);
         field.dispatchEvent(new Event('input',{bubbles:true}));
     }
-    // Capture before the ordinary draft saver reads the updated text.
-    field.addEventListener('input',()=>{
+    // Called after keyboard normalization and before the draft saver observes the input.
+    function edited() {
         if (!active || blocked || active.voice?.value === field.value) return;
         if (session && shown(session.chat)) {
             session.take.edit(field.value);
@@ -316,7 +316,7 @@ function voiceOrigin(draft) {
             take.edit(field.value);
             active.voice = take.snapshot(field.selectionStart,field.selectionEnd);
         }
-    },true);
+    }
     undo?.addEventListener('click',()=>{
         const chat = active;
         if (!chat || !shown(chat) || !canWrite(chat.point) || recovery.pending(chat) || field.value!==chat.text) return;
@@ -500,6 +500,8 @@ function voiceOrigin(draft) {
             const lost = failed && (!text || dictationAudio(all.subarray(covered),RATE).length > 0);
             if (lost) {
                 job.lost = true;
+                // A failed first passage is an alert, never a replacement for selected text.
+                if (!text && job.take.selection() && !repair) return;
                 text = (text+' […]').trim();
             }
             if (repair) {
@@ -718,8 +720,20 @@ function voiceOrigin(draft) {
         }
         if (session && (!chat || belongs(session,chat))) discard();
     }
+    // The formatting tool knows which characters survive verbatim. Ordinary
+    // input diffing cannot disambiguate a wrapped phrase repeated in the draft.
+    function format(item,after,offset,width) {
+        const {chat,from,to} = item;
+        const old = draft(chat);
+        if (!old || old.value !== item.text) return;
+        const added = after.length-old.value.length+to-from;
+        const mask = old.mask.slice(0,from)+'0'.repeat(offset)
+            +old.mask.slice(from,from+width)+'0'.repeat(added-offset-width)+old.mask.slice(to);
+        const formatted = chat.voice = {value:after,mask};
+        return () => { if (chat.voice === formatted) chat.voice = old; };
+    }
     dictation = {
-        short, sync,
+        short, sync, format, edited,
         origin: chat => voiceOrigin(draft(chat)),
         owns: chat => session && belongs(session,chat),
         sent: chat => { abandon(chat); delete chat.voice; },

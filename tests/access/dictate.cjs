@@ -98,6 +98,12 @@ module.exports = async function dictate(context, base, {androidCaret=false}={}) 
         if (androidCaret) {
             assert.equal(await field.getAttribute('contenteditable'),'true');
             assert.equal(await field.textContent(),text);
+            assert.equal(await page.evaluate(()=>dictation.origin(active)),'mixed');
+            await field.focus();
+            await field.evaluate(node=>node.setSelectionRange(node.value.length,node.value.length));
+            await page.keyboard.type(' suite');
+            assert.equal(await field.textContent(),text+' suite');
+            assert.equal(await page.evaluate(()=>dictation.origin(active)),'mixed');
             assert.deepEqual(errors,[]);
             return;
         }

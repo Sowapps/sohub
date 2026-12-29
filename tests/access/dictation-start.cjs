@@ -92,12 +92,35 @@ module.exports = async function earlyVoice(page) {
     await mic.tap();
     await page.waitForFunction(()=>document.querySelector('#dictate').dataset.state==='idle');
     assert.equal(await page.evaluate(()=>dictation.origin(active)),'mixed');
+    await field.evaluate(node=>node.setSelectionRange(3,12));
+    await page.locator('#formatDraft').tap();
+    await page.locator('[data-edit="bold"]').tap();
+    assert.equal(await field.inputValue(),'🌿 **Thank you** matin');
+    assert.equal(await page.evaluate(()=>dictation.origin(active)),'mixed');
+    await page.locator('[data-edit="undo"]').tap();
+    assert.equal(await page.evaluate(()=>dictation.origin(active)),'mixed');
+    await page.locator('#formatDraft').tap();
     await undo.tap();
     assert.equal(await field.inputValue(),'🌿 mardi matin');
     assert.equal(await page.evaluate(()=>dictation.origin(active)),undefined);
     await undo.tap();
     assert.equal(await field.inputValue(),'🌿 Thank you matin');
     await undo.tap();
+    const fail = route => route.fulfill({status:400,body:''});
+    await page.route('**/app/dictation',fail);
+    await page.evaluate(()=>{
+        window.voiceTest.feed = null;
+        phone.write = async ()=>{ throw Error('unavailable'); };
+    });
+    await field.evaluate(node=>node.setSelectionRange(3,8));
+    await mic.tap();
+    await page.waitForFunction(()=>!!window.voiceTest.feed);
+    await page.evaluate(()=>window.voiceTest.feed());
+    await mic.tap();
+    await page.waitForFunction(()=>document.querySelector('#dictate').dataset.state==='idle');
+    assert.equal(await field.inputValue(),'🌿 mardi matin');
+    assert.equal(await page.evaluate(()=>dictation.origin(active)),undefined);
+    await page.unroute('**/app/dictation',fail);
     await field.fill('Tout autre texte');
     assert(await undo.isHidden(),'Manual changes invalidate redo');
     await page.evaluate(()=>{
