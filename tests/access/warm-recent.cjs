@@ -109,6 +109,7 @@ module.exports = async function warmRecent(context,base) {
         // The preloaded page is the conversation itself, before any new answer.
         const first = await announce('Warm first');
         await notice.locator('button').first().click();
+        await articles.first().waitFor();
         assert.equal(await page.evaluate(()=>active.history.length),5);
         assert.equal(await articles.count(),5);
         assert.equal(await page.locator('#recentInbox').count(),0);
@@ -134,6 +135,7 @@ module.exports = async function warmRecent(context,base) {
         const refused = await announce('Warm refused');
         refused.refuse = true;
         await notice.locator('button').first().click();
+        await articles.first().waitFor();
         assert.equal(await articles.count(),5);
         await page.waitForFunction(()=>active?.ongoing?.title==='Warm task');
         assert.equal(await page.locator('#history > #operationStatus').count(),0);

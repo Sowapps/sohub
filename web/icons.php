@@ -84,7 +84,7 @@ $drawings = [
         'svg' => '<path d="m5 8 5 5 5-5"/>',
     ],
     'envelope' => [
-        'uses' => ['messages' => 'List conversations or identify a new message'],
+        'uses' => ['messages' => 'List conversations'],
         'svg' => '<rect x="2" y="5" width="20" height="14" rx="1"/><path d="m3 6 9 7 9-7"/>',
     ],
     'inboxArrow' => [
@@ -165,7 +165,7 @@ $drawings = [
         'svg' => '<path d="M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18M8 10v1m8-1v1m-8 3q4 5 8 0"/>',
     ],
     'speechBubble' => [
-        'uses' => ['comment' => 'An optional reaction comment exists'], 'dynamic' => true,
+        'uses' => ['comment' => 'An optional reaction comment exists', 'messageNotice'=>'Identify an incoming message in a toast'], 'dynamic' => true,
         'svg' => '<path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM7 9h10M7 13h7"/>',
     ],
     'terminal' => [

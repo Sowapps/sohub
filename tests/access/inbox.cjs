@@ -132,7 +132,7 @@ module.exports = async function inbox(context,base) {
         assert.equal(await rows.nth(1).locator('.excerpt').textContent(),message);
         assert.equal(await rows.nth(1).locator('.unread').textContent(),'1');
         assert.equal(await notice.locator('button').count(),2);
-        assert.equal(await open.locator('svg').getAttribute('data-use'),'messages');
+        assert.equal(await open.locator('svg').getAttribute('data-use'),'messageNotice');
         assert(await notice.evaluate(node=>node.getBoundingClientRect().right<=innerWidth &&
             [...node.children].every(button=>button.offsetHeight>=44) && !node.textContent.includes('Private')));
         assert.deepEqual(reads,[b]);
@@ -386,6 +386,21 @@ module.exports = async function inbox(context,base) {
                 await page.waitForFunction(()=>document.querySelector('#draft').value==='Private draft A');
             }
         }
+        // Withdrawal between displaying a toast and tapping it must not
+        // paint a single warm row for a contact absent from the directory.
+        add('Removed before tap');
+        await wake();
+        await notice.waitFor();
+        missing=true;
+        const revalidation=page.waitForResponse(r=>r.url().includes('contacts.list.v1?')
+            && new URL(r.url()).searchParams.get('limit')==='100');
+        await open.click();
+        await revalidation;
+        await page.waitForFunction(()=>!active && !history.state?.notice);
+        assert.equal(await page.locator('#history').getByText('Removed before tap').count(),0);
+        missing=false;
+        await rows.first().click();
+        await page.waitForFunction(()=>document.querySelector('#draft').value==='Private draft A');
         // One suspended inbox GET cannot hold the device-wide indicator after wake.
         pausedInbox=pause();
         await wake();

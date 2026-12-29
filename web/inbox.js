@@ -38,7 +38,7 @@ function watchInbox(managing, visible, stale, epochNow) {
     function toastKind(item) {
         if (item.content.form) return 'actions';
         return item.content.images?.length || item.content.actions?.items?.some(action=>action.kind==='download')
-            ? 'download' : 'messages';
+            ? 'download' : 'messageNotice';
     }
     const artwork=use=>document.querySelector('#noticeArtwork').content
         .querySelector('[data-use="'+use+'"]').cloneNode(true);
@@ -106,7 +106,7 @@ function watchInbox(managing, visible, stale, epochNow) {
         // Keep the client suffix visible when the name is too long for the notice.
         const name = document.createElement('span'), suffix = /\s(?:Codex|Claude)$/.exec(point.name)?.[0] || '';
         name.textContent = suffix ? point.name.slice(0,-suffix.length) : point.name;
-        const label={actions:t.replyToast,messages:t.messageToast,download:t.fileToast}[kind];
+        const label={actions:t.replyToast,messageNotice:t.messageToast,download:t.fileToast}[kind];
         open.append(artwork(kind),name,suffix+' · '+label);
         open.setAttribute('aria-label',point.name+' · '+label);
         // The ring and the timer share one remaining duration, pauses included.
@@ -119,11 +119,7 @@ function watchInbox(managing, visible, stale, epochNow) {
             close();
             if (managing) {
                 location.assign('/app/#'+new URLSearchParams({view:scope,contact:point.id,...(permission?{permission:'1'}:{message})}));
-            } else {
-                if (permission) return openNotification({view:scope,contact:point.id,permission});
-                if (view !== 'contacts') navigate('contacts');
-                select(point,null,false,message);
-            }
+            } else openNotification({view:scope,contact:point.id,permission,message});
         };
         toast.append(open,dismiss);
         let left = 6000, since = 0;
