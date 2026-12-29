@@ -1,6 +1,10 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 29 December 2026 · Evidence for an operator journey
+
+The operator reported that progress was implemented in a moving control instead of conversation history. The existing [systematic review](planning.md#systematic-review) applies to both clients. Checking a component in isolation missed the actual destination. The [mobile scenario](../../tests/access/ongoing.cjs) now enters through the notification fragment, verifies the original request, exercises a second visit during an outstanding refresh and submits localized values. The previous internal event simulation missed two failures. The tests do not establish physical Android behavior. See the [acceptance cases](acceptance.md).
+
 ## 29 December 2026 · Repeated session and browser checks
 
 The operator asked for fewer narrowly authorized entry points. Both supervisors can use [the existing launchers](../../scripts/dev/README.md#repeatable-checks) instead of constructing several commands to inspect active relays or exercise selected browser cases. This replaces repeated per-profile and per-case calls for the same diagnosis. It does not change approvals. Check a mixed pair of profiles in [the relay test](../../tests/test_relay_check.py) and a failing second browser case in [the work test](../../tests/test_work.py). The [reconnection test](../../tests/test_reconnect.py) accepts additional verified registrations under load only when the expected reply still arrives.

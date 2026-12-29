@@ -1,5 +1,19 @@
 # Release scope and deferred work
 
+## Progress and decisions · v1.2.0-r34 development candidate · 29 December 2026
+
+[Reports](../protocol/operations.md) stay in the conversation. The current report can lead to a [declared request](../protocol/activity.md#reviewing-a-blocked-request). An observed terminal permission does not supply native choices. Retain the need for other clients to declare their own options and confirm execution against the original request. Keep the existing workstation restriction in place. [Form answers](../protocol/forms.md) preserve stable values through forced dispatch. Coordinate upgrades of the optional [local channel](../channel.md).
+
+One [alert](../protocol/alerts.md) represents each contact, with priority for action. The reader distinguishes client presentation objects from literal code. [Android](../android.md) diagnostics distinguish the browser from the expected origin. The [acceptance cases](acceptance.md) separate local browser and JVM checks from an installed application. No stable release. The v1.1 implementation denominator stays at 59.
+
+### Retained work for the next decision
+
+- Distinguish an agent executing an approved plan from ordinary work. Associate the status with the current operation. Keep waiting, blocked, completed and failed outcomes visible without treating every active client as a running plan. The exact visual treatment remains open.
+- Keep the message editor compact. Consider a collapsible Markdown toolbar, formatting for selected text, preview, local mentions, dictation at the caret or over a selection, undo and redo. Retain image input on two Android devices. Code blocks belong in the reader for now. Keep the existing actions entry. Do not add a separate emoji shortcut, slash commands, file references or a code editor.
+- Retain the initial render, reading position, opposing edge drawers, message reply gestures, focus and Close controls from r33. Test cold launch, resumption, navigation and notification withdrawal on a phone.
+- Evaluate launching an agent on a named authorized host or the first available group member. Study remote project browsing with search, optional hidden files and explicit access failures, independently of message composition. Keep the separate whole-network targeting requirement in the register.
+- Keep the remaining r33 field checks and longer exercises under load, handover and interrupted uploads. Recheck old alerts when connectivity returns.
+
 ## Reliable sessions · v1.2.0-r33 development candidate · 29 December 2026
 
 A [terminal renderer](../relay-check.md) can recover while the message path remains active. Check the [holder identity](../links.md) before following a restarted process. Keep prior grants separate. [Activity updates](../protocol/operations.md) need a fresh report and a supported return path. Use the [connection table](../connections.md) for missing features and quota readings.
