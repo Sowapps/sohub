@@ -7,6 +7,10 @@ namespace Sowapps\SoHub\Application;
 /** The adapter is bound to an installed profile. No path or command comes from the caller. */
 interface FolderReader
 {
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     * @throws InspectionInterrupted when the result is uncertain
+     * @throws \RuntimeException for a confirmed failure
+     */
     public function inspect(string $kind, bool $includeCount): array;
 }

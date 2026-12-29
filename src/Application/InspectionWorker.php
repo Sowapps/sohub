@@ -52,6 +52,10 @@ final readonly class InspectionWorker
         try {
             $lines=$this->reader->inspect($step['kind'],$step['answer']==='yes');
             $state='completed';
+        } catch (InspectionInterrupted) {
+            // The read may have happened. Leave the exclusive claim to expire
+            // into uncertainty. Never advertise a confirmed retryable failure.
+            return $this->transactions->transaction(fn()=>$this->assigned($contextId,$id)['state']);
         } catch (\RuntimeException) {
             $lines=[];
             $state='failed';

@@ -151,6 +151,7 @@ try {
     $call(Operation::Launches,['run_id'=>$run],404,'other');
     $call(Operation::ControlRun,['run_id'=>$run,'expected_revision'=>1,'action'=>'stop'],404,'other');
 
+    require __DIR__.'/inspection-outbound.php';
     // Interleave a second pass while the first is outside its transaction.
     foreach (['stop','withdraw','late'] as $race) {
         $row=$call(Operation::Launch,$exact,202)['items'][0];

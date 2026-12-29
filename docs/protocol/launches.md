@@ -1,7 +1,17 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # Starting an agent or task on another device
 
-## Implemented subset in the r31 candidate
+## Outbound folder inspection in the r32 candidate
+
+The [gateway adapter](../../src/Infrastructure/OutboundInspection.php) substitutes for the local reader on one claimed read. The gateway retains the journal and the authority checks. The host initiates a dedicated mutually authenticated TLS stream, holds its own root and has no database role. On both ends the installer must bind the authenticated peer to exactly one local profile, host and definition. An ID received over the stream cannot establish that binding.
+
+1. The host advertises the installed contract and three IDs. When the claim commits, the gateway matches that tuple and sends one correlated request containing the same binding, a random exchange ID, the allowed kind and the count flag.
+2. The host compares its local binding before reading. The response echoes the exchange ID and returns sorted file names with the optional count, or null on confirmed failure. Each frame has a four-byte network-order length and at most 1,100,000 bytes of UTF-8 JSON. Both peers bound I/O and close after one exchange.
+3. Before publication the worker checks authorization again. A mismatch, malformed response or lost connection leaves the claim in place. The normal uncertainty deadline applies. No duplicate read or automatic retry.
+
+Run `bash scripts/dev/checks.sh offers` for the [isolated TLS exercise](../../tests/access/inspection-outbound.php) on one machine. It uses a separate PHP process without PDO. No listener is deployed. A real second machine and its certificate provisioning remain separate acceptance.
+
+## Local inspection introduced in the r31 candidate
 
 `launches.list.v1`, `launches.request.v1` and `launches.respond.v1` share a [closed contract](../../src/Protocol/LaunchContract.php) through the registry, web and MCP. They are separate from session tools. A grant requires explicit allowed operations and a matching profile grant for that context. Each profile belongs to one organization and actor. The same owner can be granted separate contexts to follow work across devices. The service grants no access at install time.
 
