@@ -89,7 +89,14 @@ try {
     $selected=$accepted['items'][0];
     $f->check($selected['server']==='South' && count($accepted['items'])===1,'Only the first available group host');
     $f->sql("UPDATE launch_target SET online_until=now()+interval '1 hour' WHERE profile_id=? AND host_id=?",[$group,$north]);
-    $f->check($call(Operation::Launch,$input,request:$request)===$accepted,'Lost response recovers the pinned receipt');
+    // JSON object keys can change order on a jsonb round trip. Compare every
+    // field with its original type and retain the exact order of the items.
+    $receipt=static function (array $value): array {
+        ksort($value);
+        foreach ($value['items'] as &$item) ksort($item);
+        return $value;
+    };
+    $f->check($receipt($call(Operation::Launch,$input,request:$request))===$receipt($accepted),'Lost response recovers the pinned receipt');
     $passes($group);
     $passes($group);
     $f->check($read($selected['id'])['state']==='completed' && $starts($north)===1 && $starts($south)===1,'Recovered priority never moves a start');
@@ -126,6 +133,9 @@ try {
     catch (RuntimeException $error) { $f->check($error->getMessage()==='Lost host','Connection lost after claim'); }
     $f->sql("UPDATE launch_run SET claimed_at=now()-interval '61 seconds' WHERE id=?",[$crash]);
     $f->check($worker->step($phone,$crash)==='unknown' && $adapter->calls===1,'Expired claim cannot be reassigned');
+    $byState=static fn($state)=>array_column($call(Operation::Launches,['state'=>$state])['items'],'id');
+    $f->check(in_array($crash,$byState('unknown'),true) && !in_array($crash,$byState('running'),true),
+        'History filters match the observed state after a lost host');
     $advance();
     $stale=$call(Operation::Launch,$startInput($group),202)['items'][0]['id'];
     $f->sql('UPDATE launch_target SET definition=? WHERE profile_id=? AND host_id=?',[$f->id('replaced.agent'),$group,$north]);

@@ -80,12 +80,19 @@ final readonly class RunJournal implements LaunchStore
             [$viewer->id,$request,$profile,$intent,json_encode($result,JSON_THROW_ON_ERROR)]);
     }
 
+    // Use the same observed state for history filters and individual receipts.
+    private const string STATE = <<<'SQL'
+        CASE WHEN r.state IN ('running','stop_requested') AND r.claimed_at < clock_timestamp()-interval '1 minute'
+            THEN 'unknown' ELSE r.state END
+        SQL;
+
     private const string FIELDS = <<<'SQL'
         r.id, r.profile_id, r.context_id, r.host_id, r.definition, r.offer_revision, r.folder, r.server,
         r.author, r.kind, r.hidden_names, r.agent_name AS agent, r.agent_revision,
         r.agent_until>clock_timestamp() AS within_deadline,
-        CASE WHEN r.state IN ('running','stop_requested') AND r.claimed_at < clock_timestamp()-interval '1 minute'
-            THEN 'unknown' ELSE r.state END AS state, r.claimed_at, r.revision, r.percent, r.answer,
+        SQL
+        . ' ' . self::STATE . <<<'SQL'
+         AS state, r.claimed_at, r.revision, r.percent, r.answer,
         to_char(r.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"') AS created_at,
         (r.kind<>'agent' AND r.state='failed' AND NOT EXISTS(SELECT 1 FROM launch_run t WHERE t.retry_of=r.id)) AS retryable
         SQL;
@@ -94,7 +101,7 @@ final readonly class RunJournal implements LaunchStore
     {
         $sql='SELECT '.self::FIELDS.' FROM launch_run r '.self::VISIBLE;
         $params=$this->identity($viewer);
-        foreach (['folder'=>'lower(r.folder)=lower(?)','author'=>'lower(r.author)=lower(?)','state'=>'r.state=?',
+        foreach (['folder'=>'lower(r.folder)=lower(?)','author'=>'lower(r.author)=lower(?)','state'=>self::STATE.'=?',
                      'date'=>"(r.created_at AT TIME ZONE 'UTC')::date=?::date",'cursor'=>'r.id<?'] as $key=>$condition) {
             if (isset($filters[$key])) {
                 $sql.=' AND '.$condition;
@@ -139,7 +146,7 @@ final readonly class RunJournal implements LaunchStore
         return $row ?: throw Fault::denied();
     }
 
-    /** Persist the exclusive claim before reading files outside the transaction. */
+    /** Persist the exclusive claim before starting work outside the transaction. */
     public function claim(array $run): array
     {
         $statement=$this->db->run("UPDATE launch_run SET claimed_at=clock_timestamp()
