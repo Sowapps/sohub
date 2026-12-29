@@ -23,7 +23,7 @@ const checks=[];
 let flags=[], promote=[];
 const wakes=[], saved=new Map();
 const storage = {put:async(k,v)=>saved.set(k,await v.text()), delete:async k=>saved.delete(k)};
-const context = {
+let context = {
     caches:{open:async()=>storage}, crypto:require('node:crypto').webcrypto, TextEncoder, Response,
     self, clients: {openWindow: async path => opened.push(path), matchAll: async options=>{
         assert.equal(options.type,'window');
@@ -210,7 +210,8 @@ function fire(name, notification) {
         }
         assert.equal(active('peer')[0].body,'Permission');
         // Restart with only the browser registration and a fresh server check.
-        vm.runInNewContext(fs.readFileSync(__dirname + '/../../web/worker.js', 'utf8'), {...context});
+        context = {...context};
+        vm.runInNewContext(fs.readFileSync(__dirname + '/../../web/worker.js', 'utf8'), context);
         promote=[0];
         if (permissionFirst) {
             flags=[false,true];
