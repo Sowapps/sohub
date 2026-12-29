@@ -43,6 +43,16 @@ with tempfile.TemporaryDirectory() as directory:
     test(1, files={'old': ' ', 'new': 'replacement'})
     test(1, head=base)
     test(1, verdict='REVISE')
+    unusual = ['a\rb', 'a\nb']
+    for path in unusual:
+        (repo/path).write_text('distinct paths')
+    git('add', '--', *unusual)
+    git('commit', '-qm', 'Separate names')
+    data['head'] = git('rev-parse', 'HEAD')
+    data['files']['a\nb'] = 'line feed'
+    test(1)
+    data['files']['a\rb'] = 'carriage return'
+    test(0)
     (repo/'new').write_text('changed')
     test(1)
 print('Branch review coverage and refusals passed')

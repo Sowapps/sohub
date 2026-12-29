@@ -3,6 +3,7 @@
 """Compare a private first-review report with the actual branch and lot."""
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import subprocess as sp
@@ -45,7 +46,8 @@ def main():
         raise ValueError('Expected full base commit and clean checkout')
     head = git('rev-parse', 'HEAD').strip()
     git('merge-base', '--is-ancestor', args.base, head)
-    paths = git('diff', '--name-only', '--no-renames', '-z', args.base, head).split('\0')[:-1]
+    raw = sp.check_output(['git', 'diff', '--name-only', '--no-renames', '-z', args.base, head])
+    paths = [os.fsdecode(path) for path in raw.split(b'\0')[:-1]]
     compare(json.loads(args.report.read_bytes(), object_pairs_hook=unique),
             args.base, head, paths, groups[args.lot - 1])
     print(f'Coverage matched for lot {args.lot}, {len(paths)} paths at {head[:10]}')
