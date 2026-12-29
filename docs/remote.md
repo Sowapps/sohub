@@ -1,7 +1,7 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
-# Connect a running agent on WSL
+# Connect a running agent on Linux or WSL
 
-For Claude Code with an approved inbound channel, the [workstation MCP](workstation.md) has its own outbound transport and enrollment. It requires no PHP or separate relay on the workstation. The rest of this page describes the terminal adapter.
+For Claude Code with an approved inbound channel, keep the [workstation MCP](workstation.md) as the sole route. It needs no PHP or relay. The optional terminal adapter below is for a separate, explicitly authorized installation. It has no transfer of the direct channel's contact. A missing channel capability never starts this adapter.
 
 ## Incoming text on the direct tmux link
 
@@ -15,18 +15,19 @@ Use a trusted Linux account in the WSL distribution that owns the agent and tmux
 
 Use a dedicated trusted checkout outside any web root, Linux PHP CLI 8.5 with the [project extensions](../composer.json), OpenSSL, POSIX, PCNTL, proc_open and URL streams, Composer and tmux. Explicit MCP publication also needs Python 3 and the PHP CLI on the MCP process path. Use a private Linux filesystem for secrets and state. In a separate WSL shell on the same host, run the installer as the agent owner.
 
-### Repeatable Forge setup for an existing WSL terminal
+### Repeatable Forge setup for an existing Linux or WSL terminal
 
 The workstation launcher keeps control of the terminal. The connector never launches a client, selects a pane by name, or restarts a stopped link. Use a short private directory outside the checkout for each link. From the trusted checkout run
 
 ~~~sh
 umask 077
+bash scripts/remote/wsl.sh capabilities
 state="$HOME/.local/state/sohub/workstation"
 bash scripts/remote/wsl.sh install "$state"
 bash scripts/remote/wsl.sh doctor "$state"
 ~~~
 
-Installation uses the same locked dependencies and creates a 0700 directory and its `delivery` ledger if absent. Repeat `doctor` offline to check dependencies and the ledger. It needs neither a selection nor credentials.
+`capabilities` lists missing installation tools and runtime requirements without selecting a terminal. Resolve its failures before installing. Installation uses the locked dependencies in this checkout and creates a 0700 directory and its `delivery` ledger if absent. Composer runs with a temporary home and no inherited credentials or global configuration. Repeat `doctor` offline to check dependencies and the ledger. It needs neither a selection nor credentials.
 
 Follow [the selection rules](link.md) for a running client with a completed turn. Save the seven fields below in `$state/target.json` (owned regular file, mode 0600, no links). Replace all example values, including the expiry. Choose a future UTC instant within the host grant. This file is data and contains no credential or URL.
 
@@ -44,6 +45,17 @@ Follow [the selection rules](link.md) for a running client with a completed turn
 
 Use `codex` or `claude` for a direct foreground executable. Choose `codex-bash` only for Codex running as the immediate foreground child of the pane's Bash session leader. The binary and JSONL must belong to Codex. Both modes use the existing process lock and repeat the same identity checks. An intervening launcher, a shell prompt or a mode mismatch stops activation.
 
+Use the same Linux account and home as the client. A prepared direct Claude workstation or a running channel blocks the Claude terminal link. Keep the original route and its files intact. The adapter checks the standard local workstation directory and holds a shared lock there while running. This cannot identify an enrollment from another home or machine. Confirm the original contact and route independently. If either is uncertain, stop here.
+
+Choose any [optional features](#check-then-start) before binding and retain the same environment for every check and start. With no opt-ins, input is terminal-only. Bind the selected client and native thread once, without either credential or a connection.
+
+~~~sh
+bash scripts/remote/wsl.sh bind "$state"
+bash scripts/remote/wsl.sh verify "$state"
+~~~
+
+`bind` writes only the qualified thread fingerprint and input mode to `terminal.binding` (0600). Repeating it checks the saved selection. `verify` requires the existing record. Neither sends input or checks a remote account. A changed thread, a switch between tmux and the terminal-backed Claude channel, a busy selection or an invalid record stops the command. Restore the original selection. Keep the binding with the ledger. Existing unbound installations can still run `check` with a warning and save the first binding at `start`.
+
 Once the [gateway conditions](#forge-gateway-conditions) hold, place the existing infrastructure authorization in `$state/forge-auth` using [the private file format below](#select-the-destination). Verify the selected process and both fixed Forge HTTPS routes with
 
 ~~~sh
@@ -57,6 +69,20 @@ bash scripts/remote/wsl.sh start "$state"
 ~~~
 
 Startup repeats the checks, including validation of the redirected host file. Confirm registration and [verify one linked reply on the intended phone](#check-then-start). If a check fails, correct the indicated file, selection or route locally. If startup is interrupted, [resolve the previous registration](#after-a-network-interruption) before retrying. Recheck the selection and expiry whenever the terminal changes. Keep the existing ledger.
+
+### Update or resume a terminal installation
+
+During a temporary outage leave the original relay running. Only recovery within that process keeps the same registration and contact. For an update use a separate reviewed checkout on the same host, outside the private state directory. Keep the original checkout available. Run from the new checkout with the same absolute state path.
+
+~~~sh
+bash scripts/remote/wsl.sh capabilities
+bash scripts/remote/wsl.sh update "$state"
+bash scripts/remote/wsl.sh doctor "$state"
+~~~
+
+`update` requires the existing ledger and installs from the new lock file. It leaves the running link, binding, credentials, selection and delivery history alone. A running process keeps using its original version. To activate the update, first arrange an authorized stop and verify retirement on the phone. Starting another process creates a new contact even for the same thread. If the original contact must survive, defer activation.
+
+After an exit, reconcile uncertain messages and confirm retirement or revocation before any new registration. Resume the original client conversation locally. Refresh only the changed selection details and expiry. Run `verify` and `check` from the chosen checkout before a separately authorized `start`. If verification fails, keep the state and inspect the original client. Never retry by changing the input mode or discarding the binding.
 
 ### Manual setup for either route
 
@@ -120,7 +146,7 @@ Ordinary replies need no extra options. Only when separately authorized, enable 
 
 Leave the foreground process running when it reports `Connection interrupted`. It keeps the original process, pane, transcript, session and expiry. During discovery or confirmation of an automatic reply, a temporary connection failure or HTTP 502, 503 or 504 allows up to 26 retries. Pauses increase from 300 ms to 15 seconds, totaling just under five minutes plus request time. Each retry checks the lease and binding. A reply keeps its request ID, parent, content and original expiry. A successful poll or confirmed reply restores the connection indicator. This says nothing about a particular phone message reaching the agent.
 
-A lost registration, dispatch or acknowledgement gets no automatic replay. Invalid credentials, changed identity, expiry or exhausted retries stop the link. Inspect the original conversation and check the contact on the enrolling device. Confirm retirement or revoke that contact before starting again. After WSL shuts down or the process exits, a new start requires a fresh check and registration. Never configure a restart loop. Messages and connection status cannot authorize a [protected operation](remote-approval.md).
+A lost registration, dispatch or acknowledgement gets no automatic replay. Invalid credentials, changed identity, expiry or exhausted retries stop the link. Inspect the original conversation and check the contact on the enrolling device. Confirm retirement or revoke that contact before starting again. After WSL shuts down or the process exits, a new start requires a fresh check and registration. The same selection keeps the same thread key. The continuous phone history groups eligible registrations by the conversation and its owner. A new registration still has its own contact ID. Do not copy pending writes between contacts or assume that a direct workstation channel has the terminal’s thread key. Never configure a restart loop. Messages and connection status cannot authorize a [protected operation](remote-approval.md).
 
 ## Forge gateway conditions
 
@@ -129,5 +155,9 @@ The infrastructure operator must protect both https://sohub.forge.sowapps.com/ap
 SoHub validates the inner managed bearer with its usual audience and access checks. The extra header works only on the exact HTTPS sites and paths for API and MCP. It cannot grant an OAuth session. An unconfirmed gateway policy, browser-only sign-in or stripped inner header blocks use. Do not send live credentials to discover gateway behavior.
 
 ## Offline verification
+
+Run `python3 -IB tests/test_remote.py --binding` with Linux PHP CLI and POSIX for the local record and lock checks alone. This subset needs no Composer installation or tmux. It checks repeat binding, changed thread or mode, linked files, competing locks and a prepared direct channel.
+
+The full exercise below additionally checks isolated installation and update, Codex and Claude terminal binding and recovery after a disconnect and a 503. Each simulated terminal keeps one registration and retires its original contact and instance. The linked return is exercised through the terminal-backed Claude channel. These checks do not prove a direct-channel handoff or a new registration retaining the previous contact.
 
 Run `python3 -IB tests/test_remote.py` from the checkout as a non-root user with the prerequisites above, Python 3 and the OpenSSL command. The exercise uses synthetic credentials, a Composer stand-in, a dedicated tmux server, a simulated foreground client, temporary HTTPS sites and in-memory Forge transport and database substitutes. It checks setup, route refusals, one registration through a broken connection and a 503, lost registration, revoked access, lost identity, expiry, channel delivery during work, a single linked reply and retirement. Actual WSL clients, the gateway and the physical phone still require separate acceptance.

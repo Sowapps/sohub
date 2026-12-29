@@ -3,6 +3,8 @@
 
 Use an approved interactive [Claude Code channel](https://code.claude.com/docs/en/channels). One local Python process implements the stdio MCP server, polls SoHub over outbound HTTPS and publishes linked replies, questions and plans. No PHP, additional daemon, tmux access, inbound port or phone key transfer. Use this adapter on one authorized conversation only. No automatic terminal fallback.
 
+Keep this channel as the sole delivery path after sleep or an update. The optional [Linux and WSL terminal setup](remote.md) uses a separate registration and cannot take over this contact. It refuses a prepared direct Claude channel in the same home. If the channel is unavailable, preserve its files and check [recovery](#after-sleep-or-a-lost-response) before sending anything again.
+
 ## Initial setup by the workstation administrator
 
 Check out the reviewed revision on a Linux filesystem in WSL. In these examples the checkout is `$HOME/sohub`. Keep the Claude client, its conversation, all three private credentials and the Forge account on that workstation.

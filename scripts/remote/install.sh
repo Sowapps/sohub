@@ -17,6 +17,12 @@ if [[ ! -O $1 || $(stat -c %a -- "$1") != 700 || ! -w $1 ]]; then
     echo 'Select an owned, writable 0700 ledger. Existing permissions were left unchanged.' >&2
     exit 2
 fi
-unset COMPOSER COMPOSER_VENDOR_DIR COMPOSER_BIN_DIR
-composer install --no-dev --no-plugins --no-scripts --no-interaction --no-progress </dev/null
+# Do not load global Composer settings, auth, plugin configuration or local profiles.
+(
+    scratch=$(mktemp -d)
+    trap 'rm -rf -- "$scratch"' EXIT
+    env -i PATH="$PATH" HOME="$scratch" COMPOSER_HOME="$scratch/composer" \
+        COMPOSER_DISABLE_NETWORK="${COMPOSER_DISABLE_NETWORK:-0}" \
+        composer install --no-dev --no-plugins --no-scripts --no-interaction --no-progress </dev/null
+)
 exec php scripts/remote/link.php doctor "$1"

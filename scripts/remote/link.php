@@ -4,18 +4,7 @@ declare(strict_types=1);
 
 use Sowapps\SoHub\Link\{AgentClient, HttpsEndpoint, NativeTranscript, TmuxPane};
 
-function blocked(string $reason): never
-{
-    fwrite(STDERR, "Blocked. $reason\n");
-    exit(2);
-}
-
-function privateDirectory(string $dir): void
-{
-    if (realpath($dir) !== $dir || !is_dir($dir) || fileowner($dir) !== posix_geteuid() || (fileperms($dir) & 0777) !== 0700) {
-        blocked('Use absolute, owned 0700 directories for the ledger and tmux socket.');
-    }
-}
+require __DIR__.'/binding.php';
 
 function wslArguments(string $action, string $directory): array
 {
@@ -80,19 +69,28 @@ if (PHP_SAPI === 'cli' && $argc === 2 && $argv[1] === '--version') {
     echo \Sowapps\SoHub\Http\Web::RELEASE."\n";
     exit;
 }
+$capabilities = $argc === 2 && $argv[1] === 'capabilities';
 $doctor = $argc === 3 && $argv[1] === 'doctor';
-$wsl = $argc === 3 && in_array($argv[1], ['wsl-check', 'wsl-start'], true);
-if (!$doctor && !$wsl && ($argc !== 11 || !in_array($argv[1], ['check', 'start'], true)
+$wsl = $argc === 3 && in_array($argv[1], ['wsl-bind', 'wsl-verify', 'wsl-check', 'wsl-start'], true);
+if (!$capabilities && !$doctor && !$wsl && ($argc !== 11 || !in_array($argv[1], ['check', 'start'], true)
     || !in_array($argv[2], ['https', 'forge'], true))) {
     blocked('Usage: php scripts/remote/link.php doctor LEDGER | check|start https|forge CLIENT BINARY SOCKET %PANE LOG LEDGER NAME UNTIL');
 }
-if (PHP_OS_FAMILY !== 'Linux' || PHP_VERSION_ID < 80500 || !is_readable('/proc/self/stat')
-    || !function_exists('posix_geteuid') || posix_geteuid() === 0 || !function_exists('pcntl_async_signals')
-    || !function_exists('proc_open') || !ini_get('allow_url_fopen') || !extension_loaded('openssl')) {
-    blocked('Use non-root Linux PHP CLI 8.5 with /proc, POSIX, PCNTL, proc_open, URL streams and OpenSSL.');
+$missing = [];
+if (PHP_OS_FAMILY !== 'Linux' || !is_readable('/proc/self/stat')) $missing[] = 'Linux with /proc';
+if (PHP_VERSION_ID < 80500) $missing[] = 'PHP CLI 8.5';
+if (!function_exists('posix_geteuid') || posix_geteuid() === 0) $missing[] = 'non-root POSIX account';
+if (!ini_get('allow_url_fopen')) $missing[] = 'URL streams';
+foreach (['pcntl_async_signals', 'proc_open'] as $function) {
+    if (!function_exists($function)) $missing[] = $function;
 }
-foreach (['pdo_pgsql','sodium','ctype'] as $extension) {
-    if (!extension_loaded($extension)) blocked("Enable the PHP $extension extension.");
+foreach (['openssl','pdo_pgsql','sodium','ctype'] as $extension) {
+    if (!extension_loaded($extension)) $missing[] = $extension;
+}
+if ($missing) blocked('Missing requirements: '.implode(', ', $missing).'.');
+if ($capabilities) {
+    echo "PHP CLI requirements verified. Run doctor after installing dependencies.\n";
+    exit;
 }
 if ($wsl) $argv = wslArguments(substr($argv[1], 4), $argv[2]);
 $ledger = $argv[$doctor ? 2 : 8];
@@ -109,6 +107,13 @@ if ($doctor) {
     echo "Local runtime, tmux and private ledger verified. No connection attempted.\n";
     exit(0);
 }
+$start = $argv[1] === 'start';
+$bashChild = $argv[3] === 'codex-bash';
+if ($bashChild) $argv[3] = 'codex';
+if ($argv[3] === 'claude') {
+    $claudeRouteLock = reserveClaudeRoute((string)getenv('HOME'), $start);
+}
+$local = $wsl && in_array($argv[1], ['bind', 'verify'], true);
 $forge = $argv[2] === 'forge';
 $hub = $forge ? HttpsEndpoint::FORGE_HUB : (string) getenv('SOHUB_ORIGIN');
 $mcp = $forge ? HttpsEndpoint::FORGE_MCP : (string) getenv('SOHUB_MCP_ORIGIN');
@@ -116,7 +121,7 @@ if ($forge && !getenv('SOHUB_FORGE_AUTH_FILE')) blocked('Set SOHUB_FORGE_AUTH_FI
 if (!$forge && (getenv('SOHUB_FORGE_AUTH_FILE') !== false || HttpsEndpoint::isForge($hub) || HttpsEndpoint::isForge($mcp))) {
     blocked('Use forge mode with the approved private Forge authorization file.');
 }
-try {
+if (!$local) try {
     $api = new HttpsEndpoint($hub, 'probe');
     $reply = new HttpsEndpoint($mcp, 'probe');
     if (strtolower($hub) === strtolower($mcp)) throw new InvalidArgumentException();
@@ -124,7 +129,6 @@ try {
     blocked($forge ? 'Check the private Forge authorization file, permissions and format.'
         : 'Set distinct trusted SOHUB_ORIGIN and SOHUB_MCP_ORIGIN HTTPS origins without a path.');
 }
-$start = $argv[1] === 'start';
 if ($start) {
     $source = fstat(STDIN);
     if (!$source || ($source['mode'] & 0170077) !== 0100000 || $source['uid'] !== posix_geteuid()
@@ -132,9 +136,16 @@ if ($start) {
         blocked('Redirect a private, owned host credential file on standard input.');
     }
 }
-$bashChild = $argv[3] === 'codex-bash';
-if ($bashChild) $argv[3] = 'codex';
 $selectedTranscript = inspectPane(array_slice($argv, 3), $bashChild);
+if ($wsl) {
+    $channel = getenv('SOHUB_CLAUDE_CHANNEL') === '1';
+    $threadLock = remoteBinding(dirname($ledger), $selectedTranscript->threadKey(), $channel, $argv[1]);
+    if ($local) {
+        echo $argv[3].' thread verified. '.($channel ? 'Claude channel only.' : 'tmux input only.')
+            ." No connection attempted. Phone delivery unverified.\n";
+        exit;
+    }
+}
 if (!$api->probe(false)) blocked('Hub challenge missing. Check TLS, routing, gateway credentials and redirects.');
 if (!$reply->probe(true)) blocked('MCP challenge missing. Check TLS, routing, gateway credentials and redirects.');
 unset($api, $reply);

@@ -2,6 +2,8 @@
 """Standalone Linux link with an isolated tmux, a synthetic process and two local TLS sites."""
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+import fcntl
+import hashlib
 import json
 import runpy
 import shutil
@@ -135,14 +137,59 @@ def serve(tls, mcp=False):
     return site
 
 
+def binding(root):
+    # This subset needs only Linux PHP CLI with POSIX. No vendor, client, server or credentials.
+    command = ['php', '-r', 'require "scripts/remote/binding.php"; '
+               '$route = reserveClaudeRoute($argv[1], true); '
+               '$lock = remoteBinding($argv[1], $argv[2], $argv[3] === "channel", $argv[4]);']
+
+    def run(action, reason=None, thread='a', mode='tmux'):
+        result = sp.run([*command, str(root), thread*64, mode, action], stdin=sp.DEVNULL,
+                        capture_output=True, timeout=5, text=True)
+        assert result.returncode == (2 if reason else 0), result.stderr
+        if reason:
+            assert reason in result.stderr, result.stderr
+
+    path = root/'terminal.binding'
+    run('verify', 'Use bind')
+    run('check')
+    assert not path.exists()
+    run('bind')
+    before = path.stat()
+    run('bind')
+    run('verify')
+    run('start', 'differs', mode='channel')
+    run('bind', 'differs', thread='b')
+    assert path.stat().st_ino == before.st_ino and before.st_mode & 0o777 == 0o600
+    with path.open() as stream:
+        fcntl.flock(stream, fcntl.LOCK_EX)
+        run('start', 'busy')
+    os.link(path, root/'alias')
+    run('verify', '0600')
+    (root/'alias').unlink()
+    direct = root/'.local/state/sohub/claude'
+    owner = os.open(direct, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(owner, fcntl.LOCK_EX)
+        run('start', 'Contact transfer')
+    finally:
+        os.close(owner)
+    (direct/'keys.json').touch()
+    run('start', 'Contact transfer')
+    assert path.read_text() == 'tmux '+'a'*64+'\n'
+
+
 def installation(root):
     # Verify the installer arguments with an offline Composer stand-in.
     stub = root/'composer'
     stub.write_text('#!/bin/sh\n# @author Florent HAZARD <f.hazard@sowapps.com>\n'
+                    'test "$COMPOSER_DISABLE_NETWORK" = 1 && test "$COMPOSER_HOME" = "$HOME/composer" && '
+                    'test -z "$SOHUB_FORGE_AUTH_FILE$COMPOSER_AUTH$COMPOSER_VENDOR_DIR" && '
                     'test "$*" = "install --no-dev --no-plugins --no-scripts --no-interaction --no-progress"\n')
     stub.chmod(0o700)
     env = dict(os.environ, PATH=str(root)+os.pathsep+os.environ['PATH'], COMPOSER_DISABLE_NETWORK='1',
-               SOHUB_FORGE_AUTH_FILE=str(root/'absent'))
+               SOHUB_FORGE_AUTH_FILE=str(root/'absent'), COMPOSER_AUTH='ignored', COMPOSER_VENDOR_DIR=str(root))
+    sp.run(['bash','scripts/remote/wsl.sh','capabilities'], env=env, check=True, timeout=5)
     ledger = root/'state'/'delivery'
     install = ['bash', 'scripts/remote/install.sh', str(ledger)]
     for command in [install, install, ['php', 'scripts/remote/link.php', 'doctor', str(ledger)]]:
@@ -168,6 +215,11 @@ def installation(root):
 
     wsl('install')
     wsl('install')
+    marker = private/'delivery'/'marker'
+    marker.write_text('retained')
+    wsl('update')
+    assert marker.read_text() == 'retained'
+    marker.unlink()
     wsl('doctor')
     wsl('check', 'target.json')
     target = private/'target.json'
@@ -197,6 +249,27 @@ def installation(root):
     private.chmod(0o755)
     wsl('install', '0700')
     assert private.stat().st_mode & 0o777 == 0o755
+
+
+def selection(root, args, env, replacement=None):
+    state = root/'local-binding'
+    state.mkdir(mode=0o700, exist_ok=True)
+    (state/'delivery').mkdir(mode=0o700, exist_ok=True)
+    target = state/'target.json'
+    target.touch(mode=0o600)
+    _, client, binary, socket, pane, log, _, name, until = args
+    target.write_text(json.dumps(dict(client=client, binary=binary, socket=socket, pane=pane,
+                                      log=log, name=name, until=until)))
+    for action in ('bind','verify'):
+        result = sp.run(['bash','scripts/remote/wsl.sh',action,str(state)], env=env, stdin=sp.DEVNULL,
+                        text=True, capture_output=True, timeout=8)
+        if replacement:
+            assert result.returncode == 2 and 'differs' in result.stderr, result.stderr
+        else:
+            assert result.returncode == 0 and 'tmux input only' in result.stdout, result.stderr
+    key = hashlib.sha256(f'sohub.thread.v1/{client}/{Path(log).stem[-36:]}'.encode()).hexdigest()
+    assert (state/'terminal.binding').read_text() == 'tmux '+(replacement or key)+'\n'
+    return key
 
 
 def exercise(root, hub, mcp):
@@ -237,6 +310,7 @@ def exercise(root, hub, mcp):
             else:
                 assert result.returncode == 0 and 'No registration attempted' in result.stdout, result.stderr
 
+        thread = selection(root, args, env)
         check()
         check('client mode', params=['https', 'codex-bash', *args[2:]])
         check('HTTPS origins', settings=dict(env, SOHUB_ORIGIN='http://127.0.0.1'))
@@ -277,6 +351,7 @@ def exercise(root, hub, mcp):
         assert link.returncode == 0 and 'Session registered.' in out, err
         assert not hub.faults and err.count('Connection interrupted.') == err.count('Connection restored.') == 1
         registration, retirement = hub.writes
+        assert registration['thread_key'] == thread
         assert set(registration) == {'instance', 'name', 'valid_until', 'thread_key'}
         assert retirement == dict(contact_point_id=CONTACT, instance=registration['instance'])
         hub.polled.clear()
@@ -292,6 +367,7 @@ def exercise(root, hub, mcp):
             time.sleep(.02)
         assert child_log.exists()
         selected = ['https', 'codex-bash', str(binary), tmux[-1], child, str(child_log), *args[6:]]
+        selection(root, selected, env, thread)
         check('client mode', params=['https', 'codex', *selected[2:]],
               settings=dict(env, SOHUB_CODEX_BASH_CHILD='1'))
         check(params=selected)
@@ -393,6 +469,10 @@ def synthetic_client(log, ledger):
     pid = os.getpid()
     record = dict(sessionId=log.stem, pid=pid, procStart=Path('/proc/self/stat').read_text().split()[21])
     (root/'sessions'/f'{pid}.json').write_text(json.dumps(record))
+    if ledger is None:
+        log.touch()
+        time.sleep(60)
+        return
     with sp.Popen(['python3', '-IB', str(Path('scripts/dev/channel.py').resolve())],
                   env=dict(os.environ, SOHUB_REMOTE_LEDGER=str(ledger)),
                   stdin=sp.PIPE, stdout=sp.PIPE, text=True) as server:
@@ -435,12 +515,13 @@ def synthetic_client(log, ledger):
         server.stdin.close()
 
 
-def channel_exercise(base, hub, mcp, lose_dispatch=False):
+def channel_exercise(base, hub, mcp, lose_dispatch=False, terminal=False):
     # Copy the test interpreter so the real ancestry check sees a distinct executable.
-    root = base/('lost' if lose_dispatch else 'normal')
+    root = base/('terminal' if terminal else 'lost' if lose_dispatch else 'normal')
     root.mkdir(mode=0o700)
     hub.lose_dispatch = lose_dispatch
-    hub.faults = [] if lose_dispatch else [503]
+    hub.faults = [] if lose_dispatch else ['disconnect',503]
+    hub.polled.clear()
     prior = len(hub.writes)
     hub.root = root
     hub.message = str(uuid.uuid4())
@@ -455,7 +536,8 @@ def channel_exercise(base, hub, mcp, lose_dispatch=False):
     ledger.mkdir(mode=0o700)
     tmux = ['tmux','-S',str(root/'channel-tmux')]
     pane = sp.check_output([*tmux,'-f','/dev/null','new-session','-dP','-F','#{pane_id}',
-                            str(binary),'-IB',str(Path(__file__).resolve()),'--client',str(log),str(ledger)],
+                            str(binary),'-IB',str(Path(__file__).resolve()),'--client',str(log),
+                            *([] if terminal else [str(ledger)])],
                            text=True).strip()
     try:
         for _ in range(100):
@@ -464,23 +546,37 @@ def channel_exercise(base, hub, mcp, lose_dispatch=False):
             time.sleep(.03)
         assert log.exists()
         env = {k:v for k,v in os.environ.items() if not k.startswith('SOHUB_')}
-        env.update(SOHUB_ORIGIN=hub.origin, SOHUB_MCP_ORIGIN=mcp.origin, SOHUB_CLAUDE_CHANNEL='1',
-                   SOHUB_SESSION_SHARING='1', SOHUB_SESSION_OUTBOUND='1', SOHUB_SESSION_STEERING='1')
+        env.update(HOME=str(root), SOHUB_ORIGIN=hub.origin, SOHUB_MCP_ORIGIN=mcp.origin)
+        if not terminal:
+            env.update(SOHUB_CLAUDE_CHANNEL='1', SOHUB_SESSION_SHARING='1',
+                       SOHUB_SESSION_OUTBOUND='1', SOHUB_SESSION_STEERING='1')
         until = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time()+180))
         command = ['php','-d','openssl.cafile='+str(base/'cert'),'scripts/remote/link.php','start','https',
                    'claude',str(binary),tmux[-1],pane,str(log),str(ledger),'Local',until]
+        if terminal:
+            thread = selection(root, command[-9:], env)
         with (base/'host').open() as key:
             link = sp.Popen(command, env=env, stdin=key, stdout=sp.PIPE, stderr=sp.PIPE, text=True)
         try:
             for _ in range(400):
+                if terminal and hub.polled.is_set():
+                    break
                 if link.poll() is not None or ((root/'event').is_file() and hub.evidence):
                     break
                 time.sleep(.05)
         finally:
             link.terminate()
             out, err = link.communicate(timeout=6)
-        assert (root/'paired').is_file(), err
         assert HOST not in out + err and SESSION not in out + err and not list(ledger.glob('*.sock.route'))
+        if terminal:
+            assert link.returncode == 0 and hub.polled.is_set() and not hub.faults, err
+            assert err.count('Connection interrupted.') == err.count('Connection restored.') == 1
+            registration, retirement = hub.writes[prior:]
+            assert registration['thread_key'] == thread
+            assert retirement == dict(contact_point_id=CONTACT, instance=registration['instance'])
+            assert not (root/'paired').exists() and not mcp.writes
+            return
+        assert (root/'paired').is_file(), err
         assert sum('thread_key' in write for write in hub.writes[prior:]) == 1
         assert sum(set(write) == {'delivery_id','instance'} for write in hub.writes[prior:]) == 1
         if lose_dispatch:
@@ -496,6 +592,8 @@ def channel_exercise(base, hub, mcp, lose_dispatch=False):
 
 def test_remote():
     with tempfile.TemporaryDirectory() as work:
+        binding(Path(work).resolve())
+    with tempfile.TemporaryDirectory() as work:
         root = Path(work).resolve()
         installation(root)
         sp.run(['php', 'tests/remote-auth.php', str(root)], check=True)
@@ -507,6 +605,7 @@ def test_remote():
         hub, mcp = serve(tls), serve(tls, True)
         try:
             exercise(root, hub, mcp)
+            channel_exercise(root, hub, mcp, terminal=True)
             channel_exercise(root, hub, mcp, lose_dispatch=True)
             channel_exercise(root, hub, mcp)
         finally:
@@ -516,8 +615,13 @@ def test_remote():
 
 
 if __name__ == '__main__':
+    if sys.argv[1:2] == ['--binding']:
+        with tempfile.TemporaryDirectory() as work:
+            binding(Path(work).resolve())
+        print('Local route and thread checks passed.')
+        sys.exit()
     if sys.argv[1:2] == ['--client']:
-        synthetic_client(Path(sys.argv[2]), Path(sys.argv[3]))
+        synthetic_client(Path(sys.argv[2]), Path(sys.argv[3]) if len(sys.argv) > 3 else None)
         sys.exit()
     test_remote()
     print('Remote connector checked. Installation, TLS probes, recovery, expiry, linked return and refusals passed.')
