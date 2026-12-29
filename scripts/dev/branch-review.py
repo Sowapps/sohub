@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+# @author Florent HAZARD <f.hazard@sowapps.com>
+"""Compare a private first-review report with the actual branch and lot."""
+import argparse
+import json
+from pathlib import Path
+import re
+import subprocess as sp
+
+
+def git(*args):
+    return sp.check_output(['git', *args], text=True)
+
+
+def unique(items):
+    result = dict(items)
+    if len(result) != len(items):
+        raise ValueError('Duplicate report key')
+    return result
+
+
+def compare(report, base, head, paths, criteria):
+    if (not isinstance(report, dict) or report.get('base') != base or report.get('head') != head
+            or report.get('verdict') != 'ACCEPT'):
+        raise ValueError('Missing acceptance or stale revision')
+    for section, expected in [('files', paths), ('criteria', criteria)]:
+        actual = report.get(section)
+        if (not expected or not isinstance(actual, dict) or set(actual) != set(expected)
+                or not all(isinstance(value, str) and value.strip() for value in actual.values())):
+            raise ValueError('Check coverage of ' + section)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('base')
+    parser.add_argument('scope', type=Path)
+    parser.add_argument('lot', type=int)
+    parser.add_argument('report', type=Path)
+    args = parser.parse_args()
+    groups = json.loads(args.scope.read_bytes(), object_pairs_hook=unique)['criteria']
+    if (not isinstance(groups, list) or not 1 <= args.lot <= len(groups)
+            or not isinstance(groups[args.lot - 1], dict)):
+        raise ValueError('Invalid lot')
+    if not re.fullmatch('[a-f0-9]{40}', args.base) or git('status', '--porcelain'):
+        raise ValueError('Expected full base commit and clean checkout')
+    head = git('rev-parse', 'HEAD').strip()
+    git('merge-base', '--is-ancestor', args.base, head)
+    paths = git('diff', '--name-only', '--no-renames', '-z', args.base, head).split('\0')[:-1]
+    compare(json.loads(args.report.read_bytes(), object_pairs_hook=unique),
+            args.base, head, paths, groups[args.lot - 1])
+    print(f'Coverage matched for lot {args.lot}, {len(paths)} paths at {head[:10]}')
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (OSError, KeyError, TypeError, ValueError, sp.CalledProcessError) as error:
+        raise SystemExit(f'Coverage not established. {error}') from None

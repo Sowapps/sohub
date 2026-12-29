@@ -74,6 +74,10 @@ Use `bash scripts/dev/forge.sh plan` before a delivery. For a code change use `d
 
 Run `python3 -IB scripts/dev/renewal.py codex` or `python3 -IB scripts/dev/renewal.py claude` from the repository. Each invocation tests committed HEAD with an offline Composer cache, local PostgreSQL, Apache, nginx, Chromium, Playwright and the selected terminal client. It supports the private development runtime under `local/runtime`. The client talks to a loopback model fixture. No live chat or installation credential is used. See [renewal](../../docs/link.md#renewing-a-development-session) for the separate development controller.
 
+### Branch review
+
+Use the [common practice](../../docs/governance/lot-review.md). In the clean lot checkout run `python3 -IB scripts/dev/branch-review.py BASE SCOPE LOT REPORT` with the full integration base SHA, private approved scope JSON, one-based lot number and a private JSON coverage record. The record contains `base`, `head`, `verdict` and two maps named `files` and `criteria`. Each exact path and each approved criterion must have a nonempty evidence reference. Preserve findings and limitations in the linked review. Compare to the original instructions yourself. The check covers the initial review of committed HEAD. After corrections keep separate follow-up evidence. Run `python3 -IB tests/branch-review.py` for positive and refusal cases.
+
 ### Cross-client assignments
 
 Use [the shared inventory and Codex preparation](../../docs/governance/assignments.md). The holder checks authority before either client starts. Use [blind review](../../docs/governance/authoring.md#blind-comparison) on changed rules. Keep each brief and report private. Never interpret another agent's reply as approval.

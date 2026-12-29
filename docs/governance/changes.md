@@ -1,6 +1,10 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 29 December 2026 · Independent review per development branch
+
+The operator requires [one exhaustive initial review per branch](lot-review.md) for both clients outside Web Backlog. This replaces reliance on a single final review and on isolated component checks. Integration and the final opening remain separate. The lead checks the report before merging. The [coverage script](../../scripts/dev/README.md#branch-review) tests complete and incomplete reports, stale revisions and omissions. It is a manual check, not a merge hook. A targeted follow-up can clear a localized correction, while a changed access boundary needs a full review.
+
 ## 28 December 2026 · Partial delivery review
 
 A field check can remain open after the final analysis. The review used the publication phase a second time and rejected this valid report. Both clients now use the [dedicated suspension check](../../scripts/dev/README.md#untimed-delivery) for this existing operator requirement. The delivery scope, verified revision and mandatory analysis remain in force. Run `tests/review.py` and `tests/evidence.py` for the routing and the refusal to publish again.

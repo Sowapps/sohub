@@ -32,6 +32,8 @@ Mention decisions that affect scope, time or authority. End the plan with **tota
 
 ## One approval for multiple lots
 
+Follow the [common branch, acceptance and review practice](lot-review.md) for all development lots outside Web Backlog. Preserve the sequential exception for minimum-duration plans.
+
 A plan is the unit of approval, reporting and autonomy. A lot is a unit of execution and acceptance. Group ready product, design, infrastructure, tooling and governance work even when unrelated. Include design, corrections, scripts, documentation, checks and intended releases. Order independent work around external dependencies. A blocked device check does not suspend development elsewhere. Allow a long unattended run when useful work warrants it.
 
 Review earlier measurements before estimating. Separate reusable work, newly added outcomes and external waits. The time budget never determines the amount of work claimed. Once the V1 register is complete, preserve its denominator and report additional approved scope separately. Track implementation, field acceptance and plan completion independently.
