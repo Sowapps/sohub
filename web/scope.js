@@ -193,7 +193,7 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
             for (const group of batches) {
                 if (stale(epoch)) return;
                 try {
-                    interrupted = group.map(({id,contact_point_id,message_id})=>({id,contact_point_id,message_id}));
+                    interrupted = group.map(({id,contact_point_id,message_id,alert})=>({id,contact_point_id,message_id,alert}));
                     if (!await acknowledge(group, 'deferred')) throw new Error('unavailable');
                     if (!stale(epoch)) {
                         interrupted = [];
@@ -211,6 +211,7 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
                     again = true;
                 } catch (error) {
                     // Another tab can win a receipt. Re-read before any further attempt.
+                    if (error.status>=400 && error.status<500 || error.message==='not_found') interrupted=[];
                     if (error.message !== 'not_found') throw error;
                     refresh = true;
                     again = true;

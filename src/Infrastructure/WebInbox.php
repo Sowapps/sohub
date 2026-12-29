@@ -41,6 +41,12 @@ final readonly class WebInbox
         $recoverable = PendingReceipt::RECOVERABLE;
         $question = $alertsOnly ? "jsonb_exists(m.content, 'form')" : 'false';
         $result = $alertsOnly && ($delivery || $displayed) ? InteractionState::WORK_RESULT : 'false';
+        // The global receipt batch can exceed the five-row presentation
+        // window. A hint selects one authorized read, never a form to display.
+        $hint = $newest && !$alertsOnly
+            ? "CASE WHEN NOT m.silent AND m.expires_at>statement_timestamp() AND (".InteractionState::ALERT.")
+                THEN CASE WHEN jsonb_exists(m.content,'form') THEN 'reply' ELSE 'message' END END"
+            : 'NULL';
         $filter = $alertsOnly ? ' AND ('.InteractionState::ALERT.')' : '';
         if ($questionsOnly) $filter .= " AND $question";
         // A deferred receipt leaves the visible notification eligible until
@@ -62,7 +68,7 @@ final readonly class WebInbox
             $rows = $this->db->run(<<<SQL
                 WITH page AS (
                 SELECT m.*, a.context_id, a.delegation_id, a.session_id, d.id AS delivery_id, d.revision AS delivery_revision,
-                    ($question) AS needs_reply, ($result) AS work_result
+                    ($question) AS needs_reply, ($result) AS work_result, ($hint) AS alert_hint
                 FROM delivery d JOIN message m ON m.id = d.message_id
                 JOIN message_audit a ON a.message_id = m.id
                 JOIN contact_point p ON p.id = m.target_id AND p.instance_id = m.target_instance_id
@@ -114,7 +120,8 @@ final readonly class WebInbox
                 }
                 $items[] = ['id' => $row['delivery_id'], 'revision' => $row['delivery_revision'],
                     'contact_point_id' => $row['source_id'], 'message_id' => $row['id'],
-                    'text' => json_decode($row['content'], flags: JSON_THROW_ON_ERROR)->text];
+                    'text' => json_decode($row['content'], flags: JSON_THROW_ON_ERROR)->text]
+                    + ($row['alert_hint'] ? ['alert'=>$row['alert_hint']] : []);
                 if (count($items) === 20) break 2;
             }
         } while (count($rows) === $limit);

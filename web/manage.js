@@ -55,7 +55,8 @@ async function request(name, write, cursor) {
     if (response.status === 409 && (await response.json()).error?.code === 'last_administrator') {
         throw new Error('preserve');
     }
-    if (!response.ok || stopped) throw new Error(response.status >= 500 ? 'lost' : 'stale');
+    if (!response.ok || stopped) throw Object.assign(new Error(response.status >= 500 ? 'lost' : 'stale'),
+        {status:response.status});
     const data = await response.json();
     if (!data.result || (write && data.request_id !== write.request_id)) throw new Error('lost');
     return data.result;

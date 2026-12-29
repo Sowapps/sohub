@@ -120,5 +120,11 @@ or unresponsive windows cannot claim a wake. Only a verified pending category
 can create a foreground system notification. Platform-generated fallback
 notices during an in-flight transition require a real handset check.
 
+The global inbox can include an optional `alert` hint (`reply` or
+`message`). It can select one exact history read when the newest five rows
+have displaced a question. It authorizes no rendering. Check direction,
+contact, unopened state and action validity again. A definitive receipt
+refusal in a competing tab is distinct from a lost network response.
+
 See [foreground arbitration](../../tests/access/foreground.cjs),
 [worker races](../../tests/access/worker.cjs) and [subscription expiry](../../tests/access/push.php).

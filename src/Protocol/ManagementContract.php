@@ -110,7 +110,7 @@ final class ManagementContract
         }
         if ($op === Operation::Inbox) {
             $item = self::object($fields + ['contact_point_id' => self::ID, 'message_id' => self::ID,
-                'revision' => self::REVISION, 'text' => ['type' => 'string']]);
+                'revision' => self::REVISION, 'text' => ['type' => 'string']], ['alert'=>['enum'=>['reply','message']]]);
             return self::object(['result' => self::object(['items' => ['type' => 'array', 'items' => $item, 'maxItems' => 20]],
                 ['unopened'=>self::BOOL, 'receipt_limit'=>['const'=>5]])]);
         }

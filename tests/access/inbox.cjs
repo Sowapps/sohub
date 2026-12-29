@@ -62,7 +62,9 @@ module.exports = async function inbox(context,base) {
             if (preview) reads.push(target);
             if (preview && prefetchGate) await prefetchGate.wait;
             if (!preview && target===b && gate) await gate.wait;
-            if (target===b) result.items=messages.slice(0,preview ? 5 : 25).map(item=>({
+            const wanted=url.searchParams.get('message_id');
+            const selection=wanted ? messages.filter(m=>m.message_id===wanted) : messages.slice(0,preview ? 5 : 25);
+            if (target===b) result.items=selection.map(item=>({
                 id:item.message_id,contact_point_id:foreign && preview ? a : b,direction:'incoming',
                 ...item.lifecycle,content:{text:item.text,operation:item.operation,form:item.lifecycle ? [{id:"team",kind:"text",label:"Team",required:true}] : undefined,images:preview ? [key()] : undefined},
                 unopened:item.unopened,deliveries:[{id:item.id,state:item.state,revision:item.revision}]
@@ -79,6 +81,8 @@ module.exports = async function inbox(context,base) {
             events.push([item.id,mode]);
             // This contact is hidden by the search and already has an unread
             // message. The global indicator cannot signal another arrival.
+            if (mode==='deferred' && item.text==='Other tab won')
+                return route.fulfill({status:404,json:{error:{code:'not_found'}}});
             if (mode==='deferred' && item.text==='Second reply B') return route.abort();
             result={id:item.id};
         } else return route.continue();
@@ -314,6 +318,28 @@ module.exports = async function inbox(context,base) {
             }
             assert(messages[0].unopened);
         }
+        // The losing tab must not interpret a definitive conflict as a
+        // receipt with a lost response (the earlier Second reply B case).
+        add('Other tab won');
+        const conflict=page.waitForResponse(r=>r.status()===404 && r.url().endsWith('messages.receive.v1'));
+        await wake();
+        await conflict;
+        await page.waitForResponse(r=>r.url().includes('messages.inbox.v1?'));
+        await page.waitForTimeout(1200);
+        assert.equal(await notice.count(),0);
+        add('Decision outside window');
+        const urgent=messages[0];
+        urgent.alert='reply';
+        urgent.lifecycle={question_until:new Date(Date.now()+90000).toISOString()};
+        for(let i=0;i<5;i++){
+            add('Quiet '+i);
+            messages[0].operation={state:'running'};
+        }
+        const probe=page.waitForResponse(r=>new URL(r.url()).searchParams.get('message_id')===urgent.message_id);
+        await wake();
+        await probe;
+        await notice.waitFor();
+        await notice.locator('button').last().click();
         // One suspended inbox GET cannot hold the device-wide indicator after wake.
         pausedInbox=pause();
         await wake();

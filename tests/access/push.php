@@ -255,6 +255,9 @@ $f->check((bool) $simulated, 'A newer ordinary message waits');
     $f->sql("UPDATE message SET content=?::jsonb, in_reply_to=NULL WHERE id=?",
         ['{"type":"text","version":1,"text":"Question","form":[{"id":"note","kind":"text","label":"Note"}]}',$first]);
     $expect('reply');
+    $batch = $call(Operation::Inbox,['scope'=>'all'])['items'];
+    $f->check(array_column($batch,'alert','message_id')===[$first=>'reply'],
+        'Only the open decision warrants an exact extra read behind progress');
     $update($first,null,'running');
     $update($later,$first,'running');
     $expect(null);

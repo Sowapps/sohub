@@ -263,6 +263,24 @@ function watchInbox(managing, visible, stale) {
             timer = setTimeout(()=>flush(epoch,false),120);
         }
     };
+    async function exactAlert(contact,id) {
+        try {
+            const result=await read('messages.list',{contact_point_id:contact,sessions:'continuous',message_id:id,limit:1});
+            if (result.archived_at) return;
+            return result.items.find(item=>item.id===id && item.contact_point_id===contact && relevant(item));
+        } catch (error) {
+            if (error.status!==404 && error.message!=='not_found') throw error;
+        }
+    }
+    async function arrival(contact,deliveries,rows) {
+        const eligible=rows.filter(item=>deliveries.has(item.id) && relevant(item));
+        const question=eligible.findLast(item=>item.content.form);
+        if (question) return question;
+        const outside=Array.from(deliveries).reverse().filter(([key,kind])=>
+            kind && !rows.some(item=>item.id===key));
+        const preferred=outside.find(([,kind])=>kind==='reply') || (!eligible.length && outside[0]);
+        return (preferred && await exactAlert(contact,preferred[0])) || eligible.at(-1);
+    }
     async function preload(point, deliveries, epoch, fromDirectory=false) {
         const id = point.id;
         if (!fromDirectory) update(point);
@@ -308,7 +326,7 @@ function watchInbox(managing, visible, stale) {
         if (!managing) pages.set(record,{result,started,epoch});
         const saved = save(record);
         if (managing) await saved;
-        const incoming=deliveries && rows.findLast(item=>deliveries.has(item.id) && relevant(item));
+        const incoming=deliveries && await arrival(id,deliveries,rows);
         if (incoming && !ended && !stale(epoch) && !pending.has(id) && recent.get(id)===record)
             foreground.route(id,mode=>{
                 if (ended || stale(epoch) || pending.has(id) || recent.get(id)!==record) return;
@@ -469,8 +487,8 @@ function watchInbox(managing, visible, stale) {
             const id = item.contact_point_id;
             if (id===current()) return;
             pages.delete(recent.get(id));
-            if (!pending.get(id)) pending.set(id,new Set());
-            pending.get(id).add(item.message_id);
+            if (!pending.get(id)) pending.set(id,new Map());
+            pending.get(id).set(item.message_id,item.alert);
         },
         flush
     };
