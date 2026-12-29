@@ -1,5 +1,15 @@
 # Acceptance cases
 
+## Continuity and dictation · v1.2.0-r32
+
+| Exercise | Accept | Counterexample |
+| --- | --- | --- |
+| [Waking a session](../../tests/access/worker.cjs) | Interrupt the subscription lookup before or after a wake. Recover the exact session alert with one server receipt. | Reject replacement subscriptions, persistent failure and permission denial. |
+| [Returning online](../../tests/access/android-transfer.cjs) | Queue pictures offline, close the page, reopen and confirm ordered receipts. | A text cannot pass a picture pending durable storage. |
+| [Transfer after page close](../../tests/access/background.cjs) | Resume from a server offset and recover a lost receipt. | A change of account prevents access to the prior queue. |
+
+Use `bash scripts/dev/checks.sh inbox` for worker, page and subscription recovery. Run the Android handoff in the browser suite. Chromium with a closed page does not prove execution through Android power management. Confirm actual device sleep, a network change and the notification destination separately.
+
 ## Folder actions · v1.2.0-r31
 
 | Exercise | Accept | Counterexample |

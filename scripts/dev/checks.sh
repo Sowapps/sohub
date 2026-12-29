@@ -144,7 +144,12 @@ export SOHUB_TEST_DSN="pgsql:host=$work;dbname=sohub_test"
 case "$action" in
     remote) SOHUB_REMOTE_CYCLES=1 php tests/access.php --browser ;;
     endurance) SOHUB_REMOTE_CYCLES="${SOHUB_ENDURANCE:-20}" php tests/access.php --browser ;;
-    inbox) php tests/access.php --late && php tests/access.php --alerts && node tests/access/worker.cjs ;;
+    inbox)
+        php tests/access.php --late
+        php tests/access.php --alerts
+        node tests/access/worker.cjs
+        node tests/access/push-recovery.cjs
+        node tests/access/background.cjs ;;
     activity) php tests/access.php --activity ;;
     peers)
         php tests/access.php --agents

@@ -49,6 +49,30 @@ function fire(name, notification) {
     assert.deepEqual(Object.keys(alerts[0].data).sort(),['contact','view']);
     assert.deepEqual(hints,[['visible','{"type":"sohub-inbox"}']]);
     assert(!JSON.stringify(alerts).includes('private'));
+    // On wake the first subscription lookup can be interrupted. Recover
+    // without reissuing a consumed receipt or notifying the wrong session.
+    const subscription=registration.pushManager.getSubscription;
+    for (const [failAt,reason,replaced,reads,posted,shown] of [
+        [1,'AbortError',false,3,1,1],
+        [2,'NetworkError',false,3,1,1],
+        [2,'AbortError',true,3,1,0],
+        [1,'NotAllowedError',false,1,0,0],
+        [1,'TimeoutError',false,2,0,0]
+    ]) {
+        let attempts=0;
+        const before=wakes.length;
+        registration.pushManager.getSubscription=async()=>{
+            if (++attempts===failAt || reason==='TimeoutError') throw Object.assign(Error(),{name:reason});
+            return {endpoint:replaced && attempts>failAt ? 'different' : endpoint};
+        };
+        await fire('push');
+        assert.deepEqual([attempts,wakes.length-before,alerts.length-1],[reads,posted,shown]);
+        if (shown) {
+            assert.equal(alerts.pop().name,result.name);
+            assert.equal(hints.pop()[0],'visible');
+        }
+    }
+    registration.pushManager.getSubscription=subscription;
     result = {...result, intervention:true, title:'Local approval needed'};
     await fire('push');
     assert.equal(alerts.length,2);

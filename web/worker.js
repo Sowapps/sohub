@@ -89,8 +89,20 @@ self.addEventListener('fetch', event => {
         return Response.redirect('/app/#shared',303);
     })());
 });
+// A transient interruption on wake can happen on either side of the
+// server receipt. Retry the lookup alone, never the consent flow.
+async function wakeSubscription() {
+    try {
+        return await self.registration.pushManager.getSubscription();
+    } catch (error) {
+        if (!['AbortError','NetworkError','TimeoutError'].includes(error?.name)) return null;
+        await new Promise(resolve=>setTimeout(resolve,250));
+        try { return await self.registration.pushManager.getSubscription(); }
+        catch { return null; }
+    }
+}
 self.addEventListener('push', event => event.waitUntil((async () => {
-    const sub = await self.registration.pushManager.getSubscription();
+    const sub = await wakeSubscription();
     if (!sub) return;
     const request_id = crypto.randomUUID();
     let alert;
@@ -105,9 +117,9 @@ self.addEventListener('push', event => event.waitUntil((async () => {
         } catch { /* A network transition can interrupt the wake. Retry the same receipt. */ }
         if (attempt) return;
         await new Promise(resolve=>setTimeout(resolve,500));
-        if ((await self.registration.pushManager.getSubscription())?.endpoint!==sub.endpoint) return;
+        if ((await wakeSubscription())?.endpoint!==sub.endpoint) return;
     }
-    if (!alert || (await self.registration.pushManager.getSubscription())?.endpoint!==sub.endpoint) return;
+    if (!alert || (await wakeSubscription())?.endpoint!==sub.endpoint) return;
     const {view, contact, name, title, intervention, reply, quota, phase} = alert;
     // Keep the status silhouette independent of the large category artwork.
     const badge = '/app/notice-sh.png';
