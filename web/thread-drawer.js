@@ -62,7 +62,7 @@ const threadDrawer = (() => {
         if (!current || !valid(current) || !pendingRequest(active)) return;
         panel.close();
         $('#details').click();
-    },'drawerMessage');
+    },'drawerTerminal');
     terminal.hidden = true;
     body.append(terminal,filter,rows,empty,status,more);
     // Each side can be visible during the drag. The neighboring shell uses

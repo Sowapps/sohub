@@ -290,7 +290,10 @@ module.exports=async function ongoingTest(context,base) {
         for (const obsolete of [{superseded:true},{question_until:new Date(Date.now()-1000).toISOString()}]) {
             prompts=[{...prompt,...obsolete,id:crypto.randomUUID()}];
             await openRequest();
-            await drawer.getByText(t.terminalOnly).waitFor();
+            const terminalAction=drawer.getByText(t.terminalOnly);
+            await terminalAction.waitFor();
+            assert(!await terminalAction.evaluate(node=>node.closest('.drawerMessage')!==null),
+                'The terminal shortcut is a control, never a message');
             assert.equal(await form.count(),0);
             await dismiss();
         }

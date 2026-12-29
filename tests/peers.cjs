@@ -52,6 +52,7 @@ async function startPeer(name, token, children) {
 
 async function exchange(phone, token) {
     const children = [];
+    let failure;
     const counts = () => execFileSync('psql',['-XAtq','-v','ON_ERROR_STOP=1','-c',
         'SELECT (SELECT count(*) FROM message), (SELECT count(*) FROM delivery), '+
         '(SELECT count(*) FROM agent_dialogue_message)'],{encoding:'utf8'}).trim().split('|').map(Number);
@@ -148,9 +149,16 @@ async function exchange(phone, token) {
         }
         await phone.locator('#closeDetails').click();
         console.log('Private MCP exchange, exact retry, linked reply, excluded third session, withdrawal and no echo passed');
+    } catch (error) {
+        failure = error;
+        throw error;
     } finally {
         const codes = await Promise.all(children.map(close=>close()));
-        assert(codes.every(code=>code===0),'Peer relay failed to close cleanly');
+        if (codes.some(code=>code!==0)) {
+            const cleanup = new Error('Peer relay failed to close cleanly: '+JSON.stringify(codes));
+            if (failure) throw new AggregateError([failure,cleanup],'Peer exchange and cleanup both failed');
+            throw cleanup;
+        }
     }
 }
 

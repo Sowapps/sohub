@@ -18,7 +18,7 @@
 #threadDrawer[open] { display:flex; flex-direction:column }
 #threadDrawer::backdrop { background:var(--scrim); opacity:var(--drawer-shade,1) }
 #history, .drawerHeading, .drawerTabs, .drawerBody { touch-action:pan-y pinch-zoom }
-.drawerHeading, .drawerTabs, .drawerMessage { user-select:none }
+.drawerHeading, .drawerTabs, .drawerMessage, .drawerTerminal { user-select:none }
 .drawerTabs { position:relative }
 .drawerTabs::after {
     content:''; position:absolute; inset-inline-start:0; bottom:0; width:50%; height:3px;
@@ -60,7 +60,7 @@
 .drawerFilter { display:flex; align-items:center; gap:8px; min-height:44px; padding-inline:10px; cursor:pointer; font-size:.875rem; font-weight:600 }
 .drawerFilter input { flex:none; width:20px; height:20px; margin:0; accent-color:var(--accent) }
 .drawerMore { color:var(--accent); width:100% }
-.drawerMessage {
+.drawerMessage, .drawerTerminal {
     display:grid; gap:5px; text-align:left; width:100%; overflow-wrap:anywhere;
     padding:12px 10px; border-bottom:1px solid var(--line); font-size:.9375rem; font-weight:400;
 }

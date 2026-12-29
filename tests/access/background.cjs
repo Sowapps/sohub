@@ -57,12 +57,22 @@ async function seed(page,items) {
 }
 
 async function trigger(page) {
-    await page.waitForFunction(async data=>{
-        const worker = (await navigator.serviceWorker.getRegistration())?.active;
-        if (worker?.state!=='activated') return false;
-        worker.postMessage(data);
-        return true;
-    },envelope,{timeout:10000});
+    // Mirror recovery.handoff. An active registration alone does not prove that
+    // this page is controlled or that the transfer was accepted. Never post
+    // from a polling predicate or let the page fallback hide a lost handoff.
+    await page.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated',
+        null,{timeout:10000});
+    await page.evaluate(data=>new Promise((resolve,reject)=>{
+        const {port1,port2}=new MessageChannel();
+        const timer=setTimeout(()=>reject(new Error('Worker did not acknowledge the transfer')),1500);
+        port1.onmessage=({data:reply})=>{
+            clearTimeout(timer);
+            port1.close();
+            if (reply==='accepted') resolve();
+            else reject(new Error('Unexpected transfer acknowledgement'));
+        };
+        navigator.serviceWorker.controller.postMessage(data,[port2]);
+    }),envelope);
 }
 
 (async ()=>{
