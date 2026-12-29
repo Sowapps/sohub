@@ -74,6 +74,8 @@ module.exports = async function links(context,base) {
         assert.equal((await observed()).prevented.at(-1),false);
         assert(await link.evaluate(node=>node.matches('[target="_blank"][rel~="noopener"][rel~="noreferrer"]')));
 
+        assert.deepEqual((await observed()).tabs,[], 'An ordinary anchor must not also open a scripted tab');
+
         // A different person on the same browser keeps the ordinary default.
         await settings.route(preferences,async route=>{
             const response = await route.fetch();

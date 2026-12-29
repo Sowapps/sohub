@@ -1,5 +1,19 @@
 # Acceptance cases
 
+## Daytime controls · v1.2.0-r36
+
+| Journey | Accept | Counterexample |
+| --- | --- | --- |
+| Links | Multiple links obey the current user's preference and preserve punctuation | No extra controls, unsolicited tabs or forwarding of protected links |
+| Session menu | Compact paired terminal controls remain reachable at small widths | A point without a terminal gets no terminal controls |
+| Back | Restore position and focus after list or drawer refresh | Never reopen a removed target or a different conversation |
+| Preview | Show a disabled GO and reason in chat, details and tracking | Reject stale replies and do not emit an actionable alert |
+| Tracking | Return to the latest eligible result without another submission | Hide a revoked or unrelated projection and preserve form edits |
+| Scheduling | Explain unavailable local wake-up without submitting anything | Refuse disabled scheduling metadata on a live approval |
+| Handover | Verify declarations and report at boundaries and every 20 minutes during waits | A notice, timer or status alone grants no authority |
+
+On the operator's handset and a recent Android handset, test browser dispatch with both preferences, then system Back after a drawer redraw. Record the devices separately. Automated browser tests and APK signing do not settle either field check.
+
 ## Daytime reading and alerts · v1.2.0-r35
 
 | Journey | Accept | Counterexample |

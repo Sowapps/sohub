@@ -1,5 +1,11 @@
 # Release scope and deferred work
 
+## Daytime controls · v1.2.0-r36 development candidate · 29 December 2026
+
+Links use the reader's existing preference. The terminal controls sit next to usage. Tracking returns to its source and can show the latest eligible result directly. [Read-only plans](../protocol/plans.md) close approval and explain unavailable scheduling. No scheduler is installed. Refresh a running client's tool catalogue before relying on new fields. Check [mobile acceptance](acceptance.md) separately from the APK build. No stable publication.
+
+Retain the approved tree presentation for a later plan, including optional icons, expansion, search with ancestors and agent guidance. Evaluate notification categories from actual delivery paths before adding settings. Keep the optional remote terminal, editor, dictation and workload studies in the night reserve. The compact progress mockup still awaits visual approval.
+
 ## Daytime reading and alerts · v1.2.0-r35 development candidate · 29 December 2026
 
 The reader formats the first usable preview and preserves the reading position through delayed layout. [Foreground alerts](../protocol/alerts.md) can use in-app notices, system notifications or neither. An open conversation keeps its updates in the thread. Routine progress remains silent. A notice prioritizes an outstanding reply over a file, checks access again on tap and opens the corresponding item.
