@@ -29,7 +29,6 @@ use Sowapps\SoHub\Protocol\Operation;
     $f->check($call(Operation::Observe, $binding, bearer:$first)['mode']==='explicit', 'No automatic opt-in');
     $choice = ['mode'=>'continuous','detail'=>'progress','catch_up'=>3];
     $call(Operation::Configure, $choice + ['contact_point_id'=>$binding['contact_point_id']], revision:1);
-    $prior = $close($binding, $first);
     // The guard has neither a live checkpoint nor authority to request a first pairing.
     $continuation = function (string $key, string $source, bool $allowed=false) use ($f,$owner,$name,$schema): string {
         $audit=tmpfile();
@@ -48,6 +47,15 @@ use Sowapps\SoHub\Protocol\Operation;
             'Continuation requires a known thread and its configured source');
         return $result;
     };
+    $f->sql("INSERT INTO session_activity(contact_id,instance_id,request_id,state,client,observed_at)
+        VALUES (?,?,?,'idle','codex',now()-interval '61 seconds')",
+        [$binding['contact_point_id'],$binding['instance'],$f->id('stale-probe')]);
+    $continuation($thread,'');
+    $continuation($thread,$f->id('other.point'));
+    $continuation($thread,$owner->source);
+    $f->check($call(Operation::Observe,$binding,bearer:$first)['mode']==='continuous',
+        'The holder guard cannot retire a silent client before admission');
+    $prior = $close($binding, $first);
     $continuation($thread,'');
     $continuation(hash('sha256','unknown thread'),$owner->source);
     $host = $continuation($thread,$owner->source,true);

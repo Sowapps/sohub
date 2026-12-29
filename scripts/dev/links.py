@@ -289,6 +289,10 @@ def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume
     pinned = identity(cfg)
     if expected is not None and pinned != expected:
         raise ValueError('Original client changed')
+    def check_selection():
+        if following and holder_target(name,cfg)!=(cfg,pinned):
+            raise ValueError('Holder changed')
+    check_selection()
     directory = profile_dir(name)
     ledger = directory / 'ledger'
     if len(str(ledger).encode()) + 42 >= 108:
@@ -303,6 +307,8 @@ def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume
             except (OSError, ValueError):
                 folder = None
         restoring = folder is not None and (folder/'frame').is_file()
+        if following and (folder is None or restoring):
+            raise ValueError('Cold continuation requires an empty recovery slot')
         if folder is not None:
             remember(folder,cfg,pinned,restoring)
         orphan(name)
@@ -316,8 +322,7 @@ def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume
     # A new offer names its conversation, so that the phone continues the same thread after a close.
     offer_cmd = [*compose, 'php', 'scripts/offer.php', cfg['actor'], cfg['org'], cfg['label'], deadline,
                  *(renewal or ('--continue-thread' if following else '--thread', thread_key(cfg)))]
-    if following and (package or holder_target(name, cfg)!=(cfg, pinned)):
-        raise ValueError('Holder changed')
+    check_selection()
     if enrollment is not None:
         # A local migration can supply a one-time registration pipe. It may
         # only address its exact, still running client and never an active link.
@@ -347,6 +352,7 @@ def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume
     signal.signal(signal.SIGHUP, stop)
     signal.signal(signal.SIGTERM, stop)
     def recheck():
+        check_selection()
         if cfg != load(name, expiry=False):
             raise ValueError('Profile changed')
         try:
@@ -359,6 +365,8 @@ def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume
         exclusive(name, cfg, recovering=True)
 
     def observe():
+        if following and not (folder/'frame').is_file():
+            check_selection()
         try:
             monitor(cfg, pinned, messages)
         except (OSError, ValueError, sp.SubprocessError):

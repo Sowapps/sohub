@@ -140,6 +140,20 @@ with tempfile.TemporaryDirectory(dir='/tmp') as raw:
     links['load']('alpha')
     print('Mode, owner, symlink, field and expiry checks passed.')
 
+    def switched(command,env,link,host,messages,observe,recheck,*_,**options):
+        assert command[-2]=='--continue-thread'
+        refused(recheck,'holder changed on retry')
+        refused(observe,'holder changed while awaiting registration')
+        return 0
+    selected=links['load']('alpha')
+    with patch('signal.signal'),patch.dict(glob, identity=lambda _:PIN,
+            supervise=switched, holder_target=Mock(side_effect=[(selected,PIN),(selected,PIN),None,None])):
+        assert links['serve']('alpha',following=True)==0
+    with patch.dict(glob,identity=lambda _:PIN,holder_target=lambda *_:None,remember=Mock()) as state:
+        refused(lambda:links['serve']('alpha',following=True),'unselected holder before recovery')
+        state['remember'].assert_not_called()
+    print('Selection checked before recovery and again after any registration wait.')
+
     claude, claude_cfg = fixture(private, 'beta', 'claude', '%2')
     assert links['load']('beta')['client'] == 'claude'
     write(claude, dict(claude_cfg, bash_child=True))
