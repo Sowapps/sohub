@@ -65,30 +65,32 @@ declare(strict_types=1);
                     <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><?= $symbols['details']['svg'] ?></svg>
                 </button>
                 <p id="detailExpiry" hidden></p>
+                <div id="sessionQuota" hidden>
+                    <strong><?= $label('quotaShared') ?></strong>
+                    <div class="quotaList"></div>
+                </div>
+                <section id="cancelPanel">
+                    <button id="terminalResume" type="button" hidden>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><?= $symbols['resume']['svg'] ?></svg>
+                        <span><strong><?= $label('resumeTerminal') ?></strong><small><?= $label('resumeHelp') ?></small></span>
+                    </button>
+                    <div class="terminalControls">
+                        <button id="terminalCancel" aria-description="<?= $label('cancelExplain') ?>" type="button">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><?= $symbols['cancel']['svg'] ?></svg>
+                            <strong><?= $label('cancel') ?></strong>
+                        </button>
+                    </div>
+                    <p role="status" id="cancelResult"></p>
+                </section>
+                <button type="button" id="showDraft" hidden><?= $label('terminalDraft') ?></button>
                 <section id="connectionFeatures" aria-labelledby="featuresTitle" hidden>
                     <h3 id="featuresTitle"><?= $label('connectionFeatures') ?></h3>
-                    <div id="sessionQuota" hidden>
-                        <strong><?= $label('quotaShared') ?></strong>
-                        <div class="quotaList"></div>
-                    </div>
                     <dl>
                         <div><dt><?= $label('computerScreen') ?></dt><dd id="featureTerminal"></dd></div>
                         <div><dt><?= $label('featureImages') ?></dt><dd id="featureImages"></dd></div>
                         <div><dt><?= $label('peerTitle') ?></dt><dd id="featurePeers"></dd></div>
                     </dl>
                 </section>
-                <section id="cancelPanel">
-                    <button id="terminalResume" type="button" hidden>
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><?= $symbols['resume']['svg'] ?></svg>
-                        <span><strong><?= $label('resumeTerminal') ?></strong><small><?= $label('resumeHelp') ?></small></span>
-                    </button>
-                    <button id="terminalCancel" type="button">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><?= $symbols['cancel']['svg'] ?></svg>
-                        <span><strong><?= $label('cancel') ?></strong><small><?= $label('cancelExplain') ?></small></span>
-                    </button>
-                    <p role="status" id="cancelResult"></p>
-                </section>
-                <button type="button" id="showDraft" hidden><?= $label('terminalDraft') ?></button>
                 <section id="conversationSettings">
                     <div id="timingPreferences" hidden>
                         <label><?= $label('sendTiming') ?>

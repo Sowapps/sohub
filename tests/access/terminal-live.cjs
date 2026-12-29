@@ -62,6 +62,19 @@ module.exports = async function terminalLive(context,base) {
         await page.locator('#details').tap();
         await live.waitFor();
         assert.equal(await page.locator('#sessionDetails .terminalEntry').count(),1);
+        const initial = page.viewportSize();
+        for (const width of [320,390,960]) {
+            await page.setViewportSize({width,height:760});
+            const cancel = page.locator('#terminalCancel');
+            const [left,right] = await page.locator('.terminalControls button').evaluateAll(nodes=>
+                nodes.map(node=>node.getBoundingClientRect().toJSON()));
+            assert(left.x+left.width < right.x && Math.abs(left.y-right.y)<1,JSON.stringify({width,left,right}));
+            for (const control of [live,cancel]) {
+                assert(await control.evaluate(n=>n.clientWidth>=n.scrollWidth && n.offsetHeight>=44 && n.offsetHeight<=50));
+                assert(await control.getAttribute('aria-description'));
+            }
+        }
+        await page.setViewportSize(initial);
         assert.deepEqual(calls,[],'Details alone cannot start any capture');
         await live.tap();
         await image.waitFor();

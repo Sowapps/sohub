@@ -117,6 +117,7 @@
     "terminalSlowHelp": "Images may arrive less often if the connection or server slows down.",
     "terminalLiveFailed": "Live view unavailable. Press Play to try again.",
     "terminalRetry": "Terminal temporarily unavailable. Retrying in {seconds} s.",
+    "terminalShort": "Terminal",
     "terminalCapture": "See the terminal",
     "terminalHelp": "Tap the image to zoom. Hold the image to save it or the playback button to change the interval.",
     "terminalKeep": "Keep this image in the conversation",

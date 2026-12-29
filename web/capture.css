@@ -1,6 +1,6 @@
 /* @author Florent HAZARD <f.hazard@sowapps.com> */
-#sessionDetails :is(#terminalCancel,#terminalResume):not([hidden]) { display:flex; gap:12px; align-items:center; width:100%; min-height:56px; padding:12px 14px; margin:12px 0; background:var(--card); border:1px solid var(--muted); border-radius:10px; text-align:left }
-:is(#terminalCancel,#terminalResume) svg { flex:none; width:26px; height:26px; stroke:var(--accent); stroke-width:1.8; fill:none }
+#sessionDetails #terminalResume:not([hidden]) { display:flex; gap:12px; align-items:center; width:100%; min-height:56px; padding:12px 14px; margin:12px 0; background:var(--card); border:1px solid var(--muted); border-radius:10px; text-align:left }
+#terminalResume svg { flex:none; width:26px; height:26px; stroke:var(--accent); stroke-width:1.8; fill:none }
 #cancelPanel small { display:block; font-size:.8125rem; color:var(--muted); font-weight:400 }
 #sessionDetails #autoCancelLabel:not([hidden]) { display:flex; align-items:center; gap:12px; padding:8px 0; font-size:.9rem }
 #sessionDetails #autoCancel { flex:none; width:22px; height:22px; accent-color:var(--accent) }
@@ -10,11 +10,14 @@
 #sessionDetails #cancelResult { font-size:.875rem; color:var(--attention) }
 #cancelResult:empty { display:none }
 #sessionDetails #cancelResult.confirmed { color:var(--success); font-weight:600 }
-#sessionDetails .terminalEntry:not([hidden]) { display:flex; align-items:center; gap:12px; width:100%; min-height:56px; margin-block:12px; padding:10px 14px;
-    text-align:left; background:var(--card); border:1px solid var(--muted); border-radius:10px }
-.terminalEntry svg { flex:none; color:var(--accent) }
-.terminalEntry :is(strong,small) { display:block }
-.terminalEntry small { font-size:.8125rem; font-weight:400; color:var(--muted) }
+.terminalControls { display:flex; gap:8px; margin-block:10px }
+#sessionDetails .terminalControls button:not([hidden]) {
+    display:flex; flex:1; min-width:0; align-items:center; justify-content:center; gap:6px; padding:8px 4px;
+    min-height:44px; margin:0; background:var(--soft); color:var(--primary); border:1px solid var(--line);
+    border-radius:12px; font-size:.9375rem; overflow-wrap:anywhere;
+}
+#sessionDetails .terminalControls #terminalCancel:not([hidden]) { color:var(--critical); background:var(--danger) }
+.terminalControls svg { flex:none; width:18px; height:18px; stroke:currentColor; stroke-width:2; fill:none }
 #terminalViewer { width:min(94vw,64rem); max-width:94vw; max-height:92dvh; margin:auto; padding:16px; border:none; border-radius:16px; overflow:auto; }
 #terminalViewer h2 { font-size:1.05rem; overflow-wrap:anywhere; margin:0; color:var(--ink); text-transform:none; letter-spacing:normal }
 #terminalClose { float:right; margin-left:8px }

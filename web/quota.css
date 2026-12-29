@@ -36,7 +36,7 @@
 #connectionFeatures dl { margin:0 }
 #connectionFeatures dl div { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; padding-top:6px; margin-top:6px; border-top:1px solid var(--line) }
 #connectionFeatures dd { margin:0; margin-inline-start:auto; color:var(--muted); font-size:.8125rem; text-align:end }
-#sessionQuota { margin-top:8px }
+#sessionQuota { margin-block:10px; padding:10px 12px; background:var(--bg); border-radius:14px; font-size:.875rem; overflow-wrap:anywhere }
 #sessionQuota .quotaBar { height:6px }
 #sessionQuota small { font-size:.8125rem; color:var(--muted) }
 #sessionQuota .quotaList > small { margin-top:4px }

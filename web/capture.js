@@ -96,15 +96,13 @@
     const open = element('button','terminalCapture');
     open.className = 'terminalEntry';
     const screen = touch.icon('terminal');
-    for (const [key,value] of Object.entries({width:26,height:26,fill:'none',stroke:'currentColor','stroke-width':2})) {
+    for (const [key,value] of Object.entries({width:18,height:18,fill:'none',stroke:'currentColor','stroke-width':2})) {
         screen.setAttribute(key,value);
     }
-    open.innerHTML = '<span><strong></strong><small></small></span>';
-    open.prepend(screen);
-    open.querySelector('strong').textContent = t.terminalCapture;
-    open.querySelector('small').textContent = t.terminalLiveHelp;
+    open.append(screen,document.createTextNode(t.terminalShort));
+    open.setAttribute('aria-description',t.terminalLiveHelp);
     open.hidden = true;
-    $('#screenAccess').before(open);
+    $('#terminalCancel').before(open);
     const dialog = element('dialog','terminalViewer');
     const title = element('h2','terminalTitle');
     const status = element('span','terminalStatus');
