@@ -329,7 +329,8 @@ const touch = (() => {
         if (chat) hold(chat,'.imageRail button:first-child, #history .imageRail button',node => attachments.options(node));
     });
     function sessionEdge(event) {
-        return view === 'contacts' && innerWidth < 860 && event.clientX >= 24 && event.clientX <= 56
+        const gap = event.clientX - document.querySelector('#history').getBoundingClientRect().left;
+        return view === 'contacts' && innerWidth < 860 && event.clientX >= 24 && gap >= 24 && gap <= 56
             && !(window.visualViewport?.scale > 1.01)
             && !event.target.closest('a,button,input,textarea,select,summary,pre,table,.tableWrap,img,.questionCard,.imageRail');
     }

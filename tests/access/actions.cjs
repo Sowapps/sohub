@@ -233,7 +233,8 @@ module.exports = async function actions(context,base) {
         await panel.waitFor({state:'hidden'});
         const drawer = page.locator('#threadDrawer[open]');
         await drawer.waitFor();
-        assert(await drawer.locator('.drawerMessage:focus').count());
+        // Native dialog close dispatches its event after the open attribute changes.
+        await drawer.locator('.drawerMessage:focus').waitFor({timeout:2000});
         await drawer.locator('.drawerMessage').filter({hasText:'Rapport · v3'}).first().click();
         await panel.getByText(task.result,{exact:true}).waitFor();
         await button(t.drawerBack).click();

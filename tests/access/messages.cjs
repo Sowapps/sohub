@@ -228,15 +228,15 @@ module.exports = async function messages(context, base) {
         assert.equal(await page.locator('#draft').inputValue(), 'Still writing');
         await page.setViewportSize({width:320,height:720});
         const quote=page.locator('#quoteDraft');
-        const swipe = async distance => {
+        const swipe = async (distance,edge=false) => {
             const row = late.locator('.messageBody p');
             await row.scrollIntoViewIfNeeded();
             const r = await row.boundingBox();
             const move = async (type,x) => input.send('Input.dispatchTouchEvent',{type,
-                touchPoints:type==='touchEnd'?[]:[{x:r.x+6+x,y:r.y+6}]});
+                touchPoints:type==='touchEnd'?[]:[{x:(edge ? 20 : Math.max(78,r.x+6))+x,y:r.y+6}]});
             await move('touchStart',0);
             for (let x=10; x<=distance; x+=10) await move('touchMove',x);
-            if (distance>=60) {
+            if (distance>=60 && !edge) {
                 await page.waitForSelector('#history .incoming.replyReady');
                 assert(await late.evaluate(node=>{
                     const thread=node.closest('#history');
@@ -248,6 +248,8 @@ module.exports = async function messages(context, base) {
         };
         const draftFocused=()=>page.locator('#draft').evaluate(field=>field===document.activeElement && !field.readOnly);
         await page.locator('#draft').blur();
+        await swipe(90,true);
+        assert(!await quote.isVisible() && !await page.locator('#sessionDrawer').isVisible());
         await swipe(30);
         assert.equal(await quote.isVisible(),false);
         assert(!await draftFocused());
