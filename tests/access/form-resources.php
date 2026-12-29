@@ -25,6 +25,7 @@ try {
         $f->check($response->getStatusCode()===$status,$method.' '.$path.' expected '.$status.' got '.$response->getStatusCode());
         return $response->getContent();
     };
+    $browser('drafts/'.$previewCard['id'],'GET',409);
     $id=$f->id('test.upload');
     $filePath='files/'.$id;
     $read = fn ($token) => $sessionFiles->handle(Request::create($origin.'/api/v1/form-files/'.$id,'GET',

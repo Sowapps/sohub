@@ -128,6 +128,7 @@ def exercise(child, directory):
     assert set(post['required']) == {'reply', 'message'}
     assert set(post['properties']['operation']['properties']) == {'state', 'title', 'label', 'percent'}
     lot = tools['sohub_plan']['inputSchema']['properties']['plan']['properties']['lots']['items']
+    assert tools['sohub_plan']['inputSchema']['properties']['plan']['properties']['preview']['maxLength'] == 240
     assert lot['properties']['style']['enum'] == ['regular', 'opening']
     assert set(tools) == {'sohub_post', 'sohub_question', 'sohub_plan', 'sohub_file',
                           'sohub_declare', 'sohub_tasks', 'sohub_task_update', 'sohub_peers', 'sohub_peer_send',
@@ -184,7 +185,7 @@ def exercise(child, directory):
                  [dict(QUESTION, options=['one', 'one'])], [dict(QUESTION, options=[{}])]):
         assert call('sohub_question', message='Choose', form=form)['isError']
     for plan in (dict(PLAN, version=True), dict(PLAN, lots=[]), dict(PLAN, version=10000),
-                 dict(PLAN, title='two\nlines'), dict(PLAN, options=['GO', 'Change'])):
+                 dict(PLAN, title='two\nlines'), dict(PLAN, options=['GO', 'Change']), dict(PLAN, preview=' ')):
         assert call('sohub_plan', plan=plan)['isError']
     args = {'reply': PHONE, 'message': 'Answer'}
     send('tools/call', {'name': 'sohub_post', 'arguments': args})
@@ -209,12 +210,14 @@ def exercise(child, directory):
     for name, kind, extra in [('sohub_question', 'question', {'message': 'Choose', 'form': [QUESTION]}),
                               ('sohub_question', 'question', {'message': 'Example', 'form': [ACTION, QUESTION]}),
                               ('sohub_plan', 'plan', {'plan': PLAN}),
+                              ('sohub_plan', 'plan', {'plan': dict(PLAN, preview='Discussion only')}),
                               ('sohub_plan', 'plan', {'message': 'Report', 'plan': PLAN})]:
         receipt = call(name, reply=OTHER, **extra)
         assert not receipt['isError']
         assert json.loads(receipt['content'][0]['text']) == [kind, dict(extra, reply=OTHER)]
         if kind == 'plan':
             info = receipt['content'][1]['text']
+            assert ('Read-only preview' in info) == ('preview' in extra['plan'])
             assert 'linked to '+OTHER in info and 'no automatic final' in info and PHONE not in info
     fallback = runpy.run_path(str(SERVER.with_name('exchange.py')))['proposal'](PLAN)[1]
     duplicate = call('sohub_plan', plan=PLAN, message=fallback)

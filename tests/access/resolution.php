@@ -89,7 +89,7 @@ $blockedAnswer = function (array $attempt, string $reason) use ($db, $f): void {
 $raceStore = new Database($db);
 $raceMailbox = Services::mailbox($raceStore, new FilesystemImages());
 $intentObject = static fn (array $intent) => json_decode(json_encode($intent, JSON_THROW_ON_ERROR), flags:JSON_THROW_ON_ERROR);
-foreach (['IJ'=>'interaction_closed', 'KL'=>'plan_set_aside', 'MN'=>'already_answered'] as $label=>$reason) {
+foreach (['IJ'=>'interaction_closed', 'KL'=>'plan_set_aside', 'MN'=>'already_answered', 'OP'=>'plan_set_aside'] as $label=>$reason) {
     $race = $ask('concurrent.'.$label, $decision($planOf($label, 1)));
     $deliver();
     $attempt = ['request_id'=>$f->id('concurrent.go.'.$label), 'expires_at'=>$f->ids['write_time'],
@@ -99,10 +99,11 @@ foreach (['IJ'=>'interaction_closed', 'KL'=>'plan_set_aside', 'MN'=>'already_ans
         $raceAccess = new CurrentAccess($raceStore);
         $author = $raceAccess->current($f->sql('SELECT context_id FROM message_audit WHERE message_id=?',
             [$race['id']])->fetchColumn());
+        $replacement = $planOf($label, 2, $label==='OP' ? ['preview'=>'Not ready for approval'] : []);
         $winner = match ($reason) {
             'interaction_closed' => $raceMailbox->resolve($author, $intentObject($resolution($race,'closed','race'))),
             'plan_set_aside' => $raceMailbox->send($author,
-                $intentObject($asked('replacement.'.$label, $question($decision($planOf($label, 2)))))),
+                $intentObject($asked('replacement.'.$label, $question($decision($replacement))))),
             'already_answered' => $raceMailbox->send($raceAccess->current($f->id('phone')),
                 $intentObject(['request_id'=>$f->id('concurrent.winner')] + $attempt)),
         };

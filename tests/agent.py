@@ -162,7 +162,8 @@ with tempfile.TemporaryDirectory(prefix='sh-') as tmp:
         assert json.loads(module['proposal'](json.dumps(styled).encode()))['form'][0]['plan']==styled
         styled['lots'][0]['style']='unknown'
         refused(lambda: module['proposal'](json.dumps(styled).encode()))
-        packed=module['proposal'](json.dumps(dict(plan=plan,reply=str(uuid.uuid4()),message='**Report**',
+        preview=dict(plan,preview='Review only')
+        packed=module['proposal'](json.dumps(dict(plan=preview,reply=str(uuid.uuid4()),message='**Report**',
                                                 images=[str(uuid.uuid4())])).encode())
         command[4]=str(uuid.uuid4())
         with subprocess.Popen([*command,'--question'],stdin=subprocess.PIPE,stdout=subprocess.PIPE) as sender:
@@ -170,6 +171,7 @@ with tempfile.TemporaryDirectory(prefix='sh-') as tmp:
             sender.stdin.close()
             with server.accept()[0] as linked:
                 body=json.loads(linked.makefile('rb').readline())
+                assert body['form'][0]['plan']==preview
                 assert body==dict(json.loads(packed),contact=contact,request_id=command[4],expires_at=command[5])
                 linked.sendall((accepted+'\n').encode())
             assert sender.wait(timeout=5)==0 and accepted.encode() in sender.stdout.read()

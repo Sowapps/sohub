@@ -67,6 +67,7 @@ PLAN = {
     'properties': {
         'key': text('Stable plan key.'), 'version': {'type': 'integer'}, 'title': text('Plan title.'),
         'objective': {'type': 'string'}, 'duration': text('Total estimate.'), 'progress': text('Progress.'),
+        'preview': EXCHANGE['PLAN_PREVIEW'],
         'lots': {'type': 'array', 'minItems': 1, 'items': {
             'type': 'object', 'properties': {**{key: {'type': 'string'} for key in ('name', 'result', 'duration')},
                 'style': {'type':'string', 'enum':['regular','opening'],
@@ -297,12 +298,14 @@ def activity_status():
         return schema.get('properties', {}).get(key, {}).get('properties', {})
 
     operation = fields('sohub_post', 'operation')
-    lot = fields('sohub_plan', 'plan').get('lots', {}).get('items', {}).get('properties', {})
+    plan = fields('sohub_plan', 'plan')
+    lot = plan.get('lots', {}).get('items', {}).get('properties', {})
     styles = lot.get('style', {}).get('enum', [])
     details = [
         'Fields loaded by this MCP server. Check your client tool list before use.',
         'sohub_post.operation: ' + (', '.join(operation) or 'absent'),
         'sohub_plan.plan.lots[].style: ' + (', '.join(styles) or 'absent'),
+        'sohub_plan.plan.preview: ' + plan.get('preview', {}).get('description', 'absent'),
     ]
     if {'state', 'label', 'percent'} <= operation.keys():
         details.append(EXCHANGE['OPERATION_GUIDE'])

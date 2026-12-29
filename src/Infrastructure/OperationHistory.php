@@ -58,6 +58,7 @@ final readonly class OperationHistory
                 FROM events e LEFT JOIN message plan ON e.report IS NULL AND plan.id=e.in_reply_to
                     AND plan.source_id=e.target_id AND plan.target_id=e.source_id
                     AND plan.channel='session' AND plan.content #> '{form,0,plan}' IS NOT NULL
+                    AND plan.content #>> '{form,0,plan,preview}' IS NULL
                 WHERE plan.id IS NOT NULL OR (e.in_reply_to IS NULL AND e.report IS NOT NULL)
                 ORDER BY e.created_at DESC, e.id DESC LIMIT 1
             )

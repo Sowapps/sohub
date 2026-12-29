@@ -258,6 +258,12 @@ $f->check((bool) $simulated, 'A newer ordinary message waits');
     $batch = $call(Operation::Inbox,['scope'=>'all'])['items'];
     $f->check(array_column($batch,'alert','message_id')===[$first=>'reply'],
         'Only the open decision warrants an exact extra read behind progress');
+    // Also reject the presentation at the alert boundary even if silence is absent.
+    $f->sql("UPDATE message SET content=jsonb_set(content,'{form,0,plan}',?::jsonb) WHERE id=?",
+        ['{"key":"READ","preview":"Read only"}',$first]);
+    $expect(null);
+    $f->check(!array_column($call(Operation::Inbox,['scope'=>'all'])['items'],'alert'),
+        'A read-only plan cannot select a foreground alert');
     $update($first,null,'running');
     $update($later,$first,'running');
     $expect(null);

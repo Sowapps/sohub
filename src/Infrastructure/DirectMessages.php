@@ -122,12 +122,15 @@ final readonly class DirectMessages implements Mailbox
             }
         }
         $action = $input->content->form[0]->action ?? null;
-        if (isset($input->content->form[0]->plan) || $action) {
+        $plan = $input->content->form[0]->plan ?? null;
+        if ($plan || $action) {
+            // Publishing a preview also retires a live decision on any device of this person.
             $this->lockDecisions($caller->source, $target);
             if ($action) $this->requireCurrentAction($caller->source, $target, $action, true);
         }
+        if (isset($plan->preview)) $silent = true;
         $report = $input->content->operation ?? null;
-        if ($report || isset($input->content->form[0]->plan) || isset($form[0]->plan)) {
+        if ($report || ($plan && !isset($plan->preview)) || isset($form[0]->plan)) {
             if ($report && ($category !== null || $caller->source === $target || $caller->represented
                 || $caller->delegation || (!$session && !in_array($caller->channel,['web','phone','mcp'],true)))) {
                 throw Fault::denied();
@@ -281,7 +284,7 @@ final readonly class DirectMessages implements Mailbox
         if ($parent['answered_by'] !== null) {
             throw new Fault('already_answered', 409, 'This question already has an answer.');
         }
-        if ($parent['resolution'] !== null) {
+        if (isset($form[0]->plan->preview) || $parent['resolution'] !== null) {
             throw new Fault('interaction_closed', 409, 'The sender has closed this question.');
         }
         $action = $form[0]->action ?? null;
@@ -295,12 +298,9 @@ final readonly class DirectMessages implements Mailbox
         if ($plan) {
             if ($form[0]->label !== 'Plan '.$plan->key.' · version '.$plan->version) throw Fault::invalid();
         }
-        if ($plan && $this->db->run(<<<'SQL'
-            SELECT 1 FROM message later WHERE later.created_at > ?::timestamptz
-                AND later.source_id = ? AND later.content #>> '{form,0,plan,key}' = ?
-                AND (later.target_id = ? OR later.target_id IN (SELECT mine.id FROM contact_point mine
-                    JOIN contact_point asked ON asked.actor_id = mine.actor_id WHERE asked.id = ?)) LIMIT 1
-            SQL, [$parent['created_at'], $parent['source_id'], $plan->key, $parent['target_id'], $parent['target_id']])->fetchColumn()) {
+        // A publication may have committed while this answer waited for the decision lock.
+        if ($plan && $this->db->run('SELECT '.InteractionState::SUPERSEDED.' FROM message m WHERE m.id=?',
+            [$parent['id']])->fetchColumn()) {
             throw new Fault('plan_set_aside', 409, 'A newer version replaces this approval request.');
         }
         return $form;
@@ -566,7 +566,7 @@ final readonly class DirectMessages implements Mailbox
                 if ($row['observed_as']) {
                     $item['observed_as'] = $row['observed_as'];
                 }
-                $item += $this->questionView($row);
+                $item += $this->questionView($row, $item['content']);
             }
             $items[] = $item;
         }
@@ -595,13 +595,18 @@ final readonly class DirectMessages implements Mailbox
             if ($row['observed_as']) {
                 $view['observed_as'] = $row['observed_as'];
             }
-            $view += $this->questionView($row);
+            $view += $this->questionView($row, $view['content']);
         }
         return $view;
     }
 
-    private function questionView(array $row): array
+    private function questionView(array $row, stdClass $body): array
     {
+        // Clients predating preview understand closure or at least an elapsed deadline.
+        // Project both without manufacturing an answer or a sender resolution.
+        if (isset($body->form[0]->plan->preview)) {
+            return ['resolution'=>'closed', 'question_until'=>$row['accepted']];
+        }
         $view = [];
         if ($row['question_until'] !== null) {
             $view['question_until'] = $row['question_until'];

@@ -124,7 +124,7 @@ def select(tree):
 
 
 def proposal(raw):
-    """A versioned plan becomes one GO question. The text stays complete for clients without the card."""
+    """Keep the plan and any read-only reason intact for clients without the card."""
     plan = json.loads(raw.decode('utf-8'))
     extra = {}
     if isinstance(plan,dict) and 'plan' in plan:
@@ -527,7 +527,8 @@ def main(args):
                 print('Rate limited. Wait',status-10,'seconds and check the deadline.',file=sys.stderr)
                 return 3
             if planning and status == 0:
-                print(EXCHANGE['plan_receipt'](json.loads(body).get('reply'), channel))
+                card = json.loads(body)
+                print(EXCHANGE['plan_receipt'](card.get('reply'), channel, 'preview' in card['form'][0]['plan']))
             return status
         time.sleep(delay)
         if expires.timestamp() <= time.time():

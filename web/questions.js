@@ -57,6 +57,7 @@ const questionBoard = (() => {
             && plan && typeof plan === 'object' && line(plan.key, 32) && Number.isSafeInteger(plan.version) && line(plan.title, 120)
             && q.label === 'Plan '+plan.key+' · version '+plan.version
             && line(plan.duration, 40) && line(plan.progress, 60) && (plan.objective === undefined || line(plan.objective, 300))
+            && (plan.preview === undefined || line(plan.preview,240) && !!plan.preview.trim())
             && Array.isArray(plan.lots) && plan.lots.length >= 1 && plan.lots.length <= 12
             && plan.lots.every(lot => lot && (lot.style === undefined || ['regular','opening'].includes(lot.style)) && line(lot.name, 80) && line(lot.result, 240) && line(lot.duration, 40));
     }
@@ -131,6 +132,9 @@ const questionBoard = (() => {
 
     function mode(state) {
         const { chat, item } = state;
+        // Preview is a property of the original plan. It remains inert even
+        // before a client has synchronized the compatibility resolution.
+        if (item.form?.[0]?.plan?.preview) return 'closed';
         if (item.answeredBy || state.answeredId) return 'answered';
         if (state.resolution) return state.resolution;
         if (state.intent && !item.superseded && !state.replaced) return 'unconfirmed';
@@ -153,7 +157,7 @@ const questionBoard = (() => {
         const node = element('fieldset', '', 'questionCard');
         const [head] = item.form;
         const {plan,action} = head;
-        node.append(element('legend', copy(plan ? 'planTitle' : 'questionTitle')));
+        node.append(element('legend', copy(plan?.preview ? 'planPreview' : plan ? 'planTitle' : 'questionTitle')));
         if (plan) describe(node, plan);
         if (action) node.append(element('strong', head.label));
         const schema = plan || action ? item.form.slice(1) : item.form;
@@ -280,7 +284,7 @@ const questionBoard = (() => {
         }
         if (m === 'archived') return copy('archived');
         if (m === 'handled') return copy('interactionHandled');
-        if (m === 'closed') return copy('interactionClosed');
+        if (m === 'closed') return state.item.form?.[0]?.plan?.preview || copy('interactionClosed');
         if (m === 'aside') return copy(state.item.form[0].action ? 'actionAside' : 'planAside');
         if (m === 'expired') return copy('questionExpired');
         if (m === 'unavailable') return copy('questionUnavailable');

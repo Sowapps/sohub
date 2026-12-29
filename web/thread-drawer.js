@@ -391,7 +391,8 @@ const threadDrawer = (() => {
             const until = Date.parse(item.question_until);
             let name = 'drawerPending';
             const resolution = item.resolution || state.chat.history.find(row=>row.id === item.id)?.resolution;
-            if (resolution) name = resolution === 'handled' ? 'interactionHandled' : 'interactionClosed';
+            if (item.content?.form?.[0]?.plan?.preview) name = 'planPreview';
+            else if (resolution) name = resolution === 'handled' ? 'interactionHandled' : 'interactionClosed';
             else if (item.answered_by || answered) name = 'questionAnswered';
             else if (item.superseded) name = item.content.form[0].action ? 'actionAside' : 'planAside';
             else if (item.contact_point_id !== state.chat.point.id || state.chat.point.archived_at) name = 'closed';

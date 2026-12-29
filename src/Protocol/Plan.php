@@ -16,6 +16,7 @@ final class Plan
             'version' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 9999],
             'title' => $line(120),
             'objective' => $line(300),
+            'preview' => $line(240) + ['description' => 'Read-only plan. Give the reason why GO is unavailable.'],
             'duration' => $line(40),
             'progress' => $line(60),
             'lots' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 12, 'items' => self::object([
@@ -38,7 +39,7 @@ final class Plan
                 || $question->required !== true || ($question->options[0] ?? null) !== 'GO') {
                 throw Fault::invalid();
             }
-            foreach (['key', 'title', 'objective', 'duration', 'progress'] as $field) {
+            foreach (['key', 'title', 'objective', 'preview', 'duration', 'progress'] as $field) {
                 if (isset($plan->$field)) {
                     $line($plan->$field);
                 }

@@ -578,6 +578,12 @@ class ExchangeTest(unittest.TestCase):
         first = self.calls[-1]
         self.exchange.publish('plan', dict(reply=self.message, plan=plan))
         self.assertEqual(self.calls[-1], first)
+        preview = dict(plan, preview='é'*240)
+        self.exchange.publish('plan', dict(reply=self.message, plan=preview))
+        notice = self.calls[-1][1]['input']['content']
+        self.assertEqual(notice['form'][0]['plan'], preview)
+        self.assertIn(preview['preview'], notice['text'])
+        self.assertNotEqual(first[1]['request_id'], self.calls[-1][1]['request_id'])
         before = len(self.calls)
         with self.assertRaises(ValueError):
             self.exchange.publish('plan', dict(reply=self.message, plan=plan, message=data['text']))

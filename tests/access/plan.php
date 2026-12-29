@@ -24,6 +24,13 @@ foreach ([
     'plan with a line break' => $decision($planOf('AB', 1, ['title' => "Two\nlines"])),
     'plan with an unknown field' => $decision($planOf('AB', 1, ['command' => 'deploy'])),
     'plan version zero' => $decision($planOf('AB', 0)),
+    'empty preview' => $decision($planOf('AB', 1, ['preview'=>''])),
+    'blank preview' => $decision($planOf('AB', 1, ['preview'=>'  '])),
+    'multiline preview' => $decision($planOf('AB', 1, ['preview'=>"Two\nlines"])),
+    'bidi control in preview' => $decision($planOf('AB', 1, ['preview'=>"Left\u{202e}"])),
+    'overlong preview' => $decision($planOf('AB', 1, ['preview'=>str_repeat('é',241)])),
+    'boolean preview' => $decision($planOf('AB', 1, ['preview'=>true])),
+    'null preview' => $decision($planOf('AB', 1, ['preview'=>null])),
 ] as $name => $form) {
     $refused($name, $asked('plan.'.$name, $question($form)));
 }
@@ -91,3 +98,38 @@ $f->check($recent['ongoing'] === ['id'=>$waitingGo,'title'=>'Find a document','s
 require __DIR__.'/operations.php';
 
 require __DIR__.'/resolution.php';
+
+// A read-only replacement retires the old decision even before it reaches the phone.
+$previous = $ask('preview.previous',$decision($planOf('READ',1)));
+$deliver();
+$before = $call(Operation::History,$interactions)['ongoing'];
+$unread = fn () => array_column($call(Operation::Contacts,['sessions'=>'retained'])['items'],'unread','id')[$room];
+$count = $unread();
+$readOnly = $planOf('READ',2,['preview'=>str_repeat('é',240)]);
+$previewCard = $ask('preview.card',$decision($readOnly));
+$f->check($ask('preview.card',$decision($readOnly)) === $previewCard, 'Retry retains the same read-only card');
+$refused('cannot remove preview on replay',$asked('preview.card',$question($decision($planOf('READ',2)))));
+$call(Operation::Send,$go($previous,'READ',1),409);
+$id = $previewCard['id'];
+$f->check($find($previous['id'])['superseded'] && !isset($find($id)['content'])
+    && $unread()===$count, 'Replacement is already effective, with no unread or disclosure');
+$pending = array_column($call(Operation::Inbox,['scope'=>'all'])['items'], null, 'message_id')[$id];
+$f->check(!isset($pending['alert']), 'The preview syncs without selecting a toast');
+$call(Operation::Receive,['delivery_id'=>$pending['id'],'presentation'=>'deferred'],revision:$pending['revision']);
+$page = $call(Operation::History,['message_id'=>$id]+$interactions);
+foreach ([$find($id),$page['items'][0],$call(Operation::Message,['message_id'=>$id])] as $item) {
+    $f->check($item['content']['form'][0]['plan']==$readOnly && $item['resolution']==='closed'
+        && $item['question_until']===$item['created_at'] && !isset($item['answered_by']) && !isset($item['unopened']),
+        'History, Interactions and get expose the same closed, unanswered plan');
+}
+$call(Operation::Send,$go($previewCard,'READ',2),409);
+$reject($resolution($previewCard,'handled','preview'),'interaction_closed');
+$f->check($unread()===$count && $page['ongoing']===$before
+    && !$f->sql('SELECT 1 FROM message WHERE in_reply_to=?',[$id])->fetchColumn()
+    && !$f->sql('SELECT 1 FROM form_resolution WHERE message_id=?',[$id])->fetchColumn(),
+    'No unread, operation, stored decision or synthetic resolution');
+$nextCard = $ask('preview.next',$decision($planOf('READ',3)));
+$deliver();
+$call(Operation::Send,$go($previewCard,'READ',2),409);
+$call(Operation::Send,$go($nextCard,'READ',3),202);
+$call(Operation::Send,$go($nextCard,'READ',3),409);

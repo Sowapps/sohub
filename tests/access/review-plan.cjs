@@ -136,6 +136,37 @@ module.exports = async function reviewPlan(context,base) {
         await panel.waitFor({state:'hidden'});
         assert.equal(await shortcut.count(),0);
 
+        // A preview remains legible from either entry. The plan itself is
+        // sufficient to prevent a GO even before closure metadata arrives.
+        const preview=structuredClone(plan);
+        preview.id=crypto.randomUUID();
+        preview.question_until=point.session_until || new Date(Date.now()+3600000).toISOString();
+        delete preview.answered_by;
+        const reason='Consultation uniquement. Demande une mise à jour.';
+        Object.assign(preview.content.form[0],{label:'Plan Reserve · version 1'});
+        Object.assign(preview.content.form[0].plan,{key:'Reserve',title:'Night work',preview:reason});
+        const original=rows[1];
+        rows[1]=preview;
+        await page.reload();
+        const checkPreview=async root=>{
+            const card=root.locator('.planCard').filter({hasText:'Night work'});
+            await card.getByText(copy.planPreview,{exact:true}).waitFor();
+            const go=card.getByRole('button',{name:'GO',exact:true});
+            assert(await go.isVisible() && await go.isDisabled());
+            await go.evaluate(el=>el.click());
+            assert.equal(await card.locator('.questionStatus').innerText(),reason);
+            assert((await card.locator('.questionStatus').boundingBox()).y>(await go.boundingBox()).y);
+        };
+        await checkPreview(log);
+        preview.resolution='closed';
+        preview.question_until=expired;
+        await page.locator('#openDrawer').tap();
+        const row=panel.locator('.drawerMessage').filter({hasText:'Night work'});
+        await row.getByText(copy.planPreview,{exact:true}).waitFor();
+        await row.tap();
+        await checkPreview(detail);
+        assert.equal(writes.length,1);
+        rows[1]=original;
         // A keyboard decision closes the same off-screen card without a phone answer.
         plan.question_until=new Date(Date.now()+3600000).toISOString();
         await page.reload();

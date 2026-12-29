@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Sowapps\SoHub\Infrastructure;
 
-// Projections of the checks in DirectMessages::openForm for message m. Publication
+// Decision and alert checks for message m. Publication
 // replaces an earlier card even before delivery or on another device of the same
 // person. Only the state of the original request is exposed.
 final class InteractionState
@@ -20,13 +20,14 @@ final class InteractionState
             SELECT 1 FROM message newer JOIN contact_point recipient ON recipient.id=newer.target_id
             JOIN contact_point original ON original.id=m.target_id AND original.actor_id=recipient.actor_id
             WHERE newer.source_id=m.source_id AND newer.organization_id=m.organization_id
-                AND newer.created_at>m.created_at
+                AND (newer.created_at,newer.id)>(m.created_at,m.id)
                 AND newer.content #>> '{form,0,plan,key}'=m.content #>> '{form,0,plan,key}'
         ) ELSE false END
         SQL;
 
     private const string OPEN_FORM = <<<'SQL'
-        NOT EXISTS (SELECT 1 FROM form_resolution r WHERE r.message_id=m.id)
+        m.content #>> '{form,0,plan,preview}' IS NULL
+        AND NOT EXISTS (SELECT 1 FROM form_resolution r WHERE r.message_id=m.id)
         AND NOT EXISTS (SELECT 1 FROM message answer WHERE answer.in_reply_to=m.id AND jsonb_exists(answer.content, 'answers'))
         AND NOT
         SQL

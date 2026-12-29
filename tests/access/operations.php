@@ -89,6 +89,12 @@ use Sowapps\SoHub\Protocol\Operation;
     $f->check($last['reported_at']===$wait['structuredContent']['result']['created_at'],
         'The server time belongs to the newest received report, not the GO or a read');
     $f->check($current()==$base+['state'=>'waiting','label'=>'Review'],'The latest snapshot replaces stale details');
+    $preview = $card;
+    $preview['form'][0]['plan']['preview'] = 'For discussion while work continues';
+    $posted = $reply($preview,'preview',$request['id']);
+    $f->check(!$posted['isError'],'An informational plan can be shared during work');
+    $accept();
+    $f->check($current()==$base+['state'=>'waiting','label'=>'Review'],'A linked preview cannot replace the running operation');
     $done = $progress('completed',['percent'=>100]);
     $final = $reply($done,'finish',$id);
     $f->check(!$final['isError'] && $reply($done,'finish',$id)===$final && $reply($running,'restart',$id)['isError'],

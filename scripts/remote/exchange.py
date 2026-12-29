@@ -500,8 +500,14 @@ def lifetime(form):
     return 86400 if form and ('plan' in form[0] or 'action' in form[0]) else 300
 
 
+PLAN_PREVIEW = {
+    'type': 'string', 'minLength': 1, 'maxLength': 240,
+    'description': 'Optional single-line reason for a read-only preview. No GO can be submitted.'
+}
 PLAN_GUIDE = (
     'Use sohub_plan once. Put the proposal only in plan for one card and one GO. '
+    'For a read-only card set plan.preview to the reason. This retires any earlier request for the same key. '
+    'Never omit a requested preview to work around an older tool. '
     'Keep the receipt ID. Retire a withdrawn request with sohub_resolve. '
     'Omit message unless adding separate commentary. Never repeat the plan in a post or final answer.'
 )
@@ -516,7 +522,7 @@ CHANNEL_PLAN = (
 )
 
 
-def plan_receipt(parent, channel):
+def plan_receipt(parent, channel, preview=False):
     """Describe the verified return path only after the publisher has confirmed the card."""
     link = f'Plan linked to {identifier(parent)}.' if parent else 'Unlinked plan.'
     if channel:
@@ -525,20 +531,25 @@ def plan_receipt(parent, channel):
         route = 'Automatic final suppressed for this parent only.'
     else:
         route = 'No automatic final suppressed. Verify the card if you intended a mobile reply.'
-    return f'{link} {route} Do not send the plan again.'
+    status = ' Read-only preview. No approval requested.' if preview else ''
+    return f'{link}{status} {route} Do not send the plan again.'
 
 
 def proposal(plan, commentary=None):
     fields = dict(key=32, title=120, duration=40, progress=60)
-    check(isinstance(plan, dict) and set(plan) - {'objective'} == set(fields) | {'version', 'lots'})
+    check(isinstance(plan, dict) and set(plan) - {'objective', 'preview'} == set(fields) | {'version', 'lots'})
     if 'objective' in plan:
         fields['objective'] = 300
+    if 'preview' in plan:
+        fields['preview'] = PLAN_PREVIEW['maxLength']
     for name, limit in fields.items():
         line(plan[name], limit)
     version = revision(plan['version'])
     check(version <= 9999 and isinstance(plan['lots'], list) and 1 <= len(plan['lots']) <= 12)
     suffix = f' · version {version}' if version > 1 else ''
     lines = [f"**{plan['title']}{suffix}**"]
+    if 'preview' in plan:
+        lines.append(f"**Aperçu · Lecture seule** — {plan['preview']}")
     if 'objective' in plan:
         lines.append(plan['objective'])
     for lot in plan['lots']:

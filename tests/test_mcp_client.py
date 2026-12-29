@@ -73,6 +73,8 @@ class Protocol(unittest.TestCase):
         self.assertIn('reason', operation['properties']['label']['description'])
         lot = schemas['sohub_plan']['plan']['properties']['lots']['items']
         self.assertEqual(['regular', 'opening'], lot['properties']['style']['enum'])
+        self.assertNotIn('preview', schemas['sohub_plan']['plan']['required'])
+        self.assertEqual(240, schemas['sohub_plan']['plan']['properties']['preview']['maxLength'])
         self.assertEqual({'sohub_post', 'sohub_plan', 'sohub_start', 'sohub_status', 'sohub_file', 'sohub_message', 'sohub_photo', 'sohub_captures',
                           'sohub_declare', 'sohub_tasks', 'sohub_task_update', 'sohub_reactions', 'sohub_react',
                           'sohub_peers', 'sohub_peer_send', 'sohub_question', 'sohub_resolve', 'sohub_route'},
@@ -95,11 +97,13 @@ class Dispatch(unittest.TestCase):
     def test_status_uses_loaded_schemas(self):
         tools = deepcopy(bridge['TOOLS'])
         post = tools['sohub_post']['schema']['properties']
-        lot = tools['sohub_plan']['schema']['properties']['plan']['properties']['lots']['items']['properties']
+        plan = tools['sohub_plan']['schema']['properties']['plan']['properties']
+        lot = plan['lots']['items']['properties']
         with patch.dict(bridge, TOOLS=tools, run=lambda *_: (0, 'Paired')):
             details = invoke('sohub_status', {})['content'][0]['text']
             self.assertIn('sohub_post.operation: state, title, label, percent', details)
             self.assertIn('sohub_plan.plan.lots[].style: regular, opening', details)
+            self.assertIn('read-only preview', details)
             self.assertIn('reason and next action', details)
             del post['operation']['properties']['label']
             lot['style']['enum'] = ['regular']
@@ -107,10 +111,11 @@ class Dispatch(unittest.TestCase):
             self.assertIn('sohub_post.operation: state, title, percent', details)
             self.assertNotIn('label', details)
             self.assertNotIn('opening', details)
-            del post['operation'], lot['style']
+            del post['operation'], lot['style'], plan['preview']
             details = invoke('sohub_status', {})['content'][0]['text']
             self.assertIn('sohub_post.operation: absent', details)
             self.assertIn('sohub_plan.plan.lots[].style: absent', details)
+            self.assertIn('sohub_plan.plan.preview: absent', details)
             self.assertNotIn('reason and next action', details)
             del tools['sohub_post'], tools['sohub_plan']
             self.assertEqual(details, invoke('sohub_status', {})['content'][0]['text'])
@@ -421,6 +426,50 @@ class OneShot(unittest.TestCase):
                          [argv[1] for argv, _ in self.calls()])
         self.assertEqual(['--mcp', 'post', contact, args['request'], args['expires_at']], self.calls()[1][0])
         self.assertEqual('Été', self.calls()[1][1])
+
+    def test_preview_through_one_shot_and_agent(self):
+        # Exercise the actual CLI, MCP server and agent up to the PHP publication boundary.
+        # Replace only the foreground binding and the publisher with local fixtures.
+        contact, parent = str(uuid.uuid4()), str(uuid.uuid4())
+        (self.folder/'agent.py').write_text(
+            'import os, runpy, sys\nfrom pathlib import Path\nfrom unittest.mock import patch\n'
+            f'main = runpy.run_path({str(DEV/"agent.py")!r})["main"]\n'
+            'os.umask(0o077)\nos.environ.pop("SOHUB_REMOTE_LEDGER", None)\n'
+            'base = Path(__file__).parent\n'
+            f'binding = (base/"ledger", {contact!r}, "codex", [1,2,"fixture",3,False])\n'
+            'with patch.dict(main.__globals__, resolve=lambda:binding, MCP=True), patch("subprocess.run") as send:\n'
+            '    send.return_value.returncode = 0\n'
+            '    assert sys.argv[1] == "--mcp"\n'
+            '    code = main(sys.argv[2:])\n'
+            '    if send.called:\n'
+            '        send.assert_called_once()\n'
+            '        assert send.call_args.args[0][-1] == "--question"\n'
+            '        with (base/"calls").open("ab") as log:\n'
+            '            log.write(send.call_args.kwargs["input"] + b"\\n")\n'
+            '    sys.exit(code)\n')
+
+        def cli(tool, **arguments):
+            path = self.input(dict(tool=tool, arguments=dict(contact=contact, **arguments)))
+            return sp.run([sys.executable, '-IB', self.server, 'call', path], capture_output=True, timeout=10)
+
+        self.assertEqual(cli('sohub_route', final='automatic').returncode, 0)
+        plan = dict(key='Read', version=1, title='Example', duration='1 h', progress='0',
+                    lots=[dict(name='A', result='B', duration='1 h')], preview='À vérifier')
+        expiry = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time()+600))
+        def submit(card):
+            return cli('sohub_plan', reply=parent, request=str(uuid.uuid4()), expires_at=expiry, plan=card)
+
+        published = submit(plan)
+        self.assertEqual(published.returncode, 0, published.stderr)
+        self.assertIn(b'Read-only preview', published.stdout)
+        self.assertIn(parent.encode(), published.stdout)
+        for reason in ('', ' ', 'a\nb', '\u202e', 'é'*241, True, None):
+            self.assertEqual(submit(dict(plan, preview=reason)).returncode, 1)
+        card, = self.calls()
+        self.assertEqual(card['form'][0]['plan'], plan)
+        self.assertEqual(card['reply'], parent)
+        self.assertFalse(card['caption'])
+        self.assertIn(plan['preview'], card['text'])
 
     def test_text_only_client_refuses_photo_before_starting_server(self):
         args = {key:str(uuid.uuid4()) for key in ('contact', 'reply', 'image_id')}
