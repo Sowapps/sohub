@@ -84,8 +84,10 @@ final readonly class SessionAccess
                     throw Fault::denied();
                 }
             }
-            $this->db->run('INSERT INTO session_sharing (contact_id, mode, detail, catch_up) VALUES (?, ?, ?, ?)',
-                [$contact, $choice['mode'] ?? 'explicit', $choice['detail'] ?? 'dialogue', $choice['catch_up'] ?? 5]);
+            $this->db->run('INSERT INTO session_sharing (contact_id, mode, detail, catch_up, checked_at, incomplete)
+                VALUES (?, ?, ?, ?, ?, ?)', [$contact, $choice['mode'] ?? 'explicit',
+                $choice['detail'] ?? 'dialogue', $choice['catch_up'] ?? 5, $choice['checked_at'] ?? null,
+                !empty($choice['incomplete']) ? 'true' : 'false']);
             $this->db->run("UPDATE contact_point SET capabilities = capabilities || '[\"sync.session.v1\"]'::jsonb
                 WHERE id = ?", [$contact]);
         }
@@ -108,7 +110,10 @@ final readonly class SessionAccess
         // Serialize competing registrations before checking for a successor.
         $this->db->run('SELECT contact_id FROM session_sharing WHERE contact_id=? FOR UPDATE', [$prior]);
         return $this->db->run('WITH owned AS ('.SessionWindow::OWNED.') '.<<<'SQL'
-            SELECT s.mode, s.detail, s.catch_up FROM owned o
+            SELECT s.mode, s.detail, s.catch_up,
+                CASE WHEN s.mode='demand' THEN s.checked_at END AS checked_at,
+                s.mode='demand' AND s.incomplete AS incomplete
+            FROM owned o
             JOIN allowed_contact g ON g.contact_id=o.contact AND g.context_id=?
             JOIN session_thread t ON t.contact_id=o.contact
             JOIN session_sharing s ON s.contact_id=o.contact

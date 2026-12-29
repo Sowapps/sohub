@@ -57,4 +57,27 @@ use Sowapps\SoHub\Protocol\Operation;
     $f->check($call(Operation::Observe,$late,bearer:$racing)['mode']==='explicit', 'No older choice through a stale offer');
     $again = $register($host, $thread);
     $f->check($call(Operation::Observe,$again,bearer:$host)['mode']==='explicit', 'One continuation per host');
+
+    $start = $enroll(null);
+    $onDemand = hash('sha256','on demand');
+    $request = $register($start, $onDemand);
+    $demand = ['mode'=>'demand'] + $choice;
+    $call(Operation::Configure, ['contact_point_id'=>$request['contact_point_id']] + $demand, revision:1);
+    $sample = ['snapshot'=>true, 'incomplete'=>true, 'events'=>[]];
+    $call(Operation::Publish, $request + $sample, bearer:$start, revision:2);
+    $previous = $close($request, $start);
+    $restart = $enroll($previous);
+    $new = $register($restart, $onDemand);
+    $observed = $call(Operation::Observe, $new, bearer:$restart);
+    $f->check($observed['mode']==='demand' && isset($observed['checked_at']) && $observed['incomplete'],
+        'An automatic restart keeps a consumed check and its gap');
+    $call(Operation::Publish, $new + $sample, 403, bearer:$restart, revision:1);
+    $call(Operation::Configure, ['contact_point_id'=>$new['contact_point_id']] + $demand, revision:1);
+    $call(Operation::Publish, $new + $sample, bearer:$restart, revision:2);
+    $revoked = $close($new, $restart);
+    $pending = $enroll($revoked);
+    $choices->run('DELETE FROM allowed_contact WHERE context_id=? AND contact_id=?', [$owner->id, $revoked['contact']]);
+    $restricted = $register($pending, $onDemand);
+    $f->check($call(Operation::Observe,$restricted,bearer:$pending)['mode']==='explicit',
+        'A grant removed after enrollment cannot serve registration');
 })();

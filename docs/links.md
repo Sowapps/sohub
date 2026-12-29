@@ -8,7 +8,8 @@ sharing mode, detail and catch-up depth of its own closed thread. First use
 still starts in explicit mode. The pending continuation is single-use. The
 server checks ownership, device, grants, name and thread again at registration.
 A different thread or a missing grant gets no transcript access. The old
-address stays closed. Existing sessions are never changed by the migration.
+address stays closed. A completed on-demand check remains consumed until an
+explicit refresh. Existing sessions are never changed by the migration.
 Run `bash scripts/dev/checks.sh sharing` for spontaneous replies, withdrawal,
 duplicate registration and unread counts after a restart.
 
