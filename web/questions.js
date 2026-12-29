@@ -203,6 +203,23 @@ const questionBoard = (() => {
         return state;
     }
 
+    // Tracking embeds an inert projection. Never move a live decision out of
+    // history or register a second set of handlers for the same message.
+    function preview(form) {
+        if (!validForm(form) || !form[0].plan?.preview) return null;
+        const plan = form[0].plan;
+        const node = element('fieldset','','questionCard');
+        node.disabled = true;
+        node.dataset.state = 'closed';
+        node.append(element('legend',copy('planPreview')));
+        describe(node,plan);
+        const go = element('button','GO','questionSend');
+        go.type = 'button';
+        go.disabled = true;
+        node.append(go,element('span',plan.preview,'questionStatus'));
+        return node;
+    }
+
     function describe(node, plan) {
         node.classList.add('planCard');
         const facts = element('dl', '', 'planFacts');
@@ -673,7 +690,7 @@ const questionBoard = (() => {
         return mode(state)==='open' && !state.sending;
     }
 
-    return { card, review, refresh, forget, revisions, shortcut, discover, title, summary, decision, pendingChoice };
+    return { card, preview, review, refresh, forget, revisions, shortcut, discover, title, summary, decision, pendingChoice };
 })();
 
 function questionCard(chat, item) { return questionBoard.card(chat, item); }

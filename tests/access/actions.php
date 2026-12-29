@@ -109,6 +109,34 @@ $finish = $id+['state'=>'completed','result'=>'Twelve observations'];
 $call(Operation::UpdateTask,['result'=>str_repeat('x',4097)]+$finish,400,bearer:$session,revision:4);
 $finished = $call(Operation::UpdateTask,$finish,202,bearer:$session,revision:4);
 $f->check($loadTask($task)['result']===$finish['result'] && $loadTask($task)['state']==='completed','Bounded result reopens');
+// A plan reply belongs to a delivered task notice, never to a matching name.
+$publishPreview = function (int $version, string $parent) use ($tool,$intent,$session,$f): array {
+    $plan = ['key'=>'Thread','version'=>$version,'title'=>'Draft','preview'=>'Read only',
+        'duration'=>'1 min','progress'=>'0 %','lots'=>[['name'=>'Check','result'=>'A result','duration'=>'1 min']]];
+    $form = [['id'=>'decision','label'=>"Plan Thread · version $version",'kind'=>'single',
+        'required'=>true,'options'=>['GO'],'plan'=>$plan]];
+    $reply = ['in_reply_to'=>$parent,'content'=>['type'=>'text','version'=>1,'text'=>'Draft','caption'=>false,'parts'=>['interaction'],'form'=>$form]];
+    $result = $tool($session,Operation::Send,$intent('plan.'.$version,$reply));
+    $f->check(!$result['isError'],'Session can send a preview for a task');
+    return $result['structuredContent']['result'];
+};
+$deliverPreviews = function () use ($call,$point): void {
+    foreach ($call(Operation::Inbox,$point)['items'] as $item) {
+        $call(Operation::Receive,['delivery_id'=>$item['id']],revision:$item['revision']);
+    }
+};
+$firstPreview = $publishPreview(1,$seen['message_id']);
+$f->check(!isset($call(Operation::Actions,$lookup)['preview']),'A waiting plan cannot be read as a result');
+$deliverPreviews();
+$fromAction = $call(Operation::Actions,$lookup)['preview'];
+$f->check($fromAction['message_id']===$firstPreview['id'] && $fromAction['task_id']===$task['id']
+    && $fromAction===$call(Operation::Actions,$point+$id)['preview'],'Current action and tracking agree on the exact reply');
+$f->check(!isset($call(Operation::Actions,$point)['preview']) && !isset($call(Operation::Tasks,$id,bearer:$session)['preview']),
+    'No preview in the list or agent view');
+$updatedPreview = $publishPreview(2,$seen['message_id']);
+$f->check(!isset($call(Operation::Actions,$lookup)['preview']),'Stale result disappears before replacement delivery');
+$deliverPreviews();
+$f->check($call(Operation::Actions,$lookup)['preview']['message_id']===$updatedPreview['id'],'Latest preview only');
 // A second client for the same owner and source has its own current contact grant.
 $f->sql("UPDATE access_context SET source_id=?, channel='phone' WHERE id=?",[$f->id('phone.point'),$f->id('limited')]);
 $call(Operation::Actions,$lookup,403,'limited');
@@ -118,6 +146,7 @@ $deviceGrant = [$f->id('limited'),$point['contact_point_id']];
 $f->sql('INSERT INTO allowed_contact VALUES (?,?,?)',[$f->id('home'),...$deviceGrant]);
 $f->check($call(Operation::Actions,$lookup,200,'limited')['items']==[$finished],
     'Another authorized device recovers only the summary, without parameters, answers or result');
+$f->check(!isset($call(Operation::Actions,$lookup,200,'limited')['preview']),'Task discovery does not grant message access');
 $f->sql('DELETE FROM allowed_contact WHERE context_id=? AND contact_id=?',$deviceGrant);
 $call(Operation::Actions,$lookup,404,'limited');
 $call(Operation::Respond,$point+$id+['cancel'=>true],409,revision:5);

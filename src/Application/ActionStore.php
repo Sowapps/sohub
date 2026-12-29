@@ -19,6 +19,9 @@ interface ActionStore
 
     /** With an action, return only the newest task for that declaration's ID and version. */
     public function tasks(array $binding, ?string $id = null, ?string $cursor = null, ?array $action = null): array;
+    /** Latest delivered plan preview bound to a task notice in this session. */
+    public function previewMessage(array $binding, string $task): ?string;
+
     public function saveTask(array $binding, array $task): void;
     public function notice(string $message, string $task, string $state): void;
 

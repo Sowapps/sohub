@@ -13,6 +13,11 @@ module.exports=async function taskHandoff(context,base) {
     const task={id:uuid(),action_id:entry.id,version:entry.version,title:entry.title,created_at:new Date().toISOString(),
         expires_at:point.session_until,state:'question',revision:3,cancellable:true};
     const field={id:'detail',kind:'text',required:true,label:'Précision'};
+    const preview={task_id:task.id,message_id:uuid(),created_at:task.created_at,
+        form:[{id:'decision',kind:'single',required:true,label:'Plan Read · version 1',options:['GO'],
+            plan:{key:'Read',version:1,title:'Studio',preview:'Consultation',duration:'10 min',progress:'0 %',
+                lots:[{name:'Review',duration:'10 min',result:'Preview only'}]}}]};
+    let projection;
     let withdrawn=false, otherVersion=false, forceConflict=false;
     const panel=page=>page.locator('#agentActions');
     async function setup(page,width) {
@@ -28,6 +33,7 @@ module.exports=async function taskHandoff(context,base) {
                 assert.equal(params.get('contact_point_id'),point.id);
                 if(withdrawn) return route.fulfill({status:404,json:{error:{code:'not_found'}}});
                 result.actions=[entry];
+                result.preview=projection;
                 result.items=[task];
                 if(params.has('action_id')){
                     assert.equal(params.get('action_id'),entry.id);
@@ -100,6 +106,24 @@ module.exports=async function taskHandoff(context,base) {
         await first.locator('.taskLatest').click();
         await first.getByText('PDF disponible').waitFor();
         for(const text of [t.taskInput,t.taskResponse,t.taskResult])await first.getByText(text,{exact:true}).waitFor();
+        // A plan can arrive later without changing the completed task revision.
+        projection=preview;
+        await focusCheck(phone);
+        await first.locator('.planCard .questionSend:disabled').waitFor();
+        assert.equal(await first.locator('.questionStatus').innerText(),'Consultation');
+        assert.equal(await first.locator('.taskResult').count(),0);
+        await phone.keyboard.press('Escape');
+        await first.getByText(t.actionUpdate,{exact:true}).waitFor();
+        assert.equal(await first.locator('.planCard').count(),1);
+        assert.equal(writes.length,1);
+        projection={...preview,task_id:uuid()};
+        await first.locator('.taskLatest').click();
+        await first.getByText('PDF disponible').waitFor();
+        assert.equal(await first.locator('.planCard').count(),0);
+        assert.equal(writes.length,1);
+        projection=preview;
+        await focusCheck(phone);
+        await first.locator('.planCard').waitFor();
         if(process.env.SOHUB_TEST_SHOTS)await phone.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/task-result.png'});
         withdrawn=true;
         await focusCheck(phone);
@@ -110,7 +134,8 @@ module.exports=async function taskHandoff(context,base) {
         otherVersion=true;
         await phone.keyboard.press('Escape');
         await first.locator('input').waitFor();
-        assert.equal(await first.locator('.taskLatest').count(),0);
+        assert.equal(await first.locator('.taskLatest,.planCard').count(),0);
+        projection=undefined;
         assert.equal(writes.length,1);
         // A submission racing the other side must recover by reading, never replay.
         Object.assign(task,{state:'question',revision:3});

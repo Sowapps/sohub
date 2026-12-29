@@ -762,6 +762,7 @@
     "actionChoices": "Available",
     "actionHistory": "Tracking",
     "actionNone": "No actions available for this session.",
+    "actionUpdate": "Request an update",
     "actionRequest": "Request",
     "actionCancel": "Request cancellation",
     "actionCheck": "Check receipt",

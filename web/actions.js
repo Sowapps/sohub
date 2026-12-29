@@ -44,6 +44,7 @@ window.SoHubActions = (() => {
     }
     function dismiss() {
         if (panel.open) return;
+        if (current?.restoreParent?.()) return;
         cleanup();
         current = null;
         panel.oncancel = null;
@@ -191,6 +192,15 @@ window.SoHubActions = (() => {
             }
         }
 
+        function displayPreview(task, preview) {
+            if (!preview || preview.task_id!==task.id || !preview.message_id
+                || !Number.isFinite(Date.parse(preview.created_at))) return false;
+            const card = questionBoard.preview(preview.form);
+            if (!card) return false;
+            content.append(element('small',date.format(new Date(preview.created_at))),card);
+            return true;
+        }
+
         async function select(item, restore) {
             const n = reset();
             note.textContent = t.loading;
@@ -204,6 +214,7 @@ window.SoHubActions = (() => {
                 note.textContent = '';
                 content.append(element('h3',title(action)),element('p',action.description));
                 const last=result.items?.[0];
+                let update = false;
                 if (last?.action_id===action.id && last.version===action.version && last.id) {
                     const prior=button('',()=>{
                         origin={action,top:panel.scrollTop};
@@ -211,8 +222,9 @@ window.SoHubActions = (() => {
                     },'row taskLatest');
                     prior.append(element('strong',t.taskLatest),element('small',status(last)));
                     content.append(prior);
+                    update = displayPreview(last,result.preview);
                 }
-                editor(action,false);
+                editor(action,false,update);
                 if (restore) {
                     content.querySelector('.taskLatest')?.focus({preventScroll:true});
                     panel.scrollTop = restore.top;
@@ -225,10 +237,10 @@ window.SoHubActions = (() => {
         const draftKey = (entry,answering) => entry.id+'?'+new URLSearchParams({
             kind:answering?'task':'action',contact,revision:entry.revision
         });
-        function editor(entry, answering) {
+        function editor(entry, answering, update=false) {
             const card = element('div','','questionCard');
             card.dataset.state = 'open';
-            const send = button(answering ? t.questionSend : t.actionRequest,()=>{
+            const send = button(answering ? t.questionSend : update ? t.actionUpdate : t.actionRequest,()=>{
                 if (busy || (fields && !fields.validate())) return;
                 const values = fields?.payload();
                 if (fields && !values?.answers?.length) {
@@ -278,8 +290,9 @@ window.SoHubActions = (() => {
             value.dataset.state = task.state;
             value.setAttribute('role','status');
             content.append(element('h3',title(task)),value);
+            const projected = displayPreview(task,task.preview);
             const texts=[[t.taskInput,task.input_text],[t.taskResponse,task.answer_text],
-                [null,task.detail],[t.taskResult,task.result]];
+                [null,task.detail],[t.taskResult,projected ? null : task.result]];
             for (const [heading,text] of texts) {
                 if (!text) continue;
                 if (heading) content.append(element('h3',heading));
@@ -312,7 +325,7 @@ window.SoHubActions = (() => {
                     const fresh=await getTask(task.id);
                     if (!valid(n) || lateRead(stamp)) return;
                     if (fresh.revision<task.revision) throw Error('Stale task');
-                    if (!receipt && fresh.revision===task.revision && fresh.state===task.state) {
+                    if (!receipt && fresh.revision===task.revision && fresh.state===task.state && fresh.preview?.message_id===task.preview?.message_id) {
                         if (note.textContent===t.taskRetry) note.textContent='';
                         return;
                     }
@@ -340,6 +353,7 @@ window.SoHubActions = (() => {
             const result=await read({task_id:id});
             const task=result.items[0];
             if (task?.id!==id) throw new Error('Task mismatch');
+            if (result.preview?.task_id===id) task.preview = result.preview;
             return task;
         }
         async function track(id, displayed) {
@@ -419,8 +433,22 @@ window.SoHubActions = (() => {
 
         panel.oncancel = event => {
             if (!back.hidden && !busy) {
-                event.preventDefault();
-                previous();
+                if (event.cancelable) {
+                    event.preventDefault();
+                    previous();
+                } else if (!notice) {
+                    // Chromium can enforce a native close on repeated Back.
+                    // Restore only the parent of this exact authorized visit.
+                    const visit = chat.visit;
+                    state.restoreParent = () => {
+                        delete state.restoreParent;
+                        if (blocked || active!==chat || chat.visit!==visit || chat.point.id!==contact
+                            || !available(chat) || !panel.isConnected) return false;
+                        panel.showModal();
+                        previous();
+                        return true;
+                    };
+                }
             }
         };
         back.hidden = true;

@@ -762,6 +762,7 @@
     "actionChoices": "Disponibles",
     "actionHistory": "Suivi",
     "actionNone": "Aucune action disponible pour cette session.",
+    "actionUpdate": "Demander une actualisation",
     "actionRequest": "Demander",
     "actionCancel": "Demander l’annulation",
     "actionCheck": "Vérifier le reçu",

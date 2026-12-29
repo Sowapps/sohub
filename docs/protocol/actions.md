@@ -31,7 +31,19 @@ Use the [normal envelope](README.md#identifier-ownership) with a fresh `request_
 
 ### Return to an existing task
 
-An owner's exact `action_id` lookup returns at most one entry in `items`. It is the latest task summary for that action version and binding, even beyond the first history page. A different version starts empty. No result or parameters are included. Session-side declaration lookup is unchanged. The [form](../design/tasks-r29.html#request) separates that summary from the button for a new request.
+An owner's exact `action_id` lookup returns at most one entry in `items`. It is the latest task summary for that action version and binding, even beyond the first history page. A different version starts empty. No result or parameters are included. Session-side declaration lookup is unchanged.
+
+A session can reply to its task notice with a [read-only plan](plans.md).
+An exact task or selected action read may include a separate `preview`
+with `task_id`, `message_id`, `created_at` and the read-only `form`.
+It requires message read access on the original contact and delivery to the
+same device. Only the latest linked plan qualifies. Withdrawing it, publishing
+a replacement or changing action version removes the projection. List pages
+and agent reads omit it. Clients must match the task ID, keep GO inert, show
+the reason and never execute a request while inspecting a preview. An explicit
+update consumes the current action revision like any new request.
+
+The [form](../design/tasks-r29.html#request) separates that summary from the button for a new request.
 
 Selecting the summary, a task message or the drawer reads the same exact `task_id`. Every read rechecks the owner, contact and instance. While visible the detail checks an open task every five seconds, a terminal one every thirty seconds and both on return. A stable revision and state preserve an open editor and its selection. A subsequent answer retires that editor. A refused detail clears it. An outdated answer is reconciled with a read only. Retry of an uncertain submission remains a receipt lookup.
 

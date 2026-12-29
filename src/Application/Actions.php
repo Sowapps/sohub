@@ -19,7 +19,7 @@ final readonly class Actions
         $agent = $operation->sessionOnly();
         $contact = $agent ? $caller->source : ($write->input ?? $write)->contact_point_id;
         $pair = $this->store->binding($caller,$contact,$agent,$operation->writes());
-        if (!$operation->writes()) return new Outcome($this->read($pair,$write,$agent));
+        if (!$operation->writes()) return new Outcome($this->read($caller,$pair,$write,$agent));
 
         $intent = hash('sha256',$operation->value.Form::canon($write));
         $prior = $this->store->receipt($caller->source,$write->request_id,$intent);
@@ -39,7 +39,7 @@ final readonly class Actions
         return new Outcome($result,$write->request_id,true);
     }
 
-    private function read(array $pair, stdClass $query, bool $agent): array
+    private function read(Context $caller, array $pair, stdClass $query, bool $agent): array
     {
         $out = ['actions'=>[],'items'=>[]];
         if (isset($query->original_request_id)) {
@@ -73,6 +73,16 @@ final readonly class Actions
             if ($agent && $detail && !TaskState::delivered($task)) {
                 // A waiting or withdrawn phone input cannot be recovered through a second channel.
                 $detail = false;
+            }
+            if (!$agent && ($detail || isset($query->action_id)) && $task['current']
+                && in_array(Operation::Message,$caller->operations,true)
+                && ($message = $this->store->previewMessage($pair,$task['id']))) {
+                // A reference alone grants nothing. Reuse normal message visibility.
+                $view = $this->mailbox->get($caller,(object)['message_id'=>$message]);
+                if (isset($view['content']->form[0]->plan->preview)) {
+                    $out['preview'] = ['task_id'=>$task['id'],'message_id'=>$message,
+                        'created_at'=>$view['created_at'],'form'=>$view['content']->form];
+                }
             }
             $out['items'][] = self::summary($task) + ($detail ? $task['data'] : [])
                 + ($agent && $detail ? ['message_id'=>$task['message_id']] : []);

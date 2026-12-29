@@ -82,7 +82,9 @@ final class ActionContract
                     'items'=>self::object($descriptor + ['form'=>Form::schema()],array_keys($descriptor))],
                 'items'=>['type'=>'array','maxItems'=>25,'items'=>self::object($task,array_keys($summary))],
                 'next_cursor'=>self::UUID,
-            ], ['actions','items']);
+            ] + ($op === Operation::Actions ? ['preview'=>self::object([
+                'task_id'=>self::UUID,'message_id'=>self::UUID,'created_at'=>self::TIME,'form'=>Form::schema(),
+            ])] : []), ['actions','items']);
         }
         return self::object(['result'=>$result] + ($op->writes() ? ['request_id'=>self::UUID] : []));
     }

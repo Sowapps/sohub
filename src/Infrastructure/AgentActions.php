@@ -123,6 +123,29 @@ final readonly class AgentActions implements ActionStore
         return $items;
     }
 
+    public function previewMessage(array $binding, string $task): ?string
+    {
+        // Only a reply to this exact request, from the bound agent to the
+        // original client. Never walk the thread or fall back past a replacement.
+        $superseded = InteractionState::SUPERSEDED;
+        $row = $this->db->run(<<<SQL
+            SELECT m.id, m.withdrawn_at, d.state, ($superseded) AS superseded,
+                m.content #>> '{form,0,plan,preview}' AS reason
+            FROM agent_task_notice n JOIN message parent ON parent.id=n.message_id
+            JOIN message m ON m.in_reply_to=n.message_id
+            JOIN delivery_status d ON d.message_id=m.id
+            WHERE n.task_id=? AND m.organization_id=? AND m.source_id=? AND m.target_id=?
+                AND parent.target_id=m.source_id AND parent.source_id=m.target_id
+                AND parent.target_instance_id=? AND parent.withdrawn_at IS NULL
+                AND m.content #>> '{form,0,plan,key}' IS NOT NULL
+            ORDER BY m.created_at DESC,m.id DESC LIMIT 1
+            SQL, [$task,$binding['organization'],$binding['contact'],$binding['source'],$binding['instance']])
+            ->fetch(PDO::FETCH_ASSOC);
+        if (!$row || $row['superseded'] || $row['withdrawn_at'] || $row['reason'] === null
+            || !in_array($row['state'],['transmitted','received','read'],true)) return null;
+        return $row['id'];
+    }
+
     public function saveTask(array $binding, array $task): void
     {
         $this->db->run("DELETE FROM form_draft WHERE resource_type='task' AND resource_id=?",[$task['id']]);
