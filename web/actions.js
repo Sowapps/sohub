@@ -86,13 +86,16 @@ window.SoHubActions = (() => {
         // again on Back so a withdrawn result can never be restored from a cache.
         const outside = caller?.closest('.drawerBody,#history');
         const position = outside?.scrollTop;
+        const source = caller?.dataset.taskSource;
         let origin, listing, pages = 0;
         function previous() {
             if (busy) return;
             if (notice) {
                 panel.close();
-                if (active===chat && !blocked && caller?.isConnected && outside?.contains(caller)) {
-                    caller.focus({preventScroll:true});
+                // Both the chat and the drawer can redraw while tracking is open.
+                const target = source && outside?.querySelector('[data-task-source="'+CSS.escape(source)+'"]');
+                if (target && active===chat && chat.point.id===contact && available(chat) && !blocked) {
+                    target.focus({preventScroll:true});
                     outside.scrollTop = position;
                 }
                 return;

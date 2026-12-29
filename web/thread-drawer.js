@@ -454,6 +454,7 @@ const threadDrawer = (() => {
             const badge = element('span',service.label(task));
             row.append(element('strong',service.title(task)),badge);
             if (!entry.earlier && service.available(state.chat)) {
+                row.dataset.taskSource = item.id;
                 row.onclick = ()=>service.open(state.chat,task,row);
                 if (task.state==='question') state.badges.push({item:{...item,question_until:task.expires_at},tag:badge});
             }

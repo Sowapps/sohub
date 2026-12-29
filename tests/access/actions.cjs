@@ -170,15 +170,27 @@ module.exports = async function actions(context,base) {
         await link.waitFor();
         assert(!(await page.locator('#history').innerText()).includes('Internal notification'));
         interrupted = true;
-        await link.click();
+        await page.locator('#history').evaluate(log=>{log.style.paddingTop='1600px';});
+        const start = await link.evaluate(node=>{
+            node.scrollIntoView();
+            const top=document.querySelector('#history').scrollTop;
+            node.click();
+            return top;
+        });
+        assert(start>0);
         await panel.getByText(t.actionReadFailed).waitFor();
         assert((await panel.innerText()).includes(t.taskRecorded));
         interrupted = false;
         await button(t.refresh).click();
         await panel.getByText(task.result,{exact:true}).waitFor();
+        await page.evaluate(()=>{
+            renderChat();
+            document.querySelector('#history').scrollTop=0;
+        });
         await button(t.drawerBack).click();
         await panel.waitFor({state:'hidden'});
         assert(await link.evaluate(n=>document.activeElement===n));
+        assert.equal(await page.locator('#history').evaluate(n=>n.scrollTop),start);
         assert.equal(await page.locator('#draft').inputValue(),'Mon brouillon');
         declared = false;
         await page.locator('#attach').click();
@@ -207,6 +219,10 @@ module.exports = async function actions(context,base) {
         await page.locator('#openDrawer').click();
         await page.locator('#threadDrawer .drawerMessage').filter({hasText:'Rapport · v3'}).first().click();
         await panel.getByText(task.result,{exact:true}).waitFor();
+        const source = page.locator('#threadDrawer [data-task-source]').first();
+        await source.evaluate(node=>{node.dataset.old='yes'});
+        await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+        await page.waitForFunction(()=>document.querySelector('#threadDrawer [data-task-source]:not([data-old])'));
         await page.keyboard.press('Escape');
         await panel.waitFor({state:'hidden'});
         const drawer = page.locator('#threadDrawer[open]');
@@ -216,6 +232,12 @@ module.exports = async function actions(context,base) {
         await panel.getByText(task.result,{exact:true}).waitFor();
         await button(t.drawerBack).click();
         await drawer.waitFor();
+        await source.click();
+        await panel.getByText(task.result,{exact:true}).waitFor();
+        await source.evaluate(node=>node.remove());
+        await page.keyboard.press('Escape');
+        await panel.waitFor({state:'hidden'});
+        assert.equal(await drawer.locator('.drawerMessage:focus').count(),0);
         assert.equal(writes.length,3);
         assert.deepEqual(errors,[]);
     } finally { await page.close(); }
