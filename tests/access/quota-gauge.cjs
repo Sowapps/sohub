@@ -133,6 +133,13 @@ module.exports = async function quotaGauge(context,base) {
         assert.equal(await features.locator('#featureTerminal').innerText(),copy.featureUnavailable);
         assert.equal(await features.locator('#featureImages').innerText(),copy.featureNotOffered);
         assert.equal(await page.locator('#terminalCapture').isVisible(),false);
+        const cancel = page.locator('#terminalCancel');
+        assert(await cancel.isVisible(),'Cancel does not depend on capturing capability');
+        await change(true,extras);
+        assert.equal(await cancel.isVisible(),false);
+        assert.equal(await page.locator('#terminalCapture').isVisible(),false);
+        await change(false,basic);
+        assert(await cancel.isVisible());
         await change(true,extras);
         assert.equal(await features.locator('#featureTerminal').innerText(),copy.featureUnsupported);
         assert.equal(await features.locator('#featureImages').innerText(),copy.featureSupported);

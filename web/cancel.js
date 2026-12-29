@@ -62,7 +62,7 @@ async function terminalExchange(control,path,body) {
         const last=results.get(chat);
         if (last?.id===chat.point.id && Date.now()<last.until) show(last.text,last.confirmed);
         reflect(chat.point.id);
-        if (manual.disabled || blocked || !navigator.onLine || chat.point.archived_at) return;
+        if (workstationChannel(chat.point) || manual.disabled || blocked || !navigator.onLine || chat.point.archived_at) return;
         try {
             const data=await exchange('preferences/'+chat.point.id);
             if (visit===token && active===chat && !blocked && sheet.open) preferences(data);
@@ -70,7 +70,7 @@ async function terminalExchange(control,path,body) {
     });
     async function perform(configure,returning=false) {
         const chat=active, id=chat?.point.id;
-        if (!id || busy.has(id)) return;
+        if (!id || workstationChannel(chat.point) || busy.has(id)) return;
         const token=++visit, epoch=startRead();
         const here=()=>token===visit && active===chat && sheet.open && !blocked;
         const enabled=toggle.checked;

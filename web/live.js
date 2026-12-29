@@ -244,8 +244,12 @@ function showConnectionFeatures(chat) {
     const point = chat?.point;
     const hidden = !point?.session_until || !!point.archived_at || blocked;
     if (panel.hidden !== hidden) panel.hidden = hidden;
+    // Cancellation does not require capture or recognized activity. A
+    // workstation channel has no terminal at all, even if an old flag remains.
+    const remote = !!point && workstationChannel(point);
+    const cancelPanel = $('#cancelPanel');
+    if (cancelPanel) cancelPanel.hidden = remote;
     if (panel.hidden) return;
-    const remote = workstationChannel(point);
     const channel = workstationStatus(point);
     const available = chat.authorized && navigator.onLine && sessionActive(point)
         && !['workstationOffline','activityWaiting','activityUnknown'].includes(channel);
