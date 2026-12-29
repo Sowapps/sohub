@@ -8,7 +8,10 @@ const copy = require('../../web/locales/fr.json');
 // whether a particular Android version offers a clipboard thumbnail.
 async function androidKeyboard(page,draft) {
     assert.equal(await draft.getAttribute('contenteditable'),'true');
-    const state = () => draft.evaluate(field=>[field.value,active.text,field.selectionStart,field.selectionEnd]);
+    const state = () => draft.evaluate(field=>{
+        if (document.activeElement!==field) throw Error('Android keyboard lost focus');
+        return [field.value,active.text,field.selectionStart,field.selectionEnd];
+    });
     await draft.evaluate(field=>{
         field.blur();
         field.value='Prê';
