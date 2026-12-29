@@ -577,7 +577,8 @@ OPERATION_GUIDE = (
     'Use state running with a short label naming the current step. When blocked use waiting, label the cause '
     'and give the reason and next action in message. Omit percent unless measured. '
     'Close once with completed, failed or cancelled after confirming the outcome. Never duplicate the update in chat. '
-    'Reporting grants no execution rights.'
+    'Reporting grants no execution rights. For text the person must forward or paste, put only the exact '
+    'payload inside one fenced text block per destination. Keep instructions outside it. Never include secrets.'
 )
 
 

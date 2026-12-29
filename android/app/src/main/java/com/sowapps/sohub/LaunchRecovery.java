@@ -14,6 +14,17 @@ import java.util.ArrayList;
 
 /** Recovery deliberately starts from a new public home URL, with no extras from the failed intent. */
 final class LaunchRecovery {
+    // Only the system default or a sole eligible browser can be named by a
+    // trusted launch. The recovery screen may also ask the person to choose.
+    static String browserPackage(Activity activity) {
+        try {
+            Intent target = browser(activity);
+            return target == null || target.getPackage() == null ? "" : target.getPackage();
+        } catch (RuntimeException unavailable) {
+            return "";
+        }
+    }
+
     private static Intent browser(Activity activity) {
         PackageManager manager = activity.getPackageManager();
         // Looking up the verified app URL would often return SoHub itself. This lookup sends no request.

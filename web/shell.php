@@ -221,6 +221,14 @@ $connection = static function () use ($offers, $escape, $label) {
                     <p role="alert" hidden><?= $label('themeTemporary') ?></p>
                 </section>
             </div>
+            <div id="browserLinks" class="card" hidden>
+                <div class="preferenceRow">
+                    <label for="browserSwitch"><?= $label('browserLinks') ?></label>
+                    <button id="browserSwitch" type="button" class="modeSwitch" role="switch" aria-checked="false" aria-describedby="browserHelp"><i></i></button>
+                </div>
+                <p class="meta" id="browserHelp"><?= $label('browserHelp') ?></p>
+                <p role="alert" hidden><?= $label('browserUnsaved') ?></p>
+            </div>
         </section>
         <?php endif ?>
         <div id="sections"></div>

@@ -81,6 +81,7 @@ FRAMEWORK = {
             public Intent(Context context, Class<?> type) { target = type.getName(); }
             public Intent setAction(String name) { action = name; return this; }
             public Intent setPackage(String name) { target = name; return this; }
+            public String getPackage() { return target; }
             public Intent addCategory(String category) { return this; }
             public Intent putExtra(String name, Intent[] extra) { throw new AssertionError(); }
             public static Intent createChooser(Intent first, String title) { throw new AssertionError(); }

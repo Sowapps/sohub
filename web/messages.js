@@ -18,6 +18,42 @@ const messageView = (() => {
         } catch { return null; }
     }
 
+    // Only ordinary message URLs can request a browser handoff. Keep internal
+    // navigation, sign-in, signed downloads and structured actions untouched.
+    function browserChoice(link) {
+        const url = new URL(link.href);
+        if (url.hostname.replace(/\.$/,'')===location.hostname.replace(/\.$/,'') || url.href.length>2048
+            || link.hasAttribute('download') || /^(localhost|127\.|\[::1\]|accounts?\.|login\.|auth\.|sso\.)/i.test(url.hostname)) return;
+        try {
+            const path = decodeURIComponent(url.pathname);
+            if (controls.test(path.replaceAll(' ','')) || /^\/(app|api|mcp)(\/|$)/i.test(path)
+                || /\/(oauth2?|auth|authorize|sso|login|sign-?in|callback|invite|recover|password|token|sessions?|downloads?)([./_-]|$)/i.test(path)
+                || /\.(apk|zip|exe|dmg|msi|tar|gz)$/i.test(path)) return;
+            if (url.hash && !/^#[\w.-]+$/.test(url.hash)) return;
+            for (const key of url.searchParams.keys()) {
+                if (/token|secret|passw|credential|auth|sign|key|session|sso|redirect|^(sig|code|state|ticket|expires|nonce|phone)$/i.test(key)) return;
+            }
+        } catch { return; }
+        const once = element('button','','openBrowser');
+        once.type = 'button';
+        once.setAttribute('aria-label',t.openBrowser);
+        once.setAttribute('aria-description',url.host);
+        once.title = t.openBrowser+' · '+url.host;
+        link.after(once);
+        function open(event) {
+            if (!event.isTrusted || event.defaultPrevented || event.button!==0 || event.metaKey || event.ctrlKey
+                || event.shiftKey || event.altKey || link.href!==url.href || link.hasAttribute('download')) return;
+            if (event.currentTarget===link && !document.documentElement.hasAttribute('data-browser-links')) return;
+            try {
+                if (phone.openBrowser?.(url.href)===true) return event.preventDefault();
+            } catch { /* The original web destination remains usable. */ }
+            if (event.currentTarget===once) window.open(url.href,'_blank','noopener,noreferrer');
+            touch.say(t.browserFallback);
+        }
+        link.addEventListener('click',open);
+        once.addEventListener('click',open);
+    }
+
     // Buttons are structured data, never directives parsed out of Markdown.
     // Reject the whole group on a bad item. The author's text remains readable.
     function actions(data) {
@@ -230,6 +266,7 @@ const messageView = (() => {
             else paragraph.push(line);
         }
         flush();
+        if (body.classList.contains('messageBody')) body.querySelectorAll('a').forEach(browserChoice);
     }
 
     function renderItem(body, item, chat, source) {

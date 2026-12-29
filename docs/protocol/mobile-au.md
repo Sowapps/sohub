@@ -13,6 +13,16 @@ An ordinary text message can carry the [action group](../agent.md#questions-plan
 
 The terminal MCP adapter accepts a declared group of links for up to 24 hours, matching plans and named actions. A simple update or question keeps the five-minute limit. Expiry never extends approval. Late delivery can recover a download or show a closed decision without issuing another alert. The inbox and directory share a sender prefilter. A directory count cannot authorize a receipt.
 
+## External links in messages
+
+Use **Open in browser** beside an ordinary external link for one visit. **Open links in the browser** in personal settings applies this choice to subsequent taps. The browser stores only the switch for the signed-in person on this device. Both options require a deliberate tap or keyboard activation. A message on its own cannot trigger a request.
+
+The web client passes the complete eligible HTTP or HTTPS destination to the Android adapter, including a simple section anchor. Same-host navigation, sign-in routes, recognized credential parameters, protected downloads and structured actions keep their normal handling. An accepted handoff confirms only the request. When the adapter is missing or refuses, SoHub requests a new tab without an opener or referrer. The browser and operating system decide what opens.
+
+The [launcher](../../android/app/src/main/java/com/sowapps/sohub/LaunchRecovery.java) looks up the default or sole eligible browser using an unrelated HTTPS address, without making a network request. Only the trusted Android launch passes the package name in its fragment. The [web adapter](../../web/phone.js) keeps this hint in the tab and requires an active gesture to request an [Android intent](https://developer.chrome.com/docs/android/intents) with the original web destination as fallback. No speech process is required to open links.
+
+The `links` browser exercise checks both gestures, separate users, refused destinations and fallback using a simulated adapter. [Dispatch checks](../../tests/browser-handoff.cjs) inspect the actual URI without launching another app. Check the external browser separately on an installed device, including a URL with a section anchor and return to the same conversation.
+
 ## Terminal images
 
 The [cancellation](cancel.md) and image paths are independent. Six seconds of fresh unknown observations enable one hint on a live session. An authorized open view requests it. One transactional claim survives reconnects and competing views. The host response header uses `auto/UUID` for automatic requests and the original UUID for manual ones. A host must check the rendered frame is still unknown before sending an automatic image. The prefix never enters the upload URL. An older host that only recognizes UUIDs ignores automatic tickets.

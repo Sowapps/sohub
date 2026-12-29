@@ -225,7 +225,8 @@ public final class LaunchActivity extends LauncherActivity {
                 clean.encodedFragment("phone=" + SpeechService.token(this)
                         + "&apk=" + Uri.encode(BuildConfig.VERSION_NAME)
                         + "&model=" + Uri.encode(Build.MODEL)
-                        + "&android=" + Uri.encode(release));
+                        + "&android=" + Uri.encode(release)
+                        + "&browser=" + Uri.encode(LaunchRecovery.browserPackage(this)));
             } catch (RuntimeException unavailable) {
                 Log.w("SoHubLaunch", "speech-unavailable");
             }

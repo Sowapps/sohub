@@ -116,6 +116,10 @@
     .reportRows td:first-child { font-weight: bold }
 }
 .messageBody a { color: var(--accent); text-decoration: underline; text-underline-offset: .15em; -webkit-touch-callout: default }
+.messageBody .openBrowser { min-height:44px; margin-inline-start:4px; max-width:100%; padding:6px 10px; white-space:normal; color:var(--accent); background:var(--card); font-weight:600 }
+/* The action label stays out of selected text, excerpts and formatted copies. */
+.messageBody .openBrowser::before { content:attr(aria-label) }
+[data-browser-links] .messageBody .openBrowser { display:none }
 @media (pointer:coarse) { .messageBody { user-select: none } .messageBody a { user-select: text } }
 #messageOptions { position: fixed; inset: auto 0 0; width: min(100%, 540px); max-width: none; max-height: 90dvh;
     margin: 0 auto; border: 0; background: var(--card); color: var(--ink); border-radius: 20px 20px 0 0;

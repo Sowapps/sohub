@@ -30,6 +30,7 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         assert(share >= 1 && share <= of && of <= 6);
         parts.push('android-transfer');
         parts.push('ongoing');
+        parts.push('links');
         for (const [index, name] of parts.entries()) {
             if (process.env.SOHUB_BROWSER_ONLY ? process.env.SOHUB_BROWSER_ONLY !== name : of > 1 && index % of !== share-1) continue;
             const begun = Date.now();

@@ -23,11 +23,17 @@ const phone = (() => {
     const read = key => { try { return localStorage.getItem(key); } catch { return null; } };
     const keep = (key, value) => { try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key,value); } catch {} };
     const launch = new URLSearchParams(location.hash.slice(1)), given = launch.get('phone');
+    const handler = 'sohub.phone.browser', packageName = /^[a-zA-Z]\w*(?:\.[a-zA-Z]\w*)+$/;
     let introduction;
     if (given !== null) {
+        try { sessionStorage.removeItem(handler); } catch {}
         // The browser itself names the application that opened this page. A link or another application cannot give a secret.
         if (/^[0-9a-f]{48}$/.test(given) && document.referrer.replace(/\/$/,'') === 'android-app://com.sowapps.sohub') {
             keep(secret,given);
+            const browser = launch.get('browser');
+            if (packageName.test(browser) && browser!=='com.sowapps.sohub') {
+                try { sessionStorage.setItem(handler,browser); } catch {}
+            }
             introduction = {client:'android', system:'Android'};
             const apk = launch.get('apk'), model = launch.get('model'), android = launch.get('android');
             if (apk && apk.length <= 32 && /^v\d+\.\d+\.\d+(-r\d+)?$/.test(apk)) introduction.apk_version = apk;
@@ -62,8 +68,25 @@ const phone = (() => {
         const text = await crypto.subtle.decrypt({name:'AES-GCM',iv:reply.slice(0,12),additionalData:join([bytes('phone'),mark])},key,reply.slice(12));
         return JSON.parse(new TextDecoder().decode(text));
     }
+    // Called synchronously by the ordinary external link control. Only the
+    // current Android tab supplies a package. A handoff is not a receipt.
+    function openBrowser(href) {
+        if (!navigator.userActivation?.isActive || !read(secret)) return false;
+        try {
+            const browser = sessionStorage.getItem(handler);
+            if (!packageName.test(browser) || browser==='com.sowapps.sohub') return false;
+            const url = new URL(href);
+            if (!/^https?:$/.test(url.protocol) || url.username || url.password || url.hostname===location.hostname
+                || href!==url.href || href.length>2048 || (url.hash && !/^#[\w.-]+$/.test(url.hash))) return false;
+            const intent = 'intent:'+href.slice(url.protocol.length)+'#Intent;scheme='+url.protocol.slice(0,-1)
+                +';package='+browser+';S.browser_fallback_url='+encodeURIComponent(href)+';end';
+            location.assign(intent);
+            return true;
+        } catch { return false; }
+    }
     return {
         introduction,
+        openBrowser,
         introduced: given !== null,
         present: () => !!read(secret),
         // After a failure the installation takes over for a while.

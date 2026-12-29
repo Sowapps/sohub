@@ -104,6 +104,7 @@ if in_part phone; then
     step node tests/access/worker.cjs
     step node tests/access/background.cjs
     step node tests/device-profile.cjs
+    step node tests/browser-handoff.cjs
     step node tests/access/push-recovery.cjs
 fi
 if [[ "$part" == web? ]]; then

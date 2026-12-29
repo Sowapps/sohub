@@ -55,6 +55,7 @@ public final class DispatchTest {
         Activity activity = new Activity();
         activity.pm.browsers.add(new ResolveInfo(activity.getPackageName()));
         activity.pm.browsers.add(new ResolveInfo("test.browser"));
+        assert "test.browser".equals(LaunchRecovery.browserPackage(activity));
         LaunchRecovery.show(activity, "launch-refused");
         assert activity.opened.isEmpty();
         activity.action.click();
@@ -66,6 +67,7 @@ public final class DispatchTest {
 
         Activity onlySelf = new Activity();
         onlySelf.pm.browsers.add(new ResolveInfo(onlySelf.getPackageName()));
+        assert LaunchRecovery.browserPackage(onlySelf).isEmpty();
         LaunchRecovery.show(onlySelf, "no-provider");
         onlySelf.action.click();
         onlySelf.action.click();

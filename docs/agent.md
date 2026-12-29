@@ -97,6 +97,8 @@ From the checkout containing **this guide**, run `python3 -IB scripts/dev/agent.
 
 ## Session tools
 
+When the operator needs to copy or forward a message, put the entire intended payload in one fenced text block. Use a separate block per destination. Keep the destination label, explanation and next step outside it. The mobile copy control copies only the block. Do not include secrets, private logs or local routing metadata. A copy control never grants authority to send. See the [two-block check](../tests/access/messages.cjs).
+
 On a new trusted SoHub launch, use the native MCP tools for an allowed task after verifying the contact and route. The client grants only the reviewed local SoHub contract. Other tools and any stricter restrictions remain in effect.
 
 For an existing session without verified native permissions, use the documented one-shot call on the same authorized route when permitted. After an uncertain send, verify the receipt before any retry. Reuse the identical approved intent, ID and expiry. Never work around a refusal.

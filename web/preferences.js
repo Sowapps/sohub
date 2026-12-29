@@ -1,6 +1,37 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 
+// A local choice for this person on this browser. Never persist destinations.
+(() => {
+    const root = document.documentElement, owner = root.dataset.themeOwner;
+    if (!owner) return;
+    const key = 'sohub.browser.v1/'+owner;
+    const panel = document.querySelector('#browserLinks');
+    const control = panel?.querySelector('#browserSwitch');
+    function read() {
+        let enabled = false;
+        try { enabled = localStorage.getItem(key)==='on'; } catch {}
+        root.toggleAttribute('data-browser-links',enabled);
+        control?.setAttribute('aria-checked',String(enabled));
+    }
+    read();
+    window.addEventListener('pageshow',read);
+    window.addEventListener('storage',event=>{
+        if (event.key===key || event.key===null) read();
+    });
+    if (!control) return;
+    panel.hidden = false;
+    control.addEventListener('click',()=>{
+        const alert = panel.querySelector('[role=alert]');
+        try {
+            if (root.hasAttribute('data-browser-links')) localStorage.removeItem(key);
+            else localStorage.setItem(key,'on');
+            alert.hidden = true;
+        } catch { alert.hidden = false; }
+        read();
+    });
+})();
+
 // These are personal choices, never evidence of authority or of a client's ability to steer.
 // A confirmed value and an unsent edit have different lifetimes. Only an authenticated
 // view can retry its own edits. No message bodies or credentials enter this store.
