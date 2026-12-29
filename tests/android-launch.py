@@ -2,6 +2,7 @@
 """Exercise the cached Android Browser Helper and production recovery. No device or signing."""
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
@@ -50,7 +51,7 @@ FRAMEWORK = {
             public static final int MATCH_DEFAULT_ONLY = 65536;
             public final Set<String> declared = new HashSet<>();
             public final List<ResolveInfo> browsers = new ArrayList<>();
-            public int setting;
+            public int setting, preferred;
             public void setComponentEnabledSetting(ComponentName target, int state, int flags) {
                 if (!declared.contains(target.name)) throw new IllegalArgumentException(target.name);
                 setting = state;
@@ -60,7 +61,7 @@ FRAMEWORK = {
             }
             public List<ResolveInfo> queryIntentActivities(Intent intent, int flags) { return browsers; }
             public ResolveInfo resolveActivity(Intent intent, int flags) {
-                return browsers.isEmpty() ? null : browsers.get(0);
+                return browsers.isEmpty() || preferred < 0 ? null : browsers.get(preferred);
             }
         }''',
     'android.content.pm.ResolveInfo': '''public class ResolveInfo {
@@ -75,6 +76,8 @@ FRAMEWORK = {
         public class Intent {
             public static final String ACTION_VIEW = "view", CATEGORY_BROWSABLE = "browse", EXTRA_INITIAL_INTENTS = "extra";
             public String action, target;
+            public Intent first;
+            public Intent[] alternatives;
             public Uri data;
             public Intent(String action) { this.action = action; }
             public Intent(String action, Uri data) { this(action); this.data = data; }
@@ -83,8 +86,12 @@ FRAMEWORK = {
             public Intent setPackage(String name) { target = name; return this; }
             public String getPackage() { return target; }
             public Intent addCategory(String category) { return this; }
-            public Intent putExtra(String name, Intent[] extra) { throw new AssertionError(); }
-            public static Intent createChooser(Intent first, String title) { throw new AssertionError(); }
+            public Intent putExtra(String name, Intent[] extra) { alternatives = extra; return this; }
+            public static Intent createChooser(Intent first, String title) {
+                Intent chooser = new Intent("chooser");
+                chooser.first = first;
+                return chooser;
+            }
         }''',
     'android.net.Uri': '''public record Uri(String value) {
         public static Uri parse(String value) { return new Uri(value); }
@@ -165,6 +172,24 @@ with tempfile.TemporaryDirectory() as folder:
     android = '{http://schemas.android.com/apk/res/android}'
     manifest = ET.parse(ROOT / 'android/app/src/main/AndroidManifest.xml')
     declared = {item.attrib[android + 'name']: item for item in manifest.findall('application/activity')}
+    entry = declared['.LaunchActivity']
+    routes = {route.find('action').get(android+'name'): route for route in entry.findall('intent-filter')}
+    assert routes['android.intent.action.MAIN'].find('category').get(android+'name') == 'android.intent.category.LAUNCHER'
+    links = routes['android.intent.action.VIEW']
+    assert links.get(android+'autoVerify') == 'true'
+    assert [item.attrib for item in links.findall('data')] == [{
+        android+'scheme': 'https', android+'host': '${host}', android+'pathPrefix': '/app/'}]
+    metadata = {item.get(android+'name'): item for item in entry.findall('meta-data')}
+    assert metadata['android.support.customtabs.trusted.DEFAULT_URL'].get(android+'value') == '@string/launch_url'
+    assert not any(key.endswith('ADDITIONAL_TRUSTED_ORIGINS') for key in metadata)
+    build = (ROOT / 'android/app/build.gradle').read_text().replace(
+        "' + value('sohubHost') + '", "${value('sohubHost')}")
+    assert "manifestPlaceholders = [host: value('sohubHost')]" in build
+    declarations = re.split(r'(?m)^\s*(?:buildConfigField|resValue) ', build)
+    host = "https://${value('sohubHost')}"
+    for key, path in (('ORIGIN', ''), ('launch_url', '/app/'), ('asset_statements', ''), ('share_target', '/app/share')):
+        field, = [part for part in declarations if "'"+key+"'" in part]
+        assert host+path in field and field.count('https://') == 1, key
     subprocess.run([*java, 'com.sowapps.sohub.DispatchTest', *declared], check=True)
     settings = declared['com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity']
     assert settings.get(android + 'exported') == settings.get(android + 'enabled') == 'false'

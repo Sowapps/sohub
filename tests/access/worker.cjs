@@ -153,6 +153,17 @@ function fire(name, notification) {
     result = {quota:true,view:'phone',title:'Quota'};
     await fire('push');
     assert.equal(alerts.at(-1).icon,'/app/notice-quota.png');
+    await fire('notificationclick',{...alerts.at(-1),close(){}});
+    assert.equal(opened.at(-1),'/app/access#quota');
+    const contact = 'peer&phone=synthetic';
+    await fire('notificationclick',{data:{view:'https://other.invalid/',contact},close(){}});
+    const click = new URL(opened.at(-1),'https://hub.invalid/');
+    assert.equal(click.origin,'https://hub.invalid');
+    assert.equal(click.pathname,'/app/');
+    assert.equal(click.search,'');
+    const target = new URLSearchParams(click.hash.slice(1));
+    assert.equal(target.get('contact'),contact);
+    assert.equal(target.has('phone'),false);
     assert.equal(alerts[1].icon,'/app/notice-permission.png');
     assert.equal(alerts.find(a=>a.body==='Your reply is needed').icon,'/app/notice-reply.png');
     assert(alerts.every(a=>a.badge==='/app/notice-sh.png'));

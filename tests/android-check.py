@@ -67,6 +67,22 @@ def observation(dump, tree):
 
 
 assert observation(activities(), screen())[0] == 1
+# An address field owned by the keyboard or hidden outside the visible window
+# cannot establish that the foreground browser is showing a URL bar.
+for tree in (screen(package='keyboard.test'), screen(bounds='[-20,-30][-1,-1]'),
+             screen().replace('<node ', '<node visible-to-user="false" ')):
+    assert observation(activities(), tree)[0] == 3
+for address, hint in (('https://host.example/app/#private', 'matches'),
+                      ('https://account.example/authorize?code=private', 'differs'),
+                      ('https://host.example:8443/app/', 'differs'),
+                      ('http://host.example/app/', 'differs'),
+                      ('host.example', 'could not be established'),
+                      ('https://[private', 'could not be established')):
+    tree = screen().replace('private words', address)
+    instance, _ = phone({'get-state': 'device', 'shell dumpsys activity': activities(), 'exec-out uiautomator': tree})
+    result = refused(1, check['observe'], instance, 'https://host.example')
+    assert hint in result and all(value not in result for value in ('host.example', 'account.example', 'private'))
+    assert check['url_bar'](tree, CHROME) is True
 for tree in (screen(identifier='url_bar'), screen(bounds='[0,0][0,0]'), screen(package='other.app'),
              screen(identifier=CHROME + ':id/menu'), 'ERROR: could not get idle state.', '<?xml <hierarchy></hierarchy>'):
     assert observation(activities(), tree)[0] == 3, tree
@@ -97,6 +113,14 @@ with tempfile.TemporaryDirectory() as folder:
     text = '\n'.join(lines)
     assert 'v1.2.0-r4 (41)' in text and 'not granted' in text and 'verified' in text and 'identical' in text
     assert 'private-id' not in text and '/data/' not in text and SERIAL not in text
+    expected = 'https://host.example'
+    assert 'Expected launch host' in '\n'.join(check['ready'](phone(installed)[0], origin=expected))
+    changed = refused(1, check['ready'], phone(installed)[0], origin='https://other.example')
+    assert 'different host' in changed and '.example' not in changed
+    refused(3, check['ready'], phone(dict(installed, **{'shell getprop ro.build.version.sdk': '30'}))[0], origin=expected)
+    for bad in ('http://host.example', 'https://host.example/path', 'https://host.example:444',
+                'https://host.example#private', 'https://user@host.example'):
+        refused(2, check['ready'], phone({})[0], origin=bad)
     refused(1, check['ready'], phone(dict(installed, **{'shell sha256sum': '0' * 64 + '  x\n'}))[0], str(apk))
     refused(1, check['ready'], phone(dict(installed, **{'shell getprop ro.build.version.sdk': '28\n'}))[0])
     refused(2, check['ready'], phone(dict(installed, **{'shell pm path': Stop('absent')}))[0])
@@ -123,6 +147,13 @@ assert 'native crash' in diagnose(exit_record.replace('reason=4', 'reason=5'), S
 assert 'no matching' in diagnose(exit_record.replace(APP, APP + '.other'), 'early-return secret')
 assert 'no matching' in diagnose(Stop('secret'), Stop('secret'))
 assert 'timeout' in diagnose(Stop('secret'), 'timeout')
+steps = ('timing create activity=0 process=10\ntiming preparing activity=3 process=13\n'
+         'timing create activity=0 process=35000\ntiming sign activity=2 process=35002\n'
+         'timing secret activity=3 process=35003\ntiming handoff activity=8 process=35008\n'
+         'timing navigation-finished activity=12 process=35012 secret')
+indicators = diagnose(Stop('secret'), steps)
+assert 'create, sign, handoff' in indicators and 'preparing' not in indicators and 'navigation-finished' not in indicators
+assert 'no matching' in diagnose(Stop('secret'), 'timing handoff activity=1 process=2')
 
 
 def tools(digest='ab' * 32, name=APP, code=41, extra=''):

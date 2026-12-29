@@ -11,6 +11,7 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
 import java.util.ArrayList;
+import java.util.HashSet;
 
 /** Recovery deliberately starts from a new public home URL, with no extras from the failed intent. */
 final class LaunchRecovery {
@@ -32,9 +33,11 @@ final class LaunchRecovery {
                 .addCategory(Intent.CATEGORY_BROWSABLE);
         ResolveInfo preferred = manager.resolveActivity(lookup, PackageManager.MATCH_DEFAULT_ONLY);
         ArrayList<Intent> choices = new ArrayList<>();
+        // The resolver reports activities. The destination is a browser package.
+        HashSet<String> packages = new HashSet<>();
         for (ResolveInfo candidate : manager.queryIntentActivities(lookup, PackageManager.MATCH_DEFAULT_ONLY)) {
             String name = candidate.activityInfo.packageName;
-            if (!candidate.activityInfo.exported || name.equals(activity.getPackageName())) continue;
+            if (!candidate.activityInfo.exported || name.equals(activity.getPackageName()) || !packages.add(name)) continue;
             Intent open = new Intent(Intent.ACTION_VIEW, Uri.parse(activity.getString(R.string.launch_url)))
                     .addCategory(Intent.CATEGORY_BROWSABLE).setPackage(name);
             if (preferred != null && name.equals(preferred.activityInfo.packageName)) return open;

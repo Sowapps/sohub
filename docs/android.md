@@ -69,17 +69,26 @@ python3 scripts/dev/android-check.py apk sohub.apk --version v1.2.0-r13 --cert "
 # The public association alone.
 python3 scripts/dev/android-check.py assetlinks https://sohub.example --cert "$FINGERPRINT"
 # A phone chosen by the operator in "adb devices", with USB debugging accepted.
-python3 scripts/dev/android-check.py ready --serial "$SERIAL" --apk sohub.apk   # read only
+python3 scripts/dev/android-check.py ready --serial "$SERIAL" --apk sohub.apk --origin https://sohub.example
 python3 scripts/dev/android-check.py open --serial "$SERIAL"                    # brings the application to the front
-python3 scripts/dev/android-check.py observe --serial "$SERIAL"                 # once the page is shown
+python3 scripts/dev/android-check.py observe --serial "$SERIAL" --origin https://sohub.example
 python3 scripts/dev/android-check.py diagnose --serial "$SERIAL"                # after an interrupted launch
 ```
 
 - Take the fingerprint from `scripts/dev/android.sh print` or from the record of the installation, not from the file under test. A first release has no previous file: omit `--previous`.
 - `assetlinks` sends anonymous GET and HEAD requests, with and without a query string. It accepts only the exact association, without redirect or a request cookie, and checks that one neighbouring path does not answer 200. A gateway response cookie is reported and discarded. Each probe starts anonymously.
 - `ready` reports the installed version, the notification permission and the link verification of Android. With `--apk`, it proves that the installed file is the same byte for byte. Link verification is not the check that the browser does to hide its address bar.
-- `diagnose` reports a recognized process exit category if available and up to five recent fixed launcher indicators. It reads the package exit history and a filtered log in memory. Exit history may belong to a prior version, indicators may be stale and other processes can use a log tag. The result is always inconclusive. Keep no raw device log.
+- On Android 12 and later, `ready --origin` compares the expected HTTPS host against the installed app links. A different host fails the check. Missing domain evidence is inconclusive. The public association alone cannot establish which domain the installed package uses.
+- `diagnose` reports a recognized process exit category if available, the last sampled launch milestones starting with creation and up to five recent fixed launcher indicators. It reads the package exit history and a filtered log in memory. Exit history may belong to a prior version, indicators may be stale and other processes can use a log tag. The result is always inconclusive. Keep no raw device log.
 - `observe` has two useful answers. `URL BAR VISIBLE` is a failure. `INCONCLUSIVE` proves nothing: the bar may be scrolled away, the browser unsupported or its structure unreadable. Only a person looking at the phone can accept the absence of the bar. It reads the whole screen structure in memory, so run it on a test account. Reading the structure can briefly interrupt other accessibility services.
+
+## Investigating an address bar
+
+Compare a signed-in cold start from the icon with a tap on a message notification. The launcher requests the configured HTTPS home using Browser Helper. The notification worker requests a same-origin window with the conversation in the fragment. Quota alerts request the settings page. The browser may handle these clicks without a new launcher trace. An Android introduction and matching web and APK versions establish neither browser verification nor full-screen presentation.
+
+On the test account, `observe --origin` also compares a complete URL in the visible browser address field in memory. It reports only a match, a different origin or an indeterminate result. Omit the option to skip reading the address text. If the origin differs, check whether the account sign-in page is showing. An expired login can take the person there temporarily. Repeat after returning to the signed-in home. Keep the account origin outside the trusted list. A bar on the expected home still requires a provider and device check. Compare the same launch on the selected browser and another supported test browser. Record the route and verdict only.
+
+The explicit recovery button opens a normal browser where an address bar is expected. Android can list several exported activities for one browser. Count each eligible package once when choosing the recovery browser or reporting the default browser for external message links. This choice is independent of Browser Helper's full-screen provider selection.
 
 ## Acceptance on a real phone
 
@@ -89,6 +98,10 @@ Use a test account and invented content only. Note the date, the phone model, th
 | --- | --- | --- |
 | Address | Force stop the application, open it, scroll the page down then up. Run `observe` | No address bar seen by the person, and `observe` does not report one |
 | Warm launch | Return to the home screen while SoHub is open, then tap the icon again | The same site is available and the application stays open |
+| Account return | Open signed out, complete sign-in and return to Messages | Check the bar separately on the account site and the signed-in home. The home opens full screen |
+| Notification return | Tap a message notification with the application closed, then a quota notification | The intended conversation, then quota settings, open on the configured host. Check the bar on each |
+| Keyboard | Select text in a draft and touch an image thumbnail on the keyboard | One image joins the draft, with the caption and selection preserved. Check the address bar again after dismissing the keyboard |
+| External browser | On a phone with a default browser, open a public message link with the browser action and return | The chosen browser handles the link or the site requests a new tab. Returning keeps the original conversation |
 | Browser return | Wait for a loaded page, use Back, open SoHub again | Back opens no second window. The next launch can reach the site |
 | Unavailable browser | Use a test profile without a full-screen provider | A regular browser can open the home page by explicit choice. With no browser, Android settings remain reachable |
 | Failed handoff | Interrupt opening before the page loads. Repeat with a share | Recovery stays visible after an early return. The alternate route neither loops nor repeats the share |
@@ -105,6 +118,8 @@ Use a test account and invented content only. Note the date, the phone model, th
 | Speech fallback | Disable speech on the phone, then dictate again | The server answers and the setting says so |
 
 ## Device evidence
+
+`node tests/browser-handoff.cjs` checks the cold introduction, retained notification fragments, user gesture and browser fallback. `node tests/access/worker.cjs` checks same-origin notification targets. The browser suites `android-transfer` and `links` exercise keyboard editing and the browser choice in Chromium. The JVM test covers one browser with duplicate activities and multiple browsers with and without a preferred package. These exercises cannot identify the cause of an observed address bar on a specific phone.
 
 After an Android build, run `python3 -IB tests/android-launch.py` with `SOHUB_ANDROID_TOOLS` set. It uses the two cached browser libraries and the build JDK. The real shortcut method runs against a simulated package manager that rejects missing activities, then uses the declarations from the application manifest. The test covers both component state changes, the exception boundary across retries, a double tap on browser recovery and fallback to settings. An immediate handler also exercises the default helper exception, replacement callback, early return, successful completion, errors and late notifications. This host JVM test exercises no real Android lifecycle or browser.
 

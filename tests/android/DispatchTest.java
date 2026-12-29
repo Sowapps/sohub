@@ -84,10 +84,39 @@ public final class DispatchTest {
         assert refused.opened.size() == 1 && Settings.ACTION_SETTINGS.equals(refused.opened.get(0).action);
     }
 
+    private static void browsers() {
+        Activity activity = new Activity();
+        activity.pm.browsers.add(new ResolveInfo("test.first"));
+        activity.pm.browsers.add(new ResolveInfo("test.preferred"));
+        activity.pm.preferred = 1;
+        assert "test.preferred".equals(LaunchRecovery.browserPackage(activity));
+        activity.pm.preferred = -1;
+        assert LaunchRecovery.browserPackage(activity).isEmpty();
+        LaunchRecovery.show(activity, "connection");
+        assert activity.opened.isEmpty();
+        activity.action.click();
+        Intent chooser = activity.opened.get(0);
+        assert "chooser".equals(chooser.action);
+        assert "test.first".equals(chooser.first.target);
+        assert chooser.alternatives.length == 1 && "test.preferred".equals(chooser.alternatives[0].target);
+        assert "https://example.invalid/app/".equals(chooser.first.data.value());
+        assert chooser.first.data.equals(chooser.alternatives[0].data);
+
+        Activity single = new Activity();
+        single.pm.preferred = -1;
+        single.pm.browsers.add(new ResolveInfo("test.private"));
+        single.pm.browsers.get(0).activityInfo.exported = false;
+        single.pm.browsers.add(new ResolveInfo("test.browser"));
+        assert "test.browser".equals(LaunchRecovery.browserPackage(single));
+        single.pm.browsers.add(new ResolveInfo("test.browser"));
+        assert "test.browser".equals(LaunchRecovery.browserPackage(single)) : "One browser can export two activities";
+    }
+
     public static void main(String[] args) {
         settings(args, null, 2);
         settings(args, "test.browser", 1);
         recovery();
+        browsers();
         System.out.println("Missing component reproduced. Enable, disable, retry and browser recovery passed.");
     }
 }

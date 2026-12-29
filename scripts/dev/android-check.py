@@ -97,8 +97,22 @@ class Phone:
         return paths
 
 
-def ready(phone, apk=None):
+def launch_host(address):
+    """The packaged launch URL uses HTTPS and its default port."""
+    try:
+        origin = urlsplit(address)
+        if (origin.scheme == 'https' and origin.hostname and origin.port in (None, 443)
+                and origin.username is None and origin.path in ('', '/') and not origin.query and not origin.fragment
+                and re.fullmatch(r'[a-z0-9.-]+', origin.hostname)):
+            return origin.hostname
+    except ValueError:
+        pass
+    raise Stop('Give the expected HTTPS launch origin without a path.')
+
+
+def ready(phone, apk=None, origin=None):
     """Read-only state of the device and of the installed application."""
+    expected = launch_host(origin) if origin else None
     phone.connect()
     sdk = phone.adb('shell', 'getprop', 'ro.build.version.sdk').strip()
     abis = phone.adb('shell', 'getprop', 'ro.product.cpu.abilist').strip().split(',')
@@ -115,10 +129,19 @@ def ready(phone, apk=None):
     granted = re.search(r'android\.permission\.POST_NOTIFICATIONS: granted=(true|false)', package)
     lines.append('Notification permission: ' + ({'true': 'granted', 'false': 'not granted'}[granted[1]] if granted else 'not reported'))
     state = 'not reported'
+    domains = {}
     if int(sdk) >= 31:
         links = phone.adb('shell', 'pm', 'get-app-links', APP)
-        states = re.findall(r'^\s+[A-Za-z0-9.-]+\.[A-Za-z]+: ([a-z_0-9]+)\s*$', links, re.M)
-        state = ', '.join(sorted(set(states))) or state
+        domains = {host.lower(): value for host, value in
+                   re.findall(r'^\s+([A-Za-z0-9.-]+\.[A-Za-z]+): ([a-z_0-9]+)\s*$', links, re.M)}
+        state = ', '.join(sorted(set(domains.values()))) or state
+    if expected:
+        if not domains:
+            raise Stop('INCONCLUSIVE: no installed link domain was reported.', INCONCLUSIVE)
+        if expected not in domains:
+            raise Stop('The installed app links name a different host. Check the build and domain.', FAILED)
+        state = domains[expected]
+        lines.append('Expected launch host found in installed app links')
     lines.append('Android link verification (not the address bar): ' + state)
     if apk:
         if len(paths) != 1 or not re.fullmatch(r'/data/app/[\w.=~/-]+\.apk', paths[0]) or '..' in paths[0]:
@@ -163,7 +186,20 @@ def diagnose(phone):
     except Stop:
         pass  # Android 10 and restricted devices may not expose exit history.
     try:
-        events = phone.adb('logcat', '-d', '-v', 'raw', '-t', '200', 'SoHubLaunch:W', '*:S')
+        events = phone.adb('logcat', '-d', '-v', 'raw', '-t', '200', 'SoHubLaunch:I', '*:S')
+        # A browser-opened notification need not pass the Android launcher at all.
+        # Keep only milestones from the most recent visible start in this sample.
+        steps = []
+        for line in events.splitlines():
+            match = re.fullmatch(r'timing (create|sign|connecting|preparing|handoff|covered|navigation-finished)'
+                                 r' activity=\d+ process=\d+', line)
+            if match:
+                if match[1] == 'create':
+                    steps = []
+                if steps or match[1] == 'create':
+                    steps.append(match[1])
+        if steps:
+            indicators.append('Last recorded launch steps: ' + ', '.join(steps[:12]))
         allowed = {'early-return', 'navigation-failed', 'browser-error', 'activity-refused', 'launch-refused',
                    'timeout', 'no-provider', 'restored', 'speech-unavailable', 'connection',
                    'preparation', 'share-interrupted'}
@@ -192,8 +228,22 @@ def foreground(dump):
     return package, task
 
 
-def url_bar(output, package):
-    """True when the browser draws its address field. Only package, identifier and bounds are read."""
+def address_hint(text, expected):
+    """Classify a complete visible origin without returning the address or guessing a missing scheme."""
+    try:
+        address = urlsplit(text)
+        if address.scheme in ('https', 'http') and address.hostname and address.username is None \
+                and re.fullmatch(r'[a-z0-9.-]+', address.hostname):
+            if address.hostname != expected or address.scheme != 'https' or address.port not in (None, 443):
+                return 'The displayed origin differs from the launch origin.'
+            return 'The displayed origin matches the launch origin.'
+    except ValueError:
+        pass
+    return 'The displayed origin could not be established.'
+
+
+def url_bar(output, package, expected=None):
+    """Only inspect the browser address field. An origin comparison requires explicit opt-in."""
     start, end = output.find('<?xml'), output.rfind('</hierarchy>')
     if start < 0 or end < start or len(output) > 4_000_000 or '<!DOCTYPE' in output:
         raise Stop('INCONCLUSIVE: the screen structure could not be read.', INCONCLUSIVE)
@@ -204,20 +254,23 @@ def url_bar(output, package):
     for node in root.iter('node'):
         if node.get('package') == package and node.get('resource-id') == package + ':id/url_bar':
             box = re.fullmatch(r'\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]', node.get('bounds', ''))
-            if box and int(box[3]) > int(box[1]) and int(box[4]) > int(box[2]):
-                return True
+            if (node.get('visible-to-user') != 'false' and box and int(box[3]) > max(0, int(box[1]))
+                    and int(box[4]) > max(0, int(box[2]))):
+                return address_hint(node.get('text', ''), expected) if expected else True
     return False
 
 
-def observe(phone):
+def observe(phone, origin=None):
+    expected = launch_host(origin) if origin else None
     phone.connect()
     before = foreground(phone.adb('shell', 'dumpsys', 'activity', 'activities'))
     # To the terminal of the command, so that no file is left on the phone.
-    seen = url_bar(phone.adb('exec-out', 'uiautomator', 'dump', '/dev/tty'), before[0])
+    seen = url_bar(phone.adb('exec-out', 'uiautomator', 'dump', '/dev/tty'), before[0], expected)
     if foreground(phone.adb('shell', 'dumpsys', 'activity', 'activities')) != before:
         raise Stop('INCONCLUSIVE: the screen changed during the observation.', INCONCLUSIVE)
     if seen:
-        raise Stop('URL BAR VISIBLE: the browser shows its address field over the application.', FAILED)
+        hint = ' ' + seen if expected else ''
+        raise Stop('URL BAR VISIBLE: the browser shows its address field over the application.' + hint, FAILED)
     raise Stop('INCONCLUSIVE: no address field found. This is not proof of its absence: look at the phone.', INCONCLUSIVE)
 
 
@@ -333,6 +386,8 @@ def main(argv=None):
         command.add_argument('--serial', required=True, help='device chosen in "adb devices"')
         if name == 'ready':
             command.add_argument('--apk', help='distributed file the installed one must equal')
+        if name in ('ready', 'observe'):
+            command.add_argument('--origin', help='compare the installed domain or visible address with the expected HTTPS origin')
     command = commands.add_parser('apk')
     command.add_argument('file')
     command.add_argument('--version', required=True)
@@ -346,11 +401,11 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         if args.command == 'ready':
-            lines = ready(Phone(args.serial), args.apk)
+            lines = ready(Phone(args.serial), args.apk, args.origin)
         elif args.command == 'open':
             lines = launch(Phone(args.serial))
         elif args.command == 'observe':
-            lines = observe(Phone(args.serial))
+            lines = observe(Phone(args.serial), args.origin)
         elif args.command == 'diagnose':
             lines = diagnose(Phone(args.serial))
         elif args.command == 'assetlinks':
