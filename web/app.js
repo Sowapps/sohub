@@ -687,8 +687,9 @@ function select(point, previous = null, touch = false, firstUnread = null) {
         if (touch && field?.readOnly && document.activeElement === field) keyboardFor = active;
     }
     document.dispatchEvent(new Event('sohub-contact'));
-    if (!active.sending) syncHistory(false, !!active.updated);
+    const reading = !active.sending && syncHistory(false, !!active.updated);
     void recovery.start(active);
+    return reading;
 }
 
 // An exact current address is necessary even if two rows look identical.
@@ -1387,15 +1388,22 @@ async function restoreThread(state) {
                 if (point.archived_at) break;
                 pendingDestination = null;
                 history.replaceState({scope,contact:point.id},'');
-                if (!active) select(point);
+                let reading;
+                if (!active) reading = select(point);
                 else {
                     active.point = point;
                     controls();
                     showActivity();
-                    void syncHistory(false,true);
+                    reading = syncHistory(false,true);
                 }
-                if (state.notice==='permission' && active?.point.id===point.id && activityState(point)==='permission') {
-                    document.dispatchEvent(new Event('sohub-permission-notice'));
+                if (state.notice==='permission' && active?.point.id===point.id) {
+                    // The drawer compares its page with the last work report.
+                    // A cold launch does not know that report until the first read.
+                    const visit = active.visit;
+                    if (reading) await reading;
+                    if (active?.visit===visit && active?.point.id===point.id && !lateRead(epoch)
+                        && activityState(active.point)==='permission')
+                        document.dispatchEvent(new Event('sohub-permission-notice'));
                 }
                 return;
             }

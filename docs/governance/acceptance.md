@@ -1,5 +1,18 @@
 # Acceptance cases
 
+## Progress and decisions · v1.2.0-r34
+
+| Journey | Accept | Counterexample |
+| --- | --- | --- |
+| [Timeline](../../tests/access/ongoing.cjs) | Reopen a closed operation. Find each report once between the same two messages, even when older pages overlap. | No floating copy. A paused operation stays paused if the agent becomes idle. |
+| [Decision](../../tests/access/ongoing.cjs) | Open the same request from the latest report, details, interactions and a revalidated permission destination. Refuse by its stable value. | Do not pick a default or a different report, silently skip another page, or submit twice. Without a structured choice, offer only available terminal controls. |
+| [Answers](../../tests/forms-r27.php) and [consumer](../../tests/workstation-exchange.py) | Use the question receipt to route a translated selection and comment. Read the same fields on a forced send. | A second delivery or wrong parent has no effect. Text alone never constitutes an application answer. |
+| [Alerts](../../tests/access/worker.cjs) and [destination](../../tests/access/remote.cjs) | Resume the exact conversation, even with duplicate labels. Retain one alert and restore a pending question when a permission ends. | A stale view, resolved action or silent note cannot displace a live request. |
+| [Reading](../../tests/access/messages.cjs) | Recognize a supported client display object, read the source, then copy one language-labelled code block. | Literal JSON and code examples must stay intact. A denied copy offers manual selection. |
+| [Launch](../../tests/android-launch.py) | Check package selection, callbacks and fallback separately. Verify a signed update against the prior certificate and site. | Duplicate activities do not imply two browsers. URL association alone cannot establish that the address bar is hidden. |
+
+The browser exercises camera-free, synthetic messages. Check real Android notification entry, keyboard media input and browser return on the operator's phone and another recent handset. Do not equate application routing with delivery by the push provider.
+
 ## Reliable sessions · v1.2.0-r33
 
 | Exercise | Accept | Counterexample |

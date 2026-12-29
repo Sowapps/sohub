@@ -326,9 +326,20 @@ module.exports=async function ongoingTest(context,base) {
         await drawer.locator('[data-message="'+prompt.id+'"]').tap();
         await verifyRequest();
         await dismiss();
-        await sample('permission','codex');
-        await page.evaluate(()=>document.dispatchEvent(new Event('sohub-permission-notice')));
+        // Exercise the same destination as a permission tap. On a cold
+        // launch, the history and interaction page can arrive in either order.
+        const view=await page.evaluate(()=>scope);
+        const destination=base+'/app/#'+new URLSearchParams({view,contact:point.id,permission:'1'});
+        point.activity={state:'permission',client:'codex',observed_at:new Date().toISOString()};
+        await page.goto(destination);
         await verifyRequest();
+        await dismiss();
+        await page.goto('about:blank');
+        point.activity.observed_at=new Date().toISOString();
+        await page.goto(destination,{timeout:15000});
+        await verifyRequest();
+        assert.equal(await page.evaluate(()=>active.point.id),point.id);
+        assert.equal(new URL(page.url()).hash,'');
         await form.locator('label',{hasText:'Refuser (n)'}).tap();
         await form.locator('.questionSend').evaluate(button=>{button.click(); button.click();});
         await page.waitForFunction(()=>!active.formPending);
