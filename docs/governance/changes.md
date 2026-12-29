@@ -1,6 +1,10 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 29 December 2026 · Temporary branches
+
+The operator clarified that both `main` and `develop` are permanent. This replaces retaining completed lot branches indefinitely. Apply the [branch lifecycle](lot-review.md) to both clients. Inspect `git branch -avv`, `git worktree list` and `git ls-remote --heads origin` before and after cleanup. For each candidate, `git merge-base --is-ancestor` must prove inclusion in the delivered commit. A failed check preserves the work. This is a manual review separate from the coverage check.
+
 ## 29 December 2026 · Independent review per development branch
 
 The operator requires [one exhaustive initial review per branch](lot-review.md) for both clients outside Web Backlog. This replaces reliance on a single final review and on isolated component checks. Integration and the final opening remain separate. The lead checks the report before merging. The [coverage script](../../scripts/dev/README.md#branch-review) tests complete and incomplete reports, stale revisions and omissions. It is a manual check, not a merge hook. A targeted follow-up can clear a localized correction, while a changed access boundary needs a full review.

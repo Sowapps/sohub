@@ -1,4 +1,8 @@
-# Resume here · 27 December 2026
+# Resume here · 29 December 2026
+
+The [continuity and dictation candidate](../../docs/governance/releases.md) uses [one review per branch](../../docs/governance/lot-review.md). Check the current holder, active plan and private evidence before changing any pairing. A live terminal alone cannot renew expired access. Verify Android sleep, subscription recovery and remote workstation capabilities separately.
+
+### Earlier mobile checks
 
 The [Android chat candidate](../../docs/governance/releases.md) uses [guarded supervisor recovery](../../scripts/dev/README.md#load-a-new-delivery-observer) for first delivery. Review the [mobile evidence](../../docs/governance/acceptance.md). Keep the phone's zoom, push subscription and external workstation tests distinct. An observed return to the same conversation did not establish that the heading remained visible.
 
@@ -16,7 +20,7 @@ Read this page and the head of the private log. Open other documents only when t
 - **Progress:** [v1.1](../../docs/governance/v1.1.md) has 59 implemented criteria. Operator validation remains open. [v1.2](../../docs/governance/v1.2.md) is a target only.
 - **Holder:** transfer from Claude to Codex, described in [AL](AL.md). Verify the actual holder with `adp.sh --status`. The former holder stands by.
 - **Daily commands:** `forge.sh sessions`, `queue`, `quota`, `health`, `backup`, and `speech.sh status` for the dictation. See [managing the service](../../scripts/dev/README.md#managing-the-running-service).
-- **Protect:** every failed or indeterminate delivery, none is ever replayed. The private signing key of the [Android application](../../docs/android.md): without it no update can replace an installed one. The local branch `archive/2026-12-22-message-author-time`. The independent ADP OS session.
+- **Protect:** every failed or indeterminate delivery, none is ever replayed. Preserve the private signing key of the [Android application](../../docs/android.md), the local archive ref `refs/private/archive/2026-12-22-message-author-time` and the independent ADP OS session.
 - **Before going back:** [return point](before-AF.md). Migrations 038 to 045 were added after it, so the earlier code needs a check against the current database.
 - **Operator preferences:** short French reports, important information first, [distinct formats for progress updates and final reports](../../AGENTS.md#operator-communication), one readable script instead of long commands, the fix together with the diagnosis and a new GO for each plan. Apply the [writing guide](../../docs/governance/authoring.md) across clients.
 - **Resume a plan:** the latest `local/plan-*/etat.md` holds its state and the remarks received during work.

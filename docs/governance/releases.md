@@ -2,6 +2,15 @@
 
 ## Continuity and dictation · v1.2.0-r32 development candidate · 29 December 2026
 
+Retain for the next scope review
+
+- Check [managed profile recovery](../links.md) across supervisor handovers for both clients. Require proof of the same original conversation and a current grant. A different holder must keep its own pairing.
+- Prefer a native MCP progress request when advertised. Consider a timeline of updates inside an activity entry. Verify the actual installed tool contract before relying on it.
+- Let the user open a link in the external browser once or choose that destination by default. Check Android and web handoff separately.
+- Group recurring development commands behind a small number of documented launchers with bounded subcommands. Verify that long-running scripts use a stable checkout and that a real approval wait reaches the phone.
+
+The [outbound inspection exercise](../protocol/launches.md) uses a separate host process with no database driver. A second physical machine remains unverified. Keep actual workstation tools, OS image receipt and Android sleep separate from [automated results](acceptance.md).
+
 The v1.1 implementation denominator remains 59. No stable publication. [Work indication](../protocol/operations.md) also uses fresh terminal observations. Verify [the actual MCP contract](../agent.md#reporting-a-long-operation) on the connected client. An earlier client can keep the old tool schema. The [branch review](lot-review.md) now includes the next step of each user journey.
 
 Track peer notification in busy clients, private attachment access and contact transfer directories, prompt detection, scoped terminal history, continuous sharing after reconnect, mobile navigation, reactions and streaming dictation. Reserve field exercises for an isolated outbound host, the actual workstation and background Android transfers. Preserve physical acceptance separately from automated evidence.

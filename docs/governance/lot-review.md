@@ -11,6 +11,8 @@ Choose as many coherent, testable lots as the outcome needs. A technical deliver
 
 Give each development lot one owner and one integration branch. Keep corrections on that branch. Keep delegated checkouts isolated. Analysis alone needs no branch. The lead remains responsible for the evidence and the result.
 
+Keep `main` and `develop` permanent wherever present. Retire temporary project branches after delivery. Compare local and remote heads, check worktree ownership, verify each tip is reachable from the published revision and keep a recovery reference before removal. Preserve unmerged work and active branches. Report any exception. Confirm the final inventory.
+
 ## Check the journey
 
 For every requirement link the original need, starting state, scenario, observable result, counterexample and evidence on the tested revision. Exercise it as it becomes available. Update design and workshop mockups before implementing a visible change.
