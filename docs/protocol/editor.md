@@ -14,3 +14,5 @@ Editor operations leave attachments and the reply reference alone. They update t
 ## Offline checks
 
 Run `node tests/editor-compact.cjs` with the project's Playwright package on the Node search path or set `PW` to that package. The isolated Chromium exercise uses both input adapters. It checks the source, preview, undo, selection offsets, link refusals, participant withdrawal, composition and dictation exclusion, size limits and a narrow focused composer. The session sheet exercise checks the new Aa control beside both image shortcuts. Actual keyboards, microphone recognition and delivery remain separate checks.
+
+A changed selection invalidates a pending mention or link even when the underlying draft is identical. A denied or missing current conversation withdraws mention suggestions until a fresh authorized read. Code markers adjacent to backticks would merge in the renderer. The editor leaves the selection unchanged and reports this boundary instead.

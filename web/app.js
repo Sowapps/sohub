@@ -943,6 +943,7 @@ async function syncHistory(older = false, background = false, supplement = false
         chat.missed = 0;
         chat.slowStart = false;
         chat.authorized = true;
+        if (!older) chat.participantHidden = false;
         // Let the five recent rows and any interrupted send take priority on wake.
         if ((!first || filled) && !chat.queue.length && !chat.sending) void questionBoard.discover(chat);
         if (result.activity?.capture_hint && !older && !lateRead(epoch))
@@ -971,6 +972,7 @@ async function syncHistory(older = false, background = false, supplement = false
         // The next reads follow by themselves. Only a lasting failure is worth a word.
         if (!currentVisit() || chat.syncEpoch !== epoch) return;
         if (!older && [403,404].includes(error.status)) {
+            chat.participantHidden = true;
             chat.ongoing = null;
             holdActivity(chat.point.activity);
             showActivity();

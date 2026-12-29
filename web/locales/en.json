@@ -8,6 +8,7 @@
     "treeMatch": "result",
     "treeMatches": "results",
     "treeOnline": "Online",
+    "draftTicks": "Select code away from surrounding backticks.",
     "draftFormat": "Formatting",
     "draftBold": "Bold",
     "draftItalic": "Italic",

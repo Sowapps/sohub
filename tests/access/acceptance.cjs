@@ -8,6 +8,7 @@ module.exports = async function acceptance(context,base) {
     const page = await context.newPage();
     page.setDefaultTimeout(20000);
     const errors = [], writes = [];
+    let hideParticipant=false;
     page.on('pageerror', e => errors.push(e.message));
     const peers = ['Alpha','Bravo'].map(name=>({name,id:crypto.randomUUID(),
         capabilities:['text.receive.v1','image.receive.v1','turn.steer.v1']}));
@@ -23,6 +24,7 @@ module.exports = async function acceptance(context,base) {
         if(op==='contacts.list.v1' && listGate) await listGate;
         if(op==='contacts.list.v1') result.items=[peers[0],{...peers[1],unread}];
         if(op==='messages.list.v1' && url.searchParams.get('contact_point_id')===peers[0].id) {
+            if (hideParticipant) return route.fulfill({status:404,json:{error:{code:'not_found'}}});
             if (gate) await gate;
             result.items=[held,ref];
         }
@@ -89,6 +91,19 @@ module.exports = async function acceptance(context,base) {
             copy.replyWithheld);
         const saved=()=>page.waitForFunction(()=>active.initialized && !active.draftSaving && !active.draftFailed && active.savedDraft===active.text);
         await saved();
+        await page.locator('#formatDraft').click();
+        const mention=page.locator('[data-edit="mention"]');
+        await mention.click();
+        await page.getByRole('button',{name:'@Alpha'}).waitFor();
+        hideParticipant=true;
+        await page.waitForFunction(()=>!active.syncing);
+        await page.evaluate(()=>syncHistory());
+        assert(await mention.isDisabled());
+        assert.equal(await page.getByRole('button',{name:'@Alpha'}).count(),0);
+        hideParticipant=false;
+        await page.evaluate(()=>syncHistory());
+        assert(await mention.isEnabled());
+        await page.locator('#formatDraft').click();
         unread=4;
         await page.evaluate(()=>{directoryUpdate=Date.now()-6000;refreshVisible()});
         await page.waitForFunction(()=>!loadingDirectory);

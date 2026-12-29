@@ -53,13 +53,14 @@ function bindDraftEditor(field) {
     }
     const available = ()=>active && !blocked && !field.readOnly && !field.disabled && canWrite(active.point);
     const editable = ()=>available() && !composing && !dictation?.owns(active);
-    const participant = ()=>available() && active.authorized && active.point.name;
+    const participant = ()=>available() && active.authorized && !active.participantHidden && active.point.name;
     function selection() {
         if (!editable() || field.value!==active.text) return null;
         return {chat:active,text:field.value,from:field.selectionStart,to:field.selectionEnd};
     }
     const current = item=>item && editable() && item.chat===active && point===active.point.id
-        && item.text===field.value && active.text===field.value;
+        && item.text===field.value && active.text===field.value
+        && item.start===field.selectionStart && item.end===field.selectionEnd;
 
     function sync() {
         const changed = owner!==active || point!==active?.point.id;
@@ -92,7 +93,7 @@ function bindDraftEditor(field) {
         field.dispatchEvent(new Event('input',{bubbles:true}));
     }
     function replace(item,value,offset,width) {
-        if (!current(item)) return;
+        if (!current(item)) return show(null);
         const after = item.text.slice(0,item.from)+value+item.text.slice(item.to);
         if (after.length>field.maxLength || new TextEncoder().encode(after).length>16384) {
             hint.textContent = t.invalid;
@@ -120,7 +121,8 @@ function bindDraftEditor(field) {
         address.setAttribute('aria-label',t.draftAddress);
         const insert = button(t.draftInsert);
         insert.onclick = ()=>{
-            if (pending!==item || !current(item)) return;
+            if (pending!==item) return;
+            if (!current(item)) return show(null);
             const url = address.value.trim();
             if (!messageView.linkable(url)) {
                 hint.textContent = t.draftBadAddress;
@@ -144,6 +146,9 @@ function bindDraftEditor(field) {
         if (action==='preview') return sync();
         const item = selection();
         if (!item) return show(null);
+        // Keep the original bounds even when formatting trims surrounding spaces.
+        item.start = item.from;
+        item.end = item.to;
         if (action==='undo') {
             const saved = previous;
             previous = null;
@@ -173,6 +178,11 @@ function bindDraftEditor(field) {
         item.from += source.indexOf(label);
         item.to = item.from+label.length;
         if (action==='link') return link(item,label);
+        if (action==='code' && [label[0],label.at(-1),item.text[item.from-1],item.text[item.to]].includes('`')) {
+            show(null);
+            hint.textContent = t.draftTicks;
+            return;
+        }
         const marker = action==='code' ? '`'.repeat(1+Math.max(0,...(label.match(/`+/g)||[]).map(run=>run.length)))
             : action==='bold' ? '**' : '*';
         replace(item,marker+label+marker,marker.length,label.length);
