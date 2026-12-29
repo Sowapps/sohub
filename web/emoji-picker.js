@@ -79,12 +79,13 @@ const emojiPicker = (()=>{
         }
         function update(values,disabled) {
             const changed=locked!==disabled || active.size!==values.length || values.some(v=>!active.has(key(v)));
-            if (!changed && row.childElementCount) return;
+            const visible=suggestions(values);
+            if (!changed && row.childElementCount===visible.length &&
+                visible.every((value,i)=>row.children[i].textContent===value)) return;
             locked=disabled;
             active=new Set(values.map(key));
             expand.disabled=disabled;
             for (const button of groups.children) button.disabled=disabled;
-            const visible=suggestions(values);
             const before=row.querySelector('button:focus')?.textContent;
             row.replaceChildren(...visible.map(symbol));
             if (before) (Array.from(row.children).find(button=>button.textContent===before) || row.firstChild)?.focus();
