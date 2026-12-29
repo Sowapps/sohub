@@ -1,5 +1,18 @@
 # Interface guide
 
+## [One-handed chat controls](mobile-r32.html)
+
+The handle and title both move the session sheet. Keep the content scrollable.
+Keep timing and conversation sharing together. Put actions above preferences
+and removal last. Reply by menu and by swipe both return to the composer on
+the same gesture. A new view takes no visible focus on Back. Loading and the
+current activity belong to the scrollable conversation. Keep activity distinct
+from sent messages and preserve the reader's scroll position.
+
+Show selected reactions first, then recent and frequent choices. Browse the
+full catalogue by category. No emoji text field. The optional comment starts
+collapsed. The microphone sits beside the comment when expanded.
+
 ## [Agent access to saved screens](captures-r32.html)
 
 Put the per-session permission beside Terminal in the details sheet. Use an ordinary labelled checkbox, initially checked, with a short scope explanation. Turning it off stops future reads on this device. Keep it reachable even when live capture is unavailable. A live frame, a deleted or expired image and a capture from an earlier contact are never part of this selection.

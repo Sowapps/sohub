@@ -1,5 +1,14 @@
 # Visual system · proposal
 
+## [Chat controls](mobile-r32.html)
+
+Use the shared icon drawings for the centred back arrow, close, microphone and
+bolt. In all three delivery modes keep the same 44 px hit area and outline as
+neighbouring controls. Use the same Boréal tokens for light and dark. Give each
+attachment its own solid contrasting boundary and a separate removal control.
+Keep activity compact like an incoming bubble, visually distinct and inline
+after the latest reply. The editor remains outside the scrollable log.
+
 ## [Boréal in SoHub](boreal-r30.php)
 
 Keep the mode pairs in `web/app.css`. Use a blue primary action, a sea-green success state and a thin gradient across the header. Derive line, muted text, field border, outgoing message and secondary surfaces from the mode bases. Use the surface color for text on filled primary controls. Apply the browser's native color scheme to fields and menus. Keep a visible focus ring and underline the pressed choice so selection survives forced colors. These roles supersede the warm palette in earlier SoHub examples. The account service keeps its original palette.

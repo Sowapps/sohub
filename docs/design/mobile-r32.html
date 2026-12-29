@@ -1,0 +1,71 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoHub · Conversation</title>
+<link rel="stylesheet" href="../../web/app.css">
+<style>
+body{margin:0 auto;width:min(100%,420px);color:var(--ink);background:var(--thread);font:16px/1.45 system-ui}
+body *{box-sizing:border-box}
+header,footer,.row,nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+header,footer,.panel{background:var(--surface);padding:12px}
+header{border-image:var(--band) 1;border-top:4px solid}
+body button,body input{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;width:auto;gap:6px;padding:7px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--primary);font:inherit;margin:0}
+svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#agent{align-items:flex-start;flex-direction:column;gap:0;flex:1;font-weight:650}header button{border:0}
+small{font-size:13px;font-weight:400;color:var(--muted)}
+article{padding:10px 12px;border-radius:16px;background:var(--surface);margin:14px 8px;max-width:92%;width:fit-content}
+article.mine{margin-left:auto;background:var(--soft)}
+article.work{display:flex;align-items:center;gap:9px;background:var(--quiet);font-size:14px;color:var(--success)}
+i{display:inline-block;width:15px;height:15px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%}
+@media(prefers-reduced-motion:no-preference){i{animation:spin 1s linear infinite}}@keyframes spin{to{transform:rotate(360deg)}}
+footer{border-top:1px solid var(--line)}footer input{flex:1;min-width:80px;color:var(--ink)}
+figure{display:flex;align-items:center;gap:6px;background:var(--thread);margin:0;border:1px solid var(--border);border-radius:14px;padding:4px 4px 4px 10px}
+.row{width:100%}.panel{position:fixed;bottom:0;max-height:92dvh;overflow:auto;left:50%;width:min(420px,100%);transform:translateX(-50%);border-radius:22px 22px 0 0;box-shadow:0 -16px 70px var(--scrim);z-index:2}
+.panel h2{touch-action:none;font-size:18px;padding:12px 0;margin:0}.panel h2:before{content:'';display:block;width:40px;height:4px;border-radius:2px;background:var(--border);margin:0 auto 15px}
+.panel button[data-close]{float:right;margin-top:18px}.panel details{padding:14px 0;border-top:1px solid var(--line)}
+.panel summary{cursor:pointer;font-weight:600}.panel p{font-size:15px;color:var(--muted)}
+nav{padding:16px 8px}#catalogue{padding:10px 0}#catalogue select{width:100%;margin-bottom:10px}
+button[aria-pressed=true],#bolt[data-n="1"]{background:var(--soft);border-color:var(--primary)}
+#bolt[data-n="1"] svg{fill:currentColor}#bolt[data-n="2"]{background:var(--quiet);color:var(--success)}
+[hidden]{display:none!important}
+</style>
+<svg style="display:none"><symbol id="cross" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol></svg>
+<header><button aria-label="Back"><svg viewBox="0 0 24 24"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></button><button id="agent" data-open="session">Atlas · Codex<small>Working</small></button><button id="theme">Theme</button></header>
+<article class="mine">How far along are you?</article>
+<article>The transfer finished. I’m checking the photos now.<br><button data-open="reactions">👍 2</button> <button id="reply">Reply</button></article>
+<article class="work"><i></i>Checking 3 attachments</article>
+<footer>
+<div class="row"><figure>Lake.jpg<button aria-label="Remove"><svg><use href="#cross"/></svg></button></figure><figure>Pier.jpg<button aria-label="Remove"><svg><use href="#cross"/></svg></button></figure></div>
+<button aria-label="Add"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></button>
+<button id="bolt" aria-label="Delivery mode" data-n="0"><svg viewBox="0 0 24 24"><path d="M14 2 4.5 13.5h6.9L10 22l9.5-11.5h-6.9Z"/></svg></button>
+<input placeholder="Message" id="draft"><button aria-label="Dictate"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21m-3.5 0h7"/></svg></button>
+</footer>
+<nav><button data-open="session">Session</button><button data-open="reactions">Reactions</button><small id="mode">After this turn</small></nav>
+<section id="session" class="panel" hidden><button data-close aria-label="Close"><svg><use href="#cross"/></svg></button><h2>Atlas · Codex</h2>
+<p>Working · 76% remaining</p><div class="row"><button>Return to live</button><button>Cancel</button></div>
+<details open><summary>Conversation</summary><p>Delivery timing · Account default</p><p>Sharing · Continuous</p></details>
+<details><summary>Terminal and permissions</summary></details><details><summary>Agent conversations</summary></details><details><summary>Technical details</summary></details><p>Archive · End session</p></section>
+<section id="reactions" class="panel" hidden><button data-close aria-label="Close"><svg><use href="#cross"/></svg></button><h2>Reactions</h2>
+<div class="row" id="choices"><button aria-pressed="true">👍</button><button>❤️</button><button>👏</button><button>🎉</button><button>😄</button><button id="all" aria-label="Browse"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></button></div>
+<div id="catalogue" hidden><select aria-label="Category"><option>Smileys</option><option>Animals</option><option>Food</option></select><div class="row"></div></div>
+<details><summary>Comment</summary><div class="row"><input placeholder="Add a comment"></div></details><button data-close>Save</button></section>
+<script>
+const $=s=>document.querySelector(s);
+$('#theme').onclick=()=>document.documentElement.dataset.mode=document.documentElement.dataset.mode==='dark'?'light':'dark';
+$('#reply').onclick=()=>{$('#draft').placeholder='Reply to Atlas';$('#draft').focus()};
+$('#bolt').onclick=e=>{const b=e.currentTarget;b.dataset.n=(Number(b.dataset.n)+1)%3;$('#mode').textContent=['After this turn','Immediately','Next turn'][b.dataset.n]};
+document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{$('.panel:not([hidden])')?.setAttribute('hidden','');$('#'+b.dataset.open).hidden=false});
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('section').hidden=true);
+document.querySelectorAll('figure button').forEach(b=>b.onclick=()=>b.parentElement.remove());
+$('#reactions details div').append($('footer button:last-child').cloneNode(true));
+$('#all').onclick=()=>$('#catalogue').hidden=!$('#catalogue').hidden;
+const select=$('select');select.onchange=()=>$('#catalogue div').replaceChildren(...Array.from(['😁😂🙂😅','🐶🐱🐼🐵','🍏🍇🍓🥝'][select.selectedIndex],v=>{const b=document.createElement('button');b.textContent=v;return b}));select.onchange();
+$('#reactions').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.querySelector('svg')&&!b.hasAttribute('data-close'))b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true')});
+for(const title of document.querySelectorAll('h2')){
+ const sheet=title.parentElement;let y;
+ title.onpointerdown=e=>{y=e.clientY;title.setPointerCapture(e.pointerId)};
+ title.onpointermove=e=>{if(y!=null)sheet.style.translate='0 '+Math.max(0,e.clientY-y)+'px'};
+ title.onpointerup=e=>{if(e.clientY-y>70)sheet.hidden=true;y=null;sheet.style.translate=''};
+ title.onpointercancel=()=>{y=null;sheet.style.translate=''};
+}
+</script></html>
