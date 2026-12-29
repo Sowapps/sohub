@@ -30,9 +30,11 @@ final readonly class FolderRuns
         if ($op === Operation::Launch) {
             $profile = $profiles[$input->offer_id] ?? throw Fault::hidden();
             if ($profile['revision'] !== $input->revision) throw self::changed();
+            $hidden = $input->hidden_names ?? false;
+            if ($hidden && empty($profile['hidden_names'])) throw Fault::hidden();
             $targets = self::select($profile);
             if (!$targets) throw Fault::unavailable();
-            $items = array_map(fn($host) => $this->store->record($viewer,$profile,$host,$input->kind),$targets);
+            $items = array_map(fn($host) => $this->store->record($viewer,$profile,$host,$input->kind,hidden:$hidden),$targets);
         } else {
             $run = $this->store->find($viewer,$input->run_id);
             $profile = $profiles[$run['profile_id']] ?? throw Fault::denied();
@@ -52,7 +54,7 @@ final readonly class FolderRuns
         if ($action === 'retry' && $run['retryable'] && $profile['revision'] === $run['offer_revision']) {
             foreach (self::select($profile) as $host) {
                 if ($host['host_id'] === $run['host_id'] && $host['online']) {
-                    return $this->store->record($viewer,$profile,$host,$run['kind'],$run['id']);
+                    return $this->store->record($viewer,$profile,$host,$run['kind'],$run['id'],$run['hidden_names']);
                 }
             }
             throw Fault::unavailable();
@@ -85,6 +87,7 @@ final readonly class FolderRuns
         $data = array_intersect_key($row,array_flip(['id','folder','server','author','state','kind',
             'created_at','revision','percent','retryable','answer']));
         if ($row['state']==='waiting') $data['question']='include_count';
+        if (!empty($row['hidden_names'])) $data['hidden_names']=true;
         if ($data['answer']===null) unset($data['answer']);
         return $data;
     }
@@ -93,15 +96,23 @@ final readonly class FolderRuns
     {
         $result = ['offers'=>[],'items'=>[]];
         if (isset($filter['run_id'])) {
-            if (array_diff(array_keys($filter),['cursor','run_id'])) throw Fault::invalid();
+            if (array_diff(array_keys($filter),['cursor','run_id','name'])) throw Fault::invalid();
             $page = $filter['cursor'] ?? '1';
             if (!preg_match('/^[1-9][0-9]{0,3}$/D',$page)) throw Fault::invalid();
             $run = $this->store->find($viewer,$filter['run_id']);
             $result['items'][] = self::present($run);
-            $result['lines'] = array_slice($run['output'],((int)$page-1)*20,20);
-            if (count($run['output']) > (int)$page*20) $result['next']=(string)((int)$page+1);
+            $lines=$run['output'];
+            if (isset($filter['name'])) {
+                // Match literal names across all pages. The optional count is metadata.
+                if ($run['answer']==='yes' && ($lines[0] ?? null)==='Files: '.(count($lines)-1)) array_shift($lines);
+                $pattern='/'.preg_quote($filter['name'],'/').'/iu';
+                $lines=array_values(array_filter($lines,static fn(string $line)=>preg_match($pattern,$line)===1));
+            }
+            $result['lines'] = array_slice($lines,((int)$page-1)*20,20);
+            if (count($lines) > (int)$page*20) $result['next']=(string)((int)$page+1);
             return $result;
         }
+        if (isset($filter['name'])) throw Fault::invalid();
         if (isset($filter['cursor']) && !Uuid::isValid($filter['cursor'])) throw Fault::invalid();
         if (isset($filter['date'])) {
             $date = explode('-',$filter['date']);
@@ -115,7 +126,8 @@ final readonly class FolderRuns
                 ? ($targets[0]['label'] ?? $profile['group'])
                 : ($profile['hosts'][0]['label'] ?? $profile['group']);
             $result['offers'][] = array_intersect_key($profile,array_flip(['id','revision','folder','group','scope']))
-                + ['available'=>(bool)$targets,'server'=>$server];
+                + ['available'=>(bool)$targets,'server'=>$server]
+                + (!empty($profile['hidden_names']) && $profile['current'] ? ['hidden_names'=>true] : []);
         }
         $rows = $this->store->history($viewer,$filter);
         if (count($rows)>20) $result['next']=$rows[19]['id'];

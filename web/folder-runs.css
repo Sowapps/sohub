@@ -1,5 +1,5 @@
 /* @author Florent HAZARD <f.hazard@sowapps.com> */
-.folderRuns, .folderRuns article, .folderRuns .runList {
+.folderRuns, .folderRuns article, .folderRuns .runList, .folderRuns .runDetails, .folderRuns .runResults {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
@@ -35,3 +35,7 @@
 .folderRuns .runQuestion, .folderRuns textarea { background: var(--soft); border-radius: 8px; padding: 8px }
 .folderRuns textarea { font: .9rem/1.5 monospace; resize: vertical; width: 100%; user-select: text }
 .folderRuns progress { flex: 1; min-width: 0; accent-color: var(--accent) }
+#placeFilter .folderRuns .runHidden { display:flex; align-items:center; gap:8px; min-height:44px }
+#placeFilter .folderRuns .runHidden input { width:20px; height:20px; min-height:20px; order:-1; flex:none }
+.folderRuns input[type=search] { width:100% }
+.folderRuns .runResults:empty { display:none }

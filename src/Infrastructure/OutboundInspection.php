@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Sowapps\SoHub\Infrastructure;
 
-use Sowapps\SoHub\Application\{BoundFolderReader, FolderReader, InspectionInterrupted};
+use Sowapps\SoHub\Application\{BoundFolderReader, FolderReader, HiddenFolderReader, InspectionInterrupted};
 
 /** The authenticated host connects to the hub. Only the hub sees the journal. */
-final class OutboundInspection implements BoundFolderReader
+final class OutboundInspection implements BoundFolderReader, HiddenFolderReader
 {
     private const string CONTRACT='inspect.files.v1';
     private bool $used=false;
@@ -38,11 +38,13 @@ final class OutboundInspection implements BoundFolderReader
         $binding=self::binding($scope);
         $channel->send($binding);
         $request=$channel->receive();
-        if (count($request)!==4 || $request[0]!==$binding || !is_string($request[1])
+        $hidden=count($request)===5 && $request[4]===true;
+        if ((!$hidden && count($request)!==4) || $request[0]!==$binding || !is_string($request[1])
             || !preg_match('/^[a-f0-9]{32}$/D',$request[1]) || !in_array($request[2],['documents','images'],true)
             || !is_bool($request[3])) throw new InspectionInterrupted();
         try {
-            $lines=$reader->inspect($request[2],$request[3]);
+            if ($hidden && !$reader instanceof HiddenFolderReader) throw new \RuntimeException('Hidden names unavailable');
+            $lines=$hidden ? $reader->inspectHidden($request[2],$request[3]) : $reader->inspect($request[2],$request[3]);
         } catch (\RuntimeException) {
             $lines=null;
         }
@@ -51,13 +53,25 @@ final class OutboundInspection implements BoundFolderReader
 
     public function inspect(string $kind, bool $includeCount): array
     {
+        return $this->names($kind,$includeCount,false);
+    }
+
+    public function inspectHidden(string $kind, bool $includeCount): array
+    {
+        return $this->names($kind,$includeCount,true);
+    }
+
+    private function names(string $kind, bool $includeCount, bool $hidden): array
+    {
         if ($this->used) throw new InspectionInterrupted();
         $this->used=true;
         $channel=new InspectionStream($this->stream);
         $binding=self::binding($this->scope);
         if ($channel->receive()!==$binding) throw new InspectionInterrupted();
         $nonce=bin2hex(random_bytes(16));
-        $channel->send([$binding,$nonce,$kind,$includeCount]);
+        $request=[$binding,$nonce,$kind,$includeCount];
+        if ($hidden) $request[]=true;
+        $channel->send($request);
         $reply=$channel->receive();
         if (count($reply)!==2 || $reply[0]!==$nonce) throw new InspectionInterrupted();
         $lines=$reply[1];
@@ -67,7 +81,7 @@ final class OutboundInspection implements BoundFolderReader
         if (count($lines)>1000) throw new InspectionInterrupted();
         $previous='';
         foreach ($lines as $name) {
-            if (!is_string($name) || !FolderInspection::accepts($name,$kind) || strcmp($previous,$name)>=0) {
+            if (!is_string($name) || !FolderInspection::accepts($name,$kind,$hidden) || strcmp($previous,$name)>=0) {
                 throw new InspectionInterrupted();
             }
             $previous=$name;

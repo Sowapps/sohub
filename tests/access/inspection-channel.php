@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Sowapps\SoHub\Infrastructure\OutboundInspection;
 
 /** A single outbound connection. Each side trusts only the other fixture certificate. */
-function inspectionChannel(string $root, array $scope, bool $dropAfterRead=false): array
+function inspectionChannel(string $root, array $scope, bool $dropAfterRead=false, bool $allowHidden=false): array
 {
     $dir = sys_get_temp_dir().'/inspection-'.bin2hex(random_bytes(12));
     if (!mkdir($dir, 0700)) throw new RuntimeException('Cannot prepare inspection fixture.');
@@ -36,7 +36,7 @@ function inspectionChannel(string $root, array $scope, bool $dropAfterRead=false
         $env = getenv('LD_LIBRARY_PATH') ? ['LD_LIBRARY_PATH'=>getenv('LD_LIBRARY_PATH')] : [];
         $child = proc_open([PHP_BINARY, '-n', __DIR__.'/inspection-host.php'], $fds, $pipes, __DIR__, $env);
         if (!$child) throw new RuntimeException('Inspection host unavailable.');
-        $start = json_encode([stream_socket_get_name($listener, false), $dir, $root, $scope, $dropAfterRead], JSON_THROW_ON_ERROR);
+        $start = json_encode([stream_socket_get_name($listener, false), $dir, $root, $scope, $dropAfterRead, $allowHidden], JSON_THROW_ON_ERROR);
         if (fwrite($pipes[0], $start) !== strlen($start)) throw new RuntimeException('Host setup failed.');
         fclose($pipes[0]);
         $stream = @stream_socket_accept($listener, 5);

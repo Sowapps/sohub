@@ -1,0 +1,64 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Explorateur distant</title>
+<style>
+:root{--surface:white;--floor:#edf5f8;--ink:#122f40;--primary:#075e93;--critical:#b72152;--line:color-mix(in srgb,var(--ink) 18%,var(--surface));--muted:color-mix(in srgb,var(--ink) 75%,var(--surface));--soft:color-mix(in srgb,var(--primary) 12%,var(--surface));font:100%/1.45 system-ui,sans-serif;background:var(--floor);color:var(--ink)}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--floor:#0b1821;--surface:#142732;--ink:#eaf6ff;--primary:#7dceff;--critical:#ff93ad}}
+*{box-sizing:border-box}body{max-width:504px;margin:0 auto;padding:12px}
+article{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:14px;background:var(--surface);border:1px solid var(--line);border-radius:16px;margin-block:12px}
+h1,h2,p{margin:0}h1{font-size:1.35rem}h2{font-size:1rem}
+small{color:var(--muted)}button,select,input{font:inherit;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:8px 10px;width:100%;min-height:44px}
+button{cursor:pointer;background:var(--primary);color:var(--surface);font-weight:600}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}
+label{display:grid;gap:4px}label.check{display:flex;align-items:center;gap:8px;min-height:44px}
+input[type=checkbox]{width:20px;min-height:20px;accent-color:var(--primary)}
+#files{padding:10px;overflow-wrap:anywhere;white-space:pre-wrap;background:var(--soft);border-radius:10px;font: .94rem/1.6 monospace}
+#files:empty,[hidden]{display:none}#state.denied{color:var(--critical)}
+</style>
+<header><small>Messages · Nord</small><h1>Actions de dossier</h1></header>
+<article id="explorer">
+<div class="row"><h2>Examiner les fichiers</h2><small>Lecture seule</small></div>
+<label>Dossier déclaré<select id="folder"><option>Atelier</option><option>Public</option><option>Archives vides</option><option>Accès retiré</option></select></label>
+<label>Type de fichier<select id="kind"><option>Documents</option><option>Images</option></select></label>
+<label class="check"><input id="hiddenNames" type="checkbox">Inclure les noms masqués</label>
+<small id="access"></small><button id="run">Lancer l’examen</button>
+</article>
+<article id="result"><div class="row"><h2 id="title"></h2><small id="status"></small></div>
+<label id="filter">Rechercher par nom<input type="search" id="query" placeholder="Nom du fichier"></label>
+<p id="state" role="status"></p><div id="files"></div></article>
+<script>
+const $=id=>document.getElementById(id);
+let names=[];
+function reset(){
+ $('result').hidden=true;
+ $('hiddenNames').disabled=$('folder').selectedIndex!==0;
+ $('hiddenNames').checked=false;
+ $('access').textContent=$('hiddenNames').disabled?'Noms masqués non autorisés pour ce dossier.':'Noms uniquement, sans accès au contenu.';
+}
+function search(){
+ const term=$('query').value.trim().toLocaleLowerCase();
+ const rows=names.filter(name=>name.toLocaleLowerCase().includes(term));
+ $('state').textContent=rows.length?rows.length+' résultat'+(rows.length===1?'':'s'):names.length?'Aucun nom correspondant.':'Aucun fichier de ce type.';
+ $('files').textContent=rows.join('\n');
+}
+function run(){
+ const index=$('folder').selectedIndex;
+ $('result').hidden=false;
+ $('title').textContent=$('folder').value+' · Nord';
+ $('status').textContent=index===3?'':'Terminé';
+ $('query').value='';
+ $('filter').hidden=index===3;
+ $('state').classList.toggle('denied',index===3);
+ $('files').textContent='';
+ if(index===3){$('state').textContent='Accès refusé. Vérifie les droits de ce dossier.';return;}
+ names=index===2?[]:$('kind').selectedIndex?['atelier.jpg','plan.webp','vue.png']:['guide.md','plan.pdf','rapport.txt'];
+ if(index===0&&$('hiddenNames').checked) names.unshift($('kind').selectedIndex?'.test.png':'.notes.md');
+ search();
+}
+$('folder').onchange=reset;
+$('kind').onchange=$('hiddenNames').onchange=()=>{$('result').hidden=true;};
+$('run').onclick=run;
+$('query').oninput=search;
+reset();run();
+</script></html>

@@ -1,6 +1,18 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # Starting an agent or task on another device
 
+## Exploring names in a declared folder
+
+In Messages, open the location filters, choose a declared [folder inspection](../design/explore-r37.html#explorer) and file type, and start the inspection. Follow the receipt and answer the count question. A completed listing supports search by name across its pages. Clearing the search restores the original first page. A successful empty listing, a search with no match, an inaccessible run and a failed host inspection have separate messages. No file can be opened from this list.
+
+Use the optional `name` parameter only with `run_id` on `launches.list.v1`. Supply 1 to 120 characters. Matching is literal and case-insensitive, excludes the optional count line and precedes pagination. Reset the cursor on a query change. This reads the stored result under the viewer's current grants. It never schedules a second host operation. The host still examines only immediate regular documents or images, skips symbolic links and limits output to 1,000 names.
+
+The [additive migration](../../database/068_folder_names.sql) keeps hidden names off for all existing grants and runs. An administrator may separately enable `launch_access.hidden_names` on the exact authorized context and profile. The offer then advertises `hidden_names: true`. The client must explicitly request that option on `launches.request.v1`. Omitting it retains visible names only. A receipt records the choice, including on retry. A context without that grant cannot read the restricted run, even if another context of the same owner started it. Withdrawal blocks further reads and receipt recovery. The worker checks the initiating grant before and after the host read.
+
+The trusted host must independently opt in for that installation. For the local worker set `SOHUB_INSPECTION_HIDDEN_NAMES=1` only for an authorized root. For an outbound host, the installed adapter must support the optional hidden reader and its local policy must allow it. Upgrade both ends before granting access. The ordinary four-field request remains unchanged. A hidden request adds a fifth field with the literal boolean true. An unsupported or denied read returns no names. A broken exchange remains uncertain. Never change the root, install a grant or run another inspection on the strength of a file name.
+
+Run `php tests/explore-names.php` for isolated folder and TLS checks, `node tests/access/folder-runs.cjs` with Playwright for browser interactions, and `php tests/access.php --launches` against the test database for grants, search, withdrawal and receipt checks.
+
 ## Selecting one inspection host in the r33 candidate
 
 | Mobile operation | MCP tool | Purpose |

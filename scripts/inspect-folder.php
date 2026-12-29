@@ -19,7 +19,8 @@ if (!$root || realpath($root)!==$root || !is_dir($root) || $root==='/'
     || !Uuid::isValid((string)$profile) || !Uuid::isValid((string)$host) || !Uuid::isValid((string)$definition)) exit(2);
 $db=new Database(new PDO(getenv('SOHUB_DSN'),getenv('PGUSER') ?: null,getenv('PGPASSWORD') ?: null));
 $journal=new RunJournal($db);
-$worker=new InspectionWorker($journal,new CurrentAccess($db),$db,$profile,$host,$definition,new FolderInspection($root));
+$reader=new FolderInspection($root,getenv('SOHUB_INSPECTION_HIDDEN_NAMES')==='1');
+$worker=new InspectionWorker($journal,new CurrentAccess($db),$db,$profile,$host,$definition,$reader);
 $blocked=0;
 foreach ($journal->pending($profile,$host,$definition) as $run) {
     try {

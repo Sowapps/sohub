@@ -22,13 +22,14 @@ final readonly class RunJournal implements LaunchStore
         JOIN launch_profile p ON p.id=r.profile_id
         JOIN launch_access a ON a.profile_id=p.id
         WHERE a.context_id=? AND p.organization_id=? AND p.owner_id=?
+            AND (NOT r.hidden_names OR (a.hidden_names AND p.expires_at>clock_timestamp()))
         SQL;
 
     public function offers(Context $viewer): array
     {
         $profiles = $this->db->run(<<<'SQL'
             SELECT p.id,p.folder,p.team AS "group",p.scope,p.revision AS version,
-                   p.expires_at>clock_timestamp() AS current
+                   p.expires_at>clock_timestamp() AS current,a.hidden_names
             FROM launch_profile p JOIN launch_access a ON p.id=a.profile_id
             WHERE a.context_id=? AND p.organization_id=? AND p.owner_id=?
             ORDER BY p.id LIMIT 64 FOR SHARE
@@ -54,9 +55,13 @@ final readonly class RunJournal implements LaunchStore
         $row=$this->db->run('SELECT intent,result,profile_id FROM launch_receipt WHERE context_id=? AND request_id=?',
             [$viewer->id,$request])->fetch(PDO::FETCH_ASSOC);
         if (!$row) return null;
-        if (!isset($this->offers($viewer)[$row['profile_id']])) throw Fault::denied();
+        $profile=$this->offers($viewer)[$row['profile_id']] ?? throw Fault::denied();
         if ($intent!==$row['intent']) throw new Fault('conflict',409,'The request ID is already in use.');
-        return json_decode($row['result'],true,flags:JSON_THROW_ON_ERROR);
+        $result=json_decode($row['result'],true,flags:JSON_THROW_ON_ERROR);
+        if (!empty($result['items'][0]['hidden_names']) && (!$profile['current'] || !$profile['hidden_names'])) {
+            throw Fault::hidden();
+        }
+        return $result;
     }
 
     public function remember(Context $viewer, string $request, string $profile, string $intent, array $result): void
@@ -67,7 +72,7 @@ final readonly class RunJournal implements LaunchStore
 
     private const string FIELDS = <<<'SQL'
         r.id, r.profile_id, r.context_id, r.host_id, r.definition, r.offer_revision, r.folder, r.server,
-        r.author, r.kind, CASE WHEN r.state IN ('running','stop_requested') AND r.claimed_at < clock_timestamp()-interval '1 minute'
+        r.author, r.kind, r.hidden_names, CASE WHEN r.state IN ('running','stop_requested') AND r.claimed_at < clock_timestamp()-interval '1 minute'
             THEN 'unknown' ELSE r.state END AS state, r.claimed_at, r.revision, r.percent, r.answer,
         to_char(r.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"') AS created_at,
         (r.state='failed' AND NOT EXISTS(SELECT 1 FROM launch_run t WHERE t.retry_of=r.id)) AS retryable
@@ -96,16 +101,17 @@ final readonly class RunJournal implements LaunchStore
         return $row;
     }
 
-    public function record(Context $viewer, array $profile, array $host, string $kind, ?string $prior = null): array
+    public function record(Context $viewer, array $profile, array $host, string $kind,
+        ?string $prior = null, bool $hidden = false): array
     {
         $id=(string)Uuid::v7();
         $this->db->run(<<<'SQL'
             INSERT INTO launch_run (id,profile_id,context_id,host_id,definition,offer_revision,
-                author,folder,server,kind,state,retry_of)
-            VALUES (?,?,?,?,?,?,(SELECT left(name,120) FROM contact_point WHERE id=?),?,?,?,?,?)
+                author,folder,server,kind,state,retry_of,hidden_names)
+            VALUES (?,?,?,?,?,?,(SELECT left(name,120) FROM contact_point WHERE id=?),?,?,?,?,?,?)
             SQL,[$id,$profile['id'],$viewer->id,$host['host_id'],$host['definition'],
                 $profile['revision'],$viewer->source,$profile['folder'],$host['label'],$kind,
-                $host['online']?'recorded':'failed',$prior]);
+                $host['online']?'recorded':'failed',$prior,$hidden?'true':'false']);
         return $this->find($viewer,$id);
     }
 

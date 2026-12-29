@@ -57,13 +57,21 @@ function folderRuns(place, locationsChanged) {
     form.append(row(element('h2', t.runHeading), element('small', t.runReadOnly)));
     const offer = field(form, t.runInspect, 'select'), kind = field(form, t.runType, 'select');
     choices(kind, types);
+    const hiddenNames = field(form, t.runHidden, 'checkbox');
+    const permission = element('small');
+    hiddenNames.parentElement.className = 'runHidden';
+    form.append(permission);
     const start = button(t.runStart, () => {
         const choice = selected();
-        if (choice?.available && canStart) submit('request', {offer_id:choice.id, revision:choice.revision, kind:kind.value});
+        if (!choice?.available || !canStart || (hiddenNames.checked && !choice.hidden_names)) return;
+        const input = {offer_id:choice.id, revision:choice.revision, kind:kind.value};
+        if (hiddenNames.checked) input.hidden_names = true;
+        submit('request', input);
     });
     start.className = 'runPrimary';
     form.append(start);
-    offer.addEventListener('change', controls);
+    offer.addEventListener('change', () => { hiddenNames.checked = false; controls(); });
+    for (const input of [offer,kind,hiddenNames]) input.addEventListener('change',()=>{ if (current) open(null); });
     offer.addEventListener('blur', () => drawOffers());
 
     const filters = element('form');
@@ -88,6 +96,24 @@ function folderRuns(place, locationsChanged) {
     const historyNav = pager(tokens, reloadHistory), outputNav = pager(pages, reloadOutput);
     activity.append(row(element('h2',t.runActivity), toggle), filters, list, historyNav());
 
+    // Keep the search input mounted through paging and background updates.
+    const heading = element('div','','runDetails'), results = element('div','','runResults');
+    receipt.append(heading);
+    const search = field(receipt,t.runSearch,'search');
+    search.maxLength = 120;
+    search.autocomplete = 'off';
+    search.parentElement.hidden = true;
+    receipt.append(results);
+    let searchTimer;
+    search.addEventListener('input',()=>{
+        clearTimeout(searchTimer);
+        pages.length = 0;
+        lastDetail = null;
+        results.textContent = t.loading;
+        ++serial;
+        searchTimer = setTimeout(()=>{ searchTimer = null; invalidate(); },200);
+    });
+
     let server = '', folder = '', offers = [], query = {}, current = '', batch = [];
     let lastOffers, lastRows, lastDetail, intent, reading, writing = false, serial = 0;
     let live = false, wasOpen = false;
@@ -98,6 +124,10 @@ function folderRuns(place, locationsChanged) {
         const busy = !live || !!intent || writing || !navigator.onLine;
         start.disabled = busy || !selected()?.available || offer.selectedOptions[0]?.disabled;
         offer.disabled = kind.disabled = !!intent;
+        const allowed = selected()?.hidden_names===true;
+        if (!allowed) hiddenNames.checked=false;
+        hiddenNames.disabled = !allowed || !!intent;
+        permission.textContent = allowed ? t.runNamesOnly : t.runHiddenDenied;
         for (const node of receipt.querySelectorAll('[data-response]')) node.disabled = busy;
     }
 
@@ -145,10 +175,15 @@ function folderRuns(place, locationsChanged) {
     function reloadOutput() {
         lastDetail = null;
         receipt.hidden = !current;
-        receipt.textContent = current ? t.loading : '';
+        results.textContent = current ? t.loading : '';
         invalidate();
     }
     function open(item, accepted = []) {
+        clearTimeout(searchTimer);
+        searchTimer = null;
+        search.value = '';
+        search.parentElement.hidden = true;
+        heading.replaceChildren();
         batch = accepted;
         pages.length = 0;
         current = item?.id || '';
@@ -159,7 +194,7 @@ function folderRuns(place, locationsChanged) {
         }
     }
     function title(item) {
-        return [types[item.kind], item.folder, item.server].filter(Boolean).join(' · ');
+        return [types[item.kind], item.folder, item.server, item.hidden_names && t.runIncludingHidden].filter(Boolean).join(' · ');
     }
     function summary(item) {
         const date = new Date(item.created_at).toLocaleString(document.documentElement.lang || undefined,
@@ -185,7 +220,7 @@ function folderRuns(place, locationsChanged) {
         node.dataset.response = action;
         return node;
     }
-    function output(lines, next) {
+    function output(item, lines, next) {
         const text = lines.join('\n');
         const field = element('textarea');
         field.value = text;
@@ -199,12 +234,17 @@ function folderRuns(place, locationsChanged) {
             }
             if (!await touch.copy(value)) touch.say(t.copyHint);
         };
-        if (text) receipt.append(field, row(button(t.runCopy, () => copy(text)),
+        if (item.state==='completed' && (!lines.length || (item.answer==='yes' && text==='Files: 0'))) {
+            const empty = element('p',search.value.trim() ? t.runNoMatch : t.runEmpty);
+            empty.setAttribute('role','status');
+            results.append(empty);
+        }
+        if (text) results.append(field, row(button(t.runCopy, () => copy(text)),
             button(t.runSelection, () => copy(text.slice(field.selectionStart, field.selectionEnd)))));
-        receipt.append(outputNav(next));
+        results.append(outputNav(next));
     }
     function drawDetail(item, lines, next) {
-        const signature = JSON.stringify([item,lines,next,batch]);
+        const signature = JSON.stringify([item,lines,next,batch,search.value]);
         if (signature === lastDetail) return;
         lastDetail = signature;
         const progress = element('progress');
@@ -212,20 +252,23 @@ function folderRuns(place, locationsChanged) {
         progress.value = item.percent;
         progress.setAttribute('aria-label', t.runStatus);
         const close = button(t.close, () => open(null));
-        receipt.replaceChildren(row(element('small', batch.length ? t.runAccepted : t.runActivity),close),
+        heading.replaceChildren(row(element('small', batch.length ? t.runAccepted : t.runActivity),close),
             element('h2',title(item)), element('small',summary(item)), row(progress, element('span',item.percent+'%')));
-        if (item.question) receipt.append(element('p', item.question === 'include_count' ? t.runCount : item.question, 'runQuestion'));
-        if (item.answer) receipt.append(element('strong', item.answer === 'yes' ? t.runYes : t.runNo));
+        if (item.question) heading.append(element('p', item.question === 'include_count' ? t.runCount : item.question, 'runQuestion'));
+        if (item.answer) heading.append(element('strong', item.answer === 'yes' ? t.runYes : t.runNo));
+        if (item.state==='failed') heading.append(element('p',t.runCannotList));
         if (canAnswer) {
             if (item.state === 'waiting' && item.question && !item.answer) {
-                receipt.append(row(response(item,'yes',t.runYes), response(item,'no',t.runNo)));
+                heading.append(row(response(item,'yes',t.runYes), response(item,'no',t.runNo)));
             }
-            if (['recorded','running','waiting'].includes(item.state)) receipt.append(response(item,'stop',t.runStop));
-            if (item.retryable) receipt.append(response(item,'retry',t.runRetry));
+            if (['recorded','running','waiting'].includes(item.state)) heading.append(response(item,'stop',t.runStop));
+            if (item.retryable) heading.append(response(item,'retry',t.runRetry));
         }
-        if (lines) output(lines, next);
+        search.parentElement.hidden = item.state!=='completed';
+        results.replaceChildren();
+        if (lines) output(item, lines, next);
         for (const sibling of batch) {
-            if (sibling.id !== current) receipt.append(button(title(sibling), () => open(sibling,batch)));
+            if (sibling.id !== current) results.append(button(title(sibling), () => open(sibling,batch)));
         }
         controls();
     }
@@ -239,7 +282,7 @@ function folderRuns(place, locationsChanged) {
         void refresh();
     }
     async function refresh() {
-        if (reading || writing || !visible() || !navigator.onLine || Date.now() < retryAt) return;
+        if (reading || writing || searchTimer || !visible() || !navigator.onLine || Date.now() < retryAt) return;
         if (intent) return send();
         const mark = serial, epoch = startRead();
         const valid = () => mark === serial && visible() && !lateRead(epoch);
@@ -257,6 +300,7 @@ function folderRuns(place, locationsChanged) {
             if (current) {
                 detailRead = true;
                 const detail = new URLSearchParams({run_id:current});
+                if (search.value.trim()) detail.set('name',search.value.trim());
                 if (pages.length) detail.set('cursor', pages.at(-1));
                 const page = await request('launches.list.v1?' + detail);
                 if (!valid()) return;
@@ -267,12 +311,16 @@ function folderRuns(place, locationsChanged) {
             live = true;
         } catch (error) {
             if (!valid()) return;
-            if (detailRead && [400,404,422].includes(error.status)) {
+            if (current && [403,404].includes(error.status)) {
+                open(null);
+                notice.textContent = t.runDenied;
+            } else if (detailRead && [400,422].includes(error.status)) {
                 open(null);
                 notice.textContent = t.runMissing;
             } else {
                 live = false;
-                warning.textContent = [400,422].includes(error.status) ? t.runInvalid : t.unreachable;
+                warning.textContent = [403,404].includes(error.status) ? t.runDenied
+                    : [400,422].includes(error.status) ? t.runInvalid : t.unreachable;
             }
         } finally {
             reading = false;
@@ -323,10 +371,9 @@ function folderRuns(place, locationsChanged) {
         folder = project;
         if (changed) {
             fields.folder.value = folder;
+            hiddenNames.checked = false;
             if (!intent) {
-                current = '';
-                receipt.hidden = true;
-                receipt.replaceChildren();
+                open(null);
             }
             filter();
             drawOffers();
@@ -343,6 +390,6 @@ function folderRuns(place, locationsChanged) {
     window.addEventListener('online', resume);
     window.addEventListener('pageshow', resume);
     window.setInterval(() => void refresh(), 5000);
-    document.addEventListener('sohub-ended', () => { intent = null; root.remove(); });
+    document.addEventListener('sohub-ended', () => { clearTimeout(searchTimer); intent = null; root.remove(); });
     return {locations, show};
 }

@@ -20,25 +20,28 @@ final class LaunchContract
     public static function input(Operation $op): array
     {
         if ($op === Operation::Launches) {
-            return self::fields(['run_id'=>self::ID,'cursor'=>self::NAME,'folder'=>self::NAME,
+            return self::fields(['run_id'=>self::ID,'cursor'=>self::NAME,'folder'=>self::NAME,'name'=>self::NAME,
                 'author'=>self::NAME,'state'=>self::STATE,'date'=>self::NAME],[]);
         }
         $input = $op === Operation::Launch
             ? ['offer_id'=>self::ID,'revision'=>self::NAME,'kind'=>['enum'=>['documents','images']]]
             : ['run_id'=>self::ID,'expected_revision'=>self::REV,'action'=>['enum'=>['yes','no','stop','retry']]];
-        return self::fields(['request_id'=>self::ID,'expires_at'=>self::TIME,'input'=>self::fields($input)]);
+        $required=array_keys($input);
+        if ($op===Operation::Launch) $input['hidden_names']=['type'=>'boolean'];
+        return self::fields(['request_id'=>self::ID,'expires_at'=>self::TIME,'input'=>self::fields($input,$required)]);
     }
 
     public static function output(Operation $op): array
     {
-        $offer = self::fields(['id'=>self::ID,'revision'=>self::NAME,'folder'=>self::NAME,
+        $offer = ['id'=>self::ID,'revision'=>self::NAME,'folder'=>self::NAME,
             'group'=>self::NAME,'server'=>self::NAME,'available'=>['type'=>'boolean'],
-            'scope'=>['enum'=>['target','group','network','all']]]);
+            'scope'=>['enum'=>['target','group','network','all']]];
+        $offer = self::fields($offer+['hidden_names'=>['type'=>'boolean']],array_keys($offer));
         $run = ['id'=>self::ID,'folder'=>self::NAME,'server'=>self::NAME,'author'=>self::NAME,
             'state'=>self::STATE,'created_at'=>self::TIME,'revision'=>self::REV,
             'kind'=>['enum'=>['documents','images']],'percent'=>['type'=>'integer','minimum'=>0,'maximum'=>100],'retryable'=>['type'=>'boolean']];
         $items = ['type'=>'array','maxItems'=>32,'items'=>self::fields($run + [
-            'question'=>self::NAME,'answer'=>['enum'=>['yes','no']]],array_keys($run))];
+            'question'=>self::NAME,'answer'=>['enum'=>['yes','no']],'hidden_names'=>['type'=>'boolean']],array_keys($run))];
         if ($op->writes()) return self::fields(['request_id'=>self::ID,'result'=>self::fields(['items'=>$items])]);
         return self::fields(['result'=>self::fields(['offers'=>['type'=>'array','maxItems'=>64,'items'=>$offer],
             'items'=>$items,'lines'=>['type'=>'array','maxItems'=>20,'items'=>['type'=>'string','maxLength'=>256]],

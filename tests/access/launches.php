@@ -152,6 +152,7 @@ try {
     $call(Operation::ControlRun,['run_id'=>$run,'expected_revision'=>1,'action'=>'stop'],404,'other');
 
     require __DIR__.'/inspection-outbound.php';
+    require __DIR__.'/inspection-search.php';
     require __DIR__.'/inspection-selection.php';
     // Interleave a second pass while the first is outside its transaction.
     foreach (['stop','withdraw','late'] as $race) {

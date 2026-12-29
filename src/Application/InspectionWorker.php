@@ -34,6 +34,7 @@ final readonly class InspectionWorker
         if (!in_array(Operation::Launch,$actor->operations,true)) return false;
         $offer = $this->store->offers($actor)[$this->profile] ?? null;
         if (!$offer || !$offer['current'] || $offer['revision']!==$run['offer_revision']) return false;
+        if (!empty($run['hidden_names']) && empty($offer['hidden_names'])) return false;
         $host = array_column($offer['hosts'],null,'host_id')[$this->host] ?? null;
         return $host && $host['online'] && $host['definition']===$this->definition;
     }
@@ -55,7 +56,12 @@ final readonly class InspectionWorker
         if (is_string($step)) return $step;
         // Outside the retrying transaction. The exclusive claim was committed before invoking the adapter.
         try {
-            $lines=$this->reader->inspect($step['kind'],$step['answer']==='yes');
+            if (!empty($step['hidden_names'])) {
+                if (!$this->reader instanceof HiddenFolderReader) throw new \RuntimeException('Hidden names unavailable');
+                $lines=$this->reader->inspectHidden($step['kind'],$step['answer']==='yes');
+            } else {
+                $lines=$this->reader->inspect($step['kind'],$step['answer']==='yes');
+            }
             $state='completed';
         } catch (InspectionInterrupted) {
             // The read may have happened. Leave the exclusive claim to expire

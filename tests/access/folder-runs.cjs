@@ -19,6 +19,7 @@ async function exercise(browser) {
         state:'stopped',actions:['background']};
     const contact = crypto.randomUUID();
     let agents = [agent], fresh = true, conflict = false, lost = true;
+    let listing, denied = false;
     const run = {id:crypto.randomUUID(), folder:'Workshop', server:'North', state:'waiting', revision:1, percent:50,
         author:'Sam', retryable:false, created_at:new Date().toISOString(), kind:'images', question:'include_count'};
     const older = {...run,id:crypto.randomUUID(),author:'Earlier',state:'completed',percent:100};
@@ -54,6 +55,14 @@ async function exercise(browser) {
         }
         if (url.pathname === '/app/v1/launches.list.v1') {
             reads.push(query);
+            if (query.run_id && denied) return route.fulfill({status:404});
+            if (query.run_id && listing) {
+                const first = query.cursor ? 20 : 0;
+                const names = listing.filter(name=>name.toLowerCase().includes((query.name || '').toLowerCase()));
+                const result = {items:[run], offers:[], lines:names.slice(first,first+20),
+                    next:names.length>first+20?'2':undefined};
+                return route.fulfill({json:{result}});
+            }
             const result = query.run_id ? {items:[run], offers:[], lines:query.cursor?['Last file']:['README.md','Guide.md'],
                 next:query.cursor?undefined:'2'} : {items:query.cursor?[older]:[run], offers,next:query.cursor?undefined:older.id};
             return route.fulfill({json:{result}});
@@ -168,6 +177,50 @@ async function exercise(browser) {
         fresh = false;
         await refresh();
         await action.waitFor({state:'detached'});
+        // Only a current grant and an explicit choice enable hidden names.
+        const hidden = panel.getByLabel(t.runHidden);
+        assert(await hidden.isDisabled());
+        target.hidden_names=true;
+        await refresh();
+        await choices.selectOption(target.id);
+        assert(!await hidden.isChecked());
+        await hidden.check();
+        await choices.selectOption(offers[1].id);
+        assert(!await hidden.isChecked() && await hidden.isDisabled());
+        await choices.selectOption(target.id);
+        await hidden.check();
+        await panel.getByLabel(t.runType).selectOption('documents');
+        listing = [...Array.from({length:20},(_,i)=>'File-'+i+'.md'),'.plan.md'];
+        Object.assign(run,{state:'completed',kind:'documents',hidden_names:true,percent:100});
+        delete run.question;
+        await button(t.runStart).click();
+        const search = panel.getByLabel(t.runSearch), names = panel.getByLabel(t.runOutput);
+        await names.waitFor();
+        assert.deepEqual(writes.at(-1).input,{offer_id:target.id,revision:'one',kind:'documents',hidden_names:true});
+        const count = writes.length;
+        await search.fill('PLAN');
+        await page.waitForFunction(()=>document.querySelector('.runResults textarea')?.value==='.plan.md');
+        assert.deepEqual(reads.at(-1),{run_id:run.id,name:'PLAN'});
+        assert(await search.evaluate(node=>document.activeElement===node));
+        await search.fill('missing');
+        await panel.getByText(t.runNoMatch).waitFor();
+        assert.equal(await names.count(),0);
+        listing = [];
+        await search.fill('');
+        await panel.getByText(t.runEmpty).waitFor();
+        listing = ['.visible.md'];
+        await refresh();
+        await names.waitFor();
+        denied = true;
+        delete target.hidden_names;
+        await refresh();
+        await panel.getByText(t.runDenied).waitFor();
+        assert.equal(await names.count(),0);
+        assert(await hidden.isDisabled() && !await hidden.isChecked());
+        assert.equal(writes.length,count,'Searching and withdrawal cannot trigger another inspection');
+        listing = undefined;
+        denied = false;
+        delete run.hidden_names;
         await page.context().setOffline(true);
         await panel.getByText(t.offlineMessage).waitFor();
         assert(await button(t.runStart).isDisabled());

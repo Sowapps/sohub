@@ -12,7 +12,8 @@ interface LaunchStore
     public function find(Context $viewer, string $id): array;
     public function receipt(Context $viewer, string $request, string $intent): ?array;
     public function remember(Context $viewer, string $request, string $profile, string $intent, array $result): void;
-    public function record(Context $viewer, array $profile, array $host, string $kind, ?string $prior = null): array;
+    public function record(Context $viewer, array $profile, array $host, string $kind,
+        ?string $prior = null, bool $hidden = false): array;
     public function assigned(string $id, string $context, string $profile, string $host, string $definition): array;
     public function claim(array $run): array;
     public function update(array $run, string $state, int $percent, ?string $answer = null, ?array $lines = null): array;

@@ -292,3 +292,5 @@ Reserve one entry at the chronological position of each lot. Update its short de
 [Paired side drawers and bottom sheet dismissal](navigation-r37.md) · [Workshop target](navigation-r37.html)
 
 [Compact draft tools](editor-r37.md) · [Workshop target](editor-r37.html)
+
+[Declared folders](explore-r37.md) · [Workshop target](explore-r37.html)
