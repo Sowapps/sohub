@@ -222,6 +222,15 @@ final class LocalPublisher
                 }
                 return;
             }
+            if (property_exists($data, 'tree')) {
+                if (!$this->reply instanceof TreePublisher || !$data->tree instanceof \stdClass
+                    || array_diff(array_keys((array)$data), ['contact','request_id','expires_at','text','reply','tree'])
+                    || !isset($data->request_id,$data->expires_at,$data->text)
+                    || (property_exists($data,'reply') && (!is_string($data->reply) || !Uuid::isValid($data->reply)))) return;
+                $id = $this->reply->publishTree($data->request_id,$data->expires_at,$data->text,$data->tree,$data->reply ?? null);
+                @fwrite($client, $id."\n");
+                return;
+            }
             $report = property_exists($data, 'operation');
             $fields = $report ? ['operation'] : ['form','caption','images','actions'];
             if (array_diff(array_keys((array) $data), ['contact','request_id','expires_at','text','reply',...$fields])

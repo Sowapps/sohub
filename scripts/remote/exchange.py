@@ -622,6 +622,52 @@ def operation_report(value, opening=False):
     return value
 
 
+TREE_ICONS = [
+    'branch', 'folder', 'sheet', 'cube', 'tag', 'landscape', 'archiveBox',
+    'codeBracket', 'bulletList', 'checklist', 'clipboard', 'textCursor', 'server', 'monitor',
+    'device', 'terminal', 'cylinder', 'person', 'checkedShield', 'dialPanel', 'sliderPanel',
+    'speechBubble', 'envelope', 'camera', 'microphone', 'smile', 'playScreen', 'bentArrow',
+    'outboxArrow', 'inboxArrow', 'tick', 'circledI', 'clock', 'lightningBolt', 'play',
+    'pause', 'circledSquare', 'powerButton', 'circularArrow', 'eraser', 'trashCan', 'sun',
+    'moon', 'sidePanel', 'expand', 'magnifier', 'plusMagnifier', 'plus', 'cross',
+    'upArrow', 'downArrow', 'leftArrow', 'uTurnArrow', 'outwardArrow', 'downChevron', 'doubleChevron',
+]
+TREE_NAME = {'type':'string', 'minLength':1, 'maxLength':120}
+TREE = {
+    'type':'object', 'additionalProperties':False, 'required':['title','items'],
+    'description':'Read-only hierarchy under a standalone message. Send separately from actions and work reports. '
+                  'List nodes in display order, starting at level 1. Increase by at most one level per row. '
+                  'Only branches can set expanded. Omit icon for text only. Maximum 16384 compact UTF-8 bytes.',
+    'properties':{'title':TREE_NAME, 'items':{'type':'array','minItems':1,'maxItems':128,'items':{
+        'type':'object','additionalProperties':False,'required':['name','level'],'properties':{
+            'name':TREE_NAME, 'level':{'type':'integer','minimum':1,'maximum':6},
+            'expanded':{'type':'boolean'}, 'icon':{'type':'string','enum':TREE_ICONS},
+            'status':{'type':'string','enum':['online','offline']},
+        }}}},
+}
+
+
+def message_tree(value):
+    check(isinstance(value, dict) and set(value) == {'title','items'})
+    line(value['title'], 120)
+    items = value['items']
+    check(isinstance(items, list) and 1 <= len(items) <= 128)
+    previous = 0
+    for i, item in enumerate(items):
+        check(isinstance(item, dict) and {'name','level'} <= item.keys() <= {'name','level','expanded','icon','status'})
+        line(item['name'], 120)
+        level = item['level']
+        check(type(level) is int and 1 <= level <= min(6, previous + 1))
+        if i and 'expanded' in items[i-1]:
+            check(level > previous)
+        check('expanded' not in item or isinstance(item['expanded'], bool))
+        check('icon' not in item or item['icon'] in TREE_ICONS)
+        check('status' not in item or item['status'] in ('online','offline'))
+        previous = level
+    check('expanded' not in items[-1] and len(json.dumps(value, ensure_ascii=False, separators=(',',':')).encode()) <= 16384)
+    return value
+
+
 def content(kind, args):
     check(isinstance(args, dict) and kind in ('reply', 'question', 'plan'))
     fields = {'reply', 'message'}
@@ -634,6 +680,9 @@ def content(kind, args):
     elif kind == 'question':
         check(set(args) == fields | {'form'})
         result['form'] = questions(args['form'])
+    elif 'tree' in args:
+        check(set(args) == fields | {'tree'})
+        result['tree'] = message_tree(args['tree'])
     elif 'operation' in args:
         check(set(args) == fields | {'operation'})
         result['operation'] = operation_report(args['operation'])

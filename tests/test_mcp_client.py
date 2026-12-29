@@ -44,6 +44,25 @@ def route(**extra):
 
 
 class Protocol(unittest.TestCase):
+    def test_calendar_tree(self):
+        nodes = [dict(level=1,name='Plan',icon='branch',expanded=True),dict(level=2,name='Today')]
+        args = route(message='Plan for today', reply=str(uuid.uuid4()), tree=dict(title='Calendar',items=nodes))
+        command, body = BRIDGE['post'](args)
+        self.assertEqual(command, ['tree',args['contact'],args['request'],args['expires_at']])
+        self.assertEqual(json.loads(body),dict(text=args['message'],tree=args['tree'],reply=args['reply']))
+        remote = dict(message=args['message'],reply=args['reply'],tree=args['tree'])
+        self.assertEqual(BRIDGE['EXCHANGE']['content']('reply',remote)['tree'],args['tree'])
+        for invalid in [dict(operation={'state':'running'}),dict(actions={}),dict(tree=dict(title='Empty',items=[]))]:
+            with self.assertRaises(ValueError):
+                BRIDGE['post'](dict(args,**invalid))
+        for invalid in [dict(icon='bogus'),dict(level=3),dict(level=True),dict(expanded=True),
+                        dict(name='a\nb'),dict(status='other'),dict(url='https://example.org')]:
+            nodes[-1] = dict(dict(level=2,name='Today'),**invalid)
+            with self.assertRaises(ValueError):
+                BRIDGE['post'](args)
+            with self.assertRaises(ValueError):
+                BRIDGE['EXCHANGE']['content']('reply',remote)
+
     def exchange(self, raw):
         sink = io.BytesIO()
         serve(io.BytesIO(raw), sink)

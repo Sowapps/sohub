@@ -6,10 +6,11 @@ declare(strict_types=1);
 // Only build labels and constants in this language-specific, reusable template.
 ?>
             <template id="chatIcons">
-                <?php foreach ($drawings as $key => $symbol): if (!empty($symbol['dynamic'])): ?>
+                <?php // A message tree can also use drawings otherwise found only on fixed controls.
+                foreach ($drawings as $key => $symbol): ?>
                     <svg id="icon-<?= $escape($key) ?>" data-uses="<?= $escape(implode(' ',array_keys($symbol['uses']))) ?>"
                         aria-hidden="true" viewBox="0 0 <?= $symbol['size'] ?? 24 ?> <?= $symbol['size'] ?? 24 ?>"><?= $symbol['svg'] ?></svg>
-                <?php endif; endforeach ?>
+                <?php endforeach ?>
             </template>
             <dialog id="reactionPanel" aria-labelledby="reactionTitle">
                 <div class="reactionHead">

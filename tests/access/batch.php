@@ -180,5 +180,28 @@ $call(Operation::Receive,['delivery_id'=>$delivery['id']],revision:$delivery['re
 $matched=$call(Operation::History,['contact_point_id'=>$target,'category'=>'interactions','query'=>'android']);
 $f->check(count($matched['items'])===1 && $matched['items'][0]['content']['actions']['items'][0]==$item,
     'Interactions include buttons searchable by their label');
+$tree = ['title'=>'Contents','items'=>[
+    ['name'=>'Project','level'=>1,'expanded'=>true,'icon'=>'cube'],
+    ['name'=>'Sources','level'=>2,'expanded'=>true],
+    ['name'=>'App','level'=>3,'expanded'=>true,'icon'=>'folder'],
+    ['name'=>'Entry','level'=>4,'icon'=>'sheet'],
+]];
+$treeMessage = $text('The entry point is in App.') + ['tree'=>$tree];
+$call(Operation::Send,['target'=>['kind'=>'contact_point','id'=>$target],'content'=>$treeMessage],403);
+$posted = $publish($treeMessage,$ids[0],'tree');
+$treeId = $posted['structuredContent']['result']['id'];
+$f->check($publish($treeMessage,$ids[0],'tree')['structuredContent']['result']['id']===$treeId,
+    'An identical tree can recover its receipt');
+$delivery=$call(Operation::Inbox,['contact_point_id'=>$target])['items'][0];
+$call(Operation::Receive,['delivery_id'=>$delivery['id']],revision:$delivery['revision']);
+$f->check($history()[$treeId]['content']==$treeMessage && $history()[$treeId]['in_reply_to']===$ids[0],
+    'One linked message carries the full four-level tree');
+$treeMessage['tree']['items'][1]['expanded']=false;
+$f->check($publish($treeMessage,$ids[0],'tree')['isError'], 'Changed expansion changes intent');
+$f->check($publish($treeMessage+$links($item),$ids[0],'tree-actions')['isError'], 'No actions in a tree');
+foreach ([['level'=>2], ['name'=>"Bad\nlabel"], ['icon'=>'other'], ['url'=>'https://example.test']] as $i=>$bad) {
+    $treeMessage['tree']['items'][0]=$bad+$tree['items'][0];
+    $f->check($publish($treeMessage,$ids[0],'bad-tree-'.$i)['isError'], 'Reject invalid tree fields');
+}
 $f->sql('DELETE FROM allowed_contact WHERE context_id=? AND contact_id=?',[$f->id('phone'),$target]);
 $f->check(!$history(), 'Withdrawing the peer also removes every reference');

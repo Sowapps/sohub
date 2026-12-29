@@ -179,6 +179,7 @@ enum Operation: string
                         'parts' => ['type'=>'array','minItems'=>1,'maxItems'=>2,'items'=>['enum'=>['images','interaction']]],
                         'caption' => ['type'=>'boolean'],
                         'actions' => MessageActions::schema(),
+                        'tree' => MessageTree::schema(),
                         'form' => Form::schema(),
                         'answers' => Form::answersSchema(),
                         'operation' => WorkProgress::report(),

@@ -4,6 +4,54 @@ declare(strict_types=1);
 
 // Each drawing has one geometry. The application looks it up by use.
 $drawings = [
+    'folder' => [
+        'uses' => ['folder' => 'Illustrate a tree item with the folder drawing'], 'dynamic' => true,
+        'svg' => '<path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10h18"/>',
+    ],
+    'sheet' => [
+        'uses' => ['sheet' => 'Illustrate a tree item with the sheet drawing'], 'dynamic' => true,
+        'svg' => '<path d="M6 3h8l5 5v13H5V3h1m8 0v6h5M9 13h6m-6 4h5"/>',
+    ],
+    'server' => [
+        'uses' => ['server' => 'Illustrate a tree item with the server drawing'], 'dynamic' => true,
+        'svg' => '<path d="M3 4h18v6H3zM3 14h18v6H3zM6 7h1m-1 10h1M11 7h6m-6 10h6"/>',
+    ],
+    'monitor' => [
+        'uses' => ['monitor' => 'Illustrate a tree item with the monitor drawing'], 'dynamic' => true,
+        'svg' => '<path d="M3 4h18v13H3zM12 17v4m-5 0h10"/>',
+    ],
+    'branch' => [
+        'uses' => ['branch' => 'Illustrate a tree item with the branch drawing'], 'dynamic' => true,
+        'svg' => '<path d="M4 3h6v5H4zM7 8v10h6m-6-6h6m0-3h7v5h-7zm0 7h7v5h-7z"/>',
+    ],
+    'cube' => [
+        'uses' => ['cube' => 'Illustrate a tree item with the cube drawing'], 'dynamic' => true,
+        'svg' => '<path d="M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5m-9 5v10"/>',
+    ],
+    'cylinder' => [
+        'uses' => ['cylinder' => 'Illustrate a tree item with the cylinder drawing'], 'dynamic' => true,
+        'svg' => '<path d="M4 6c0-5 16-5 16 0S4 11 4 6v12c0 5 16 5 16 0V6M4 12c0 5 16 5 16 0"/>',
+    ],
+    'expand' => [
+        'uses' => ['expand' => 'Enlarge a message tree'], 'dynamic' => true,
+        'svg' => '<path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/>',
+    ],
+    'moon' => [
+        'uses' => ['moon' => 'Illustrate a tree item with the moon drawing'], 'dynamic' => true,
+        'svg' => '<path d="M20 15a9 9 0 0 1-11-11 9 9 0 1 0 11 11Z"/>',
+    ],
+    'sun' => [
+        'uses' => ['sun' => 'Illustrate a tree item with the sun drawing'], 'dynamic' => true,
+        'svg' => '<path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>',
+    ],
+    'tag' => [
+        'uses' => ['tag' => 'Illustrate a tree item with the tag drawing'], 'dynamic' => true,
+        'svg' => '<path d="M3 4h9l9 9-8 8-10-10zM7 8h.1"/>',
+    ],
+    'tick' => [
+        'uses' => ['tick' => 'Illustrate a tree item with the tick drawing'], 'dynamic' => true,
+        'svg' => '<path d="m4 12 5 5L20 6"/>',
+    ],
     'eraser' => [
         'uses' => ['eraser'=>'Clear the active dictation without closing the microphone'],
         'svg' => '<path d="m3 14 11-11 7 7-11 11H9l-6-6zM8 9l7 7M10 21h11"/>',

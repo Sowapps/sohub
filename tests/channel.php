@@ -30,9 +30,14 @@ $message = Closure::bind(static fn (bool $long = false) => new SubmissionRequest
     parent: $long ? (string)Uuid::v7() : null, excerpt: $long ? 'quote' : null), null, SubmissionRequest::class);
 
 try {
-    $out = new class implements SessionPublisher {
+    $out = new class implements SessionPublisher, \Sowapps\SoHub\Link\TreePublisher {
         public string $receipt = 'unconfirmed';
         public array $published = [];
+        public function publishTree(string $id,string $expires,string $text,stdClass $tree,?string $reply): string
+        {
+            $this->published[] = compact('text','tree','reply');
+            return $this->receipt;
+        }
         public function resolve(stdClass $args): stdClass { throw new RuntimeException(); }
         public function peers(stdClass $args, bool $write): stdClass { throw new RuntimeException(); }
         public function publish(string $id, string $expires, string $text, ?array $form=null, ?string $reply=null,
@@ -78,7 +83,12 @@ try {
         'operation'=>(object)['state'=>'running','label'=>'Reviewing','percent'=>40]];
     checkChannel($publish($publisher, $snapshot) === $out->receipt && end($out->published) == $snapshot,
         'Missing progress report or incorrect parent');
+    $tree = ['text'=>'Outline','reply'=>$other,'tree'=>(object)['title'=>'Plan','items'=>[(object)['name'=>'Topic','level'=>1]]]];
+    checkChannel($publish($publisher,$tree)===$out->receipt && end($out->published)==$tree,'Linked tree');
     $count = count($out->published);
+    foreach ([$tree+$plan,$tree+$snapshot,['reply'=>'']+$tree,['tree'=>null]+$tree] as $invalid) {
+        checkChannel($publish($publisher,$invalid)==='' && count($out->published)===$count,'Ambiguous tree');
+    }
     foreach ([$snapshot+$plan, $snapshot+['actions'=>(object)[]], ['operation'=>null]+$snapshot,
         $snapshot+['images'=>[$image]], $snapshot+['caption'=>true],
         ['reply'=>null]+$snapshot, ['reply'=>'']+$snapshot] as $invalid) {

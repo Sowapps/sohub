@@ -94,6 +94,13 @@ ACTIONS = {'type':'object','additionalProperties':False,'required':['layout','it
 
 
 def post(args):
+    if 'tree' in args:
+        if 'actions' in args or 'operation' in args:
+            raise ValueError('Send trees separately')
+        data = dict(text=EXCHANGE['text'](args['message']), tree=EXCHANGE['message_tree'](args['tree']))
+        if 'reply' in args:
+            data['reply'] = EXCHANGE['identifier'](args['reply'])
+        return routed('tree', args), json.dumps(data, ensure_ascii=False).encode()
     if 'operation' in args:
         if 'actions' in args:
             raise ValueError('Send actions in a separate message')
@@ -254,9 +261,9 @@ TOOLS = {
                        ' Only with permission to initiate, omit reply for independent work, supply title and use running '
                        'or waiting. Reply to that opening UUID for every update. Send actions separately.',
                        dict(ROUTE, message=text('Approved message.'),
-                            actions=ACTIONS, operation=EXCHANGE['OPERATION'],
+                            actions=ACTIONS, operation=EXCHANGE['OPERATION'], tree=EXCHANGE['TREE'],
                             reply=text('Outer message UUID. For work use the GO answer or opening, never an update.')),
-                       optional=('reply','actions','operation')),
+                       optional=('reply','actions','operation','tree')),
     'sohub_plan': tool(plan, EXCHANGE['TERMINAL_PLAN'] + ' Check the receipt against the intended parent.',
                        dict(ROUTE, plan=PLAN,
                            message=text('Optional Markdown commentary above the card. Do not copy the plan here.'),

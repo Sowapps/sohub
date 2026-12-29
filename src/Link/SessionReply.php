@@ -10,7 +10,7 @@ use Sowapps\SoHub\Protocol\Operation;
 use UnexpectedValueException;
 
 // Keep the session credential inside the adapter. Never accept a caller-selected device.
-final readonly class SessionReply implements SessionPublisher, FormFileReader, TaskPublisher, ReactionPublisher, SavedCaptureReader
+final readonly class SessionReply implements SessionPublisher, FormFileReader, TaskPublisher, ReactionPublisher, SavedCaptureReader, TreePublisher
 {
     private const VERSION = '2026-07-28';
     private HttpsEndpoint $endpoint;
@@ -82,8 +82,14 @@ final readonly class SessionReply implements SessionPublisher, FormFileReader, T
         $this->send($intent);
     }
 
+    public function publishTree(string $id, string $expires, string $text, \stdClass $tree, ?string $reply): string
+    {
+        return $this->publish($id, $expires, $text, reply:$reply, tree:$tree);
+    }
+
     public function publish(string $id, string $expires, string $text, ?array $form=null, ?string $reply=null,
-        ?bool $caption=null, array $images=[], ?\stdClass $actions=null, ?\stdClass $operation=null): string
+        ?bool $caption=null, array $images=[], ?\stdClass $actions=null, ?\stdClass $operation=null,
+        ?\stdClass $tree=null): string
     {
         if (!$this->recipient) {
             throw new UnexpectedValueException('No receiving device.');
@@ -92,6 +98,7 @@ final readonly class SessionReply implements SessionPublisher, FormFileReader, T
         if ($form !== null) $content['form'] = $form;
         if ($actions !== null) $content['actions'] = $actions;
         if ($operation !== null) $content['operation'] = $operation;
+        if ($tree !== null) $content['tree'] = $tree;
         if ($caption !== null) {
             $content['caption'] = $caption;
             $content['parts'] = $images ? ['images','interaction'] : ['interaction'];

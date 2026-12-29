@@ -1,4 +1,13 @@
 {
+    "treeEnlarge": "Enlarge",
+    "treeShowAll": "Expand all",
+    "treeHideAll": "Collapse all",
+    "treeSearch": "Search items",
+    "treeItem": "item",
+    "treeItems": "items",
+    "treeMatch": "result",
+    "treeMatches": "results",
+    "treeOnline": "Online",
     "folderJoin": "Join",
     "folderEnd": "Stop",
     "folderRestart": "Restart",

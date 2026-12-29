@@ -1,5 +1,9 @@
 # Interface guide
 
+## [Reading a hierarchy](trees-r37.md)
+
+Put the conclusion in the message and the hierarchy beneath it. The [examples](arborescences.html#dossiers) use lines and indentation to show parentage even without icons. Keep the parent path visible during search. Clearing search restores the reader’s choices. Expanding a branch or opening the sheet never sends a response.
+
 ## [Reading and attention](day-r35-alerts.html)
 
 Show a formatted complete preview or a loading state. Do not expose a raw intermediate message. Preserve the reading anchor when media or the keyboard changes the viewport. Keep a plan's current phase distinct from ordinary work. Waiting takes priority over running. Keep completed reports in history.

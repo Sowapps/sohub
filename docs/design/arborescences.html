@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Atelier des arborescences</title>
+<style>
+/* @author Florent HAZARD <f.hazard@sowapps.com> */
+/* @author Florent HAZARD <f.hazard@sowapps.com> */
+:root {
+    /* Boréal. The theme preference resolves System before the first paint. */
+    color-scheme: light;
+    --floor: #edf5f8;
+    --surface: #ffffff;
+    --ink: #122f40;
+    --primary: #075e93;
+    --success: #066659;
+    --attention: #934800;
+    --critical: #b72152;
+    --terminal: #0b1821;
+    --on-terminal: #eaf6ff;
+    --scrim: rgb(11 24 33 / 45%);
+    --bg: var(--floor);
+    --card: var(--surface);
+    --brand: var(--primary);
+    --accent: var(--primary);
+    --muted: color-mix(in srgb,var(--ink) 75%,var(--surface));
+    --line: color-mix(in srgb,var(--ink) 15%,var(--surface));
+    --border: color-mix(in srgb,var(--ink) 61%,var(--surface));
+    --soft: color-mix(in srgb,var(--primary) 12%,var(--surface));
+    --quiet: color-mix(in srgb,var(--success) 10%,var(--surface));
+    --shade: color-mix(in srgb,var(--ink) 8%,transparent);
+    --band: linear-gradient(110deg,var(--primary),var(--success));
+    --caution: color-mix(in srgb,var(--attention) 8%,var(--surface));
+    --danger: color-mix(in srgb,var(--critical) 8%,var(--surface));
+    --hover: color-mix(in srgb,var(--primary) 6%,var(--surface));
+    --strong: color-mix(in srgb,var(--primary) 75%,var(--ink));
+    --thread: color-mix(in srgb,var(--floor) 75%,var(--surface));
+    accent-color: var(--accent);
+    font: 100% system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --width: 480px;
+    color: var(--ink);
+    background: var(--bg);
+    scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom));
+}
+:root[data-mode=dark] {
+    color-scheme: dark;
+    --floor: var(--terminal);
+    --surface: #142732;
+    --ink: var(--on-terminal);
+    --primary: #7dceff;
+    --success: #57debf;
+    --attention: #ffbe72;
+    --critical: #ff93ad;
+}
+*{box-sizing:border-box}body,h1,h2,h3,p,ul{margin:0}body{background:var(--floor);line-height:1.4;color:var(--ink)}button,input,select{font:inherit;color:inherit;background:transparent;border:none;min-width:0}button,select{cursor:pointer;touch-action:manipulation}button{padding:0;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:12px;font-weight:600}html:has(dialog[open]){overflow:hidden}button:hover{background:var(--hover)}:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}small,.dim,time{font-size:12px;color:var(--muted)}[hidden]{display:none!important}
+#stage{max-width:980px;margin:4vh auto;display:grid;grid-template-columns:276px minmax(0,620px);justify-content:center;align-items:start;gap:30px;padding:0 20px}
+aside{padding:12px 0}aside h1{font-size:23px;letter-spacing:-.7px;margin:20px 0 6px}aside p{font-size:14px;color:var(--muted);margin:0 0 18px}.flex,header,footer,.treeHead,.tools,.search{display:flex;align-items:center;gap:8px}.spread{justify-content:space-between}.single{width:44px;min-width:44px}.brand{font-size:16px;letter-spacing:-.4px}.brand b{color:var(--primary)}.brand small{margin-left:8px;font-weight:500;letter-spacing:0}
+nav{display:grid;gap:4px}nav button{justify-content:start;padding:9px 12px;font-size:15px;gap:12px}nav button[aria-pressed=true]{color:var(--primary);background:var(--surface);box-shadow:0 1px 5px var(--shade)}
+.tools{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;justify-content:space-between}.tools button{padding:0 6px;color:var(--primary)}.switch{width:30px;height:18px;border-radius:15px;background:var(--border);padding:3px}.switch:before{display:block;content:"";width:12px;height:12px;background:var(--surface);border-radius:50%}[aria-checked=true] .switch{background:var(--primary)}[aria-checked=true] .switch:before{margin-left:auto}
+#hint{margin-top:22px;border-radius:15px;padding:14px;background:var(--soft);font-size:14px}#hint b{display:block;color:var(--primary);margin-bottom:5px}
+#chat{border-top:4px solid var(--primary);background:var(--thread);border-radius:19px;box-shadow:0 12px 48px var(--shade);overflow:hidden;min-width:0}header,footer{background:var(--surface);padding:8px 14px;gap:12px}header{border-bottom:1px solid var(--line)}header strong{display:block;font-size:16px;letter-spacing:-.3px}header small{display:flex;align-items:center;gap:5px}.dot{display:inline-block;width:7px;height:7px;background:var(--success);border-radius:50%;flex:none}.right{margin-left:auto}footer{gap:14px;padding:12px 16px}.input{border-radius:24px;padding:10px 14px;color:var(--muted);font-size:15px;flex:auto;border:1px solid var(--line)}.send{background:var(--primary);color:var(--surface);border-radius:50%;display:grid;place-items:center;width:40px;height:40px}
+main{padding:16px 12px 22px;min-height:480px}article{width:fit-content;max-width:94%;background:var(--surface);border-radius:17px 17px 17px 4px;padding:11px 14px 7px;font-size:15px;overflow-wrap:anywhere;box-shadow:0 1px 2px var(--shade)}article time{display:flex;gap:4px;justify-content:flex-end;align-items:center;margin-top:3px;font-variant-numeric:tabular-nums}time svg{width:15px;height:15px;color:var(--primary)}.mine{margin:0 0 12px auto;background:var(--soft);border-radius:17px 17px 4px 17px}.answer{width:94%}.treeHead{border-top:1px solid var(--line);margin-top:11px;padding-top:4px;min-height:50px;color:var(--primary)}.treeHead b{font-size:14px;letter-spacing:.1px}.treeHead button{margin-left:auto;font-size:13px;padding:0 4px}.treeHead svg{width:17px;height:17px}
+.tree{--indent:21px;--joint:11px;font-size:14px}.tree ul{list-style:none;padding:0}.tree ul ul{padding-left:var(--indent)}.tree li{position:relative}.tree ul ul>li:before,.tree ul ul>li:after{content:"";position:absolute;left:calc(var(--joint) - var(--indent));border-left:1px solid var(--twig);pointer-events:none}.tree li:not(:has(>button))>.row{padding-left:6px}.tree{--twig:color-mix(in srgb,var(--ink) 23%,var(--surface))}.tree ul ul>li:before{top:0;width:calc(var(--indent) - var(--joint));height:21px;border-bottom:1px solid var(--twig);border-radius:0 0 0 6px}.tree ul ul>li:not(:last-child):after{top:0;bottom:0}.tree li:has(>button[aria-expanded=true])>ul>li:first-child:before{top:-9px;height:30px}.tree li:has(>button[aria-expanded=true])>ul>li:first-child:not(:last-child):after{top:-9px}
+.row{width:100%;display:flex;align-items:center;gap:7px;padding:4px 2px;min-height:42px;text-align:left;justify-content:start;line-height:1.3}.row svg{width:18px;height:18px;color:var(--primary)}.row .arrow{color:var(--muted);width:18px;height:18px;transition:transform .16s}.row[aria-expanded=false] .arrow{transform:rotate(-90deg)}.row[aria-expanded]{min-height:44px}.row .name{flex:1;min-width:0;overflow-wrap:anywhere}.row .count{font-size:12px;color:var(--muted);font-weight:500;flex:none}.tag{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;color:var(--success);flex:none}.tag.off{color:var(--muted)}.off .dot{background:transparent;border:1px solid currentColor}.node{color:var(--primary)}.row .node-file{color:var(--muted)}.note{font-size:12px;color:var(--muted);display:block;margin-top:2px}.tree .row .leafspace{width:0}.tree ul>li>.row:first-child{border-radius:8px}.tree:not(.plain) .node-folder{color:var(--primary)}.plain .node{display:none}.plain .name{padding-left:3px}
+dialog{background:var(--surface);color:var(--ink);border:0;border-radius:19px;padding:0;width:min(620px,96vw);max-width:100%;max-height:92dvh;box-shadow:0 12px 60px var(--scrim)}dialog::backdrop{background:var(--scrim)}.sheet{display:flex;flex-direction:column;max-height:91dvh}.bar{padding:8px 14px;border-bottom:1px solid var(--line)}.bar h2{font-size:17px;flex:1}.search{margin:12px 16px 5px;border-radius:12px;background:var(--floor);color:var(--muted);padding:0 12px;min-height:44px}.search input{flex:1;width:100%;color:var(--ink);outline:0}.search:focus-within{box-shadow:0 0 0 2px var(--primary)}.smallTools{margin:0 16px;font-size:13px;color:var(--primary)}.scroll{overflow:auto;overscroll-behavior:contain;padding:4px 16px 16px}.close{margin:6px 16px 14px;background:var(--soft);color:var(--primary);flex-shrink:0}.catalog{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:7px}.tile{font-weight:400;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere;gap:4px;justify-items:center;align-content:center;min-height:86px;background:var(--thread);padding:8px 3px;text-align:center;border-radius:12px}.tile[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--primary);background:var(--soft)}.tile svg{color:var(--primary);width:23px;height:23px}.tile b{font-size:12px;hyphens:auto}.tile code{font-size:11px;color:var(--muted);overflow-wrap:anywhere}h3{font-size:14px;margin:14px 0 9px}.empty{padding:22px 4px;text-align:center;color:var(--muted)}.legend{font-size:13px;margin:8px 16px 0;color:var(--muted)}.bar button{font-size:13px;color:var(--primary)}
+@media(max-width:750px){
+#stage{display:block;padding:0;margin:0 auto;max-width:540px}aside{padding:0 10px 3px}aside h1,aside p,#hint,.brandTop{display:none}nav{display:flex;gap:2px;padding-top:5px}nav button{font-size:13px;flex:1;justify-content:center;padding:0 4px;gap:5px}nav svg{width:16px;height:16px}.tools{margin:0;padding:0;border:none;font-size:13px}.tools button{padding:0 5px}.tools .single{min-width:36px;width:36px}#chat{border-radius:0;box-shadow:none}main{min-height:0;padding:12px 8px}article{padding:9px 11px 6px}.tree{--indent:18px}.treeHead{margin-top:9px}.treeHead b{font-size:13px}.treeHead button{font-size:12px}.row{gap:5px}.tag{font-size:11px}dialog{margin:auto auto 0;width:100%;border-radius:19px 19px 0 0}.catalog{grid-template-columns:repeat(3,minmax(0,1fr))}.close{margin-bottom:max(12px,env(safe-area-inset-bottom))}}
+@media(min-width:751px){#night{display:none}}
+@media(max-width:360px){.tree{--indent:15px;font-size:13px}nav svg{display:none}.treeHead button span{display:none}.catalog{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head>
+<body><svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true"><defs>
+<symbol id="g-eraser" viewBox="0 0 24 24"><path d="m3 14 11-11 7 7-11 11H9l-6-6zM8 9l7 7M10 21h11"/></symbol><symbol id="g-archiveBox" viewBox="0 0 24 24"><path d="M4 5h16v4H4zM6 9v10h12V9M10 13h4"/></symbol><symbol id="g-bentArrow" viewBox="0 0 24 24"><path d="M9 5l-6 6 6 6M3 11h11a6 6 0 0 1 6 6v2"/></symbol><symbol id="g-bulletList" viewBox="0 0 24 24"><path d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11"/></symbol><symbol id="g-camera" viewBox="0 0 24 24"><path d="M3 6h5l2-3h4l2 3h5v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></symbol><symbol id="g-checkedShield" viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5zM9 12l2 2 4-5"/></symbol><symbol id="g-checklist" viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M2 4l1 2 3-4M2 11l1 2 3-4M2 18l1 2 3-4"/></symbol><symbol id="g-circledI" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18M12 11v6M12 7v1"/></symbol><symbol id="g-circledSquare" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><rect x="8" y="8" width="8" height="8" rx="1"/></symbol><symbol id="g-circularArrow" viewBox="0 0 24 24"><path d="M20 5v6h-6M20 11a8 8 0 1 0-2 7"/></symbol><symbol id="g-clipboard" viewBox="0 0 24 24"><path d="M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4"/></symbol><symbol id="g-clock" viewBox="0 0 24 24"><path d="M12 7v5l3 2M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0"/></symbol><symbol id="g-codeBracket" viewBox="0 0 24 24"><path d="m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16"/></symbol><symbol id="g-cross" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol><symbol id="g-device" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></symbol><symbol id="g-dialPanel" viewBox="0 0 24 24"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></symbol><symbol id="g-doubleChevron" viewBox="0 0 24 24"><path d="M5 5l7 7-7 7M12 5l7 7-7 7"/></symbol><symbol id="g-downArrow" viewBox="0 0 24 24"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></symbol><symbol id="g-downChevron" viewBox="0 0 20 20"><path d="m5 8 5 5 5-5"/></symbol><symbol id="g-envelope" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="1"/><path d="m3 6 9 7 9-7"/></symbol><symbol id="g-inboxArrow" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol><symbol id="g-landscape" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM3 17l5-5 4 4 4-6 5 7M8 8h1"/></symbol><symbol id="g-leftArrow" viewBox="0 0 24 24"><path d="M20 12H4M11 5l-7 7 7 7"/></symbol><symbol id="g-lightningBolt" viewBox="0 0 24 24"><path d="M14 2 4.5 13.5h6.9L10 22l9.5-11.5h-6.9Z"/></symbol><symbol id="g-magnifier" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol><symbol id="g-microphone" viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21m-3.5 0h7"/></symbol><symbol id="g-outboxArrow" viewBox="0 0 24 24"><path d="M12 15V4m-5 5 5-5 5 5M5 14v6h14v-6"/></symbol><symbol id="g-outwardArrow" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4 9 15M9 5H4v15h15v-5"/></symbol><symbol id="g-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol><symbol id="g-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol><symbol id="g-play" viewBox="0 0 24 24"><path d="M7 4l12 8-12 8z"/></symbol><symbol id="g-playScreen" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="15" rx="3"/><path d="M10 8l5 3.5-5 3.5Z"/></symbol><symbol id="g-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="g-plusMagnifier" viewBox="0 0 24 24"><path d="M10 4a6 6 0 1 1 0 12 6 6 0 1 1 0-12M15 15l6 6M10 7v6M7 10h6"/></symbol><symbol id="g-powerButton" viewBox="0 0 24 24"><path d="M12 3v9M6.5 7a8 8 0 1 0 11 0"/></symbol><symbol id="g-sidePanel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/></symbol><symbol id="g-sliderPanel" viewBox="0 0 24 24"><path d="M4 7h9m4 0h3M4 17h3m4 0h9M13 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0"/></symbol><symbol id="g-smile" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18M8 10v1m8-1v1m-8 3q4 5 8 0"/></symbol><symbol id="g-speechBubble" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM7 9h10M7 13h7"/></symbol><symbol id="g-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></symbol><symbol id="g-textCursor" viewBox="0 0 24 24"><path d="M9 4H7m10 0h-2m-3 0v16M9 20H7m10 0h-2"/></symbol><symbol id="g-trashCan" viewBox="0 0 24 24"><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/></symbol><symbol id="g-uTurnArrow" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></symbol><symbol id="g-upArrow" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol><symbol id="g-folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10h18"/></symbol><symbol id="g-sheet" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H5V3h1m8 0v6h5M9 13h6m-6 4h5"/></symbol><symbol id="g-server" viewBox="0 0 24 24"><path d="M3 4h18v6H3zM3 14h18v6H3zM6 7h1m-1 10h1M11 7h6m-6 10h6"/></symbol><symbol id="g-monitor" viewBox="0 0 24 24"><path d="M3 4h18v13H3zM12 17v4m-5 0h10"/></symbol><symbol id="g-branch" viewBox="0 0 24 24"><path d="M4 3h6v5H4zM7 8v10h6m-6-6h6m0-3h7v5h-7zm0 7h7v5h-7z"/></symbol><symbol id="g-cube" viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5m-9 5v10"/></symbol><symbol id="g-cylinder" viewBox="0 0 24 24"><path d="M4 6c0-5 16-5 16 0S4 11 4 6v12c0 5 16 5 16 0V6M4 12c0 5 16 5 16 0"/></symbol><symbol id="g-expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></symbol><symbol id="g-moon" viewBox="0 0 24 24"><path d="M20 15a9 9 0 0 1-11-11 9 9 0 1 0 11 11Z"/></symbol><symbol id="g-sun" viewBox="0 0 24 24"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></symbol><symbol id="g-tag" viewBox="0 0 24 24"><path d="M3 4h9l9 9-8 8-10-10zM7 8h.1"/></symbol><symbol id="g-tick" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol></defs></svg>
+<div id="stage"><aside>
+<div class="flex spread brandTop"><span class="brand"><b>So</b>Hub <small>ATELIER</small></span><button class="single theme" aria-label="Thème sombre"></button></div>
+<h1>Arborescences</h1><p>Une même vue pour les éléments partagés par les agents.</p>
+<nav aria-label="Exemples"><button data-case="sessions"><svg aria-hidden="true"><use href="#g-server"/></svg>Sessions</button><button data-case="plan"><svg aria-hidden="true"><use href="#g-bulletList"/></svg>Plan</button><button data-case="dossiers"><svg aria-hidden="true"><use href="#g-folder"/></svg>Dossiers</button></nav>
+<div class="tools"><button id="pictures" role="switch" aria-checked="true"><i class="switch"></i>Icônes</button><button id="library"><svg aria-hidden="true"><use href="#g-branch"/></svg>Bibliothèque</button><button class="single theme" id="night" aria-label="Thème sombre"></button></div>
+<div id="hint"></div></aside>
+<div id="chat">
+<header><svg aria-hidden="true"><use href="#g-leftArrow"/></svg><div><strong>ADP SoHub Codex</strong><small><i class="dot"></i>Disponible</small></div><div class="right"><svg aria-hidden="true"><use href="#g-sidePanel"/></svg></div></header>
+<main><article class="mine"><p id="question"></p><time>14:02 <svg aria-hidden="true"><use href="#g-tick"/></svg></time></article>
+<article class="answer"><p id="answer"></p><div class="treeHead"><b id="heading"></b><button id="open" aria-label="Agrandir l’arborescence"><svg aria-hidden="true"><use href="#g-expand"/></svg><span>Agrandir</span></button></div><div class="tree" id="inline"></div><time>14:03</time></article></main>
+<footer><svg aria-hidden="true"><use href="#g-plus"/></svg><div class="input">Message</div><svg aria-hidden="true"><use href="#g-microphone"/></svg><div class="send"><svg aria-hidden="true"><use href="#g-upArrow"/></svg></div></footer>
+</div></div>
+<dialog id="detail" aria-labelledby="modalName"><div class="sheet"><div class="bar flex"><h2 id="modalName"></h2><button class="single" id="exit" aria-label="Fermer"><svg aria-hidden="true"><use href="#g-cross"/></svg></button></div>
+<p class="legend" id="caption"></p><label class="search"><svg aria-hidden="true"><use href="#g-magnifier"/></svg><input type="search" id="query"></label>
+<div class="smallTools flex spread"><span id="results"></span><button id="fold">Tout déplier</button></div>
+<div class="scroll"><div class="tree" id="large"></div><div id="gallery"></div><p class="empty" hidden>Aucun résultat</p></div>
+<button class="close" id="closeSheet">Fermer</button></div></dialog>
+<script>const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
+const glyph=(id,className='')=>'<svg aria-hidden="true" class="'+className+'"><use href="#g-'+id+'"/></svg>';
+const groups={
+ 'Structure et contenu':{branch:'Arborescence',folder:'Dossier',sheet:'Document',cube:'Composant',tag:'Étiquette',landscape:'Image',archiveBox:'Archive',codeBracket:'Code',bulletList:'Liste',checklist:'Tâches',clipboard:'Presse-papiers',textCursor:'Texte'},
+ 'Appareils et services':{server:'Serveur',monitor:'Ordinateur',device:'Téléphone',terminal:'Terminal',cylinder:'Base de données',person:'Personne',checkedShield:'Protection',dialPanel:'Tableau de bord',sliderPanel:'Réglages'},
+ 'Messages et médias':{speechBubble:'Discussion',envelope:'Courrier',camera:'Appareil photo',microphone:'Microphone',smile:'Émoticône',playScreen:'Lecteur',bentArrow:'Réponse',outboxArrow:'Partage',inboxArrow:'Réception'},
+ 'États et commandes':{tick:'Validation',circledI:'Information',clock:'Temps',lightningBolt:'Éclair',play:'Lecture',pause:'Pause',circledSquare:'Arrêt',powerButton:'Alimentation',circularArrow:'Actualisation',eraser:'Gomme',trashCan:'Corbeille',sun:'Soleil',moon:'Lune'},
+ 'Navigation':{sidePanel:'Volet',expand:'Agrandissement',magnifier:'Recherche',plusMagnifier:'Zoom',plus:'Plus',cross:'Croix',upArrow:'Flèche haut',downArrow:'Flèche bas',leftArrow:'Flèche gauche',uTurnArrow:'Retour',outwardArrow:'Flèche oblique',downChevron:'Chevron',doubleChevron:'Double chevron'}
+};
+const titles=Object.assign({},...Object.values(groups));
+const leaf=(name,icon,tag,detail)=>({name,icon,tag,detail});
+const branch=(name,icon,children,expanded=false)=>({name,icon,children,expanded});
+const samples={
+ sessions:{title:'Sessions par machine',q:'Où tournent mes agents ?',a:'Deux sessions sont disponibles sur la FORGE. Sur Hyperion, M01 est hors ligne.',hint:'Icônes et statuts',help:'Les traits montrent les liens. Déplie une machine pour voir ses agents. Les statuts sont fictifs.',icons:true,items:[
+ branch('FORGE','server',[leaf('ADP SoHub Codex','terminal','En ligne'),leaf('ADP OS Claude','terminal','En ligne')],true),
+ branch('Hyperion','monitor',[leaf('M01 SIW Claude','terminal','Hors ligne')],true)]},
+ plan:{title:'Ordre du jour',q:'Montre-moi les sujets de la réunion.',a:'J’ai regroupé les sujets en trois parties. Le point sur les essais Android reste à trancher.',hint:'Lecture sans icônes',help:'Les embranchements et les libellés suffisent. Le même affichage convient à un sommaire, un organigramme ou un découpage en lots.',icons:false,items:[
+ branch('Bilan','checklist',[leaf('Retours utilisateurs','speechBubble'),leaf('Mesures de performance','dialPanel')]),
+ branch('Décisions','checkedShield',[leaf('Essais Android','device'),leaf('Périmètre de la prochaine version','tag')],true),
+ branch('Prochaines étapes','bulletList',[leaf('Répartition des tâches','person'),leaf('Planning de recette','clock')])]},
+ dossiers:{title:'Contenu du projet',q:'Où sont les maquettes et les tests ?',a:'Les écrans sont dans design. Les parcours de test sont rangés à part, dans tests.',hint:'Branches imbriquées',help:'Agrandis la vue et cherche « Android ». Les parents restent affichés. L’exemple présente les noms transmis, sans accès aux fichiers.',icons:true,items:[
+ branch('SoHub','cube',[
+ branch('design','folder',[leaf('Chat mobile.svg','landscape'),leaf('Parcours Android.pdf','sheet')],true),
+ branch('tests','folder',[branch('Android','folder',[leaf('Notifications','checklist'),leaf('Démarrage à froid','checklist')]),branch('Web','folder',[leaf('Navigation','checklist'),leaf('Éditeur','checklist')])]),
+ branch('docs','folder',[leaf('Installation.md','sheet'),leaf('Protocole.md','sheet')]),leaf('README.md','sheet')],true)]}
+};
+const flatten=xs=>xs.flatMap(x=>[x,...flatten(x.children||[])]);
+const norm=t=>t.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+let sample,expanded,icons,library=false;
+const detail=$('#detail'),query=$('#query'),fold=$('#fold');
+function show(mode){
+ if(!Object.hasOwn(samples,mode))mode='sessions';
+ sample=structuredClone(samples[mode]);icons=sample.icons;
+ expanded=new Set(flatten(sample.items).filter(x=>x.expanded));
+ $('#question').textContent=sample.q;$('#answer').textContent=sample.a;$('#heading').textContent=sample.title;
+ $('#hint').innerHTML='<b>'+sample.hint+'</b>'+sample.help;
+ $$('nav button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.case===mode)));
+ draw();
+}
+function draw(){
+ const big=detail.open && !library;
+ const filter=big?norm(query.value.trim()):'';
+ const hit=x=>norm(x.name).includes(filter);
+ const relevant=x=>hit(x)||x.children?.some(relevant);
+ function list(items,parentMatch=false){
+   const ul=document.createElement('ul');
+   for(const node of items){
+     if(!parentMatch&&!relevant(node))continue;
+     const li=document.createElement('li');
+     const button=!!node.children;
+     const row=document.createElement(button?'button':'div');
+     const open=button&&(filter.length>0||expanded.has(node));
+     row.className='row';
+     if(button){
+       row.setAttribute('aria-expanded',String(open));row.setAttribute('aria-label',node.name);
+       row.innerHTML=glyph('downChevron','arrow');
+       row.onclick=()=>{
+         if(filter){query.value='';for(const ancestor of flatten(sample.items))if(ancestor.children&&flatten(ancestor.children).includes(node))expanded.add(ancestor)}
+         if(open)expanded.delete(node);else expanded.add(node);
+         draw();
+         (big?$('#large'):$('#inline')).querySelectorAll('button').forEach(b=>{if(b.node===node)b.focus({preventScroll:true})});
+       };row.node=node;
+     }
+     if(icons&&node.icon)row.insertAdjacentHTML('beforeend',glyph(node.icon,'node node-'+node.icon));
+     const text=document.createElement('span');text.className='name';text.textContent=node.name;row.append(text);
+     if(node.tag)row.insertAdjacentHTML('beforeend','<span class="tag '+(node.tag==='Hors ligne'?'off':'')+'"><i class="dot"></i>'+node.tag+'</span>');
+     if(button&&!filter)row.insertAdjacentHTML('beforeend','<span class="count">'+node.children.length+'</span>');
+     li.append(row);if(open)li.append(list(node.children,parentMatch||hit(node)));ul.append(li);
+   }
+   return ul;
+ }
+ const target=big?$('#large'):$('#inline');
+ target.classList.toggle('plain',!icons);target.replaceChildren(list(sample.items));
+ $('#pictures').setAttribute('aria-checked',String(icons));
+ if(big){
+   const nodes=flatten(sample.items),n=nodes.filter(hit).length;
+   $('#results').textContent=n+(filter?' résultat':' élément')+(n===1?'':'s');
+   fold.hidden=!!filter;fold.textContent=nodes.some(x=>x.children&&!expanded.has(x))?'Tout déplier':'Tout replier';
+   $('.empty').hidden=!!n;
+ }
+}
+function catalog(){
+ const needle=norm(query.value.trim());
+ const box=$('#gallery');box.replaceChildren();let n=0;
+ for(const [name,icons] of Object.entries(groups)){
+   const tiles=Object.entries(icons).filter(([id,label])=>norm([id,label,name].join(' ')).includes(needle));
+   if(!tiles.length)continue;
+   n+=tiles.length;
+   box.insertAdjacentHTML('beforeend','<h3>'+name+'</h3><div class="catalog">'+tiles.map(([id,label])=>'<button class="tile" aria-pressed="'+String(icons&&sample.items[0].icon===id)+'" data-glyph="'+id+'">'+glyph(id)+'<b>'+label+'</b><code>'+id+'</code></button>').join('')+'</div>');
+ }
+ $('#results').textContent=n+' icône'+(n===1?'':'s');$('.empty').hidden=!!n;
+}
+function modal(isLibrary){
+ library=isLibrary;query.value='';$('#large').hidden=library;$('#gallery').hidden=!library;
+ $('#modalName').textContent=library?'Bibliothèque d’icônes':sample.title;
+ $('#caption').hidden=!library;
+ query.placeholder=library?'Rechercher une icône':'Rechercher un élément';query.setAttribute('aria-label',query.placeholder);
+ if(library){
+   $('#caption').textContent='Essaie une icône sur « '+sample.items[0].name+' ». Chaque élément peut avoir son propre dessin ou rester sans icône.';
+   fold.textContent='Sans icône';
+ }else{fold.textContent='Tout déplier'}
+ fold.hidden=false;detail.showModal();$('.scroll').scrollTop=0;library?catalog():draw();
+}
+$('#pictures').onclick=()=>{icons=!icons;draw()};
+$('#library').onclick=()=>modal(true);$('#open').onclick=()=>modal(false);
+$('#exit').onclick=$('#closeSheet').onclick=()=>detail.close();
+detail.onclose=()=>{library=false;query.value='';draw()};
+query.oninput=()=>{library?catalog():draw();$('.scroll').scrollTop=0};
+function chooseIcon(id){
+ sample.items[0].icon=id;
+ icons=true;
+ detail.close();
+}
+$('#gallery').onclick=event=>{
+ const choice=event.target.closest('button[data-glyph]');
+ if(choice)chooseIcon(choice.dataset.glyph);
+};
+fold.onclick=()=>{
+ if(library){chooseIcon(null);return}
+ const branches=flatten(sample.items).filter(x=>x.children);
+ expanded=branches.some(x=>!expanded.has(x))?new Set(branches):new Set();
+ draw();
+};
+function theme(dark){
+ document.documentElement.dataset.mode=dark?'dark':'light';
+ $$('.theme').forEach(b=>{b.innerHTML=glyph(dark?'sun':'moon');b.setAttribute('aria-label',dark?'Thème clair':'Thème sombre');b.onclick=()=>theme(!dark)});
+}
+theme(matchMedia('(prefers-color-scheme: dark)').matches);
+$$('nav button').forEach(b=>b.onclick=()=>{if(location.hash==='#'+b.dataset.case)show(b.dataset.case);else location.hash=b.dataset.case});
+function route(){if(detail.open)detail.close();const view=location.hash.slice(1);show(view);if(view==='icones')modal(true)}
+window.onhashchange=route;route();
+</script></body></html>

@@ -62,6 +62,8 @@ $connection = static function () use ($offers, $escape, $label) {
     <script defer src="/app/spoken.js"></script>
     <script defer src="/app/preferences.js"></script>
     <?php if (!$managing): ?><script defer src="/app/messages.js"></script>
+    <script defer src="/app/trees.js"></script>
+    <link rel="stylesheet" href="/app/trees.css">
     <script defer src="/app/emoji-data.js"></script>
     <script defer src="/app/emoji-picker.js"></script>
     <script defer src="/app/reactions.js"></script>

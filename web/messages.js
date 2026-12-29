@@ -525,6 +525,10 @@ const messageView = (() => {
             body = content;
             const group = item.actions && !item.form && actions(item.actions);
             if (group) body.after(group);
+            if (item.tree && !item.form && !item.actions) {
+                const tree = messageTree.view(chat,item);
+                if (tree) body.after(tree);
+            }
         } else bubble.classList.add('pendingMessage');
         // The authorized history redraw supplies the body. Keep the same modal
         // and subview, even when other messages arrive in the same batch.

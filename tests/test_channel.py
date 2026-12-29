@@ -147,6 +147,7 @@ class Channel(unittest.TestCase):
             self.assertIn('reason and next action', help_text)
             self.assertIn('cancelled after confirming', help_text)
         self.assertIn('operation', tools['sohub_post']['inputSchema']['properties'])
+        self.assertIn('tree', tools['sohub_post']['inputSchema']['properties'])
         self.assertIn('sohub_plan.plan.lots[].style: regular, opening', status['content'][0]['text'])
         args = dict(contact=self.contact, request=str(uuid.uuid4()), expires_at='2030-01-01T00:00:00Z',
                     reply=self.packet['message'], message='Answer')

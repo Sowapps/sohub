@@ -361,7 +361,7 @@ function historyRows(chat,result,head) {
             operation:item.content?.operation, caption: item.content?.caption, parts: item.content?.parts, replySources: item.reply_sources,
             approval: item.content?.answers?.[0]?.id === 'decision' && item.content.answers[0].values?.[0] === 'GO',
             decision:questionBoard.decision(item.content?.answers),
-            actions:item.content?.actions, form: item.content?.form, questionUntil: item.question_until, answeredBy: item.answered_by,
+            tree:item.content?.tree, actions:item.content?.actions, form: item.content?.form, questionUntil: item.question_until, answeredBy: item.answered_by,
             observed: item.observed_as, superseded:item.superseded,
             id: item.id, replyTo: item.in_reply_to, task:item.task,
             text:item.task && window.SoHubActions ? window.SoHubActions.summary(item.task) : item.content?.text,
@@ -469,6 +469,7 @@ function renderChat() {
     if (!$('#threadDrawer')?.open) attachments.resetPreviews();
     const visible = new Map(active.history.map(item => [item.id, item]));
     reactions.reconcile(visible);
+    messageTree.reconcile(active, visible);
     const revisions = questionBoard.revisions(active), plans = new Map();
     // Removing a focused field dismisses the mobile keyboard even if focus is restored.
     const focused = document.activeElement?.closest('.questionCard')?.closest('article');
@@ -664,6 +665,7 @@ function select(point, previous = null, touch = false, firstUnread = null) {
     }
     if (!active) listScroll = document.scrollingElement.scrollTop;
     enter($('#conversation'), 'arriving');
+    $('#treeSheet')?.close();
     recovery.leave(active);
     active = chats.get(point.id);
     active.visit = Symbol();
@@ -816,6 +818,7 @@ async function syncHistory(older = false, background = false, supplement = false
                 reactions.leave();
                 $('#sessionDetails')?.close();
                 $('#messageOptions')?.close();
+                $('#treeSheet')?.close();
                 $('#mediaDialog')?.close();
                 $('#agentActions')?.close();
                 document.dispatchEvent(new Event('sohub-contact'));
@@ -850,6 +853,7 @@ async function syncHistory(older = false, background = false, supplement = false
             reactions.leave();
             $('#threadDrawer')?.close();
             $('#messageOptions')?.close();
+            $('#treeSheet')?.close();
             $('#mediaDialog')?.close();
             $('#agentActions')?.close();
             if (chat.reply && chat.history.some(row=>row.id === chat.reply && row.earlier)) chat.reply = null;
@@ -968,6 +972,7 @@ async function syncHistory(older = false, background = false, supplement = false
             holdActivity(chat.point.activity);
             showActivity();
             reactions.leave();
+            $('#treeSheet')?.close();
             if (typeof forgetPreview==='function') forgetPreview(chat.point.id);
         }
         // A refused read withdraws the rows that only the preload had shown.
@@ -1305,6 +1310,7 @@ function directory(name) {
     if (change && !navigator.onLine) return;
     if (active) reactions.leave();
     $('#messageOptions')?.close();
+    $('#treeSheet')?.close();
     recovery.leave(active);
     $('#threadDrawer')?.close();
     $('#agentActions')?.close();

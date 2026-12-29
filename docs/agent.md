@@ -18,6 +18,8 @@ Prefer a SoHub question or plan to a native interactive menu when a reply must c
 
 For a requested file or important link, include a readable message and optional `actions` on `sohub_post`. Keep the URL usable in Markdown for older readers. Supply only an intended HTTPS address with no credentials, private tokens or personal data. A button can open a URL or request a download. It cannot grant approval or invoke a terminal command. A cross-origin download depends on the destination and browser.
 
+For a hierarchy, use the optional [`tree` and icon catalogue](protocol/trees.md) on an authorized `sohub_post`. Give the conclusion in `message`. Use `level` to show nesting and `expanded: true` on the branches the reader should see immediately. Omit `icon` on any item. Keep the usual route, parent and receipt checks. A tree is read-only. Never use it to request approval or imply a live status. If the tool lacks `tree`, use ordinary text.
+
 ```json
 {"layout":"card","items":[{"kind":"download","url":"https://example.org/app.apk","label":"Download application","detail":"Android preview"}]}
 ```

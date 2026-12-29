@@ -1,5 +1,9 @@
 # Visual system · proposal
 
+## [Message trees](arborescences.html)
+
+Use the message surface and a thin divider above the title. Align curved connectors with the disclosure chevrons. Keep an optional 18 px [drawing](arborescences.html#icones) next to its label and a direct child count at the far edge. Branches have a 44 px target. Wrap long names. In the [expanded view](trees-r37.md), keep search, counts and close controls outside the scrolling list.
+
 ## [Conversation and notices](day-r35-alerts.html)
 
 Reuse the message typography and width in the first view. Use the existing work line for the plan phase. For foreground notices use a single line, a session name with client suffix, a short label and one drawing. Use the checklist for a pending answer, the download arrow for a shared file, and the speech bubble for a message. Keep the timed close ring separate. Ellipsize only the session stem. Keep a labelled native select in personal preferences.
