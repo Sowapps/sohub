@@ -129,6 +129,49 @@ module.exports = async function remote(context,base,cycles=1) {
         await opened;
         await page.locator('#back:not([data-new])').waitFor();
         assert.equal(unopened().length,0);
+        // A controlled tab may already be showing the other Studio. The
+        // discovery message carries no contact, only its private port does.
+        const tap = (contact,scope=view,permission=false)=>page.evaluate(async destination=>{
+            const worker = navigator.serviceWorker;
+            const controller = new MessageChannel(), handoff = new MessageChannel();
+            Object.defineProperty(worker,'controller',{value:controller.port1,configurable:true});
+            try {
+                return await new Promise((resolve,reject)=>{
+                    const timeout=setTimeout(()=>reject(Error('Missing notification handoff')),2000);
+                    handoff.port1.onmessage = ({data})=>{
+                        if (data.view===document.body.dataset.scope) return handoff.port1.postMessage(destination);
+                        clearTimeout(timeout);
+                        resolve(data.accepted);
+                    };
+                    worker.dispatchEvent(new MessageEvent('message',{source:controller.port1,
+                        data:{type:'sohub-notice-window'},ports:[handoff.port2]}));
+                });
+            } finally {
+                delete worker.controller;
+                for (const pair of [controller,handoff]) { pair.port1.close(); pair.port2.close(); }
+            }
+        },{view:scope,contact,permission});
+        assert.equal(await tap(a,id()),false);
+        assert.equal(await page.evaluate(()=>active.point.id),b);
+        await hidden(true);
+        assert.equal(await tap(a),true);
+        assert.deepEqual(await page.evaluate(()=>[active?.point.id??null,pendingDestination]),[null,a]);
+        await hidden(false);
+        await page.waitForFunction(id=>active?.point.id===id && !active.syncing,a);
+        await draft.fill('Still here');
+        await page.evaluate(()=>{
+            window.noticeActions = [];
+            document.addEventListener('sohub-permission-notice',()=>window.noticeActions.push(active.point.id));
+        });
+        assert.equal(await tap(a,view,true),true);
+        await page.waitForFunction(()=>!pendingDestination);
+        assert.deepEqual(await page.evaluate(()=>window.noticeActions),[],'A cleared permission cannot reopen');
+        assert.equal(await draft.inputValue(),'Still here');
+        assert.equal(await tap(b),true);
+        await page.waitForFunction(id=>active?.point.id===id,b);
+        assert.equal(new URL(page.url()).hash,'');
+        assert.equal(await draft.inputValue(),'');
+        console.log('Same-label tabs, background tap, expired action and active draft preserved');
         await page.goBack();
         await page.locator('#directory').waitFor();
         reject=true;

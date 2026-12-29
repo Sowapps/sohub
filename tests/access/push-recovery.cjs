@@ -6,6 +6,61 @@ const fs = require('node:fs');
 const source = fs.readFileSync(__dirname + '/../../web/install.js', 'utf8');
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
+// Keep the app's route, suspension guards, permission freshness and install
+// listener. Substitute the directory response, rendering and browser chrome.
+async function destinations() {
+    const [a,b]=[crypto.randomUUID(),crypto.randomUUID()];
+    const peers=[a,b].map(id=>({id,name:'Studio'}));
+    peers[1].activity={state:'permission',observed_at:new Date().toISOString()};
+    const opened=[], reviews=[], reads=[], handlers={};
+    const node={value:'',dataset:{view:'contacts'},addEventListener(){}};
+    const context=vm.createContext({
+        URLSearchParams,Event,opened,peers,reads,
+        location:{hash:'#view=phone&contact='+b+'&permission=1',pathname:'/app/'},
+        history:{replaceState(state){this.state=state;},pushState(state){this.state=state;}},
+        window:{addEventListener(){},setInterval(){}},outbox:{bind(){}},
+        document:{body:{dataset:{scope:'phone',copy:'{}',operations:'["contacts.list","messages.list"]'}},
+            querySelector:key=>key==='#install'?null:node,querySelectorAll:()=>[],addEventListener(){},
+            dispatchEvent:event=>reviews.push(event.type)},
+        navigator:{onLine:true,serviceWorker:{controller:{},register:async()=>{},
+            addEventListener:(key,handler)=>{ handlers[key]=handler; }}}
+    });
+    const file = name=>fs.readFileSync(__dirname+'/../../web/'+name+'.js','utf8');
+    vm.runInContext(file('live'),context);
+    vm.runInContext(file('app')+`
+        function directory(name){view=name;active=null;}
+        function select(point){active={point};opened.push(point.id);}
+        function network(){}
+        function controls(){}
+        function showActivity(){}
+        function syncHistory(){}
+        async function request(path){reads.push(path);return {items:peers};}
+    `,context);
+    vm.runInContext(source,context);
+    await settle();
+    assert.deepEqual(opened,[b]);
+    assert.deepEqual(reviews,['sohub-permission-notice']);
+    assert.equal(context.history.state.notice,undefined);
+    const replies=[];
+    const port={close(){},postMessage:message=>replies.push(JSON.stringify(message))};
+    const probe={ports:[port],data:{type:'sohub-notice-window'}};
+    handlers.message({...probe,source:{}});
+    assert.equal(replies.length,0);
+    handlers.message({...probe,source:context.navigator.serviceWorker.controller});
+    assert.deepEqual(replies,['{"view":"phone"}']);
+    peers[1].activity.observed_at=new Date(Date.now()-20000).toISOString();
+    port.onmessage({data:{view:'phone',contact:b,permission:true}});
+    await settle();
+    assert.equal(reviews.length,1,'A stale observation cannot open a permission review');
+    context.openNotification({view:'other',contact:a});
+    context.openNotification({view:'phone',contact:crypto.randomUUID()});
+    await settle();
+    assert.deepEqual(opened,[b]);
+    assert.equal(reads.length,3);
+    assert(reads.every(path=>path.startsWith('contacts.list.v1?')),'Never redirect an obsolete tap through a successor');
+    console.log('Cold permission tap, controller isolation, stale sample and missing target passed');
+}
+
 async function open({permission='granted', subscribed=true, rights=['messages.inbox','messages.receive']} = {}) {
     const listeners = {}, posts = [];
     const listen = (name, callback) => { (listeners[name] ??= []).push(callback); };
@@ -29,6 +84,7 @@ async function open({permission='granted', subscribed=true, rights=['messages.in
 }
 
 (async () => {
+    await destinations();
     const page = await open();
     const expected = {url:'/app/push', view:'view', action:'recover', endpoint:'device'};
     assert.deepEqual(page.posts, [expected]);

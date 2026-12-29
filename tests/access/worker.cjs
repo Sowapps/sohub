@@ -4,14 +4,23 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const listeners = {};
 const alerts = [];
+const visible = new Set();
 const hints = [];
 const opened = [];
 let result = {}, endpoint='test', calls=0, responses=[];
 const registration = {
     pushManager: {getSubscription: async () => ({endpoint})},
-    showNotification: async (name, value) => alerts.push({name, ...value})
+    getNotifications: async () => [...visible],
+    showNotification: async (name, value) => {
+        for (const prior of visible) if (prior.tag===value.tag) prior.close();
+        const notice = {name,...value,close:()=>visible.delete(notice)};
+        visible.add(notice);
+        alerts.push(notice);
+    }
 };
-const self = {registration, addEventListener: (name, callback) => { listeners[name] = callback; }};
+const self = {location:{origin:'https://hub.test'},registration, addEventListener: (name, callback) => { listeners[name] = callback; }};
+const checks=[];
+let flags=[];
 const wakes=[], saved=new Map();
 const storage = {put:async(k,v)=>saved.set(k,await v.text()), delete:async k=>saved.delete(k)};
 const context = {
@@ -21,9 +30,14 @@ const context = {
         assert(!options.includeUncontrolled);
         return ['visible','hidden'].map(visibilityState=>({visibilityState,
             postMessage:message=>hints.push([visibilityState,JSON.stringify(message)])}));
-    }}, URLSearchParams,
-    AbortSignal, setTimeout:fn=>fn(),
+    }}, URL, URLSearchParams, MessageChannel,
+    AbortSignal, setTimeout:fn=>setTimeout(fn,15), clearTimeout,
     fetch: async (_,options) => {
+        if (JSON.parse(options.body).action==='current') {
+            checks.push([options.headers['X-SoHub-View'],JSON.parse(options.body)]);
+            if (flags===null) throw Error('Offline');
+            return {status:200,json:async()=>({current:flags})};
+        }
         wakes.push(JSON.parse(options.body).request_id);
         calls++;
         const status=responses.shift()??200;
@@ -78,7 +92,8 @@ function fire(name, notification) {
     assert.equal(alerts.length,2);
     assert.equal(alerts[1].name,result.name);
     assert.equal(hints.length,1);
-    assert.notEqual(alerts[0].tag,alerts[1].tag);
+    assert.equal(alerts[0].tag,alerts[1].tag);
+    assert.deepEqual([...visible],[alerts[1]]);
     assert.equal(alerts[1].renotify,true);
     await fire('notificationclick', {...alerts[0], close() {}});
     assert.deepEqual(opened, ['/app/#view=viewer&contact=peer']);
@@ -98,10 +113,11 @@ function fire(name, notification) {
 
     endpoint='test'; responses=[];
     result = {name:'Orion Claude',title:'Your reply is needed', contact:'peer', view:'viewer', reply:true};
+    flags=[false,true];
     await fire('push');
     assert.equal(alerts.at(-1).name,result.name);
     assert.equal(hints.length,2);
-    assert.equal(alerts.at(-1).tag,'peer:reply');
+    assert.equal(alerts.at(-1).tag,'peer');
     assert.equal(alerts.at(-1).renotify,true);
 
     // An operation always opens the exact view and contact from its wake,
@@ -127,6 +143,7 @@ function fire(name, notification) {
         await fire('notificationclick',{...notice,close(){}});
         assert.equal(opened.at(-1),'/app/#view=phone&contact=work');
     }
+    flags=[true];
     const count = alerts.length;
     for (const partial of [{contact:'work'},{view:'phone'}]) {
         result = {...partial, phase:'result'};
@@ -137,7 +154,7 @@ function fire(name, notification) {
     await fire('push');
     assert.equal(alerts.at(-1).icon,'/app/notice-quota.png');
     assert.equal(alerts[1].icon,'/app/notice-permission.png');
-    assert.equal(alerts.find(a=>a.tag==='peer:reply').icon,'/app/notice-reply.png');
+    assert.equal(alerts.find(a=>a.body==='Your reply is needed').icon,'/app/notice-reply.png');
     assert(alerts.every(a=>a.badge==='/app/notice-sh.png'));
     for (const file of new Set(alerts.flatMap(a=>[a.icon,a.badge]))) {
         const png = fs.readFileSync(__dirname+'/../../web/'+file.split('/').pop());
@@ -146,6 +163,88 @@ function fire(name, notification) {
         assert.equal(png.readUInt32BE(20),size);
     }
     console.log('Work phases, generic artwork fallback and exact click destinations checked');
+
+    // A worker restart loses in-memory hints. The registration remains the
+    // source of truth, even for an old split tag or a successful deferred receipt.
+    const active = contact=>[...visible].filter(item=>item.data.contact===contact);
+    const question = active('peer')[0];
+    result = {name:question.name,title:'Update',view:'viewer',contact:'peer'};
+    flags=[true,true];
+    await fire('push');
+    assert.deepEqual(active('peer'),[question]);
+    assert.deepEqual(checks.at(-1),['viewer',{action:'current',endpoint:'test',
+        notices:[{contact:'peer',kind:'reply'},{contact:'peer',kind:'message'}]}]);
+    flags=null;
+    await fire('push');
+    assert.deepEqual(active('peer'),[question],'A network error cannot displace an action');
+    flags=[false,true];
+    await fire('push');
+    assert.equal(active('peer')[0].body,'Update');
+    assert.equal(active('work').length,1);
+    assert.equal(active('work')[0].icon,'/app/notice-result.png');
+    visible.clear();
+    const legacy={tag:'peer:permission',data:{view:'viewer',contact:'peer'},close:()=>visible.delete(legacy)};
+    visible.add(legacy);
+    flags=[true,true];
+    await fire('push');
+    assert.deepEqual([...visible],[legacy]);
+    result.intervention=true;
+    await fire('push');
+    assert.deepEqual([...visible],[alerts.at(-1)]);
+    const review = ()=>new Promise(resolve=>listeners.message({waitUntil:resolve,source:{url:'https://hub.test/app/'},
+        data:{type:'sohub-notices'}}));
+    const duplicate={tag:'peer:reply',data:legacy.data,close:()=>visible.delete(duplicate)};
+    visible.add(duplicate);
+    await review();
+    assert.equal(visible.size,1);
+    flags=[false];
+    await review();
+    assert.equal(visible.size,0);
+    assert.equal(checks.at(-1)[1].notices[0].kind,'permission');
+    // Crossed pushes still leave one current action and preserve other conversations.
+    result={name:'Twin',title:'Action',view:'viewer',contact:'one',reply:true};
+    await fire('push');
+    result={name:'Twin',title:'Info',view:'viewer',contact:'one'};
+    flags=[true,true];
+    await Promise.all([fire('push'),fire('push')]);
+    assert.equal(active('one').length,1);
+    assert.equal(active('one')[0].body,'Action');
+    result.contact='two';
+    await fire('push');
+    assert.equal(active('two').length,1);
+    flags=[false,true];
+    await review();
+    assert.equal(active('one').length,0);
+    assert.equal(active('two').length,1);
+    const before=checks.length;
+    listeners.message({data:{type:'sohub-notices'},source:{url:'https://other.test/app/'}});
+    listeners.message({data:{type:'sohub-notices'},source:{url:'https://hub.test/another'}});
+    assert.equal(checks.length,before);
+    console.log('One live notification per contact, action precedence and withdrawal passed');
+
+    const clients = context.clients;
+    const probes=[], visits=[];
+    function tab(view,visibilityState) {
+        return {url:'https://hub.test/app/',visibilityState,focus:async()=>visits.push(view),
+            postMessage(data, [port]) {
+                probes.push(JSON.stringify(data));
+                port.onmessage=event=>{ visits.push(event.data); port.postMessage({accepted:true}); port.close(); };
+                port.postMessage({view});
+            }};
+    }
+    const permission = {data:{view:'viewer',contact:'two'},icon:'https://hub.test/app/notice-permission.png',close(){}};
+    for (const state of ['visible','hidden']) {
+        clients.matchAll=async()=>[tab('another','visible'),tab('viewer',state)];
+        await fire('notificationclick',permission);
+        await new Promise(resolve=>setTimeout(resolve,25));
+        assert.deepEqual(visits.splice(0),['viewer',{view:'viewer',contact:'two',permission:true}]);
+    }
+    assert(probes.every(item=>item==='{"type":"sohub-notice-window"}'));
+    clients.matchAll=async()=>[tab('other','visible')];
+    await fire('notificationclick',permission);
+    assert.equal(opened.at(-1),'/app/#view=viewer&contact=two&permission=1');
+    assert.equal(visits.length,0);
+    console.log('Foreground, background and cold permission routes stay on the exact view');
 
     // Recovery: nothing without permission, nothing new without the server's confirmation.
     const posts=[], subscribed=[];

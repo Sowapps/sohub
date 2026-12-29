@@ -6,12 +6,13 @@ namespace Sowapps\SoHub\Infrastructure;
 
 use PDO;
 use Sowapps\SoHub\Application\Context;
+use Sowapps\SoHub\Application\PushNotices;
 use Sowapps\SoHub\Application\PushRecovery;
 use Sowapps\SoHub\Application\PushSubscriptions;
 use Sowapps\SoHub\Protocol\Fault;
 use Sowapps\SoHub\Protocol\Operation;
 
-final readonly class WebPush implements PushSubscriptions, PushRecovery
+final readonly class WebPush implements PushSubscriptions, PushRecovery, PushNotices
 {
     public function __construct(private Database $db, private PushSender $sender, private string $secret)
     {
@@ -42,7 +43,7 @@ final readonly class WebPush implements PushSubscriptions, PushRecovery
 
     // A fresh permission incident of one exact, current, open session this caller
     // owns and is authorized to see. Anything else, including a cleared state, is no alert.
-    private function intervention(Context $caller, string $skip = '{}', ?string $only = null): ?array
+    private function intervention(Context $caller, string $skip = '{}', ?string $only = null, ?string $contact = null): ?array
     {
         if (!$caller->source || $caller->represented || $caller->delegation
             || !in_array($caller->channel, ['web', 'phone'], true)) {
@@ -56,8 +57,31 @@ final readonly class WebPush implements PushSubscriptions, PushRecovery
                 AND o.closed IS NULL AND a.state = 'permission' AND a.intervention IS NOT NULL
                 AND a.observed_at >= statement_timestamp() - interval '15 seconds'
                 AND a.intervention <> ALL(?::uuid[]) AND a.intervention = coalesce(?::uuid, a.intervention)
+                AND o.contact = coalesce(?::uuid, o.contact)
             ORDER BY a.observed_at DESC, a.intervention LIMIT 1
-            SQL, [$caller->id, $caller->organization, $caller->actor, $caller->source, $skip, $only])->fetch(PDO::FETCH_ASSOC) ?: null;
+            SQL, [$caller->id, $caller->organization, $caller->actor, $caller->source, $skip, $only, $contact])->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    public function current(string $context, string $endpoint, array $notices): array
+    {
+        if (!PushSender::origin($endpoint)) throw Fault::invalid();
+        return $this->db->transaction(function () use ($context, $endpoint, $notices) {
+            $caller = $this->authorized($context);
+            if (!$this->db->run('SELECT 1 FROM web_push WHERE fingerprint = ? AND context_id = ?',
+                [hash('sha256', $endpoint), $context])->fetchColumn()) return array_fill(0, count($notices), false);
+            $inbox = new WebInbox($this->db);
+            $current = [];
+            foreach ($notices as ['contact'=>$contact, 'kind'=>$kind]) {
+                if ($kind === 'permission') {
+                    $current[] = $this->intervention($caller, contact:$contact) !== null;
+                    continue;
+                }
+                $item = $inbox->pending($caller, peer:$contact, alertsOnly:true,
+                    newest:true, questionsOnly:$kind==='reply', displayed:true)['items'][0] ?? null;
+                $current[] = $item && ($item['reply'] ? 'reply' : ($item['phase'] ?? 'message')) === $kind;
+            }
+            return $current;
+        });
     }
 
     private function seal(string $endpoint): string

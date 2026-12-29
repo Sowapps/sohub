@@ -2,15 +2,22 @@
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
 declare(strict_types=1);
 
-use Sowapps\SoHub\Application\{CaptureRequests, Context, LiveSubscriptions, PushRecovery, PushSubscriptions};
+use Sowapps\SoHub\Application\{CaptureRequests, Context, LiveSubscriptions, PushNotices, PushRecovery, PushSubscriptions};
 use Sowapps\SoHub\Http\{Api, Web};
 use Sowapps\SoHub\Protocol\{Fault, Operation};
 use Symfony\Component\HttpFoundation\Request;
 
-$push = new class implements PushSubscriptions, PushRecovery {
+$push = new class implements PushSubscriptions, PushRecovery, PushNotices {
     public array $calls = [];
     public array $recoveries = [];
     public array $wakes = [];
+    public array $checks = [];
+
+    public function current(string $context, string $endpoint, array $notices): array
+    {
+        $this->checks[] = [$context,$endpoint,$notices];
+        return [true,false];
+    }
 
     public function recover(string $context, string $endpoint, string $previous = ''): array
     {
@@ -41,11 +48,11 @@ $live = new class implements LiveSubscriptions {
 };
 $origin = 'https://hub.test';
 $web = new Web($f->registry, $f, $origin, $push, live: $live);
-$browser = static fn (string $view, ?string $action = null) => $web->handle(Request::create(
+$browser = static fn (string $view, ?string $action = null, array $extra = []) => $web->handle(Request::create(
     $origin.($action ? '/app/push' : '/app/live'), $action ? 'POST' : 'GET', server: [
         'HTTP_AUTHORIZATION' => 'Bearer test-web-phone', 'HTTP_ORIGIN' => $origin,
         'HTTP_X_SOHUB_VIEW' => $view, 'CONTENT_TYPE' => 'application/json',
-    ], content: $action ? json_encode(['action' => $action, 'endpoint' => 'https://push.test/device']) : null));
+    ], content: $action ? json_encode(['action' => $action, 'endpoint' => 'https://push.test/device'] + $extra) : null));
 $phone = $f->id('phone');
 $stale = $f->id('other');
 $f->check($browser($stale)->getStatusCode() === 403 && $browser($stale, 'status')->getStatusCode() === 403
@@ -68,6 +75,17 @@ $f->check($worker('recover', ['previous'=>'https://push.test/old'])->getStatusCo
     && $worker('enable')->getStatusCode() === 403 && count($push->calls) === 2,
     'Without a view the worker can recover but never enable, and a stale view cannot recover');
 $wakeId = (string) \Symfony\Component\Uid\Uuid::v4();
+$visible = [['contact'=>$f->id('phone.point'),'kind'=>'message'],['contact'=>$f->id('agent.point'),'kind'=>'permission']];
+foreach ([[], array_fill(0,17,$visible[0]), [['contact'=>'invalid','kind'=>'message']],
+    [['contact'=>$visible[0]['contact'],'kind'=>'content']], [$visible[0]+['extra'=>1]]] as $bad) {
+    $f->check($browser($phone,'current',['notices'=>$bad])->getStatusCode()===400,'Refuse malformed notice checks');
+}
+$f->check($worker('current',['notices'=>$visible])->getStatusCode()===403
+    && $browser($stale,'current',['notices'=>$visible])->getStatusCode()===403 && !$push->checks,
+    'Only the current exact view can revalidate displayed notifications');
+$response = $browser($phone,'current',['notices'=>$visible]);
+$f->check($response->getStatusCode()===200 && json_decode($response->getContent(),true)===['current'=>[true,false]]
+    && $push->checks===[[$phone,'https://push.test/device',$visible]],'The visibility port returns flags only');
 $f->check($worker('wake', ['request_id'=>$wakeId])->getStatusCode() === 200
     && $worker('wake', ['request_id'=>null])->getStatusCode() === 400
     && $browser($stale, 'wake')->getStatusCode() === 403

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Sowapps\SoHub\Http;
 
 use Sowapps\SoHub\Application\LiveSubscriptions;
+use Sowapps\SoHub\Application\PushNotices;
 use Sowapps\SoHub\Application\PushRecovery;
 use Sowapps\SoHub\Application\PushSubscriptions;
 use Sowapps\SoHub\Application\Registry;
@@ -66,7 +67,19 @@ final readonly class Web
                     : new Response('', 404, $headers);
             }
             $endpoint = $data['endpoint'] ?? '';
-            if ($data['action'] === 'recover' || ($data['action'] === 'wake' && array_key_exists('request_id', $data))) {
+            if ($data['action'] === 'current') {
+                if (!$this->push instanceof PushNotices) throw Fault::denied();
+                $notices = $data['notices'] ?? null;
+                if (!is_array($notices) || !array_is_list($notices) || !$notices || count($notices)>16) throw Fault::invalid();
+                foreach ($notices as $item) {
+                    if (!is_array($item) || count($item)!==2 || !is_string($item['contact'] ?? null)
+                        || !Uuid::isValid($item['contact'])
+                        || !in_array($item['kind'] ?? null, ['permission','reply','message','start','progress','result'], true)) {
+                        throw Fault::invalid();
+                    }
+                }
+                $result = ['current'=>$this->push->current($id, $endpoint, $notices)];
+            } elseif ($data['action'] === 'recover' || ($data['action'] === 'wake' && array_key_exists('request_id', $data))) {
                 if (!$this->push instanceof PushRecovery) throw Fault::denied();
                 if ($data['action'] === 'wake') {
                     if (!is_string($data['request_id'])) throw Fault::invalid();
@@ -81,7 +94,7 @@ final readonly class Web
                 $language = $request->getPreferredLanguage(['en', 'fr']);
                 $key = match (true) {
                     !empty($result['quota']) => 'pushQuota',
-                    !empty($result['intervention']) => 'pushPermission',
+                    !empty($result['intervention']) => 'pushPermissionNotice',
                     !empty($result['reply']) => 'pushReply',
                     default => match ($result['phase'] ?? null) {
                         'start' => 'pushWorkStart',

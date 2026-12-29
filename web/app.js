@@ -1337,9 +1337,32 @@ function navigate(name) {
     directory(name);
 }
 let restoring, pendingDestination;
+// A tap identifies one exact contact in the current authenticated view. Drop
+// the launch hint once the directory has revalidated it, including on resume.
+function openNotification(destination) {
+    if (blocked || !destination?.contact || destination.view!==scope ||
+        !rights.includes('contacts.list') || !rights.includes('messages.list')) return;
+    const contact = destination.contact;
+    if (typeof contact!=='string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(contact)) return;
+    const replace = active || history.state?.contact;
+    const reset = view!=='contacts' || $('#search').value;
+    $('#search').value = '';
+    for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+    if (reset || active && active.point.id!==contact) directory('contacts');
+    restoring = null;
+    const state = {scope,contact,notice:destination.permission===true ? 'permission' : 'message'};
+    history[replace ? 'replaceState' : 'pushState'](state,'',location.pathname);
+    void restoreThread(state);
+    return true;
+}
 async function restoreThread(state) {
-    if (!state?.contact || state.scope !== scope || blocked || active || view !== 'contacts'
-        || $('#search').value) return;
+    if (!state?.contact || state.scope !== scope || blocked || $('#search').value
+        || active && (!state.notice || active.point.id!==state.contact)) return;
+    if (view!=='contacts') {
+        if (state.notice && !navigator.onLine) pendingDestination = state.contact;
+        if (!state.notice || !navigator.onLine) return;
+        directory('contacts');
+    }
     pendingDestination = state.contact;
     if (!navigator.onLine || document.hidden || Date.now() < retryAt) return;
     // Notification lookup can be frozen before a conversation is selected.
@@ -1347,7 +1370,8 @@ async function restoreThread(state) {
     const epoch = startRead();
     if (restoring?.contact === state.contact && restoring.epoch === epoch) return;
     const owner = restoring = {contact:state.contact,epoch};
-    const current = ()=>restoring === owner && !lateRead(epoch) && !active && !blocked
+    const previous = active;
+    const current = ()=>restoring === owner && !lateRead(epoch) && active===previous && !blocked
         && pendingDestination===state.contact && history.state?.contact===state.contact
         && view==='contacts' && !$('#search').value;
     let cursor;
@@ -1358,10 +1382,26 @@ async function restoreThread(state) {
             const page = await request('contacts.list.v1?'+query);
             if (!current()) return;
             const point = page.items.find(item=>item.id===state.contact);
-            if (point) return select(point);
+            if (point) {
+                if (!state.notice) return select(point);
+                if (point.archived_at) break;
+                pendingDestination = null;
+                history.replaceState({scope,contact:point.id},'');
+                if (!active) select(point);
+                else {
+                    active.point = point;
+                    controls();
+                    showActivity();
+                    void syncHistory(false,true);
+                }
+                if (state.notice==='permission' && active?.point.id===point.id && activityState(point)==='permission') {
+                    document.dispatchEvent(new Event('sohub-permission-notice'));
+                }
+                return;
+            }
             cursor = page.next_cursor;
         } while (cursor);
-        if (rights.includes('messages.list') && current()) {
+        if (!state.notice && rights.includes('messages.list') && current()) {
             const target = await replacement(state.contact);
             if (!current()) return;
             const live = await successor(state.contact,target,current);
@@ -1373,11 +1413,14 @@ async function restoreThread(state) {
         }
         pendingDestination = null;
         history.replaceState({scope,view},'');
+        if (active) directory(view);
     } catch { /* The next visible refresh retries only this exact pending destination. */ }
     finally { if (restoring === owner) restoring = null; }
 }
 window.addEventListener('popstate',event=>{
     if (blocked) return;
+    // Let the fragment handler check the exact view before leaving this chat.
+    if (location.hash && new URLSearchParams(location.hash.slice(1)).has('contact')) return;
     const state = event.state?.scope === scope ? event.state : null;
     directory(state?.view === 'devices' ? 'devices' : 'contacts');
     $('#title').focus({preventScroll:true});
@@ -1450,7 +1493,7 @@ async function refreshCapabilities(chat) {
 
 function refreshVisible() {
     if (blocked || document.hidden || !navigator.onLine || Date.now() < retryAt) return;
-    if (!active && pendingDestination && history.state?.contact === pendingDestination) void restoreThread(history.state);
+    if (pendingDestination && history.state?.contact === pendingDestination) void restoreThread(history.state);
     if (active) {
         if (!active.sending) refreshCapabilities(active);
         if (!active.sending || waking(active)) syncHistory(false, true);

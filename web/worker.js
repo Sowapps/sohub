@@ -55,6 +55,7 @@ async function rememberRotation(old, next) {
 }
 self.addEventListener('activate', event => {
     event.waitUntil(clients.claim());
+    void ordered(sweep).catch(()=>{});
     // After an update. Never hold back the first page or wakeup for it: the page recovers too.
     void (async () => {
         if (self.Notification?.permission !== 'granted') return;
@@ -101,7 +102,107 @@ async function wakeSubscription() {
         catch { return null; }
     }
 }
-self.addEventListener('push', event => event.waitUntil((async () => {
+// A later wake must not race an older response or a close from another tab.
+let notices = Promise.resolve();
+function ordered(task) {
+    const next = notices.then(task);
+    notices = next.catch(()=>{});
+    return next;
+}
+
+function kindOf(notice) {
+    for (const kind of ['permission','reply','start','progress','result']) {
+        if (notice.icon?.endsWith('/notice-'+kind+'.png') || notice.tag?.endsWith(':'+kind)) return kind;
+    }
+    return 'message';
+}
+const priority = kind=>kind==='permission' ? 2 : kind==='reply' ? 1 : 0;
+const strongest = (a,b)=>priority(kindOf(b))-priority(kindOf(a)) || (b.timestamp||0)-(a.timestamp||0);
+
+async function displayed() {
+    const list = await self.registration.getNotifications?.() || [];
+    return list.filter(item=>item.data?.view && item.data.contact);
+}
+
+// Ask about these visible categories only. No wake consumption, message
+// contents, new destinations or identifiers in the response.
+async function recheck(list,endpoint) {
+    const view = list[0].data.view;
+    try {
+        const response = await fetch('/app/push', {method:'POST', credentials:'same-origin', cache:'no-store',
+            redirect:'error', signal:AbortSignal.timeout(4500),
+            headers:{'Content-Type':'application/json','X-SoHub-View':view},
+            body:JSON.stringify({action:'current',endpoint,notices:list.map(item=>({
+                contact:item.data.contact,kind:kindOf(item)
+            }))})});
+        if ([401,403,404].includes(response.status)) {
+            for (const item of list) item.close();
+            return null;
+        }
+        if (response.status!==200) return null;
+        const {current} = await response.json();
+        if (!Array.isArray(current) || current.length!==list.length || !current.every(flag=>typeof flag==='boolean')) return null;
+        for (const [index,item] of list.entries()) if (!current[index]) item.close();
+        return list.filter((_,index)=>current[index]);
+    } catch { return null; }
+}
+
+async function sweep() {
+    const list = await displayed();
+    if (!list.length) return;
+    const sub = await wakeSubscription();
+    if (!sub) return;
+    for (const view of new Set(list.map(item=>item.data.view))) {
+        const group = list.filter(item=>item.data.view===view);
+        const valid = [];
+        while (group.length) {
+            const current = await recheck(group.splice(0,16),sub.endpoint);
+            if (current) valid.push(...current);
+        }
+        // A previous worker could leave three different tags for one chat.
+        const kept = new Set();
+        for (const item of valid.sort(strongest)) {
+            if (kept.has(item.data.contact)) item.close();
+            else kept.add(item.data.contact);
+        }
+    }
+}
+let reviewing;
+self.addEventListener('message',event=>{
+    if (event.data?.type!=='sohub-notices' || !event.source?.url) return;
+    const from = new URL(event.source.url);
+    if (from.origin===self.location.origin && ['/app/','/app/access'].includes(from.pathname)) {
+        reviewing ??= ordered(sweep).finally(()=>{ reviewing = null; });
+        event.waitUntil(reviewing);
+    }
+});
+
+async function show(alert,endpoint) {
+    const {view,contact,name,title,intervention,reply,phase} = alert;
+    const category = intervention ? 'permission' : reply ? 'reply'
+        : ['start','progress','result'].includes(phase) ? phase : null;
+    const icon = category ? '/app/notice-' + category + '.png' : '/app/icon-192.png';
+    const previous = (await displayed()).filter(item=>item.data.contact===contact);
+    const higher = previous.filter(item=>item.data.view===view && priority(kindOf(item))>priority(category));
+    if (higher.length) {
+        const incoming = {icon,data:{view,contact},close(){}};
+        const current = await recheck([...higher,incoming],endpoint);
+        // An interruption cannot demote a request awaiting a human decision.
+        if (!current || (await wakeSubscription())?.endpoint!==endpoint) return;
+        const keep = current.sort(strongest)[0];
+        if (keep!==incoming) {
+            for (const item of previous) if (item!==keep) item.close();
+            return;
+        }
+    }
+    // Replace the same conversation atomically. Retire legacy split tags too.
+    await self.registration.showNotification(name || 'SoHub',
+        {body:title, badge:'/app/notice-sh.png', icon, tag:contact,
+            renotify:Boolean(intervention || reply), data:{view,contact}});
+    for (const old of previous) if (old.tag!==contact) old.close();
+}
+
+self.addEventListener('push', event => event.waitUntil(ordered(async () => {
     const sub = await wakeSubscription();
     if (!sub) return;
     const request_id = crypto.randomUUID();
@@ -113,6 +214,7 @@ self.addEventListener('push', event => event.waitUntil((async () => {
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({action: 'wake', request_id, endpoint: sub.endpoint})});
             if (response.status===200) { alert=await response.json(); break; }
+            if ([401,403].includes(response.status)) return sweep();
             if (![502,503,504].includes(response.status)) return;
         } catch { /* A network transition can interrupt the wake. Retry the same receipt. */ }
         if (attempt) return;
@@ -120,23 +222,16 @@ self.addEventListener('push', event => event.waitUntil((async () => {
         if ((await wakeSubscription())?.endpoint!==sub.endpoint) return;
     }
     if (!alert || (await wakeSubscription())?.endpoint!==sub.endpoint) return;
-    const {view, contact, name, title, intervention, reply, quota, phase} = alert;
+    const {view, contact, title, intervention, quota} = alert;
     // Keep the status silhouette independent of the large category artwork.
     const badge = '/app/notice-sh.png';
     if (view && quota) return self.registration.showNotification('SoHub',
         {body: title, badge, icon: '/app/notice-quota.png', tag: 'quota', renotify: true, data: {quota: true}});
-    if (!view || !contact) return;
-    const category = intervention ? 'permission' : reply ? 'reply'
-        : ['start','progress','result'].includes(phase) ? phase : null;
-    const icon = category ? '/app/notice-' + category + '.png' : '/app/icon-192.png';
+    if (!view || !contact) return sweep();
     // Keep the generic body and opaque click destination. The issuer returns
     // the current authorized name only at wake time, never in the provider signal.
-    const notification = self.registration.showNotification(name || 'SoHub',
-        {body: title, badge, icon,
-            tag: intervention ? contact + ':permission' : (reply ? contact + ':reply' : contact),
-            renotify: Boolean(intervention || reply), data: {view, contact}});
-    await Promise.all([notification, intervention ? null : refreshInbox()]);
-})()));
+    await Promise.all([show(alert,sub.endpoint), intervention ? null : refreshInbox()]);
+})));
 
 // A push can beat the live stream. Only ask controlled, visible windows to
 // recheck their own inbox. No contact, name or content crosses between views.
@@ -149,9 +244,56 @@ async function refreshInbox() {
     } catch { /* The live stream and periodic inbox read still run. */ }
 }
 
+// Request a private reply from a controlled messaging page before sending
+// any destination. A stale login, another page or an unresponsive tab cannot
+// receive the contact. The port stays bound to the responding document.
+function ask(client,view) {
+    return new Promise(resolve=>{
+        const {port1,port2} = new MessageChannel();
+        const finish = match=>{
+            clearTimeout(timeout);
+            if (!match) port1.close();
+            resolve(match ? {client,port:port1} : null);
+        };
+        const timeout = setTimeout(()=>finish(false),500);
+        port1.onmessage = event=>finish(event.data?.view===view);
+        try { client.postMessage({type:'sohub-notice-window'},[port2]); }
+        catch { finish(false); }
+    });
+}
+
+async function openNotice(view,contact,permission) {
+    try {
+        const windows = (await clients.matchAll({type:'window'})).filter(client=>{
+            const url = new URL(client.url);
+            return url.origin===self.location.origin && url.pathname==='/app/';
+        });
+        const matches = await Promise.all(windows.map(client=>ask(client,view)));
+        const first = matches.find(Boolean);
+        for (const other of matches) if (other && other!==first) other.port.close();
+        if (first) {
+            try {
+                await first.client.focus();
+                const routed = await new Promise(resolve=>{
+                    const timeout = setTimeout(()=>resolve(false),500);
+                    first.port.onmessage = event=>{
+                        clearTimeout(timeout);
+                        resolve(event.data?.accepted===true);
+                    };
+                    first.port.postMessage({view,contact,permission});
+                });
+                if (routed) return;
+            } finally { first.port.close(); }
+        }
+    } catch { /* No matching controlled window. Use normal launch routing. */ }
+    const params = new URLSearchParams({view,contact});
+    if (permission) params.set('permission','1');
+    return clients.openWindow('/app/#'+params);
+}
+
 self.addEventListener('notificationclick', event => {
     event.notification.close();
-    const {view, contact, quota} = event.notification.data;
+    const {view, contact, quota} = event.notification.data || {};
     if (quota) return event.waitUntil(clients.openWindow('/app/access#quota'));
-    event.waitUntil(clients.openWindow('/app/#' + new URLSearchParams({view, contact})));
+    if (view && contact) event.waitUntil(openNotice(view,contact,kindOf(event.notification)==='permission'));
 });

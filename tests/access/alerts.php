@@ -49,6 +49,8 @@ foreach ([['working', $one, '0 seconds'], ['permission', null, '0 seconds'], ['p
 
 $state('permission', $one);
 $f->check($push->tick($send) && $sent === [$endpoint], 'Confirmed permission intervention is sent');
+$shown = [['contact'=>$contact,'kind'=>'permission']];
+$f->check($push->current($ctx,$endpoint,$shown)===[true], 'A fresh permission is current without consuming its wake');
 $f->check($push->change($ctx, 'wake', $endpoint) === ['view' => $ctx, 'contact' => $contact,
     'name'=>$f->sql('SELECT name FROM contact_point WHERE id=?', [$contact])->fetchColumn(), 'intervention' => true],
     'Wake reports the exact session name and intervention without content');
@@ -57,6 +59,7 @@ $f->check(!$push->tick($send) && count($sent) === 1, 'No duplicate push for the 
 $state('permission', $one);
 $f->check(!$push->tick($send), 'A fresh observation of the same incident stays quiet');
 $state('working', $one);
+$f->check($push->current($ctx,$endpoint,$shown)===[false], 'Clear a displayed permission when the session resumes');
 $f->check(!$push->change($ctx, 'wake', $endpoint), 'No alert after the state clears');
 $state('permission', $two);
 $f->check($push->tick($send) && count($sent) === 2, 'A new incident is sent');
@@ -89,10 +92,12 @@ $signal();
 $f->check($push->change($ctx, 'wake', $endpoint)['intervention'] ?? false, 'Eligible before the checks');
 $signal();
 $f->sql('UPDATE session_activity SET instance_id = ?', [$f->id('renewed')]);
+$f->check($push->current($ctx,$endpoint,$shown)===[false], 'A replacement instance cannot keep the alert');
 $f->check(!$push->change($ctx, 'wake', $endpoint) && !$push->tick($send), 'Another instance is never current');
 $f->sql('UPDATE session_activity SET instance_id = ?', [$instance]);
 $grant = $f->sql('SELECT organization_id FROM allowed_contact WHERE context_id = ? AND contact_id = ?', [$ctx, $contact])->fetchColumn();
 $f->sql('DELETE FROM allowed_contact WHERE context_id = ? AND contact_id = ?', [$ctx, $contact]);
+$f->check($push->current($ctx,$endpoint,$shown)===[false], 'A displayed alert loses its grant too');
 $signal();
 $f->sql('UPDATE web_push SET next_check = now()');
 $f->check(!$push->change($ctx, 'wake', $endpoint) && !$push->tick($send), 'A lost contact grant stops the alert');

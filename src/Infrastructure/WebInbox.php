@@ -24,7 +24,7 @@ final readonly class WebInbox
     // Reading the envelope alone does not establish receipt. The authenticated
     // browser acknowledges the exact version it decoded in a second request.
     public function pending(Context $caller, ?string $peer = null, ?string $delivery = null, bool $alertsOnly = false,
-        bool $newest = false, ?string $alertsAfter = null, bool $questionsOnly = false): array
+        bool $newest = false, ?string $alertsAfter = null, bool $questionsOnly = false, bool $displayed = false): array
     {
         if (!$caller->source || !in_array(Operation::History, $caller->operations, true)
             || !in_array(Operation::Inbox, $caller->operations, true)) {
@@ -42,6 +42,16 @@ final readonly class WebInbox
         $question = $alertsOnly ? "jsonb_exists(m.content, 'form')" : 'false';
         $filter = $alertsOnly ? ' AND ('.InteractionState::ALERT.')' : '';
         if ($questionsOnly) $filter .= " AND $question";
+        // A deferred receipt leaves the visible notification eligible until
+        // opening. This read-only check never offers the envelope again.
+        $unopened = 'false';
+        $lock = 'FOR UPDATE OF lock_row';
+        if ($displayed) {
+            if (!$alertsOnly || !$peer) throw Fault::invalid();
+            if (!$questionsOnly) $filter .= " AND NOT $question";
+            $unopened = "d.unopened AND d.state = 'received' AND m.expires_at > statement_timestamp()";
+            $lock = '';
+        }
         $bound = $alertsAfter ? ' AND d.id > ?::uuid' : '';
         $limit = $alertsOnly ? 1 : 20;
         $items = [];
@@ -63,6 +73,7 @@ final readonly class WebInbox
                     AND d.id = coalesce(?::uuid, d.id) AND (NOT m.silent OR ?::boolean)
                     AND (
                         (w.delivery_id IS NOT NULL AND d.state = 'recorded' AND m.expires_at > statement_timestamp())
+                        OR ($unopened)
                         OR (?::boolean AND d.state IN ('recorded', 'expired') AND m.expires_at <= statement_timestamp()
                             AND $recoverable)
                     )
@@ -73,7 +84,7 @@ final readonly class WebInbox
                 )
                 SELECT page.* FROM page JOIN delivery lock_row
                     ON lock_row.id=page.delivery_id AND lock_row.revision=page.delivery_revision
-                ORDER BY lock_row.id FOR UPDATE OF lock_row
+                ORDER BY lock_row.id $lock
                 SQL, [$caller->id, $caller->organization, $caller->source, $peer, $delivery,
                     $alertsOnly ? 'false' : 'true', $alertsOnly ? 'false' : 'true', $after,
                     ...($alertsAfter ? [$alertsAfter] : [])])->fetchAll(PDO::FETCH_ASSOC);
@@ -97,7 +108,7 @@ final readonly class WebInbox
                         .InteractionState::ALERT.')', [$row['id']])->fetchColumn()) continue;
                     $item = ['id'=>$row['delivery_id'], 'contact_point_id'=>$row['source_id'],
                         'name'=>$point['name'], 'reply'=>$row['needs_reply']];
-                    if ($delivery && !$row['needs_reply']) {
+                    if (($delivery || $displayed) && !$row['needs_reply']) {
                         $phase = (new OperationHistory($this->db))->alertPhase($row);
                         if ($phase) $item['phase'] = $phase;
                     }

@@ -3,16 +3,61 @@
 
 (async () => {
     const target = document.querySelector('#install');
-    if (!target && location.hash) {
-        const params = new URLSearchParams(location.hash.slice(1));
-        const id = params.get('contact');
-        if (id) history.replaceState({scope,view}, '', location.pathname);
-        if (id && params.get('view') === scope && rights.includes('contacts.list') && rights.includes('messages.list')) {
-            history.pushState({scope,contact:id},'');
-            await restoreThread(history.state);
+    if (!target && typeof openNotification==='function') {
+        function launch() {
+            const params = new URLSearchParams(location.hash.slice(1));
+            if (!params.has('contact')) return;
+            history.replaceState(history.state,'',location.pathname);
+            if (params.getAll('contact').length===1 && params.getAll('view').length===1) {
+                openNotification({view:params.get('view'),contact:params.get('contact'),permission:params.get('permission')==='1'});
+            }
         }
+        // An installed app can reuse an existing document for a fragment URL.
+        window.addEventListener('hashchange',launch);
+        if (location.hash) launch();
+        navigator.serviceWorker?.addEventListener?.('message',event=>{
+            if (event.data?.type!=='sohub-notice-window' || !event.source ||
+                event.source!==navigator.serviceWorker.controller || !event.ports?.[0] || blocked ||
+                !rights.includes('contacts.list') || !rights.includes('messages.list')) return;
+            const port = event.ports[0];
+            port.onmessage = response=>{
+                const accepted = event.source===navigator.serviceWorker.controller && openNotification(response.data);
+                port.postMessage({accepted:!!accepted});
+                port.close();
+            };
+            port.postMessage({view:scope});
+        });
     }
     if (!rights.includes('messages.inbox') || !rights.includes('messages.receive') || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+    // A background receipt is not a read. Let the server check current
+    // eligibility after a receipt, a withdrawal or a return to the foreground.
+    let checking;
+    function checkNotices(event) {
+        const receipt = event?.type==='sohub-local-read' || event?.type==='sohub-other-read';
+        if (checking || (document.hidden && !receipt) || !navigator.onLine || !navigator.serviceWorker.controller
+            || Notification.permission!=='granted') return;
+        checking = setTimeout(async ()=>{
+            checking = null;
+            try {
+                const registration = await navigator.serviceWorker.ready;
+                if ((await registration.getNotifications()).some(item=>item.data?.contact)) {
+                    navigator.serviceWorker.controller?.postMessage({type:'sohub-notices'});
+                }
+            } catch { /* An interrupted check is retried on visibility or change. */ }
+        },350);
+    }
+    for (const event of ['sohub-local-read','sohub-other-read','sohub-change','visibilitychange','resume']) {
+        document.addEventListener(event,checkNotices);
+    }
+    window.addEventListener('online',checkNotices);
+    navigator.serviceWorker.addEventListener?.('controllerchange',checkNotices);
+    window.setInterval?.(checkNotices,15000);
+    checkNotices();
+    let leaving = false;
+    document.addEventListener('sohub-suspending',()=>{ leaving = true; });
+    document.addEventListener('sohub-ended',()=>{
+        if (!leaving) navigator.serviceWorker.controller?.postMessage({type:'sohub-notices'});
+    });
     // Keep an existing opt-in on the current sign-in. This never asks for permission or subscribes.
     const rotationKey = '/app/push/rotation';
     async function rotation(endpoint) {
@@ -117,6 +162,11 @@
             if (enabled) {
                 await change('disable', subscription.endpoint);
                 enabled = false;
+                try {
+                    for (const item of await registration.getNotifications()) {
+                        if (item.data?.view===scope || item.data?.quota) item.close();
+                    }
+                } catch { /* Notification inspection must not block unsubscription. */ }
                 await rotation().catch(() => {});
                 await subscription.unsubscribe();
                 subscription = null;

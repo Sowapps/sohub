@@ -187,13 +187,17 @@ $again = fn () => $f->sql('UPDATE web_push SET next_check = now()');
 $first = $incoming['message_id'];
 $original = $f->sql('SELECT content, in_reply_to FROM message WHERE id = ?', [$first])->fetch(PDO::FETCH_ASSOC);
 $push->change($ctx, 'enable', $endpoint);
+$shown = [['contact'=>$alertTarget['contact'],'kind'=>'message'],['contact'=>$alertTarget['contact'],'kind'=>'reply']];
 $f->sql('UPDATE message SET silent = true WHERE id = ?', [$first]);
+$f->check($push->current($ctx,$endpoint,$shown)===[false,false], 'A silent note cannot retain a notification');
 $f->check(!$push->tick($record) && !$push->change($ctx, 'wake', $endpoint), 'A silent note wakes nothing');
 $f->sql('UPDATE message SET silent = false WHERE id = ?', [$first]);
 $again();
 $f->check($push->tick($record) && $urgency === [false]
     && $push->change($ctx, 'wake', $endpoint) === $alertTarget,
     'An ordinary message has normal priority');
+$f->check($push->current($ctx,$endpoint,$shown)===[true,false]
+    && $push->current($ctx,$endpoint.'2',$shown)===[false,false], 'Only the matching subscription keeps a visible message');
 
 $second = $tool($active['credential'], Operation::Send,
     ['request_id' => $f->id('push-second')] + $reply)['structuredContent']['result'];
@@ -216,6 +220,10 @@ $f->check((bool) $simulated, 'A newer ordinary message waits');
         $expected = $alertTarget+['phase'=>$phase];
         $f->check($push->wake($ctx,$endpoint,$receipt) === $expected
             && $push->wake($ctx,$endpoint,$receipt) === $expected,'Exact work phase and target on retry: '.$phase);
+        $stages = ['start','progress','result'];
+        $visible = array_map(fn ($stage)=>['contact'=>$alertTarget['contact'],'kind'=>$stage],$stages);
+        $f->check($push->current($ctx,$endpoint,$visible) === array_map(fn ($stage)=>$stage===$phase,$stages),
+            'Only the latest phase can keep an informational notification');
         return $receipt;
     };
     $update = function (string $id,?string $parent,string $state) use ($f): void {
@@ -252,6 +260,7 @@ $again();
 $urgency = [];
 $f->check($push->tick($record) && $urgency === [true]
     && ($push->change($ctx, 'wake', $endpoint)['reply'] ?? false), 'A reply request goes first');
+$f->check($push->current($ctx,$endpoint,$shown)===[true,true], 'An unrelated update does not retire the pending action');
 $again();
 $f->check($push->tick($record) && $urgency === [true, false]
     && !isset($push->change($ctx, 'wake', $endpoint)['reply']), 'The newer ordinary message follows');
@@ -283,6 +292,7 @@ $f->sql("INSERT INTO form_resolution (message_id, organization_id, source_id, re
     SELECT id, organization_id, target_id, ?, now() + interval '1 minute', 'handled' FROM message WHERE id = ?",
     [$f->id('push-resolution'), $first]);
 $f->check(!$push->wake($ctx,$endpoint,$lostQuestion), 'A resolved question is no longer replayable');
+$f->check($push->current($ctx,$endpoint,$shown)===[false,false], 'A resolved question and a silent note leave no badge');
 $f->check(!$push->wake($ctx,$endpoint,(string) Uuid::v4()), 'No fallback message when closed in flight');
 $f->sql('UPDATE web_push SET last_delivery = NULL');
 $again();
@@ -345,6 +355,10 @@ $f->check($push->tick($record) && $urgency === [true,false]
     'Only newer ordinary messages follow');
 $again();
 $f->check(!$push->tick($record), 'An older unread page alone causes no repeated notification');
+$f->sql("UPDATE delivery SET state='received',unopened=true WHERE message_id=?",[$extra[20]]);
+$f->check($push->current($ctx,$endpoint,$shown)===[true,true], 'A deferred receipt keeps an unread action visible');
+$f->sql('UPDATE delivery SET unopened=false WHERE message_id=?',[$extra[20]]);
+$f->check($push->current($ctx,$endpoint,$shown)===[true,false], 'Actually opening the action retires it independently');
 foreach (['message_audit'=>'message_id','delivery'=>'message_id','message'=>'id'] as $table=>$field) {
     $f->sql("DELETE FROM $table WHERE $field = ANY(?::uuid[])", ['{'.implode(',', $extra).'}']);
 }
