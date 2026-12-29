@@ -162,7 +162,9 @@ def exercise(client, root, server, adapter, check):
     assert len(received) == 5
     for i, response in enumerate(received[:4], 1):
         assert message_id in response and 'wxyz'[i-1]*4096 in response and f'sohub_message_{i}' in response, response[-240:]
-    assert 'sohub_photo_0' in received[4] and 'image' in received[4] and '/tmp/' not in received[4], received[4][:160]
+    assert 'sohub_photo_0' in received[4] and 'image' in received[4] and 'iVBORw0KGgo' in received[4], received[4][:160]
+    # Clients may append a local cache annotation. No relay transfer path can be in the MCP result.
+    assert '/tmp/sohub-' not in received[4], received[4][-180:]
     check('incoming-status', 'started')
     time.sleep(1.2)
     check('answer', 'sent')

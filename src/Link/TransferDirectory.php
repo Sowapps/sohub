@@ -9,7 +9,8 @@ use Symfony\Component\Uid\Uuid;
 /** One local selection for the entire submission, including batches and text fallback. */
 final readonly class TransferDirectory
 {
-    private function __construct(private string $path, private array $identity) {}
+    // Keep the original directory open so its inode cannot be reused during a download.
+    private function __construct(private string $path, private array $identity, private mixed $handle) {}
 
     public static function resolve(?string $ledger, string $contact): ?self
     {
@@ -46,7 +47,9 @@ final readonly class TransferDirectory
         }
         if (is_link(rtrim($path, '/')) || !($path = realpath($path)) || !self::printable($path)
             || !is_writable($path) || !is_executable($path) || !($identity = self::directory($path))) return null;
-        return new self($path, $identity);
+        $handle = @fopen($path, 'rb');
+        if (!$handle || !($stat = fstat($handle)) || [$stat['dev'],$stat['ino']] !== $identity) return null;
+        return new self($path, $identity, $handle);
     }
 
     private static function printable(string $path): bool

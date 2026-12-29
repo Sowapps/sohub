@@ -38,7 +38,8 @@ try {
     $configure($second);
     [$image,$imageProof] = $directory->store('jpg', 'image one');
     [$text,$textProof] = $directory->store('txt', 'caption');
-    [$next,$nextProof] = $select()->store('webp', 'image two');
+    $later = $select();
+    [$next,$nextProof] = $later->store('webp', 'image two');
     $check(dirname($image) === $first && dirname($text) === $first && dirname($next) === $second
         && ($imageProof['digest'] ?? null) === hash('sha256','image one')
         && (fileperms($image) & 0777) === 0600 && file_get_contents($text) === 'caption',
@@ -56,7 +57,7 @@ try {
 
     rename($second, $profile.'/original');
     mkdir($second, 0700);
-    $check($directory->store('txt','still first') !== null, 'Unrelated directory change');
+    $check($later->store('txt','secret') === null, 'Accepted replacement during download');
     file_put_contents($next,'replacement');
     TransferDirectory::remove($next, $nextProof);
     $check(file_get_contents($next) === 'replacement', 'Deleted a different directory entry');
