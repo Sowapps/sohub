@@ -500,6 +500,14 @@ def lifetime(form):
     return 86400 if form and ('plan' in form[0] or 'action' in form[0]) else 300
 
 
+PLAN_UNAVAILABLE = {
+    'type': 'object', 'additionalProperties': False, 'required': ['time', 'reason'],
+    'description': 'Display only on a read-only preview. No job is scheduled.',
+    'properties': {
+        'time': {'type': 'string', 'pattern': '^([01][0-9]|2[0-3]):[0-5][0-9]$',},
+        'reason': {'type': 'string', 'minLength': 1, 'maxLength': 160},
+    },
+}
 PLAN_PREVIEW = {
     'type': 'string', 'minLength': 1, 'maxLength': 240,
     'description': 'Optional single-line reason for a read-only preview. No GO can be submitted.'
@@ -537,7 +545,7 @@ def plan_receipt(parent, channel, preview=False):
 
 def proposal(plan, commentary=None):
     fields = dict(key=32, title=120, duration=40, progress=60)
-    check(isinstance(plan, dict) and set(plan) - {'objective', 'preview'} == set(fields) | {'version', 'lots'})
+    check(isinstance(plan, dict) and set(plan) - {'objective', 'preview', 'schedule_unavailable'} == set(fields) | {'version', 'lots'})
     if 'objective' in plan:
         fields['objective'] = 300
     if 'preview' in plan:
@@ -550,6 +558,13 @@ def proposal(plan, commentary=None):
     lines = [f"**{plan['title']}{suffix}**"]
     if 'preview' in plan:
         lines.append(f"**Aperçu · Lecture seule** — {plan['preview']}")
+    if 'schedule_unavailable' in plan:
+        disabled = plan['schedule_unavailable']
+        check('preview' in plan and isinstance(disabled, dict) and set(disabled) == {'time', 'reason'})
+        hour = disabled['time']
+        check(isinstance(hour, str) and re.fullmatch(PLAN_UNAVAILABLE['properties']['time']['pattern'], hour))
+        line(disabled['reason'], PLAN_UNAVAILABLE['properties']['reason']['maxLength'])
+        lines.append(f"Programmation indisponible à {hour} — {disabled['reason']}")
     if 'objective' in plan:
         lines.append(plan['objective'])
     for lot in plan['lots']:

@@ -52,12 +52,16 @@ const questionBoard = (() => {
 
     // Same shape as src/Protocol/Plan.php. Anything else falls back to the plain text.
     function validPlan(q) {
+        const disabled = q.plan?.schedule_unavailable;
         const { plan } = q, line = (value, max) => oneLine(value) && size(value) >= 1 && size(value) <= max;
         return q.id === 'decision' && q.kind === 'single' && q.required === true && q.options?.[0] === 'GO'
             && plan && typeof plan === 'object' && line(plan.key, 32) && Number.isSafeInteger(plan.version) && line(plan.title, 120)
             && q.label === 'Plan '+plan.key+' · version '+plan.version
             && line(plan.duration, 40) && line(plan.progress, 60) && (plan.objective === undefined || line(plan.objective, 300))
             && (plan.preview === undefined || line(plan.preview,240) && !!plan.preview.trim())
+            && (disabled === undefined || plan.preview && disabled && line(disabled.time,5)
+                && /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(disabled.time)
+                && line(disabled.reason,160) && !!disabled.reason.trim())
             && Array.isArray(plan.lots) && plan.lots.length >= 1 && plan.lots.length <= 12
             && plan.lots.every(lot => lot && (lot.style === undefined || ['regular','opening'].includes(lot.style)) && line(lot.name, 80) && line(lot.result, 240) && line(lot.duration, 40));
     }
@@ -188,6 +192,7 @@ const questionBoard = (() => {
         foot.append(state.meta, state.status);
         node.append(state.count, state.alert, state.send);
         node.append(state.check, foot);
+        showUnavailable(node,plan);
         state.draftStatus = element('small','','questionDraft');
         state.draftStatus.hidden = true;
         state.draftStatus.setAttribute('role','status');
@@ -217,7 +222,20 @@ const questionBoard = (() => {
         go.type = 'button';
         go.disabled = true;
         node.append(go,element('span',plan.preview,'questionStatus'));
+        showUnavailable(node,plan);
         return node;
+    }
+
+    // This is a capability explanation. No event handler or scheduling intent.
+    function showUnavailable(node,plan) {
+        const disabled=plan?.schedule_unavailable;
+        if (!disabled) return;
+        const [hours,minutes]=disabled.time.split(':');
+        const time=minutes==='00'?fill(copy('planHour'),hours):disabled.time;
+        const label=element('button',fill(copy('planSchedule'),time),'questionSend scheduleDisabled');
+        label.disabled=true;
+        label.type='button';
+        node.append(label,element('small',disabled.reason,'scheduleReason'));
     }
 
     function describe(node, plan) {

@@ -17,6 +17,9 @@ final class Plan
             'title' => $line(120),
             'objective' => $line(300),
             'preview' => $line(240) + ['description' => 'Read-only plan. Give the reason why GO is unavailable.'],
+            'schedule_unavailable' => self::object([
+                'time' => $line(5), 'reason' => $line(160),
+            ], ['time', 'reason']),
             'duration' => $line(40),
             'progress' => $line(60),
             'lots' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 12, 'items' => self::object([
@@ -43,6 +46,13 @@ final class Plan
                 if (isset($plan->$field)) {
                     $line($plan->$field);
                 }
+            }
+            if (isset($plan->schedule_unavailable)) {
+                $display = $plan->schedule_unavailable;
+                if (!isset($plan->preview) || !preg_match('/^([01][0-9]|2[0-3]):[0-5][0-9]$/D', $display->time)) {
+                    throw Fault::invalid();
+                }
+                $line($display->reason);
             }
             foreach ($plan->lots as $lot) {
                 array_map($line, [$lot->name, $lot->result, $lot->duration]);

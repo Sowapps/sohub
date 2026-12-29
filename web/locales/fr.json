@@ -570,6 +570,8 @@
     "questionRefresh(chat)": "",
     "questionForget(chat)": "",
     "questionTitle": "Réponse demandée",
+    "planSchedule": "Programmer à %s",
+    "planHour": "%s h",
     "planPreview": "Aperçu du plan",
     "planTitle": "Plan à valider",
     "planVersion": "version %s",

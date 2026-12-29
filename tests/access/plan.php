@@ -25,6 +25,9 @@ foreach ([
     'plan with an unknown field' => $decision($planOf('AB', 1, ['command' => 'deploy'])),
     'plan version zero' => $decision($planOf('AB', 0)),
     'empty preview' => $decision($planOf('AB', 1, ['preview'=>''])),
+    'disabled schedule on active GO' => $decision($planOf('AB',1,['schedule_unavailable'=>['time'=>'23:00','reason'=>'Unavailable']])),
+    'invalid hour' => $decision($planOf('AB',1,['preview'=>'Read','schedule_unavailable'=>['time'=>'24:00','reason'=>'No']])),
+    'invalid reason' => $decision($planOf('AB',1,['preview'=>'Read','schedule_unavailable'=>['time'=>'21:30','reason'=>'  ']])),
     'blank preview' => $decision($planOf('AB', 1, ['preview'=>'  '])),
     'multiline preview' => $decision($planOf('AB', 1, ['preview'=>"Two\nlines"])),
     'bidi control in preview' => $decision($planOf('AB', 1, ['preview'=>"Left\u{202e}"])),
@@ -105,7 +108,7 @@ $deliver();
 $before = $call(Operation::History,$interactions)['ongoing'];
 $unread = fn () => array_column($call(Operation::Contacts,['sessions'=>'retained'])['items'],'unread','id')[$room];
 $count = $unread();
-$readOnly = $planOf('READ',2,['preview'=>str_repeat('é',240)]);
+$readOnly = $planOf('READ',2,['preview'=>str_repeat('é',240),'schedule_unavailable'=>['time'=>'23:00','reason'=>'Unavailable']]);
 $previewCard = $ask('preview.card',$decision($readOnly));
 $f->check($ask('preview.card',$decision($readOnly)) === $previewCard, 'Retry retains the same read-only card');
 $refused('cannot remove preview on replay',$asked('preview.card',$question($decision($planOf('READ',2)))));

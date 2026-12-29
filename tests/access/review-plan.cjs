@@ -144,7 +144,7 @@ module.exports = async function reviewPlan(context,base) {
         delete preview.answered_by;
         const reason='Consultation uniquement. Demande une mise à jour.';
         Object.assign(preview.content.form[0],{label:'Plan Reserve · version 1'});
-        Object.assign(preview.content.form[0].plan,{key:'Reserve',title:'Night work',preview:reason});
+        Object.assign(preview.content.form[0].plan,{key:'Reserve',title:'Night work',preview:reason,schedule_unavailable:{time:'23:00',reason:'No local wake'}});
         const original=rows[1];
         rows[1]=preview;
         await page.reload();
@@ -154,6 +154,10 @@ module.exports = async function reviewPlan(context,base) {
             const go=card.getByRole('button',{name:'GO',exact:true});
             assert(await go.isVisible() && await go.isDisabled());
             await go.evaluate(el=>el.click());
+            const schedule=card.getByRole('button',{name:'Programmer à 23 h'});
+            assert(await schedule.isVisible() && await schedule.isDisabled());
+            await schedule.evaluate(el=>el.click());
+            await card.getByText('No local wake',{exact:true}).waitFor();
             assert.equal(await card.locator('.questionStatus').innerText(),reason);
             assert((await card.locator('.questionStatus').boundingBox()).y>(await go.boundingBox()).y);
         };

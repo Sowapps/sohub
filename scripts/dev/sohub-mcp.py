@@ -68,6 +68,7 @@ PLAN = {
         'key': text('Stable plan key.'), 'version': {'type': 'integer'}, 'title': text('Plan title.'),
         'objective': {'type': 'string'}, 'duration': text('Total estimate.'), 'progress': text('Progress.'),
         'preview': EXCHANGE['PLAN_PREVIEW'],
+        'schedule_unavailable': EXCHANGE['PLAN_UNAVAILABLE'],
         'lots': {'type': 'array', 'minItems': 1, 'items': {
             'type': 'object', 'properties': {**{key: {'type': 'string'} for key in ('name', 'result', 'duration')},
                 'style': {'type':'string', 'enum':['regular','opening'],

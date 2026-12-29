@@ -15,7 +15,7 @@ module.exports=async function taskHandoff(context,base) {
     const field={id:'detail',kind:'text',required:true,label:'Précision'};
     const preview={task_id:task.id,message_id:uuid(),created_at:task.created_at,
         form:[{id:'decision',kind:'single',required:true,label:'Plan Read · version 1',options:['GO'],
-            plan:{key:'Read',version:1,title:'Studio',preview:'Consultation',duration:'10 min',progress:'0 %',
+            plan:{key:'Read',version:1,title:'Studio',preview:'Consultation',schedule_unavailable:{time:'06:30',reason:'No wake'},duration:'10 min',progress:'0 %',
                 lots:[{name:'Review',duration:'10 min',result:'Preview only'}]}}]};
     let projection;
     let withdrawn=false, otherVersion=false, forceConflict=false;
@@ -112,8 +112,9 @@ module.exports=async function taskHandoff(context,base) {
         // A plan can arrive later without changing the completed task revision.
         projection=preview;
         await focusCheck(phone);
-        await first.locator('.planCard .questionSend:disabled').waitFor();
+        await first.locator('.planCard .questionSend:disabled:not(.scheduleDisabled)').waitFor();
         assert.equal(await first.locator('.questionStatus').innerText(),'Consultation');
+        assert(await first.getByRole('button',{name:'Programmer à 06:30'}).isDisabled());
         assert.equal(await first.locator('.taskResult').count(),0);
         await phone.keyboard.press('Escape');
         await first.getByText(t.actionUpdate,{exact:true}).waitFor();

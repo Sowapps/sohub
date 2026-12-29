@@ -72,3 +72,19 @@ for delivery, read-only projections, replacement races and a subsequent
 single valid GO. Run `python3 -IB tests/test_mcp_client.py OneShot`,
 `python3 -IB tests/agent.py`, `python3 -IB tests/standalone-channel.py` and
 `python3 -IB tests/workstation-exchange.py` for the local and channel paths.
+
+### Unavailable wake-up
+
+An author can include `schedule_unavailable` only with `preview`. It carries
+a display time (`time`, 24-hour HH:MM in the reader's agreed local time) and a
+single-line `reason` of 1–160 characters. Both must be present. The unavailable
+button explains the limitation in the chat and in task tracking. It has no
+handler. The display never creates a timer, asks for approval or starts a job.
+The fallback includes both the time and the reason. Omitting the field makes
+no claim about availability.
+
+Only offer a real scheduling action after a neutral one-shot check proves the
+intended local session can receive the wake-up, deduplicate it and cancel it.
+A client feature flag or a cloud automation without the local conversation
+does not prove this. With no verified route the operator can still request a
+separate live proposal at the desired time.

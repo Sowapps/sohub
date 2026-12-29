@@ -454,11 +454,15 @@ class OneShot(unittest.TestCase):
 
         self.assertEqual(cli('sohub_route', final='automatic').returncode, 0)
         plan = dict(key='Read', version=1, title='Example', duration='1 h', progress='0',
-                    lots=[dict(name='A', result='B', duration='1 h')], preview='À vérifier')
+                    lots=[dict(name='A', result='B', duration='1 h')], preview='À vérifier',
+                    schedule_unavailable=dict(time='23:00', reason='No local wake'))
         expiry = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time()+600))
         def submit(card):
             return cli('sohub_plan', reply=parent, request=str(uuid.uuid4()), expires_at=expiry, plan=card)
 
+        for hour in ('23', '25:01', '00:60', '00:00\n'):
+            self.assertEqual(submit(dict(plan, schedule_unavailable=dict(time=hour, reason='No'))).returncode, 1)
+        self.assertEqual(submit({k: v for k, v in plan.items() if k != 'preview'}).returncode, 1)
         published = submit(plan)
         self.assertEqual(published.returncode, 0, published.stderr)
         self.assertIn(b'Read-only preview', published.stdout)
