@@ -20,7 +20,7 @@ Open [session details](design/sessions-r33.html#details) for the current convers
 
 ## Reading the quota
 
-The [host reader](../scripts/dev/quota.py) samples each provider separately and labels its account with the server name. [Storage](../src/Infrastructure/Quota.php) separates the person, provider, account and time window. The [session view](../web/quota.js) requires the reported client and server to match exactly one account for that provider. A workstation stays separate even when its labels coincide. Personal settings retain the full authorized account list.
+The [host reader](../scripts/dev/quota.py) samples each provider separately and uses the fixed account label `forge`. A different server needs its own matching source. [Storage](../src/Infrastructure/Quota.php) separates the person, provider, account and time window. The [session view](../web/quota.js) requires the reported client and server to match exactly one account for that provider. A workstation stays separate even when its labels coincide. Personal settings retain the full authorized account list.
 
 | Evidence | Display |
 | --- | --- |

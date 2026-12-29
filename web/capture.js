@@ -162,24 +162,9 @@
         status.textContent = at.toLocaleString(document.documentElement.lang,{dateStyle:'short',timeStyle:'short'});
         viewport.hidden = download.hidden = erase.hidden = false;
     }
-    $('#details').addEventListener('click',async () => {
-        const chat = active;
-        open.hidden = !eligible(chat?.point);
-        if (!chat || blocked || !chat.point.capabilities.includes('sync.session.v1') || !navigator.onLine) return;
-        if (eligible(chat.point) || Date.now()<(chat.captureProbeAt || 0)) return;
-        chat.captureProbeAt = Date.now()+10000;
-        // The host may have joined or stopped since this conversation was opened.
-        try {
-            const page = await request('contacts.list.v1?'+new URLSearchParams({query:chat.point.name,limit:'25',sessions:'continuous'}));
-            const current = page.items.find(item=>item.id===chat.point.id);
-            if (active!==chat || blocked || (!current && page.next_cursor)) return;
-            if (eligible(current) && !eligible(chat.point))
-                chat.point = {...chat.point, capabilities:[...chat.point.capabilities,'terminal.capture.v1']};
-            if (sheet.open) {
-                open.hidden = !eligible(current);
-                showConnectionFeatures(chat);
-            }
-        } catch { /* The server rechecks the grant on every image operation. */ }
+    $('#details').addEventListener('click',() => {
+        open.hidden = !eligible(active?.point);
+        if (active && !blocked) void refreshCapabilities(active);
     });
     open.addEventListener('click',()=>{
         if (blocked || !active?.authorized || !eligible(active.point) || dialog.open || !sheet.open) return;

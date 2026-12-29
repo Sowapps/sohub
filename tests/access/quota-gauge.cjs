@@ -114,9 +114,10 @@ module.exports = async function quotaGauge(context,base) {
             point.activity.workstation = remote;
             point.activity.observed_at = new Date().toISOString();
             point.capabilities = capabilities;
-            await page.evaluate(({activity,capabilities})=>{
+            await page.evaluate(async ({activity})=>{
                 active.point.activity = activity;
-                active.point.capabilities = capabilities;
+                active.nextProbe = 0;
+                await refreshCapabilities(active);
                 showActivity();
             },point);
         };
@@ -128,6 +129,10 @@ module.exports = async function quotaGauge(context,base) {
         assert.equal(await features.locator('#featureTerminal').innerText(),copy.featureAvailable);
         assert.equal(await features.locator('#featureImages').innerText(),copy.featureSupported);
         assert.equal(await features.locator('#featurePeers').innerText(),copy.featureByPermission);
+        await change(false,basic);
+        assert.equal(await features.locator('#featureTerminal').innerText(),copy.featureUnavailable);
+        assert.equal(await features.locator('#featureImages').innerText(),copy.featureNotOffered);
+        assert.equal(await page.locator('#terminalCapture').isVisible(),false);
         await change(true,extras);
         assert.equal(await features.locator('#featureTerminal').innerText(),copy.featureUnsupported);
         assert.equal(await features.locator('#featureImages').innerText(),copy.featureSupported);

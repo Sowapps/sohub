@@ -196,6 +196,8 @@ function showConnectionFeatures(chat) {
         if (node.textContent !== label) node.textContent = label;
     };
     const has = name => point.capabilities?.includes(name);
+    const capture = $('#terminalCapture');
+    if (capture) capture.hidden = remote || !has('terminal.capture.v1');
     write('#featureTerminal', remote ? t.featureUnsupported : available && has('terminal.capture.v1')
         ? t.featureAvailable : t.featureUnavailable);
     write('#featureImages', !has('image.receive.v1') ? t.featureNotOffered

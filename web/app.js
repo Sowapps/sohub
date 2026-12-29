@@ -1252,7 +1252,10 @@ async function readList(append, background, name, pages) {
         const focusedId = background && !append && $('#rows').contains(document.activeElement)
             ? document.activeElement.closest('.row')?.point?.id : null;
         if (!append) {
-            if (!late) directoryUpdate = Date.now();
+            if (!late) {
+                directoryUpdate = Date.now();
+                if (view === 'contacts') updateCapabilities(active,page.items);
+            }
             const snapshot = JSON.stringify([view, today(), page.items]);
             if (!late && background && snapshot === directorySnapshot) {
                 next = page.next_cursor;
@@ -1421,17 +1424,29 @@ window.setInterval(() => {
     if (!navigator.onLine && !document.hidden) network();
 }, 10000);
 window.addEventListener('offline', network);
-// Read-only fallback until the installation supplies real-time change signals.
+// A directory read can also withdraw individual features without closing
+// the conversation. Never infer withdrawal from an incomplete search page.
+function updateCapabilities(chat,items) {
+    if (!chat || chat !== active || blocked || chat.point.archived_at) return;
+    const point = items.find(item=>item.id===chat.point.id);
+    if (!point || point.archived_at || !Array.isArray(point.capabilities)) return;
+    chat.nextProbe = Date.now()+15000;
+    if (JSON.stringify(chat.point.capabilities)===JSON.stringify(point.capabilities)) return;
+    chat.point = {...chat.point,capabilities:point.capabilities};
+    controls();
+    if ($('#sessionDetails')?.open) showConnectionFeatures(chat);
+}
+
 async function refreshCapabilities(chat) {
-    if (chat.point.archived_at || !rights.includes('contacts.list') || chat.point.capabilities.includes('image.receive.v1')
+    if (chat.point.archived_at || !rights.includes('contacts.list') || !navigator.onLine
         || !chat.point.capabilities.includes('sync.session.v1') || Date.now() < (chat.nextProbe || 0)) return;
     chat.nextProbe = Date.now() + 15000;
+    const id = chat.point.id, probe = chat.nextProbe;
     try {
-        const page = await request('contacts.list.v1?' + new URLSearchParams({query: chat.point.name, limit:'25'}));
-        const point = page.items.find(item => item.id === chat.point.id);
-        if (!point || active !== chat || blocked || !point.capabilities.includes('image.receive.v1')) return;
-        chat.point = {...chat.point, capabilities: point.capabilities};
-        controls();
+        const query = new URLSearchParams({query: chat.point.name, limit:'25'});
+        if (rights.includes('messages.list')) query.set('sessions','continuous');
+        const page = await request('contacts.list.v1?' + query);
+        if (chat.point.id === id && chat.nextProbe === probe) updateCapabilities(chat,page.items);
     } catch {
         // Keep the existing selection and draft while the catalogue is unavailable.
     }
