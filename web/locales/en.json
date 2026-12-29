@@ -453,7 +453,7 @@
     "unfileSession": "Unarchive",
     "sessionFiled": "Session archived. It keeps communicating.",
     "sessionUnfiled": "Session back in the active list.",
-    "closeSession": "Close",
+    "closeSession": "Close session",
     "reopenSession": "Open again",
     "reopening": "Asking the terminal…",
     "sessionReopened": "Session open again",

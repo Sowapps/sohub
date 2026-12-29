@@ -103,11 +103,11 @@ module.exports = async function gestures(context, base) {
         // Long press opens the menu and never the conversation.
         await press(row('Altair Codex'));
         await sheet.waitFor();
-        assert.deepEqual(await sheet.locator('button').allInnerTexts(),[copy.fileSession,copy.close]);
+        assert.deepEqual(await sheet.locator('button').allInnerTexts(),[copy.fileSession,copy.closeSession,copy.close]);
         assert.equal(await page.locator('#conversation').isVisible(),false);
         for (const box of await sheet.locator('button').evaluateAll(nodes => nodes.map(n => n.offsetHeight))) assert(box >= 44);
         await shot('menu');
-        await sheet.getByText(copy.close).tap();
+        await sheet.getByText(copy.closeSession,{exact:true}).tap();
         await sheet.getByText(copy.closeQuestion).waitFor();
         assert.deepEqual(posts,[],'Closing asks first');
         await sheet.getByText(copy.cancel).tap();
@@ -151,7 +151,7 @@ module.exports = async function gestures(context, base) {
         await page.keyboard.press('Escape');
         // A closed session is asked again, then approved for this very session only.
         await press(row('Vega Claude'));
-        assert.deepEqual(await sheet.locator('button').allInnerTexts(),[copy.fileSession,copy.reopenSession]);
+        assert.deepEqual(await sheet.locator('button').allInnerTexts(),[copy.fileSession,copy.reopenSession,copy.close]);
         await sheet.getByText(copy.reopenSession).tap();
         await toast('Réouverture demandée');
         for (let i = 0; i < 60 && !approvals.length; i++) await page.waitForTimeout(100);

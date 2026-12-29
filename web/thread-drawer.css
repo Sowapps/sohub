@@ -1,6 +1,6 @@
 /* @author Florent HAZARD <f.hazard@sowapps.com> */
 #openDrawer { color:var(--muted) }
-#threadDrawer {
+#sessionDrawer, #threadDrawer {
     margin:0;
     inset:0 0 0 auto;
     border:0;
@@ -16,7 +16,11 @@
     overscroll-behavior:contain;
 }
 #threadDrawer[open] { display:flex; flex-direction:column }
-#threadDrawer::backdrop { background:var(--scrim); opacity:var(--drawer-shade,1) }
+#sessionDrawer { inset:0 auto 0 0; padding-inline:max(14px,env(safe-area-inset-left)) 14px }
+#sessionDrawer .heading button { display:grid; place-items:center; min-width:44px; min-height:44px }
+#sessionDrawer .heading svg { width:20px; height:20px }
+#sessionDrawer:focus,#threadDrawer:focus { outline:none }
+#sessionDrawer::backdrop,#threadDrawer::backdrop { background:var(--scrim); opacity:var(--drawer-shade,1) }
 #history, .drawerHeading, .drawerTabs, .drawerBody { touch-action:pan-y pinch-zoom }
 .drawerHeading, .drawerTabs, .drawerMessage, .drawerTerminal { user-select:none }
 .drawerTabs { position:relative }
@@ -37,7 +41,7 @@
     height:96px; border-radius:10px;
 }
 @media (prefers-reduced-motion:no-preference) {
-    #threadDrawer:not(.drawerDrag),.drawerStrip:not(.drawerDrag),.drawerTabs:not(.drawerDrag)::after {
+    #sessionDrawer:not(.drawerDrag),#threadDrawer:not(.drawerDrag),.drawerStrip:not(.drawerDrag),.drawerTabs:not(.drawerDrag)::after {
         transition:transform .25s cubic-bezier(.18,.75,.22,1);
     }
     #threadDrawer:not(.drawerDrag)::backdrop { transition:opacity .25s cubic-bezier(.18,.75,.22,1) }

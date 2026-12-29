@@ -451,7 +451,7 @@ async function revealMessage(chat, id, direct = false) {
 
 function renderChat() {
     if (!active || blocked) return;
-    $('#directory').hidden = true;
+    $('#directory').hidden = !$('#sessionDrawer')?.open;
     $('#conversation').hidden = false;
     const recipient = $('#recipient'), name = active.point.name;
     if (recipient.textContent !== name) {
@@ -654,6 +654,7 @@ function enter(node, motion) {
     node.addEventListener('animationend', () => node.classList.remove(motion), {once:true});
 }
 function select(point, previous = null, touch = false, firstUnread = null) {
+    document.dispatchEvent(new Event('sohub-navigating'));
     cancelKeyboard();
     pendingDestination = null;
     if (history.state?.scope !== scope || history.state?.contact !== point.id) {
@@ -1304,6 +1305,7 @@ async function readList(append, background, name, pages) {
 }
 
 function directory(name) {
+    document.dispatchEvent(new Event('sohub-navigating'));
     if (!name || blocked) return;
     pendingDestination = null;
     const change = view !== name;

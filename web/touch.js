@@ -32,6 +32,21 @@ const touch = (() => {
         fading = setTimeout(() => { if (toast.popover) toast.hidePopover(); toast.hidden = true; },2200);
     }
 
+    function footer(dialog) {
+        if (!dialog.open || dialog.querySelector(':scope > .sheetClose')) return;
+        const close = make('button','sheetClose',t.close);
+        close.type = 'button';
+        close.onclick = () => dialog.close();
+        dialog.append(close);
+    }
+
+    // These two sheets retain their body across opens.
+    document.addEventListener('beforetoggle', event => {
+        if (event.newState === 'open' && event.target.matches('#sessionDetails,#reactionPanel')) {
+            queueMicrotask(() => footer(event.target));
+        }
+    },true);
+
     function fillSheet(dialog, ...content) {
         const title = content[0];
         if (title?.matches?.('h2,.messageTitle,.actionHeading,.draftHeading')) {
@@ -41,6 +56,8 @@ const touch = (() => {
             heading.autofocus = true;
         }
         dialog.replaceChildren(make('div','handle'), ...content);
+        // Callers finish populating their action lists in the same turn.
+        if (dialog.id !== 'mediaDialog') queueMicrotask(() => footer(dialog));
     }
 
     // The title and grip share the same pull. Check the original target so icons
@@ -50,7 +67,7 @@ const touch = (() => {
         if (!bar || !event.isPrimary || event.button !== 0
             || event.target.closest('button,a,input,select,textarea,[role=button],[contenteditable]')
             || getComputedStyle(bar).getPropertyValue('--sheet-pull').trim() !== '1'
-            || event.clientX < 24 || event.clientX > innerWidth-24 || window.visualViewport?.scale > 1) return;
+            || event.clientX < 24 || event.clientX > innerWidth-24 || window.visualViewport?.scale > 1.01) return;
         const panel = bar.parentElement;
         const {pointerId,clientX:x,clientY:y} = event;
         const controls = new AbortController(), options = {signal:controls.signal};
@@ -90,7 +107,9 @@ const touch = (() => {
             if (e.target instanceof HTMLDialogElement) cancel();
         },{...options,capture:true});
         window.addEventListener('blur',cancel,options);
-        window.addEventListener('resize',cancel,options);
+        // Chrome can settle its toolbar or keyboard during a vertical pull.
+        const width = innerWidth;
+        window.addEventListener('resize',() => { if (innerWidth !== width) cancel(); },options);
     });
 
     const sheet = make('dialog','itemMenu');
@@ -309,5 +328,10 @@ const touch = (() => {
         const chat = document.querySelector('#conversation');
         if (chat) hold(chat,'.imageRail button:first-child, #history .imageRail button',node => attachments.options(node));
     });
-    return {say,menu,fillSheet,hold,icon,path,copy,still,held:() => !!down};
+    function sessionEdge(event) {
+        return view === 'contacts' && innerWidth < 860 && event.clientX >= 24 && event.clientX <= 56
+            && !(window.visualViewport?.scale > 1.01)
+            && !event.target.closest('a,button,input,textarea,select,summary,pre,table,.tableWrap,img,.questionCard,.imageRail');
+    }
+    return {sessionEdge,say,menu,fillSheet,hold,icon,path,copy,still,held:() => !!down};
 })();

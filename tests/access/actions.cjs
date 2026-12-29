@@ -133,7 +133,7 @@ module.exports = async function actions(context,base) {
         await button(t.drawerBack).click();
         await panel.locator('input').waitFor();
         assert.equal(writes.length,1,'Back restores the action without invoking it');
-        await button(t.close).click();
+        await panel.locator('.sheetClose').click();
         assert.equal(await page.locator('#draft').inputValue(),'Mon brouillon');
         task.state='question';
         task.revision=3;
@@ -217,7 +217,7 @@ module.exports = async function actions(context,base) {
         assert.equal(await panel.evaluate(n=>n.scrollTop),top);
         assert(await latest.evaluate(n=>document.activeElement===n));
         paged=false;
-        await button(t.close).click();
+        await panel.locator('.actionHeading').getByRole('button',{name:t.close,exact:true}).click();
         await page.locator('#openDrawer').click();
         await page.locator('#threadDrawer .drawerMessage').filter({hasText:'Rapport · v3'}).first().click();
         await panel.getByText(task.result,{exact:true}).waitFor();

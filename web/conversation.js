@@ -126,6 +126,7 @@ if (location.hash === '#devices' && $('nav [data-view="devices"]')) {
     const directoryPanel = document.querySelector('#directory');
     const wide = matchMedia('(min-width: 1100px) and (min-height: 601px)');
     function arrange() {
+        if (directoryPanel.closest('#sessionDrawer[open]')) return;
         const hide = !thread.hidden && !wide.matches;
         if (directoryPanel.hidden !== hide) directoryPanel.hidden = hide;
     }

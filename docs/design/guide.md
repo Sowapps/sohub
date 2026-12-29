@@ -284,3 +284,5 @@ Render message links inline. The user's external link preference applies to the 
 [Fixed-height lot states](etapes-r35-bleu.html) is a proposal awaiting visual approval. Keep the current renderer until approval. A plan start alone is insufficient.
 
 Reserve one entry at the chronological position of each lot. Update its short description and icon in place, keeping a two-line height even for a short label. Use informational blue for active work and pair color with a distinct status icon. Keep an ordinary response separate. With lot-level reporting selected, a refresh or a repeated event must not add another entry. Expose a current blocker directly on the affected entry and through the session menu. Never reactivate an obsolete decision from history. Verify both themes, all states, larger text, multiple lots interleaved with replies and a reconnect before accepting implementation.
+
+[Paired side drawers and bottom sheet dismissal](navigation-r37.md) · [Workshop target](navigation-r37.html)

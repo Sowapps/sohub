@@ -54,6 +54,11 @@ async function pullTitles(page) {
         const x = box.x+box.width/2, y = box.y+box.height/2;
         const top = (await panel.boundingBox()).y;
         await finger('touchStart',{x,y});
+        if (selector==='#detailTitle') await page.evaluate(()=>{
+            const title=document.querySelector('#detailTitle');
+            title.replaceChildren(title.textContent);
+            window.dispatchEvent(new Event('resize'));
+        });
         for (const distance of dismiss || control ? [36,96] : [96,18]) {
             await finger('touchMove',{x,y:y+distance});
             await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
@@ -73,6 +78,9 @@ async function pullTitles(page) {
         await pull(sheet,'#closeDetails svg',false,true);
         await pull(sheet,'#detailTitle',false);
         await pull(sheet,'#detailTitle',true);
+        await sheet.waitFor({state:'hidden'});
+        await page.locator('#details').tap();
+        await sheet.locator('button.sheetClose').tap();
         await sheet.waitFor({state:'hidden'});
 
         const menu = page.locator('#messageOptions');

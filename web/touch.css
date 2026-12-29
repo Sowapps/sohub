@@ -156,3 +156,20 @@ dialog > .handle + :is(.actionHeading,.draftHeading,.messageTitle) :is(h2,time,s
 #conversation #eraseDictation { width:44px; height:44px; padding:10px; color:var(--accent); flex-shrink:0 }
 #eraseDictation svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linejoin:round; stroke-linecap:round }
 #conversation .composeTools:has(#eraseDictation:not([hidden])) { flex-wrap:wrap }
+
+/* Keep the dismissal control last in the scroll order. */
+dialog[open]:is(#messageOptions,#agentActions,#sessionDetails,#itemMenu,#reactionPanel,#continuationEditor) > button.sheetClose {
+    display:none; justify-content:center; align-items:center; width:100%; min-height:44px;
+    margin:10px 0 0; padding:8px; border:1px solid var(--line); border-radius:12px;
+    background:var(--card); color:var(--ink); text-align:center;
+}
+@media (max-width:859px) {
+    #sessionDetails > .sessionState { --sheet-pull:1; touch-action:pinch-zoom; user-select:none }
+    dialog[open]:is(#messageOptions,#sessionDetails,#itemMenu) > button.sheetClose { display:flex }
+}
+@media (width < 640px) {
+    dialog[open]#reactionPanel > button.sheetClose { display:flex }
+}
+@media (max-width:600px) {
+    dialog[open]:is(#agentActions,#continuationEditor) > button.sheetClose { display:flex }
+}

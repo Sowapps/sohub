@@ -19,8 +19,7 @@ const threadDrawer = (() => {
     const top = element('div','','drawerHeading');
     const title = element('h2','');
     title.id = 'threadDrawerTitle';
-    title.tabIndex = -1;
-    title.autofocus = true;
+    panel.autofocus = true;
     const close = button('',dismiss);
     close.append(touch.icon('dismiss'));
     close.setAttribute('aria-label',t.close);
@@ -287,7 +286,7 @@ const threadDrawer = (() => {
         const group = !item.form && messageView.actions(item.actions);
         if (group) detail.append(group);
         detail.scrollTop = 0;
-        title.focus({preventScroll:true});
+        panel.focus({preventScroll:true});
     }
 
     function leaveDetail(restoreFocus) {
@@ -656,4 +655,79 @@ const threadDrawer = (() => {
             if (current) showDetail(current,item);
         }
     };
+})();
+
+// Borrow the live directory, including its search and archive state. Never copy
+// rows into a second cache that could outlive a permission change.
+(() => {
+    const log = $('#history'), list = $('#directory');
+    if (!log || !list || !rights.includes('messages.list')) return;
+    const panel = document.createElement('dialog');
+    panel.id = 'sessionDrawer';
+    panel.autofocus = true;
+    panel.setAttribute('aria-labelledby','title');
+    panel.setAttribute('closedby','any');
+    const close = element('button','');
+    close.type = 'button';
+    close.setAttribute('aria-label',t.close);
+    close.append(touch.icon('dismiss'));
+    const home = list.parentElement, next = list.nextSibling;
+    home.append(panel);
+
+    let drag;
+    function restore() {
+        drag = null;
+        if (!panel.contains(list)) return;
+        close.remove();
+        list.hidden = !!active;
+        home.insertBefore(list,next);
+        panel.style.transform = '';
+        panel.classList.remove('drawerDrag');
+    }
+    function dismiss() {
+        panel.close();
+        restore();
+    }
+    close.onclick = dismiss;
+    panel.addEventListener('close',() => { if (!panel.open) restore(); });
+    for (const name of ['sohub-ended','sohub-suspending','sohub-navigating']) {
+        document.addEventListener(name,dismiss);
+    }
+
+    function begin(event) {
+        if (drag) return dismiss();
+        if (!active || blocked || view !== 'contacts' || event.button || !event.isPrimary
+            || event.pointerType !== 'touch' || !log.contains(event.target) || !touch.sessionEdge(event)
+            || document.querySelector('dialog[open]')) return;
+        drag = {id:event.pointerId, x:event.clientX, y:event.clientY, chat:active};
+    }
+    function move(event) {
+        if (!drag || drag.id !== event.pointerId) return;
+        const dx = event.clientX-drag.x, dy = Math.abs(event.clientY-drag.y);
+        if (blocked || active !== drag.chat || document.querySelector('dialog[open]:not(#sessionDrawer)')) return dismiss();
+        if (!panel.open) {
+            if (Math.max(Math.abs(dx),dy)<9) return;
+            if (dx<1.6*dy) return dismiss();
+            // Keep the initiating element’s implicit touch capture through the modal transition.
+            panel.classList.add('drawerDrag');
+            panel.append(list);
+            list.querySelector('.heading').append(close);
+            list.hidden = false;
+            panel.showModal();
+        }
+        panel.style.transform = 'translateX('+Math.min(0,dx-panel.offsetWidth)+'px)';
+    }
+    function finish(event) {
+        if (!drag || drag.id !== event.pointerId) return;
+        if (event.type !== 'pointerup' || !panel.open || event.clientX-drag.x < 64) return dismiss();
+        drag = null;
+        panel.classList.remove('drawerDrag');
+        panel.style.transform = '';
+        void load(false,true,directoryPages);
+    }
+    document.addEventListener('pointerdown',begin,true);
+    document.addEventListener('pointermove',move,true);
+    for (const name of ['pointerup','pointercancel']) {
+        document.addEventListener(name,finish,true);
+    }
 })();

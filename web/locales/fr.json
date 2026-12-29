@@ -455,7 +455,7 @@
     "unfileSession": "Désarchiver",
     "sessionFiled": "Session archivée. Elle continue de communiquer.",
     "sessionUnfiled": "Session de retour dans les actives.",
-    "closeSession": "Fermer",
+    "closeSession": "Fermer la session",
     "reopenSession": "Rouvrir",
     "reopening": "Réouverture demandée au terminal…",
     "sessionReopened": "Session rouverte",

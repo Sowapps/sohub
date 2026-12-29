@@ -574,7 +574,7 @@ const messageView = (() => {
             held=false;
             if (!event.isPrimary || event.pointerType === 'mouse' || event.target.closest('a,button,pre,.questionCard')) return;
             x=event.clientX; y=event.clientY;
-            if (event.pointerType === 'touch' && canReply(chat,item)
+            if (event.pointerType === 'touch' && !touch.sessionEdge(event) && canReply(chat,item)
                 && !event.target.closest('table,.tableWrap,img')) swipe = event.pointerId;
             timer = setTimeout(()=>{reset(); held=true; show(item,chat,bubble,body);},500);
         });

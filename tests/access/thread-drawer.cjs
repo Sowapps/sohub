@@ -74,6 +74,7 @@ module.exports = async function drawer(context,base) {
         });
         await page.locator('#openDrawer').tap();
         const panel=page.locator('#threadDrawer');
+        assert(!await page.locator('#threadDrawerTitle').evaluate(el=>el===document.activeElement));
         const latestRow=panel.locator('.drawerLatest');
         await latestRow.getByText(copy.drawerLatest,{exact:false}).waitFor();
         assert.equal(await latestRow.locator('strong').innerText(),'New plan · version 2');
@@ -219,6 +220,35 @@ module.exports = async function drawer(context,base) {
             throw Error('No safe drag position in thread');
         });
         let y=await startY();
+        const sessions=page.locator('#sessionDrawer');
+        const sessionY=()=>page.locator('#history').evaluate(log=>{
+            const rect=log.getBoundingClientRect();
+            for(let y=rect.bottom-30;y>rect.top+5;y-=6){
+                const target=document.elementFromPoint(38,y);
+                if(log.contains(target) && !target.closest('a,button,input,textarea,select,summary,pre,table,.tableWrap,img,.questionCard,.imageRail')) return Math.round(y);
+            }
+            throw Error('Missing start area');
+        });
+        for (const [x0,dx,dy] of [[10,180,0],[38,16,85],[38,36,0]]) {
+            const leftY=await sessionY();
+            await start(x0,leftY);
+            await move(x0+dx,leftY+dy);
+            await end();
+            assert(!await sessions.isVisible());
+        }
+        const leftY=await sessionY();
+        await start(38,leftY);
+        await move(91,leftY);
+        await move(207,leftY);
+        await end();
+        await sessions.locator('#rows .row').first().waitFor();
+        await settle(sessions);
+        assert.equal(await sessions.locator('#directory').count(),1);
+        assert(!await panel.isVisible());
+        await page.keyboard.press('Escape');
+        await sessions.waitFor({state:'hidden'});
+        await page.waitForFunction(()=>document.querySelector('#directory').hidden);
+        assert.equal(await draft.inputValue(),'Draft stays here');
         // Keep the system edge, vertical gestures and controls out of the drawer.
         for (const [x,dx,dy] of [[right-10,-190,0],[right-50,-35,118],[right-120,-130,0]]) {
             await start(x,y);
