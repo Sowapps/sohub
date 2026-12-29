@@ -144,6 +144,14 @@ with tempfile.TemporaryDirectory(dir='/tmp') as raw:
         assert command[-2]=='--continue-thread'
         refused(recheck,'holder changed on retry')
         refused(observe,'holder changed while awaiting registration')
+        # After registration a changed selection must not destroy the live checkpoint.
+        checkpoint=options['folder']/'frame'
+        checkpoint.write_text('fixture')
+        try:
+            with patch.dict(glob,exclusive=Mock()):
+                recheck()
+        finally:
+            checkpoint.unlink()
         return 0
     selected=links['load']('alpha')
     with patch('signal.signal'),patch.dict(glob, identity=lambda _:PIN,

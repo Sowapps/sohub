@@ -352,7 +352,8 @@ def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume
     signal.signal(signal.SIGHUP, stop)
     signal.signal(signal.SIGTERM, stop)
     def recheck():
-        check_selection()
+        if following and not (folder/'frame').is_file():
+            check_selection()
         if cfg != load(name, expiry=False):
             raise ValueError('Profile changed')
         try:
