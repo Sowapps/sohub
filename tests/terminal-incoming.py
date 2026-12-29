@@ -18,7 +18,7 @@ def launch(client, root, args):
     # Disposable client settings and a private ledger. Exercise only these fixture calls.
     bridge = ['-IB', str(Path('scripts/dev/sohub-mcp.py').resolve())]
     env = dict(SOHUB_REMOTE_LEDGER=str(root/'ledger'))
-    tools = ['sohub_route', 'sohub_message', 'sohub_photo']
+    tools = ['sohub_route', 'sohub_message', 'sohub_photo', 'sohub_captures']
     if client == 'claude':
         config = dict(type='stdio', command=sys.executable, args=bridge, env=env)
         args += ['--mcp-config', json.dumps({'mcpServers': {'sohub-session':config}}),
@@ -137,11 +137,14 @@ def exercise(client, root, server, adapter, check):
     calls = [('sohub_route', dict(contact=contact))] + [
         ('sohub_message', dict(contact=contact, message_id=message_id, page=i)) for i in range(1,5)]
     calls.append(('sohub_photo', dict(contact=contact, reply=message_id, image_id=image_id)))
+    screen_id='909ab3a4-20a0-4b56-a583-7783e8842048'
+    calls.append(('sohub_captures', dict(contact=contact)))
+    calls.append(('sohub_captures', dict(contact=contact, image_id=screen_id)))
     seen = Event()
     received = []
 
     def mobile_call(chat):
-        if len(calls) < 5:
+        if len(calls) < 7:
             outputs = [record for record in chat if record.get('type') == 'function_call_output']
             if client == 'claude':
                 outputs = [item for record in chat if isinstance(record.get('content'), list)
@@ -161,12 +164,13 @@ def exercise(client, root, server, adapter, check):
     command('listen')
     server.release.set()
     assert seen.wait(18), 'No native tool result'
-    assert len(received) == 5
+    assert len(received) == 7
     for i, response in enumerate(received[:4], 1):
         assert message_id in response and 'wxyz'[i-1]*4096 in response and f'sohub_message_{i}' in response, response[-240:]
     assert 'sohub_photo_0' in received[4] and 'image' in received[4] and 'iVBORw0KGgo' in received[4], received[4][:160]
     # Clients may append a local cache annotation. No relay transfer path can be in the MCP result.
     assert 'folder'*32 not in received[4] and 'Photo unavailable' not in received[4]
+    assert screen_id in received[5] and 'iVBORw0KGgo' in received[6], [r[:120] for r in received[5:]]
     check('incoming-status', 'started')
     time.sleep(1.2)
     check('answer', 'sent')

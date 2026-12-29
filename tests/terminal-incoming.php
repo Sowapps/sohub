@@ -2,7 +2,7 @@
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
 declare(strict_types=1);
 
-use Sowapps\SoHub\Link\{LocalDelivery, LocalPublisher, NativeTranscript, SessionReply, Submission, SubmissionRequest, TmuxPrompt, TurnBuffer};
+use Sowapps\SoHub\Link\{LocalDelivery, LocalPublisher, NativeTranscript, SavedCaptureReader, SessionPublisher, Submission, SubmissionRequest, TmuxPrompt, TurnBuffer};
 
 require_once __DIR__.'/terminal-batch.php';
 
@@ -49,7 +49,25 @@ switch (trim($line)) {
         $prompt->attach($checkpoint);
         $driver = new LocalDelivery($directory.'/ledger', $session->contact, $session->instance, $prompt);
         $prompt->relay(static fn () => throw new LogicException('Early reply.'));
-        $publisher = new LocalPublisher($directory.'/ledger', $session, new SessionReply('https://localhost:1', 'fake'), $prompt,
+        $catalogue = new class implements SessionPublisher, SavedCaptureReader {
+            public array $pending = [];
+            public function publish(string $id, string $expires, string $text, ?array $form=null, ?string $reply=null,
+                ?bool $caption=null, array $images=[], ?stdClass $actions=null, ?stdClass $operation=null): never
+            { throw new LogicException(); }
+            public function resolve(stdClass $args): never { throw new LogicException(); }
+            public function peers(stdClass $args, bool $write): never { throw new LogicException(); }
+            public function savedCapture(string $request, ?string $image): array
+            {
+                if (!isset($this->pending[$request])) {
+                    $this->pending[$request] = true;
+                    return ['status'=>'pending'];
+                }
+                if (!$image) return ['status'=>'ready','items'=>[['id'=>'909ab3a4-20a0-4b56-a583-7783e8842048','at'=>1787000000000]]];
+                if ($image !== '909ab3a4-20a0-4b56-a583-7783e8842048') throw new LogicException();
+                return ['status'=>'ready','data'=>base64_encode(file_get_contents(dirname(__DIR__).'/web/icon-192.png'))];
+            }
+        };
+        $publisher = new LocalPublisher($directory.'/ledger', $session, $catalogue, $prompt,
             $native ? Sowapps\SoHub\Link\LocalPeer::messageReader(...) :
                 static fn (int $pid, bool $same) => $same && $pid === posix_getppid());
         if ($native) $publisher->bindClient($editor->publisherProcess(), $name, $argv[6], false);

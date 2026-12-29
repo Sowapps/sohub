@@ -17,49 +17,100 @@ final class Activity
         if (!$capture) return 'unknown';
         [$frame,$x,$y] = $capture;
         $running = $editor->client === AgentClient::Codex && $log->running(time()+1) !== null;
-        $status = self::classify($editor->client,$frame,$x,$y,$running,!$running && $log->idle());
+        $status = self::classify($editor->client,$frame,$x,$y,$running,!$running && $log->idle(),$dialog);
         $log->verify();
-        if (!$editor->current()) return 'unknown';
-        if ($status === 'permission') {
-            // Distinguish adjacent dialogs locally without exporting text or a digest.
-            $plain = preg_replace('/\x1b\[[0-9;:]*m/', '', $frame);
-            $header = $editor->client === AgentClient::Codex
-                ? (str_contains($plain, 'MCP server to run tool') ? 'Allow the ' : 'Would you like to run')
-                : 'Do you want to';
-            $body = substr($plain, (int)strrpos($plain,$header));
-            $dialog = hash('sha256', explode('1. Yes',$body,2)[0]);
+        if (!$editor->current()) {
+            $dialog = null;
+            return 'unknown';
         }
         return $status;
     }
 
-    public static function classify(AgentClient $client,string $frame,int $x,int $y,bool $running,bool $idle): string
+    // tmux can render a selected arrow in reverse video, in color or over a painted band.
+    // A reset or a foreground code ending in 7 is not reverse video.
+    private static function selection(string $row): ?string
+    {
+        $prefix = preg_split('/[›❯]/u', $row, 2)[0];
+        preg_match_all('/\x1b\[([0-9;:]*)m/', $prefix, $styles);
+        $inverse = $front = $back = false;
+        foreach ($styles[1] as $style) {
+            $codes = array_map('intval', preg_split('/[;:]/', $style));
+            for ($i = 0; $i < count($codes); ++$i) {
+                $code = $codes[$i];
+                if ($code === 0) $inverse = $front = $back = false;
+                if ($code === 7 || $code === 27) $inverse = $code === 7;
+                if ($code >= 30 && $code <= 37 || $code >= 90 && $code <= 97 || $code === 39) {
+                    $front = in_array($code, [34,36,94,96], true);
+                }
+                if ($code >= 40 && $code <= 47 || $code >= 100 && $code <= 107 || $code === 49) $back = $code !== 49;
+                if ($code === 38 || $code === 48) {
+                    $format = $codes[++$i] ?? null;
+                    if ($format !== 2 && $format !== 5) continue;
+                    $i += $format === 2 ? 3 : 1;
+                    if ($code === 48) $back = isset($codes[$i]);
+                    else $front = isset($codes[$i]);
+                }
+            }
+        }
+        return $front || $back ? 'color' : ($inverse ? 'inverse' : null);
+    }
+
+    /** Match the bottom menu as a unit. Never combine a quoted question with a later editor. */
+    private static function permission(AgentClient $client, array $rows, array $plain, int $y,
+        bool $running, bool $idle): ?string
+    {
+        $codex = $client === AgentClient::Codex;
+        if ($codex && $idle) return null;
+        $arrow = $codex ? '›' : '❯';
+        for ($i = count($rows)-1; $i >= max(0,count($rows)-20); --$i) {
+            if (!preg_match('/^\s*'.$arrow.'\s+[1-4]\.\s+/u', $plain[$i])) continue;
+            $style = self::selection($rows[$i]);
+            if (!$style || (!$codex && $i !== $y)) return null;
+            $first = $i;
+            while ($first > 0 && $first > $i-16 && !preg_match('/^\s*(?:[›❯]\s+)?1\.\s+/u',$plain[$first])) --$first;
+            $menu = trim(preg_replace('/\s+/u', ' ', implode("\n", array_slice($plain, $first))));
+            if (substr_count($menu, $arrow) !== 1 || substr_count(strtolower($menu), 'esc to cancel') > 1) return null;
+            $menu = str_replace($arrow.' ', '', $menu);
+            $body = trim(preg_replace('/\s+/u', ' ', implode("\n", array_slice($plain, 0, $first))));
+            if (!$codex) {
+                if (!preg_match('/^1\. Yes\b.* [23]\. No\b.*\besc to cancel$/iD', $menu)
+                    || !preg_match('/Do you want to (?:create|make|proceed|allow|edit|run)\b/u', $body)) return null;
+                $header = 'Do you want to ';
+            } elseif (str_starts_with($menu, '1. Allow ')) {
+                if (!preg_match('/^1\. Allow 2\. Allow for this session 3\. .+ 4\. Cancel enter to submit.*esc to cancel$/iD', $menu)
+                    || !preg_match('/Allow the \S+ MCP server to run tool .+?\?/u', $body)) return null;
+                $header = 'Allow the ';
+            } else {
+                $header = 'Would you like to ';
+                $title = strrpos($body, $header);
+                $latest = $title === false ? '' : substr($body, $title);
+                $terminal = preg_match('/^Would you like to send input to terminal [0-9]+\?/u', $latest);
+                $command = str_starts_with($latest, 'Would you like to run the following command?');
+                $footer = 'Press enter to confirm or esc to cancel';
+                if (!preg_match('/^1\. Yes, proceed \(y\) .*?[23]\. No, and tell Codex\b/u', $menu)
+                    || (!str_ends_with($menu, $footer) && !($terminal && $running && str_ends_with($menu, '(esc)')))) return null;
+                // A long command can scroll its title out of view. Require the exact native
+                // approval and refusal controls, footer and a live transcript in that case.
+                if (!$terminal && !$command && (!$running || $body === '' || $title !== false)) return null;
+            }
+            if ($codex && !$running && ($style !== 'color' || $i !== $y)) return null;
+            // Only a local digest survives. Movement inside the same menu is not a new incident.
+            $at = strrpos($body, $header);
+            return hash('sha256', $client->value."\n".substr($body, $at === false ? -4096 : $at));
+        }
+        return null;
+    }
+
+    public static function classify(AgentClient $client,string $frame,int $x,int $y,bool $running,bool $idle,
+        ?string &$dialog = null): string
     {
         $frame = $client->unsuggested($frame,$x,$y);
         $rows = explode("\n",rtrim($frame,"\n"));
         $plain = preg_replace('/\x1b\[[0-9;:]*m/', '', $rows);
-        $tail = trim(implode("\n",array_slice($plain,-32)));
         $cursor = $plain[$y] ?? '';
-        // A live tool prompt can also appear outside a shell command. This is a notice only.
-        if ($client === AgentClient::Codex && $running
-            && preg_match('/\x1b\[[0-9;]*7m› [1-4]\. /u',implode("\n",array_slice($rows,-14)))
-            && preg_match('/Allow the [^\n]+ MCP server to run tool [^\n]+\?/u',$tail)
-            && str_contains($tail,'1. Allow') && str_contains($tail,'2. Allow for this session')
-            && str_contains($tail,'4. Cancel') && preg_match('/enter to submit.*esc to cancel$/i',$tail)) {
-            return 'permission';
-        }
-        if ($client === AgentClient::Codex && $running
-            && preg_match('/\x1b\[(?:1;)?7m› [1-9]\. /u',implode("\n",array_slice($rows,-14)))
-            && str_contains($tail,'Would you like to run the following command?')
-            && str_contains($tail,'Yes, proceed (y)') && str_contains($tail,'No, and tell Codex')
-            && str_ends_with($tail,'Press enter to confirm or esc to cancel')) {
-            return 'permission';
-        }
-        if ($client === AgentClient::Claude && preg_match('/^ ❯ [1-9]\. /u',$cursor)
-            && str_contains($rows[$y],"\033[") && preg_match('/Do you want to (?:create|make|proceed|allow|edit)/u',$tail)
-            && str_contains($tail,'1. Yes') && preg_match('/[23]\. No\b/u',$tail)
-            && str_ends_with($tail,'esc to cancel')) {
-            return 'permission';
-        }
+        $dialog = self::permission($client, $rows, $plain, $y, $running, $idle);
+        if ($dialog !== null) return 'permission';
+        $tail = trim(implode("\n",array_slice($plain,-32)));
         // A native Claude question can remain open after the busy hint disappears.
         // Require the live styled selection and both controls, never a quote in the transcript.
         if ($client === AgentClient::Claude && $x === 2 && preg_match('/^  ❯ [1-9]\. /u', $cursor)

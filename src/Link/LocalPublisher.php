@@ -155,6 +155,17 @@ final class LocalPublisher
             if (($data->contact ?? null) !== $this->session->contact) {
                 return;
             }
+            if (isset($data->capture_request, $data->process) && $this->reply instanceof SavedCaptureReader) {
+                if (count((array)$data) !== 4 || !property_exists($data,'image_id') || !is_array($data->process)
+                    || !$this->reader || !LocalPeer::paired($client,$this->reader)
+                    || !$this->incoming?->pairedReader($data->process)) return;
+                $step = $this->reply->savedCapture($data->capture_request, $data->image_id);
+                if ($this->session->observe() && $this->incoming->pairedReader($data->process)) {
+                    $body = json_encode($step, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)."\n";
+                    @fwrite($client,$body);
+                }
+                return;
+            }
             if (isset($data->message_id, $data->process) && count((array) $data) === 4 && $this->incoming) {
                 $id = $data->message_id;
                 if (!is_string($id) || !Uuid::isValid($id) || (string)Uuid::fromString($id) !== $id
@@ -239,6 +250,7 @@ final class LocalPublisher
             @fwrite($client,"stop\n");
             // Keep the rejection class observable without logging user data.
             fwrite(STDERR, match (true) {
+                isset($data->capture_request) => "Saved capture unavailable.\n",
                 isset($data->message_id) => "Incoming message unavailable.\n",
                 isset($data->form_file) => "Form attachment unavailable.\n",
                 default => "Explicit publication unconfirmed.\n",

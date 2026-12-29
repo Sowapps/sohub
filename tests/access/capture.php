@@ -7,7 +7,7 @@ use Sowapps\SoHub\Http\TerminalImages;
 use Sowapps\SoHub\Protocol\{Fault, Operation};
 use Symfony\Component\HttpFoundation\Request;
 
-(function () use ($f,$db,$host,$contact,$grant,$origin): void {
+(function () use ($f,$db,$host,$contact,$grant,$origin,$active): void {
     $store = new Database($db);
     $relay = new TerminalImage($store);
     $access = new CurrentAccess($store);
@@ -160,6 +160,7 @@ use Symfony\Component\HttpFoundation\Request;
     $f->sql("UPDATE terminal_image SET deadline=now()-interval '1 second'");
     $relay->purge();
     $f->sql('DELETE FROM session_activity WHERE contact_id=?',[$contact]);
+    require __DIR__.'/saved-captures.php';
     $remove();
     $f->sql("DELETE FROM allowed_operation WHERE context_id=? AND operation='sessions.configure'",[$other]);
     echo "Terminal image isolation, revocation before claim and read, expiry and purge passed.\n";

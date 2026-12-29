@@ -98,9 +98,9 @@ final readonly class TmuxCancellation implements CancelTarget, ResumeTarget
         if ($before !== null || $permission) {
             // Read only. Never repeat Escape while waiting for the UI to settle.
             try {
-                for ($i = 0; $i < 6 && hrtime(true) + 100_000_000 < $until; ++$i) {
+                for ($i = 0; $i < 12 && hrtime(true) + 100_000_000 < $until; ++$i) {
                     usleep(100_000);
-                    if ($this->emptyEditor()) return 'dismissed';
+                    if ($this->emptyEditor() && hrtime(true) < $until) return 'dismissed';
                 }
             } catch (\Throwable) {
                 // The key was sent but observing the result failed.

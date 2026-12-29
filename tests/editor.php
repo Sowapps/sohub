@@ -6,7 +6,7 @@ declare(strict_types=1);
 // with and without a session name in the upper rule. No terminal is used.
 require_once dirname(__DIR__).'/vendor/autoload.php';
 
-use Sowapps\SoHub\Link\{Activity, AgentClient};
+use Sowapps\SoHub\Link\{Activity, AgentClient, TmuxCancellation};
 
 (function (): void {
     $plain = "\033[38;5;244m".str_repeat('─', 60);
@@ -90,6 +90,56 @@ use Sowapps\SoHub\Link\{Activity, AgentClient};
     $must($permission($prompt,true),true,'live MCP permission');
     $must($permission($prompt,false),false,'past permission');
     $must($permission(str_replace("\033[7m",'',$prompt),true),false,'unselected permission text');
+    $menu = "\033[34m› 1. Yes, proceed (y)\033[0m\n  2. Yes, and don't ask again for commands\n"
+        ."     that start with this prefix\n  3. No, and tell Codex what to do differently (esc)";
+    $controls = "\nPress enter to confirm or esc to cancel";
+    $command = "Would you like to run the following command?\nEnvironment: local\n"
+        ."Reason: A long reason\n  wraps here\n  $ touch fixture.txt\n";
+    $terminal = "Would you like to send input to terminal 5185?\nEnvironment: local\n";
+    $tool = str_replace(["\033[7m", 'sample MCP server to run tool '],
+        ["\033[48;2;30;35;40m\033[38;5;75m", "sohub_session MCP server to\n  run tool "], $prompt);
+    $old = $prompt."\n\n";
+    foreach ([$command.$menu.$controls, $terminal.$menu.$controls, $terminal.$menu,
+        str_repeat("  command continuation\n", 40).$menu.$controls, $tool,
+        str_replace("\033[34m", "\033[48;2;38;38;38m", $command.$menu.$controls),
+        str_replace("\033[34m", "\033[48;2;38;38;38m\033[39m", $command.$menu.$controls),
+        str_replace("\033[34m", "\033[1;7m", $command.$menu.$controls)] as $i => $live) {
+        $must($permission($live, true), true, 'active permission '.$i);
+        $must($permission($old.$live, true), true, 'permission after a quoted prompt '.$i);
+        $must($permission($live."\nWorking … esc to interrupt", true), false, 'former permission '.$i);
+        $must($permission($live."\n› Draft\n".$plain, true), false, 'former permission over a draft '.$i);
+        $must(TmuxCancellation::dismissible(AgentClient::Codex, $live, 0, 2), false, 'manual only '.$i);
+    }
+    $must($permission($terminal.$menu.$controls, false),true,'live colored selection without a running hint');
+    $must(Activity::classify(AgentClient::Codex, $terminal.$menu.$controls, 0, 2, false, true) === 'permission',
+        false, 'completed transcript never recovers a permission');
+    foreach (["\033[0m", "\033[37m", "\033[34m\033[39m", ''] as $inactive) {
+        $must($permission($command.str_replace("\033[34m", $inactive, $menu).$controls,true),
+            false,'unselected command');
+    }
+    $must($permission($command.$menu,true), false,'missing command footer');
+    $must($permission($terminal.$menu.$controls."\n".$command.$menu,true), false,'earlier terminal title reused');
+    $must($permission($terminal."  $ ls", true),false,'question alone');
+    $must($permission($command.str_replace('No, and tell Codex','No other controls',$menu).$controls,true),
+        false,'missing rejection option');
+    $must($permission($old."Status\n  \033[34m› 1. Local\033[0m\n".$controls,true),
+        false,'unrelated menu under a quoted permission');
+    $dialog = static function (string $body): ?string {
+        Activity::classify(AgentClient::Codex, $body, 0, 2, true, false, $id);
+        return $id;
+    };
+    $same = str_replace(["\033[34m› 1.",'  3. No'], ['  1.',"\033[34m› 3. No"], $menu);
+    $key = $dialog($terminal.$menu.$controls);
+    $must($key !== null && $dialog($old.$terminal.$same.$controls) === $key
+        && $dialog(str_replace('5185','5186',$terminal).$menu.$controls) !== $key
+        && $dialog('Working … esc to interrupt') === null, true, 'one local incident per active prompt');
+    $allow = "Do you want to proceed?\n  Reason: wrapped\n    here\n"
+        ." \033[38;5;153m❯ 1. Yes\033[0m\n   2. Yes, allow for this session\n   3. No\n esc to cancel";
+    $must(Activity::classify(AgentClient::Claude, $allow, 1, 3, false, true)==='permission', true,
+        'Claude live styled selection');
+    $must(Activity::classify(AgentClient::Claude, $allow, 1, 4, false, true)==='permission', false,
+        'Claude historical selection');
+    $must(TmuxCancellation::dismissible(AgentClient::Claude, $allow, 1, 3), false, 'Claude permission cannot auto-dismiss');
     $must(Activity::classify(AgentClient::Claude,$question,2,3,false,true)==='question',true,'native selection waits for a person');
     $must(Activity::classify(AgentClient::Claude,$question,2,2,false,true)==='question',false,'a past selection is not live');
     $must(AgentClient::Claude->matches($question,2,3,null,true),false,'a question never accepts mobile text');

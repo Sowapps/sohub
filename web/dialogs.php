@@ -49,6 +49,10 @@ declare(strict_types=1);
                 <h2 id="detailTitle"></h2>
                 <small class="sessionState" id="detailState"></small>
                 <p id="detailExpiry" hidden></p>
+                <label id="screenAccess" hidden>
+                    <input type="checkbox" id="allowScreens">
+                    <span><?= $label('allowScreens') ?><small><?= $label('allowScreensHelp') ?></small></span>
+                </label>
                 <button type="button" id="showDraft" hidden><?= $label('terminalDraft') ?></button>
                 <section id="cancelPanel">
                     <button id="terminalResume" type="button" hidden>

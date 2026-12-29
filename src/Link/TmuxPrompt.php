@@ -322,13 +322,18 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, PeerReadiness,
         $this->save();
     }
 
+    public function pairedReader(array $process): bool
+    {
+        return $this->incomingMcp && $this->session->binding === $this->log->editor->target
+            && $this->session->active() && (!$this->stopping || !($this->stopping)())
+            && $process === $this->log->editor->publisherProcess();
+    }
+
     private function activeReader(string $contact, string $message, array $process): bool
     {
         $entry = $this->pending[0] ?? null;
-        if (!$this->incomingMcp || !$entry || $entry['message'] !== $message
-            || $contact !== $this->session->contact || $this->session->binding !== $this->log->editor->target
-            || !$this->session->active() || $this->uncertain || $this->intent
-            || ($this->stopping && ($this->stopping)()) || $process !== $this->log->editor->publisherProcess()) {
+        if (!$entry || $entry['message'] !== $message || $contact !== $this->session->contact
+            || $this->uncertain || $this->intent || !$this->pairedReader($process)) {
             return false;
         }
         $this->session->verifyContact();

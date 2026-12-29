@@ -164,7 +164,7 @@ class Handler(BaseHTTPRequestHandler):
             text = 'Reply to '+matched
         tool = self.server.mobile_call(chat) if getattr(self.server, 'mobile_call', None) else None
         if tool:
-            tool_id = tool[0]+'_'+str(tool[1].get('page', 0))
+            tool_id = tool[0]+'_'+str(tool[1].get('page', int(tool[0]=='sohub_captures' and 'image_id' in tool[1])))
         if self.path.startswith('/v1/responses'):
             msg=dict(id='msg_1',type='message',role='assistant',status='completed',content=[dict(type='output_text',text=text,annotations=[])])
             if tool:
@@ -231,7 +231,7 @@ def probe(client, browser=False, full=False, left=False, shell=False, latency=Fa
         (root/'tmp').mkdir()
         url='http://127.0.0.1:'+str(server.server_port)
         approval = os.getenv('SOHUB_TEST_DIALOG') == '1' and not browser
-        mobile_cancel = browser and client == 'codex' and os.getenv('TEST_CANCEL') == '1'
+        mobile_cancel = browser and os.getenv('TEST_CANCEL') == '1'
         server.approval = approval or mobile_cancel
         server.sample = str(work/'fixture.txt')
         server.barrier = root/"held" if browser else None
@@ -319,9 +319,15 @@ trust_level = "trusted"
                     return '› Ask Codex' in snapshot
                 if ('folder' not in setup and 'Yes, I trust this folder' in snapshot
                         and str(work) in (row.strip() for row in snapshot.splitlines())):
-                    setup.add('folder')
-                    mux('send-keys','-t',target,'Down','Enter')
-                    time.sleep(2)
+                    # The disposable folder chooser can paint before it starts processing keys.
+                    # Observe the selection on this exact fixture as in standalone-channel.py.
+                    if '❯ Yes, I trust this folder' in snapshot:
+                        setup.add('folder')
+                        mux('send-keys','-t',target,'Enter')
+                        time.sleep(2)
+                    elif '❯ No, exit' in snapshot:
+                        mux('send-keys','-t',target,'Down')
+                        time.sleep(.25)
                     return False
                 if 'fixture' not in setup and 'Do you want to use this API key?' in snapshot and 'local-only' in snapshot:
                     setup.add('fixture')
@@ -432,7 +438,7 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     assert 'esc to cancel' not in screen()
                     assert not Path(server.sample).exists(), 'The permission must never be granted'
                     assert server.receipts == [SAMPLE] and len(server.references)==1
-                    print('Codex permission closed through the mobile control, neighboring pane untouched')
+                    print(client, 'permission closed through the mobile control, neighboring pane untouched')
                     return
                 if settings.get("SOHUB_AGENT_GUIDE"):
                     assert getattr(server,"introduced",False), "Missing SoHub channel instructions"

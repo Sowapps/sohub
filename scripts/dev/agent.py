@@ -219,7 +219,41 @@ def photo_content(answer, message_id, image_id):
     return json.dumps(dict(mimeType=media, data=base64.b64encode(body).decode('ascii')))
 
 
-def incoming(binding, check, receipt, message_id, page=None, *, image_id=None):
+def saved_captures(endpoint, verified, contact, process, request, image):
+    """Wait in the tool process, releasing the shared relay between observations."""
+    wire = json.dumps(dict(contact=contact, process=process, capture_request=request, image_id=image)).encode()+b'\n'
+    until = time.monotonic() + 18
+    while time.monotonic() < until and verified():
+        with socket.socket(socket.AF_UNIX) as channel:
+            channel.settimeout(4)
+            channel.connect(str(endpoint))
+            channel.sendall(wire)
+            with channel.makefile('rb') as reply:
+                line = reply.readline(1400000)
+        if not line.endswith(b'\n'):
+            raise ValueError()
+        answer = json.loads(line.decode(), object_pairs_hook=photo_fields)
+        if answer == {'status':'pending'}:
+            time.sleep(1.5)
+            continue
+        if not isinstance(answer, dict) or answer.get('status') != 'ready' or not verified():
+            raise ValueError()
+        if image is None:
+            items = answer['items']
+            if not isinstance(items, list) or len(items) > 50:
+                raise ValueError()
+            for item in items:
+                if (not isinstance(item, dict) or set(item) != {'id','at'} or type(item['at']) is not int
+                        or not 0 < item['at'] < 10**14 or EXCHANGE['identifier'](item['id']) != item['id']):
+                    raise ValueError()
+            print(json.dumps(dict(items=items)), flush=True)
+        else:
+            print(json.dumps(dict(mimeType='image/png', data=answer['data'])), flush=True)
+        return 0
+    raise ValueError()
+
+
+def incoming(binding, check, receipt, message_id, page=None, *, image_id=None, saved=False):
     """Read only the active envelope. Keep the socket until the complete response has passed the second pin check."""
     ledger, contact, client, pin = binding
     pid = int(pin[5])
@@ -234,6 +268,8 @@ def incoming(binding, check, receipt, message_id, page=None, *, image_id=None):
 
     if not verified():
         raise ValueError()
+    if saved:
+        return saved_captures(endpoint, verified, contact, process, message_id, image_id)
     selector = dict(page=page) if image_id is None else dict(image_id=image_id)
     wire = json.dumps(dict(contact=contact, message_id=message_id, process=process, **selector)).encode()+b'\n'
     with socket.socket(socket.AF_UNIX) as channel:
@@ -372,6 +408,10 @@ def main(args):
         return 0
     if MCP and not channel and len(args) == 4 and args[:2] == ['message', contact] and args[3] in ('1','2','3','4','5'):
         return incoming((ledger,contact,client,pin), check, receipt, EXCHANGE['identifier'](args[2]), int(args[3]))
+    if MCP and not channel and len(args) == 4 and args[:2] == ['captures', contact]:
+        image = None if args[3] == 'list' else EXCHANGE['identifier'](args[3])
+        return incoming((ledger,contact,client,pin), check, receipt, EXCHANGE['identifier'](args[2]),
+                        image_id=image, saved=True)
     if MCP and not channel and len(args) == 4 and args[:2] == ['photo', contact]:
         return incoming((ledger,contact,client,pin), check, receipt, EXCHANGE['identifier'](args[2]),
                         image_id=EXCHANGE['identifier'](args[3]))

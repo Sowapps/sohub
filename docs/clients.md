@@ -1,12 +1,18 @@
 # Client and host compatibility
 
+## Permission dialogs and saved images · 29 December 2026
+
+Codex CLI 0.180.0 and Claude Code 2.1.358 displayed actual permission dialogs with loopback models. Their native prompt styles differ. The relay checks the live selected row and matching bottom choices together. Both clients dismissed a prompt on a single explicit mobile cancellation. A prompt-like line in a transcript is insufficient. Neither a permission notification nor an image authorizes a key. The truncated terminal input and MCP variants have synthetic layout coverage. No physical push delivery is inferred. See [the repeatable exercises](../scripts/dev/README.md#transfer-directory-for-a-paired-terminal).
+
+Terminal `sohub_photo` returns the active attachment. `sohub_captures` queries the paired app for saved screens. Both return native image blocks. Claude also caches its tool result separately. The nine startup approvals remain scoped to the existing publication tools. A client approval and the local album setting are independent.
+
 ## Long mobile messages in paired terminals · 28 December 2026
 
 The [session guide](agent.md#reading-a-long-mobile-message) now covers `sohub_message` on Codex and Claude Code terminal links with a local publisher. This replaces a private text path for new indirect messages on those links. An older client can retain its previous tool list. The [nine automatic permissions](../scripts/dev/mcp-policy.py) are unchanged.
 
 Codex truncated a 16,384-character result before it reached the local model. To keep the text intact the bridge caps each page at 4,096 UTF-8 bytes. The paired reader has to confirm each page in order before the relay can report a start.
 
-Run `python3 -IB tests/terminal.py codex-incoming claude-incoming` with the [terminal prerequisites](../scripts/dev/README.md#repeatable-checks). The native fixture grants only the two tested MCP calls in a disposable client and checks the text at the local model and the correlated reply. The companion exercise supplies a test caller identity for five ordered messages including one image caption, recovery, loss of pairing during delivery, revocation and cleanup. Live client permissions and tool discovery still need verification on the intended session.
+Run `python3 -IB tests/terminal.py codex-incoming claude-incoming` with the [terminal prerequisites](../scripts/dev/README.md#repeatable-checks). The native fixture grants only the tested MCP calls in a disposable client and checks the text at the local model and the correlated reply. The companion exercise supplies a test caller identity for five ordered messages including one image caption, recovery, loss of pairing during delivery, revocation and cleanup. Live client permissions and tool discovery still need verification on the intended session.
 
 ## Dictation at 30 and 90 seconds · 28 December 2026
 

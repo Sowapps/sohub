@@ -146,6 +146,7 @@ final readonly class TerminalImage implements CaptureRequests
 
     public function purge(): void
     {
+        $this->db->run('DELETE FROM saved_capture WHERE deadline<=clock_timestamp()');
         $this->db->run("DELETE FROM terminal_image WHERE deadline<=clock_timestamp()
             OR announced_at<clock_timestamp()-interval '60 seconds'");
     }

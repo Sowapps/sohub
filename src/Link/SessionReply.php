@@ -10,7 +10,7 @@ use Sowapps\SoHub\Protocol\Operation;
 use UnexpectedValueException;
 
 // Keep the session credential inside the adapter. Never accept a caller-selected device.
-final readonly class SessionReply implements SessionPublisher, FormFileReader, TaskPublisher, ReactionPublisher
+final readonly class SessionReply implements SessionPublisher, FormFileReader, TaskPublisher, ReactionPublisher, SavedCaptureReader
 {
     private const VERSION = '2026-07-28';
     private HttpsEndpoint $endpoint;
@@ -21,6 +21,24 @@ final readonly class SessionReply implements SessionPublisher, FormFileReader, T
     {
         $this->endpoint = new HttpsEndpoint($origin, $credential, $forge);
         $this->files = $apiOrigin ? new HttpsEndpoint($apiOrigin, $credential, $forge) : null;
+    }
+
+    public function savedCapture(string $request, ?string $image): array
+    {
+        Contract::declaration(['type'=>'string','format'=>'uuid'], $request);
+        if ($image !== null) Contract::declaration(['type'=>'string','format'=>'uuid'], $image);
+        if (!$this->files) throw new UnexpectedValueException('Capture service unavailable.');
+        $path = '/api/v1/saved-captures/'.$request;
+        $data = $image === null ? '{}' : json_encode(['image_id'=>$image], JSON_THROW_ON_ERROR);
+        $answer = Json::object($this->files->request($path, $data, ['Accept: application/json']));
+        if ($answer->status === 'pending') return ['status'=>'pending'];
+        if ($answer->status !== 'ready') throw new UnexpectedValueException('Capture refused.');
+        if ($image === null) return ['status'=>'ready','items'=>$answer->items];
+        $png = $this->files->request($path, null, ['Accept: application/octet-stream'], binary: true);
+        if (strlen($png)>1048576 || !str_starts_with($png,"\x89PNG\r\n\x1a\n")) {
+            throw new UnexpectedValueException('Invalid capture.');
+        }
+        return ['status'=>'ready','data'=>base64_encode($png)];
     }
 
     public function formFile(string $id): array

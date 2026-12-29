@@ -744,6 +744,8 @@ async function exchange(phone, token, renewed=false) {
             const resumed=phone.locator('article.incoming').filter({hasText:'Echo local 42'});
             await resumed.waitFor();
             assert.equal(await resumed.count(),1);
+            await phone.locator('#activity[data-state=idle]').waitFor();
+            assert.equal(requests.filter(([method])=>method==='POST').length,1,'A second cancellation was issued');
             assert.equal((await lines.next()).value,'Reply confirmed.');
             return phone;
         }

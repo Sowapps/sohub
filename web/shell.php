@@ -108,6 +108,7 @@ $connection = static function () use ($offers, $escape, $label) {
     <link rel="stylesheet" href="/app/capture.css">
     <script defer src="/app/capture-live.js"></script>
     <script defer src="/app/capture.js"></script>
+    <?php if (!$managing): ?><script defer src="/app/saved-screens.js"></script><?php endif ?>
     <?php if (!$managing): ?><script defer src="/app/cancel.js"></script>
     <script defer src="/app/terminal-draft.js"></script><?php endif ?>
     <script defer src="/app/dictation.js"></script>

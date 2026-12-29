@@ -11,7 +11,7 @@ import tempfile
 from unittest.mock import patch
 
 policy = runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/dev/mcp-policy.py'))
-assert {'sohub_reactions','sohub_react','sohub_message','sohub_photo'} <= set(policy['TOOLS']) - set(policy['APPROVED'])
+assert {'sohub_reactions','sohub_react','sohub_message','sohub_photo', 'sohub_captures'} <= set(policy['TOOLS']) - set(policy['APPROVED'])
 for client in ('claude','codex'):
     content = policy['render'](client)
     check = policy['matches']

@@ -25,7 +25,7 @@ final class LocalPeer
         $args = explode("\0", (string)@file_get_contents("/proc/$pid/cmdline"));
         $dev = dirname(__DIR__, 2).'/scripts/dev';
         if (count($args) !== 9 || array_slice($args, 1, 3) !== ['-IB', $dev.'/agent.py', '--mcp']
-            || !in_array($args[4], ['message','photo'], true)) return false;
+            || !in_array($args[4], ['message','photo','captures'], true)) return false;
         $stat = (string)@file_get_contents("/proc/$pid/stat");
         if (!preg_match('/^\d+ \(.*\) [RSD] (\d+) /D', $stat, $match)) return false;
         $command = explode("\0", (string)@file_get_contents('/proc/'.$match[1].'/cmdline'));

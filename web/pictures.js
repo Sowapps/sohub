@@ -2,7 +2,7 @@
 'use strict';
 
 // Pictures of the computer screen kept in their conversation, on this device only, until the person deletes them.
-// Never sent to the server. Another person who signs in on this device removes them before anything is shown.
+// Only an authorized request from this exact session can return a saved screen through a transient ticket.
 const pictures = (() => {
     const owner = document.body.dataset.owner || '';
     let db, list = [], ready;
@@ -25,7 +25,7 @@ const pictures = (() => {
             const all = await store('readonly',items => items.getAll());
             const foreign = all.filter(item => item.owner !== owner || expired(item));
             if (foreign.length) await store('readwrite',items => { for (const item of foreign) items.delete(item.id); });
-            list = all.filter(item => item.owner === owner && !expired(item)).sort((a,b) => a.at-b.at);
+            list = all.filter(item => item.owner === owner && item.blob && !expired(item)).sort((a,b) => a.at-b.at);
         })().catch(error => { ready = null; throw error; });
     }
     const source = item => {
@@ -141,5 +141,23 @@ const pictures = (() => {
         if (earlier) for (const row of chat.history) if (row.earlier) contacts.add(row.earlier);
         return list.filter(item=>contacts.has(item.contact) && !expired(item)).reverse();
     }
-    return {expired,add,remove,place,source,file,album};
+    // Keep consent beside the local pictures. Re-read for every request, including changes in another tab.
+    async function access(contact, enabled) {
+        await open();
+        const id='access:'+contact;
+        if (typeof enabled==='boolean') {
+            await store('readwrite',items=>items.put({id,owner,contact,enabled}));
+        }
+        const grant=await store('readonly',items=>items.get(id));
+        return !grant || (grant.owner===owner && grant.enabled===true);
+    }
+    async function requested(contact, image) {
+        await open();
+        const rows=await store('readonly',items=>image ? items.get(image) : items.getAll());
+        const allowed=row=>row?.owner===owner && row.contact===contact && row.blob?.type==='image/png' && !expired(row);
+        if (!await access(contact)) return null;
+        if (image) return allowed(rows) ? rows.blob : null;
+        return {items:rows.filter(allowed).sort((a,b)=>b.at-a.at).slice(0,50).map(({id,at})=>({id,at}))};
+    }
+    return {expired,add,remove,place,source,file,album,access,requested};
 })();

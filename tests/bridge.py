@@ -30,7 +30,6 @@ def run(root, client):
                SOHUB_MCP_ORIGIN='https://mcp.sohub.test', SOHUB_SIGNING_KEY_FILE=str(root/'issuer.pem'),
                SOHUB_AUDIT_KEY_FILE=str(root/'audit.key'), PORT=str(port), TEST_CERT=str(root/'tls.pem'))
     if os.getenv('SOHUB_TEST_CANCEL') == '1':
-        assert client == 'codex'
         env['TEST_CANCEL'] = '1'
     if os.getenv('SOHUB_TEST_SHARING') == '1' or env.get('TEST_CANCEL'):
         env.update(SOHUB_AGENT_GUIDE=str(Path('docs/agent.md').resolve()),SOHUB_SESSION_ACTIVITY='1', SOHUB_SESSION_SERVER='Orion', SOHUB_SESSION_PROJECT='Journal')

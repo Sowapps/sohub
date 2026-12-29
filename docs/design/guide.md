@@ -1,5 +1,9 @@
 # Interface guide
 
+## [Agent access to saved screens](captures-r32.html)
+
+Put the per-session permission beside Terminal in the details sheet. Use an ordinary labelled checkbox, initially checked, with a short scope explanation. Turning it off stops future reads on this device. Keep it reachable even when live capture is unavailable. A live frame, a deleted or expired image and a capture from an earlier contact are never part of this selection.
+
 ## [Activity in the thread](activity-r32.html)
 
 For an ordinary analysis or plan preparation, show the compact chip on fresh evidence of work, even without an operation ID. A detected chip opens session details. A named operation offers its own actions, as in the [operation study](activity-r31.html). Never fabricate a progress request or percentage. Prefer the actual reason for a block over a generic stage. Refresh in place without moving focus. Hide a detected chip on idle, stale, archived or suspended observations. Keep the explicit operation lifecycle independent of terminal freshness.

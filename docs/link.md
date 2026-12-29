@@ -246,6 +246,12 @@ Before receiving a ticket the viewer honors one retry delay of up to 60 seconds.
 
 When the publisher receives a pre-admission rate limit, the local command can wait once for the server delay (up to 60 seconds) and submit the same pending bytes, ID and deadline to the same socket. It leaves the host event loop free. The agent launcher also verifies the original caller and pairing again before retrying. An expired request, changed destination, permanent refusal or repeated rate limit stops the submission.
 
+## Return a saved screen to its own agent
+
+The person can turn off access in session details beside Terminal. The local permission defaults to enabled for that contact on this device. Turning it off prevents subsequent transfers. A delivered image can already be in the client's tool history. Direct viewing, permanent downloads and deleting local images remain independent.
+
+The [session tools](agent.md#reading-saved-terminal-screens) request metadata or a single PNG. A visible app checks for requests during ordinary reads. A new read validates the original viewer, contact and instance, current terminal rights, local permission and image lifetime. No earlier contact or live frame is included. Only the response in transit can pass through an unlogged server row for up to 20 seconds. Reading consumes it. Clean-up removes expired rows. Application backup excludes those rows. This narrow return path supersedes the earlier local-only description for requested screens.
+
 ## Inspect a terminal draft
 
 The shared tmux adapter advertises `terminal.draft.v1` on a live editor link. In session details, request a preview. The editor must be idle and show one unambiguous input line with the cursor at the end. Wrapped or uncertain input needs local handling. Copying appends to the phone composer. Clearing is a separate, explicit action.

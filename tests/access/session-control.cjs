@@ -17,6 +17,17 @@ module.exports=async(context,base)=>{
     let another=false,holdFirst=false,releaseFirst;
     let delayed,unblock,lose=true;
     let count=0,commands=0,down=false,results=0,details=0,deny=false;
+    let captureQuery=null;
+    const answers=[];
+    await page.route(base+'/app/saved-captures**',async route=>{
+        const req=route.request();
+        if (req.method()==='GET') return route.fulfill({json:{items:captureQuery ? [captureQuery] : []}});
+        assert.equal(req.headers()['x-sohub-contact'],captureQuery.contact);
+        assert(req.url().endsWith('/'+captureQuery.request));
+        answers.push(req.headers()['content-type']==='image/png' ? req.postDataBuffer() : req.postDataJSON());
+        captureQuery=null;
+        return route.fulfill({json:{ok:true}});
+    });
     await page.route(base+'/app/v1/**',async route=>{
         const url=route.request().url();
         let result={items:[]};
@@ -77,6 +88,27 @@ module.exports=async(context,base)=>{
         assert.equal(await page.locator('#history .screenShot').count(),1);
         assert((await page.locator('.screenShot figcaption').textContent()).includes(t.autoPicture));
         await page.locator('#details').click();
+        const access=page.locator('#allowScreens');
+        await page.waitForFunction(()=>document.querySelector('#allowScreens').checked);
+        const query=async (contact=id,image_id)=>{
+            const before=answers.length;
+            captureQuery={contact,request:key(),image_id};
+            await page.evaluate(()=>document.dispatchEvent(new Event('sohub-screen-request')));
+            for(let i=0;i<80 && answers.length===before;i++) await page.waitForTimeout(50);
+            assert.equal(answers.length,before+1);
+            return answers.at(-1);
+        };
+        const {items}=await query();
+        assert.equal(items.length,1);
+        assert.deepEqual(Object.keys(items[0]).sort(),['at','id']);
+        assert.deepEqual(await query(second.id,items[0].id),{denied:true});
+        assert.equal((await query(id,items[0].id)).subarray(1,4).toString(),'PNG');
+        await access.uncheck();
+        await page.waitForFunction(()=>!document.querySelector('#allowScreens').disabled);
+        assert.deepEqual(await query(),{denied:true});
+        assert.deepEqual(await query(id,items[0].id),{denied:true});
+        assert.equal(count,1,'Reading a saved screen never captures a new one');
+        await access.check();
         await page.locator('#autoCancel').check();
         await page.waitForFunction(()=>!document.querySelector('#autoCancel').disabled);
         assert(control.automatic);

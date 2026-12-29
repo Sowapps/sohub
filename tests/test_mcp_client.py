@@ -73,7 +73,7 @@ class Protocol(unittest.TestCase):
         self.assertIn('reason', operation['properties']['label']['description'])
         lot = schemas['sohub_plan']['plan']['properties']['lots']['items']
         self.assertEqual(['regular', 'opening'], lot['properties']['style']['enum'])
-        self.assertEqual({'sohub_post', 'sohub_plan', 'sohub_start', 'sohub_status', 'sohub_file', 'sohub_message', 'sohub_photo',
+        self.assertEqual({'sohub_post', 'sohub_plan', 'sohub_start', 'sohub_status', 'sohub_file', 'sohub_message', 'sohub_photo', 'sohub_captures',
                           'sohub_declare', 'sohub_tasks', 'sohub_task_update', 'sohub_reactions', 'sohub_react',
                           'sohub_peers', 'sohub_peer_send', 'sohub_question', 'sohub_resolve', 'sohub_route'},
                          {item['name'] for item in answers[1]['result']['tools']})
@@ -513,6 +513,31 @@ class TerminalPhoto(unittest.TestCase):
         self.path.chmod(0o600)
         self.reply = dict(id=self.args['reply'], image_id=self.args['image_id'], path=str(self.path),
                           digest=hashlib.sha256(self.body).hexdigest())
+
+    def test_saved_screen_request(self):
+        image, contact = self.args['image_id'], self.args['contact']
+        data = base64.b64encode(self.body).decode()
+        listing = [dict(id=image, at=1765700000000)]
+        calls = []
+        def dispatch(args, body):
+            operation, target, request_id, selector = args
+            self.assertEqual((operation, target, body), ('captures', contact, b''))
+            self.assertNotIn(uuid.UUID(request_id), calls)
+            calls.append(uuid.UUID(request_id))
+            if selector == 'list':
+                return 0, json.dumps(dict(items=listing))
+            self.assertEqual(image, selector)
+            return 0, json.dumps(dict(mimeType='image/png', data=data))
+        call = lambda **fields: invoke('sohub_captures', dict(contact=contact, **fields))
+        with patch.dict(bridge, run=dispatch):
+            self.assertEqual(json.loads(call()['content'][0]['text'])['items'], listing)
+            self.assertEqual(call(image_id=image)['content'][0]['data'], data)
+            self.assertTrue(call(image_id='invalid')['isError'])
+            self.assertTrue(call(path=str(self.path))['isError'])
+        with patch.dict(bridge, run=lambda *_: (1, str(self.path))):
+            result = call(image_id=image)
+            self.assertTrue(result['isError'])
+            self.assertNotIn(str(self.path), str(result))
 
     def test_selectors_and_unavailable_adapter(self):
         with patch.dict(bridge, run=lambda *_: self.fail('Unexpected dispatch')):

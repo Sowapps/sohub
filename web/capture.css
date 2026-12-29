@@ -4,6 +4,9 @@
 #cancelPanel small { display:block; font-size:.8125rem; color:var(--muted); font-weight:400 }
 #sessionDetails #autoCancelLabel:not([hidden]) { display:flex; align-items:center; gap:12px; padding:8px 0; font-size:.9rem }
 #sessionDetails #autoCancel { flex:none; width:22px; height:22px; accent-color:var(--accent) }
+#sessionDetails #screenAccess:not([hidden]) { display:flex; align-items:center; gap:12px; min-height:44px; padding:8px 0; font-size:.9375rem }
+#sessionDetails #allowScreens { flex:none; width:22px; height:22px; accent-color:var(--accent) }
+#screenAccess small { display:block; font-size:.8125rem; color:var(--muted); font-weight:400 }
 #sessionDetails #cancelResult { font-size:.875rem; color:var(--attention) }
 #cancelResult:empty { display:none }
 #sessionDetails #cancelResult.confirmed { color:var(--success); font-weight:600 }

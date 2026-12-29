@@ -82,16 +82,23 @@ function throttle(response) {
     throw Object.assign(new Error('rate_limited'),{status:response.status,resumeAt:retryAt});
 }
 
+let nextScreenCheck=0;
 async function request(path, write, recent) {
     if (blocked || !navigator.onLine) throw new Error('offline');
     const headers = { 'X-SoHub-View': scope };
     if (recent) headers['X-SoHub-Recent'] = ['v1',...recent.keys()].join(',');
     if (write) headers['Content-Type'] = 'application/json';
     const started = Date.now();
+    if (!write && !document.hidden && started>=nextScreenCheck && $('#allowScreens')) {
+        headers['X-SoHub-Saved']='1';
+        nextScreenCheck=started+4000;
+    }
     const response = await fetch('/app/v1/' + path, {
         method: write ? 'POST' : 'GET', headers, body: write && JSON.stringify(write),
         cache: 'no-store', credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(5000),
     });
+    if (response.ok && response.headers.get('X-SoHub-Saved')==='1')
+        document.dispatchEvent(new Event('sohub-screen-request'));
     const after = response.headers.get('Retry-After')?.trim() || '';
     const deadline = /^\d+$/.test(after) ? Date.now() + Number(after) * 1000 : Date.parse(after);
     const resumeAt = Number.isSafeInteger(deadline) && deadline > Date.now() ? deadline : 0;

@@ -120,7 +120,7 @@ case "$action" in
         exit ;;
     outage) SOHUB_TEST_OFFER=1 python3 -IBu tests/bridge.py codex; exit ;;
     permission|terminal)
-        SOHUB_TEST_CANCEL=1 python3 -IBu tests/bridge.py codex
+        SOHUB_TEST_CANCEL=1 python3 -IBu tests/bridge.py codex claude
         if [[ "$action" == permission ]]; then exit 0; fi
         python3 -IBu tests/terminal.py codex-incoming claude-incoming
         python3 -IB tests/interrupt.py

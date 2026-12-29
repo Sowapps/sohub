@@ -94,6 +94,8 @@
     "localScreen": "Screen on this device",
     "terminalLive": "Live",
     "terminalLiveHelp": "Live view. Hold Play or Pause to change the refresh interval.",
+    "allowScreens": "Let this agent view saved screens",
+    "allowScreensHelp": "Only this session on this device. Live video is excluded.",
     "terminalPause": "Pause",
     "terminalResume": "Resume live view",
     "terminalPaused": "Paused",

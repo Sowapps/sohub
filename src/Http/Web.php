@@ -33,6 +33,7 @@ final readonly class Web
         private ?LiveSubscriptions $live = null,
         private ?EnrollmentOffers $enrollment = null,
         private ?FolderAgents $agents = null,
+        private ?\Sowapps\SoHub\Application\SavedCaptures $saved = null,
     ) {}
 
     /** Removes the last list kept on this device, then goes on. */
@@ -279,7 +280,7 @@ final readonly class Web
             return (new Dictation($this->registry, $this->identity))->handle($request);
         }
         if (str_starts_with($request->getPathInfo(), '/app/v1/')) {
-            return (new Api($this->registry, $this->identity, 'web'))->handle($request);
+            return (new Api($this->registry, $this->identity, 'web', saved: $this->saved))->handle($request);
         }
         if ($request->getPathInfo() === '/app/device-profile' && $request->getRealMethod() === 'POST') {
             $headers = ['Cache-Control'=>'no-store'];
@@ -398,6 +399,7 @@ final readonly class Web
             'personal.js' => 'text/javascript', 'inbox.js' => 'text/javascript', 'inbox.css' => 'text/css',
             'device-profile.js' => 'text/javascript',
             'capture.js' => 'text/javascript', 'capture-live.js' => 'text/javascript', 'capture.css' => 'text/css',
+            'saved-screens.js' => 'text/javascript',
             'cancel.js' => 'text/javascript', 'terminal-draft.js' => 'text/javascript',
             'folder-runs.js' => 'text/javascript', 'folder-runs.css' => 'text/css',
             'quota.js' => 'text/javascript', 'quota.css' => 'text/css', 'sessions.js' => 'text/javascript', 'sessions.css' => 'text/css', 'touch.js' => 'text/javascript', 'touch.css' => 'text/css', 'pictures.js' => 'text/javascript', 'dictation.js' => 'text/javascript', 'recorder.js' => 'text/javascript',

@@ -7,6 +7,8 @@ namespace Sowapps\SoHub\Link;
 /** Only the active native turn can supply an incoming message. */
 interface IncomingMessageReader
 {
+    public function pairedReader(array $process): bool;
+
     /** @return array{id:string,image_id:string,path:string,digest:string}|null Local verified transport only. */
     public function photo(string $contact, string $message, array $process, string $image): ?array;
 

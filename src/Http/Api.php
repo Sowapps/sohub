@@ -23,6 +23,7 @@ final readonly class Api
         private ?CaptureRequests $images = null,
         private ?CancelRequests $cancels = null,
         private ?DraftRequests $drafts = null,
+        private ?\Sowapps\SoHub\Application\SavedCaptures $saved = null,
     ) {}
 
     public function handle(Request $request): JsonResponse
@@ -97,6 +98,13 @@ final readonly class Api
                 }
             }
             $payload = $outcome->payload();
+            if ($this->audience === 'web' && $this->saved && $request->headers->get('X-SoHub-Saved') === '1') {
+                try {
+                    if ($this->saved->pending($context)) $headers['X-SoHub-Saved'] = '1';
+                } catch (\Throwable) {
+                    // This optional hint must not disrupt an ordinary chat read.
+                }
+            }
             if ($this->audience === 'web' && $op === Operation::History && isset($input->contact_point_id)
                 && ($input->limit ?? 25) <= 5 && $request->headers->has('X-SoHub-Recent')) {
                 $payload = RecentWindow::encode($payload, $request->headers->get('X-SoHub-Recent'));

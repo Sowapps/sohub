@@ -10,6 +10,7 @@ use Sowapps\SoHub\Http\Web;
 use Sowapps\SoHub\Http\WorkstationIntake;
 use Sowapps\SoHub\Http\Images;
 use Sowapps\SoHub\Http\TerminalImages;
+use Sowapps\SoHub\Http\SavedCaptures;
 use Sowapps\SoHub\Http\TerminalControls;
 use Sowapps\SoHub\Identity\Browser;
 use Sowapps\SoHub\Identity\Issuer;
@@ -21,6 +22,7 @@ use Sowapps\SoHub\Infrastructure\McpSessions;
 use Sowapps\SoHub\Infrastructure\Realtime;
 use Sowapps\SoHub\Infrastructure\Services;
 use Sowapps\SoHub\Infrastructure\TerminalImage;
+use Sowapps\SoHub\Infrastructure\SavedCaptures as CaptureStore;
 use Sowapps\SoHub\Infrastructure\{TerminalCancel, TerminalDraft};
 use Sowapps\SoHub\Infrastructure\LocalEnrollment;
 use Sowapps\SoHub\Infrastructure\LocalAgents;
@@ -85,6 +87,9 @@ function handleRequest(Request $request): Response
             $leases = new Sowapps\SoHub\Infrastructure\WorkstationGrant($db, (string)getenv('SOHUB_LOCAL_PAIRING_SOURCE'));
             return (new Sowapps\SoHub\Http\Workstation($leases, $images))->handle($request, BearerIdentity::workstation($request));
         }
+        if (str_starts_with($path, '/api/v1/saved-captures/')) {
+            return (new SavedCaptures($registry, new BearerIdentity($db), 'api', new CaptureStore($db)))->handle($request);
+        }
         if (str_starts_with($path, '/api/v1/form-files/')) {
             return (new Sowapps\SoHub\Http\FormResources($db, new BearerIdentity($db), 'api', $images))->handle($request);
         }
@@ -104,6 +109,9 @@ function handleRequest(Request $request): Response
     $client = $db->run("SELECT id FROM relying_party WHERE kind = 'hub' AND enabled AND redirect_uri = ?",
         [$hub.'/callback'])->fetchColumn();
     $browser = new Browser($db, $issuer, $hub, $client);
+    if ($path === '/app/saved-captures' || str_starts_with($path, '/app/saved-captures/')) {
+        return (new SavedCaptures($registry, $browser, 'web', new CaptureStore($db)))->handle($request);
+    }
     if ($path === '/app/form-continuations' || str_starts_with($path, '/app/form-continuations/')
         || str_starts_with($path, '/app/form-drafts/') || str_starts_with($path, '/app/form-files/')) {
         return (new Sowapps\SoHub\Http\FormResources($db, $browser, 'web', $images))->handle($request);
@@ -118,7 +126,7 @@ function handleRequest(Request $request): Response
         return (new TerminalControls($registry, $browser, 'web', new TerminalCancel($db), new TerminalDraft($db)))->handle($request);
     }
     $web = new Web($registry, $browser, $hub, WebPush::configured($db), $account, Realtime::subscriptions(),
-        new LocalEnrollment($registry), new FolderAgents(new LocalAgents($db)));
+        new LocalEnrollment($registry), new FolderAgents(new LocalAgents($db)), new CaptureStore($db));
     return (new HubSite($web, $browser))->handle($request);
 }
 
