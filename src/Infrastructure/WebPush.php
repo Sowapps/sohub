@@ -160,7 +160,7 @@ final readonly class WebPush implements PushSubscriptions, PushRecovery, PushNot
             }
             // What was already announced stays announced: a new sign-in repeats nothing.
             if ($held[$id] !== $context) {
-                $this->db->run('UPDATE web_push SET context_id = ? WHERE fingerprint = ?', [$context, $id]);
+                $this->db->run('UPDATE web_push SET context_id = ?, foreground_until = NULL WHERE fingerprint = ?', [$context, $id]);
             }
             return ['enabled' => true];
         });
@@ -266,10 +266,18 @@ final readonly class WebPush implements PushSubscriptions, PushRecovery, PushNot
             if (!PushSender::origin($endpoint)) {
                 throw Fault::invalid();
             }
+            if ($action === 'visible' || $action === 'hidden') {
+                // Yield ordinary delivery to the active inbox. Never move a
+                // receipt cursor or opt a browser in through this heartbeat.
+                $until = $action === 'visible' ? "clock_timestamp() + interval '25 seconds'" : 'NULL';
+                $changed = $this->db->run("UPDATE web_push SET foreground_until = $until
+                    WHERE fingerprint = ? AND context_id = ?", $params);
+                return ['enabled'=>$changed->rowCount() === 1];
+            }
             if ($action === 'enable') {
                 $this->db->run('INSERT INTO web_push (fingerprint, context_id, sealed_endpoint) VALUES (?, ?, ?)
                     ON CONFLICT (fingerprint) DO UPDATE SET context_id = excluded.context_id,
-                    sealed_endpoint = excluded.sealed_endpoint,
+                    sealed_endpoint = excluded.sealed_endpoint, foreground_until = NULL,
                     last_delivery = CASE WHEN web_push.context_id = excluded.context_id THEN web_push.last_delivery END,
                     pending_wakes = CASE WHEN web_push.context_id = excluded.context_id
                         THEN web_push.pending_wakes ELSE excluded.pending_wakes END,
@@ -330,7 +338,8 @@ final readonly class WebPush implements PushSubscriptions, PushRecovery, PushNot
                     DELETE FROM push_replacement WHERE expires_at <= statement_timestamp()
                 ) SELECT w.* FROM web_push w JOIN access_context c ON c.id = w.context_id
                 WHERE w.next_check <= clock_timestamp() AND c.revoked_at IS NULL AND c.expires_at > clock_timestamp()
-                AND (EXISTS (SELECT 1 FROM message m JOIN delivery d ON d.message_id = m.id
+                AND ((w.foreground_until IS NULL OR w.foreground_until <= clock_timestamp())
+                    AND EXISTS (SELECT 1 FROM message m JOIN delivery d ON d.message_id = m.id
                     JOIN delivery_work q ON q.delivery_id = d.id WHERE m.target_id = c.source_id AND NOT m.silent
                     AND (w.last_delivery IS NULL OR d.id > w.last_delivery)
                     AND m.expires_at > statement_timestamp() AND d.state = 'recorded' AND ($eligible))

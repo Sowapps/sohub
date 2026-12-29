@@ -184,6 +184,7 @@ async function sweep() {
 }
 let reviewing;
 self.addEventListener('message',event=>{
+    if (event.data?.type==='sohub-system') return localSystem(event);
     if (event.data?.type!=='sohub-notices' || !event.source?.url) return;
     const from = new URL(event.source.url);
     if (from.origin===self.location.origin && ['/app/','/app/access'].includes(from.pathname)) {
@@ -191,6 +192,60 @@ self.addEventListener('message',event=>{
         event.waitUntil(reviewing);
     }
 });
+
+// Match the exact authenticated view before disclosing a permission hint.
+// A missing, hidden or stale page is never a reason to drop a background alert.
+function policyFor(client,view) {
+    return new Promise(resolve=>{
+        const {port1,port2} = new MessageChannel();
+        const finish=value=>{
+            clearTimeout(timer);
+            if (!value) port1.close();
+            resolve(value);
+        };
+        const timer=setTimeout(()=>finish(null),400);
+        port1.onmessage=({data})=>finish(data?.view===view && ['toast','none','system'].includes(data.mode)
+            ? {port:port1,mode:data.mode,reading:data.reading} : null);
+        try { client.postMessage({type:'sohub-visible'},[port2]); }
+        catch { finish(null); }
+    });
+}
+function application(client) {
+    if (!client?.url || client.visibilityState!=='visible') return false;
+    const url=new URL(client.url);
+    return url.origin===self.location.origin && ['/app/','/app/access'].includes(url.pathname);
+}
+async function foregroundPolicy(alert) {
+    const windows=await clients.matchAll({type:'window'}).catch(()=>[]);
+    const replies=await Promise.all(windows.filter(application).map(client=>policyFor(client,alert.view)));
+    const choices=replies.filter(Boolean);
+    try {
+        if (alert.contact && choices.some(item=>item.reading===alert.contact)) return 'none';
+        const chosen=choices[0];
+        if (!chosen) return null;
+        if (alert.intervention && chosen.mode==='toast') chosen.port.postMessage({
+            view:alert.view,contact:alert.contact,name:alert.name,intervention:true
+        });
+        return chosen.mode;
+    } finally { for (const {port} of choices) port.close(); }
+}
+
+// A foreground receipt can beat the provider. Use the same priority, identity
+// and current-notice checks before honoring an explicit system preference.
+function localSystem(event) {
+    if (!application(event.source)) return;
+    const {view,contact,reply,phase,title,name}=event.data;
+    const alert={view,contact,reply:reply===true,phase:phase==='result'?'result':null,title,name};
+    event.waitUntil(ordered(async()=>{
+        if (await foregroundPolicy(alert)!=='system') return;
+        const endpoint=(await wakeSubscription())?.endpoint;
+        if (!endpoint) return;
+        const kind=alert.reply?'reply':alert.phase || 'message';
+        const candidate={data:{view,contact},icon:'/app/notice-'+kind+'.png',close(){}};
+        if (!(await recheck([candidate],endpoint))?.length || (await wakeSubscription())?.endpoint!==endpoint) return;
+        await show(alert,endpoint);
+    }));
+}
 
 async function show(alert,endpoint) {
     const {view,contact,name,title,intervention,reply,phase} = alert;
@@ -240,12 +295,21 @@ self.addEventListener('push', event => event.waitUntil(ordered(async () => {
     const {view, contact, title, intervention, quota} = alert;
     // Keep the status silhouette independent of the large category artwork.
     const badge = '/app/notice-sh.png';
-    if (view && quota) return self.registration.showNotification('SoHub',
-        {body: title, badge, icon: '/app/notice-quota.png', tag: 'quota', renotify: true, data: {quota: true}});
+    if (view && quota) {
+        const policy=await foregroundPolicy(alert);
+        if (policy && policy!=='system') return;
+        return self.registration.showNotification('SoHub',
+            {body:title,badge,icon:'/app/notice-quota.png',tag:'quota',renotify:true,data:{quota:true}});
+    }
     if (!view || !contact) return sweep();
     // Keep the generic body and opaque click destination. The issuer returns
     // the current authorized name only at wake time, never in the provider signal.
-    await Promise.all([show(alert,sub.endpoint), intervention ? null : refreshInbox()]);
+    if (!intervention && !alert.reply && ['start','progress'].includes(alert.phase)) return refreshInbox();
+    const policy=await foregroundPolicy(alert);
+    // A visible inbox owns message alerts, including its explicit system
+    // mode. Permissions have no ordinary receipt, so the wake owns them.
+    if (!policy || (intervention && policy==='system')) await show(alert,sub.endpoint);
+    if (!intervention) await refreshInbox();
 })));
 
 // A push can beat the live stream. Only ask controlled, visible windows to

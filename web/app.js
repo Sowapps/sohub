@@ -1308,6 +1308,7 @@ function directory(name) {
     $('#threadDrawer')?.close();
     $('#agentActions')?.close();
     active = null;
+    document.dispatchEvent(new Event('sohub-left-contact'));
     view = name;
     if ($('#conversation') && !$('#conversation').hidden) {
         $('#conversation').hidden = true;

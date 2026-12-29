@@ -156,7 +156,11 @@ function sharedQuotaWindows(point, rows) {
     // changes of less than two hours as drift, including across clock buckets.
     let remembered = {};
     const alertable = row => row.known && row.threshold && row.remaining <= row.threshold;
+    document.addEventListener('sohub-alert-mode',()=>{
+        if (foreground.mode()!=='toast') document.querySelector('#quotaNotice')?.remove();
+    });
     function announce(rows) {
+        if (foreground.mode()!=='toast') return;
         if (document.querySelector('dialog[open]')) return;
         try { remembered = JSON.parse(localStorage.getItem(seen)) || remembered; } catch {}
         let urgent, period;

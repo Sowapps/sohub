@@ -46,6 +46,14 @@ foreach ([Operation::Receive, Operation::Contacts, Operation::Inbox, Operation::
     $grant('phone', $required);
     $f->sql('UPDATE web_push SET next_check = now()');
 }
+$f->check(!$push->change($ctx, 'visible', $endpoint.'-other')['enabled'], 'Unknown subscription cannot borrow visibility');
+$f->check($push->change($ctx, 'visible', $endpoint)['enabled']
+    && !$push->tick($send), 'A visible window gets first chance at ordinary receipt');
+$f->check($push->change($ctx, 'hidden', $endpoint)['enabled']
+    && $f->sql('SELECT foreground_until IS NULL FROM web_push')->fetchColumn(), 'Hide releases without waiting');
+$push->change($ctx, 'visible', $endpoint);
+$f->sql("UPDATE web_push SET foreground_until=now()-interval '1 second'");
+// An abruptly closed tab cannot consume or permanently block the next wake.
 foreach ([0, 429, 503] as $status) {
     $f->check($push->tick(static fn () => $status) && !$push->change($ctx, 'wake', $endpoint),
         'A transient push failure cannot expose a notification');
@@ -203,27 +211,34 @@ $second = $tool($active['credential'], Operation::Send,
     ['request_id' => $f->id('push-second')] + $reply)['structuredContent']['result'];
 $simulated = $f->sql('SELECT 1 FROM delivery WHERE message_id = ?', [$second['id']])->fetchColumn();
 $f->check((bool) $simulated, 'A newer ordinary message waits');
-// Snapshot the same two incoming envelopes as independent work and as
-// reports replying to one GO. No work text may reach the lock screen.
-(function () use ($f,$push,$again,$ctx,$endpoint,$alertTarget,$first,$second,$original): void {
+// Reuse two pending envelopes to exercise ordering independently of receipt.
+(function () use ($f,$push,$call,$ctx,$endpoint,$alertTarget,$first,$second,$original,$incoming): void {
     $later = $second['id'];
     $saved = $f->sql('SELECT content, in_reply_to FROM message WHERE id=?',[$later])->fetch(PDO::FETCH_ASSOC);
-    $normal = static function (string $destination, bool $urgent) use ($f,$endpoint): int {
-        $f->check($destination === $endpoint && !$urgent,'Work follows the regular delivery rules');
-        return 201;
-    };
-    $expect = function (string $phase) use ($f,$push,$again,$ctx,$endpoint,$alertTarget,$normal): string {
-        $f->sql('UPDATE web_push SET last_delivery=NULL');
-        $again();
-        $f->check($push->tick($normal),'Work wake queued');
+    $expect = function (?string $kind) use ($f,$push,$ctx,$endpoint,$alertTarget): ?string {
+        $f->sql('UPDATE web_push SET last_delivery=NULL, next_check=now()');
+        $send = static function (string $destination, bool $urgent) use ($f,$endpoint,$kind): int {
+            $f->check($kind !== null && $destination === $endpoint && $urgent === ($kind === 'reply'),
+                'Only a reply request is urgent, routine progress never reaches the provider');
+            return 201;
+        };
+        $f->check($push->tick($send) === ($kind !== null),'Only eligible messages queue a wake');
+        $kinds = ['message','reply','start','progress','result'];
+        $visible = array_map(fn ($stage)=>['contact'=>$alertTarget['contact'],'kind'=>$stage],$kinds);
+        $f->check($push->current($ctx,$endpoint,$visible) === array_map(fn ($stage)=>$stage===$kind,$kinds),
+            'Routine reports neither keep an old notice nor replace a valid one');
+        if ($kind === null) {
+            $f->check($f->sql("SELECT last_delivery IS NULL AND next_check <= clock_timestamp()
+                AND pending_wakes='{}'::jsonb FROM web_push")->fetchColumn(),
+                'Routine work alone never claims a subscription or advances its cursor');
+            return null;
+        }
         $receipt = (string) Uuid::v4();
-        $expected = $alertTarget+['phase'=>$phase];
+        $expected = $alertTarget + match ($kind) {
+            'message'=>[], 'reply'=>['reply'=>true], 'result'=>['phase'=>'result'],
+        };
         $f->check($push->wake($ctx,$endpoint,$receipt) === $expected
-            && $push->wake($ctx,$endpoint,$receipt) === $expected,'Exact work phase and target on retry: '.$phase);
-        $stages = ['start','progress','result'];
-        $visible = array_map(fn ($stage)=>['contact'=>$alertTarget['contact'],'kind'=>$stage],$stages);
-        $f->check($push->current($ctx,$endpoint,$visible) === array_map(fn ($stage)=>$stage===$phase,$stages),
-            'Only the latest phase can keep an informational notification');
+            && $push->wake($ctx,$endpoint,$receipt) === $expected,'Exact eligible alert on retry: '.$kind);
         return $receipt;
     };
     $update = function (string $id,?string $parent,string $state) use ($f): void {
@@ -232,16 +247,29 @@ $f->check((bool) $simulated, 'A newer ordinary message waits');
         $f->sql('UPDATE message SET content=?::jsonb, in_reply_to=? WHERE id=?',
             [json_encode($content,JSON_THROW_ON_ERROR),$parent,$id]);
     };
+    // A newer start must not hide an ordinary message, a result or a question.
     $update($later,null,'running');
-    $expect('start');
-    $update($later,$original['in_reply_to'],'running');
-    $expect('start');
-    $update($first,$original['in_reply_to'],'running');
-    $update($later,$original['in_reply_to'],'waiting');
-    $expect('progress');
+    $prior = $expect('message');
+    $update($first,$original['in_reply_to'],'completed');
+    $expect('result');
+    $f->sql("UPDATE message SET content=?::jsonb, in_reply_to=NULL WHERE id=?",
+        ['{"type":"text","version":1,"text":"Question","form":[{"id":"note","kind":"text","label":"Note"}]}',$first]);
+    $expect('reply');
     $update($first,null,'running');
     $update($later,$first,'running');
-    $expect('progress');
+    $expect(null);
+    // Simulate a queued signal and a lost response from before the policy change.
+    $f->sql("UPDATE web_push SET pending_wakes=jsonb_build_object(?::text,'message'::text)",[$incoming['id']]);
+    $f->check(!$push->wake($ctx,$endpoint,$prior) && !$push->change($ctx,'wake',$endpoint),
+        'An earlier work signal cannot produce an alert on replay or first wake');
+    $update($first,$original['in_reply_to'],'running');
+    $update($later,$original['in_reply_to'],'waiting');
+    $expect(null);
+    $items = $call(Operation::Inbox,['contact_point_id'=>$alertTarget['contact']])['items'];
+    $f->check(array_column($items,'message_id') === [$first,$later]
+        && array_column($items,'text') === ['Private report','Private report'],
+        'Both reports remain available for normal synchronization');
+    $update($first,null,'running');
     foreach (['completed','failed','cancelled'] as $state) {
         $update($later,$first,$state);
         $receipt = $expect('result');

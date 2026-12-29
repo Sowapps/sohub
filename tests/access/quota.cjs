@@ -28,6 +28,7 @@ module.exports = async function quota(browser) {
             };
         },{scope,copy:require('../../web/locales/fr.json')});
         await page.addStyleTag({path:__dirname+'/../../web/quota.css'});
+        await page.addScriptTag({path:__dirname+'/../../web/foreground.js'});
         await page.addScriptTag({path:__dirname+'/../../web/quota.js'});
         return page;
     };

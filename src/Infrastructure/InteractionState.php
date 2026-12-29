@@ -25,12 +25,19 @@ final class InteractionState
         ) ELSE false END
         SQL;
 
-    // Silent messages, expiry and delivery status are checked by the inbox.
-    public const string ALERT = <<<'SQL'
-        NOT jsonb_exists(m.content, 'form') OR (
-            NOT EXISTS (SELECT 1 FROM form_resolution r WHERE r.message_id=m.id)
-            AND NOT EXISTS (SELECT 1 FROM message answer WHERE answer.in_reply_to=m.id AND jsonb_exists(answer.content, 'answers'))
-            AND NOT
+    private const string OPEN_FORM = <<<'SQL'
+        NOT EXISTS (SELECT 1 FROM form_resolution r WHERE r.message_id=m.id)
+        AND NOT EXISTS (SELECT 1 FROM message answer WHERE answer.in_reply_to=m.id AND jsonb_exists(answer.content, 'answers'))
+        AND NOT
         SQL
-        .' ('.self::SUPERSEDED.'))';
+        .' ('.self::SUPERSEDED.')';
+
+    public const string WORK_RESULT = <<<'SQL'
+        m.observed_as IS NULL AND (m.content #>> '{operation,state}') IN ('completed','failed','cancelled')
+        SQL;
+
+    // Apply before coalescing and again on wake and display checks. Routine work
+    // still reaches the ordinary inbox. A separate form can still require a reply.
+    public const string ALERT = "CASE WHEN jsonb_exists(m.content, 'form') THEN (".self::OPEN_FORM.')'
+        ." WHEN jsonb_exists(m.content, 'operation') THEN (".self::WORK_RESULT.') ELSE true END';
 }

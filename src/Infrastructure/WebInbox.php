@@ -40,6 +40,7 @@ final readonly class WebInbox
         $available = PendingReceipt::AVAILABLE;
         $recoverable = PendingReceipt::RECOVERABLE;
         $question = $alertsOnly ? "jsonb_exists(m.content, 'form')" : 'false';
+        $result = $alertsOnly && ($delivery || $displayed) ? InteractionState::WORK_RESULT : 'false';
         $filter = $alertsOnly ? ' AND ('.InteractionState::ALERT.')' : '';
         if ($questionsOnly) $filter .= " AND $question";
         // A deferred receipt leaves the visible notification eligible until
@@ -61,7 +62,7 @@ final readonly class WebInbox
             $rows = $this->db->run(<<<SQL
                 WITH page AS (
                 SELECT m.*, a.context_id, a.delegation_id, a.session_id, d.id AS delivery_id, d.revision AS delivery_revision,
-                    ($question) AS needs_reply
+                    ($question) AS needs_reply, ($result) AS work_result
                 FROM delivery d JOIN message m ON m.id = d.message_id
                 JOIN message_audit a ON a.message_id = m.id
                 JOIN contact_point p ON p.id = m.target_id AND p.instance_id = m.target_instance_id
@@ -108,10 +109,7 @@ final readonly class WebInbox
                         .InteractionState::ALERT.')', [$row['id']])->fetchColumn()) continue;
                     $item = ['id'=>$row['delivery_id'], 'contact_point_id'=>$row['source_id'],
                         'name'=>$point['name'], 'reply'=>$row['needs_reply']];
-                    if (($delivery || $displayed) && !$row['needs_reply']) {
-                        $phase = (new OperationHistory($this->db))->alertPhase($row);
-                        if ($phase) $item['phase'] = $phase;
-                    }
+                    if ($row['work_result'] && !$row['needs_reply']) $item['phase'] = 'result';
                     return ['items'=>[$item]];
                 }
                 $items[] = ['id' => $row['delivery_id'], 'revision' => $row['delivery_revision'],

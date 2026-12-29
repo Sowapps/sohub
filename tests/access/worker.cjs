@@ -127,6 +127,10 @@ function fire(name, notification) {
         result = {name:'Orion Codex',contact:'work',view:'phone',title:'Generic update',phase,label:'private'};
         await fire('push');
         const notice = alerts.at(-1);
+        if (phase!=='result') {
+            assert.notEqual(notice.tag,'work','Old active phases stay quiet');
+            continue;
+        }
         assert.equal(notice.name,result.name);
         assert.equal(notice.body,result.title);
         assert.equal(notice.icon,'/app/notice-'+phase+'.png');
@@ -263,6 +267,56 @@ function fire(name, notification) {
     console.log('One live notification per contact, action precedence and withdrawal passed');
 
     const clients = context.clients;
+    // The inbox and the push worker can encounter the same message in
+    // either order. The current visible view owns ordinary notifications.
+    const windows=[];
+    clients.matchAll=async()=>windows;
+    const prompt=[];
+    function foreground(mode,reading=null,view='viewer',path='/app/access'){
+        return {url:'https://hub.test'+path,visibilityState:'visible',postMessage(data,ports) {
+            if (data.type!=='sohub-visible') return;
+            assert.deepEqual(Object.keys(data),['type']);
+            const port=ports[0];
+            port.onmessage=e=>prompt.push(e.data);
+            port.postMessage({view,mode,reading});
+            if (mode!=='toast') port.close();
+            else setTimeout(()=>port.close(),40);
+        }};
+    }
+    const beforeWake=alerts.length;
+    result={name:'Studio',contact:'day',view:'viewer',title:'New'};
+    const local=()=>new Promise(resolve=>listeners.message({waitUntil:resolve,source:windows[0],
+        data:{type:'sohub-system',...result}}));
+    flags=[true];
+    for (const mode of ['none','toast','system']) {
+        windows.splice(0,windows.length,foreground(mode),foreground(mode,'day','viewer','/app/'));
+        await fire('push');
+        await local();
+        windows.pop();
+        await fire('push');
+        if (mode!=='system') await local();
+        assert.equal(alerts.length,beforeWake);
+    }
+    await local();
+    assert.equal(alerts.length,beforeWake+1);
+    flags=[false];
+    await local();
+    assert.equal(alerts.length,beforeWake+1,'Stale receipt cannot display');
+    windows[0]=foreground('none',null,'previous');
+    await fire('push');
+    windows[0].visibilityState='hidden';
+    await fire('push');
+    assert.equal(alerts.length,beforeWake+3,'Hidden and foreign views must not silence the current one');
+    windows[0]=foreground('toast');
+    result.intervention=true;
+    await fire('push');
+    await new Promise(resolve=>setTimeout(resolve,10));
+    assert.deepEqual(prompt,[{view:'viewer',contact:'day',name:'Studio',intervention:true}]);
+    assert.equal(alerts.length,beforeWake+3);
+    console.log('Three foreground choices, same contact, settings, second tab, hidden and stale view passed');
+    result={view:'viewer',quota:true,title:'Quota'};
+    await fire('push');
+    assert.equal(alerts.length,beforeWake+3,'In-app quota notice owns the visible alert');
     const probes=[], visits=[];
     function tab(view,visibilityState) {
         return {url:'https://hub.test/app/',visibilityState,focus:async()=>visits.push(view),

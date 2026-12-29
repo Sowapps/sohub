@@ -104,6 +104,7 @@ $connection = static function () use ($offers, $escape, $label) {
     <link rel="stylesheet" href="/app/sessions.css">
     <link rel="stylesheet" href="/app/folder-runs.css">
     <link rel="stylesheet" href="/app/touch.css">
+    <script defer src="/app/foreground.js"></script>
     <script defer src="/app/quota.js"></script>
     <script defer src="/app/inbox.js"></script>
     <link rel="stylesheet" href="/app/capture.css">
@@ -210,6 +211,13 @@ $connection = static function () use ($offers, $escape, $label) {
                 <h3><?= $label('notifications') ?></h3>
                 <p role="status"><?= $label('pushUnavailable') ?></p>
                 <button type="button" hidden></button>
+                <label id="visibleAlerts"><?= $label('visibleAlerts') ?>
+                    <select id="foregroundMode">
+                        <option value="toast"><?= $label('toastMode') ?></option>
+                        <option value="system"><?= $label('systemMode') ?></option>
+                        <option value="none"><?= $label('noAlerts') ?></option>
+                    </select>
+                </label>
                 <section id="appearance" hidden>
                     <h3 id="appearanceTitle"><?= $label('appearance') ?></h3>
                     <div role="group" aria-labelledby="appearanceTitle">

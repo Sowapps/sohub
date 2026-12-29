@@ -20,7 +20,7 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         parts.push('recent','thread-drawer','recent-window','wake-queue');
         parts.push('archives','burst','session-control','review-plan','named-action');
         parts.push('pending-menu');
-        parts.push('geometry','quota-gauge','receipt-send');
+        parts.push('geometry','quota-gauge','receipt-send','foreground');
         parts.push('terminal-live','terminal-draft');
         parts.push('warm-recent','locations','forms-r27');
         parts.push('actions','task-handoff');

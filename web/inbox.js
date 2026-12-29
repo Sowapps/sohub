@@ -35,7 +35,12 @@ function watchInbox(managing, visible, stale) {
         panel?.remove();
         panel = observer = null;
     }
-    function announce(point) {
+    document.addEventListener('sohub-alert-mode',close);
+    document.addEventListener('sohub-intervention',({detail})=>{
+        if (!ended && visible() && foreground.mode()==='toast')
+            announce({name:detail.name,id:detail.contact},true);
+    });
+    function announce(point,permission=false) {
         if (current() === point.id || document.querySelector('dialog[open]') ||
             toast?.contains(document.activeElement)) return;
         close();
@@ -48,7 +53,7 @@ function watchInbox(managing, visible, stale) {
         // Keep the client suffix visible when the name is too long for the notice.
         const name = document.createElement('span'), suffix = /\s(?:Codex|Claude)$/.exec(point.name)?.[0] || '';
         name.textContent = suffix ? point.name.slice(0,-suffix.length) : point.name;
-        open.append(name,suffix+' · '+t.newMessage);
+        open.append(name,suffix+' · '+(permission?t.activityPermission:t.newMessage));
         // The ring and the timer share one remaining duration, pauses included.
         dismiss.innerHTML = '<svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9" pathLength="100"/></svg><span aria-hidden="true">×</span>';
         dismiss.setAttribute('aria-label',t.close);
@@ -57,8 +62,9 @@ function watchInbox(managing, visible, stale) {
             if (!visible() || hint !== point || current() === point.id) return close();
             close();
             if (managing) {
-                location.assign('/app/#'+new URLSearchParams({view:scope,contact:point.id}));
+                location.assign('/app/#'+new URLSearchParams({view:scope,contact:point.id,...(permission?{permission:'1'}:{})}));
             } else {
+                if (permission) return openNotification({view:scope,contact:point.id,permission});
                 if (view !== 'contacts') navigate('contacts');
                 select(point);
             }
@@ -229,7 +235,7 @@ function watchInbox(managing, visible, stale) {
     // A withdrawn request belongs in history, but a delayed delivery must not summon the reader.
     function relevant(item) {
         if (!item.unopened || item.direction!=='incoming') return false;
-        if (!item.content?.form) return true;
+        if (!item.content?.form) return !['running','waiting'].includes(item.content?.operation?.state);
         if (item.resolution || item.answered_by || item.superseded) return false;
         const now = Date.now() + (typeof clockOffset==='number' ? clockOffset : 0);
         return !item.question_until || Date.parse(item.question_until)>now;
@@ -302,8 +308,13 @@ function watchInbox(managing, visible, stale) {
         if (!managing) pages.set(record,{result,started,epoch});
         const saved = save(record);
         if (managing) await saved;
-        if (!ended && !stale(epoch) && !pending.has(id) && recent.get(id)===record && deliveries &&
-            rows.some(item=>deliveries.has(item.id) && relevant(item))) announce(point);
+        const incoming=deliveries && rows.findLast(item=>deliveries.has(item.id) && relevant(item));
+        if (incoming && !ended && !stale(epoch) && !pending.has(id) && recent.get(id)===record)
+            foreground.route(id,mode=>{
+                if (ended || stale(epoch) || pending.has(id) || recent.get(id)!==record) return;
+                if (mode==='system') foreground.system(point,incoming);
+                else announce(point);
+            });
     }
     async function locate(wanted,epoch,recover) {
         const found = new Map(), visited = new Set();

@@ -78,7 +78,12 @@ use Sowapps\SoHub\Protocol\Operation;
     $wait=$reply($progress('waiting',['label'=>'Review']),'wait',$id);
     $f->check(!$wait['isError'],'Waiting is reportable');
     $accept();
-    $last=$call(Operation::History,$scope+['limit'=>1])['ongoing'];
+    $history=$call(Operation::History,$scope+['limit'=>2]);
+    $last=$history['ongoing'];
+    $f->check(array_column($history['items'],'id') === [
+        $wait['structuredContent']['result']['id'], $report['structuredContent']['result']['id'],
+    ] && array_map(fn ($row)=>$row['content']['operation']['state'],$history['items']) === ['waiting','running'],
+        'Both routine reports remain distinct in synchronized history');
     $f->check($last['report_id']===$wait['structuredContent']['result']['id'],
         'A report has its own identity even when time and content match another report');
     $f->check($last['reported_at']===$wait['structuredContent']['result']['created_at'],

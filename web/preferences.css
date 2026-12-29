@@ -47,3 +47,5 @@
     .modeSwitch i { border-color:ButtonText }
     .modeSwitch i::after { background:ButtonText }
 }
+#visibleAlerts { display:grid; gap:7px; margin-block:14px; font-weight:600 }
+#visibleAlerts select { width:100%; min-width:0; color:var(--ink); background-color:var(--soft) }

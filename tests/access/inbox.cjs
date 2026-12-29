@@ -64,7 +64,7 @@ module.exports = async function inbox(context,base) {
             if (!preview && target===b && gate) await gate.wait;
             if (target===b) result.items=messages.slice(0,preview ? 5 : 25).map(item=>({
                 id:item.message_id,contact_point_id:foreign && preview ? a : b,direction:'incoming',
-                ...item.lifecycle,content:{text:item.text,form:item.lifecycle ? [{id:"team",kind:"text",label:"Team",required:true}] : undefined,images:preview ? [key()] : undefined},
+                ...item.lifecycle,content:{text:item.text,operation:item.operation,form:item.lifecycle ? [{id:"team",kind:"text",label:"Team",required:true}] : undefined,images:preview ? [key()] : undefined},
                 unopened:item.unopened,deliveries:[{id:item.id,state:item.state,revision:item.revision}]
             }));
         } else if (op==='messages.receive.v1') {
@@ -201,6 +201,21 @@ module.exports = async function inbox(context,base) {
             quiet = !pending().length && reads.length === seen ? quiet+1 : 0;
             seen = reads.length;
         }
+        const preference=page.locator('#foregroundMode');
+        assert.equal(await preference.inputValue(),'toast');
+        for (const mode of ['none','system']) {
+            await preference.selectOption(mode);
+            add('Setting '+mode);
+            const loaded=page.waitForResponse(previewRead);
+            await wake();
+            await loaded;
+            await page.waitForTimeout(140);
+            assert.equal(await notice.count(),0,'No duplicate toast for '+mode);
+            assert(messages[0].unopened);
+        }
+        await page.reload();
+        assert.equal(await preference.inputValue(),'system');
+        await preference.selectOption('toast');
         const older = await page.evaluate(()=>sessionStorage.getItem('sohub.inbox.v1'));
         add('Across settings');
         await wake();
@@ -220,7 +235,7 @@ module.exports = async function inbox(context,base) {
         await provisional.getByText('Across settings').waitFor();
         assert.equal(await provisional.locator('img,button,a').count(),0);
         assert.equal(await page.evaluate(()=>active.point.id),b);
-        assert.equal(unopened().length,2);
+        assert.equal(unopened().length,4);
         if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/inbox-preview.png'});
         gate.resume();
         await page.locator('#history article').last().waitFor();
@@ -283,6 +298,21 @@ module.exports = async function inbox(context,base) {
             await loaded;
             await page.waitForTimeout(120);
             assert.equal(await notice.count(),0,JSON.stringify(lifecycle));
+        }
+        for (const state of ['running','waiting','completed']) {
+            add('Update '+state);
+            messages[0].operation={state};
+            const ready=page.waitForResponse(previewRead);
+            await wake();
+            await ready;
+            if (state==='completed') {
+                await notice.waitFor();
+                await notice.locator('button').last().click();
+            } else {
+                await page.waitForTimeout(150);
+                assert.equal(await notice.count(),0,'Silent operation '+state);
+            }
+            assert(messages[0].unopened);
         }
         // One suspended inbox GET cannot hold the device-wide indicator after wake.
         pausedInbox=pause();

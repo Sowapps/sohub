@@ -219,6 +219,7 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
             }
             if (stale(epoch)) return;
             missed = 0;
+            document.dispatchEvent(new Event('sohub-inbox-ok'));
             const recover = result.unopened && !unread && !refresh;
             unread = Boolean(result.unopened || refresh);
             void inbox?.flush(epoch,recover);

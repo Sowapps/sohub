@@ -4,7 +4,7 @@
 ## One current alert per conversation
 
 The browser uses the contact as the replacement tag, including for a
-permission, a reply request and a work update. A current permission takes
+permission, a reply request and a work result. A current permission takes
 precedence over a reply request, and either takes precedence over information.
 A later update of the same kind replaces its predecessor. Silent notes never
 qualify. Quota has a separate destination. Actions use an explicit localized
@@ -39,23 +39,27 @@ separately.
 
 ## Work reports
 
-[Work reports](operations.md) share ordinary message priority, coalescing,
-expiry, consent and receipt checks. A later report may replace an earlier
-notification. The provider receives only a bodyless wakeup. After checking
-the exact delivery again, the server can return a generic `phase` and a
-localized description alongside the authorized session name and destination.
+[Work reports](operations.md) in `running` or `waiting` stay in the normal
+inbox and history. This includes independent openings and the first report
+after a GO. They never trigger Web Push. The server filters them before
+choosing a delivery, so a newer update cannot hide a result, an ordinary
+message or a question. It checks again on wake and retry. A browser checking
+an older `start` or `progress` notification can retire it through `current`.
 
-| Phase | Report |
-| --- | --- |
-| `start` | Independent opening or first active report on a GO |
-| `progress` | Further running or waiting report on that opening |
-| `result` | Completed, failed or cancelled, even directly after GO |
+A `waiting` report alone requests no reply. A separate form or permission
+request retains its own priority. The policy uses structured state only.
+Words such as “running” and percentages in an ordinary message have no effect.
 
-GO alone announces no start. No text, work title, label or percentage goes
-into the notification. A tap opens the original view and contact. The large
-icon can show a play symbol, three dots or a finish flag. The separate
-status badge keeps the plain SH silhouette. Check both on a real device
-since the browser and operating system decide which artwork to display.
+Reports of `completed`, `failed` or `cancelled` follow ordinary priority,
+coalescing, expiry, consent and receipt checks, including directly after GO.
+The provider receives only a bodyless wakeup. Once the server verifies the
+exact delivery again, it can return `phase: "result"` and a localized
+description alongside the authorized session name and destination. The
+notification omits message text, work title, label and percentage. A tap
+opens the original view and contact.
+
+Check [wake selection and replay](../../tests/access/push.php) alongside
+[synchronized work history](../../tests/access/operations.php).
 
 ## Permission alerts
 
@@ -91,3 +95,30 @@ expires or loses any condition, there is no alert.
   the incident is still eligible. 404 and 410 remove the subscription.
 - `wake` returns `{view, contact, intervention: true}` only while the incident
   announced to this subscription is still eligible. A regular message wake is separate. A cleared intervention cannot reopen another alert. After signing in again check notification consent on this device.
+
+## While the application is visible
+
+The default is an in-app notice. In device settings the viewer can select
+system notifications or no alerts. The choice is local to this browser and
+viewer, shared across its tabs. Browser permission and a current subscription
+remain necessary for system notifications. Changing this choice cannot create
+a subscription or change the background preference. A conversation already
+open in a visible window stays quiet. Web Locks coordinate readers where
+available. Unread markers, pending decisions and deferred receipts are
+independent of this presentation choice.
+
+After a successful foreground inbox cycle, a page with permission and an
+existing subscription may POST `visible` with that endpoint and the current
+view to `/app/push`. It renews at most once per ten seconds under normal
+polling. The server defers ordinary wakes on this exact subscription for up to
+25 seconds. A `hidden` signal releases it early. A missed signal delays a wake
+until expiry without advancing a cursor. Requests for terminal approval
+still wake the worker. A worker checks only controlled visible application
+windows through a private port, matches their authenticated view and
+discloses a permission hint to at most one matching window. Hidden, foreign
+or unresponsive windows cannot claim a wake. Only a verified pending category
+can create a foreground system notification. Platform-generated fallback
+notices during an in-flight transition require a real handset check.
+
+See [foreground arbitration](../../tests/access/foreground.cjs),
+[worker races](../../tests/access/worker.cjs) and [subscription expiry](../../tests/access/push.php).
