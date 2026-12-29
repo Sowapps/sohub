@@ -108,7 +108,7 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
         window.addEventListener('pagehide',suspend);
     }
     const stale = epoch => !visible() || (managing ? epoch !== adminEpoch : lateRead(epoch));
-    const inbox = typeof watchInbox === 'function' ? watchInbox(managing,visible,stale) : null;
+    const inbox = typeof watchInbox === 'function' ? watchInbox(managing,visible,stale,epochNow) : null;
     let unread = false, missed = 0;
     const status = document.querySelector('#inboxStatus');
     function indicator(value) {

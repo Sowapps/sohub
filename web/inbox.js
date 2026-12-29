@@ -9,7 +9,7 @@
 let takeWarm = () => null;
 let primeDirectory, forgetPreview;
 
-function watchInbox(managing, visible, stale) {
+function watchInbox(managing, visible, stale, epochNow) {
     if (!rights.includes('contacts.list')) return;
     const capacity = 4;
     const recent = new Map(), pending = new Map(), candidates = new Map();
@@ -27,7 +27,7 @@ function watchInbox(managing, visible, stale) {
     const close = () => {
         clearTimeout(dismissal);
         toast?.remove();
-        toast = hint = null;
+        toast = hint = showing = null;
     };
     function clearPanel() {
         clearTimeout(previewTimer);
@@ -35,15 +35,68 @@ function watchInbox(managing, visible, stale) {
         panel?.remove();
         panel = observer = null;
     }
-    document.addEventListener('sohub-alert-mode',close);
+    function toastKind(item) {
+        if (item.content.form) return 'actions';
+        return item.content.images?.length || item.content.actions?.items?.some(action=>action.kind==='download')
+            ? 'download' : 'messages';
+    }
+    const artwork=use=>document.querySelector('#noticeArtwork').content
+        .querySelector('[data-use="'+use+'"]').cloneNode(true);
+    let deferred, showing;
+    const covered=()=>document.querySelector('dialog[open]');
+    function cancelHint() {
+        deferred=showing=null;
+        close();
+    }
+    // Keep only an address while a modal owns focus. Never trust a saved
+    // question after an answer, withdrawal or grant change.
+    async function resumeHint() {
+        const saved=deferred;
+        if (!saved || ended || !visible() || covered()) return;
+        const epoch=epochNow();
+        try {
+            const point=(await locate(new Map([[saved.id,null]]),epoch,false)).get(saved.id);
+            if (!point || point.archived_at || stale(epoch) || deferred!==saved) {
+                if (deferred===saved) deferred=null;
+                return;
+            }
+            const item=saved.permission ? null : await exactAlert(saved.id,saved.message);
+            if (deferred!==saved || ended || !visible() || covered()) return;
+            deferred=null;
+            if (saved.permission) {
+                const sample=point.activity;
+                if (sample?.state!=='permission' || !(Date.parse(sample.observed_at)>Date.now()-15000)) return;
+            } else if (!item) return;
+            foreground.route(point.id,mode=>{
+                if (mode==='toast' && !deferred && !showing && !ended && !stale(epoch))
+                    announce(point,item,saved.permission);
+            });
+        } catch { if (deferred===saved) deferred=null; }
+    }
+    document.addEventListener('close',()=>void resumeHint(),true);
+    new MutationObserver(()=>{
+        if (toast && covered()) {
+            deferred=showing;
+            close();
+        }
+    }).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
+    document.addEventListener('sohub-alert-mode',cancelHint);
     document.addEventListener('sohub-intervention',({detail})=>{
         if (!ended && visible() && foreground.mode()==='toast')
-            announce({name:detail.name,id:detail.contact},true);
+            announce({name:detail.name,id:detail.contact},null,true);
     });
-    function announce(point,permission=false) {
-        if (current() === point.id || document.querySelector('dialog[open]') ||
-            toast?.contains(document.activeElement)) return;
-        close();
+    function announce(point,item,permission=false) {
+        if (current()===point.id || toast?.contains(document.activeElement)) return;
+        const kind=permission ? 'actions' : toastKind(item);
+        const message=item?.id;
+        if ((deferred || (toast && showing))?.kind==='actions' && kind!=='actions') return;
+        const candidate={id:point.id,message,kind,permission};
+        if (covered()) {
+            deferred=candidate;
+            return;
+        }
+        cancelHint();
+        showing=candidate;
         hint = point;
         toast = document.createElement('aside');
         toast.id = 'inboxNotice';
@@ -53,20 +106,23 @@ function watchInbox(managing, visible, stale) {
         // Keep the client suffix visible when the name is too long for the notice.
         const name = document.createElement('span'), suffix = /\s(?:Codex|Claude)$/.exec(point.name)?.[0] || '';
         name.textContent = suffix ? point.name.slice(0,-suffix.length) : point.name;
-        open.append(name,suffix+' · '+(permission?t.activityPermission:t.newMessage));
+        const label={actions:t.replyToast,messages:t.messageToast,download:t.fileToast}[kind];
+        open.append(artwork(kind),name,suffix+' · '+label);
+        open.setAttribute('aria-label',point.name+' · '+label);
         // The ring and the timer share one remaining duration, pauses included.
-        dismiss.innerHTML = '<svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9" pathLength="100"/></svg><span aria-hidden="true">×</span>';
+        dismiss.innerHTML = '<svg class="countdown" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9" pathLength="100"/></svg>';
+        dismiss.append(artwork('dismiss'));
         dismiss.setAttribute('aria-label',t.close);
         dismiss.onclick = close;
         open.onclick = () => {
             if (!visible() || hint !== point || current() === point.id) return close();
             close();
             if (managing) {
-                location.assign('/app/#'+new URLSearchParams({view:scope,contact:point.id,...(permission?{permission:'1'}:{})}));
+                location.assign('/app/#'+new URLSearchParams({view:scope,contact:point.id,...(permission?{permission:'1'}:{message})}));
             } else {
                 if (permission) return openNotification({view:scope,contact:point.id,permission});
                 if (view !== 'contacts') navigate('contacts');
-                select(point);
+                select(point,null,false,message);
             }
         };
         toast.append(open,dismiss);
@@ -331,7 +387,7 @@ function watchInbox(managing, visible, stale) {
             foreground.route(id,mode=>{
                 if (ended || stale(epoch) || pending.has(id) || recent.get(id)!==record) return;
                 if (mode==='system') foreground.system(point,incoming);
-                else announce(point);
+                else announce(point,incoming);
             });
     }
     async function locate(wanted,epoch,recover) {
@@ -428,7 +484,7 @@ function watchInbox(managing, visible, stale) {
     }
 
     document.addEventListener('sohub-contact',()=>{
-        if (hint?.id===current()) close();
+        if (hint?.id===current() || deferred?.id===current()) cancelHint();
         clearPanel();
         queueMicrotask(showPreview);
     });
@@ -440,7 +496,7 @@ function watchInbox(managing, visible, stale) {
         }
     });
     function suspend() {
-        close();
+        cancelHint();
         clearPanel();
         clearTimeout(timer);
         candidates.clear();

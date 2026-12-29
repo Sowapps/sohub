@@ -66,7 +66,7 @@ module.exports = async function inbox(context,base) {
             const selection=wanted ? messages.filter(m=>m.message_id===wanted) : messages.slice(0,preview ? 5 : 25);
             if (target===b) result.items=selection.map(item=>({
                 id:item.message_id,contact_point_id:foreign && preview ? a : b,direction:'incoming',
-                ...item.lifecycle,content:{text:item.text,operation:item.operation,form:item.lifecycle ? [{id:"team",kind:"text",label:"Team",required:true}] : undefined,images:preview ? [key()] : undefined},
+                ...item.lifecycle,content:{text:item.text,operation:item.operation,form:item.lifecycle ? [{id:"team",kind:"text",label:"Team",required:true}] : undefined,images:item.image ? [key()] : undefined},
                 unopened:item.unopened,deliveries:[{id:item.id,state:item.state,revision:item.revision}]
             }));
         } else if (op==='messages.receive.v1') {
@@ -132,6 +132,7 @@ module.exports = async function inbox(context,base) {
         assert.equal(await rows.nth(1).locator('.excerpt').textContent(),message);
         assert.equal(await rows.nth(1).locator('.unread').textContent(),'1');
         assert.equal(await notice.locator('button').count(),2);
+        assert.equal(await open.locator('svg').getAttribute('data-use'),'messages');
         assert(await notice.evaluate(node=>node.getBoundingClientRect().right<=innerWidth &&
             [...node.children].every(button=>button.offsetHeight>=44) && !node.textContent.includes('Private')));
         assert.deepEqual(reads,[b]);
@@ -222,6 +223,7 @@ module.exports = async function inbox(context,base) {
         await preference.selectOption('toast');
         const older = await page.evaluate(()=>sessionStorage.getItem('sohub.inbox.v1'));
         add('Across settings');
+        messages[0].image=true;
         await wake();
         await page.waitForFunction(old=>{
             const saved = sessionStorage.getItem('sohub.inbox.v1');
@@ -229,6 +231,7 @@ module.exports = async function inbox(context,base) {
         },older,{timeout:15000});
         await notice.waitFor();
         assert.equal(await page.getByText('Across settings').count(),0);
+        assert.equal(await open.locator('svg').getAttribute('data-use'),'download');
         assert(await page.evaluate(()=>!!sessionStorage.getItem('sohub.inbox.v1') &&
             !JSON.stringify([localStorage,sessionStorage]).includes('Across settings')));
         if (process.env.SOHUB_TEST_SHOTS) await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/inbox-settings.png'});
@@ -330,6 +333,7 @@ module.exports = async function inbox(context,base) {
         add('Decision outside window');
         const urgent=messages[0];
         urgent.alert='reply';
+        urgent.image=true;
         urgent.lifecycle={question_until:new Date(Date.now()+90000).toISOString()};
         for(let i=0;i<5;i++){
             add('Quiet '+i);
@@ -339,7 +343,49 @@ module.exports = async function inbox(context,base) {
         await wake();
         await probe;
         await notice.waitFor();
+        assert.equal(await open.locator('svg').getAttribute('data-use'),'actions');
+        assert.equal(await notice.count(),1);
         await notice.locator('button').last().click();
+        for(const withdrawn of [true,false]){
+            await page.evaluate(()=>{
+                const modal=document.createElement('dialog');
+                modal.id='testModal';
+                modal.append(document.createElement('input'));
+                document.body.append(modal);
+                modal.showModal();
+            });
+            add('Action under dialog');
+            const row=messages[0];
+            row.lifecycle={question_until:new Date(Date.now()+90000).toISOString()};
+            const ready=page.waitForResponse(previewRead);
+            await wake();
+            await ready;
+            await page.waitForTimeout(250);
+            assert.equal(await notice.count(),0);
+            if(withdrawn) row.lifecycle.resolution='closed';
+            const check=page.waitForResponse(r=>new URL(r.url()).searchParams.get('message_id')===row.message_id);
+            await page.evaluate(()=>{
+                const modal=document.querySelector('#testModal');
+                modal.close();
+                setTimeout(()=>modal.remove(),200);
+            });
+            await check;
+            if(withdrawn){
+                await page.waitForTimeout(250);
+                assert.equal(await notice.count(),0);
+            } else {
+                await notice.waitFor();
+                assert.equal(await open.locator('svg').getAttribute('data-use'),'actions');
+                const target=page.waitForRequest(r=>new URL(r.url()).searchParams.get('message_id')===row.message_id);
+                await open.click();
+                await target;
+                await page.waitForFunction(id=>active?.highlight?.id===id,row.message_id);
+                assert.equal(await page.evaluate(()=>active.point.id),b);
+                await page.locator('#back').click();
+                await rows.first().click();
+                await page.waitForFunction(()=>document.querySelector('#draft').value==='Private draft A');
+            }
+        }
         // One suspended inbox GET cannot hold the device-wide indicator after wake.
         pausedInbox=pause();
         await wake();

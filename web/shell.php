@@ -126,6 +126,11 @@ $connection = static function () use ($offers, $escape, $label) {
     <i></i>
 </div>
 <script src="/app/launch.js"></script>
+<template id="noticeArtwork">
+    <?php foreach (['messages','actions','download','dismiss'] as $art): ?>
+        <svg data-use="<?= $art ?>" aria-hidden="true" viewBox="0 0 24 24"><?= $symbols[$art]['svg'] ?></svg>
+    <?php endforeach ?>
+</template>
 <div class="shell<?= $setup ? ' setup' : '' ?>">
     <header>
         <a class="brand" href="/app/" aria-label="SoHub"><b>So</b><span>Hub</span></a>

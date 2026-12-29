@@ -8,16 +8,13 @@
 }
 body:has(dialog[open]) #inboxNotice { display: none }
 #inboxNotice button { min-height: 44px; padding: 8px; font-weight: 600 }
-#inboxNotice button:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left }
-#inboxNotice button:first-child::before {
-    content: ''; display: inline-block; width: 8px; height: 8px; background: var(--accent);
-    margin-inline: 8px; border-radius: 50%;
-}
-#inboxNotice button:first-child { display: flex; align-items: center; white-space: pre }
-#inboxNotice button:first-child span { overflow: hidden; text-overflow: ellipsis; min-width: 0 }
-#inboxNotice button:first-child::before { flex: none }
-#inboxNotice button + button { position: relative; flex: none; min-width: 44px; font-size: 1.3125rem; color: var(--muted) }
-#inboxNotice svg { position: absolute; inset: 5px; transform: rotate(-90deg) }
+#inboxNotice button:first-child { display:flex; align-items:center; white-space:pre; min-width:0; overflow:hidden; font-size:.875rem; text-align:left }
+#inboxNotice button:first-child span { overflow:hidden; text-overflow:ellipsis; min-width:0 }
+#inboxNotice button + button { position:relative; flex:none; width:44px; display:grid; place-items:center; color:var(--muted) }
+#inboxNotice [data-use] { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round }
+#inboxNotice button:first-child svg { margin-right:6px; color:var(--primary) }
+#inboxNotice [data-use=actions] { color:var(--attention) }
+#inboxNotice .countdown { position:absolute; inset:5px; width:34px; transform:rotate(-90deg) }
 #inboxNotice circle { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 100; animation: noticeRing 6s linear forwards }
 #inboxNotice.paused circle { animation-play-state: paused }
 @keyframes noticeRing { to { stroke-dashoffset: 100 } }

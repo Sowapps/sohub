@@ -128,3 +128,15 @@ refusal in a competing tab is distinct from a lost network response.
 
 See [foreground arbitration](../../tests/access/foreground.cjs),
 [worker races](../../tests/access/worker.cjs) and [subscription expiry](../../tests/access/push.php).
+
+### In-app destination
+
+Use a single compact notice with the session name and a category icon.
+An unanswered interaction takes precedence over images or a download action,
+which take precedence over a plain message. A tap selects the message in
+the authorized conversation, including across a settings navigation. It
+does not submit a form or start a download. The address identifies a target,
+never a grant. When a dialog covers the alert, retain only the address and
+category in memory. Recheck the contact and the exact message on close.
+Do not announce a resolved question or steal focus from the form.
+See [inbox journeys](../../tests/access/inbox.cjs).

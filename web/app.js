@@ -1351,7 +1351,8 @@ function openNotification(destination) {
     if (blocked || !destination?.contact || destination.view!==scope ||
         !rights.includes('contacts.list') || !rights.includes('messages.list')) return;
     const contact = destination.contact;
-    if (typeof contact!=='string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(contact)) return;
+    const valid=id=>typeof id==='string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id);
+    if (!valid(contact)) return;
     const replace = active || history.state?.contact;
     const reset = view!=='contacts' || $('#search').value;
     $('#search').value = '';
@@ -1359,6 +1360,7 @@ function openNotification(destination) {
     if (reset || active && active.point.id!==contact) directory('contacts');
     restoring = null;
     const state = {scope,contact,notice:destination.permission===true ? 'permission' : 'message'};
+    if (state.notice==='message' && valid(destination.message)) state.message=destination.message;
     history[replace ? 'replaceState' : 'pushState'](state,'',location.pathname);
     void restoreThread(state);
     return true;
@@ -1396,9 +1398,10 @@ async function restoreThread(state) {
                 pendingDestination = null;
                 history.replaceState({scope,contact:point.id},'');
                 let reading;
-                if (!active) reading = select(point);
+                if (!active) reading = select(point,null,false,state.message);
                 else {
                     active.point = point;
+                    if (state.message) active.pendingJump=state.message;
                     controls();
                     showActivity();
                     reading = syncHistory(false,true);

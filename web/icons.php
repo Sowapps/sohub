@@ -29,7 +29,7 @@ $drawings = [
         'svg' => '<path d="M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5zM9 12l2 2 4-5"/>',
     ],
     'checklist' => [
-        'uses' => ['actions' => 'Open available actions and task history'], 'dynamic' => true,
+        'uses' => ['actions' => 'Open available actions and task history or identify a request'], 'dynamic' => true,
         'svg' => '<path d="M8 5h13M8 12h13M8 19h13M2 4l1 2 3-4M2 11l1 2 3-4M2 18l1 2 3-4"/>',
     ],
     'circledI' => [
@@ -84,11 +84,11 @@ $drawings = [
         'svg' => '<path d="m5 8 5 5 5-5"/>',
     ],
     'envelope' => [
-        'uses' => ['messages' => 'List conversations'],
+        'uses' => ['messages' => 'List conversations or identify a new message'],
         'svg' => '<rect x="2" y="5" width="20" height="14" rx="1"/><path d="m3 6 9 7 9-7"/>',
     ],
     'inboxArrow' => [
-        'uses' => ['download' => 'Download a linked resource'], 'dynamic' => true,
+        'uses' => ['download' => 'Download a linked resource or identify a shared file'], 'dynamic' => true,
         'svg' => '<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
     ],
     'landscape' => [
