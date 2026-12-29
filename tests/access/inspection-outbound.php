@@ -8,16 +8,21 @@ use Sowapps\SoHub\Protocol\Operation;
 
 require __DIR__.'/inspection-channel.php';
 $binding=[$exact['offer_id'],$north,$definitions[$north]];
-foreach (['read','withdraw','lost','different'] as $variant) {
+foreach (['read','withdraw','lost','after','different'] as $variant) {
     $id=$call(Operation::Launch,$exact,202)['items'][0]['id'];
     $local=$factory($north,$exact['offer_id'],$disk);
     $local->step($phone,$id);
     $local->step($phone,$id);
     $action($read($id),'yes');
-    [$reader,$close,$stream]=inspectionChannel($path,$binding);
+    $endpoint=$variant==='different' ? [$exact['offer_id'],$south,$definitions[$south]] : $binding;
+    [$reader,$close,$stream]=inspectionChannel($path,$endpoint,$variant==='after');
     try {
         if ($variant==='different') {
-            $reader=new OutboundInspection($stream,[$exact['offer_id'],$south,$definitions[$south]]);
+            try {
+                $factory($north,$exact['offer_id'],$reader);
+                throw new LogicException('A South reader was assigned to North');
+            } catch (InvalidArgumentException) {}
+            $reader=new OutboundInspection($stream,$binding);
         }
         if ($variant==='lost') fclose($stream);
         if ($variant==='withdraw') {

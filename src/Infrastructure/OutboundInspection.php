@@ -4,16 +4,21 @@ declare(strict_types=1);
 
 namespace Sowapps\SoHub\Infrastructure;
 
-use Sowapps\SoHub\Application\{FolderReader, InspectionInterrupted};
+use Sowapps\SoHub\Application\{BoundFolderReader, FolderReader, InspectionInterrupted};
 
 /** The authenticated host connects to the hub. Only the hub sees the journal. */
-final class OutboundInspection implements FolderReader
+final class OutboundInspection implements BoundFolderReader
 {
     private const string CONTRACT='inspect.files.v1';
     private bool $used=false;
 
     /** @param array{string,string,string} $scope Locally selected profile, host and definition. */
     public function __construct(private readonly mixed $stream, private readonly array $scope) {}
+
+    public function matches(string $profile, string $host, string $definition): bool
+    {
+        return $this->scope===[$profile,$host,$definition];
+    }
 
     private static function binding(array $scope): array
     {

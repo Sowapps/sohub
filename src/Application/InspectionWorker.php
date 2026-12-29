@@ -11,7 +11,12 @@ final readonly class InspectionWorker
 {
     public function __construct(private LaunchStore $store, private Access $access,
         private Transaction $transactions, private string $profile, private string $host,
-        private string $definition, private FolderReader $reader) {}
+        private string $definition, private FolderReader $reader)
+    {
+        if ($reader instanceof BoundFolderReader && !$reader->matches($profile,$host,$definition)) {
+            throw new \InvalidArgumentException('Reader assignment mismatch');
+        }
+    }
 
     private function assigned(string $contextId, string $id): array
     {
