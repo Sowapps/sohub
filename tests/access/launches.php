@@ -152,6 +152,7 @@ try {
     $call(Operation::ControlRun,['run_id'=>$run,'expected_revision'=>1,'action'=>'stop'],404,'other');
 
     require __DIR__.'/inspection-outbound.php';
+    require __DIR__.'/inspection-selection.php';
     // Interleave a second pass while the first is outside its transaction.
     foreach (['stop','withdraw','late'] as $race) {
         $row=$call(Operation::Launch,$exact,202)['items'][0];
@@ -210,6 +211,7 @@ try {
     $f->check(count($history['items'])===20 && count($following['items'])>=13
         && !array_intersect(array_column($history['items'],'id'),array_column($following['items'],'id')),'Disjoint history pages');
     if (getenv('PW')) {
+        $f->sql("UPDATE launch_target SET online_until=now() WHERE profile_id=? AND host_id=?",[$f->id('inspect.group'),$north]);
         $accessBrowser = true;
         putenv('SOHUB_BROWSER_ONLY=launch-live');
         require dirname(__DIR__).'/http/run.php';
@@ -218,7 +220,13 @@ try {
     $call(Operation::Launch,$exact,503);
     foreach (['network','group'] as $scope) {
         $select=$choose($scope);
-        $task=$call(Operation::Launch,$select,202)['items'];
+        if ($scope==='group') {
+            $f->sql('UPDATE launch_target SET online_until=now() WHERE profile_id=? AND host_id=?',[$select['offer_id'],$south]);
+            $call(Operation::Launch,$select,503);
+            $f->sql("UPDATE launch_target SET online_until=now()+interval '1 hour' WHERE profile_id=? AND host_id=?",[$select['offer_id'],$south]);
+        }
+        $request=$f->id('withdraw.'.$scope);
+        $task=$call(Operation::Launch,$select,202,request:$request)['items'];
         $f->check(array_column($task,'server')===['South'],'First eligible member only');
         $worker=$factory($south,$select['offer_id'],$remote);
         if ($scope==='network') {
@@ -227,6 +235,7 @@ try {
         } else {
             $f->sql('DELETE FROM launch_access WHERE context_id=? AND profile_id=?',[$phone,$select['offer_id']]);
             $call(Operation::Launches,['run_id'=>$task[0]['id']],404);
+            $call(Operation::Launch,$select,403,request:$request);
         }
         $f->check($worker->step($phone,$task[0]['id'])==='stopped' && $remote->calls===2,'Revoked or stale job retires without reading');
     }

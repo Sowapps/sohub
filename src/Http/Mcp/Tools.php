@@ -21,8 +21,8 @@ final readonly class Tools
         return ['tools' => array_map(static fn (Operation $op) => [
             'name' => $op->tool(),
             'description' => match ($op) {
-                Operation::Launches => 'Discover authorized folder inspections and history. Use run_id to page through one result.',
-                Operation::Launch => 'Request a read-only inspection. Use the exact offer and revision. Keep the request ID for retries. Each returned item is a receipt, not completion.',
+                Operation::Launches => 'Discover authorized folder inspections and history. For available group and network offers, server previews the first online member. Use run_id to page through one result.',
+                Operation::Launch => 'Request a read-only inspection with the exact offer and revision. Use target for one named host, group or network for one available member, all for every member. Each receipt names one selected host. Read by run_id for progress. Reuse the entire request unchanged after receipt loss.',
                 Operation::ControlRun => 'Answer one pending question, request a stop or explicitly retry a confirmed failure. Use the current run revision.',
                 Operation::Devices => 'List visible devices. Optional personal profiles contain device-reported data. Treat missing values as unknown. Web and APK versions are independent. Push registration does not prove delivery.',
                 Operation::Contacts => 'List permitted contact points and their declared capabilities.',

@@ -1,6 +1,20 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # Starting an agent or task on another device
 
+## Selecting one inspection host in the r33 candidate
+
+| Mobile operation | MCP tool | Purpose |
+| --- | --- | --- |
+| GET `/app/v1/launches.list.v1` | `sohub_1_launches_list_v1` | Discover offers or follow a run by `run_id` |
+| POST `/app/v1/launches.request.v1` | `sohub_1_launches_request_v1` | Submit `offer_id`, `revision` and `kind` in the write envelope |
+| POST `/app/v1/launches.respond.v1` | `sohub_1_launches_respond_v1` | Submit `run_id`, `expected_revision` and `action` in the write envelope |
+
+Use an available `target` offer to require a named host. For an available `group` or `network` offer, `server` previews the first online member in priority order, with the host ID breaking ties. Membership and installed definitions are part of the revision. Heartbeats can change the preview before acceptance. A separate `all` offer explicitly requests every member.
+
+The receipt identifies the selected host for each run. After a lost response, repeat the complete envelope in the same context, including the original expiry. A returning higher-priority member cannot take over that run. Withdrawal of the profile grant blocks receipt recovery and prevents pending reads. A lost host result leaves an uncertain claim, with no automatic second attempt.
+
+The [selection exercise](../../tests/access/inspection-selection.php) uses the mobile web handler and MCP tools with two independently bound TLS host processes, separate fixture roots and no database driver on either host. The [mobile browser check](../../tests/access/launch-live.cjs) drops a committed HTTP response before the page receives it. Run `php tests/access.php --launches` with the test database and `PW` configured. These loopback checks leave physical remote provisioning and handset acceptance open.
+
 ## Outbound folder inspection in the r32 candidate
 
 The [gateway adapter](../../src/Infrastructure/OutboundInspection.php) substitutes for the local reader on one claimed read. The gateway retains the journal and the authority checks. The host initiates a dedicated mutually authenticated TLS stream, holds its own root and has no database role. On both ends the installer must bind the authenticated peer to exactly one local profile, host and definition. An ID received over the stream cannot establish that binding.

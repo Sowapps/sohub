@@ -25,8 +25,29 @@ module.exports = async function launchLive(context,base) {
         await receipt.getByText(t.runStopping,{exact:false}).first().waitFor();
         assert.equal(starts.length,1);
         assert.equal(starts[0].input.offer_id,target);
+
+        // The gateway accepts the request, then the client loses the first response.
+        const group = await select.locator('option').filter({hasText:t.runFirst+' · Studio'}).getAttribute('value');
+        await select.selectOption(group);
+        const path = '/app/v1/launches.request.v1';
+        let accepted;
+        await page.route(base+path, async route => {
+            const response = await route.fetch();
+            accepted = await response.json();
+            await route.abort();
+        }, {times:1});
+        const replay = page.waitForResponse(response => response.url()===base+path && response.status()===200,
+            {timeout:15000});
+        await start.click();
+        const recovered = await (await replay).json();
+        assert.deepEqual(recovered,accepted);
+        assert.equal(starts.length,3);
+        assert.equal(starts[1].input.offer_id,group);
+        assert.deepEqual(starts[1],starts[2]);
+        assert.deepEqual(recovered.result.items.map(item => item.server),['South']);
+        await receipt.locator('h2').filter({hasText:'South'}).waitFor();
         assert.deepEqual(errors,[]);
-        console.log('Unmocked browser, phone double tap, stored receipt and stop request passed.');
+        console.log('Phone double tap, stop request and group receipt recovery over HTTP passed.');
     } catch (error) {
         console.error(errors, (await page.locator('.folderRuns').allInnerTexts()).join(' ').slice(0,320));
         throw error;

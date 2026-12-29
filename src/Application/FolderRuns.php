@@ -109,8 +109,13 @@ final readonly class FolderRuns
                 || !checkdate((int)$date[1],(int)$date[2],(int)$date[0])) throw Fault::invalid();
         }
         foreach ($this->store->offers($viewer) as $profile) {
+            $targets = self::select($profile);
+            // A group preview follows the same order as acceptance. Only a receipt pins the host.
+            $server = in_array($profile['scope'],['group','network'],true)
+                ? ($targets[0]['label'] ?? $profile['group'])
+                : ($profile['hosts'][0]['label'] ?? $profile['group']);
             $result['offers'][] = array_intersect_key($profile,array_flip(['id','revision','folder','group','scope']))
-                + ['available'=>(bool)self::select($profile),'server'=>$profile['hosts'][0]['label'] ?? $profile['group']];
+                + ['available'=>(bool)$targets,'server'=>$server];
         }
         $rows = $this->store->history($viewer,$filter);
         if (count($rows)>20) $result['next']=$rows[19]['id'];
