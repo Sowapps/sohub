@@ -9,7 +9,7 @@ module.exports=async function ongoingTest(context,base) {
     page.on('pageerror',err=>errors.push(err.message));
     const point={name:'Orion',id:crypto.randomUUID(),capabilities:['text.receive.v1']};
     const job={id:crypto.randomUUID(),plan_id:crypto.randomUUID(),title:'Vérification',state:'approved'};
-    let paging=false, prompts;
+    let paging=false, prompts, otherPage=false, currentWork;
     let ongoing={...job,pending:true};
     const items=[{id:crypto.randomUUID(),contact_point_id:point.id,direction:'incoming',
         created_at:new Date().toISOString(),content:{text:'Départ'},deliveries:[{state:'received'}]}];
@@ -32,8 +32,11 @@ module.exports=async function ongoingTest(context,base) {
             result.items=url.searchParams.has('category') ? [] : items.slice(start,end);
             if (result.items.length && end<items.length) result.next_cursor=String(end);
         }
-        if (prompts && result.items===items && url.searchParams.get('category')==='interactions')
+        if (prompts && result.items===items && url.searchParams.get('category')==='interactions') {
             result.items=prompts;
+            if (otherPage) result.next_cursor='unverified';
+            if (currentWork!==undefined) result.ongoing=currentWork;
+        }
         if(op==='messages.send.v1') {
             const payload=req.postDataJSON();
             writes.push(payload.input);
@@ -292,7 +295,26 @@ module.exports=async function ongoingTest(context,base) {
         await drawer.locator('.drawerRows > button').nth(1).waitFor();
         assert.equal(await form.count(),0,'Do not guess which client request to answer');
         await dismiss();
+        const read={...prompt,id:crypto.randomUUID(),in_reply_to:null,content:{
+            text:'Proposition distincte',form:[{...prompt.content.form[0],id:'sohub_read_once_abcdef0123456789'}]}};
+        for (const [group,more] of [[[prompt,read],false],[[prompt],true],[[{...read,id:crypto.randomUUID(),
+            content:{...read.content,form:[{...read.content.form[0],defaults:['read']}]}}],false]]) {
+            prompts=group;
+            otherPage=more;
+            await openRequest();
+            await drawer.locator('.drawerRows > button').first().waitFor();
+            assert.equal(await form.count(),0,'No shortcut to a prefilled or ambiguous question');
+            await dismiss();
+        }
         prompts=[prompt];
+        for (const changed of [null,{...ongoing,report_id:crypto.randomUUID()}]) {
+            currentWork=changed;
+            await openRequest();
+            await drawer.locator('.drawerRows > button').first().waitFor();
+            assert.equal(await form.count(),0,'No shortcut after a newer report or closed operation');
+            await dismiss();
+        }
+        currentWork=undefined;
         await openRequest();
         await verifyRequest();
         await dismiss();

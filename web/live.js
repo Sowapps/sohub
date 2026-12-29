@@ -123,8 +123,7 @@ function acceptWork(chat, result) {
 function workSummary(chat) {
     if (chat.point.archived_at) return null;
     const job = chat.ongoing;
-    const state = Date.parse(chat.point.activity?.observed_at) <= chat.closedSample
-        ? 'unknown' : activityState(chat.point);
+    const state = currentWorkState(chat);
     const wait = {permission:t.activityPermission, question:t.activityQuestion,
         paused:t.activityPaused, error:t.activityError}[state];
     if (!job && wait) return {mode:'waiting', value:wait};
@@ -176,9 +175,14 @@ function placeWorkControl(indicator,job) {
     else if (!row && indicator.closest('article')) $('#detailState').after(indicator);
 }
 
+function currentWorkState(chat) {
+    return Date.parse(chat.point.activity?.observed_at) <= chat.closedSample
+        ? 'unknown' : activityState(chat.point);
+}
+
 function pendingRequest(chat) {
     if (!chat || chat.point.archived_at || blocked || !navigator.onLine) return false;
-    return ['permission','question'].includes(activityState(chat.point)) || chat.ongoing?.state==='waiting';
+    return ['permission','question'].includes(currentWorkState(chat)) || chat.ongoing?.state==='waiting';
 }
 
 function reviewRequest(chat) {
@@ -188,7 +192,7 @@ function reviewRequest(chat) {
 }
 
 document.addEventListener('sohub-permission-notice', () => {
-    if (active && activityState(active.point)==='permission' && !document.querySelector('dialog[open]'))
+    if (active && currentWorkState(active)==='permission' && !document.querySelector('dialog[open]'))
         reviewRequest(active);
 });
 

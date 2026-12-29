@@ -423,11 +423,11 @@ const threadDrawer = (() => {
         if (page.archived_at || !pendingRequest(chat) || (chat.historyScope && page.history_scope!==chat.historyScope)) return;
         const candidates=historyRows(chat,page).filter(item=>questionBoard.pendingChoice(chat,item));
         const job=chat.ongoing;
-        const linked=candidates.filter(item=>item.replyTo && job && [job.id,job.report_id].includes(item.replyTo));
-        const clientWaiting=['permission','question'].includes(activityState(chat.point));
-        const matches=linked.length || !clientWaiting ? linked : candidates.filter(item=>!item.replyTo);
+        const clientWaiting=['permission','question'].includes(currentWorkState(chat));
+        const matches=candidates.filter(item=>item.replyTo ? job && [job.id,job.report_id].includes(item.replyTo) : clientWaiting);
         terminal.hidden=matches.length>0 || !clientWaiting;
-        if (!resolve || resolve.job!==job?.id || resolve.visit!==chat.visit || matches.length!==1) return;
+        if (!resolve || resolve.visit!==chat.visit || matches.length!==1 || page.next_cursor) return;
+        if ([job,page.ongoing].some(work=>work?.id!==resolve.job || work?.report_id!==resolve.report)) return;
         const item=matches[0];
         const row=Array.from(rows.children).find(node=>node.dataset.message===item.id);
         if (row) showDetail(state,item,row);
@@ -646,7 +646,7 @@ const threadDrawer = (() => {
         resolve(chat) {
             if (chat!==active || panel.open || document.querySelector('dialog[open]')) return;
             open();
-            if (current) current.resolve={job:chat.ongoing?.id,visit:chat.visit};
+            if (current) current.resolve={job:chat.ongoing?.id,report:chat.ongoing?.report_id,visit:chat.visit};
         },
         review(chat,item) {
             if (chat !== active || panel.open) return;
