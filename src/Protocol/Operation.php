@@ -175,6 +175,7 @@ enum Operation: string
                         'type' => ['const' => 'text'],
                         'version' => ['const' => 1],
                         'timing' => ['enum' => ['steer','native']],
+                        'dictation' => ['enum'=>['dictated','mixed']],
                         'images' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 4, 'items' => $uuid],
                         'parts' => ['type'=>'array','minItems'=>1,'maxItems'=>2,'items'=>['enum'=>['images','interaction']]],
                         'caption' => ['type'=>'boolean'],

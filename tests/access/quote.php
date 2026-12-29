@@ -5,12 +5,14 @@ declare(strict_types=1);
 use Sowapps\SoHub\Protocol\Operation;
 use Sowapps\SoHub\Link\{AgentClient, SubmissionRequest, TmuxEditor};
 
-$selected = ['in_reply_to'=>$answer['id'], 'content'=>$text('More details')];
+$selected = ['in_reply_to'=>$answer['id'], 'content'=>$text('More details')+['dictation'=>'mixed']];
+$call(Operation::Send,['content'=>$text('More details')+['dictation'=>'other']]+$selected,400);
 $call(Operation::Send, ['in_reply_to'=>(string) Symfony\Component\Uid\Uuid::v7()]+$selected, 404);
 $call(Operation::Send, ['target'=>['kind'=>'contact_point','id'=>$active['contact_point_id']]]+$selected, 400);
 $call(Operation::Send, ['reply_context'=>['excerpt'=>'Forged']]+$selected, 400);
 $request = $f->id('quoted');
 $saved = $call(Operation::Send, $selected, 202, request:$request);
+$call(Operation::Send,['content'=>$text('More details')]+$selected,409,request:$request);
 $f->check($saved['in_reply_to']===$answer['id'], 'Bound to the selected reply');
 $call(Operation::Send, ['in_reply_to'=>$message['id']]+$selected, 409, request:$request);
 $delivery = $saved['deliveries'][0];
@@ -20,6 +22,8 @@ $f->check($dispatch['reply_context'] === ['id'=>$answer['id'],'excerpt'=>'Synthe
 $submit = fn (array $body) => SubmissionRequest::fromDispatch(['request_id'=>$request,'result'=>$body], $request);
 $input = $submit($dispatch);
 $literal = AgentClient::Codex->literal($input);
+$f->check($input->dictation==='mixed' && $input->text==='More details'
+    && str_contains($literal,'[Dictated and edited]'), 'Send the voice hint separately from the original text');
 $f->check(str_contains($literal, $answer['id']) && str_contains($literal, 'Synthetic reply'), 'Delivered parent');
 $f->check(str_contains(AgentClient::Claude->literal($input), $answer['id']), 'Same reference for both clients');
 $dispatch['reply_context']['excerpt'] = "It's quoted";
@@ -32,7 +36,8 @@ unset($dispatch['reply_context']['excerpt']);
 $dispatch['content']['text'] = '/exit';
 $f->check(AgentClient::Codex->literal($submit($dispatch)) === null, 'Reply cannot bypass command guard');
 $history = $call(Operation::History, $filter)['items'];
-$f->check($history[0]['in_reply_to'] === $answer['id'] && $history[0]['content']['text'] === 'More details',
+$f->check($history[0]['in_reply_to'] === $answer['id'] && $history[0]['content']['text'] === 'More details'
+    && $history[0]['content']['dictation']==='mixed',
     'Reopening resolves the link and preserves unquoted content');
 
 // A later message, even in a different thread, cannot overtake the claimed head.

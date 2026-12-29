@@ -77,11 +77,15 @@ def receive(peer, binding, sink, stop, notices):
     uuid_of = AGENT['LINKS']['uuid_of']
     message = uuid_of(data.get('message'))
     common = {'contact', 'message', 'deadline'}
-    if set(data) in (common | {'text'}, common | {'text','in_reply_to','answers'}):
+    if set(data) in (common | {'text'}, common | {'text','dictation'}, common | {'text','in_reply_to','answers'}):
         text = data['text']
         if not isinstance(text, str) or not text.strip() or len(text.encode()) > 16384:
             return
         meta = {'type': 'mobile', 'message': message}
+        if 'dictation' in data:
+            if data['dictation'] not in ('dictated','mixed'):
+                return
+            meta['dictation'] = data['dictation']
     elif set(data) == common | {'type', 'author', 'dialogue_id'} and data['type'] == 'peer':
         author = uuid_of(data['author'])
         dialogue = uuid_of(data['dialogue_id'])

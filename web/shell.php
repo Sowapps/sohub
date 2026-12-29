@@ -376,6 +376,10 @@ $connection = static function () use ($offers, $escape, $label) {
                         <span><?= $label('send') ?></span>
                     </button>
                 </div>
+                <div id="voiceHistory" hidden>
+                    <span role="status"></span>
+                    <button id="voiceUndo" type="button"><span></span></button>
+                </div>
                 <p id="notice" role="status"></p>
 
             </form>

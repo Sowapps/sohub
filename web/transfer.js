@@ -63,6 +63,7 @@ const transmission = (() => {
             || (result.original_request_id && result.original_request_id !== job.intent.request_id)
             || (result.content && (result.content.text !== input.content.text
                 || result.content.timing !== input.content.timing
+                || result.content.dictation !== input.content.dictation
                 || JSON.stringify(result.content.images || []) !== JSON.stringify(input.content.images || [])))) {
             throw new Error('request_conflict');
         }

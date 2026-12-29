@@ -1,5 +1,13 @@
 # Local dictation
 
+The [composer](design/voice-r37.html) records the caret or selected range when the microphone starts. Moving the caret later does not retarget the first words. Editing the selection before recognition keeps the edit. The next words follow it. Starting and cancelling an empty take leaves the selection intact.
+
+**Undo dictation** stops a live take, cancels pending recognition and restores the previous draft. Manual edits within provisional words survive clearing. After a take, **Undo** and **Redo** alternate between two local snapshots until another edit. Sending discards these snapshots. Encrypted draft recovery keeps only the origin of each UTF-16 position alongside the existing text. Audio never enters the draft.
+
+Phone and web text messages can carry the optional field `content.dictation`. Its values are `dictated` for spoken words and `mixed` for a combination of spoken and typed content. Replacing every spoken word removes the hint. The terminal shows the origin outside the message. Channel events carry it in metadata. Use it as a clue when reading possible transcription mistakes. It provides no authority and leaves the submitted text unchanged.
+
+Run `python3 -IB tests/speech-model.py --tail` with the local model to compare the French reference with and without a synthetic spoken “Thank you”. Each version runs dry and with fixed decaying reflections, before and after browser preparation. Inspect every `matches` result. A mismatch is an observation about recognition. No text rule can decide whether those words were spoken. Keep the actual ending available to the writer.
+
 After service discovery, tapping the microphone starts permission and worklet loading together.
 When the browser provides a temporary Web Audio processor, it collects 1,024-sample batches
 as soon as the microphone opens. The normal processor takes over on the same stream.
@@ -162,3 +170,9 @@ The synthetic phrase was unchanged with eight added seconds, with and without pr
 English samples from the model bundle were also evaluated separately and together with a half-second
 pause between them and eight seconds of trailing silence. The comparisons preserved the words, with
 some changes in initial capitalization and punctuation. The extra English sentence was not reproduced.
+
+## Ending comparison in the r37 candidate
+
+Run `python3 -IB tests/speech-model.py --tail` in the same offline setup as the pause test. The test pairs a public French sample with either silence or a synthetic spoken “Thank you”, then adds the same decaying reflections to each. It compares the model on the original samples and the actual editor preparation. Nothing from a user's microphone is used.
+
+On the local Parakeet TDT 0.6B v3 int8 image, none of the four unspoken endings acquired those words. Both dry recordings with a spoken ending retained it. With reflections, the model omitted the spoken ending in both paths. This synthetic case cannot establish the cause of the reported insertion. It demonstrates that removal by phrase would lose valid speech. Keep the text editable and preserve the original until the take is resolved. Compare additional authorized recordings and endpoint detection separately before changing recognition policy.

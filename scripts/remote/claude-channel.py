@@ -156,6 +156,10 @@ def notification(event):
     message = identifier(event['id'])
     if event['kind'] == 'message' and valid(MESSAGE, event['text']):
         meta = {'type': 'mobile', 'message': message}
+        if 'dictation' in event:
+            if event['dictation'] not in ('dictated','mixed') or 'answers' in event:
+                raise ValueError()
+            meta['dictation'] = event['dictation']
         if 'paired_author' in event:
             # The client's channel label is separate. Keep markup and control
             # characters out of the outer tag, even for an authenticated name.

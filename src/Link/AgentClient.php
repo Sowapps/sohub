@@ -36,6 +36,10 @@ enum AgentClient: string
 
     public static function context(string $line, SubmissionRequest $request, bool $bash = false): ?string
     {
+        if ($request->dictation) {
+            $origin = $request->dictation === 'mixed' ? ' [Dictated and edited]' : ' [Dictated]';
+            $line = $bash ? substr($line,0,-1).$origin."'" : $line.$origin;
+        }
         if ($request->parent) {
             $reference = ' [Reply to '.$request->parent;
             $end = ']'.($bash ? "'" : '');

@@ -1,4 +1,8 @@
 {
+    "voiceOnly": "Dictated",
+    "voiceMixed": "Dictated and typed",
+    "voiceUndo": "Undo dictation",
+    "voiceRedo": "Redo dictation",
     "treeEnlarge": "Enlarge",
     "treeShowAll": "Expand all",
     "treeHideAll": "Collapse all",

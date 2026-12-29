@@ -156,6 +156,15 @@ class Channel(unittest.TestCase):
         self.server.stdin.close()
         self.wait(False)
 
+    def test_voice_hint_does_not_change_the_payload(self):
+        self.start()
+        self.wait()
+        self.assertEqual(send(self.path,self.frame(dictation='wrong')),b'')
+        self.assertEqual(send(self.path,self.frame(dictation='mixed')),b'ok\n')
+        params = self.read()['params']
+        self.assertEqual(params['content'],self.packet['text'])
+        self.assertEqual(params['meta']['dictation'],'mixed')
+
     def test_answer_metadata_is_bound_to_the_outer_message(self):
         self.start()
         self.wait()

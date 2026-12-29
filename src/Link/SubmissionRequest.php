@@ -32,6 +32,7 @@ final readonly class SubmissionRequest
         public array $following = [],
         public bool $nativeQueue = false,
         public ?array $answers = null,
+        public ?string $dictation = null,
     ) {}
 
     // Build locally. No name, text, URL or instruction from the other agent enters the prompt.
@@ -55,7 +56,8 @@ final readonly class SubmissionRequest
         return new self($this->delivery, $this->revision, $this->attempt, $this->message, $this->contact,
             $this->instance, $this->channel, $this->text."\nImage IDs: ".implode(', ', $this->images)
                 ."\nAttached images:\n".implode("\n", $paths), $this->deadline, [],
-            $this->guideAt, $this->parent, $this->excerpt, following: $this->following, nativeQueue: $this->nativeQueue);
+            $this->guideAt, $this->parent, $this->excerpt, following: $this->following, nativeQueue: $this->nativeQueue,
+            dictation: $this->dictation);
     }
 
     /** Preserve each original caption, separately from any local image paths. */
@@ -89,12 +91,20 @@ final readonly class SubmissionRequest
     {
         $images = array_merge($this->images, ...array_column($this->following, 'images'));
         if ($paths !== null && count($images) !== count($paths)) throw new \LogicException('Incomplete attachments.');
+        $origins = [];
+        if ($this->following) {
+            foreach ([$this, ...$this->following] as $part) {
+                if ($part->dictation) $origins[$part->message] = $part->dictation;
+            }
+        }
         $cue = new self($this->delivery, $this->revision, $this->attempt, $this->message, $this->contact,
             $this->instance, $this->channel,
             'Read the full mobile text via sohub_message with message_id='.$this->message
             .' and the contact from sohub_status after sohub_route. Read every page. Reply once. For older tools see the agent guide.'
-            .($paths === null ? ' Use sohub_photo with the outer UUID and each returned image ID.' : ''),
-            $this->deadline, $paths === null ? [] : $images, $this->guideAt, $this->parent, $this->excerpt, nativeQueue: $this->nativeQueue);
+            .($paths === null ? ' Use sohub_photo with the outer UUID and each returned image ID.' : '')
+            .($origins ? ' Dictation by message: '.json_encode($origins, JSON_THROW_ON_ERROR) : ''),
+            $this->deadline, $paths === null ? [] : $images, $this->guideAt, $this->parent, $this->excerpt,
+            nativeQueue: $this->nativeQueue, dictation: $this->following ? null : $this->dictation);
         return $paths ? $cue->withPaths($paths) : $cue;
     }
 
@@ -103,7 +113,7 @@ final readonly class SubmissionRequest
     {
         return new self($this->delivery, $this->revision, $this->attempt, $this->message, $this->contact,
             $this->instance, $this->channel, "Full message from the phone, read it entirely in this file:\n".$path, $this->deadline, [],
-            $this->guideAt, $this->parent, $this->excerpt, nativeQueue: $this->nativeQueue);
+            $this->guideAt, $this->parent, $this->excerpt, nativeQueue: $this->nativeQueue, dictation: $this->dictation);
     }
 
     /** Every image has already been resolved against its own attempt. */
@@ -118,7 +128,8 @@ final readonly class SubmissionRequest
             if ($part->images || $part->attempt !== $original->attempt || $part->message !== $original->message) {
                 throw new \LogicException('Mismatched native input.');
             }
-            $items[] = ['id'=>$part->message, 'text'=>$part->text];
+            $items[] = ['id'=>$part->message, 'text'=>$part->text]
+                + ($original->dictation ? ['dictation'=>$original->dictation] : []);
         }
         $text = 'Ordered mobile messages, reply once: '.json_encode($items,
             JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
@@ -170,6 +181,8 @@ final readonly class SubmissionRequest
         }
         $content = (object) $result->content;
         Contract::text($content->text);
+        if (isset($content->dictation) && (isset($content->answers)
+            || !in_array($result->channel, ['web','phone'], true))) return null;
         // A person can force a message between the poll and this response. It is then guidance from now.
         $guideAt = ($content->timing ?? null) === 'steer' ? $guideAt ?? time() : null;
         $reference = (object) ($result->reply_context ?? []);
@@ -200,6 +213,7 @@ final readonly class SubmissionRequest
             $result->contact_point_id, $result->instance, $result->channel, $content->text,
             strtotime($result->submit_before), $content->images ?? [], $guideAt, $reference->id ?? null, $reference->excerpt ?? null,
             following: $following, nativeQueue: ($content->timing ?? null) === 'native', answers: $answers,
+            dictation: $content->dictation ?? null,
         );
     }
 }

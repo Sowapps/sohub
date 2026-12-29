@@ -1,5 +1,9 @@
 # Visual system · proposal
 
+## [Voice input](voice-r37.html)
+
+Keep the microphone, live meter, eraser and send control in their usual positions. Add a single contextual line with a plain origin label and a 44 px undo or redo control. Use the existing return arrow in opposite directions and keep the verb visible. Echo the origin alongside delivery information.
+
 ## [Message trees](arborescences.html)
 
 Use the message surface and a thin divider above the title. Align curved connectors with the disclosure chevrons. Keep an optional 18 px [drawing](arborescences.html#icones) next to its label and a direct child count at the far edge. Branches have a 44 px target. Wrap long names. In the [expanded view](trees-r37.md), keep search, counts and close controls outside the scrolling list.

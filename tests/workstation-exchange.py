@@ -114,6 +114,15 @@ class ExchangeTest(unittest.TestCase):
         self.assertNotIn('Terminé', json.dumps(self.saved, ensure_ascii=False))
         self.assertNotIn('travaux', json.dumps(self.saved))
 
+    def test_dictated_message(self):
+        self.dispatch['content']['dictation'] = 'dictated'
+        event = api['incoming'](self.dispatch)
+        self.assertEqual(event['dictation'],'dictated')
+        self.assertEqual(event['text'],self.dispatch['content']['text'])
+        self.dispatch['content']['dictation'] = 'other'
+        with self.assertRaises(ValueError):
+            api['incoming'](self.dispatch)
+
     def test_application_uses_only_the_answer_and_exact_question(self):
         question = uid()
         comment = 'À revoir\n\t"GO" is a comment'

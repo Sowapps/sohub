@@ -822,6 +822,9 @@ def incoming(body, recipient=None):
           and body.get('channel') in ('phone', 'web'))
     # Keep the server's parent ID separate from untrusted text, even at the text limit.
     event = dict(kind='message', id=identifier(body.get('message_id')), text=text(data.get('text')))
+    if 'dictation' in data:
+        check(data['dictation'] in ('dictated','mixed'))
+        event['dictation'] = data['dictation']
     if recipient is not None:
         author = body.get('paired_author')
         check(isinstance(author, dict) and author.get('id') == recipient and isinstance(author.get('name'), str))

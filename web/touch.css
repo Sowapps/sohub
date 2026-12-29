@@ -173,3 +173,7 @@ dialog[open]:is(#messageOptions,#agentActions,#sessionDetails,#itemMenu,#reactio
 @media (max-width:600px) {
     dialog[open]:is(#agentActions,#continuationEditor) > button.sheetClose { display:flex }
 }
+#voiceHistory { display:flex; align-items:center; justify-content:space-between; color:var(--primary); font-size:.875rem; gap:8px }
+#conversation #voiceUndo { display:flex; align-items:center; gap:6px; min-height:44px; padding:0 6px; font-size:.875rem; font-weight:600 }
+#voiceUndo svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round }
+#voiceUndo[data-redo=true] svg { transform:scaleX(-1) }

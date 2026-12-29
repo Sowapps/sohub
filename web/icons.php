@@ -229,7 +229,7 @@ $drawings = [
         'svg' => '<path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/>',
     ],
     'uTurnArrow' => [
-        'uses' => ['withdraw' => 'Withdraw an outgoing message'], 'dynamic' => true,
+        'uses' => ['withdraw' => 'Withdraw an outgoing message', 'voiceUndo'=>'Undo or redo the current dictation'], 'dynamic' => true,
         'svg' => '<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>',
     ],
     'upArrow' => [

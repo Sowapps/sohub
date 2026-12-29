@@ -49,6 +49,88 @@ function dictationAudio(sound, rate) {
     return copy.subarray(0,written+last-from);
 }
 
+// Draft offsets are UTF-16 code units. A take owns only its new words (2).
+// Earlier spoken positions (1) survive cancelling this recording. Keep audio
+// and recognizer state out of snapshots, saved drafts and undo history.
+function voiceTake(value, from, to, previous) {
+    let mask = previous?.value === value ? previous.mask.replaceAll('2','1') : '0'.repeat(value.length);
+    let before, started = false;
+    function snapshot(start,end) {
+        return {value,mask,from:start,to:end};
+    }
+    function replace(next,left,right,spoken) {
+        const inserted = next.length-value.length+right-left;
+        mask = mask.slice(0,left)+(spoken?'2':'0').repeat(inserted)+mask.slice(right);
+        value = next;
+    }
+    function edit(next) {
+        if (next === value) return;
+        // A formatting action can wrap an entire passage in a single input.
+        // Keep the original positions only when their location is unambiguous.
+        const inner = value && next.indexOf(value);
+        if (inner>0 && inner+value.length<next.length && inner===next.lastIndexOf(value)) {
+            edit(next.slice(0,inner+value.length));
+            edit(next);
+            return;
+        }
+        let left = 0, right = value.length, end = next.length;
+        while (left<right && left<end && value[left]===next[left]) left++;
+        if (left>0 && /[\uDC00-\uDFFF]/.test(value[left])) left--;
+        while (right>left && end>left && value[right-1]===next[end-1]) { right--; end--; }
+        if (right<value.length && /[\uDC00-\uDFFF]/.test(value[right])) { right++; end++; }
+        // A correction can shift a pending selection or consume it entirely.
+        // In the latter case insert after the edit, never over the new words.
+        if (!started) {
+            if (right <= from) { from += end-right; to += end-right; }
+            else if (left < to) from = to = end;
+        } else if (before) {
+            const first = mask.indexOf('2'), last = mask.lastIndexOf('2');
+            if (last < 0 || (left <= last && right > first)) before = null;
+            else {
+                const shift = right <= first ? 0 : before.value.length-value.length;
+                before.value = before.value.slice(0,left+shift)+next.slice(left,end)+before.value.slice(right+shift);
+                before.mask = before.mask.slice(0,left+shift)+'0'.repeat(end-left)+before.mask.slice(right+shift);
+                // Continue after a typed suffix when the eraser keeps the
+                // microphone open. A replacement restores its original range.
+                if (before.from===before.to) before.from = before.to = end+shift;
+                else if (right <= first) { before.from += end-right; before.to += end-right; }
+            }
+        }
+        replace(next,left,right,false);
+    }
+    function speak(next,left,right) {
+        if (!started) before = snapshot(left,right);
+        started = true;
+        replace(next,left,right,true);
+    }
+    function rollback(cursor) {
+        if (!started) return snapshot(from,to);
+        if (before) return before;
+        // A manual edit inside speech wins. Remove only remaining spoken
+        // positions, keeping a separator between two surviving words.
+        let text = '', kept = '', caret = 0;
+        for (let i=0;i<value.length;i++) {
+            if (mask[i]==='2') continue;
+            if (mask[i-1]==='2' && text && !/\s$/.test(text) && !/\s/.test(value[i])) { text+=' '; kept+='0'; }
+            text+=value[i]; kept+=mask[i];
+            if (i<cursor) caret=text.length;
+        }
+        return {value:text,mask:kept,from:caret,to:caret};
+    }
+    return {snapshot, edit, speak, rollback, selection:()=>started ? null : [from,to]};
+}
+
+function voiceOrigin(draft) {
+    if (!draft) return;
+    let spoken = false, typed = false;
+    for (let i=0;i<draft.value.length;i++) {
+        if (/\s/.test(draft.value[i])) continue;
+        if (draft.mask[i]==='0') typed = true;
+        else spoken = true;
+    }
+    if (spoken) return typed ? 'mixed' : 'dictated';
+}
+
 // Speak instead of typing. The sound goes to the local service of this installation, comes back as text in the editor,
 // and is forgotten. Nothing is sent to the conversation: the person reads, corrects and sends.
 (() => {
@@ -56,6 +138,8 @@ function dictationAudio(sound, rate) {
     if (!button || !field || !navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) return;
     const RATE = 16000, PART = 45*RATE, LIVE_PART = 15*RATE, LONGEST = 58*RATE;
     const erase = document.querySelector('#eraseDictation');
+    const history = document.querySelector('#voiceHistory'), undo = document.querySelector('#voiceUndo');
+    undo?.prepend(touch.icon('voiceUndo'));
     let session = null, comment = null, known = 0, live = false;
     // Keep a single focusable control. Its name says what a tap does. The meter and seconds are visual only.
     const details = document.createElement('span'), elapsed = document.createElement('span');
@@ -201,28 +285,51 @@ function dictationAudio(sound, rate) {
         const suffix = job.tail+job.after;
         return value.endsWith(suffix) ? value.length-suffix.length : -1;
     }
-    // Track the origin of each UTF-16 position, like the editor's selection offsets.
-    // An edit replaces only the changed range. Previously typed text and edits in
-    // the middle of a passage survive even after the passage has become final.
-    function mark(job,value,from,to,spoken) {
-        const end = value.length-(job.value.length-to);
-        const mask = new Uint8Array(value.length);
-        mask.set(job.mask.subarray(0,from));
-        if (spoken) mask.fill(1,from,end);
-        mask.set(job.mask.subarray(to),end);
-        job.value = value;
-        job.mask = mask;
+    const draft = chat => chat.voice?.value === chat.text ? chat.voice : null;
+    function sync(chat) {
+        if (!history) return;
+        if (chat.voice && chat.voice.value!==chat.text) delete chat.voice;
+        const current = draft(chat), origin = voiceOrigin(current);
+        const recording = session && belongs(session,chat);
+        const redo = !recording && !!current?.redo;
+        history.hidden = !recording && !origin && !current?.change;
+        history.querySelector('span').textContent = origin === 'mixed' ? t.voiceMixed : origin ? t.voiceOnly : '';
+        undo.hidden = !recording && !current?.change;
+        undo.disabled = recovery.pending(chat);
+        undo.dataset.redo = String(redo);
+        undo.querySelector('span').textContent = redo ? t.voiceRedo : t.voiceUndo;
     }
-    function edited(job) {
-        const value = field.value, old = job.value;
-        if (old===value) return;
-        let from = 0, end = old.length, after = value.length;
-        while (from<end && from<after && old[from]===value[from]) from++;
-        while (end>from && after>from && old[end-1]===value[after-1]) { end--; after--; }
-        mark(job,value,from,end,false);
+    function restore(chat, target, change, redo = false) {
+        chat.voice = {...target,change,redo};
+        field.value = target.value;
+        field.setSelectionRange(target.from,target.to);
+        field.dispatchEvent(new Event('input',{bubbles:true}));
     }
+    // Capture before the ordinary draft saver reads the updated text.
     field.addEventListener('input',()=>{
-        if (session && shown(session.chat)) edited(session);
+        if (!active || blocked || active.voice?.value === field.value) return;
+        if (session && shown(session.chat)) {
+            session.take.edit(field.value);
+            active.voice = session.take.snapshot(field.selectionStart,field.selectionEnd);
+        } else if (active.voice) {
+            const take = voiceTake(active.voice.value,0,0,active.voice);
+            take.edit(field.value);
+            active.voice = take.snapshot(field.selectionStart,field.selectionEnd);
+        }
+    },true);
+    undo?.addEventListener('click',()=>{
+        const chat = active;
+        if (!chat || !shown(chat) || !canWrite(chat.point) || recovery.pending(chat) || field.value!==chat.text) return;
+        const current = draft(chat);
+        if (session && belongs(session,chat)) {
+            session.take.edit(field.value);
+            const target = session.take.rollback(field.selectionStart);
+            abandon(chat);
+            restore(chat,target,current && current.value!==target.value ? {...current,change:null} : null,true);
+        } else if (current?.change) {
+            const {change,redo,...reverse} = current;
+            restore(chat,change,reverse,!redo);
+        }
     });
     function clearSpeech() {
         const job = session;
@@ -241,18 +348,10 @@ function dictationAudio(sound, rate) {
             job.reset = job.segment;
             job.port.postMessage({erase:job.reset});
         }
-        edited(job);
-        let text = '', caret = 0;
-        for (let i=0;i<job.value.length;i++) {
-            if (job.mask[i]) continue;
-            if (i && job.mask[i-1] && text && !/\s$/.test(text) && !/\s/.test(job.value[i])) text+=' ';
-            text+=job.value[i];
-            if (i<field.selectionStart) caret=text.length;
-        }
-        job.value = field.value = text;
-        job.mask = new Uint8Array(text.length);
-        field.setSelectionRange(caret,caret);
-        field.dispatchEvent(new Event('input',{bubbles:true}));
+        job.take.edit(field.value);
+        const saved = job.take.rollback(field.selectionStart);
+        job.take = voiceTake(saved.value,saved.from,saved.to,saved);
+        restore(job.chat,saved,null);
         if (live) void speak(job);
     }
     erase?.addEventListener('click',clearSpeech);
@@ -260,8 +359,16 @@ function dictationAudio(sound, rate) {
     // False when the person corrected these words meanwhile: their text wins and nothing is written.
     function insert(job, chat, text, last) {
         const value = field.value;
+        if (chat !== job.chat && job.where !== chat) {
+            job.take = voiceTake(value,field.selectionEnd,field.selectionEnd,draft(chat));
+        }
+        job.take.edit(value);
         let from = field.selectionStart, to = field.selectionEnd, follows = true;
-        if (job.tail && job.where === chat) {
+        const selected = job.take.selection();
+        if (selected) {
+            follows = selected[0]===from && selected[1]===to;
+            [from,to] = selected;
+        } else if (job.tail && job.where === chat) {
             const at = provisional(job,value);
             if (at < 0) return false;
             follows = from === to && from === at+job.tail.length;
@@ -272,18 +379,21 @@ function dictationAudio(sound, rate) {
             const at = value.length-job.after.length;
             follows = from === to && from === at;
             from = to = at;
+        } else if (from !== to) {
+            // Only the selection captured at start can be replaced.
+            follows = false;
+            from = to;
         }
         const before = value.slice(0,from), after = value.slice(to), caret = [field.selectionStart,field.selectionEnd];
         const added = text && (before && !/\s$/.test(before) ? ' ' : '')+text+(after && !/^\s/.test(after) ? ' ' : '');
         if (value !== before+added+after) {
-            if (session===job) {
-                edited(job);
-                mark(job,before+added+after,from,to,true);
-            }
+            job.take.speak(before+added+after,from,to);
             field.value = before+added+after;
             const shift = at => at <= from ? at : Math.max(from,at+added.length-(to-from));
             field.setSelectionRange(...(follows ? [from+added.length,from+added.length] : caret.map(shift)));
             if (follows) field.scrollTop = field.scrollHeight;
+            chat.voice = job.take.snapshot(field.selectionStart,field.selectionEnd);
+            chat.voice.change = job.take.rollback(field.selectionStart);
             field.dispatchEvent(new Event('input',{bubbles:true}));
         }
         job.where = chat;
@@ -472,8 +582,11 @@ function dictationAudio(sound, rate) {
     function start() {
         const chat = active;
         if (session || comment || blocked || !chat || !canWrite(chat.point) || recovery.pending(chat)) return;
+        const selection = typeof draftEditor === 'undefined'
+            ? {chat,text:field.value,from:field.selectionStart,to:field.selectionEnd} : draftEditor.selection();
+        if (!selection || selection.chat!==chat || selection.text!==field.value) return;
         const job = session = {chat, cancel:new AbortController(), chunks:[], length:0, samples:0, stopped:false, work:Promise.resolve(), lost:false,
-            value:field.value, mask:new Uint8Array(field.value.length), segment:0, tried:0, covered:0, tail:'', after:'', at:0};
+            take:voiceTake(field.value,selection.from,selection.to,draft(chat)), segment:0, tried:0, covered:0, tail:'', after:'', at:0};
         room();
         draw();
         void capture(job,chunk=>{
@@ -606,9 +719,10 @@ function dictationAudio(sound, rate) {
         if (session && (!chat || belongs(session,chat))) discard();
     }
     dictation = {
-        short,
+        short, sync,
+        origin: chat => voiceOrigin(draft(chat)),
         owns: chat => session && belongs(session,chat),
-        sent: abandon,
+        sent: chat => { abandon(chat); delete chat.voice; },
     };
     button.addEventListener('click',() => {
         const job = session;

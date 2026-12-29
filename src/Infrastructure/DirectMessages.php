@@ -36,7 +36,8 @@ final readonly class DirectMessages implements Mailbox
         // A question is an explicit outbound message of a session. Only the
         // original browser may answer it, and never with a session credential.
         if (((isset($input->content->form) || isset($input->content->actions) || isset($input->content->tree)) && !$session)
-            || (isset($input->content->answers) && !in_array($caller->channel, ['web', 'phone'], true))) {
+            || ((isset($input->content->answers) || isset($input->content->dictation))
+                && !in_array($caller->channel, ['web', 'phone'], true))) {
             throw Fault::denied();
         }
         if ($session && !isset($input->in_reply_to)) {
@@ -58,6 +59,7 @@ final readonly class DirectMessages implements Mailbox
                 || $input->content->type !== $existing['body']->type
                 || $input->content->version !== $existing['body']->version
                 || ($input->content->timing ?? null) !== ($existing['body']->timing ?? null)
+                || ($input->content->dictation ?? null) !== ($existing['body']->dictation ?? null)
                 || ($input->content->images ?? []) !== ($existing['body']->images ?? [])
                 || ($input->content->parts ?? null) !== ($existing['body']->parts ?? null)
                 || ($input->content->caption ?? null) !== ($existing['body']->caption ?? null)

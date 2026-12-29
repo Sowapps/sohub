@@ -423,6 +423,7 @@ module.exports = async function dictate(context, base, {androidCaret=false}={}) 
                 assert(await send.isDisabled());
                 const {input} = (await sent).postDataJSON();
                 assert.equal(input.content.text,text);
+                if (text.startsWith('  Correction ')) assert.equal(input.content.dictation,'mixed');
                 assert.equal(input.target.id,point.id);
             };
             await field.fill('');

@@ -122,6 +122,7 @@ const recovery = (() => {
         }
         const name = draftName(chat);
         const text = chat.text, reply = chat.reply || null, images = [...(chat.files || [])];
+        const voice = chat.voice?.value===text && /[12]/.test(chat.voice.mask) ? chat.voice.mask : undefined;
         const revision = chat.draftRevision = (chat.draftRevision || 0)+1;
         if (!key || !chat.release || !drafts) {
             chat.draftFailed = !!(text || reply || images.length);
@@ -131,7 +132,7 @@ const recovery = (() => {
         const save = async () => {
             try {
                 const files = images.map(({id,file})=>({id,type:file.type}));
-                const body = await sealDraft(name,encoder.encode(JSON.stringify({text,reply,files})));
+                const body = await sealDraft(name,encoder.encode(JSON.stringify({text,reply,files,voice})));
                 const parts = [];
                 for (const image of images) {
                     if (revision !== chat.draftRevision || blocked) return;
@@ -171,10 +172,12 @@ const recovery = (() => {
         }
         const name = draftName(chat);
         const saved = drafts && await draftStore('readonly',store=>store.get(name));
-        let text, reply, files = [];
+        let text, reply, voice, files = [];
         if (saved) {
             const contents = JSON.parse(new TextDecoder().decode(await openPart(name,saved.body)));
             text = contents.text;
+            if (typeof contents.voice==='string' && contents.voice.length===text.length && /^[012]+$/.test(contents.voice))
+                voice = {value:text,mask:contents.voice};
             reply = contents.reply;
             if (contents.files.length !== saved.parts.length) throw new Error('incomplete');
             for (const [index,{id,type}] of contents.files.entries()) {
@@ -200,6 +203,7 @@ const recovery = (() => {
         chat.files = files;
         chat.reply = reply || null;
         chat.text = chat.savedDraft = text;
+        chat.voice = voice;
     }
     // Take the insertion ticket before any image work. The next window may
     // compose immediately but must not overtake this send in the shared store.

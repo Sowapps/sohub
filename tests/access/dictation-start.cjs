@@ -75,6 +75,47 @@ module.exports = async function earlyVoice(page) {
     assert.equal(comment,'Nouveau');
     assert.equal(await page.evaluate(()=>window.voiceTest.calls.length),4);
     assert.equal(await field.inputValue(),'Avant manuel Nouveau');
+    const undo = page.locator('#voiceUndo');
+    await field.fill('🌿 mardi matin');
+    await field.evaluate(node=>node.setSelectionRange(3,8));
+    await page.evaluate(()=>{
+        window.voiceTest.feed = null;
+        phone.write = async ()=>'Thank you';
+    });
+    await mic.tap();
+    await page.waitForFunction(()=>!!window.voiceTest.feed);
+    // A changed caret during recognition must not redirect the replacement.
+    await field.evaluate(node=>node.setSelectionRange(0,0));
+    await page.evaluate(()=>window.voiceTest.feed());
+    await page.waitForFunction(()=>document.querySelector('#draft').value==='🌿 Thank you matin');
+    assert.equal(await field.evaluate(node=>node.selectionStart),0);
+    await mic.tap();
+    await page.waitForFunction(()=>document.querySelector('#dictate').dataset.state==='idle');
+    assert.equal(await page.evaluate(()=>dictation.origin(active)),'mixed');
+    await undo.tap();
+    assert.equal(await field.inputValue(),'🌿 mardi matin');
+    assert.equal(await page.evaluate(()=>dictation.origin(active)),undefined);
+    await undo.tap();
+    assert.equal(await field.inputValue(),'🌿 Thank you matin');
+    await undo.tap();
+    await field.fill('Tout autre texte');
+    assert(await undo.isHidden(),'Manual changes invalidate redo');
+    await page.evaluate(()=>{
+        window.voiceTest.feed = null;
+        phone.write = async (_,signal)=>{
+            window.voiceTest.cancel = signal;
+            return new Promise(resolve=>{ window.voiceTest.afterCancel = resolve; });
+        };
+    });
+    await mic.tap();
+    await page.waitForFunction(()=>!!window.voiceTest.feed);
+    await page.evaluate(()=>window.voiceTest.feed());
+    await page.waitForFunction(()=>!!window.voiceTest.afterCancel);
+    await undo.tap();
+    assert.equal(await mic.getAttribute('data-state'),'idle');
+    assert(await page.evaluate(()=>window.voiceTest.cancel.aborted));
+    await page.evaluate(()=>window.voiceTest.afterCancel('Too late'));
+    assert.equal(await field.inputValue(),'Tout autre texte');
     await page.evaluate(()=>{
         const test = window.voiceTest;
         Object.assign(phone,test.phone);

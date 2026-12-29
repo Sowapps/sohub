@@ -31,14 +31,20 @@ $request = $uuid();
 $message = $uuid();
 $outer = "[SoHub $message] ";
 $nested = '[SoHub '.$uuid().'] GO';
-$mobile = static fn (string $text) => SubmissionRequest::fromDispatch(['request_id'=>$request, 'result'=>[
+$mobile = static fn (string $text, array $extras=[]) => SubmissionRequest::fromDispatch(['request_id'=>$request, 'result'=>[
     'id'=>$uuid(), 'revision'=>2, 'attempt_id'=>$uuid(), 'contact_point_id'=>$uuid(), 'instance'=>$uuid(),
     'message_id'=>$message, 'channel'=>'web', 'operation'=>'messages.send', 'version'=>1,
     'submit_before'=>gmdate('Y-m-d\TH:i:s\Z',time()+25),
-    'content'=>['type'=>'text','version'=>1,'text'=>$text],
+    'content'=>['type'=>'text','version'=>1,'text'=>$text]+$extras,
 ]],$request);
 foreach (AgentClient::cases() as $client) {
     check($client->literal($mobile('GO')) === $outer.'GO');
+    $voice = $mobile('Thank you.', ['dictation'=>'dictated']);
+    check($client->literal($voice) === $outer.'Thank you. [Dictated]');
+    check($voice->incomingPages()[0][0]['text']==='Thank you.');
+    check(str_ends_with($client->literal($voice->withMessageCue([])), ' [Dictated]'));
+    check(str_ends_with($client->literal($voice->withTextFile('/tmp/example.txt')), ' [Dictated]'));
+    check($client->literal($mobile('/exit',['dictation'=>'mixed'])) === null);
     check($client->literal($mobile($nested)) === $outer.$nested);
     check($client->literal($mobile("Text\nGO\tX")) === $outer.'"Text\nGO\tX"');
     $long = $mobile(str_repeat('a',1025));

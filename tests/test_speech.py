@@ -56,6 +56,22 @@ def probe(transcribe):
 
 
 class Speech(unittest.TestCase):
+    def test_dictation_edits(self):
+        subprocess.run(['node',Path(__file__).with_name('dictation-edits.cjs')],check=True)
+
+    def test_isolated_ending(self):
+        cases = runpy.run_path(str(Path(__file__).with_name('speech-model.py')))['tail_cases']
+        phrase = struct.pack('<h',12345)*RATE
+        samples = {(spoken,wet):pcm for spoken,wet,pcm in cases(phrase)}
+        self.assertEqual(len(samples),4)
+        self.assertEqual(len(set(samples.values())),4)
+        for wet in (False,True):
+            dry = samples[False,wet]
+            thanks = samples[True,wet]
+            self.assertEqual(dry[:2*RATE],thanks[:2*RATE])
+            self.assertGreater(len(prepare(thanks)),len(prepare(dry)))
+            self.assertTrue(any(prepare(thanks)[2*RATE+RATE//2:]))
+
     def test_microphone_batches(self):
         program = """
 const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');

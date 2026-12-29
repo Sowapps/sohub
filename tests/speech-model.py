@@ -135,6 +135,46 @@ def pauses(command, root, french, english):
             raise AssertionError('Check against isolated phrases: '+', '.join(changed))
 
 
+def tail_cases(french):
+    """Same public phrase with or without a spoken English ending, dry and reverberant."""
+    thanks = subprocess.check_output([
+        'ffmpeg','-v','error','-f','lavfi','-i','flite=text=Thank you:voice=slt',
+        '-ac','1','-ar',str(RATE),'-f','s16le','-',
+    ])
+    if sys.byteorder != 'little' or not 0 < len(thanks) <= 3*2*RATE:
+        raise ValueError('Expected short PCM16 ending')
+    for spoken in (False,True):
+        clip = french + bytes(RATE//2) + (thanks if spoken else bytes(len(thanks))) + bytes(4*RATE)
+        # Fixed decaying early reflections and tail. Keep the direct level
+        # identical and reserve headroom for every reflection.
+        original = array('h',(round(x*.5) for x in array('h',clip)))
+        wet = array('h',original)
+        for ms, gain in ((29,.32),(57,.24),(93,.16),(153,.10),(247,.07),(391,.04),(627,.02)):
+            delay = ms*RATE//1000
+            for i in range(delay,len(wet)):
+                wet[i] += round(gain*original[i-delay])
+        yield spoken, False, original.tobytes()
+        yield spoken, True, wet.tobytes()
+
+
+def tail(command, root, french):
+    prepare = runpy.run_path(str(root/'tests/test_speech.py'))['prepare']
+    with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as model:
+        if model.stdout.readline().strip() != b'ready':
+            raise RuntimeError('Model unavailable')
+        for spoken, reverb, clip in tail_cases(french):
+            for stage, pcm in (('raw',clip), ('prepared',prepare(clip))):
+                model.stdin.write(base64.b64encode(pcm)+b'\n')
+                model.stdin.flush()
+                text = json.loads(model.stdout.readline())
+                found = re.findall(r'\w+',text.lower())[-2:] == ['thank','you']
+                print(json.dumps(dict(spoken=spoken, reverb=reverb, stage=stage, heard=text,
+                                      thank_you=found, matches=found==spoken),ensure_ascii=False),flush=True)
+        model.stdin.close()
+        if model.wait():
+            raise RuntimeError('Model failed')
+
+
 def live(command, sample, language='en'):
     # The browser and model each have a single private pipe. Feed only the
     # known test sample. The editor sends its actual recognition windows.
@@ -197,7 +237,7 @@ def synthetic(root):
 
 def run():
     root = Path(__file__).resolve().parents[1]
-    if sys.argv[1:] not in (['--live-fr'], ['--pauses']):
+    if sys.argv[1:] not in (['--live-fr'], ['--pauses'], ['--tail']):
         phrases, clips = synthetic(root)
     if sys.argv[1:] == ['--prepare']:
         print('18 synthetic passages,',sum(len(clip)-4 for clip in clips)*6,'PCM bytes after preparation')
@@ -216,8 +256,10 @@ def run():
         os.environ.get('SOHUB_SPEECH_IMAGE','sowapps/sohub-speech:dev'),
         'python','-IBc',Path(__file__).read_text(),
     ]
-    if sys.argv[1:] in (['--live-fr'], ['--pauses']):
+    if sys.argv[1:] in (['--live-fr'], ['--pauses'], ['--tail']):
         sample = fixture(model,'fr')
+        if sys.argv[1:] == ['--tail']:
+            return tail(command+['stream'],root,sample)
         if not 4*RATE*2 <= len(sample) <= 5*RATE*2:
             raise ValueError('Expected the five-second French model fixture')
         if sys.argv[1:] == ['--pauses']:
@@ -235,7 +277,7 @@ if __name__ == '__main__':
         measure()
     elif sys.argv[1:] == ['stream']:
         stream()
-    elif sys.argv[1:] in ([], ['--prepare'], ['--live'], ['--live-fr'], ['--pauses']):
+    elif sys.argv[1:] in ([], ['--prepare'], ['--live'], ['--live-fr'], ['--pauses'], ['--tail']):
         run()
     else:
-        raise SystemExit('Usage: python3 -IB tests/speech-model.py [--prepare|--live|--live-fr|--pauses]')
+        raise SystemExit('Usage: python3 -IB tests/speech-model.py [--prepare|--live|--live-fr|--pauses|--tail]')

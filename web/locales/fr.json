@@ -1,4 +1,8 @@
 {
+    "voiceOnly": "Dictée",
+    "voiceMixed": "Dictée et saisie",
+    "voiceUndo": "Annuler la dictée",
+    "voiceRedo": "Rétablir la dictée",
     "treeEnlarge": "Agrandir",
     "treeShowAll": "Tout déplier",
     "treeHideAll": "Tout replier",

@@ -77,6 +77,15 @@ $parse = static fn ($wire, bool $enabled=true) =>
 $original = $fixture();
 $check(!$parse($original,false), 'The host must explicitly request a group');
 $check(count($parse($original)->following) === 4, 'Five messages fit');
+$spoken = $original;
+$spoken['result']['following'][0]['content']['dictation'] = 'mixed';
+unset($spoken['result']['following'][1]['content']['images']);
+$voice = $parse($spoken);
+$combined = $voice->combined([$voice,...$voice->following]);
+$check(substr_count($combined->text,'"dictation":"mixed"')===1 && $combined->dictation===null,
+    'Only the marked part of the batch carries the dictation hint');
+$check(str_contains($voice->withMessageCue([])->text,$voice->following[0]->message),
+    'A multi-page cue identifies the exact dictated message');
 foreach ([
     ['message_id'=>$original['result']['message_id']],
     ['attempt_id'=>$original['result']['attempt_id']],

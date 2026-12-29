@@ -44,7 +44,7 @@ const outbox = (() => {
             chat.notice=t.nativeUnavailable;
             return controls();
         }
-        enqueue(chat, chat.text.trim() ? chat.text : t.image, chat.reply, mode, chat.files || []);
+        enqueue(chat, chat.text.trim() ? chat.text : t.image, chat.reply, mode, chat.files || [],dictation?.origin?.(chat));
         dictation?.sent(chat);
         chat.text = chat.notice = '';
         chat.files = [];
@@ -73,7 +73,7 @@ const outbox = (() => {
         catch { again.delete(item.id); return touch.say(t.imageUnavailable); }
         if (active !== chat || blocked || !canWrite(chat.point)) { again.delete(item.id); return; }
         const known = chat.history.some(row => row.id === item.replyTo && !row.earlier);
-        enqueue(chat, item.text, known ? item.replyTo : null, item.timing ?? 'queue', files);
+        enqueue(chat, item.text, known ? item.replyTo : null, item.timing ?? 'queue', files,item.dictation);
         // The copy itself now prevents a second one, unless it holds pictures.
         if (!item.images?.length) again.delete(item.id);
         refresh(chat);
@@ -81,8 +81,9 @@ const outbox = (() => {
         void drain(chat);
     }
 
-    function enqueue(chat, text, reply, mode, files) {
+    function enqueue(chat, text, reply, mode, files, origin) {
         const content = {type:'text', version:1, text};
+        if (origin) content.dictation = origin;
         if (mode!=='queue') content.timing = mode;
         const now = Date.now();
         const intent = {
@@ -116,7 +117,7 @@ const outbox = (() => {
         // A paginated read places its own row at the original position.
         if (!item && !fromHistory) chat.history.push({id:result.id, direction:'outgoing', acceptedAt:result.created_at,
             text:input.content.text, images:input.content.images, replyTo:input.in_reply_to,
-            timing:input.content.timing, state:result.deliveries[0].state});
+            timing:input.content.timing, dictation:input.content.dictation, state:result.deliveries[0].state});
         attachments.sent(job);
         chat.queue.shift();
     }
@@ -311,7 +312,8 @@ const outbox = (() => {
                     +new Date(job.resumeAt).toLocaleTimeString(document.documentElement.lang)
                 : t[job.state];
             const caption = offlinePhoto && content.text===t.image ? t.image+' · '+job.files.length : content.text;
-            bubble.append(element('p',caption),element('small',status));
+            const origin = content.dictation==='mixed' ? t.voiceMixed : content.dictation==='dictated' ? t.voiceOnly : '';
+            bubble.append(element('p',caption),element('small',(origin ? origin+' · ' : '')+status));
             if (job.volatile) bubble.append(element('small',t.memoryOnly));
             if (first && !chat.sending && canWrite(chat.point) && (delayed || job.stop || expired(job))) {
                 if (!expired(job) && (job.stop ? ['invalid','imageFailed'].includes(job.stop) : delayed)) {

@@ -26,6 +26,8 @@ final class Contract
         if ($operation === Operation::React) Reaction::check($input->input);
         if ($operation === Operation::Send) {
             self::text($input->input->content->text);
+            if (isset($input->input->content->dictation) && array_diff(array_keys((array)$input->input->content),
+                ['type','version','text','timing','images','dictation'])) throw Fault::invalid();
             if (isset($input->input->content->tree)) MessageTree::check($input->input->content);
             if (isset($input->input->content->operation)) WorkProgress::check($input->input);
             Form::check($input->input);

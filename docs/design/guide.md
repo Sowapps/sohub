@@ -1,5 +1,9 @@
 # Interface guide
 
+## [Correcting a dictation](voice-r37.html)
+
+Capture the selection when recording begins. Wait for actual words before replacing it. Keep typed corrections when clearing a take. Make undo and redo local to the current draft. Identify dictated or mixed text while editing and on the delivered message. A plausible ending such as “Thank you” can be intentional. Leave it available for review.
+
 ## [Reading a hierarchy](trees-r37.md)
 
 Put the conclusion in the message and the hierarchy beneath it. The [examples](arborescences.html#dossiers) use lines and indentation to show parentage even without icons. Keep the parent path visible during search. Clearing search restores the reader’s choices. Expanding a branch or opening the sheet never sends a response.

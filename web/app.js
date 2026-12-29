@@ -323,6 +323,7 @@ function controls() {
     const quote = chat.reply ? name + ' — ' + shortQuote(chat.history.find(row => row.id === chat.reply)) : '';
     if ($('#quoteDraft span').textContent !== quote) $('#quoteDraft span').textContent = quote;
     const restoring = recovery.pending(chat);
+    dictation?.sync?.(chat);
     const attached = attachments.controls(chat, restoring);
     $('#draft').disabled = false;
     // A stalled history must not prevent composing in a separate draft slot.
@@ -360,6 +361,7 @@ function historyRows(chat,result,head) {
             queuedAt:item.queued_at, startedAt:item.started_at, withheldAt:item.withheld_at, withdrawnAt:item.withdrawn_at, forcedAt:item.forced_at, placedAt:item.placed_at, expiresAt:item.expires_at, answers:!!item.content?.answers, answered:item.answered,
             acceptedAt:item.created_at, transmittedAt:item.transmitted_at, receivedAt:item.received_at,
             recovered: item.recovered, timing: item.content?.timing, images: item.content?.images,
+            dictation:item.content?.dictation,
             operation:item.content?.operation, caption: item.content?.caption, parts: item.content?.parts, replySources: item.reply_sources,
             approval: item.content?.answers?.[0]?.id === 'decision' && item.content.answers[0].values?.[0] === 'GO',
             decision:questionBoard.decision(item.content?.answers),
@@ -530,7 +532,8 @@ function renderChat() {
             quote.append(jump);
             bubble.append(quote);
         }
-        bubble.append(element('p', item.text ?? t.waiting), element('small', deliveryLabel(item, active)));
+        const origin = item.dictation==='mixed' ? t.voiceMixed : item.dictation==='dictated' ? t.voiceOnly : '';
+        bubble.append(element('p', item.text ?? t.waiting), element('small',(origin ? origin+' · ' : '')+deliveryLabel(item,active)));
         if (item.observed) {
             const label = {local:t.localInput, final:t.sessionReply, progress:t.sessionProgress}[item.observed];
             if (item.observed === 'local') bubble.className = 'outgoing';
