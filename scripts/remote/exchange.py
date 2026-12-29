@@ -704,11 +704,14 @@ def dialogue_page(page, contact, dialogue):
     seen = set()
     for entry in messages:
         fields = {'id', 'source_id', 'text', 'created_at'}
-        check(isinstance(entry, dict) and fields <= entry.keys() <= fields | {'in_reply_to'})
+        check(isinstance(entry, dict) and fields <= entry.keys() <= fields | {'in_reply_to','requested_at'})
         check(identifier(entry['id']) not in seen and entry['source_id'] in (contact, grants[dialogue]))
         seen.add(entry['id'])
         check(len(text(entry['text']).encode()) <= 8192)
         seconds(entry['created_at'])
+        if 'requested_at' in entry:
+            check(entry['source_id'] == contact)
+            seconds(entry['requested_at'])
         if 'in_reply_to' in entry:
             identifier(entry['in_reply_to'])
     return page
@@ -909,6 +912,8 @@ class Exchange:
         peer_arguments(kind, arguments)
         dialogue = arguments.get('dialogue_id')
         query = dict(dialogue_id=dialogue) if dialogue else {}
+        if dialogue and kind == 'peers':
+            query['receipts'] = True
         page = dialogue_page(self._result('agents.list.v1', query), self.contact, dialogue)
         if kind == 'peers':
             return json.dumps(dict(contact=self.contact, **page), ensure_ascii=False)

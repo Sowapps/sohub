@@ -172,6 +172,68 @@ while ($line = fgets(STDIN)) {
             : ($targetControl->widget() === null ? 'none' : 'dismissible'))."\n";
         continue;
     }
+    if (trim($line) === 'peer-submit') {
+        $notice = SubmissionRequest::peerNotice($session->contact, $session->instance,
+            (string) Uuid::v7(), (string) Uuid::v7(), (string) Uuid::v7());
+        $peerBuffer = new Sowapps\SoHub\Link\TurnBuffer(fopen('php://temp','w+b'), [$session->instance]);
+        $prompt->attach($peerBuffer);
+        $eligible = $driver->supportsPeer($session->contact, $session->instance);
+        $result = $driver->submit($notice);
+        if (!$eligible && $result->value !== 'deferred') throw new LogicException('Unready peer submitted');
+        $receipt = $result->value === 'transmitted' ? $peerBuffer->read()['peer']['receipt'] ?? null : null;
+        echo $receipt ?? $result->value, "\n";
+        continue;
+    }
+    if (trim($line) === 'peer-resume') {
+        if (($peerBuffer->read()['peer']['receipt'] ?? null) !== 'queued') throw new LogicException('Missing queue proof');
+        $wrong = $peerBuffer->read();
+        if ($wrong['pending']) {
+            $wrong['peer']['predecessor'] = (string) Uuid::v7();
+            $unrelated = new Sowapps\SoHub\Link\TurnBuffer(fopen('php://temp','w+b'), [$session->instance]);
+            $unrelated->save($wrong);
+            try {
+                (new TmuxPrompt($session, new Sowapps\SoHub\Link\NativeTranscript($editor,$argv[6])))->attach($unrelated);
+                throw new LogicException('Restored a private turn behind a different phone input');
+            } catch (RuntimeException $error) {
+                if ($error->getMessage() !== 'Mixed audiences.') throw $error;
+            }
+        }
+        $hub = $prompt->hubQueue();
+        $prompt->preserve();
+        $prompt = new TmuxPrompt($session, new Sowapps\SoHub\Link\NativeTranscript($editor,$argv[6]), $images,
+            steering:true, hubQueue:$hub);
+        $prompt->attach($peerBuffer);
+        $driver = new LocalDelivery($directory.'/ledger', $session->contact, $session->instance, $prompt);
+        $duplicate = SubmissionRequest::peerNotice($session->contact, $session->instance,
+            $notice->peer, $notice->dialogue, $notice->message);
+        if ($driver->submit($duplicate)->value !== 'unknown') throw new LogicException('Replayed notice');
+        echo "resumed\n";
+        continue;
+    }
+    if (trim($line) === 'peer-blocked') {
+        $guide = $make('Private collision', time());
+        if ($driver->supportsPeer($session->contact, $session->instance)
+            || $prompt->ready($guide->delivery, time()) || $prompt->submitIfIdle($guide)->value !== 'deferred'
+            || str_contains(json_encode($prompt->milestones()), $notice->message) || $prompt->acknowledgement()) {
+            throw new LogicException('Private audience not isolated');
+        }
+        echo "blocked\n";
+        continue;
+    }
+    if (trim($line) === 'peer-drain') {
+        $until = hrtime(true) + 10_000_000_000;
+        do {
+            $prompt->relay(static fn()=>throw new LogicException('Private answer escaped'));
+            if (empty($peerBuffer->read()['peer']) && $prompt->ready()) break;
+            usleep(50000);
+        } while (hrtime(true) < $until);
+        if (!empty($peerBuffer->read()['peer']) || !$prompt->ready() || $prompt->acknowledgement()
+            || str_contains(json_encode($prompt->milestones()), $notice->message)) {
+            throw new LogicException('Private turn not consumed');
+        }
+        echo "idle\n";
+        continue;
+    }
     if (trim($line) === 'peer-interrupted') {
         $log = new Sowapps\SoHub\Link\NativeTranscript($editor,$argv[6]);
         $literal = '[SoHub peer notice] Agent '.str_repeat('x',72);

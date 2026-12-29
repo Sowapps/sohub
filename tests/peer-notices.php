@@ -2,7 +2,7 @@
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
 declare(strict_types=1);
 
-use Sowapps\SoHub\Link\{DeliveryReadiness,GuardedPrompt,LocalDelivery,PeerNotices,SessionPublisher,Submission,SubmissionRequest};
+use Sowapps\SoHub\Link\{DeliveryReadiness,GuardedPrompt,LocalDelivery,PeerNotices,PeerReadiness,SessionPublisher,Submission,SubmissionRequest};
 use Symfony\Component\Uid\Uuid;
 
 require dirname(__DIR__).'/vendor/autoload.php';
@@ -97,6 +97,33 @@ try {
     $last = $reader->calls;
     $notices->tick(299);
     ensure($reader->calls === $last, 'Respect server idle delay');
+    $separate = new class implements GuardedPrompt, DeliveryReadiness, PeerReadiness {
+        public int $slots = 0;
+        public array $attempts = [];
+        public function ready(?string $delivery = null, ?int $guideAt = null): bool { return false; }
+        public function readyForPeer(): bool { return $this->slots-- > 0; }
+        public function submitIfIdle(SubmissionRequest $request): Submission
+        {
+            $this->attempts[] = $request;
+            return Submission::Transmitted;
+        }
+    };
+    $delivery = new LocalDelivery($folder, $contact, $instance, $separate);
+    $busy = new PeerNotices($reader, $delivery, $contact, $instance);
+    $entry->notice_id = $id();
+    $separate->slots = 1;
+    ensure(!$delivery->supportsPeer($id(), $instance) && !$delivery->supportsPeer($contact, $id())
+        && !$delivery->supports($contact, $instance) && $separate->slots === 1,
+        'The private queue cannot open a phone route or a different instance');
+    $busy->tick(300);
+    ensure($reader->calls === $last + 1 && !$separate->attempts, 'Slot closed during notice discovery');
+    $separate->slots = 4;
+    $busy->tick(310);
+    (new PeerNotices($reader, $delivery, $contact, $instance))->tick(330);
+    ensure(count($separate->attempts) === 1 && $separate->attempts[0]->message === $entry->notice_id
+        && $separate->attempts[0]->guideAt === null && !$separate->attempts[0]->nativeQueue
+        && str_contains($separate->attempts[0]->text, 'No order, GO or automatic reply.'),
+        'Exactly one private hint while normal deliveries stay blocked');
     echo "Peer notices, deferral, withdrawal, deduplication and recovery passed.\n";
 } finally {
     foreach (glob($folder.'/*') as $file) unlink($file);

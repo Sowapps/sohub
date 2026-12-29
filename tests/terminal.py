@@ -223,7 +223,7 @@ def interruptible():
     for number in signals:
         signal.signal(number, stop)
 
-def probe(client, browser=False, full=False, left=False, shell=False, latency=False, discovery=False, incoming=False):
+def probe(client, browser=False, full=False, left=False, shell=False, latency=False, discovery=False, incoming=False, peer=False):
     with tempfile.TemporaryDirectory(prefix='sohub-test-') as name, ThreadingHTTPServer(('127.0.0.1',0),Handler) as server:
         root=Path(name)
         work=root/'test'
@@ -483,6 +483,39 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                     assert result==expected,(client,command,result,expected,screen()[-420:])
                 if incoming:
                     incoming['exercise'](client, root, server, adapter, check)
+                    return
+                if peer:
+                    check('hub-queue','resumed')
+                    for local in (True,False):
+                        server.accepted.clear()
+                        server.release.clear()
+                        before=len(getattr(server,'peer_notices',[]))
+                        if local:
+                            mux('send-keys','-t',target,'-l','--','Hold a private local turn')
+                            time.sleep(.35)
+                            mux('send-keys','-t',target,'Enter')
+                        else:
+                            check('send','transmitted')
+                        assert server.accepted.wait(6)
+                        time.sleep(.65)
+                        if client=='codex':
+                            check('peer-submit','queued')
+                            check('peer-resume','resumed')
+                            check('peer-blocked','blocked')
+                        else:
+                            check('peer-submit','deferred')
+                        assert len(getattr(server,'peer_notices',[]))==before
+                        server.release.set()
+                        if client=='claude':
+                            time.sleep(1.2)
+                            if not local: check('answer','sent')
+                            check('peer-submit','transmitted')
+                        until(lambda:len(getattr(server,'peer_notices',[]))==before+1,'private client receipt')
+                        if not local and client=='codex': check('answer','sent')
+                        check('peer-drain','idle')
+                        assert len(server.peer_notices)==before+1 and not mux('capture-pane','-p','-t',other)
+                    assert server.receipts==[SAMPLE]
+                    print(client,'busy private notices after local and phone turns, separate audiences')
                     return
                 if discovery:
                     check('hub-queue','resumed')
@@ -1134,13 +1167,13 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
 if __name__ == '__main__':
     if len(sys.argv) < 2 or not all(c in ('codex', 'claude', 'claude-full', 'claude-left', 'claude-shell',
                                         'codex-latency', 'claude-latency', 'codex-discovery', 'claude-discovery',
-                                        'codex-wake', 'claude-wake', 'codex-incoming', 'claude-incoming') for c in sys.argv[1:]):
+                                        'codex-peer','claude-peer','codex-wake', 'claude-wake', 'codex-incoming', 'claude-incoming') for c in sys.argv[1:]):
         sys.exit('Usage: python3 -IB tests/terminal.py codex [claude] [claude-full] [claude-left] [claude-shell] '
                  '[codex-latency] [claude-latency] [codex-discovery] [claude-discovery] [codex-wake] [claude-wake] '
-                 '[codex-incoming] [claude-incoming]')
+                 '[codex-incoming] [claude-incoming] [codex-peer] [claude-peer]')
     interruptible()
     for client in sys.argv[1:]:
         probe(client.partition('-')[0], full=client in ('claude-full', 'claude-left'), left=client == 'claude-left',
-              incoming=client.endswith('-incoming'),
+              incoming=client.endswith('-incoming'), peer=client.endswith('-peer'),
               shell=client == 'claude-shell', latency=client.endswith('-latency'),
               discovery=client.partition('-')[2] if client.endswith(('-discovery','-wake')) else False)

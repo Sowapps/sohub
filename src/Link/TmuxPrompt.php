@@ -7,7 +7,7 @@ namespace Sowapps\SoHub\Link;
 use RuntimeException;
 use Symfony\Component\Uid\Uuid;
 
-final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEvidence, SteeringStatus, NativeQueue, IncomingMessageReader
+final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, PeerReadiness, DeliveryEvidence, SteeringStatus, NativeQueue, IncomingMessageReader
 {
     /** @var list<array{turn: ClientTurn, files: int, queued: bool}> In exact native submission order. */
     private array $pending = [];
@@ -37,6 +37,7 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
     private ?array $late = null;
     private bool $preserve = false;
     private ?array $peer = null;
+    private ?NativeTranscript $privateLog = null;
     private ?ClientTurn $privateTurn = null;
     private ?int $idleSince = null;
     private ?ClientTurn $requested = null;
@@ -49,14 +50,21 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
         $this->buffer = $buffer;
         $state = $buffer->read();
         if (!$state) {
-            if ($this->pending) $this->save();
+            if ($this->pending || $this->peer) $this->save();
             return;
         }
-        if ($this->pending) throw new RuntimeException('Duplicate handover.');
+        if ($this->pending || $this->peer) throw new RuntimeException('Duplicate handover.');
         $this->peer = $state['peer'] ?? null;
         if ($this->peer) {
-            if ($state['pending']) throw new RuntimeException('Mixed audiences.');
-            $this->privateTurn = $this->log->restore($this->peer, true);
+            // Only a queued successor may coexist with its single, already received phone predecessor.
+            if ($state['pending'] && (count($state['pending']) !== 1 || $this->log->editor->client !== AgentClient::Codex
+                || !Uuid::isValid($this->peer['after'] ?? '') || $this->peer['running'] !== null
+                || ($this->peer['predecessor'] ?? null) !== $state['pending'][0]['message']
+                || $this->peer['offset'] < $state['pending'][0]['offset'] || $state['late'] || $state['ack'])) {
+                throw new RuntimeException('Mixed audiences.');
+            }
+            $this->privateLog = clone $this->log;
+            $this->privateTurn = $this->privateLog->restore($this->peer, true);
         }
         $this->ack = $state['ack'];
         $this->late = $state['late'];
@@ -444,17 +452,18 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
         return $forgotten && ($this->log->running(time()+1) === null || time() - $this->still[1] >= 180) ? $draft : null;
     }
 
+    private function available(): bool
+    {
+        if ($this->peer || $this->late || $this->ack) return false;
+        $this->log->verify();
+        return !$this->uncertain && !$this->intent && $this->session->binding === $this->log->editor->target
+            && $this->session->active();
+    }
+
     public function ready(?string $delivery = null, ?int $guideAt = null, bool $native = false): bool
     {
         if ($native && ($guideAt !== null || !$this->nativeQueue())) return false;
-        if ($this->peer || $this->late || $this->ack) return false;
-        if ($delivery !== null && isset($this->unsupported[$delivery])) {
-            return false;
-        }
-        $this->log->verify();
-        if ($this->uncertain || $this->intent || $this->session->binding !== $this->log->editor->target || !$this->session->active()) {
-            return false;
-        }
+        if (($delivery !== null && isset($this->unsupported[$delivery])) || !$this->available()) return false;
         if ($delivery !== null) {
             if ($this->readingHistory($guideAt !== null)) return false;
             $protected = $this->protectEditor($guideAt);
@@ -480,25 +489,68 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
         return true;
     }
 
+    public function readyForPeer(): bool
+    {
+        return $this->peerSlot($after);
+    }
+
+    private function peerSlot(?string &$after): bool
+    {
+        if (!$this->available() || ($this->stopping && ($this->stopping)())) return false;
+        // Never recall, append to or overtake another queued input. Claude's queue steers
+        // the active turn, so only its normal idle editor can accept a private notice.
+        $after = $this->running(null, true);
+        $editor = $this->log->editor;
+        if ($after === null) return !$this->pending && $this->log->idle() && $editor->matches();
+        return $editor->client === AgentClient::Codex
+            && (!$this->pending || (count($this->pending) === 1 && $this->pending[0]['turn']->received()))
+            && $editor->matches(null, true);
+    }
+
+    private function submitPeer(SubmissionRequest $request): Submission
+    {
+        if ($request->guideAt !== null || !$this->peerSlot($after) || !$this->session->observe()) return Submission::Deferred;
+        $editor = $this->log->editor;
+        $literal = $editor->literal($request);
+        if (!$literal || ($after && !$editor->room(mb_strwidth($literal), []))) return Submission::Deferred;
+        // Each read seeks to its own cursor on the same pinned stream. A private follow-up
+        // starts at EOF and skips the running root. It never advances the phone reader.
+        $this->privateLog = clone $this->log;
+        $this->privateTurn = $after ? $this->privateLog->followUp($request, $literal, $after)
+            : $this->privateLog->begin($request, $literal);
+        $this->peer = ['offset'=>$this->privateLog->position(), 'message'=>$request->message,
+            'literal'=>$literal, 'running'=>null, 'after'=>$after, 'at'=>time(),
+            'predecessor'=>$this->pending[0]['message'] ?? null];
+        $this->save();
+        $outcome = $editor->submit($this->session, $request, $this->log, $after,
+            stage: function (?string $value): void {
+                $this->peer['staged'] = $value;
+                $this->save();
+            });
+        if ($outcome === Submission::Deferred) $this->forgetPeer();
+        if (!$after || $outcome !== Submission::Transmitted) return $outcome;
+
+        // A successful Tab alone proves neither queue admission nor consumption.
+        // A fast client may already have consumed the notice before the next frame.
+        $limit = hrtime(true) + 2_000_000_000;
+        do {
+            $this->readPeer();
+            if (!$this->privateTurn) return Submission::Unknown;
+            if ($this->privateTurn->received()) return Submission::Transmitted;
+            if ($this->log->running(time()+1) === $after && $editor->matches(null, true, [$literal])
+                && $this->log->running(time()+1) === $after) {
+                $this->peer['receipt'] = 'queued';
+                $this->save();
+                return Submission::Transmitted;
+            }
+            usleep(50000);
+        } while (hrtime(true) < $limit);
+        return Submission::Unknown;
+    }
+
     public function submitIfIdle(SubmissionRequest $request): Submission
     {
-        if ($request->channel === 'peer') {
-            // No guidance, draft stashing, phone correlation or automatic reply on this path.
-            if (!$this->ready() || !$this->session->observe()) return Submission::Deferred;
-            $literal = $this->log->editor->literal($request);
-            if (!$literal) return Submission::Deferred;
-            $this->privateTurn = $this->log->begin($request, $literal);
-            $this->peer = ['offset'=>$this->log->position(), 'message'=>$request->message,
-                'literal'=>$literal, 'running'=>null, 'after'=>null, 'at'=>time()];
-            $this->save();
-            $outcome = $this->log->editor->submit($this->session, $request, $this->log,
-                stage: function (?string $value): void {
-                    $this->peer['staged'] = $value;
-                    $this->save();
-                });
-            if ($outcome === Submission::Deferred) $this->forgetPeer();
-            return $outcome;
-        }
+        if ($request->channel === 'peer') return $this->submitPeer($request);
         if ($this->peer) return Submission::Deferred;
         $from = count($this->files);
         $draft = $this->late || $this->ack || $this->uncertain || $this->intent || $this->protectEditor($request->guideAt)
@@ -700,26 +752,35 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
 
     private function forgetPeer(): void
     {
-        $this->privateTurn = $this->idleSince = $this->peer = null;
+        $this->privateLog = $this->privateTurn = $this->idleSince = $this->peer = null;
         $this->save();
+    }
+
+    private function readPeer(): void
+    {
+        $turn = $this->privateTurn;
+        if (!$turn) return;
+        try {
+            $this->privateLog->read($turn);
+            if ($turn->received() && ($this->peer['receipt'] ?? null) !== 'consumed') {
+                $this->peer['receipt'] = 'consumed';
+                $this->save();
+            }
+        } catch (\UnexpectedValueException) {
+            // A competing input or aborted turn is private too. Wait for a stable idle editor.
+            $this->privateTurn = null;
+        }
     }
 
     // No phone guidance can join a private turn. A replacement reads the same boundary
     // without retyping the notice, replying to the phone or reporting phone milestones.
     private function drainPeer(): void
     {
+        $this->readPeer();
         $turn = $this->privateTurn;
-        if ($turn) {
-            try {
-                $this->log->read($turn);
-                if ($turn->complete()) {
-                    $this->forgetPeer();
-                    return;
-                }
-            } catch (\UnexpectedValueException) {
-                // A competing input or aborted turn is private too. Wait for a stable idle editor.
-                $this->privateTurn = null;
-            }
+        if ($turn?->complete()) {
+            $this->forgetPeer();
+            return;
         }
         if (isset($this->peer['staged']) && !$turn?->received() && time() - $this->peer['at'] < 60
             && str_starts_with($this->peer['literal'], $this->peer['staged'])) {
@@ -728,7 +789,7 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
                 $this->save();
             });
         }
-        if (!$this->log->idle() || !$this->log->editor->matches() || ($this->privateTurn && !$this->log->settled())) {
+        if (!$this->log->idle() || !$this->log->editor->matches() || ($turn && !$this->privateLog->settled())) {
             $this->idleSince = null;
             return;
         }
@@ -744,7 +805,7 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, DeliveryEviden
         }
         if ($this->ack) return false;
         $this->log->verify();
-        if ($this->peer) {
+        if ($this->peer && !$this->pending) {
             $this->drainPeer();
             return false;
         }

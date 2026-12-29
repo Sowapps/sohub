@@ -116,6 +116,19 @@ $seen = $tool($a['credential'], Operation::Peers, ['dialogue_id' => $dialogue])[
 $f->check(array_column($seen, 'source_id') === [$one, $two] && $seen[1]['in_reply_to'] === $message
     && !isset($seen[0]['in_reply_to']), 'Ordered private history');
 $f->check($owner($read)['messages'] === $seen, 'Operator reads the same history');
+$tracked = static fn ($session, $id) => $tool($session['credential'], Operation::Peers,
+    ['dialogue_id'=>$id,'receipts'=>true])['structuredContent']['result']['messages'];
+$refused(fn () => $f->registry->call($a['id'], Operation::Peers, (object)['receipts'=>true]), 'invalid_input');
+$refused(fn () => $f->registry->call($c['id'], Operation::Peers,
+    (object)['dialogue_id'=>$dialogue,'receipts'=>true]), 'not_found');
+$f->check($tracked($a, $dialogue) === $seen, 'Owner, notices and old clients never claim a peer request');
+$firstRequest = $tracked($b, $dialogue);
+$f->check(isset($firstRequest[1]['requested_at']) && !isset($firstRequest[0]['requested_at']),
+    'Only the sender sees its peer request');
+$f->check(isset($tracked($a, $dialogue)[0]['requested_at']) && $tracked($b, $dialogue) === $firstRequest,
+    'Mutual, idempotent and explicit retrieval');
+$f->check($owner($read)['messages'] === $seen && $list($a, $dialogue)['messages'] === $seen,
+    'Owner and legacy views stay unchanged');
 $f->check($phoneRows() === $before, 'No phone message, delivery or echo');
 
 $f->check($list($c) === ['items' => [], 'messages' => []], 'Third session sees nothing');
@@ -150,6 +163,10 @@ $f->check(strlen(json_encode($bounded)) < 130000 && end($entries)['id'] === $lat
     'The latest peer message stays readable when older messages fill the transport window');
 
 $f->check($notices($a)['items'][0]['notice_id'] === $latest, 'Only the last entry in a burst rings');
+$selected = $tracked($a, $next);
+$f->check(count($selected)<5 && count($selected)===(int)$f->sql(
+    'SELECT count(*) FROM agent_dialogue_message WHERE dialogue_id=? AND requested_at IS NOT NULL',[$next])->fetchColumn(),
+    'Messages outside the selected suffix stay unmarked');
 $send($a, $next, 'Answer', 'peer.six', $latest);
 $last = $send($b, $next, 'Another', 'peer.seven');
 $f->check(!isset($notices($a)['items'][0]['notice_id']), 'A rapid seventh turn cannot keep waking agents');

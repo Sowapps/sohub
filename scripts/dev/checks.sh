@@ -52,8 +52,8 @@ if [[ "$action" == log && $# == 2 && $2 =~ ^[a-zA-Z0-9-]+$ ]]; then
     exit 0
 fi
 case "$action" in
-    interactions|archive-core|archive-access[12]|archive-phone|archive-web[1-3]|restore|remote|endurance|inbox|activity|archive|offers|sharing|window|browser|account|codex|claude|outage|permission|terminal|console) ;;
-    *) echo 'Usage: checks.sh status|review NAME|log RUN|archive[-core|-access1|-access2|-phone|-web1|-web2|-web3]|restore|remote|endurance|inbox|activity|offers|sharing|interactions|window|browser|account|codex|claude|outage|permission|terminal|console' >&2; exit 2 ;;
+    interactions|archive-core|archive-access[12]|archive-phone|archive-web[1-3]|restore|remote|endurance|inbox|activity|archive|offers|sharing|window|browser|account|codex|claude|outage|permission|terminal|console|peers) ;;
+    *) echo 'Usage: checks.sh status|review NAME|log RUN|archive[-core|-access1|-access2|-phone|-web1|-web2|-web3]|restore|remote|endurance|inbox|activity|offers|sharing|interactions|window|browser|account|codex|claude|outage|permission|terminal|console|peers' >&2; exit 2 ;;
 esac
 [[ $# == 1 ]] || exit 2
 python3 -IB scripts/dev/authority.py --hook verify
@@ -139,6 +139,11 @@ case "$action" in
     endurance) SOHUB_REMOTE_CYCLES="${SOHUB_ENDURANCE:-20}" php tests/access.php --browser ;;
     inbox) php tests/access.php --late && php tests/access.php --alerts && node tests/access/worker.cjs ;;
     activity) php tests/access.php --activity ;;
+    peers)
+        php tests/access.php --agents
+        php tests/peer-notices.php
+        python3 -IB tests/workstation-exchange.py
+        python3 -IBu tests/terminal.py codex-peer claude-peer ;;
     offers) php tests/access.php --launches && php tests/access.php --offers && php tests/access.php --folders && python3 -IB tests/folder-agents.py ;;
     interactions)
         node tests/access/launch-cache.cjs

@@ -54,9 +54,13 @@ $append = static function ($rows) use ($stream) {
 };
 foreach (["[SoHub peer notice] Agent test", ": '[SoHub peer notice] Agent test'"] as $signal) {
     $hidden = new VisibleEvents(AgentClient::Codex, $thread);
-    foreach ($turn($signal, 'Private answer') as $i => $entry) {
-        $check(!$hidden->append($entry, $i, 'progress'), 'Peer turn stays private even at maximum detail');
+    $shared = [];
+    foreach ([...$turn('[SoHub '.$uuid().'] Phone', 'Phone reply'), ...$turn($signal, 'Private answer'),
+        ...$turn('Local next', 'Local reply')] as $i => $entry) {
+        if ($row = $hidden->append($entry, $i, 'progress')) $shared[] = $row['text'];
     }
+    $check($shared === ['working', 'Local next', 'working', 'Local reply'],
+        'A private successor hides both progress and final, and preserves both adjacent audiences');
 }
 $private = new VisibleEvents(AgentClient::Codex,$thread);
 $events = $turn(": '[SoHub ".$uuid()."] \"Mobile\"'",'Private final');

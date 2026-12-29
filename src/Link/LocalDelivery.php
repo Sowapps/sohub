@@ -30,6 +30,15 @@ final readonly class LocalDelivery
                 : !$this->prompt instanceof DeliveryReadiness || $this->prompt->ready($delivery, $guideAt));
     }
 
+    public function supportsPeer(string $contact, string $instance): bool
+    {
+        return $this->contact === $contact && $this->instance === $instance
+            && $this->identity === $this->directoryIdentity()
+            && ($this->prompt instanceof PeerReadiness
+                ? $this->prompt->readyForPeer()
+                : $this->prompt instanceof DeliveryReadiness && $this->prompt->ready());
+    }
+
     // A previous attempt, including a clean deferral, falls back to one delivery.
     public function acceptsBatch(string $delivery): bool
     {

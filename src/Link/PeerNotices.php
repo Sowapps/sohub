@@ -22,15 +22,14 @@ final class PeerNotices
         if ($now < $this->after) return;
         $this->after = $now + max(5, $idleSeconds);
         try {
-            // No delivery identifier here. Only a genuinely empty, idle editor qualifies.
-            if (!$this->delivery->supports($this->contact, $this->instance)) return;
+            if (!$this->delivery->supportsPeer($this->contact, $this->instance)) return;
             $page = $this->source->peers((object) ['notices' => true], false);
             if (!$page->items) $this->after = $now + max(15, $idleSeconds);
             foreach ($page->items as $item) {
                 if (!isset($item->notice_id) || ($this->seen[$item->id] ?? null) === $item->notice_id) continue;
                 $request = SubmissionRequest::peerNotice($this->contact, $this->instance, $item->peer_id,
                     $item->id, $item->notice_id);
-                if (!$this->delivery->supports($this->contact, $this->instance)) return;
+                if (!$this->delivery->supportsPeer($this->contact, $this->instance)) return;
                 $outcome = $this->delivery->submit($request);
                 if ($outcome === Submission::Deferred) return;
                 // The ledger also suppresses uncertain outcomes across process replacements.

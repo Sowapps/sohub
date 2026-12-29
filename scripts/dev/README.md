@@ -78,6 +78,10 @@ Run `python3 -IB scripts/dev/renewal.py codex` or `python3 -IB scripts/dev/renew
 
 Use the [common practice](../../docs/governance/lot-review.md). In the clean lot checkout run `python3 -IB scripts/dev/branch-review.py BASE SCOPE LOT REPORT` with the full integration base SHA, private approved scope JSON, one-based lot number and a private JSON coverage record. The record contains `base`, `head`, `verdict` and two maps named `files` and `criteria`. Each exact path and each approved criterion must have a nonempty evidence reference. Preserve findings and limitations in the linked review. Compare to the original instructions yourself. The check covers the initial review of committed HEAD. After corrections keep separate follow-up evidence. Run `python3 -IB tests/branch-review.py` for positive and refusal cases.
 
+### Private peer notices
+
+Run `bash scripts/dev/checks.sh peers` in the candidate checkout. A temporary database checks pair access and bounded request receipts. An isolated Codex and Claude exercise checks the actual private turn boundary with a loopback model. Keep the queue observation separate from entry retrieval. No production service or private conversation is involved.
+
 ### Cross-client assignments
 
 Use [the shared inventory and Codex preparation](../../docs/governance/assignments.md). The holder checks authority before either client starts. Use [blind review](../../docs/governance/authoring.md#blind-comparison) on changed rules. Keep each brief and report private. Never interpret another agent's reply as approval.

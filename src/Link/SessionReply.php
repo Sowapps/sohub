@@ -101,7 +101,9 @@ final readonly class SessionReply implements SessionPublisher, FormFileReader, T
 
     public function peers(\stdClass $args, bool $write): \stdClass
     {
-        return $this->call($write ? Operation::PeerSend : Operation::Peers, (array) $args);
+        $params = (array) $args;
+        if (!$write && isset($args->dialogue_id)) $params['receipts'] = true;
+        return $this->call($write ? Operation::PeerSend : Operation::Peers, $params);
     }
 
     public function reactions(\stdClass $args, bool $write): \stdClass

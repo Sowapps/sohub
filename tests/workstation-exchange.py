@@ -396,6 +396,14 @@ class ExchangeTest(unittest.TestCase):
         self.peer['messages'] = [message]
         self.assertEqual(json.loads(self.exchange.publish('peers', dict(dialogue_id=grant)))['messages'], [message])
         self.assertEqual([call[0] for call in self.calls], [PEERS, PEERS])
+        self.assertEqual(self.calls[-1][1], dict(dialogue_id=grant, receipts=True))
+        message['requested_at'] = stamp(time.time())
+        with self.assertRaises(ValueError):
+            self.exchange.publish('peers', dict(dialogue_id=grant))
+        message['source_id'] = self.binding[0]
+        self.assertIn('requested_at',self.exchange.publish('peers',dict(dialogue_id=grant)))
+        del message['requested_at']
+        message['source_id'] = source
         args = dict(dialogue_id=grant, in_reply_to=parent, text='Hello\nthere')
         for patch in [dict(dialogue_id=uid()), dict(in_reply_to=uid()), dict(contact=source),
                       dict(reply=parent), dict(text='gO'), dict(text='Plan example · version 2: "GO"'),

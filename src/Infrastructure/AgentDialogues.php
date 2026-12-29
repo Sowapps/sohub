@@ -22,7 +22,9 @@ final readonly class AgentDialogues implements Peers
     {
         if (isset($filter->dialogue_id)) {
             $dialogue = $this->joined($session, $filter->dialogue_id);
-            return ['items' => [$this->item($session, $dialogue)], 'messages' => $this->messages($dialogue['id'])];
+            $recipient = !empty($filter->receipts) ? $session->source : null;
+            return ['items' => [$this->item($session, $dialogue)],
+                'messages' => $this->messages($dialogue['id'], $recipient)];
         }
         // Only the latest entry can ring. A subsequent outbound message settles an earlier burst.
         // Expiry on the write is its retry deadline, independent of this one-day catch-up window.
@@ -218,23 +220,38 @@ final readonly class AgentDialogues implements Peers
 
     // A reply carries both JSON text and structuredContent. Bound the encoded window for the relay.
     // Always return a contiguous suffix, oldest first, and never split one message.
-    private function messages(string $dialogue): array
+    private function messages(string $dialogue, ?string $participant = null): array
     {
         $rows = $this->db->run(<<<'SQL'
-            SELECT id, source_id, text, to_char(created_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS created_at, in_reply_to
+            SELECT id, source_id, text, to_char(created_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS created_at, in_reply_to,
+                to_char(requested_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS requested_at
             FROM (SELECT * FROM agent_dialogue_message WHERE dialogue_id = ?
                 ORDER BY agent_dialogue_message.created_at DESC, id DESC LIMIT 100) recent
             ORDER BY recent.created_at, id
             SQL, [$dialogue])->fetchAll(PDO::FETCH_ASSOC);
         $messages = [];
+        $requested = [];
         $remaining = 39000;
         foreach (array_reverse($rows) as $row) {
+            $incoming = $participant && $row['source_id'] !== $participant;
+            $track = $incoming && !$row['requested_at'];
+            if (!$participant || $incoming) unset($row['requested_at']);
             $entry = array_filter($row, static fn ($value) => $value !== null);
             $remaining -= 1 + strlen(json_encode($entry, JSON_THROW_ON_ERROR));
             if ($remaining < 0) {
                 break;
             }
             $messages[] = $entry;
+            if ($track) $requested[] = $row['id'];
+        }
+        // Only a participant's explicit dialogue request counts. Neither a notice,
+        // an owner inspection nor a message outside this bounded response qualifies.
+        if ($requested) {
+            $this->db->run(<<<'SQL'
+                UPDATE agent_dialogue_message SET requested_at = clock_timestamp()
+                WHERE dialogue_id = ? AND source_id <> ? AND requested_at IS NULL
+                    AND id = ANY(ARRAY(SELECT jsonb_array_elements_text(?::jsonb)::uuid))
+                SQL, [$dialogue, $participant, json_encode($requested, JSON_THROW_ON_ERROR)]);
         }
         return array_reverse($messages);
     }
