@@ -3,7 +3,7 @@
 
 ## 29 December 2026 · Shared host acceptance
 
-The supervisor reduced [release concurrency](../../scripts/dev/README.md) after overlapping clients, browsers and the Android build delayed microphone input and exhausted test request budgets. Both supervisors use one client suite beside one application suite, or two application suites without clients. This replaces four simultaneous suites. Run `python3 -IB tests/matrix.py` to check the limits and retry policy. Keep every selected suite and its result. Check the release receipt for each retry and separate device evidence from simulations.
+The supervisor reduced [release concurrency](../../scripts/dev/README.md) after overlapping clients, browsers and the Android build delayed microphone input and exhausted test request budgets. Both supervisors use one client suite beside one application suite, or two application suites without clients. This replaces four simultaneous suites. Run `python3 -IB tests/matrix.py` to check the limits and retry policy. Keep every selected suite and its result. Check the release receipt for each retry and separate device evidence from simulations. A concurrent turn during the cancellation exercise led to a further restriction. Run the five-client terminal exercise by itself. For the other suites keep the two lanes. The fixture waits for the initial text to appear before pressing Enter once.
 
 ## 29 December 2026 · Temporary branches
 

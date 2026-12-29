@@ -47,10 +47,19 @@ module.exports = async function capture(phone) {
     };
     await save(1);
     const previous = await image.getAttribute('src');
-    const streamed = phone.waitForResponse(response=>response.url().includes('/app/terminal-image/')
-        && response.request().method()==='GET' && response.status()===200,{timeout:31000});
+    const picture = response=>response.url().includes('/app/terminal-image/')
+        && response.request().method()==='GET' && response.status()===200;
+    const streamed = phone.waitForResponse(response=>picture(response) ||
+        (response.url().includes('/app/terminal-image/') && response.request().method()==='POST'
+            && response.request().headers()['x-sohub-live']==='1' && response.status()===429),{timeout:31000});
     await play.click();
-    const frame = await streamed;
+    let frame = await streamed;
+    if (frame.status()===429) {
+        // Only a refused live ticket may wait for a fresh quota window.
+        const delay = Number(frame.headers()['retry-after']);
+        assert(Number.isInteger(delay) && delay>0 && delay<=60);
+        frame = await phone.waitForResponse(picture,{timeout:31000+delay*1000});
+    }
     assert.equal(frame.request().headers()['x-sohub-live'],'1');
     assert.match(frame.headers()['cache-control'],/no-store/);
     assert.match(frame.headers()['sohub-idle-seconds'],/^[1346]$/);

@@ -303,8 +303,8 @@ trust_level = "trusted"
             target=mux('new-session','-d','-P','-F','#{pane_id}','-s','test','-x','120','-y','38',shlex.join(['exec',*args]))
             def screen():
                 return mux('capture-pane','-p','-t',target)
-            def until(check, label):
-                deadline=time.monotonic()+10
+            def until(check, label, timeout=10):
+                deadline=time.monotonic()+timeout
                 while time.monotonic()<deadline:
                     if check():
                         return
@@ -336,7 +336,8 @@ trust_level = "trusted"
                     return False
                 return ('❯ ' in snapshot and 'Claude Code' in snapshot and
                         'trust this folder' not in snapshot and 'API key?' not in snapshot)
-            until(ready,'startup')
+            # A cold Claude process can draw the footer before the prompt.
+            until(ready,'startup',20)
             setup.update(('folder','fixture'))
             if client=='codex' and not browser and not approval:
                 # The final cursor is two columns into the next, blank line.
@@ -361,7 +362,11 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
             other=mux('new-window','-P','-F','#{pane_id}','-n','other','exec cat')
             assert mux('display-message','-p','#{pane_id}')==other and other!=target
 
-            mux('send-keys','-t',target,'-l','--','Prepare this temporary session')
+            # Under load Codex can consume an early Enter as part of the paste.
+            # Observe the disposable prompt first and submit exactly once.
+            prepare='Prepare this temporary session'
+            mux('send-keys','-t',target,'-l','--',prepare)
+            until(lambda:prepare in screen(),'fixture text')
             time.sleep(.4)
             mux('send-keys','-t',target,'Enter')
             if approval:
@@ -432,7 +437,9 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                 # The renewed private pair waits separately for a real client hint (up to 28 s)
                 # and the subsequent idle boundary (15 s). Preserve the earlier phone budget.
                 peer_session = settings.get('TEST_RENEWAL') and settings.get('SOHUB_SESSION_SHARING')
-                sp.run(['node', 'tests/bridge.cjs'], env=settings, timeout=203 if peer_session else 160, check=True)
+                # The isolated login may wait for one request budget reset before the upload.
+                admission = 60 if peer_session and settings.get('SOHUB_SESSION_IMAGES') else 0
+                sp.run(['node', 'tests/bridge.cjs'], env=settings, timeout=(203 if peer_session else 160)+admission, check=True)
                 if mobile_cancel:
                     assert not mux('capture-pane','-p','-t',other)
                     assert 'esc to cancel' not in screen()

@@ -69,6 +69,11 @@ with patch.dict(glob, run=lambda *_: True, ThreadPoolExecutor=pools):
         assert matrix['execute'](jobs, {}, 'd'*40) == ([],[])
         assert [invocation.args[0] for invocation in pools.call_args_list] == limits
 
+calls.clear()
+with patch.dict(glob, run=fake):
+    assert matrix['execute'](['good','terminal'], {}, 'e'*40) == (['terminal'], [])
+    assert calls == ['terminal','good','terminal']
+
 # A runner that stops before writing its record proves nothing, even beside an older success.
 with tempfile.TemporaryDirectory() as work:
     folder, head = Path(work), 'd'*40
