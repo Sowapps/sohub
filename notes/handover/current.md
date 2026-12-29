@@ -1,4 +1,6 @@
-# Resume here · 29 December 2026
+# Resume here · 30 December 2026
+
+For [night controls](../../docs/governance/releases.md), verify migrations 068 and 069 before enabling any new host capability. Follow the [night approval rule](../../AGENTS.md#night-plan-shortcuts). A wake-up in a live session does not demonstrate unattended recovery after exit. Keep the two handset observations, spoken endings with echo and explicit approval of the [progress sample](../../docs/design/etapes-r35-bleu.html) open.
 
 For [daytime controls](../../docs/governance/releases.md), check the [read-only preview](../../docs/protocol/plans.md), the [task projection](../../docs/protocol/actions.md) and [action handover](../../docs/agent.md#supervisor-action-handover). Verify a local wake-up before offering scheduling. The preview is never approval. Keep the two physical Android checks open until observed.
 
