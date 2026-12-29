@@ -64,6 +64,29 @@ module.exports=async function ongoingTest(context,base) {
             showActivity();
         }, {state,client,age});
         for (const client of ['codex','claude']) {
+            await page.evaluate(job=>{active.ongoing={...job,pending:true};},job);
+            await sample('permission',client);
+            assert(await status.isDisabled());
+            assert.equal(await status.innerText(),t.workApproved);
+            await page.evaluate(job=>{
+                active.ongoing={...job,state:'running',label:'Phase 2',percent:40};
+                showActivity();
+            },job);
+            assert.equal(await status.innerText(),t.activityPermission+' · 40 %');
+            assert((await status.getAttribute('title')).includes(job.title));
+            await page.evaluate(()=>{
+                Object.assign(active.ongoing,{state:'waiting',label:'Motif déclaré'});
+                showActivity();
+            });
+            assert.equal(await status.innerText(),'Motif déclaré · 40 %');
+            await page.evaluate(()=>Object.assign(active.ongoing,{state:'running',label:'Phase 2'}));
+            await sample('working',client);
+            assert.equal(await status.innerText(),'Phase 2 · 40 %');
+            await page.evaluate(()=>{
+                acceptWork(active,{ongoing:null,items:[]});
+                showActivity();
+            });
+            assert(await status.isHidden());
             await sample('thinking',client);
             assert.equal(await status.innerText(),t.activityThinking);
             await sample('working',client);
@@ -84,6 +107,18 @@ module.exports=async function ongoingTest(context,base) {
             await status.waitFor({state:'hidden',timeout:2500});
             await sample('unknown',client);
             assert(await status.isHidden());
+            for (const state of ['completed','failed','cancelled']) {
+                const modes = await page.evaluate(state=>{
+                    const time=Date.now()+clockOffset;
+                    const point={activity:{state:'working',observed_at:new Date(time-1000).toISOString()}};
+                    const chat={point};
+                    acceptWork(chat,{items:[{created_at:new Date(time).toISOString(),content:{operation:{state}}}]});
+                    const stale=workSummary(chat);
+                    point.activity.observed_at=new Date(time+100).toISOString();
+                    return [stale,workSummary(chat)?.mode];
+                },state);
+                assert.deepEqual(modes,[null,'running']);
+            }
         }
         assert.equal(writes.length,1);
         assert.deepEqual(errors,[]);

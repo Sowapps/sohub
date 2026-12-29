@@ -618,7 +618,7 @@ function warmHistory(chat) {
     chat.history = [...prefix,...rows];
     chat.cursor = prefix.length ? chat.cursor : page.result.next_cursor;
     chat.historyScope = page.result.history_scope;
-    chat.ongoing = page.result.ongoing;
+    acceptWork(chat, page.result);
     chat.recent = page.result.recent;
     chat.confirmedTail = rows.at(-1).id;
     chat.updated = page.started;
@@ -849,7 +849,7 @@ async function syncHistory(older = false, background = false, supplement = false
         }
         if (chat.previousDraft) chat.previousScope = result.history_scope;
         chat.historyScope = result.history_scope;
-        if (!older && !supplement) chat.ongoing = result.ongoing;
+        if (!older && !supplement) acceptWork(chat, result);
         // The server has now spoken for this conversation.
         chat.warm = null;
         const rows = historyRows(chat,result,chat.queue[0]);
@@ -940,6 +940,8 @@ async function syncHistory(older = false, background = false, supplement = false
         if (!currentVisit() || chat.syncEpoch !== epoch) return;
         if (!older && [403,404].includes(error.status)) {
             chat.ongoing = null;
+            holdActivity(chat.point.activity);
+            showActivity();
             reactions.leave();
             if (typeof forgetPreview==='function') forgetPreview(chat.point.id);
         }

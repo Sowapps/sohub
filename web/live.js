@@ -107,22 +107,34 @@ function explainHold(point) {
     if (node.textContent !== text) node.textContent = text;
 }
 
+// Ignore an observation left over from an operation that has just disappeared.
+function acceptWork(chat, result) {
+    if (!result.ongoing) {
+        const closed = result.items.findLast(item=>
+            ['completed','cancelled','failed'].includes(item.content?.operation?.state));
+        const until = closed?.created_at || (chat.ongoing ? chat.point.activity?.observed_at : null);
+        if (until) chat.closedSample = Math.max(chat.closedSample || 0, Date.parse(until));
+    }
+    chat.ongoing = result.ongoing;
+}
+
 // A sample never creates an operation, a message, or a target for a progress request.
 function workSummary(chat) {
     if (chat.point.archived_at) return null;
     const job = chat.ongoing;
-    const state = activityState(chat.point);
+    const state = Date.parse(chat.point.activity?.observed_at) <= chat.closedSample
+        ? 'unknown' : activityState(chat.point);
     const wait = {permission:t.activityPermission, question:t.activityQuestion,
         paused:t.activityPaused, error:t.activityError}[state];
-    if (wait && (!job || job.plan_id) && !(job?.state==='waiting' && job.label))
-        return {mode:'waiting', value:wait};
+    if (!job && wait) return {mode:'waiting', value:wait};
     const detected = {thinking:t.activityThinking, working:t.activityWorking}[state];
     if (!job) return detected ? {mode:'running', value:detected} : null;
     if (job.state === 'approved' && !job.pending && detected)
         return {mode:'running', value:detected, job};
-    const mode = navigator.onLine ? job.state : 'offline';
+    const hold = job.plan_id && !job.pending && !(job.state==='waiting' && job.label) && wait;
+    const mode = !navigator.onLine ? 'offline' : hold ? 'waiting' : job.state;
     const stage = {approved:t.workApproved, running:t.workRunning, waiting:t.workWaiting}[job.state];
-    const value = [job.label || stage, Number.isInteger(job.percent) ? job.percent+' %' : null,
+    const value = [hold || job.label || stage, Number.isInteger(job.percent) ? job.percent+' %' : null,
         mode==='offline' ? t.offlineMessage : null].filter(Boolean).join(' · ');
     return {mode, value, job};
 }
