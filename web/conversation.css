@@ -336,6 +336,9 @@ article.local button { min-height: 44px; margin-top: 6px; max-width: 100%; white
     border-inline-end-color:transparent; border-radius:50%; flex:none
 }
 #operationStatus span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+#operationStatus.overdue span { white-space:normal; overflow-wrap:anywhere }
+#conversation #operationStatus[data-state=stale] { color:var(--muted) }
+#operationStatus[data-state=stale]::before { content:none }
 #operationStatus svg { flex:none }
 #operationStatus svg:last-child { transform:rotate(-90deg) }
 #operationStatus:disabled svg:last-child,

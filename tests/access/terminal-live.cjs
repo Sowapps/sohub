@@ -161,6 +161,11 @@ module.exports = async function terminalLive(context,base) {
         response = 'ready';
         const failed = calls.length;
         const stale = await image.getAttribute('src');
+        await page.evaluate(()=>{
+            const original=touch.say;
+            window.notices=[];
+            touch.say=text=>{notices.push(text);original(text);};
+        });
         await page.clock.fastForward(2100);
         await page.waitForFunction(old=>{
             const photo = document.querySelector('#terminalImage');
@@ -179,6 +184,8 @@ module.exports = async function terminalLive(context,base) {
         await image.waitFor();
         assert.notEqual(ticket,claimed);
         assert.equal(await image.evaluate(node=>node.naturalWidth),512);
+        assert.deepEqual(await page.evaluate(()=>window.notices),[t.terminalRestored,t.terminalRestored],
+            'One recovery notice for each of the two failed episodes');
         assert.deepEqual(calls.slice(missing),['POST','GET','POST','GET'],'Revalidate access after ticket expiry');
         const reads = calls.length;
         await press(image);

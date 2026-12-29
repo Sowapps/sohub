@@ -133,16 +133,17 @@ function workSummary(chat) {
     if (job.state === 'approved' && !job.pending && detected)
         return {mode:'running', value:detected, job};
     const hold = !job.pending && !(job.state==='waiting' && job.label) && wait;
-    const mode = !navigator.onLine ? 'offline' : hold ? 'waiting' : job.state;
     const stage = {approved:t.workApproved, running:t.workRunning, waiting:t.workWaiting}[job.state];
     const minutes = Math.floor((Date.now()+clockOffset-Date.parse(job.reported_at))/60000);
     const overdue = minutes>=5;
+    const mode = !navigator.onLine ? 'offline' : hold || (overdue && wait) ? 'waiting'
+        : overdue ? (detected ? 'running' : 'stale') : job.state;
     const observed = detected || (state==='idle' ? t.activityIdle : null);
     const value = [hold || (overdue ? wait || observed : job.label || stage),
         !overdue && Number.isInteger(job.percent) ? job.percent+' %' : null,
         overdue ? t.lastReportAge.replace('{minutes}',String(minutes)) : null,
         mode==='offline' ? t.offlineMessage : null].filter(Boolean).join(' · ');
-    return {mode, value, job};
+    return {mode, value, job, overdue};
 }
 
 function showWork(chat) {
@@ -150,6 +151,7 @@ function showWork(chat) {
     const summary = workSummary(chat);
     if (indicator.hidden !== !summary) indicator.hidden = !summary;
     const {mode, value='', job} = summary || {};
+    indicator.classList.toggle('overdue',!!summary?.overdue);
     const title = job ? job.title+' · '+value : value;
     const label = indicator.querySelector('span');
     if (label.textContent !== value) label.textContent = value;

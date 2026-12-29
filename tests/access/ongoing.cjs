@@ -50,6 +50,25 @@ module.exports=async function ongoingTest(context,base) {
         });
         const age=t.lastReportAge.replace('{minutes}','5');
         assert.deepEqual(checks.map(item=>item.value),[t.activityPermission+' · '+age,t.activityWorking+' · '+age,age]);
+        assert.deepEqual(checks.map(item=>item.mode),['waiting','running','stale']);
+        const size=page.viewportSize();
+        await page.setViewportSize({width:320,height:650});
+        assert(await page.evaluate(()=>{
+            const now=Date.now()+clockOffset;
+            const chat={...active,point:{...active.point,activity:{state:'permission',observed_at:new Date(now).toISOString()}},
+                ongoing:{...active.ongoing,reported_at:new Date(now-310000).toISOString()}};
+            showWork(chat);
+            const node=document.querySelector('#operationStatus span');
+            const visible=node.scrollHeight<=node.clientHeight && node.scrollWidth<=node.clientWidth &&
+                node.getBoundingClientRect().right<=320 && node.clientWidth>0;
+            chat.point.activity.state='idle';
+            showWork(chat);
+            const stopped=node.parentElement.dataset.state==='stale' &&
+                getComputedStyle(node.parentElement,'::before').animationName==='none';
+            showWork(active);
+            return visible && stopped;
+        }));
+        await page.setViewportSize(size);
         assert(await status.evaluate(node=>node.parentElement.id==='history' && !node.nextElementSibling
             && !node.closest('article')), 'Activity scrolls with the latest message without becoming a receipt');
         assert(await status.evaluate(node=>{

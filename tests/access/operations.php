@@ -75,8 +75,12 @@ use Sowapps\SoHub\Protocol\Operation;
     $f->check($reply($card,'overlap',$request['id'])['isError'],'An explicitly running plan prevents a second proposal');
     $f->check($reply($running,'wrong',$request['id'])['isError'],'A regular message is not a progress anchor');
     $f->check($reply($progress('waiting',['title'=>'Replacement']),'renamed',$id)['isError'],'The original title stays fixed');
-    $f->check(!$reply($progress('waiting',['label'=>'Review']),'wait',$id)['isError'],'Waiting is reportable');
+    $wait=$reply($progress('waiting',['label'=>'Review']),'wait',$id);
+    $f->check(!$wait['isError'],'Waiting is reportable');
     $accept();
+    $last=$call(Operation::History,$scope+['limit'=>1])['ongoing'];
+    $f->check($last['reported_at']===$wait['structuredContent']['result']['created_at'],
+        'The server time belongs to the newest received report, not the GO or a read');
     $f->check($current()==$base+['state'=>'waiting','label'=>'Review'],'The latest snapshot replaces stale details');
     $done = $progress('completed',['percent'=>100]);
     $final = $reply($done,'finish',$id);
