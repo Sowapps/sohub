@@ -1,6 +1,14 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 29 December 2026 · Progress messages, supervisor actions and the night plan
+
+The operator changed the reporting schedule for all supervisors using Codex or Claude. To keep transitions visible without repeated messages, the [shared communication rule](../../AGENTS.md#operator-communication) replaces the earlier instruction to report at each significant change and within five minutes. Report at each lot start and end, combine adjacent boundaries and otherwise report every 20 minutes, including waits. The [example](planning.md#during-execution-and-at-closure) separates reporting from operator replies, transport expiry and live status freshness. Review message timing manually against the private lot record. Compare [S54–S57](authoring.md#situations).
+
+The operator assigned session action management to the [current ADP](../../AGENTS.md#supervisor-actions) so that an approved transfer keeps the intended services available without carrying a task across bindings. This adds an explicit [catalogue check at handover](../agent.md#supervisor-action-handover) to the existing supervisor transfer. The holder reviews identity and declarations. The [task protocol](../protocol/actions.md#delivery-and-state) checks the revision and distinguishes a fresh claim from a replay. Exercise the matching declaration, wrong binding, fresh claim and lost receipt in [S58–S61](authoring.md#situations).
+
+The operator introduced [PN, GON, EN and AN](../../AGENTS.md#night-plan-shortcuts) for both clients to separate consultation from authority to act. A requested night plan now uses the dedicated **Plan de nuit** action and a [closed preview](../agent.md#plan-previews) instead of an unsolicited approval card. The single explicit GO for changes remains required. Check the [night schedule](planning.md#overnight-work) manually. Live scheduling has no verified acceptance yet. The available-scheduler case is hypothetical. Compare [S62–S69](authoring.md#situations), including missing approval and a cancellation after work started.
+
 ## 29 December 2026 · Stable target and nightly studies
 
 The operator chose one stable target for both supervisors so that the completed v1.1 work and subsequent changes can ship together. The [release decisions](../../AGENTS.md#release-decisions) replace the 25 December direction to report v1.1 as the current release. Preserve the earlier counts. Stabilize the `v1.2.0` candidate line (r35 and later revisions) until freeze and skip a separate `v1.1.0` release. The standing repository delegation remains unchanged. Stable publication still needs its own explicit decision.

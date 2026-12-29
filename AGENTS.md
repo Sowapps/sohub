@@ -2,7 +2,7 @@
 
 When preparing a message for another team, identify the sender by name, role and project first. Name a principal only under an actual mandate. Write operator-forwarded drafts in the third person. Give the need and verified facts, leaving the solution to the receiving team. Preparing a draft grants no right to send it. See [cross-project communication](scripts/dev/README.md#exchange-with-another-projects-lead).
 
-For unattended work run the [preflight](scripts/dev/README.md#unattended-diagnostics) before leaving the operator. Prefer established scoped scripts. Never elevate an optional observation that could strand the session. Use available evidence, record the gap and continue independent work. Respect required permission gates. A mobile cancellation never grants permission. Trace decisions to their private sources and public checks as described in [planning](docs/governance/planning.md#decision-evidence). A proposed plan has one GO button. Comments use normal chat.
+For unattended work run the [preflight](scripts/dev/README.md#unattended-diagnostics) before leaving the operator. Prefer established scoped scripts. Never elevate an optional observation that could strand the session. Use available evidence, record the gap and continue independent work. Respect required permission gates. A mobile cancellation never grants permission. Trace decisions to their private sources and public checks as described in [planning](docs/governance/planning.md#decision-evidence). A plan submitted for approval has one GO button. A [preview](docs/agent.md#plan-previews) is read-only. Comments use normal chat.
 
 Read the [tracked handover](notes/README.md) and [operating decisions](notes/decisions/supervision.md) on every takeover. On the development host, read the host guide and the latest private handoff in `local/docs/suivi.md` before working. Start with the latest [checkpoint](notes/handover/README.md), the current [release register](docs/governance/releases.md) and the head of that log. Open the relevant sections of [planning](docs/governance/planning.md), [lessons](docs/governance/lessons.md) and [governance](docs/governance/README.md) when the task needs them. Keep the context small. Search first, read by section and cap command output. Never publish private records. If a private record is missing, identify what can be verified without it.
 
@@ -31,6 +31,21 @@ Use the [repeatable checks](scripts/dev/README.md#repeatable-checks) for setup, 
 The holder stabilizes the `v1.2.0` candidate line (r35 and later revisions) until the release freeze. The stable target `v1.2.0` includes the v1.1 work. Skip `v1.1.0`. Freezing a version, passing checks or publishing a commit never authorizes a stable release. Obtain a separate explicit operator decision for publication.
 
 After each freeze, start the next candidate at the patch level relative to the frozen version. Reassess all included changes together as the scope evolves. Automatically raise the target to a minor release for a backward-compatible addition or a major release for a breaking change. The most significant change wins. A later fix cannot lower the target while that change remains. Record the reason in the [release register](docs/governance/releases.md). If compatibility is unclear, check the affected contract and callers before deciding. Ask the operator about any unresolved conflict.
+
+## Supervisor actions
+
+The current project supervisor (ADP) manages the [session actions](docs/agent.md#declared-session-actions) on both clients. On handover the incoming ADP verifies the holder, exact client thread, paired contact and live session before managing actions. Check the existing declarations and their versions first. Reuse an identical declaration. Change or withdraw one only within approved scope. Never inherit a task from another binding or infer identity from a display name.
+
+Read the exact task detail and check its recorded receipt, action key, version, parameters and current revision before claiming it. Act only after a fresh claim receipt with `claimed: true`. If identity or receipt is uncertain, stop that effect and verify the original. Never replay an uncertain effect. A notice, task claim or handover grants no GO.
+
+## Night plan shortcuts
+
+The following requests apply only to the night plan. Keep one explicit operator GO for the exact scope before making changes. Never send an unsolicited night approval card. A shortcut, schedule or preview cannot replace that GO.
+
+- **PN** prepares or displays a read-only night plan with a reason in `plan.preview`. The dedicated **Plan de nuit** action (`night-plan`) serves the same purpose. Neither schedules nor starts work.
+- **GON** requests a single start at 23:00 for the exact night scope already approved. Verify scheduling is available and check for an existing reservation first. Confirm a reservation only from its receipt. If unavailable or uncertain, report the gap. Never start immediately or schedule a duplicate.
+- **EN** reads the night schedule status without changing it.
+- **AN** removes only the pending night reservation. It cannot stop running work or change another schedule.
 
 ## Nightly studies
 
@@ -72,7 +87,9 @@ Follow the [session tool rules](docs/agent.md#session-tools) for both clients. C
 
 Keep plans short. Show one outcome per lot and its duration in a single table. Keep the scenarios, internal process and evidence in the repository.
 
-At the start of an approved operation and while it runs, give only the plan name, what you have done, what you will do next and the estimated finish. Omit the **Suite —** line, assignment counts and quota readings from these updates.
+Every supervisor reports at the start and end of each approved lot. Combine an end and an immediately following start in one update. Otherwise report every 20 minutes during execution, including waits. Answer operator messages when they arrive. Keep this cadence separate from request expiry and live status freshness.
+
+At the start of an approved operation and while it runs, give only the plan name, what you have done, what you will do next and the estimated finish. Omit extra headings, the **Suite —** line, assignment counts and quota readings from these updates.
 
 End every final report with **Suite —** naming who acts next and what they do, or saying nothing remains. Keep all required delivery and closure figures in the report. Include remaining quota when observed and flag stale readings.
 

@@ -49,6 +49,10 @@ Review earlier measurements before estimating. Separate reusable work, newly add
 
 ## Overnight work
 
+Use the [night plan shortcuts](../../AGENTS.md#night-plan-shortcuts) on either client. For consultation through **Plan de nuit** or PN, send a [read-only preview](../agent.md#plan-previews) with a short reason. Keep the requested work and its estimate separate from any approval decision. A request to review the plan never warrants a second card asking for GO.
+
+Live night scheduling remains unverified. For GON check the exact approved plan and version, the intended night, the current holder and whether a scheduler can accept a single start at 23:00. Check for an existing reservation and keep its receipt privately. A missing or ambiguous receipt requires a status check before any further action. Distinguish an unavailable status from a verified empty schedule. On EN report the observed status. On AN verify that only the requested pending reservation was removed. Neither a reservation nor a wake demonstrates that work started. Recheck authority and scope at the scheduled start.
+
 Reserve time each night for the [four studies](../../AGENTS.md#nightly-studies). Include the time in the forecast and keep the evidence in the private review. Use the approved scope and available observations. For example, compare latency under the same workload, check existing access-denial evidence, quantify avoidable repeated work and identify duplicated logic with the tests that protect its behavior. Rank the findings by impact and strength of evidence. Carry any missing measurement forward with its next check. Review the priorities when selecting the next plan.
 
 When asked for a full night, finish every approved lot. Only an explicit minimum invokes the separate cutoff policy. For all plans give one elapsed estimate, allowing for concurrency, and one corresponding finish after GO. Keep uncertainty, comparisons and earlier forecasts private. If evidence changes, replace the current forecast and say why. Keep progress distinct from hours.
@@ -71,13 +75,15 @@ Present a plan with ample approved reserve. Give one elapsed estimate and identi
 
 The final lot runs after delivery, even past the requested minimum, unless the operator explicitly waives it. It prepares the next decision through analysis only. When the roadmap is already covered, assess code quality, performance or security and propose follow-up where useful. Apply the [shared rule](../../AGENTS.md#systematic-challenge) to every plan on both clients. Compare the original user journeys, including capabilities absent from the implementation denominator, with the current register. Check product behavior and the actual test assertions. Map each requirement to a scenario, a positive criterion, a refusal or counterexample and the strongest available evidence. Separate reproduced results from device observations and unresolved dependencies. Reconcile the release scope before proposing progress.
 
-Do the investigation within this lot, including alternatives and earlier measurements. Combine dependent work across clients, protocols and adapters. Carry unresolved needs forward with their trigger and owner. Include a substantive product outcome when feasible. Follow the [mobile proposal procedure](../agent.md#proposing-a-plan) once, keeping the previous report separate from the plan fields. A new approval is needed for implementation.
+Do the investigation within this lot, including alternatives and earlier measurements. Combine dependent work across clients, protocols and adapters. Carry unresolved needs forward with their trigger and owner. Include a substantive product outcome when feasible. Follow the [mobile proposal procedure](../agent.md#proposing-a-plan) once, keeping the previous report separate from the plan fields. Apply the [night plan rule](../../AGENTS.md#night-plan-shortcuts) before offering an approval card. A new approval is needed for implementation.
 
 ## During execution and at closure
 
 Apply [the model use rules](effort.md) to both clients. Choose a comparable baseline, budget the holder and missions together, check at lot boundaries and reconcile usage at closure.
 
 Record the initial clock time, forecast, active assignments, session counters and available shared quotas privately. Follow the [operator communication rules](../../AGENTS.md#operator-communication) for start messages, updates and final reports. Use Paris time implicitly. Keep revised forecasts separate.
+
+Use the latest progress message as the reference for the next 20-minute interval. For example, if one lot ends at 14:08 and the next begins immediately, send one combined update at 14:08. If the second lot is still waiting at 14:28, report what is holding it up and the next check. An operator question at 14:12 gets its own prompt answer. The wait, question and expiry of the first write request leave the 14:28 report due. After handover, reconcile the last update and the [ADP's actions](../agent.md#supervisor-action-handover) before continuing authorized work.
 
 Check each feature immediately with a successful journey and a meaningful counterexample. Record the evidence, fix failures and repeat the affected checks. Keep incomplete work open and continue independent work. Reserve the final review for interactions between features, regression risk and the actual change against the approved scope.
 

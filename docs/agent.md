@@ -22,7 +22,7 @@ For a requested file or important link, include a readable message and optional 
 {"layout":"card","items":[{"kind":"download","url":"https://example.org/app.apk","label":"Download application","detail":"Android preview"}]}
 ```
 
-For a requested APK that should survive a night away, allow nearly a day for the action (for example 23 hours). Ordinary updates keep their five-minute limit.
+For a requested APK that should survive a night away, allow nearly a day for the action (for example 23 hours). An ordinary update request expires within five minutes of sending.
 
 Choose one of `inline`, `icon`, `full` or `card` for one action. `row` and `stack` hold up to six. An optional icon matches the action, `link` for `open` or `download` for `download`. Keep forms and images separate from this action group. See the [mobile protocol](protocol/mobile-au.md).
 
@@ -40,12 +40,21 @@ On the workstation Claude channel, supply only `message_id` and `resolution`. Th
 
 Each plan lot can include `"style":"regular"` (default) or `"style":"opening"` (a quiet accent). Projects choose the meaning of the alternative style. SoHub uses it for the analysis of next steps after delivery. A presentation choice has no scheduling or approval effect. Leave it out when sending to an older tool.
 
+### Plan previews
+
+See the [plan contract](protocol/plans.md). If a local wake-up is unavailable, an optional `schedule_unavailable` alongside `preview` gives its time and reason. This display creates no job.
+
+For a read-only plan, set the optional `plan.preview` to a nonblank reason on one line, 1–240 characters. For example, use `"preview": "For review while the current operation finishes."` inside the plan object. Keep the usual [routing and parent](#proposing-a-plan). The stored field `content.form[0].plan.preview` gives the reason. The underlying `decision` field still names `GO`, but the request is closed (`resolution: "closed"`) and has no active approval button. Never interpret that stored option as a decision.
+
+Check that the current client and route support previews before sending. If support is missing or uncertain, keep the plan read-only and report the limitation. Never strip the reason and submit an actionable plan as a fallback. Only a separate, requested approval proposal can offer the single GO for that scope.
+
 ### Choosing an interaction
 
 | What the user needs | Use | Example |
 | --- | --- | --- |
 | Information or a normal reply | The confirmed final route once | Describe the result |
 | A one-off choice or missing details | `sohub_question` | Ask which logs to include and offer a file field |
+| A plan for consultation | `sohub_plan` with [`plan.preview`](#plan-previews) | Read-only plan and reason |
 | Approval of a proposed plan | `sohub_plan` | One card with a single GO button |
 | A repeatable, authorized service the person can start later | `sohub_declare` | Offer a weekly report with a period selector |
 | Status of an existing task | `sohub_tasks` | Reopen the result after a connection loss |
@@ -70,6 +79,14 @@ On the paired client, check the route as usual. For example, call `sohub_declare
 Read with `contact` and `task_id`. To claim a recorded task call `sohub_task_update` with the write routing fields, `task_id`, current `expected_revision` and `state` set to `running`. **Start only after a fresh receipt containing `claimed: true`.** Never repeat an effect after uncertain delivery. Recheck status before continuing. Use `question` with a `form` for one follow-up. Wait for `answered` and read `answers`. Confirm `cancelled` only after stopping. End with a short text `result` and the observed state. For a bound file use `sohub_file` with the file UUID from `input_files` or `answer_files`. A direct session client can use `GET /api/v1/form-files/{id}`.
 
 The standalone channel requires a received mobile `reply` instead of `contact` for these tools. Use the latest exact task notice for reading and updating a task. A peer event cannot be used. The existing final reply mode and project approval requirements still apply.
+
+### Supervisor action handover
+
+Follow the [ADP handover rule](../AGENTS.md#supervisor-actions). The outgoing supervisor records the declarations, pending tasks and last verified receipts privately. The incoming holder verifies the [transfer](../scripts/dev/README.md#supervisor-handover), checks the [current route](#session-tools) and reads the actual catalogue. On a paired terminal call `sohub_tasks` with `contact` and no selector, then with the exact `action_id` for the definition. Compare key, version and definition before declaring anything. Verify the returned declaration ID and version after an authorized change. If the connector only exposes a task by ID, report the catalogue gap. Never recreate the catalogue from titles or copy a previous session's task.
+
+For a task notice, check that the authenticated detail matches the recorded task ID, action and expected parameters. Claim only a current `recorded` task at its returned revision. A status read showing `running` cannot replace the fresh claim receipt. Keep independent plan authority separate from the task receipt.
+
+Use the dedicated **Plan de nuit** action with key `night-plan` for [PN](../AGENTS.md#night-plan-shortcuts). Return the requested [preview](#plan-previews) without soliciting a GO. Use the current task detail's `message_id` as `reply` on the preview, never the task ID. Publish once and check the receipt. Finish the claimed task so its result is available from the action view. Reading an existing preview requires no new claim or publication. A declaration receipt proves only that the action exists. A task receipt cannot establish a scheduled start. See the [night schedule checks](governance/planning.md#overnight-work).
 
 ### Custom response button
 
@@ -182,7 +199,7 @@ The tools are listed even without a link. A call then fails without sending anyt
 
 ## Starting approved work
 
-For an approved long task from a phone, send one explicit start message through MCP immediately after the routing check. Use `python3 -IB scripts/dev/agent.py start CONTACT REQUEST EXPIRES_AT` with the same arguments as a separate update. On standard input give the short operator-facing objective on the first line and the start details below it. The caller chooses the wording and format in the operator’s language. The launcher retries an unconfirmed start once while the same process, routing check and deadline remain valid. Keep the same request ID, deadline and input on any later uncertain retry. A status sample cannot identify the intended task. Do not send a second start if one has already been accepted. A question, a draft or an unapproved proposal alone does not start work.
+For an approved long task from a phone, send one explicit start message through MCP immediately after the routing check. Use `python3 -IB scripts/dev/agent.py start CONTACT REQUEST EXPIRES_AT` with the same arguments as a separate update. On standard input give the short operator-facing objective on the first line and the start details below it. For a supervised plan use the plan name followed by the work done, next step and estimated finish in the operator's language. The launcher retries an unconfirmed start once while the same process, routing check and deadline remain valid. Keep the same request ID, deadline and input on any later uncertain retry. A status sample cannot identify the intended task. Do not send a second start if one has already been accepted. A question, a draft or an unapproved proposal alone does not start work.
 
 ## Separate update
 
@@ -198,7 +215,7 @@ Guidance from the phone can join your current turn. Note it, answer in one short
 
 ## Proposing a plan
 
-**In Codex and Claude, send the proposal once with `sohub_plan`.** Put the proposal only in `plan`. The card provides one GO button. Omit `message` for a plan alone. Use it for separate Markdown commentary, such as a report on completed work. Never repeat the proposal in `message`, a separate post or the final answer. Comments and changes use normal chat. An ordinary reply grants no approval.
+**In Codex and Claude, send the proposal once with `sohub_plan`.** Put the proposal only in `plan`. An approval card provides one GO button. Use a [closed preview](#plan-previews) for consultation. Omit `message` for a plan alone. Use it for separate Markdown commentary, such as a report on completed work. Never repeat the proposal in `message`, a separate post or the final answer. Comments and changes use normal chat. An ordinary reply grants no approval.
 
 Choose the parent before sending. If the source is unclear, stop publication and verify the original. Never copy a quoted ID, an image ID, a peer notice or the tool request ID into `reply`.
 
@@ -226,7 +243,7 @@ Use `sohub_reactions` to check the exact message and your current revision. Use 
 
 ## Reporting a long operation
 
-Report the last verified step, the next check and the expected finish at each significant change and within five minutes during a long operation. Send a waiting update before a predictable wait. A client approval can suspend tool calls. The relay can still report a recognized permission prompt independently. A disappearing prompt proves neither approval nor completion.
+Follow the [supervisor update schedule](../AGENTS.md#operator-communication) at each lot boundary and every 20 minutes between boundaries, including waits. The initial start can cover the first lot. Combine adjacent transitions. Reply to operator questions promptly. The five-minute write deadline applies to an individual request. The [age of a report](protocol/operations.md) and [freshness of live observations](protocol/activity.md) remain independent. A client permission prompt can suspend tool calls. If it prevents a scheduled update, report the gap on resumption. A disappearing prompt proves neither approval nor completion.
 
 The mobile progress action is a correlated message on the existing route. An incoming Claude channel delivers it through MCP. A tools-only server has no inbound channel. Keep the existing terminal delivery for that case. A request never starts work. Update the original operation once, without sending a second progress message.
 
@@ -238,7 +255,7 @@ Use `running` with a short `label` naming the current step. When blocked, use `w
 
 ```json
 {
-  "message": "The phone went offline during the check. Please reconnect it so I can resume.",
+  "message": "Atlas. I verified the build. Please reconnect the phone so I can test launch. Estimated finish 14:30.",
   "operation": {"state": "waiting", "label": "Phone offline"}
 }
 ```

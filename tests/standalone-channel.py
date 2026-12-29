@@ -122,6 +122,7 @@ def exercise(child, directory):
     send('tools/list')
     tools = {item['name']: item for item in read()['result']['tools']}
     for guide in (init['instructions'], tools['sohub_post']['description']):
+        assert 'each lot start and finish' in guide and 'every 20 minutes including waits' in guide
         assert 'reason and next action' in guide and 'percent unless measured' in guide
         assert 'completed, failed or cancelled' in guide and 'GO answer' in guide
     post = tools['sohub_post']['inputSchema']

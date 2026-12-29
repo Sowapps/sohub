@@ -67,6 +67,9 @@ class Protocol(unittest.TestCase):
                 self.assertIn(term, help_text)
         schemas = {entry['name']:entry['inputSchema']['properties'] for entry in answers[1]['result']['tools']}
         self.assertEqual({'contact', 'reply', 'image_id'}, set(schemas['sohub_photo']))
+        post = next(tool for tool in answers[1]['result']['tools'] if tool['name'] == 'sohub_post')
+        self.assertIn('each lot start and finish', post['description'])
+        self.assertIn('every 20 minutes including waits', post['description'])
         operation = schemas['sohub_post']['operation']
         self.assertEqual(['state'], operation['required'])
         self.assertEqual({'state', 'title', 'label', 'percent'}, set(operation['properties']))
