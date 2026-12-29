@@ -135,12 +135,13 @@ module.exports = async function warmRecent(context,base) {
         refused.refuse = true;
         await notice.locator('button').first().click();
         assert.equal(await articles.count(),5);
-        await page.locator('#operationStatus').waitFor();
+        await page.waitForFunction(()=>active?.ongoing?.title==='Warm task');
+        assert.equal(await page.locator('#history > #operationStatus').count(),0);
         refused.gate.resume();
         await page.waitForFunction(()=>!active.history.length);
         assert.equal(await articles.count(),0);
         assert(!opened.includes(refused.point.id));
-        assert(await page.locator('#operationStatus').isHidden());
+        assert(await page.locator('#operationStatus').evaluate(node=>node.hidden));
         await page.evaluate(()=>{
             Object.defineProperty(navigator,'onLine',{value:false,configurable:true});
             window.dispatchEvent(new Event('offline'));

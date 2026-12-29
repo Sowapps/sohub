@@ -146,9 +146,36 @@ function workSummary(chat) {
     return {mode, value, job, overdue};
 }
 
+// Only real messages own timeline positions. A GO can host the pending
+// acknowledgement until the first authored report arrives.
+function decorateReport(bubble,item) {
+    if (item.observed || typeof item.text !== 'string') return;
+    if (item.approval && !item.earlier) bubble.workId=item.id;
+    const report=item.operation;
+    if (!report) return;
+    const state={running:t.workRunning,waiting:t.workWaiting,completed:t.workCompleted,
+        cancelled:t.workCancelled,failed:t.workFailed}[report.state];
+    if (!state) return;
+    bubble.classList.add('workReport');
+    if (!item.earlier) bubble.workId=item.id;
+    bubble.dataset.workState=report.state;
+    const label=[report.state==='running' && report.label ? null : state,report.label,
+        Number.isInteger(report.percent) ? report.percent+' %' : null].filter(Boolean).join(' · ');
+    bubble.prepend(element('strong',label,'reportStage'));
+}
+
+function placeWorkControl(indicator,job) {
+    // Never infer identity from a snapshot's text, timestamp or percentage.
+    const id=job?.report_id || (job?.state==='approved' && job.id);
+    const row=id && Array.from($('#history').children).find(node=>node.workId===id);
+    if (row && indicator.parentElement!==row) row.prepend(indicator);
+    else if (!row && indicator.closest('article')) $('#detailState').after(indicator);
+}
+
 function showWork(chat) {
     const indicator = $('#operationStatus');
     const summary = workSummary(chat);
+    placeWorkControl(indicator,summary?.job);
     if (indicator.hidden !== !summary) indicator.hidden = !summary;
     const {mode, value='', job} = summary || {};
     indicator.classList.toggle('overdue',!!summary?.overdue);
@@ -160,13 +187,15 @@ function showWork(chat) {
         indicator.onclick = null;
         return;
     }
-    const disabled = !!job && (job.pending || !navigator.onLine || !canWrite(chat.point) || recovery.pending(chat));
+    const disabled = !job || (job.pending || !navigator.onLine || !canWrite(chat.point) || recovery.pending(chat));
     if (indicator.disabled !== disabled) indicator.disabled = disabled;
     if (indicator.dataset.state !== mode) indicator.dataset.state = mode;
     indicator.onclick = () => {
         if (active !== chat || blocked || !workSummary(chat)) return;
-        if (!job) $('#details').click();
-        else if (chat.ongoing === job) attachments.quick(chat);
+        if (job && chat.ongoing === job) {
+            if ($('#sessionDetails').open) $('#sessionDetails').close();
+            attachments.quick(chat);
+        }
     };
 }
 

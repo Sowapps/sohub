@@ -1,5 +1,13 @@
 # Long operations
 
+## Message identity and history · v1.2.0-r34
+
+Keep each delivered report in its original message slot, including waiting, cancellation and completion. A later report never overwrites an earlier message. The status in the session header describes the client. A paused operation can belong to an available client. A free-text percentage cannot supersede a structured report.
+
+For a current report the server returns `ongoing.report_id` alongside `reported_at`. Only the server assigns this UUID. It identifies the message that supplied the snapshot, even when two reports share a timestamp. `ongoing.id` still identifies the opening for progress requests. Without a matching visible row, the live control belongs in session details. A sample is never a stored message. An empty, closed or revoked operation leaves no live control on historical reports.
+
+Exercise `tests/access/ongoing.cjs` with two reports, an intervening reply, a later operation and a return to the conversation. The old single moving status fails the two-report assertion. `tests/access/operations.php` checks the report identity separately from the opening.
+
 Since v1.2.0-r33 a visible report in `ongoing` includes the server creation time `reported_at` in UTC. The author cannot set it. A GO alone has no report time. After five minutes without a new report the phone shows the report age and only a fresh observation, without extrapolating a percentage. A permission prompt takes precedence over a running report. A later observed return is distinct from approval.
 
 The progress action preserves the message and parent identifiers through the configured inbound transport. See [channel proof](../../tests/standalone-channel.py) and [mobile checks](../../tests/access/ongoing.cjs).

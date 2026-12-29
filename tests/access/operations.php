@@ -18,7 +18,7 @@ use Sowapps\SoHub\Protocol\Operation;
         if ($work && $work['state']!=='approved') {
             $frozen = $work['reported_at'] ?? '';
             if (!strtotime($frozen) || strtotime($frozen)>time()+1) throw new RuntimeException('Invalid report age');
-            unset($work['reported_at']);
+            unset($work['reported_at'],$work['report_id']);
         }
         return $work;
     };
@@ -79,6 +79,8 @@ use Sowapps\SoHub\Protocol\Operation;
     $f->check(!$wait['isError'],'Waiting is reportable');
     $accept();
     $last=$call(Operation::History,$scope+['limit'=>1])['ongoing'];
+    $f->check($last['report_id']===$wait['structuredContent']['result']['id'],
+        'A report has its own identity even when time and content match another report');
     $f->check($last['reported_at']===$wait['structuredContent']['result']['created_at'],
         'The server time belongs to the newest received report, not the GO or a read');
     $f->check($current()==$base+['state'=>'waiting','label'=>'Review'],'The latest snapshot replaces stale details');

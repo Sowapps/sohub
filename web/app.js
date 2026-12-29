@@ -358,7 +358,7 @@ function historyRows(chat,result,head) {
             queuedAt:item.queued_at, startedAt:item.started_at, withheldAt:item.withheld_at, withdrawnAt:item.withdrawn_at, forcedAt:item.forced_at, placedAt:item.placed_at, expiresAt:item.expires_at, answers:!!item.content?.answers, answered:item.answered,
             acceptedAt:item.created_at, transmittedAt:item.transmitted_at, receivedAt:item.received_at,
             recovered: item.recovered, timing: item.content?.timing, images: item.content?.images,
-            caption: item.content?.caption, parts: item.content?.parts, replySources: item.reply_sources,
+            operation:item.content?.operation, caption: item.content?.caption, parts: item.content?.parts, replySources: item.reply_sources,
             approval: item.content?.answers?.[0]?.id === 'decision' && item.content.answers[0].values?.[0] === 'GO',
             decision:questionBoard.decision(item.content?.answers),
             actions:item.content?.actions, form: item.content?.form, questionUntil: item.question_until, answeredBy: item.answered_by,
@@ -477,9 +477,12 @@ function renderChat() {
         && JSON.stringify(visible.get(focused.questionId)) === focused.questionSnapshot ? focused : null;
     const older = $('#older');
     const activity = $('#operationStatus');
+    const focusReport = document.activeElement === activity ? activity.closest('article')?.workId : null;
+    // Keep the live control when its previous article is replaced or paged out.
+    if (history.contains(activity)) $('#detailState').after(activity);
     history.prepend(older);
     for (const node of [...history.children]) {
-        if (node !== anchor && node !== older && node !== activity) node.remove();
+        if (node !== anchor && node !== older) node.remove();
     }
     let unavailable = false;
     for (const [index,entry] of active.history.entries()) {
@@ -510,7 +513,7 @@ function renderChat() {
         const bubble = element('article', '', item.direction || 'outgoing');
         if (item !== entry) plans.set(entry, bubble);
         bubble.setAttribute('aria-label', t[item.direction || 'outgoing']);
-        for (const replyId of item.replySources ?? (item.replyTo ? [item.replyTo] : [])) {
+        for (const replyId of item.operation ? [] : item.replySources ?? (item.replyTo ? [item.replyTo] : [])) {
             const parent = visible.get(replyId);
             const quote = element('blockquote', '');
             const jump = element('button','','jump');
@@ -555,6 +558,7 @@ function renderChat() {
             bubble.querySelector(':scope > small').before(line);
         }
         messageView(bubble, item, active);
+        decorateReport(bubble,item);
         if (item.task && !item.earlier && window.SoHubActions?.available(active)) {
             const chat = active;
             const track = element('button',t.actionTrack,'taskLink');
@@ -606,19 +610,11 @@ function renderChat() {
     }
     outbox.render(active,history);
     pictures.place(active,history);
-    // Activity scrolls with the conversation but is never a message, reply
-    // target or unread receipt. Preserve focus during a refresh.
-    if (history.lastElementChild !== activity) {
-        if (history.moveBefore) history.moveBefore(activity,null);
-        else {
-            const restore = document.activeElement === activity;
-            history.append(activity);
-            if (restore) activity.focus({preventScroll:true});
-        }
-    }
     if ($('#threadDrawer')?.open) questionRefresh(active);
     questionBoard.shortcut(active,history);
     showActivity();
+    if (focusReport && activity.closest('article')?.workId === focusReport && !activity.hidden)
+        activity.focus({preventScroll:true});
     controls();
 }
 

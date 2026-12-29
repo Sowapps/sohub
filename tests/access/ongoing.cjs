@@ -12,6 +12,12 @@ module.exports=async function ongoingTest(context,base) {
     let ongoing={...job,pending:true};
     const items=[{id:crypto.randomUUID(),contact_point_id:point.id,direction:'incoming',
         created_at:new Date().toISOString(),content:{text:'Départ'},deliveries:[{state:'received'}]}];
+    const update=(label,state='running')=>({
+        id:crypto.randomUUID(),in_reply_to:job.id,contact_point_id:point.id,direction:'incoming',
+        created_at:new Date().toISOString(),content:{text:label+' details',operation:{state,label}},deliveries:[{state:'received'}]});
+    items[0].id=job.id;
+    items[0].direction='outgoing';
+    items[0].content.answers=[{id:'decision',values:['GO']}];
     await page.route(base+'/app/v1/**',async route=>{
         const req=route.request(), url=new URL(req.url());
         const op=url.pathname.split('/').pop();
@@ -28,15 +34,24 @@ module.exports=async function ongoingTest(context,base) {
         await route.fulfill({json:{result}});
     });
     try {
-        await page.goto(base+'/app/');
+        await page.goto(base+'/app/',{timeout:15000});
         await page.locator('#rows .row').first().tap();
         const status=page.locator('#operationStatus');
         await status.getByText(t.workApproved,{exact:false}).or(page.locator('#operationStatus',{hasText:t.workApproved})).first().waitFor();
         await page.waitForFunction(()=>active.initialized && !active.syncing);
         assert(await status.isDisabled());
         await page.locator('#draft').fill('Ne pas envoyer ce brouillon');
-        ongoing={...job,state:'running',label:'Phase 2',percent:0};
+        const first=update('Phase 1');
+        const user={...items[0],id:crypto.randomUUID(),content:{text:'Between reports'}};
+        const second=update('Phase 2');
+        second.content.operation.percent=0;
+        items.unshift(second,user,first);
+        ongoing={...job,report_id:second.id,state:'running',label:'Phase 2',percent:0};
         await page.evaluate(()=>syncHistory(false,true));
+        const reports=page.locator('#history > article.workReport');
+        assert.equal(await reports.count(),2,'Two authored reports must stay in the thread');
+        assert.equal(await page.locator('#history > #operationStatus').count(),0);
+        assert.equal(await reports.first().evaluate(node=>node.nextElementSibling.textContent.includes('Between reports')),true);
         assert.match(await status.innerText(),/Phase 2 · 0 %/);
         const checks=await page.evaluate(()=>{
             const now=Date.now()+clockOffset;
@@ -69,24 +84,24 @@ module.exports=async function ongoingTest(context,base) {
             return visible && stopped;
         }));
         await page.setViewportSize(size);
-        assert(await status.evaluate(node=>node.parentElement.id==='history' && !node.nextElementSibling
-            && !node.closest('article')), 'Activity scrolls with the latest message without becoming a receipt');
+        assert(await status.evaluate(node=>node.closest('article').textContent.includes('Phase 2 details')));
         assert(await status.evaluate(node=>{
-            const log=node.parentNode;
             node.focus({preventScroll:true});
-            log.moveBefore=undefined;
-            try {
-                renderChat();
-                return document.activeElement===node;
-            } finally { delete log.moveBefore; }
-        }), 'A browser without state-preserving moves retains keyboard focus');
+            renderChat();
+            return document.activeElement===node;
+        }), 'Preserve keyboard focus on the same live control');
         await status.tap();
         const ask=page.locator('#mediaDialog').getByRole('button',{name:t.askProgress});
         await ask.tap();
         await page.waitForFunction(()=>!active.sending && !active.queue.length);
         assert.equal(await page.locator('#draft').inputValue(),'Ne pas envoyer ce brouillon');
         assert.deepEqual(writes,[{in_reply_to:job.id,content:{type:'text',version:1,text:t.progressRequest}}]);
-        ongoing={id:crypto.randomUUID(),title:'Appareil',state:'waiting',label:'Refroidissement'};
+        const ended=update('Done','completed');
+        const wait=update('Refroidissement','waiting');
+        delete wait.in_reply_to;
+        wait.content.operation.title='Appareil';
+        items.unshift(wait,ended);
+        ongoing={id:wait.id,report_id:wait.id,title:'Appareil',state:'waiting',label:'Refroidissement'};
         await page.evaluate(()=>syncHistory(false,true));
         assert.equal(await status.innerText(),'Refroidissement');
         assert.equal(await status.getAttribute('title'),'Appareil · Refroidissement');
@@ -94,12 +109,21 @@ module.exports=async function ongoingTest(context,base) {
         assert((await status.boundingBox()).height <= 48);
         await page.locator('#attach').tap();
         await ask.waitFor();
+        const done=update('Finished','completed');
+        done.in_reply_to=wait.id;
+        items.unshift(done);
         ongoing=null;
         await page.evaluate(()=>syncHistory(false,true));
         assert(await status.isHidden());
         if (await ask.isVisible()) await ask.tap();
         assert.equal(writes.length,1);
         await page.evaluate(()=>document.querySelector('#mediaDialog').close());
+        await page.locator('#back').click();
+        await page.locator('#rows .row').first().click();
+        await page.waitForFunction(()=>active.initialized && !active.syncing);
+        assert.equal(await reports.count(),5,'Closed reports survive re-entry without a live action');
+        assert.equal(await reports.locator('#operationStatus').count(),0);
+        assert.match(await reports.last().innerText(),/Finished details/);
         // No GO or work report. Observe actual terminal activity without producing a request.
         const sample = (state,client,age=0) => page.evaluate(({state,client,age})=>{
             active.point.activity={state,client,observed_at:new Date(Date.now()+clockOffset-age).toISOString()};
@@ -119,6 +143,8 @@ module.exports=async function ongoingTest(context,base) {
                 return notices;
             },client);
             assert.deepEqual(resume,[t.permissionCleared],'Report the end of one permission prompt once');
+            await page.locator('#details').click();
+            await page.locator('#sessionDetails').waitFor();
             await page.evaluate(job=>{active.ongoing={...job,pending:true};},job);
             await sample('permission',client);
             assert(await status.isDisabled());
@@ -149,9 +175,7 @@ module.exports=async function ongoingTest(context,base) {
             await sample('permission',client);
             assert.equal(await status.innerText(),t.activityPermission);
             assert.equal(await status.getAttribute('data-state'),'waiting');
-            await status.tap();
-            await page.locator('#sessionDetails').waitFor();
-            await page.evaluate(()=>document.querySelector('#sessionDetails').close());
+            assert.equal(await page.locator('#history > #operationStatus').count(),0);
             await sample('working',client);
             assert.equal(await status.getAttribute('data-state'),'running');
             await sample('idle',client);
@@ -162,6 +186,7 @@ module.exports=async function ongoingTest(context,base) {
             await status.waitFor({state:'hidden',timeout:2500});
             await sample('unknown',client);
             assert(await status.isHidden());
+            await page.evaluate(()=>document.querySelector('#sessionDetails').close());
             for (const state of ['completed','failed','cancelled']) {
                 const modes = await page.evaluate(state=>{
                     const time=Date.now()+clockOffset;

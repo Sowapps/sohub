@@ -58,6 +58,11 @@ declare(strict_types=1);
                     </button>
                 </div>
                 <small class="sessionState" id="detailState"></small>
+                <button id="operationStatus" type="button" aria-haspopup="dialog" hidden>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><?= $symbols['pause']['svg'] ?></svg>
+                    <span></span>
+                    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><?= $symbols['details']['svg'] ?></svg>
+                </button>
                 <p id="detailExpiry" hidden></p>
                 <section id="connectionFeatures" aria-labelledby="featuresTitle" hidden>
                     <h3 id="featuresTitle"><?= $label('connectionFeatures') ?></h3>

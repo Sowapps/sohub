@@ -1,0 +1,46 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoHub · Work history</title><link rel="stylesheet" href="../../web/app.css">
+<style>
+*{box-sizing:border-box}body{max-width:470px;margin:auto;background:var(--floor);color:var(--ink);font:1rem/1.45 system-ui}
+header,article,dialog,footer{background:var(--surface);padding:12px 14px}header{border-top:4px solid var(--primary)}
+nav,header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:.45rem}
+nav{padding:4px 12px;flex-wrap:wrap}a,button{font:inherit;color:var(--primary);font-weight:600;cursor:pointer}
+a{padding:9px 0}article{border-radius:16px;margin:10px 12px;max-width:91%}small{color:var(--muted);display:block;font-size:.81rem;margin-top:3px}
+.work{border-inline-start:3px solid var(--primary)}.work b{font-size:.875rem;display:block;color:var(--primary)}
+.mine{width:fit-content;margin-left:auto;background:var(--soft)}.blocked{border-color:var(--attention)}.blocked b{color:var(--attention)}
+button{border:0;border-radius:12px;padding:8px 12px;min-height:44px;background:var(--soft)}
+.wide{display:block;width:100%;margin-top:8px}dialog{border:none;border-radius:18px;color:inherit;width:min(92vw,420px)}
+dialog::backdrop{background:var(--scrim)}.terminal{color:var(--on-terminal);background:var(--terminal);border-radius:12px;padding:6px 12px}
+.terminal button{font-size:.875rem}pre{overflow:auto}p{margin:4px 0}section{display:none}section:target{display:block}
+body:has(section:target) main{display:none}footer{margin-top:12px;color:var(--muted)}
+</style>
+<header><div><strong>Atlas · Codex</strong><small id="state">Waiting for your decision</small></div><button onclick="showRequest()">Details</button></header>
+<nav><a href="#history">Conversation</a><a href="#interactions">Interactions</a><a href="#notifications">Alerts</a></nav>
+<main id="history">
+<article class="work"><b>Checking the build · 35%</b><p>The app starts from its icon.</p><small>Atlas · 09:14</small></article>
+<article class="mine">Also check notifications.<small>You · 09:15</small></article>
+<article class="work blocked" id="latest"><b>Waiting · 60%</b><p>Permission needed to read the public release notes.</p>
+<button class="wide" onclick="showRequest()">Review request</button><small>Atlas · 09:16</small></article>
+<article id="result" class="work" hidden><b>Completed</b>Checks finished.<small>Atlas · 09:18</small></article>
+<article><div class="terminal"><div class="row"><strong>JavaScript</strong><button onclick="this.textContent='Copied'">Copy</button></div><pre>const ready = true;</pre></div><small>Atlas · 09:19</small></article>
+</main>
+<section id="interactions"><article><strong>Current request</strong><button class="wide" onclick="showRequest()">Review permission</button></article></section>
+<section id="notifications"><article><strong>Atlas · Codex</strong><button class="wide" onclick="showRequest()">Action required · Review permission</button></article></section>
+<footer>Message<button onclick="location.reload()">Reset demo</button></footer>
+<dialog id="decision"><strong>Read release notes?</strong><p>Atlas · Public release notes</p>
+<button class="wide" onclick="resolveDemo(this)">Allow once</button><button class="wide" onclick="resolveDemo(this)">Decline</button>
+<button class="wide" onclick="decision.close()">Close</button></dialog>
+<script>
+function showRequest(){if(!decision.open)decision.showModal()}
+function resolveDemo(choice){
+ state.textContent='Available';
+ result.hidden=false;
+ for(const button of document.querySelectorAll('button.wide:not(:last-child),[onclick="showRequest()"].wide')){
+  button.disabled=true;
+ }
+ for(const button of document.querySelectorAll('[onclick="showRequest()"].wide'))button.textContent=choice.textContent+' · Resolved';
+ decision.close();location.hash='history'
+}
+</script></html>

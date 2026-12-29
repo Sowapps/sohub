@@ -1,6 +1,12 @@
 # Interface guide
 
-For ongoing work keep the last report age inside its bubble once five minutes have passed. Distinguish the fresh activity sample from the last authored report. Announce a return from a permission hold once and never infer approval from a disappearing prompt. See [session continuity](sessions-r33.html#live).
+## [Work in the conversation](work-r34.html)
+
+Keep each authored report in its message slot, with a compact state line, the original text, its time and the usual message tools. Preserve it after completion and when older pages load. Only the current report can expose live controls. Never move a summary to the end of the conversation. Show age when a current report becomes stale. Keep transient client activity in the session state. A pause and a free client may coexist.
+
+A current block explains the reason and leads directly to the same decision as the session details, the interaction list and its notification. Present only verified options. Keep information separate from a call to act. A resolved choice stays legible without active controls. Announce a return from a permission hold once and never infer approval from a disappearing prompt.
+
+For code, group the language and copy control in a short header above the original lines. Keep literal examples readable. Use a short inert description for an unsupported client presentation.
 
 ## [Session continuity](sessions-r33.html)
 

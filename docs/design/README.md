@@ -1,5 +1,9 @@
 # Product design · 22 December 2026
 
+## [Work in the conversation](work-r34.html#history)
+
+Compare two chronological reports around a user message, a blocked decision reached from different surfaces, and the compact reading view for code. Use the same state and vocabulary in the conversation, notification and interaction list.
+
 ## [Sessions and mobile input](sessions-r33.html)
 
 Keep the current Boréal conversation. Retry live frames, distinguish provider support from availability in details, and accept a keyboard picture without changing the text. The linked reference covers recovery, replies, historical names, capability reporting and external links.

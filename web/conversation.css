@@ -333,7 +333,15 @@ article.local button { min-height: 44px; margin-top: 6px; max-width: 100%; white
 #history .codeBlock .copyBlock { display:grid; place-items:center; background:none; color:var(--on-terminal); padding:0; width:44px; height:44px; margin:0 }
 .copyBlock svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8 }
 
-#conversation #operationStatus {
+#history article.workReport { border-inline-start:3px solid var(--primary) }
+#history article.workReport[data-work-state=waiting] { border-color:var(--attention) }
+#history article.workReport[data-work-state=failed] { border-color:var(--critical) }
+.reportStage { display:block; font-size:.875rem; color:var(--primary); margin-bottom:.25rem }
+[data-work-state=waiting] .reportStage { color:var(--attention) }
+[data-work-state=failed] .reportStage { color:var(--critical) }
+[data-work-state=completed] .reportStage { color:var(--success) }
+#operationStatus:not([hidden]) ~ .reportStage { display:none }
+:is(#conversation,#sessionDetails) #operationStatus {
     display:flex; align-items:center; gap:8px; padding:9px 14px; flex:none;
     text-align:start; color:var(--success); background:var(--quiet); margin:6px 0; border:1px solid var(--line);
     border-radius:18px 18px 18px 5px; font-size:.875rem; min-height:44px; width:fit-content; max-width:96%
@@ -342,15 +350,15 @@ article.local button { min-height: 44px; margin-top: 6px; max-width: 100%; white
     content:""; display:inline-block; width:12px; height:12px; border:2px solid currentColor;
     border-inline-end-color:transparent; border-radius:50%; flex:none
 }
-#operationStatus span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+#operationStatus span { white-space:normal; overflow-wrap:anywhere; min-width:0 }
 #operationStatus.overdue span { white-space:normal; overflow-wrap:anywhere }
-#conversation #operationStatus[data-state=stale] { color:var(--muted) }
+:is(#conversation,#sessionDetails) #operationStatus[data-state=stale] { color:var(--muted) }
 #operationStatus[data-state=stale]::before { content:none }
 #operationStatus svg { flex:none }
 #operationStatus svg:last-child { transform:rotate(-90deg) }
 #operationStatus:disabled svg:last-child,
 #operationStatus:not([data-state=waiting],[data-state=offline]) svg:first-child { display:none }
-#conversation #operationStatus:is([data-state=waiting],[data-state=offline]) {
+:is(#conversation,#sessionDetails) #operationStatus:is([data-state=waiting],[data-state=offline]) {
     background:var(--hover); color:var(--attention)
 }
 #operationStatus:is([data-state=waiting],[data-state=offline])::before {
@@ -360,7 +368,7 @@ article.local button { min-height: 44px; margin-top: 6px; max-width: 100%; white
     #operationStatus[data-state=running]::before { animation:workPulse 1s linear infinite }
 }
 @keyframes workPulse { to { transform:rotate(360deg) } }
-#conversation #operationStatus[hidden] { display:none }
+:is(#conversation,#sessionDetails) #operationStatus[hidden] { display:none }
 
 #conversationSettings { border-block:1px solid var(--line); margin-block:12px; padding-top:12px }
 #conversationSettings:not(:has(> :not([hidden],[id=sharingStatus]))) { border:0; margin:0; padding:0 }
