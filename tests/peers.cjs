@@ -104,8 +104,15 @@ async function exchange(phone, token) {
         const answer = send('Private answer: fixture ready.',seen[0].id);
         const reply = await b(answer);
         const history = (await a(read)).messages;
-        assert.deepEqual(history.slice(0,1),seen);
         assert.equal(history.length,2);
+        // Only the author sees when the recipient first requested this message.
+        const {requested_at,...original} = history[0];
+        assert.deepEqual([original],seen);
+        assert.match(requested_at,/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+        assert(Date.parse(original.created_at)<=Date.parse(requested_at));
+        assert(Date.parse(requested_at)<=Date.parse(history[1].created_at));
+        assert(!('requested_at' in history[1]));
+        assert.deepEqual((await a(read)).messages,history);
         assert.equal(history[1].id,reply.id);
         assert.equal(history[1].source_id,second);
         assert.equal(history[1].text,answer.input.text);

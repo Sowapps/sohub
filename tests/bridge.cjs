@@ -302,6 +302,14 @@ async function wake(context, view, contact, name) {
     return page;
 }
 
+function admissionDelay() {
+    const seconds = Number(execFileSync('psql',['-XAtq','-c',
+        'SELECT coalesce(max(ceil(extract(epoch FROM resets_at-now()))),0) FROM request_budget '+
+        'WHERE used*10>=capacity*7 AND resets_at>now()'],{encoding:'utf8'}));
+    assert(Number.isInteger(seconds) && seconds>=0 && seconds<=60);
+    return seconds;
+}
+
 async function sharing(phone, lines) {
     const history = phone.locator('#history');
     const details = phone.locator('#details');
@@ -401,6 +409,10 @@ async function sharing(phone, lines) {
     if (e.SOHUB_SESSION_IMAGES) {
         // Lose the response after the real gateway stored the image, before
         // the quoted send can reach the server. Recover in a fresh document.
+        // The preceding draft and history exercises share the login's minute.
+        // Wait for admission before simulating a lost successful upload.
+        const delay = admissionDelay();
+        if (delay) await new Promise(resolve=>setTimeout(resolve,delay*1000));
         const sender=await phone.evaluate(()=>Boolean(navigator.serviceWorker.controller))
             ? phone.context().serviceWorkers().find(w=>w.url()===hub+'/app/worker.js') : phone;
         assert(sender);
@@ -436,10 +448,7 @@ async function sharing(phone, lines) {
     // The restart barrier deliberately pauses the model. At high load the viewer
     // and relay also share one admission window. Keep the normal deadline unless
     // the actual fixture budget has already engaged its slowest polling rate.
-    const extra = Number(execFileSync('psql',['-XAtq','-c',
-        'SELECT coalesce(max(ceil(extract(epoch FROM resets_at-now()))),0) FROM request_budget '+
-        'WHERE used*10>=capacity*7 AND resets_at>now()'],{encoding:'utf8'}));
-    assert(Number.isInteger(extra) && extra>=0 && extra<=60);
+    const extra = admissionDelay();
     const started = Date.now();
     const echo = articles.filter({hasText:'Echo local 42'});
     await echo.waitFor({timeout:20000+extra*1000});

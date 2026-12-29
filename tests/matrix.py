@@ -1,7 +1,7 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """The choice of suites is safe: nothing that changed is left out, and a retry is always named."""
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import re
 import runpy
 import tempfile
@@ -60,6 +60,14 @@ def fake(suite, env, head):
     return suite == 'good' or suite == 'shaky' and calls.count('shaky') == 2
 with patch.dict(glob, run=fake):
     assert matrix['execute'](['good', 'shaky', 'bad'], {}, 'd'*40) == (['bad'], ['shaky'])
+
+# Each terminal suite already launches its own group of clients.
+pools = Mock(wraps=glob['ThreadPoolExecutor'])
+with patch.dict(glob, run=lambda *_: True, ThreadPoolExecutor=pools):
+    for jobs, limits in ((['codex','claude','archive-web1'], [1,1]), (['archive-web1','archive-web2'], [1,2])):
+        pools.reset_mock()
+        assert matrix['execute'](jobs, {}, 'd'*40) == ([],[])
+        assert [invocation.args[0] for invocation in pools.call_args_list] == limits
 
 # A runner that stops before writing its record proves nothing, even beside an older success.
 with tempfile.TemporaryDirectory() as work:

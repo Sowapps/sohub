@@ -57,9 +57,12 @@ async function seed(page,items) {
 }
 
 async function trigger(page) {
-    await page.waitForFunction(async ()=>(await navigator.serviceWorker.getRegistration())?.active?.state==='activated',
-        null,{timeout:10000});
-    await page.evaluate(async data=>(await navigator.serviceWorker.getRegistration()).active.postMessage(data),envelope);
+    await page.waitForFunction(async data=>{
+        const worker = (await navigator.serviceWorker.getRegistration())?.active;
+        if (worker?.state!=='activated') return false;
+        worker.postMessage(data);
+        return true;
+    },envelope,{timeout:10000});
 }
 
 (async ()=>{

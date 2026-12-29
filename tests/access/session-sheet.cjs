@@ -216,7 +216,11 @@ module.exports = async function settings(context,base) {
         assert(await page.locator('#timing').isHidden());
         assert.equal(await page.locator('.draftContext').evaluate(node=>node.clientHeight),0);
         for (const state of ['permission','paused','error']) {
-            await page.evaluate(state=>{active.point.activity.state=state;showActivity()},state);
+            await page.evaluate(state=>{
+                active.point.activity.state=state;
+                active.point.activity.observed_at=new Date(Date.now()+clockOffset).toISOString();
+                showActivity();
+            },state);
             assert(await page.locator('#timing').isHidden());
             assert.match(await page.locator('#localAttention').innerText(),/terminal/);
         }

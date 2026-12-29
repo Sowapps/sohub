@@ -1,6 +1,10 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 29 December 2026 · Shared host acceptance
+
+The supervisor reduced [release concurrency](../../scripts/dev/README.md) after overlapping clients, browsers and the Android build delayed microphone input and exhausted test request budgets. Both supervisors use one client suite beside one application suite, or two application suites without clients. This replaces four simultaneous suites. Run `python3 -IB tests/matrix.py` to check the limits and retry policy. Keep every selected suite and its result. Check the release receipt for each retry and separate device evidence from simulations.
+
 ## 29 December 2026 · Temporary branches
 
 The operator clarified that both `main` and `develop` are permanent. This replaces retaining completed lot branches indefinitely. Apply the [branch lifecycle](lot-review.md) to both clients. Inspect `git branch -avv`, `git worktree list` and `git ls-remote --heads origin` before and after cleanup. For each candidate, `git merge-base --is-ancestor` must prove inclusion in the delivered commit. A failed check preserves the work. This is a manual review separate from the coverage check.

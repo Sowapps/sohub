@@ -102,11 +102,12 @@ def run(suite, env, head):
     return code == 0 and end.endswith(' exit 0')
 
 
-def execute(suites, env, head, lanes=4):
-    # Real terminals answer on a clock of their own: at most two at once, beside two suites of the application.
+def execute(suites, env, head):
+    # Each terminal suite already runs multiple clients and browsers. Overlapping
+    # them on the shared host delays input and can exhaust the local admission window.
     slow = [name for name in suites if name in CLIENTS]
     quick = [name for name in suites if name not in CLIENTS]
-    with ThreadPoolExecutor(2 if slow else 1) as real, ThreadPoolExecutor(lanes-2 if slow else lanes-1) as app:
+    with ThreadPoolExecutor(1) as real, ThreadPoolExecutor(1 if slow else 2) as app:
         jobs = {name: (real if name in CLIENTS else app).submit(run, name, env, head) for name in [*slow, *quick]}
         failed = [name for name, job in jobs.items() if not job.result()]
     unstable = [name for name in failed if run(name, env, head)]
