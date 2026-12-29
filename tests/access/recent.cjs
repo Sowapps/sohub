@@ -53,6 +53,7 @@ async function openLatest(context,base,cut) {
         }
         await page.locator('#recentInbox article').waitFor();
         assert.equal(await page.locator('#recentInbox strong').count(),1);
+        assert.equal(await page.evaluate(()=>messageView.passive('GO · **Export**',true).textContent),'GO · **Export**');
         assert.equal(await page.locator('#recentInbox a,#recentInbox button').count(),0);
         assert(!(await page.locator('#recentInbox').textContent()).includes('**'));
         await page.locator('#draft:not([readonly])').fill('During slow read');

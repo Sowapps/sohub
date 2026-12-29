@@ -167,7 +167,7 @@ function watchInbox(managing, visible, stale) {
         const cached = recent.get(point.id);
         const record = cached?.until>Date.now() && cached.latest===preview?.id && point.unread ? cached
             : !offline && preview?.text && !chat.history.length && {
-                latest:preview.id,lines:[{text:preview.text,date:preview.created_at,direction:preview.direction}]
+                latest:preview.id,lines:[{text:preview.text,literal:preview.literal,date:preview.created_at,direction:preview.direction}]
             };
         if (!record || point.archived_at || point.preview?.id!==record.latest ||
             chat.history.some(item=>item.id===record.latest)) return;
@@ -181,7 +181,7 @@ function watchInbox(managing, visible, stale) {
             // or link would otherwise change meaning on the next frame.
             if (record!==cached ? [...line.text].length>=120 : line.text.length>=2048) continue;
             const article = element('article','',line.direction);
-            article.append(messageView.passive(line.text));
+            article.append(messageView.passive(line.text,line.literal));
             if (line.date) article.append(element('small',new Date(line.date).toLocaleTimeString(
                 document.documentElement.lang,{hour:'2-digit',minute:'2-digit'})));
             panel.append(article);
@@ -291,10 +291,12 @@ function watchInbox(managing, visible, stale) {
             caption:item.content.caption, decision:questionBoard.decision(item.content.answers),
             replyTo:item.in_reply_to, answeredBy:item.answered_by, resolution:item.resolution
         })).reverse();
-        const record = {id,latest,until:Date.now()+60000,lines:rows.reverse().map((item,index)=>({
-            text:(previews && questionBoard.summary(previews[index],previews) || item.content.text).slice(0,2048), date:item.created_at,
-            direction:item.observed_as==='local'?'outgoing':item.direction
-        }))};
+        const record = {id,latest,until:Date.now()+60000,lines:rows.reverse().map((item,index)=>{
+            const label = previews && questionBoard.summary(previews[index],previews)
+                || (item.id===point.preview?.id && point.preview.literal && point.preview.text);
+            return {text:(label || item.content.text).slice(0,2048), literal:!!label, date:item.created_at,
+                direction:item.observed_as==='local'?'outgoing':item.direction};
+        })};
         remember(record);
         if (!managing) pages.set(record,{result,started,epoch});
         const saved = save(record);

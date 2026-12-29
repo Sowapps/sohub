@@ -615,9 +615,10 @@ const messageView = (() => {
         return body;
     };
     // A provisional read may show formatting but may not grant any action.
-    view.passive = text => {
+    view.passive = (text,literal=false) => {
         const node = element('div','');
-        render(node,text,false);
+        if (literal) node.append(element('p',text));
+        else render(node,text,false);
         for (const link of node.querySelectorAll('a')) link.replaceWith(...link.childNodes);
         node.classList.add('messageBody');
         return node;

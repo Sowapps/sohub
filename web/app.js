@@ -1071,7 +1071,7 @@ function row(item) {
             body.append(element('small',canWrite(item) ? t.text : enabled ? t.readOnly : t.unsupported));
         }
         if (item.preview) {
-            const preview = element('small',item.preview.text ? messageView.preview(item.preview.text).trim() : t.newMessage,'excerpt');
+            const preview = element('small',item.preview.text ? (item.preview.literal ? item.preview.text : messageView.preview(item.preview.text)).trim() : t.newMessage,'excerpt');
             preview.dir = 'auto';
             body.append(preview);
             const date = new Date(item.preview.created_at);

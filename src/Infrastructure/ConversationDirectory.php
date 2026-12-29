@@ -74,20 +74,10 @@ final class ConversationDirectory
                     'direction', CASE WHEN last.source_id=v.id OR
                         (last.observed_as='local' AND d.state IN ('transmitted','received','read'))
                         THEN 'outgoing' ELSE 'incoming' END,
+                    'literal', CASE WHEN summary.label IS NOT NULL AND
+                        (last.source_id=v.id OR d.state IN ('transmitted','received','read')) THEN true END,
                     'text', CASE WHEN last.source_id=v.id OR d.state IN ('transmitted','received','read')
-                        THEN left(CASE
-                            WHEN last.content#>>'{form,0,plan,title}' IS NOT NULL AND last.content->>'caption' IS DISTINCT FROM 'true'
-                                THEN (last.content#>>'{form,0,plan,title}') ||
-                                    CASE WHEN last.content#>>'{form,0,plan,version}'='1' THEN ''
-                                         ELSE ' · v' || (last.content#>>'{form,0,plan,version}') END
-                            WHEN last.content#>>'{answers,0,id}'='decision'
-                                AND last.content#>>'{answers,0,values,0}'='GO'
-                                AND proposal.content#>>'{form,0,plan,title}' IS NOT NULL
-                                AND last.content->>'text'=(proposal.content#>>'{form,0,label}') || ': "GO"'
-                                THEN 'GO · ' || (proposal.content#>>'{form,0,plan,title}') ||
-                                    CASE WHEN proposal.content#>>'{form,0,plan,version}'='1' THEN ''
-                                         ELSE ' · v' || (proposal.content#>>'{form,0,plan,version}') END
-                            ELSE last.content->>'text' END,120) END
+                        THEN left(coalesce(summary.label,last.content->>'text'),120) END
                 )) END AS preview
             FROM page p CROSS JOIN viewer v
             LEFT JOIN waiting w ON w.source_id=p.id
@@ -98,6 +88,19 @@ final class ConversationDirectory
                 AND EXISTS (SELECT 1 FROM delivery visible WHERE visible.message_id=proposal.id
                     AND visible.organization_id=v.org AND visible.state IN ('transmitted','received','read'))
             LEFT JOIN delivery d ON d.organization_id=v.org AND d.message_id=last.id
+            CROSS JOIN LATERAL (SELECT CASE
+                    WHEN last.content#>>'{form,0,plan,title}' IS NOT NULL AND last.content->>'caption' IS DISTINCT FROM 'true'
+                        THEN (last.content#>>'{form,0,plan,title}') ||
+                            CASE WHEN last.content#>>'{form,0,plan,version}'='1' THEN ''
+                                 ELSE ' · v' || (last.content#>>'{form,0,plan,version}') END
+                    WHEN last.content#>>'{answers,0,id}'='decision'
+                        AND last.content#>>'{answers,0,values,0}'='GO'
+                        AND proposal.content#>>'{form,0,plan,title}' IS NOT NULL
+                        AND last.content->>'text'=(proposal.content#>>'{form,0,label}') || ': "GO"'
+                        THEN 'GO · ' || (proposal.content#>>'{form,0,plan,title}') ||
+                            CASE WHEN proposal.content#>>'{form,0,plan,version}'='1' THEN ''
+                                 ELSE ' · v' || (proposal.content#>>'{form,0,plan,version}') END
+                END AS label) summary
             ORDER BY p.id DESC
             SQL;
     }

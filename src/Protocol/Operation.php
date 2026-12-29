@@ -258,6 +258,7 @@ enum Operation: string
                     'id' => $uuid, 'created_at' => $time,
                     'direction' => ['enum' => ['incoming', 'outgoing']],
                     'text' => ['type' => 'string', 'maxLength' => 120],
+                    'literal' => ['const' => true],
                 ], ['id', 'created_at', 'direction']);
                 $fields['unread'] = ['type' => 'integer', 'minimum' => 0];
                 $fields['first_unread_id'] = $uuid;
