@@ -4,9 +4,9 @@
 
 | Journey | Accept | Counterexample |
 | --- | --- | --- |
-| [First frame](../../tests/access/inbox.cjs) | Delay the full history and open a cached message. Show formatted content or a loader. | A cut Markdown span cannot flash as source. Keep literal code intact. |
+| [First frame](../../tests/access/recent.cjs) | Delay the full history and open a cached message. Show formatted content or a loader. | A cut Markdown span cannot flash as source. Keep literal code intact. |
 | [Scroll](../../tests/access/recent.cjs) | Enter at the end and stay there through delayed layout. | Reading an earlier passage prevents forced scrolling. |
-| [Preference](../../tests/access/foreground.cjs) | Change the foreground channel and check another window and a reload. | Another user cannot inherit the choice. |
+| [Preference](../../tests/access/foreground.cjs) | Change the foreground channel and check another window and a [reload](../../tests/access/inbox.cjs). | Another user cannot inherit the choice. |
 | [Delivery](../../tests/access/worker.cjs) | Show only the chosen channel while visible. Hide the client and verify the background path. | A second window cannot duplicate an alert. Check actual sound on hardware separately. |
 | [Quiet updates](../../tests/access/push.php) | Save progress without sending a routine alert. | Later reports cannot obscure an unresolved request. |
 | [Toast](../../tests/access/inbox.cjs) | Distinguish an ordinary message, download and pending reply. Open the exact item after a dialog closes. | A mixed request produces one alert. Withdraw the target before tapping and verify no stale entry opens. |
