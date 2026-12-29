@@ -17,6 +17,8 @@ module.exports=async function reactions(context,base) {
     const history=Array.from({length:5},(_,i)=>({...message,id:crypto.randomUUID(),
         content:{...message.content,text:'Récent '+i}})).concat(message);
     const exact=[],receipts=[];
+    let unblockClear;
+    const clearing=new Promise(resolve=>{unblockClear=resolve;});
     let conflict=false, unavailable=false, scope='first', archived=false;
     await page.route(base+'/app/v1/**',async route=>{
         const req=route.request(),url=new URL(req.url()),op=url.pathname.split('/').pop();
@@ -48,6 +50,7 @@ module.exports=async function reactions(context,base) {
                 result:{id:message.id,reactions:message.reactions,superseded:true}}});
             if(conflict) return route.fulfill({status:409,json:{error:'stale_revision'}});
             const {emojis,comment}=write.input;
+            if (!emojis.length) await clearing;
             message.reactions=[{mine:true,revision:write.expected_revision+1,emojis,comment},peer];
             return route.fulfill({status:202,json:{request_id:write.request_id,result:{id:message.id,reactions:message.reactions}}});
         }
@@ -121,6 +124,8 @@ module.exports=async function reactions(context,base) {
         await mic.tap();
         await page.waitForFunction(()=>document.querySelector('#reactionComment').value.startsWith('Bonjour'));
         assert.equal(Array.from(await text.inputValue()).length,120);
+        assert(await mic.isDisabled());
+        await text.fill('Avant');
         await mic.tap();
         await text.fill('Ma correction');
         assert(await page.evaluate(()=>window.lastRecording.signal.aborted));
@@ -133,7 +138,6 @@ module.exports=async function reactions(context,base) {
         await page.evaluate(()=>window.lastRecording.done('Collapsed result'));
         await summary.tap();
         assert.equal(await text.inputValue(),'Ma correction');
-        await page.evaluate(()=>{[dictation.short,document.querySelector('#dictate').hidden]=window.restoreShort;});
         await dialog.locator('.emojiRow button').first().tap();
         assert.deepEqual(await selected(),[]);
         assert(await save.isDisabled());
@@ -151,6 +155,8 @@ module.exports=async function reactions(context,base) {
         await choose('❤️');
         await all.tap();
         await text.fill('🌱'.repeat(121));
+        assert(await mic.isDisabled());
+        assert.equal(await text.inputValue(),'🌱'.repeat(121));
         assert.ok(await save.isDisabled());
         await text.fill('🌱'.repeat(120));
         await save.click();
@@ -178,7 +184,17 @@ module.exports=async function reactions(context,base) {
         await dialog.waitFor({state:'hidden'});
         await strip.click();
         assert.equal(await text.inputValue(),'Bien reçu');
+        await summary.tap();
+        await mic.tap();
         await dialog.locator('.reactionClear').click();
+        assert(await page.evaluate(()=>window.lastRecording.signal.aborted));
+        await page.evaluate(()=>{
+            window.lastRecording.onPreview('After removal');
+            window.lastRecording.done('Delayed result');
+            [dictation.short,document.querySelector('#dictate').hidden]=window.restoreShort;
+        });
+        assert.equal(await text.inputValue(),'Bien reçu');
+        unblockClear();
         await dialog.waitFor({state:'hidden'});
         assert.deepEqual(writes[2].input,{message_id:message.id,emojis:[]});
         assert.equal(await strip.innerText(),'❤️');

@@ -27,7 +27,7 @@ const reactions = (() => {
         const locked=edit.sending || edit.uncertain;
         edit.update?.(values,!!locked);
         mic.hidden=!edit.update || !dictation?.short || document.querySelector('#dictate').hidden;
-        mic.disabled=locked || !!edit.voice?.finishing;
+        mic.disabled=locked || !!edit.voice?.finishing || (!edit.voice && length>=120);
         mic.setAttribute('aria-pressed',String(!!edit.voice));
         mic.setAttribute('aria-label',edit.voice?t.dictateStop:t.dictate);
         count.textContent=length+' / 120';
@@ -139,6 +139,7 @@ const reactions = (() => {
     async function apply(clear) {
         const state=edit;
         if (!state || !current(state) || state.sending || state.uncertain || (!clear && save.disabled)) return;
+        if (clear && state.voice) stopVoice();
         const row=active.history.find(item=>item.id===state.id);
         if (!row || !available(active,row) || own(row.reactions).revision!==state.mine.revision) {
             state.notice=t.reactChanged;
@@ -220,7 +221,8 @@ const reactions = (() => {
         const cancel=new AbortController(), before=comment.value;
         let displayed=before;
         const insert=transcript=>{
-            if (cancel.signal.aborted || !current(state) || !details.open || comment.value!==displayed) return;
+            if (cancel.signal.aborted || !current(state) || !details.open || state.sending || state.uncertain
+                || comment.value!==displayed) return;
             const words=transcript.replace(/\s+/gu,' ').trim();
             if (!words) return;
             const next=Array.from([before.trimEnd(),words].filter(Boolean).join(' ')).slice(0,120).join('');
