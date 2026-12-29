@@ -18,7 +18,7 @@ final readonly class SessionAccess
     public function register(Context $host, stdClass $data, bool $imagesEnabled): array
     {
         $scope = $this->db->run(<<<'SQL'
-            SELECT p.device_id, owner.id, owner.source_id
+            SELECT p.device_id, owner.id, owner.source_id, owner.actor_id
             FROM managed_credential k JOIN access_context h ON h.id = k.context_id
             JOIN contact_point p ON p.id = h.source_id
             JOIN access_context owner ON owner.id = k.issuer_id
@@ -45,6 +45,11 @@ final readonly class SessionAccess
             [$org, $host->id, $contact, $data->instance]);
         $this->db->run('INSERT INTO allowed_contact VALUES (?, ?, ?), (?, ?, ?)',
             [$org, $scope['id'], $contact, $org, $result['id'], $scope['source_id']]);
+        $choice = $this->db->run('DELETE FROM sharing_choice WHERE context_id = ?
+            RETURNING mode, detail, catch_up, predecessor', [$host->id])->fetch(PDO::FETCH_ASSOC);
+        if (isset($choice['predecessor'])) {
+            $choice = $this->previousChoice($scope, $data, $org, $choice['predecessor']);
+        }
         if (isset($data->thread_key)) {
             $this->db->run('INSERT INTO session_thread (contact_id, thread_key) VALUES (?, ?)', [$contact, $data->thread_key]);
             // A person who approves this host from their phone wants the conversation back in Messages.
@@ -79,12 +84,8 @@ final readonly class SessionAccess
                     throw Fault::denied();
                 }
             }
-            $this->db->run(<<<'SQL'
-                WITH c AS (DELETE FROM sharing_choice WHERE context_id = ? RETURNING mode, detail, catch_up)
-                INSERT INTO session_sharing (contact_id, mode, detail, catch_up)
-                SELECT ?, coalesce(c.mode, 'explicit'), coalesce(c.detail, 'dialogue'), coalesce(c.catch_up, 5)
-                FROM (VALUES (1)) one LEFT JOIN c ON true
-                SQL, [$host->id, $contact]);
+            $this->db->run('INSERT INTO session_sharing (contact_id, mode, detail, catch_up) VALUES (?, ?, ?, ?)',
+                [$contact, $choice['mode'] ?? 'explicit', $choice['detail'] ?? 'dialogue', $choice['catch_up'] ?? 5]);
             $this->db->run("UPDATE contact_point SET capabilities = capabilities || '[\"sync.session.v1\"]'::jsonb
                 WHERE id = ?", [$contact]);
         }
@@ -97,6 +98,29 @@ final readonly class SessionAccess
             $result['recipient_id'] = $scope['source_id'];
         }
         return $result + ['contact_point_id' => $contact];
+    }
+
+    /** A thread hint alone never grants transcript access. A withdrawn or
+     * unshared predecessor must not let us fall back to an older choice. */
+    private function previousChoice(array $owner, stdClass $data, string $org, string $prior): array|false
+    {
+        if (!isset($data->thread_key) || !($data->sharing ?? false)) return false;
+        // Serialize competing registrations before checking for a successor.
+        $this->db->run('SELECT contact_id FROM session_sharing WHERE contact_id=? FOR UPDATE', [$prior]);
+        return $this->db->run('WITH owned AS ('.SessionWindow::OWNED.') '.<<<'SQL'
+            SELECT s.mode, s.detail, s.catch_up FROM owned o
+            JOIN allowed_contact g ON g.contact_id=o.contact AND g.context_id=?
+            JOIN session_thread t ON t.contact_id=o.contact
+            JOIN session_sharing s ON s.contact_id=o.contact
+            WHERE o.contact=? AND o.actor_id=? AND o.organization_id=? AND o.source_id=?
+                AND o.device_id=? AND o.closed IS NOT NULL AND o.name=? AND t.thread_key=?
+                AND NOT EXISTS (
+                    SELECT 1 FROM session_thread n JOIN contact_point p ON p.id=n.contact_id
+                    WHERE n.thread_key=t.thread_key AND p.organization_id=o.organization_id
+                        AND n.contact_id > o.contact)
+            FOR SHARE OF g, s
+            SQL, [$owner['id'], $prior, $owner['actor_id'], $org, $owner['source_id'],
+                $owner['device_id'], $data->name, $data->thread_key])->fetch(PDO::FETCH_ASSOC);
     }
 
     public function end(Context $host, stdClass $data): array

@@ -29,6 +29,9 @@ final readonly class LocalPairing
             'request_id'=>(string) Uuid::v4(), 'expires_at'=>gmdate('Y-m-d\TH:i:s\Z',time()+60),
             'input'=>(object) ($device + ['name'=>$name, 'valid_until'=>gmdate('Y-m-d\TH:i:s\Z',$until)]),
         ])->result;
+        if ($prior !== null) {
+            $this->registry->chooseSharing($context, $result['id'], 'resume', $prior['contact']);
+        }
         return $result['credential'] ?? throw Fault::denied();
     }
 }

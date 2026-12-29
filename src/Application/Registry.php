@@ -63,8 +63,8 @@ final readonly class Registry
         return $this->transaction->transaction(fn () => $this->access->current($contextId));
     }
 
-    // The approval card names a sharing mode before the session exists. Only the
-    // person who has just approved this exact host can record it.
+    // The owner chooses on the card. Local continuation can only request
+    // the previous choice, checked again when the new session registers.
     public function chooseSharing(string $contextId, string $host, string $choice, ?string $prior): void
     {
         $this->transaction->transaction(function () use ($contextId, $host, $choice, $prior) {

@@ -3,6 +3,15 @@
 
 ## Managed local profiles
 
+On installations with local pairing enabled, a restarted relay keeps the latest
+sharing mode, detail and catch-up depth of its own closed thread. First use
+still starts in explicit mode. The pending continuation is single-use. The
+server checks ownership, device, grants, name and thread again at registration.
+A different thread or a missing grant gets no transcript access. The old
+address stays closed. Existing sessions are never changed by the migration.
+Run `bash scripts/dev/checks.sh sharing` for spontaneous replies, withdrawal,
+duplicate registration and unread counts after a restart.
+
 The common launcher owns the user terminal. SoHub owns only the connector. From the project root, `forge agent where ADP` reports the session, socket, pane and foreground process. Keep a private 0600 `launcher.json` alongside a managed profile with `root` set to the absolute project directory and `code` to the approved agent code. The guard checks the expected project, owner, socket, process, transcript and original conversation before adopting a replacement. For a profile without a launcher it requires the original terminal server. Multiple matches, a live predecessor, another transcript or a Claude fork stop adoption. A deliberate stop clears the volatile recovery state. A technical restart keeps the original routing and never replays input. Only an explicit resume unarchives a thread. Test with `tests/links.py` and `tests/driver.py`.
 
 Without a configured local source, registration uses the device approval flow below. A deployment owner can set `SOHUB_LOCAL_PAIRING_SOURCE` to the designated source contact in the private development environment. The local thread offer then requires a unique active owner context, membership and enrollment rights for the matching actor and organization. The ordinary registry enforces device and access limits. Existing threads require a valid previous pairing. Other sources, inactive accounts, conflicting threads and revoked grants are refused. Unset the variable and recreate the web service to return to manual enrollment. Review previously granted links separately. Remote connectors still require their own enrollment. Check `tests/offers.php` and the WSL guide in [remote.md](remote.md).

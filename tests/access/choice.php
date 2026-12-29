@@ -50,3 +50,7 @@ $f->check($stored() === ['demand', 'final', 2], 'A renewal keeps the setting alr
 $choices->run('DELETE FROM sharing_choice WHERE context_id = ?', [$issued['host']]);
 $choose($issued['viewer'], 'explicit');
 $f->check($stored() === ['explicit', 'dialogue', 5], 'Another choice on the card is respected');
+
+if (in_array('--sharing', $argv, true)) {
+    require __DIR__.'/continuation.php';
+}
