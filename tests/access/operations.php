@@ -14,7 +14,13 @@ use Sowapps\SoHub\Protocol\Operation;
     $current = function () use ($call,$scope): ?array {
         $page = $call(Operation::History,$scope+['limit'=>1,'sessions'=>'continuous']);
         if (!array_key_exists('ongoing',$page)) throw new RuntimeException('Missing ongoing status');
-        return $page['ongoing'];
+        $work=$page['ongoing'];
+        if ($work && $work['state']!=='approved') {
+            $frozen = $work['reported_at'] ?? '';
+            if (!strtotime($frozen) || strtotime($frozen)>time()+1) throw new RuntimeException('Invalid report age');
+            unset($work['reported_at']);
+        }
+        return $work;
     };
     $accept = function () use ($call,$scope): void {
         foreach ($call(Operation::Inbox,$scope)['items'] as $item) {
@@ -31,7 +37,7 @@ use Sowapps\SoHub\Protocol\Operation;
     $f->check($current()===null && !array_key_exists('ongoing',$call(Operation::History,[])),
         'An empty conversation has no operation, unfiltered history has no summary');
     $f->check($reply($opening,'unsolicited')['isError'],'Progress does not grant initiative');
-    foreach ([$progress('approved'),$progress('running'),$progress('failed',['title'=>'Export']),
+    foreach ([$progress('approved'),$progress('running'),$progress('running',['title'=>'False date','reported_at'=>gmdate('c')]),$progress('failed',['title'=>'Export']),
         $progress('running',['title'=>"Two\nlines"]),$progress('running',['title'=>'Export','percent'=>101]),
         $progress('running',['title'=>'Export','label'=>' ']),$opening+['timing'=>'steer']] as $bad) {
         $call(Operation::Send,$to+['content'=>$bad],400);

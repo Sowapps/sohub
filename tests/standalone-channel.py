@@ -363,6 +363,15 @@ def interactive(directory, command):
 
 
 def main():
+    if not sys.argv[1:]:
+        contract = runpy.run_path(str(SERVER))
+        question = 'Où en est cette opération ?'
+        event = runpy.run_path(str(SERVER.with_name('exchange.py')))['incoming']
+        received = event(dict(channel='phone', message_id=PHONE, content=dict(type='text', version=1, text=question),
+                              reply_context={'id':OTHER}))
+        frame = contract['notification'](received)
+        assert frame['method'] == 'notifications/claude/channel'
+        assert frame['params'] == {'content':question,'meta':{'message':PHONE,'type':'mobile','quoted_message':OTHER}}
     local = HERE.parent/'local'
     with tempfile.TemporaryDirectory(dir=local if local.is_dir() else None) as name:
         directory = Path(name)

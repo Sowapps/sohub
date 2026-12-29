@@ -57,7 +57,8 @@ final readonly class OperationHistory
             WITH events AS MATERIALIZED (
                 SELECT m.id, m.source_id, m.target_id, m.created_at, m.in_reply_to,
                     d.state AS delivery, m.expires_at <= statement_timestamp() AS expired,
-                    m.content->'operation' AS report
+                    (m.content->'operation') || jsonb_build_object('reported_at',
+                        to_char(m.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"')) AS report
                 FROM message m
                 JOIN delivery_status d ON d.message_id=m.id AND d.organization_id=m.organization_id
                 JOIN allowed_contact a ON a.context_id=:context AND a.contact_id=:peer

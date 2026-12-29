@@ -119,6 +119,7 @@ function liveTerminal({frame,eligible,dialog,status,interval,viewport,img,zoom,t
             if (previous) URL.revokeObjectURL(previous);
             viewport.hidden = false;
             picture = {blob,at:new Date()};
+            if (failures) touch.say(t.terminalRestored);
             failures = 0;
             job = null;
             schedule();

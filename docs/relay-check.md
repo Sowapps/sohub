@@ -1,6 +1,8 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # Relay check
 
+`last_renderer_event` is the latest recognized transition in the last 32 KiB of the private relay log. A null result means no evidence. A timeout, renderer or pipe failure is independent of chat. The relay retries checks on its own. A `ready` transition means only the renderer passed its check. Confirm a fresh image in the live viewer. The diagnostic never emits log text or changes reload eligibility.
+
 `scripts/dev/relay-check.py` tells whether one [managed relay](links.md) is healthy, runs outdated code and can be reloaded. It changes nothing, sends no signal and never prompts.
 
 ```sh

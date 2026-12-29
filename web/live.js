@@ -132,10 +132,15 @@ function workSummary(chat) {
     if (!job) return detected ? {mode:'running', value:detected} : null;
     if (job.state === 'approved' && !job.pending && detected)
         return {mode:'running', value:detected, job};
-    const hold = job.plan_id && !job.pending && !(job.state==='waiting' && job.label) && wait;
+    const hold = !job.pending && !(job.state==='waiting' && job.label) && wait;
     const mode = !navigator.onLine ? 'offline' : hold ? 'waiting' : job.state;
     const stage = {approved:t.workApproved, running:t.workRunning, waiting:t.workWaiting}[job.state];
-    const value = [hold || job.label || stage, Number.isInteger(job.percent) ? job.percent+' %' : null,
+    const minutes = Math.floor((Date.now()+clockOffset-Date.parse(job.reported_at))/60000);
+    const overdue = minutes>=5;
+    const observed = detected || (state==='idle' ? t.activityIdle : null);
+    const value = [hold || (overdue ? wait || observed : job.label || stage),
+        !overdue && Number.isInteger(job.percent) ? job.percent+' %' : null,
+        overdue ? t.lastReportAge.replace('{minutes}',String(minutes)) : null,
         mode==='offline' ? t.offlineMessage : null].filter(Boolean).join(' · ');
     return {mode, value, job};
 }
@@ -166,6 +171,12 @@ function showWork(chat) {
 let quotaIdentity;
 function showActivity() {
     if (!active || blocked) return;
+    const stateNow = activityState(active.point);
+    if (stateNow==='permission') active.permissionVisible = true;
+    else if (active.permissionVisible && ['working','thinking','idle','draft','question','paused'].includes(stateNow)) {
+        active.permissionVisible = false;
+        touch.say(t.permissionCleared);
+    }
     showWork(active);
     explainHold(active.point);
     const data = active.point.activity;

@@ -1,5 +1,7 @@
 # Interface guide
 
+For ongoing work keep the last report age inside its bubble once five minutes have passed. Distinguish the fresh activity sample from the last authored report. Announce a return from a permission hold once and never infer approval from a disappearing prompt. See [session continuity](sessions-r33.html#live).
+
 ## [Session continuity](sessions-r33.html)
 
 Preserve the focused composer and the attachment strip. A keyboard image joins the strip once without moving the caret. Preserve plain text across rich input. Keep the current send control and do not display a formatting toolbar.

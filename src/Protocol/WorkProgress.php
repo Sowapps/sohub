@@ -25,6 +25,7 @@ final class WorkProgress
     {
         $uuid = ['type'=>'string','format'=>'uuid'];
         return ['type'=>['object','null'],'properties'=>self::FIELDS + [
+            'reported_at'=>['type'=>'string','format'=>'date-time'],
             'id'=>$uuid,'plan_id'=>$uuid,'pending'=>['type'=>'boolean'],'state'=>['enum'=>['approved','running','waiting']],
         ],'required'=>['id','title','state'],'additionalProperties'=>false];
     }

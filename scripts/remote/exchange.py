@@ -571,6 +571,8 @@ OPERATION = {
 }
 OPERATION_GUIDE = (
     'For authorized long work, update the activity bubble with sohub_post using message and operation. '
+    'Report at each change and at least every five minutes during long work. Include the last verified step '
+    'and what is next. A channel progress question needs a fresh update on the original work, never a second task. '
     'For a plan always set reply to the outer UUID of the received structured GO answer. '
     'Use state running with a short label naming the current step. When blocked use waiting, label the cause '
     'and give the reason and next action in message. Omit percent unless measured. '

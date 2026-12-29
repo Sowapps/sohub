@@ -220,6 +220,10 @@ Use `sohub_reactions` to check the exact message and your current revision. Use 
 
 ## Reporting a long operation
 
+Report the last verified step, the next check and the expected finish at each significant change and within five minutes during a long operation. Send a waiting update before a predictable wait. A client approval can suspend tool calls. The relay can still report a recognized permission prompt independently. A disappearing prompt proves neither approval nor completion.
+
+The mobile progress action is a correlated message on the existing route. An incoming Claude channel delivers it through MCP. A tools-only server has no inbound channel. Keep the existing terminal delivery for that case. A request never starts work. Update the original operation once, without sending a second progress message.
+
 **Use one `sohub_post` to update the activity bubble and tell the person what changed.** Include a readable `message` and an `operation` object in the same [authorized report](protocol/operations.md). For a plan, set `reply` to the outer UUID of the received structured GO answer every time. Never use the proposal, a quotation or an intermediate update as the parent. A report grants no approval or execution rights.
 
 In Codex and Claude, compare the fields your client offers with the server's `tools/list`. After the [usual routing checks](#session-tools), a successful `sohub_status` on an updated terminal bridge lists its loaded `sohub_post.operation` fields and `sohub_plan.plan.lots[].style` choices. The standalone Claude channel exposes the schemas through `tools/list` alone and requires a received mobile parent. A fresh one-shot server or an updated file cannot establish what an already running client offers. If the client lacks `operation`, report the gap and check the [permitted routes](#session-tools) before sending. Omit unsupported lot styles.

@@ -38,6 +38,18 @@ module.exports=async function ongoingTest(context,base) {
         ongoing={...job,state:'running',label:'Phase 2',percent:0};
         await page.evaluate(()=>syncHistory(false,true));
         assert.match(await status.innerText(),/Phase 2 · 0 %/);
+        const checks=await page.evaluate(()=>{
+            const now=Date.now()+clockOffset;
+            const chat={point:{activity:{state:'permission',observed_at:new Date(now).toISOString()}},
+                ongoing:{...active.ongoing,reported_at:new Date(now-310000).toISOString()}};
+            const held=workSummary(chat);
+            chat.point.activity.state='working';
+            const observed=workSummary(chat);
+            chat.point.activity.observed_at=new Date(now-20000).toISOString();
+            return [held,observed,workSummary(chat)];
+        });
+        const age=t.lastReportAge.replace('{minutes}','5');
+        assert.deepEqual(checks.map(item=>item.value),[t.activityPermission+' · '+age,t.activityWorking+' · '+age,age]);
         assert(await status.evaluate(node=>node.parentElement.id==='history' && !node.nextElementSibling
             && !node.closest('article')), 'Activity scrolls with the latest message without becoming a receipt');
         assert(await status.evaluate(node=>{
@@ -75,6 +87,19 @@ module.exports=async function ongoingTest(context,base) {
             showActivity();
         }, {state,client,age});
         for (const client of ['codex','claude']) {
+            const resume = await page.evaluate(client=>{
+                const notices=[];
+                const previous=touch.say;
+                touch.say=message=>notices.push(message);
+                try {
+                    for (const state of ['permission','permission','unknown','permission','working','working']) {
+                        active.point.activity={state,client,observed_at:new Date(Date.now()+clockOffset).toISOString()};
+                        showActivity();
+                    }
+                } finally { touch.say=previous; }
+                return notices;
+            },client);
+            assert.deepEqual(resume,[t.permissionCleared],'Report the end of one permission prompt once');
             await page.evaluate(job=>{active.ongoing={...job,pending:true};},job);
             await sample('permission',client);
             assert(await status.isDisabled());

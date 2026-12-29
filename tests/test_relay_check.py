@@ -108,6 +108,18 @@ class RelayCheckTest(unittest.TestCase):
         self.assertFalse(report['pairing']['recovery_frame'])
         self.assertEqual('idle', report['submissions'])
 
+    def test_renderer_transition_never_echoes_a_path_or_frame(self):
+        log = self.directory/'link.log'
+        self.file(log, 'Session registered.\nTerminal renderer timeout retry=2\nTerminal renderer private retry=5\n')
+        issue = inspect('alpha')
+        self.assertEqual('timeout', issue['last_renderer_event'])
+        self.assertNotIn('private', check['text'](issue))
+        self.assertTrue(issue['ready_for_reload'])
+        self.file(log, 'Terminal renderer timeout retry=2\nTerminal renderer ready retry=0\n')
+        self.assertEqual('ready', inspect('alpha')['last_renderer_event'])
+        log.chmod(0o644)
+        self.assertIsNone(inspect('alpha')['last_renderer_event'])
+
     def test_outdated_relay_stays_reloadable(self):
         os.utime(self.root / 'src/Link/A.php', (3000, 3000))
         report = inspect('alpha')

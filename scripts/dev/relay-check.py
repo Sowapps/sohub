@@ -6,6 +6,7 @@ Only fixed codes, booleans, durations and the chosen profile name are printed. A
 """
 import json
 import os
+import re
 from pathlib import Path
 import runpy
 import stat
@@ -22,6 +23,21 @@ RUNTIME = Path('/run/user')
 MARGIN = 180
 SUPERVISING = (b'_serve', b'_watch', b'_upgrade', b'_completed')
 USAGE = 'Usage: python3 -IB scripts/dev/relay-check.py NAME [--json]'
+
+
+def renderer_event(path):
+    """Last transition only. A successful check is not proof of a delivered frame."""
+    fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+    with os.fdopen(fd, 'rb') as stream:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            return None
+        stream.seek(max(0, info.st_size - 32768))
+        lines = stream.read(32768).split(b'\n')
+        for line in reversed(lines[int(info.st_size > 32768):-1]):
+            found = re.fullmatch(rb'Terminal renderer (timeout|renderer|input|output|start|pipes|unknown|ready) retry=(?:0|2|5|15|60)', line)
+            if found:
+                return found[1].decode('ascii')
 
 
 def attempt(call):
@@ -154,6 +170,7 @@ def inspect(name):
         return report
 
     controller = report['controller'] = attempt(lambda: G['state'](name))
+    report['last_renderer_event'] = attempt(lambda: renderer_event(directory / 'link.log'))
     need(controller == 'registered', 'controller_unknown' if controller is None else 'not_registered')
 
     pairing = report['pairing']
@@ -222,6 +239,8 @@ def text(report):
                                                 code(report['supervisor']['outdated'])),
              'deadline: ' + ('unknown' if remaining is None else
                              'passed' if remaining <= 0 else '%d min left' % (remaining // 60))]
+    if report.get('last_renderer_event'):
+        lines.append('last renderer event: ' + report['last_renderer_event'])
     if report['reasons']:
         lines.append('reasons: ' + ', '.join(report['reasons']))
     return '\n'.join(lines)

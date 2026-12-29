@@ -1,5 +1,9 @@
 # Long operations
 
+Since v1.2.0-r33 a visible report in `ongoing` includes the server creation time `reported_at` in UTC. The author cannot set it. A GO alone has no report time. After five minutes without a new report the phone shows the report age and only a fresh observation, without extrapolating a percentage. A permission prompt takes precedence over a running report. A later observed return is distinct from approval.
+
+The progress action preserves the message and parent identifiers through the configured inbound transport. See [channel proof](../../tests/standalone-channel.py) and [mobile checks](../../tests/access/ongoing.cjs).
+
 The visible conversation also projects a fresh working, thinking or blocked observation into the same indicator. This covers analysis before a plan exists. A sample alone opens session details and grants no right to request progress. A declared operation keeps its identity, title and measured progress. During plan work a fresh local permission request takes precedence over a generic stage. A reported wait with its own reason keeps that reason. A detected indicator disappears on idle, sample expiry or suspension. It never writes to the conversation or completes a declared operation.
 
 The [activity bubble](../design/activity-r31.html) stays beside the composer. Supply a short current label. For a wait, describe the actual cause and the next required action in the report text, with the cause in the label. Use a generic status only if no detail is available. Report waiting for input, a lost connection or a pending stop accurately. A request to stop needs confirmation. Publish a terminal report once to remove the live indication.
