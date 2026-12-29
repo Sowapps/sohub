@@ -5,8 +5,8 @@
 The handle and title both move the session sheet. Keep the content scrollable.
 Keep timing and conversation sharing together. Put actions above preferences
 and removal last. Reply by menu and by swipe both return to the composer on
-the same gesture. A new view takes no visible focus on Back. Loading and the
-current activity belong to the scrollable conversation. Keep activity distinct
+the same gesture. A new view takes no visible focus on Back. Loading stays above
+the log. Current activity scrolls with the conversation. Keep activity distinct
 from sent messages and preserve the reader's scroll position.
 
 Show selected reactions first, then recent and frequent choices. Browse the

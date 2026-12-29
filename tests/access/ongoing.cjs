@@ -40,6 +40,15 @@ module.exports=async function ongoingTest(context,base) {
         assert.match(await status.innerText(),/Phase 2 · 0 %/);
         assert(await status.evaluate(node=>node.parentElement.id==='history' && !node.nextElementSibling
             && !node.closest('article')), 'Activity scrolls with the latest message without becoming a receipt');
+        assert(await status.evaluate(node=>{
+            const log=node.parentNode;
+            node.focus({preventScroll:true});
+            log.moveBefore=undefined;
+            try {
+                renderChat();
+                return document.activeElement===node;
+            } finally { delete log.moveBefore; }
+        }), 'A browser without state-preserving moves retains keyboard focus');
         await status.tap();
         const ask=page.locator('#mediaDialog').getByRole('button',{name:t.askProgress});
         await ask.tap();

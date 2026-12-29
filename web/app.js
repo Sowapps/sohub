@@ -610,7 +610,11 @@ function renderChat() {
     // target or unread receipt. Preserve focus during a refresh.
     if (history.lastElementChild !== activity) {
         if (history.moveBefore) history.moveBefore(activity,null);
-        else history.append(activity);
+        else {
+            const restore = document.activeElement === activity;
+            history.append(activity);
+            if (restore) activity.focus({preventScroll:true});
+        }
     }
     if ($('#threadDrawer')?.open) questionRefresh(active);
     questionBoard.shortcut(active,history);

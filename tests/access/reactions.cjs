@@ -77,6 +77,10 @@ module.exports=async function reactions(context,base) {
         assert(await save.isDisabled());
         await all.tap();
         assert.equal(await groups.count(),9);
+        await page.emulateMedia({forcedColors:'active'});
+        assert.equal(await dialog.locator('.emojiGroups [aria-pressed=true]').evaluate(button=>
+            getComputedStyle(button).borderStyle),'double');
+        await page.emulateMedia({forcedColors:'none'});
         assert(await groups.evaluateAll(buttons=>buttons.every(b=>b.getBoundingClientRect().width>=44 && b.title)));
         assert.equal(await page.evaluate(()=>new Set(Object.values(emojiGroups).flat()).size),3944);
         for (const id of await page.evaluate(()=>Object.keys(emojiGroups))) {
