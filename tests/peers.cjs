@@ -5,11 +5,11 @@ const {spawn, execFileSync} = require('node:child_process');
 const {randomUUID} = require('node:crypto');
 const {mkdirSync, readFileSync} = require('node:fs');
 const {createConnection} = require('node:net');
-const {createInterface} = require('node:readline');
 const e = process.env;
+const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 
 function relay(contact, ledger=e.TEST_LEDGER) {
-    assert.match(contact, /^[0-9a-f-]{36}$/);
+    if (typeof contact!=='string' || !uuid.test(contact)) throw new Error('Invalid peer contact');
     const request = args => new Promise((resolve,reject) => {
         const upstream = createConnection(ledger+'/'+contact+'.sock');
         let output = '';
@@ -32,21 +32,80 @@ function relay(contact, ledger=e.TEST_LEDGER) {
     };
 }
 
+// The binding includes pane_current_command. The new-window receipt can
+// precede exec. Poll only that local observation, never the registration.
+async function waitForEditor(pane, observe) {
+    if (!/^%[0-9]+$/.test(pane)) throw new Error('Invalid fixture pane');
+    const until = performance.now()+2000;
+    for (let attempt=0;attempt<20 && performance.now()<until;attempt++) {
+        const [id,dead,command] = observe().split('|');
+        if (id!==pane || dead!=='0') throw new Error('Fixture pane changed or exited');
+        if (command==='sleep') return;
+        await new Promise(resolve=>setTimeout(resolve,25));
+    }
+    throw new Error('Fixture editor did not become ready');
+}
+
+// Keep this vocabulary aligned with tests/peer.php. Child output is private.
+function diagnostic(code) {
+    return ({
+        0:'clean exit', 2:'invalid invocation', 10:'bootstrap', 20:'pane binding', 30:'registration',
+        31:'registration binding lost', 32:'registration throttled', 33:'registration unavailable',
+        40:'reply setup', 50:'publisher socket', 60:'relay loop', 70:'session close',
+    })[code] || 'unexpected exit';
+}
+
+async function handshake(child,name,token,children,timeout=15000) {
+    const closed = new Promise(resolve=>child.once('close',code=>resolve(code)));
+    // A failed launch can close stdin before the write. The exit status is
+    // more informative than EPIPE and must still reach the test.
+    child.stdin.on('error',()=>{});
+    children.push(async ()=>{
+        child.stdin.end();
+        const stop = setTimeout(()=>child.kill('SIGKILL'),10000);
+        try { return await closed; } finally { clearTimeout(stop); }
+    });
+    let timer;
+    try {
+        return await new Promise((resolve,reject)=>{
+            const fail = reason => reject(new Error(name+' peer startup failed ('+reason+')'));
+            timer = setTimeout(()=>fail('timeout'),timeout);
+            child.once('error',()=>fail('launch'));
+            child.stdout.once('error',()=>fail('contact pipe'));
+            child.once('close',code=>fail(diagnostic(code)+', code '+code));
+            let line = '';
+            child.stdout.setEncoding('utf8').on('data',chunk=>{
+                if (line===null) return;
+                line+=chunk;
+                if (line.length<37 && !line.includes('\n')) return;
+                const id = line.slice(0,-1);
+                if (line.length===37 && line.endsWith('\n') && uuid.test(id)) resolve(id);
+                else fail('invalid contact frame');
+                line = null;
+            });
+            child.stdin.write(token+'\n');
+        });
+    } finally { clearTimeout(timer); }
+}
+
 // A separate private pane and relay for each simulated editor. Neither session
 // credential passes through this test driver. The host token goes only to stdin.
 async function startPeer(name, token, children) {
     const ledger = e.TEST_LEDGER+'/'+name;
     mkdirSync(ledger, {mode:0o700});
-    const pane = execFileSync('tmux', ['-S',e.TEST_SOCKET,'new-window','-d','-P','-F','#{pane_id}',
-        '-n',name,'exec sleep 180'], {encoding:'utf8',timeout:5000}).trim();
+    const mux = (...args)=>{
+        try {
+            return execFileSync('tmux',['-S',e.TEST_SOCKET,...args],{
+                encoding:'utf8',timeout:1000,stdio:['ignore','pipe','ignore'],
+            }).trim();
+        } catch { throw new Error(name+' fixture pane unavailable'); }
+    };
+    const pane = mux('new-window','-d','-P','-F','#{pane_id}','-n',name,'sleep','180');
+    await waitForEditor(pane,()=>mux('display-message','-p','-t',pane,'#{pane_id}|#{pane_dead}|#{pane_current_command}'));
     const env = Object.fromEntries(['PATH','PHPRC','PHP_INI_SCAN_DIR','LD_LIBRARY_PATH'].map(k=>[k,e[k]]));
-    const child = spawn('php', ['-d','openssl.cafile='+e.TEST_CERT,'tests/peer.php',
-        e.PORT,e.TEST_SOCKET,pane,ledger,name], {env, stdio:['pipe','pipe','inherit']});
-    const closed = new Promise(resolve=>child.once('close',resolve));
-    children.push(async ()=>{ child.stdin.end(); return closed; });
-    const output = createInterface({input:child.stdout})[Symbol.asyncIterator]();
-    child.stdin.write(token+'\n');
-    const id = (await output.next()).value;
+    const child = spawn('php', ['-d','display_errors=0','-d','log_errors=0','-d','openssl.cafile='+e.TEST_CERT,'tests/peer.php',
+        e.PORT,e.TEST_SOCKET,pane,ledger,name], {env, stdio:['pipe','pipe','ignore']});
+    const id = await handshake(child,name,token,children);
     return {id,call:relay(id,ledger)};
 }
 
@@ -155,11 +214,11 @@ async function exchange(phone, token) {
     } finally {
         const codes = await Promise.all(children.map(close=>close()));
         if (codes.some(code=>code!==0)) {
-            const cleanup = new Error('Peer relay failed to close cleanly: '+JSON.stringify(codes));
+            const cleanup = new Error('Peer relay close statuses: '+codes.map(code=>diagnostic(code)+' ('+code+')').join(', '));
             if (failure) throw new AggregateError([failure,cleanup],'Peer exchange and cleanup both failed');
             throw cleanup;
         }
     }
 }
 
-module.exports = {relay,exchange};
+module.exports = {relay,exchange,waitForEditor,handshake};

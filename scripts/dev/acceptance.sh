@@ -31,6 +31,10 @@ if in_part core; then
     step php tests/port-driver.php
     step php tests/channel.php
     step php tests/peer-notices.php
+    step node tests/peer-start.cjs
+    step node tests/dictation-edits.cjs
+    step php tests/explore-names.php
+    step php tests/agent-launcher.php
     step python3 -IB tests/architecture.py
     step python3 -IB tests/test_policy.py
     step python3 -IB tests/test_effort.py
@@ -73,6 +77,7 @@ if in_part access1; then
     step php tests/access.php --actions
     step node tests/access/launch-cache.cjs
     step node tests/access/form-schema.cjs
+    step node tests/editor-compact.cjs
     step php tests/forms-r27.php
     step python3 -IB tests/forms-r27.py
     step python3 -IB tests/task-bridges.py

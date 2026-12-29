@@ -155,6 +155,7 @@ case "$action" in
         node tests/access/background.cjs ;;
     activity) php tests/access.php --activity ;;
     peers)
+        node tests/peer-start.cjs
         php tests/access.php --agents
         php tests/peer-notices.php
         python3 -IB tests/workstation-exchange.py

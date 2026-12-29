@@ -272,6 +272,20 @@ def selection(root, args, env, replacement=None):
     return key
 
 
+def wait_for_fixture(tmux, pane, binary, log):
+    """Wait for the simulated client only. Never repeat a registration or input."""
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        status = sp.run([*tmux, 'display-message', '-p', '-t', pane,
+                         '#{pane_id} #{pane_dead} #{pane_pid}'], capture_output=True, text=True, timeout=2)
+        fields = status.stdout.split()
+        assert status.returncode == 0 and len(fields) == 3 and fields[:2] == [pane, '0'], 'Fixture pane lost'
+        if log.exists() and Path('/proc', fields[2], 'exe').resolve() == binary.resolve():
+            return
+        time.sleep(.08)
+    raise AssertionError('Fixture client did not open its log on the assigned pane within 10 seconds')
+
+
 def exercise(root, hub, mcp):
     # The kernel records the direct executable name and the process owns one open rollout.
     binary = root / 'codex'
@@ -282,11 +296,7 @@ def exercise(root, hub, mcp):
                             str(binary), '-IB', '-c',
                             'import sys,time; f=open(sys.argv[1],"w"); time.sleep(60)', str(log)], text=True).strip()
     try:
-        for _ in range(100):
-            if log.exists():
-                break
-            time.sleep(.02)
-        assert log.exists()
+        wait_for_fixture(tmux, pane, binary, log)
         ledger = root / 'ledger'
         ledger.mkdir(mode=0o700)
         key = root / 'host'
@@ -540,11 +550,7 @@ def channel_exercise(base, hub, mcp, lose_dispatch=False, terminal=False):
                             *([] if terminal else [str(ledger)])],
                            text=True).strip()
     try:
-        for _ in range(100):
-            if log.exists():
-                break
-            time.sleep(.03)
-        assert log.exists()
+        wait_for_fixture(tmux, pane, binary, log)
         env = {k:v for k,v in os.environ.items() if not k.startswith('SOHUB_')}
         env.update(HOME=str(root), SOHUB_ORIGIN=hub.origin, SOHUB_MCP_ORIGIN=mcp.origin)
         if not terminal:
