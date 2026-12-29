@@ -37,6 +37,49 @@ def unique(pairs):
     return fields
 
 
+def newest_log(folders, revision, suite):
+    """Include both checkouts. A tie, redirection or backdated change is inconclusive."""
+    require(re.fullmatch('[a-z0-9-]+', suite))
+    logs = {}
+    for folder in folders:
+        require(folder.resolve() == folder)
+        if not folder.exists():
+            continue
+        prefix = revision[:10]+'-'+suite+'-'
+        for path in folder.iterdir():
+            if path.name.startswith(prefix) and path.suffix in ('.log', '.attempt'):
+                require(path.is_file() and path.resolve() == path)
+                stat = path.stat()
+                logs[path] = (stat.st_ctime_ns, stat.st_mtime_ns)
+    require(logs)
+    newest = max(logs, key=logs.get)
+    require(newest.suffix == '.log' and all(c < logs[newest][0] and m < logs[newest][1]
+                                            for path, (c, m) in logs.items() if path != newest))
+    return newest
+
+
+def suite_stamp(path, revision, suite, context):
+    """Bind the entire private runner log, including its identity, to a release context."""
+    require(re.fullmatch('[a-f0-9]{64}', context))
+    before = path.stat()
+    raw = read(path)
+    lines = raw.splitlines()
+    require(lines and lines[0] == f'Start {revision} {suite}'.encode())
+    end = re.fullmatch(rb'End '+suite.encode()+rb' ([0-9]+)s exit 0', lines[-1])
+    require(end and before.st_ctime_ns == path.stat().st_ctime_ns)
+    identity = [revision, suite, context, path.name, before.st_ino, before.st_ctime_ns,
+                hashlib.sha256(raw).hexdigest()]
+    return int(end[1]), hashlib.sha256(json.dumps(identity).encode()).hexdigest()
+
+
+def reusable(folder, folders, revision, suite, context):
+    log = newest_log(folders, revision, suite)
+    require(log.parent == folder)
+    seconds, stamp = suite_stamp(log, revision, suite, context)
+    require(read(log.with_suffix('.proof')) == stamp.encode())
+    return seconds, stamp
+
+
 def release_checks(directory, record, revision):
     """Refuse a stale matrix or a later failed or interrupted required run."""
     review = record['review']
@@ -49,12 +92,21 @@ def release_checks(directory, record, revision):
     receipt = json.loads(raw, object_pairs_hook=unique)
     require(receipt['revision'] == revision and receipt['mode'] in ('release', 'stable')
             and receipt['failed'] == [] and receipt['checks'] and receipt['checks'] == review['checks'])
-    for suite in receipt['checks']:
-        require(re.fullmatch('[a-z0-9-]+', suite))
-        logs = [p for d in {directory.parent/'checks', path.parent} for p in d.glob(revision[:10]+'-'+suite+'-*.log')]
-        require(logs)
-        newest = max(logs, key=lambda p:p.stat().st_mtime_ns)
-        require(newest.resolve() == newest)
+    folders = {directory.parent/'checks', path.parent}
+    reused = receipt.get('reused', {})
+    require(isinstance(receipt['checks'], dict) and isinstance(reused, dict) and reused.keys() <= receipt['checks'].keys())
+    if reused:
+        require(receipt['mode'] == 'release' and not reused.keys() & set(receipt['retried']))
+        selected = receipt['selected']
+        require(isinstance(selected, list) and len(selected) == len(receipt['checks'])
+                and set(selected) == receipt['checks'].keys())
+        shares = runpy.run_path(str(Path(__file__).with_name('review.py')))['SHARES']
+        require({*shares, 'endurance'} <= receipt['checks'].keys())
+    for suite, seconds in receipt['checks'].items():
+        if suite in reused:
+            require(reusable(path.parent, folders, revision, suite, receipt['context']) == (seconds, reused[suite]))
+            continue
+        newest = newest_log(folders, revision, suite)
         with newest.open('rb') as handle:
             require(handle.readline() == f'Start {revision} {suite}\n'.encode())
             handle.seek(max(0,newest.stat().st_size-160))

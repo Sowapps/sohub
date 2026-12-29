@@ -212,3 +212,60 @@ with tempfile.TemporaryDirectory() as work:
     test(completed,phase='deploy',denied=True)
     test(regular+ship+delivery[2:]+opening+[dict(one[1],at=80)],denied=True)
 print('Untimed delivery requires every regular lot and preserves the final opening review.')
+
+# The receipt can name a prior success only while its exact log remains current
+# in both checkouts. An ordinary later success cannot silently replace it.
+with tempfile.TemporaryDirectory() as work:
+    folder = Path(work).resolve()
+    primary = folder/'checks'
+    checks = folder/'plan/work/local/checks'
+    primary.mkdir()
+    checks.mkdir(parents=True)
+    review = runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/dev/review.py'))
+    durations = dict.fromkeys([*review['SHARES'], 'endurance'], 2)
+    suite = 'archive-core'
+    context = 'b'*64
+    for key in durations:
+        log = checks/f'{head[:10]}-{key}-x.log'
+        log.write_text(f'Start {head} {key}\nEnd {key} 2s exit 0\n')
+        log.chmod(0o600)
+    log = checks/f'{head[:10]}-{suite}-x.log'
+    stamp = gate['suite_stamp'](log,head,suite,context)[1]
+    witness = log.with_suffix('.proof')
+    witness.write_text(stamp)
+    witness.chmod(0o600)
+    receipt = dict(revision=head, mode='release', failed=[], checks=durations, selected=list(durations),
+                   retried=[], context=context, reused={suite:stamp})
+
+    def accepts(**changes):
+        data = dict(receipt,**changes)
+        name = 'plan/work/local/checks/receipt.json'
+        record = dict(review=dict(matrix=name, matrix_digest=save(name,data), checks=data['checks']))
+        try:
+            gate['release_checks'](folder/'supervisor',record,head)
+            return True
+        except (ValueError, KeyError, OSError):
+            return False
+
+    assert accepts()
+    for change in (dict(mode='stable'), dict(retried=[suite]), dict(checks={suite:2}),
+                   dict(reused={'other':stamp}), dict(selected=[*durations, 'restore']),
+                   dict(checks=dict(durations, **{suite:3})),
+                   dict(context='d'*64), dict(reused={suite:'0'*64})):
+        assert not accepts(**change)
+    witness.write_text('broken')
+    assert not accepts()
+    witness.write_text(stamp)
+    assert accepts()
+    for target in (checks, primary):
+        for ending in ('', f'End {suite} 2s exit 1\n', f'End {suite} 2s exit 0\n'):
+            with tempfile.NamedTemporaryFile(dir=target, prefix=f'{head[:10]}-{suite}-', suffix='.log') as later:
+                later.write(f'Start {head} {suite}\n{ending}'.encode())
+                later.flush()
+                assert not accepts()
+        with tempfile.NamedTemporaryFile(dir=target, prefix=f'{head[:10]}-{suite}-', suffix='.attempt'):
+            assert not accepts()
+    assert accepts()
+    log.write_text(f'Start {head} {suite}\nchanged\nEnd {suite} 2s exit 0\n')
+    assert not accepts()
+print('Bound release logs, later runs and interrupted attempts in both checkouts passed.')

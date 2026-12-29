@@ -1,6 +1,14 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 29 December 2026 · Resuming release checks
+
+The operator approved retaining successful checks on a repeated candidate run. For both supervisors this replaces rerunning every selected suite after one failure. In the same approved checkout run `python3 -IB scripts/dev/work.py release` again. The [release matrix](../../scripts/dev/matrix.py) still selects the complete set under the usual lock. Its `Reused` line and the [private receipt](../../scripts/dev/README.md#acceptance-ledger) distinguish previous successes from this run's checks. Suite durations describe the underlying exercises. The total describes this invocation.
+
+Only a direct success in a finished release run can supply a private proof. The matrix compares the full commit, local approval record, host, client versions, exported environment, runtime, tool binaries, dependency files and caches before and after the checks. It records digests without copying environment values. Missing observations, changed inputs or a later attempt in either checkout require a fresh check. An input change during reuse stops the run. Review any retry separately. Work and stable runs always execute their selected suites. Historical receipts cannot supply proofs for reuse.
+
+The [delivery gate](../../scripts/dev/evidence.py) checks the selected suite list and the original logs of reused results again. Keep the existing review, approval, device and deployment checks. Run `python3 -IB tests/matrix.py` for twelve successes and a thirteenth suite that must run again. Run `python3 -IB tests/evidence.py` for altered logs, later failures and interrupted attempts.
+
 ## 29 December 2026 · Shared host acceptance
 
 The supervisor reduced [release concurrency](../../scripts/dev/README.md) after overlapping clients, browsers and the Android build delayed microphone input and exhausted test request budgets. Both supervisors use one client suite beside one application suite, or two application suites without clients. This replaces four simultaneous suites. Run `python3 -IB tests/matrix.py` to check the limits and retry policy. Keep every selected suite and its result. Check the release receipt for each retry and separate device evidence from simulations. A concurrent turn during the cancellation exercise led to a further restriction. Run the five-client terminal exercise by itself. For the other suites keep the two lanes. The fixture waits for the initial text to appear before pressing Enter once.

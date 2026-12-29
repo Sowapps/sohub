@@ -14,19 +14,23 @@ A failed suite runs once more, alone. The summary names it, so that an unstable 
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, nullcontext
 import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import runpy
+import shutil
 import subprocess as sp
 import sys
+import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
 CHECKS = ROOT/'local/checks'
 PROOF = CHECKS/'clients.json'
 SHARES = runpy.run_path(str(ROOT/'scripts/dev/review.py'))['SHARES']
+EVIDENCE = runpy.run_path(str(ROOT/'scripts/dev/evidence.py'))
 OTHERS = ('restore', 'console')
 CLIENTS = ('codex', 'claude', 'terminal', 'outage')
 # Seconds measured on 25 December 2026. Only the order depends on them.
@@ -62,6 +66,87 @@ def changed(since):
     return git('diff', '--name-only', since, 'HEAD').splitlines()
 
 
+def runtime(env):
+    """Observe the runner's exported environment privately, before its per-test workspaces."""
+    command = 'if [[ -f local/runtime/env.sh ]]; then source local/runtime/env.sh; export SOHUB_TEST_PREFIX="$ROOT"; fi; env -0'
+    raw = sp.check_output(['bash', '-euc', command], cwd=ROOT, env=env, stderr=sp.PIPE, timeout=20)
+    return dict(item.split('=', 1) for item in raw.decode().split('\0') if item)
+
+
+def dependencies(env):
+    """Resolve the actual tools, installed libraries, offline packages and browser cache."""
+    paths = [ROOT/'composer.lock', ROOT/'composer.json', ROOT/'vendor', Path('/var/lib/dpkg/status')]
+    for tool in ('bash', 'python3', 'git', 'tmux', 'php', 'composer', 'node', 'playwright', 'nginx',
+                 'initdb', 'pg_ctl', 'createdb', 'psql', 'codex', 'claude'):
+        binary = shutil.which(tool, path=env['PATH'])
+        if not binary:
+            raise ValueError()
+        binary = Path(binary).resolve(strict=True)
+        paths.append(binary)
+        if tool == 'playwright':
+            paths.append(binary.parent)
+            if not (binary.parent/'node_modules/playwright-core').is_dir():
+                paths.append(binary.parent.parent/'playwright-core')
+    cache = sp.check_output(['composer', '--no-plugins', '--no-scripts', 'config', 'cache-files-dir', '--absolute'],
+                            cwd=ROOT, env=dict(env, COMPOSER_DISABLE_NETWORK='1'), timeout=20, text=True, stderr=sp.PIPE)
+    paths.append(Path(cache.strip()))
+    paths.append(Path(env.get('PLAYWRIGHT_BROWSERS_PATH', Path(env['HOME'])/'.cache/ms-playwright')))
+    for optional in (ROOT/'local/runtime/env.sh', ROOT/'local/runtime/root', ROOT/'node_modules', Path('/etc/php')):
+        if os.path.lexists(optional):
+            paths.append(optional)
+    return paths
+
+
+def inventory(paths):
+    """Include input bytes and file identities even if the caller restores modification times."""
+    digest, seen = hashlib.sha256(), set()
+    roots = {path.resolve(strict=True) for path in paths}
+    if roots & {Path('/'), Path.home()}:
+        raise ValueError()
+
+    def visit(path):
+        resolved = path.resolve(strict=True)
+        info = resolved.stat()
+        digest.update(json.dumps([str(path), str(resolved), info.st_dev, info.st_ino, info.st_size,
+                                  info.st_mode, info.st_mtime_ns, info.st_ctime_ns]).encode())
+        if resolved in seen:
+            return
+        seen.add(resolved)
+        if resolved.is_dir():
+            if not any(resolved.is_relative_to(root) for root in roots):
+                raise ValueError()
+            for entry in sorted(resolved.iterdir()):
+                visit(entry)
+        elif resolved.is_file():
+            with resolved.open('rb') as stream:
+                for block in iter(lambda: stream.read(1024*1024), b''):
+                    digest.update(block)
+        else:
+            raise ValueError()
+        if info.st_ctime_ns != resolved.stat().st_ctime_ns:
+            raise ValueError()
+
+    for path in paths:
+        if not path.is_absolute():
+            raise ValueError()
+        visit(path)
+    return digest.hexdigest()
+
+
+def release_context(head, env, current):
+    """A missing observation disables reuse. Never write environment values into evidence."""
+    try:
+        if not all(current.get(key) for key in ('codex', 'claude')):
+            return None
+        scope = EVIDENCE['read'](ROOT/'local/supervisor/active.json')
+        effective = runtime(env)
+        inputs = [str(ROOT), head, hashlib.sha256(scope).hexdigest(), os.uname(), sys.version,
+                  current, env, effective, inventory(dependencies(effective))]
+        return hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
+    except (OSError, ValueError, KeyError, RuntimeError, sp.SubprocessError):
+        return None
+
+
 def clients_due(proof, current):
     """Why the real clients must run again, or None when their last success still covers this revision."""
     if not proof or not all(current.values()):
@@ -91,31 +176,49 @@ def choose(mode, since, proof, current):
     return sorted(suites, key=lambda name: -COST[name]), due or 'real clients still covered by '+proof['revision'][:10]
 
 
-def run(suite, env, head):
+def run(suite, env, head, observed=None):
     """Only the record written by this very run counts, for the revision chosen at the start."""
+    CHECKS.mkdir(parents=True, mode=0o700, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=CHECKS, prefix=f'{head[:10]}-{suite}-', suffix='.attempt', delete=False):
+        pass  # Even a runner interrupted before it creates a log invalidates earlier evidence.
     former = set(CHECKS.glob(f'*-{suite}-*.log'))
-    code = sp.run(['bash', 'scripts/dev/checks.sh', suite], cwd=ROOT, env=env, stdin=sp.DEVNULL, stdout=sp.DEVNULL, stderr=sp.DEVNULL).returncode
+    result = sp.run(['bash', 'scripts/dev/checks.sh', suite], cwd=ROOT, env=env, stdin=sp.DEVNULL,
+                    stdout=sp.PIPE, stderr=sp.DEVNULL)
     logs = [path for path in CHECKS.glob(f'{head[:10]}-{suite}-*.log') if path not in former]
-    lines = logs[0].read_text(errors='replace').splitlines() if len(logs) == 1 else []
-    end = lines[-1] if lines and lines[0] == f'Start {head} {suite}' else f'End {suite} without a record for this revision'
+    # The supervision hook can print its own confirmation before the runner's line.
+    owned = (len(logs) == 1 and logs[0].resolve() == logs[0] and logs[0].is_file()
+             and result.stdout.splitlines()[-1:] == [f'Run {logs[0].stem}'.encode()])
+    lines = logs[0].read_text(errors='replace').splitlines() if owned else []
+    valid = (lines and lines[0] == f'Start {head} {suite}'
+             and re.fullmatch(rf'End {suite} [0-9]+s exit {result.returncode}', lines[-1]))
+    end = lines[-1] if valid else f'End {suite} without a record for this revision'
     print(time.strftime('%H:%M:%S'), end, flush=True)
-    return code == 0 and end.endswith(' exit 0')
+    if not valid or result.returncode:
+        return False
+    if observed is not None:
+        context, passed = observed
+        try:
+            passed[suite] = logs[0], EVIDENCE['suite_stamp'](logs[0], head, suite, context)[1]
+        except (ValueError, OSError):
+            pass
+    return True
 
 
-def execute(suites, env, head):
+def execute(suites, env, head, observed=None):
     # Each terminal suite already runs multiple clients and browsers. Overlapping
     # them on the shared host delays input and can exhaust the local admission window.
     # Terminal already runs five independent sessions. Reserve the host lane
     # until their teardown completes, including when there are no other clients.
     failed = []
-    if 'terminal' in suites and not run('terminal', env, head):
+    args = (env, head, observed) if observed is not None else (env, head)
+    if 'terminal' in suites and not run('terminal', *args):
         failed.append('terminal')
     slow = [name for name in suites if name in CLIENTS and name != 'terminal']
     quick = [name for name in suites if name not in CLIENTS]
     with ThreadPoolExecutor(1) as real, ThreadPoolExecutor(1 if slow else 2) as app:
-        jobs = {name: (real if name in CLIENTS else app).submit(run, name, env, head) for name in [*slow, *quick]}
+        jobs = {name: (real if name in CLIENTS else app).submit(run, name, *args) for name in [*slow, *quick]}
         failed.extend(name for name, job in jobs.items() if not job.result())
-    unstable = [name for name in failed if run(name, env, head)]
+    unstable = [name for name in failed if run(name, *args)]
     return [name for name in failed if name not in unstable], unstable
 
 
@@ -141,30 +244,77 @@ def main(args):
     if git('status', '--porcelain'):
         raise SystemExit('Commit first. Only a committed revision can be tested.')
     since = git('rev-parse', args[1] if len(args) == 2 else 'origin/main') if args[0] == 'work' else ''
-    proof = json.loads(PROOF.read_text()) if PROOF.is_file() else None
-    current = versions()
-    suites, reason = choose(args[0], since, proof, current)
-    print(len(suites), 'suites ·', reason, '·', ' '.join(suites), flush=True)
-    if dry or not suites:
-        return 0
     lock = nullcontext()
-    if args[0] != 'work':
+    supervisor = ROOT
+    if not dry and args[0] != 'work':
         source = sp.run(['git','config','--local','--get','sohub.supervisorRoot'], cwd=ROOT, capture_output=True, text=True)
         if source.returncode not in (0, 1):
             raise SystemExit('Cannot locate the supervisor checkout.')
-        lock = exclusive_release(source.stdout.strip() or ROOT)
+        supervisor = Path(source.stdout.strip() or ROOT)
+        lock = exclusive_release(supervisor)
     with lock:
-        return verify(args[0], suites, current)
+        head = git('rev-parse', 'HEAD')
+        proof = json.loads(PROOF.read_text()) if PROOF.is_file() else None
+        current = versions()
+        suites, reason = choose(args[0], since, proof, current)
+        print(len(suites), 'suites ·', reason, '·', ' '.join(suites), flush=True)
+        if dry or not suites:
+            return 0
+        return verify(args[0], suites, current, head, {CHECKS, supervisor/'local/checks'})
 
 
-def verify(mode, suites, current):
-    head = git('rev-parse', 'HEAD')
+def covered(folders, head, suites, context):
+    results = {}
+    if context:
+        for suite in suites:
+            try:
+                results[suite] = EVIDENCE['reusable'](CHECKS, folders, head, suite, context)
+            except (OSError, ValueError, RuntimeError):
+                continue
+    return results
+
+
+def remember(folders, head, context, passed, unstable):
+    """Only direct successes, on the same inputs before and after the matrix."""
+    for suite, (log, stamp) in passed.items():
+        if suite in unstable:
+            continue
+        try:
+            if (log == EVIDENCE['newest_log'](folders, head, suite)
+                    and EVIDENCE['suite_stamp'](log, head, suite, context)[1] == stamp):
+                with os.fdopen(os.open(log.with_suffix('.proof'), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w') as proof:
+                    proof.write(stamp)
+        except (OSError, ValueError, RuntimeError):
+            continue
+
+
+def verify(mode, suites, current, head, folders):
     env = dict(os.environ, SOHUB_ENDURANCE='180' if mode == 'stable' else '20')
     began = time.time()
-    failed, unstable = execute(suites, env, head)
-    if git('rev-parse', 'HEAD') != head:
-        raise SystemExit('The revision changed during the run. Nothing is proven.')
-    if set(CLIENTS) <= set(suites) and not set(CLIENTS) & set(failed):
+    if mode == 'release':
+        # Check before loading the private runtime, even if no suite needs to start.
+        sp.run([sys.executable, '-IB', 'scripts/dev/authority.py', '--hook', 'verify'],
+               cwd=ROOT, check=True, stdout=sp.DEVNULL)
+    context = release_context(head, env, current) if mode == 'release' else None
+    reused = covered(folders, head, suites, context)
+    if reused:
+        print('Reused', context, *(name+'='+stamp for name, (_, stamp) in reused.items()), flush=True)
+        for name, (seconds, _) in reused.items():
+            print(time.strftime('%H:%M:%S'), f'End {name} {seconds}s exit 0', flush=True)
+    passed = {}
+    failed, unstable = execute([name for name in suites if name not in reused], env, head,
+                               (context, passed) if context else None)
+    if git('rev-parse', 'HEAD') != head or git('status', '--porcelain'):
+        raise SystemExit('The checkout changed during the run. Nothing is proven.')
+    if context:
+        if release_context(head, env, versions()) != context:
+            if reused:
+                raise SystemExit('Release inputs changed during reuse. Run the matrix again.')
+        else:
+            if covered(folders, head, reused, context) != reused:
+                raise SystemExit('Release evidence changed during reuse. Run the matrix again.')
+            remember(folders, head, context, passed, unstable)
+    if set(CLIENTS) <= set(suites) and not failed and not set(CLIENTS) & set(unstable):
         PROOF.write_text(json.dumps(dict(revision=head, versions=current)))
     print('Finished in %d s · failed %s · passed only alone %s' % (time.time()-began, ' '.join(failed) or 'none', ' '.join(unstable) or 'none'))
     return 1 if failed else 0

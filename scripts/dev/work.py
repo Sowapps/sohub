@@ -103,7 +103,20 @@ def summary(text, code):
         return None
     done = {}
     repeats = set()
+    extra = {}
     for line in lines[1:-1]:
+        if line.startswith('Reused '):
+            if done or extra:
+                return None
+            match = re.fullmatch(r'Reused ([0-9a-f]{64})((?: [a-z0-9-]+=[0-9a-f]{64})+)', line)
+            if not match:
+                return None
+            pairs = match[2].split()
+            reused = dict(item.split('=') for item in pairs)
+            if not reused.keys() <= set(names) or len(pairs) != len(reused):
+                return None
+            extra = dict(context=match[1], reused=reused, selected=names)
+            continue
         found = re.fullmatch(r'\d\d:\d\d:\d\d End ([a-z0-9-]+) (\d+)s exit (-?\d+)', line)
         if not found:
             return None
@@ -121,10 +134,10 @@ def summary(text, code):
     for group, actual in ((2,failed),(3,unstable)):
         if sorted(finish[group].split()) != (actual or ['none']):
             return None
-    if bool(code) != bool(failed):
+    if bool(code) != bool(failed) or set(extra.get('reused', {})) & (set(failed) | repeats):
         return None
     return dict(seconds=int(finish[1]), failed=failed, retried=unstable,
-                checks={name: row[0] for name,row in done.items()})
+                checks={name: row[0] for name,row in done.items()}, **extra)
 
 
 def run(root, record, mode):
@@ -154,6 +167,7 @@ def run(root, record, mode):
         json.dump(data,receipt)
     print(revision[:10], mode, len(data['checks']), 'suites', data['seconds'], 's',
           'failed', ','.join(data['failed']) or 'none', 'retried', ','.join(data['retried']) or 'none',
+          'reused', ','.join(data.get('reused', {})) or 'none',
           'evidence',log.name)
     return status
 
