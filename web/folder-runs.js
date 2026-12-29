@@ -383,7 +383,24 @@ function folderRuns(place, locationsChanged) {
             invalidate();
         }
     }
-    const resume = () => invalidate();
+    // The session drawer borrows the directory while this panel cannot refresh.
+    // Remove names and their copy action before navigation, then verify access
+    // again on return, even if the same folder and receipt are still selected.
+    function conceal() {
+        ++serial;
+        live = false;
+        lastDetail = null;
+        results.replaceChildren();
+        controls();
+    }
+    document.addEventListener('sohub-navigating', () => {
+        conceal();
+        queueMicrotask(() => {
+            root.hidden = !!active;
+            if (!active) invalidate();
+        });
+    });
+    const resume = () => document.hidden ? conceal() : invalidate();
     document.addEventListener('visibilitychange', resume);
     document.addEventListener('resume', resume);
     window.addEventListener('offline', () => { warning.textContent = t.offlineMessage; invalidate(); });

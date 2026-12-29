@@ -39,3 +39,4 @@
 #placeFilter .folderRuns .runHidden input { width:20px; height:20px; min-height:20px; order:-1; flex:none }
 .folderRuns input[type=search] { width:100% }
 .folderRuns .runResults:empty { display:none }
+.folderRuns[hidden], #sessionDrawer .folderRuns { display:none }

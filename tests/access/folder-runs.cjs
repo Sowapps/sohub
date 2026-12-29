@@ -32,7 +32,7 @@ async function exercise(browser) {
         + '<section id="folderAgents"><p></p><div></div></section></details><div id="rows"></div><p id="placeStatus"></p>'
         + '<script src="/folder-runs.js"></script><script src="/sessions.js"></script><script>'
         + 'const t='+JSON.stringify(t)+',rights='+JSON.stringify(rights)+',scope="workshop",clockOffset=0,retryAt=0;'
-        + 'const startRead=()=>0,lateRead=()=>false,view="contacts",active=null,blocked=false;'
+        + 'const startRead=()=>0,lateRead=()=>false,view="contacts",blocked=false;let active=null;'
         + 'const element=(tag,text,css="")=>Object.assign(document.createElement(tag),{textContent:text,className:css});'
         + 'const select=p=>window.opened=p.id,currentSession=async id=>({id});'
         + 'const touch={copy:async text=>{window.copied=text;return true},say:text=>window.notice=text};'
@@ -211,9 +211,17 @@ async function exercise(browser) {
         listing = ['.visible.md'];
         await refresh();
         await names.waitFor();
+        const navigate = value => page.evaluate(next => {
+            document.dispatchEvent(new Event('sohub-navigating'));
+            active = next;
+        },value);
+        await navigate({});
+        assert(!await panel.isVisible());
+        assert.equal(await names.count(),0);
+        assert.equal(await button(t.runCopy).count(),0);
         denied = true;
         delete target.hidden_names;
-        await refresh();
+        await navigate(null);
         await panel.getByText(t.runDenied).waitFor();
         assert.equal(await names.count(),0);
         assert(await hidden.isDisabled() && !await hidden.isChecked());
