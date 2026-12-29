@@ -23,7 +23,7 @@ Ordinary JSON, inline code and fenced examples remain literal. **Show plain text
 
 ## External links in messages
 
-Use **Open in browser** beside an ordinary external link for one visit. **Open links in the browser** in personal settings applies this choice to subsequent taps. The browser stores only the switch for the signed-in person on this device. Both options require a deliberate tap or keyboard activation. A message on its own cannot trigger a request.
+Enable **Open links in the browser** in personal settings to use the browser for ordinary external links. The browser stores only the switch for the signed-in person on this device. Navigation requires a deliberate tap or keyboard activation. A message on its own cannot trigger a request.
 
 The web client passes the complete eligible HTTP or HTTPS destination to the Android adapter, including a simple section anchor. Same-host navigation, sign-in routes, recognized credential parameters, protected downloads and structured actions keep their normal handling. An accepted handoff confirms only the request. When the adapter is missing or refuses, SoHub requests a new tab without an opener or referrer. The browser and operating system decide what opens.
 

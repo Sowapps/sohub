@@ -1,0 +1,63 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Pilotage de jour</title>
+<link rel="stylesheet" href="../../web/app.css">
+<style>
+body {display:block;padding:14px;background:var(--floor)}
+main {width:min(100%,440px);margin:auto;display:grid;gap:14px}
+section {padding:16px;border-radius:20px;background:var(--surface);border:1px solid var(--line);display:grid;gap:12px}
+h1,h2,p {margin:0} h1 {font-size:1.15rem} h2 {font-size:1rem}
+small {color:var(--muted)} .row {display:flex;align-items:center;gap:8px}
+.row button {flex:1;padding:8px 4px;color:var(--primary);background:var(--soft)}
+button {display:flex;gap:6px;justify-content:center;align-items:center;min-height:44px;font-size:.94rem;border-radius:12px;border:1px solid var(--line)}
+.row .cancel {color:var(--critical);background:var(--danger)}
+svg {width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
+summary {cursor:pointer;padding:10px 0}
+a {color:var(--primary);text-decoration:underline}
+section div.card {margin:0;padding:12px;background:var(--thread);display:grid;gap:6px}
+button:disabled {background:var(--shade);color:var(--muted);opacity:1}
+#return {padding:10px;color:var(--primary);background:var(--soft)}
+#state {color:var(--success);font-size:.875rem}
+[hidden]{display:none}
+</style>
+<main>
+<h1>SoHub · Session</h1>
+<section><strong>ADP SoHub Codex</strong><small>Quota restant · Semaine 53 %</small>
+<div class="row"><button id="terminal"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg>Terminal</button>
+<button class="cancel"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg>Annuler</button></div>
+<small id="state" role="status">Disponible</small>
+<details><summary>Réglages de la session</summary>Moment de l’intervention · Automatique</details>
+</section>
+<section id="chat"><h2>Messages</h2><p>Consulte le <a href="#plan">plan de nuit</a> ou le <a href="#actions">suivi</a>.</p>
+<small>Les liens suivent ton choix dans les paramètres.</small></section>
+<section id="actions"><h2>Actions</h2><button id="track">Plan de nuit · Suivi</button></section>
+<section id="plan" hidden>
+<div class="row"><button id="return" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></button><strong>Suivi · Plan de nuit</strong></div>
+<small>Dernière version reçue à 18 h 30</small>
+<div class="card"><strong>Aperçu · Travail de nuit</strong>
+<p>Dictée et arborescences</p>
+<button disabled>GO</button>
+<small>Consultation uniquement. Demande une version à valider pour démarrer.</small></div>
+<button id="update">Demander une actualisation</button>
+<button disabled>Programmer à 23 h</button>
+<small>Le réveil de cette session n’est pas disponible.</small>
+</section>
+</main>
+<script>
+const find = id => document.getElementById(id);
+let origin;
+function view(open) {
+ if(open) origin=scrollY;
+ find('actions').hidden=open;
+ find('plan').hidden=!open;
+ if(open) find('plan').scrollIntoView();
+ else scrollTo(0,origin);
+}
+find('track').onclick=()=>view(true);
+document.querySelector('[href="#plan"]').onclick=e=>{e.preventDefault();view(true)};
+find('return').onclick=()=>view(false);
+find('update').onclick=e=>{e.target.disabled=true;e.target.textContent='Actualisation demandée'};
+find('terminal').onclick=()=>find('state').textContent='Terminal · Démonstration';
+document.querySelector('.cancel').onclick=()=>find('state').textContent='Annulation · Démonstration';
+</script></html>

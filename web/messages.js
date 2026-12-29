@@ -34,24 +34,16 @@ const messageView = (() => {
                 if (/token|secret|passw|credential|auth|sign|key|session|sso|redirect|^(sig|code|state|ticket|expires|nonce|phone)$/i.test(key)) return;
             }
         } catch { return; }
-        const once = element('button','','openBrowser');
-        once.type = 'button';
-        once.setAttribute('aria-label',t.openBrowser);
-        once.setAttribute('aria-description',url.host);
-        once.title = t.openBrowser+' · '+url.host;
-        link.after(once);
         function open(event) {
             if (!event.isTrusted || event.defaultPrevented || event.button!==0 || event.metaKey || event.ctrlKey
                 || event.shiftKey || event.altKey || link.href!==url.href || link.hasAttribute('download')) return;
-            if (event.currentTarget===link && !document.documentElement.hasAttribute('data-browser-links')) return;
+            if (!document.documentElement.hasAttribute('data-browser-links')) return;
             try {
                 if (phone.openBrowser?.(url.href)===true) return event.preventDefault();
             } catch { /* The original web destination remains usable. */ }
-            if (event.currentTarget===once) window.open(url.href,'_blank','noopener,noreferrer');
             touch.say(t.browserFallback);
         }
         link.addEventListener('click',open);
-        once.addEventListener('click',open);
     }
 
     // Buttons are structured data, never directives parsed out of Markdown.

@@ -23,7 +23,7 @@ review only while the request is current. See [browser alerts](../protocol/alert
 
 Preserve the focused composer and the attachment strip. A keyboard image joins the strip once without moving the caret. Preserve plain text across rich input. Keep the current send control and do not display a formatting toolbar.
 
-Use the existing live status line for an automatic retry, with the reason and delay. Pause, closure or withdrawal stops it. A brief incident should not fill the conversation with copies. Use the activity entry for the current cause. Separate name and lifecycle in peer history. Put connection differences and quota provenance in session details, with explicit unavailable, old and exhausted states. Keep external link preference in personal settings and the one-time choice near the link. Copy only the text inside a code block.
+Use the existing live status line for an automatic retry, with the reason and delay. Pause, closure or withdrawal stops it. A brief incident should not fill the conversation with copies. Use the activity entry for the current cause. Separate name and lifecycle in peer history. Put connection differences and quota provenance in session details, with explicit unavailable, old and exhausted states. Keep external link preference in personal settings and keep ordinary links inline. Copy only the text inside a code block.
 
 ## [Live comment dictation](voice-r32.html)
 
@@ -270,3 +270,7 @@ Prepare the five newest messages on a fresh directory observation, even if anoth
 ## [One task from every entry point](tasks-r29.html#request)
 
 Show the latest existing request for this action version separately from the form for a new one. The receipt, question, result and drawer open the same current tracking view. Changing screens or inspecting a result never sends a request. Preserve the focused field while the revision is unchanged. When another screen answers, replace the stale editor with the accepted response. A refusal removes the detail, including values and controls.
+
+## [Session controls and read-only plans](pilotage-r36.html)
+
+Render message links inline. The user's external link preference applies to the original link. Keep protected destinations on their existing path. Place compact terminal and cancel controls beside each other close to quota, ahead of settings. Hide unsupported controls. Keep the tracking caller and its reading position on Back. A consultation shows the latest known result with its age. Requesting an update is a separate gesture. A preview keeps a visibly disabled GO with its reason directly below. Unavailable scheduling explains why, without offering a false confirmation.

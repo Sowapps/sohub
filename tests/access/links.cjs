@@ -14,7 +14,6 @@ module.exports = async function links(context,base) {
     const address = 'https://outside.example/report?v=33#details';
     const messages = base+'/app/', preferences = base+'/app/access';
     const toggle = settings.getByRole('switch',{name:copy.browserLinks});
-    const once = page.getByRole('button',{name:copy.openBrowser,exact:true});
     const link = page.getByRole('link',{name:'Report',exact:true});
     const observed = () => page.evaluate(()=>window.linkTest);
     try {
@@ -28,7 +27,7 @@ module.exports = async function links(context,base) {
             const host = document.createElement('article');
             host.id = 'linkTestBody';
             const text = [
-                '[Report]('+address+')',
+                '[Report]('+address+'), [Appendix](https://outside.example/info).',
                 '[Internal]('+location.origin+'/app/)',
                 '[Signed](https://outside.example/a?token=private)',
                 '[Login](https://outside.example/oauth2/authorize)',
@@ -48,25 +47,16 @@ module.exports = async function links(context,base) {
                 event.preventDefault();
             });
         },address);
-        assert.equal(await once.count(),1);
-        assert.equal(await page.locator('#linkTestBody a').count(),8);
+        assert.equal(await page.locator('#linkTestBody button').count(),0);
+        assert.equal(await page.locator('#linkTestBody a').count(),9);
         assert.equal(await page.locator('#linkTestBody a[download]').count(),1);
-        assert(!(await page.locator('#linkTestBody').textContent()).includes(copy.openBrowser));
-        assert((await once.boundingBox()).height>=44);
+        assert.match(await page.locator('#linkTestBody').textContent(),/Report, Appendix\./);
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         await link.tap();
-        await once.evaluate(node=>node.click());
         assert.deepEqual((await observed()).native,[]);
-        await once.tap();
-        assert.deepEqual((await observed()).native,[address]);
-        assert.equal(await toggle.getAttribute('aria-checked'),'false');
-        await page.evaluate(()=>{window.linkTest.accept=false;});
-        await once.press('Enter');
-        assert.deepEqual((await observed()).tabs,[[address,'_blank','noopener,noreferrer']]);
-        await page.getByText(copy.browserFallback,{exact:true}).waitFor();
-
+        assert.equal((await observed()).prevented.at(-1),false);
         await toggle.click();
-        await once.waitFor({state:'hidden'});
+        await page.waitForSelector('html[data-browser-links]');
         await settings.reload();
         assert.equal(await toggle.getAttribute('aria-checked'),'true');
         await page.evaluate(()=>{window.linkTest.accept=true;});
@@ -76,10 +66,11 @@ module.exports = async function links(context,base) {
         for (const other of await page.locator('#linkTestBody a').all()) {
             if (await other.getAttribute('href') !== address) await other.click();
         }
-        assert.deepEqual((await observed()).native,[address,address,address]);
-        assert.equal((await observed()).prevented.filter(Boolean).length,1);
+        assert.deepEqual((await observed()).native,[address,'https://outside.example/info']);
+        assert.equal((await observed()).prevented.filter(Boolean).length,2);
         await page.evaluate(()=>{window.linkTest.accept=false;});
         await link.tap();
+        await page.getByText(copy.browserFallback,{exact:true}).waitFor();
         assert.equal((await observed()).prevented.at(-1),false);
         assert(await link.evaluate(node=>node.matches('[target="_blank"][rel~="noopener"][rel~="noreferrer"]')));
 
@@ -93,7 +84,7 @@ module.exports = async function links(context,base) {
         await settings.unroute(preferences);
         await settings.reload();
         await toggle.click();
-        await once.waitFor();
+        await page.waitForSelector('html:not([data-browser-links])');
         await settings.evaluate(()=>{
             const write = Storage.prototype.setItem;
             Storage.prototype.setItem = function(key,value) {
@@ -105,6 +96,6 @@ module.exports = async function links(context,base) {
         assert.equal(await toggle.getAttribute('aria-checked'),'false');
         assert(await settings.getByText(copy.browserUnsaved,{exact:true}).isVisible());
         assert.deepEqual(errors,[]);
-        console.log('One-time and per-user external links, protected destinations and new-tab fallback passed.');
+        console.log('Inline per-user external links, protected destinations and new-tab fallback passed.');
     } finally { await page.close(); await settings.close(); }
 };
