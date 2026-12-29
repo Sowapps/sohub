@@ -1,5 +1,7 @@
 # Resume here · 29 December 2026
 
+The [reliable sessions candidate](../../docs/governance/releases.md) keeps [connection features](../../docs/connections.md) separate from actual permission. Verify the current holder and observed client before following a launcher. Never transfer access to another conversation. See [field checks](../../docs/governance/acceptance.md) for native input, browser switching and pending handset coverage.
+
 The [continuity and dictation candidate](../../docs/governance/releases.md) uses [one review per branch](../../docs/governance/lot-review.md). Check the current holder, active plan and private evidence before changing any pairing. A live terminal alone cannot renew expired access. Verify Android sleep, subscription recovery and remote workstation capabilities separately.
 
 ### Earlier mobile checks

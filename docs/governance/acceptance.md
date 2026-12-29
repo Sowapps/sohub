@@ -1,5 +1,20 @@
 # Acceptance cases
 
+## Reliable sessions · v1.2.0-r33
+
+| Exercise | Accept | Counterexample |
+| --- | --- | --- |
+| [Renderer](../../tests/renderer.py) | Resume frames after a transient fault without interrupting message delivery. | Do not reuse stale frames or revive a withdrawn grant. |
+| [Progress](../../tests/access/ongoing.cjs) | One incident and a recovery, with the original operation and its current status. | A stale report cannot claim current activity. |
+| [Handover](../../tests/links.py) | Match the current launcher to the same conversation and client. | Reject a changed source or unknown thread. |
+| [Connection](../../tests/access/quota-gauge.cjs) | Update the open sheet after a capability change and recognize verified exhaustion. | Do not borrow quota from a similarly named channel or keep removed features. |
+| [Android](../../tests/access/android-transfer.cjs) | Keep focus, draft and selection through image intake and dictate at the caret. | Reject malformed image input without altering the draft. |
+| [Browser](../../tests/access/links.cjs) and [copy](../../tests/access/messages.cjs) | Open ordinary links by explicit gesture or personal preference. Copy just one selected block. | No automatic navigation, leaked settings or handoff for a sign-in URL. |
+| [Inspection](../../tests/access/inspection-selection.php) | Both transports retain the selected target after a lost receipt. | A second host cannot run the job even when it comes online first. |
+| [Evidence](../../tests/matrix.py) | Resume eligible checks for the same revision, inputs and environment. | A later failed or interrupted run invalidates the earlier pass. |
+
+Verify a signed update against the prior certificate and version code. Check the serving revision and conversation continuity separately. Reserve native keyboard, browser switch, real client handover and installed workstation observations for the [field checks](releases.md).
+
 ## Continuity and dictation · v1.2.0-r32
 
 | Exercise | Accept | Counterexample |

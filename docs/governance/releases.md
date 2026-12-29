@@ -1,5 +1,18 @@
 # Release scope and deferred work
 
+## Reliable sessions · v1.2.0-r33 development candidate · 29 December 2026
+
+A [terminal renderer](../relay-check.md) can recover while the message path remains active. Check the [holder identity](../links.md) before following a restarted process. Keep prior grants separate. [Activity updates](../protocol/operations.md) need a fresh report and a supported return path. Use the [connection table](../connections.md) for missing features and quota readings.
+
+See [Android keyboard intake](../clients.md#android-keyboard-image-intake--v120-r33), [browser handoff](../protocol/mobile-au.md#external-links-in-messages), [copy blocks](../agent.md#session-tools) and [host selection](../protocol/launches.md). The [checks](acceptance.md) distinguish browser coverage from field acceptance. Keep the current v1.1 implementation denominator at 59. No stable publication.
+
+### Next scope review
+
+- One current notification per conversation. Replace withdrawn, read or superseded content. Distinguish an action awaiting a response from information without relying solely on color. Check the exact destination on cold start, resume and an already open chat, including several sessions with the same label. Keep notes silent by default.
+- Display formatted messages from the first visible frame. Allow a short initial loading indicator. Settle the initial position at the end after layout, reserve media space and preserve intentional scroll or a targeted reply. Continue loading from local history during refresh.
+- Open the session list from the left edge and attachments and interactions from the right. A swipe on a message still replies. Exercise diagonal movement, vertical scroll, system back and cancellation one at a time. Avoid a visible focus ring on the annex title at touch entry. Preserve keyboard focus and screen reader context. End each bottom sheet with a reachable Close control.
+- Retain the r32 field cases including a real handover, actual terminal permission delivery, remote image receipt, current peer authorization, Android sleep, genuine keyboard image input on two device targets and browser switching. A successful automated case cannot close one of these. Review enriched editor uses separately before extending the draft model.
+
 ## Continuity and dictation · v1.2.0-r32 development candidate · 29 December 2026
 
 Retain for the next scope review
