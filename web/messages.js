@@ -92,11 +92,26 @@ const messageView = (() => {
         return group;
     }
 
+    // A Codex presentation is display data only. Keep the payload out of links, controls and attributes.
+    function presentation(frame) {
+        const prefix = '\ue200genui\ue202';
+        if (!frame.startsWith(prefix)) return frame;
+        try {
+            const data = JSON.parse(frame.slice(prefix.length,-1));
+            if (data && typeof data === 'object' && !Array.isArray(data)) {
+                const id = data.display_automation?.automation_id;
+                const automation = typeof id === 'string' && id.startsWith('Automation_');
+                return element('span',automation ? t.codexAutomation : t.codexPresentation,'clientPreview');
+            }
+        } catch { /* Leave malformed examples literal. */ }
+        return frame;
+    }
+
     // A delimiter stack lets an emphasized span contain links and code.
     // Unclosed delimiters stay literal. Never feed message text to an HTML parser.
     function inline(node, value, plain = false, links = true) {
-        const bare = /https?:\/\/[^\s<>"'`]+/ig;
-        const tokens = /\\([\\`*_[\]|])|`([^`\n]+)`|\[([^\]\n]{1,512})\]\((https?:\/\/(?:[^\s<>"()]|\([^\s<>"()]*\))+)\)|https?:\/\/[^\s<>"'`]+|\*{1,3}|_{1,3}/ig;
+        const bare = /\ue200genui\ue202[^\ue200\ue201]*\ue201|https?:\/\/[^\s<>"'`\ue200]+/ig;
+        const tokens = /\\([\\`*_[\]|])|`([^`\n]+)`|\ue200genui\ue202[^\ue200\ue201]*\ue201|\[([^\]\n]{1,512})\]\((https?:\/\/(?:[^\s<>"()]|\([^\s<>"()]*\))+)\)|https?:\/\/[^\s<>"'`\ue200]+|\*{1,3}|_{1,3}/ig;
         const stack = [];
         let offset = 0;
         function close(matched) {
@@ -109,7 +124,8 @@ const messageView = (() => {
             const [text, escaped, code, label, href] = match;
             if (match.index > offset) node.append(value.slice(offset,match.index));
             offset = match.index+text.length;
-            if (escaped) node.append(escaped);
+            if (text.startsWith('\ue200')) node.append(plain ? text : presentation(text));
+            else if (escaped) node.append(escaped);
             else if (code) node.append(element('code',code));
             else if (label) {
                 const link = links && anchor(href,'');
@@ -161,6 +177,51 @@ const messageView = (() => {
         }
         return values.map(value=>value.trim());
     }
+    const languages = new Map([
+        ['js','JavaScript'],['javascript','JavaScript'],['ts','TypeScript'],['typescript','TypeScript'],
+        ['py','Python'],['python','Python'],['sh','Shell'],['bash','Bash'],['shell','Shell'],
+        ['html','HTML'],['css','CSS'],['php','PHP'],['json','JSON'],['sql','SQL'],['yaml','YAML'],
+        ['yml','YAML'],['md','Markdown'],['markdown','Markdown'],['cpp','C++'],['cs','C#']
+    ]);
+
+    function codeBlock(body, info, text) {
+        const block = element('pre','');
+        block.append(element('code',text));
+        // Excerpts and formatted copies need only the original lines.
+        if (!body.classList.contains('messageBody')) return block;
+        const tag = /^\s*([a-z0-9][a-z0-9_+#.-]{0,31})(?=\s|$)/i.exec(info)?.[1];
+        const language = tag ? languages.get(tag.toLowerCase()) || tag : t.codeBlock;
+        block.tabIndex = 0;
+        block.setAttribute('aria-label',language);
+        const wrap = element('div','','codeBlock');
+        const heading = element('div','','codeHeading');
+        const copy = element('button',t.copyCode,'copyBlock');
+        copy.type = 'button';
+        copy.setAttribute('aria-label',t.copyBlock);
+        let reset;
+        copy.onclick = async event=>{
+            event.stopPropagation();
+            const copied = await touch.copy(text);
+            if (!block.isConnected) return;
+            clearTimeout(reset);
+            copy.textContent = copied ? t.copied : t.copyCode;
+            if (copied) {
+                reset = setTimeout(()=>{copy.textContent=t.copyCode},2200);
+                return;
+            }
+            block.focus({preventScroll:true});
+            const selection = getSelection();
+            const range = document.createRange();
+            range.selectNodeContents(block);
+            selection.removeAllRanges();
+            selection.addRange(range);
+            touch.say(t.copySelection);
+        };
+        heading.append(element('strong',language),copy);
+        wrap.append(heading,block);
+        return wrap;
+    }
+
     function render(body, text, source) {
         body.replaceChildren();
         body.classList.toggle('source', source);
@@ -186,31 +247,13 @@ const messageView = (() => {
             const title = /^(#{1,6})\s+(.+)$/.exec(line);
             const bullet = /^(\s*)(?:[-*+]|(\d{1,6})[.)])\s+(.+)$/.exec(line);
             if (!bullet) lists.length=0;
-            if (/^\s*```/.test(line)) {
+            const fence = /^\s*(`{3,}|~{3,})(.*)$/.exec(line);
+            if (fence && !(fence[1][0]==='`' && fence[2].includes('`'))) {
                 flush();
-                const block = element('pre','');
                 const start = ++i;
-                while (i<lines.length && !/^\s*```\s*$/.test(lines[i])) i++;
-                block.append(element('code', lines.slice(start,i).join('\n')));
-                block.tabIndex = 0;
-                const wrap = element('div','','codeBlock');
-                const copy = element('button','','copyBlock');
-                copy.type = 'button';
-                copy.setAttribute('aria-label',t.copyBlock);
-                copy.title = t.copyBlock;
-                copy.append(touch.icon('copy'));
-                copy.onclick = async event=>{
-                    event.stopPropagation();
-                    if (await touch.copy(block.textContent) || !block.isConnected) return;
-                    const selection = getSelection();
-                    const range = document.createRange();
-                    range.selectNodeContents(block);
-                    selection.removeAllRanges();
-                    selection.addRange(range);
-                    touch.say(t.copyHint);
-                };
-                wrap.append(block,copy);
-                body.append(wrap);
+                const end = new RegExp('^\\s*'+fence[1][0]+'{'+fence[1].length+',}\\s*$');
+                while (i<lines.length && !end.test(lines[i])) i++;
+                body.append(codeBlock(body,fence[2],lines.slice(start,i).join('\n')));
             } else if (/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
                 flush();
                 body.append(element('hr',''));
@@ -491,7 +534,7 @@ const messageView = (() => {
         }
         const stop = () => clearTimeout(timer);
         bubble.addEventListener('contextmenu', event => {
-            if (event.target.closest('a,button,.questionCard')) return;
+            if (event.target.closest('a,button,pre,.questionCard')) return;
             reset();
             event.preventDefault();
             stop();
@@ -509,10 +552,10 @@ const messageView = (() => {
             stop();
             reset();
             held=false;
-            if (!event.isPrimary || event.pointerType === 'mouse' || event.target.closest('a,button,.questionCard')) return;
+            if (!event.isPrimary || event.pointerType === 'mouse' || event.target.closest('a,button,pre,.questionCard')) return;
             x=event.clientX; y=event.clientY;
             if (event.pointerType === 'touch' && canReply(chat,item)
-                && !event.target.closest('pre,table,.tableWrap,img')) swipe = event.pointerId;
+                && !event.target.closest('table,.tableWrap,img')) swipe = event.pointerId;
             timer = setTimeout(()=>{reset(); held=true; show(item,chat,bubble,body);},500);
         });
         bubble.addEventListener('pointermove', e=>{

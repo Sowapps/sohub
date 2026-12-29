@@ -13,6 +13,14 @@ An ordinary text message can carry the [action group](../agent.md#questions-plan
 
 The terminal MCP adapter accepts a declared group of links for up to 24 hours, matching plans and named actions. A simple update or question keeps the five-minute limit. Expiry never extends approval. Late delivery can recover a download or show a closed decision without issuing another alert. The inbox and directory share a sender prefilter. A directory count cannot authorize a receipt.
 
+## Reading code and Codex previews
+
+The [message reader](../../web/messages.js) displays fenced code with the declared language and a **Copy** button above the lines. A missing or invalid language label displays **Code**. The button copies only the lines inside that block, preserving indentation. A successful copy updates the button and announces confirmation. If the clipboard refuses, the reader selects the code for manual copying. Wide code scrolls inside its block. Neither the header nor its feedback enters formatted copies or conversation excerpts.
+
+Codex may include a presentation in ordinary text, delimited by U+E200, `genui`, U+E202, a JSON object and U+E201. The formatted reader shows a localized unavailable-preview notice. A `display_automation` object with an `Automation_` identifier receives a specific description. This identifies the type of preview only. It never schedules a job, confirms an automation, makes a request or creates an action. Labels, URLs and identifiers from the payload remain outside the notice.
+
+Ordinary JSON, inline code and fenced examples remain literal. **Show plain text** and **Copy Markdown source** preserve the original message, including any delimiters. The [browser checks](../../tests/access/messages.cjs) cover these distinctions, clipboard refusal and the narrow layout.
+
 ## External links in messages
 
 Use **Open in browser** beside an ordinary external link for one visit. **Open links in the browser** in personal settings applies this choice to subsequent taps. The browser stores only the switch for the signed-in person on this device. Both options require a deliberate tap or keyboard activation. A message on its own cannot trigger a request.

@@ -214,7 +214,7 @@
     #history article { --offset: min(var(--drag, 0px), 6cqi); translate: var(--offset) 0 }
 }
 #history .incoming.replyReady { box-shadow: inset 4px 0 var(--accent) }
-#history article.incoming :is(blockquote,small,.messageBody > :not(.tableWrap,pre)) { touch-action: pan-y pinch-zoom }
+#history article.incoming :is(blockquote,small,.messageBody > :not(.tableWrap,.codeBlock,pre)) { touch-action: pan-y pinch-zoom }
 #history article small { min-height: 20px; padding-right: 32px }
 #history article .byline { font-size: .75rem; color: var(--muted); overflow-wrap: anywhere }
 #history article .byline bdi { font-weight: 600 }
@@ -329,10 +329,13 @@ article.local button { min-height: 44px; margin-top: 6px; max-width: 100%; white
 #history article .jump > span { display:block; font-size:.75rem; color:var(--muted); font-weight:600 }
 #history article .jump > bdi { display:block; line-height:1.4; margin-top:2px }
 .receiptMark { letter-spacing:-.12em; padding-inline-end:.15em; white-space:nowrap; font-weight:700 }
-.messageBody .codeBlock { display:flex; background:var(--terminal); border-radius:9px; align-items:start; min-width:0 }
-.messageBody .codeBlock pre { flex:1; min-width:0; margin:0; touch-action:pan-x pan-y pinch-zoom }
-#history .codeBlock .copyBlock { display:grid; place-items:center; background:none; color:var(--on-terminal); padding:0; width:44px; height:44px; margin:0 }
-.copyBlock svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8 }
+.messageBody .clientPreview { color:var(--muted); font-size:.875rem; overflow-wrap:anywhere }
+.messageBody .codeBlock { background:var(--terminal); color:var(--on-terminal); border-radius:12px; min-width:0; max-width:100% }
+.messageBody .codeHeading { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 8px 0 12px; user-select:none }
+.messageBody .codeHeading strong { font-size:.875rem; overflow-wrap:anywhere; min-width:0 }
+.messageBody .codeHeading .copyBlock { background:var(--soft); color:var(--primary); min-width:44px; min-height:44px; padding:8px 12px; margin:0 }
+.messageBody .codeHeading .copyBlock:focus-visible { outline-color:var(--on-terminal) }
+.messageBody .codeBlock pre { margin:0; user-select:text; touch-action:pan-x pan-y pinch-zoom }
 
 #history article.workReport { border-inline-start:3px solid var(--primary) }
 #history article.workReport[data-work-state=waiting] { border-color:var(--attention) }

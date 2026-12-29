@@ -12,6 +12,8 @@ module.exports = async function messages(context, base) {
     point.activity = {client:'Codex',project:'Journal',server:'Orion',state:'permission',observed_at:new Date().toISOString()};
     point.session_until = new Date(Date.now()+3600000).toISOString();
     const link='https://example.org/studio/composer.html';
+    const literal = JSON.stringify({display_automation:{automation_id:'Automation_example'}});
+    const frame = '\ue200genui\ue202'+literal+'\ue201';
     const report = ['# Plan Z terminé — v1.0.0-r14','',
         '**[Ouvrir SoHub](https://sohub.forge.sowapps.com/app/) · [Voir la recette et les captures](https://share.forge.sowapps.com/sohub/recette-r14.html)**',
         '', 'La version est déployée sur la FORGE et [publiée sur GitHub](https://github.com/Sowapps/sohub).',
@@ -23,7 +25,8 @@ module.exports = async function messages(context, base) {
         '**[interdit](javascript:alert)** · **[refus](https://user@example.org/path)**'];
     const markdown = ['## Plan', '', '| Lot | Durée |', '| --- | --- |', '| **Chat** | 10 min |',
         '', '1. Lire', '2. Tester', '', link, 'Voir aussi [le site](https://example.org/a).',
-        '```js','const n = 1 < 2;','  // suite','```','```','https://example.org','```','',...report].join('\n');
+        '```js','const n = 1 < 2;','  // suite','```','```','https://example.org','```','',...report,
+        '', 'Fin du rapport.',frame].join('\n');
     const danger = '<script>alert(1)</script> [test](javascript:null) https://foo@example.org/x (https://example.org/ok).';
     const items = [danger,markdown].map(text=>({id:crypto.randomUUID(), contact_point_id:point.id,
         direction:'incoming',content:{text},deliveries:[{state:'received'}]}));
@@ -54,7 +57,10 @@ module.exports = async function messages(context, base) {
             :url.includes('messages.inbox') && unlocked && !missed.content ? [envelope] : []}}});
     });
     await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{
-        writeText:async text=>{window.copied=text}
+        writeText:async text=>{
+            if (window.rejectCopy) throw new DOMException('Refused','NotAllowedError');
+            window.copied=text;
+        }
     }}));
     await page.addInitScript(() => {
         const original = window.fetch.bind(window);
@@ -100,12 +106,38 @@ module.exports = async function messages(context, base) {
         assert.equal(await content.locator('hr').count(),1);
         assert.equal(await content.locator('a').count(),7);
         assert.match(await content.innerText(),/snake_case_id/);
+        assert.equal(await content.locator('.clientPreview').textContent(),copy.codexAutomation);
+        assert((await content.textContent()).endsWith('Fin du rapport.\n'+copy.codexAutomation));
+        assert.doesNotMatch(await content.textContent(),/Automation_example|genui|display_automation/);
+        const samples = await page.evaluate(({frame,literal})=>{
+            const render = text=>messageView.formatted({text});
+            const malformed = '\ue200genui\ue202{invalid}\ue201';
+            const other = '\ue200genui\ue202{"widget":"https://example.org/hidden","html":"<script>"}\ue201';
+            const preview = render('Avant '+other+' après '+frame);
+            const code = render(['`'+frame+'`','````json',frame,'```','````','~~~<img>',literal,'~~~'].join('\n'));
+            return {
+                text:preview.textContent, active:preview.querySelectorAll('button,a,script,img').length,
+                literal:render(literal).textContent, malformed:render(malformed).textContent,
+                codes:[...code.querySelectorAll('code')].map(node=>node.textContent),
+                tags:[...code.querySelectorAll('.codeHeading strong')].map(node=>node.textContent),
+                excerpt:messageView.preview(frame+'\n```js\nx()\n```').trim()
+            };
+        },{frame,literal});
+        assert.deepEqual(samples,{text:'Avant '+copy.codexPresentation+' après '+copy.codexAutomation,
+            active:0,literal,malformed:'\ue200genui\ue202{invalid}\ue201',codes:[frame,frame+'\n```',literal],
+            tags:['JSON',copy.codeBlock],excerpt:copy.codexAutomation+' x()'});
+        assert.deepEqual(await content.locator('.codeHeading strong').allTextContents(),['JavaScript',copy.codeBlock]);
         const viewport=page.viewportSize();
         for(const width of [320,393,840]){
             await page.setViewportSize({width,height:730});
             await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
             await plan.locator('h3[data-level="1"]').evaluate(node=>node.scrollIntoView({block:'start'}));
             assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+            assert(await content.locator('.codeBlock').evaluateAll(nodes=>nodes.every(node=>{
+                const button = node.querySelector('.copyBlock').getBoundingClientRect();
+                return button.height>=44 && button.bottom<=node.querySelector('pre').getBoundingClientRect().top
+                    && node.scrollWidth<=node.clientWidth;
+            })));
             assert(await links.first().evaluate(node=>node.matches('a[target="_blank"][rel~="noopener"]')
                 && node.getClientRects().length && getComputedStyle(node).textDecoration.includes('underline')));
             await page.waitForFunction(()=>document.querySelector('.messageBody strong a').getBoundingClientRect().top>0);
@@ -123,6 +155,15 @@ module.exports = async function messages(context, base) {
         assert.equal(await plan.locator('pre').first().textContent(),'const n = 1 < 2;\n  // suite');
         await plan.getByRole('button',{name:copy.copyBlock}).first().tap();
         assert.equal(await page.evaluate(()=>window.copied),'const n = 1 < 2;\n  // suite');
+        assert.equal(await content.locator('.copyBlock').first().textContent(),copy.copied);
+        const notice = page.locator('.toast[role=status]');
+        assert.equal(await notice.textContent(),copy.copied);
+        await page.evaluate(()=>{window.rejectCopy=true;});
+        await plan.getByRole('button',{name:copy.copyBlock}).last().press('Enter');
+        await page.waitForFunction(label=>document.querySelector('.toast')?.textContent===label,copy.copySelection);
+        assert.equal(await page.evaluate(()=>getSelection().toString()),'https://example.org');
+        assert.equal(await page.evaluate(()=>window.copied),'const n = 1 < 2;\n  // suite');
+        await page.evaluate(()=>{window.rejectCopy=false;getSelection().removeAllRanges();});
         await plan.getByRole('button',{name:copy.copyBlock}).last().tap();
         assert.equal(await page.evaluate(()=>window.copied),'https://example.org');
         assert.equal(await page.locator('dialog[open]').count(),0);
@@ -155,6 +196,10 @@ module.exports = async function messages(context, base) {
         await plan.press('Enter');
         await button(copy.copyText).click();
         assert.match(await page.evaluate(()=>window.copied),/Chat\t10 min/);
+        const formatted = await page.evaluate(()=>window.copied);
+        assert(formatted.includes('const n = 1 < 2;\n  // suite\nhttps://example.org'));
+        assert(formatted.endsWith(copy.codexAutomation));
+        assert.doesNotMatch(formatted,/JavaScript|Copier|Copié|Automation_example/);
         const late=page.locator('article').last();
         assert.doesNotMatch(await late.innerText(), /attente|expir/i);
         // A live text-only agent can offer actions without granting media or steering.
