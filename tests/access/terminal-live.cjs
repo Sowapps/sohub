@@ -94,7 +94,7 @@ module.exports = async function terminalLive(context,base) {
         assert(await page.locator('#terminalViewport').evaluate(el=>el.scrollWidth>el.clientWidth));
         await play.tap();
         await press(play);
-        assert.deepEqual(await menu.locator('button').allTextContents(),['1 s','2 s','5 s','10 s ✓','20 s','30 s','60 s']);
+        assert.deepEqual(await menu.locator('button').allTextContents(),['1 s','2 s','5 s','10 s ✓','20 s','30 s','60 s',t.close]);
         await menu.getByRole('button',{name:'1 s',exact:true}).tap();
         assert.equal(await play.getAttribute('aria-label'),t.terminalResume);
         await page.waitForTimeout(1100);

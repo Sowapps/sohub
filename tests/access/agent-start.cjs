@@ -1,6 +1,8 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 const assert = require('node:assert/strict');
+const path = require('node:path');
+const asset = name => path.resolve(__dirname,'../../web',name);
 const t = require('../../web/locales/fr.json');
 
 // Keep the real folder panel. Substitute the host registry and a dropped HTTP reply.
@@ -13,8 +15,8 @@ async function exercise(browser) {
         await page.route('https://launch.test/',route=>route.fulfill({contentType:'text/html',
             body:'<!doctype html><html lang="fr"><meta charset="utf-8"><details id="placeFilter" open></details>'}));
         await page.goto('https://launch.test/');
-        for (const style of ['app','sessions','folder-runs']) await page.addStyleTag({path:'web/'+style+'.css'});
-        await page.addScriptTag({path:'web/folder-runs.js'});
+        for (const style of ['app','sessions','folder-runs']) await page.addStyleTag({path:asset(style+'.css')});
+        await page.addScriptTag({path:asset('folder-runs.js')});
         await page.evaluate(copy=>{
             const base = {id:'one',revision:'a',available:true,contract:'agent.start.v1',agent:'Review',
                 folder:'Playground',scope:'target',server:'North',group:'Studio'};
