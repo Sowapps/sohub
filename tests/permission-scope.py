@@ -48,7 +48,9 @@ def exercise(client, root, launch, model, mux, start, tasks=None):
                                        'isolated-mcp',path,choice,name],text=True,timeout=10,
                                        env=dict(os.environ,SOHUB_CODEX_BASH_CHILD='0'))
                 label,state = json.loads(raw)
-                assert state in ('answered','unknown'), (choice,label,state)
+                assert state in ('answered','unknown','different','successor','identical'), (choice,label,state)
+                if index == 0 and choice == 'once' and sequence[1] == name:
+                    assert state == 'successor', (client, name, state)
                 if tasks and choice=='always':
                     assert label.startswith('Always allow'), label
                 print(client,tasks or 'scope',name,choice,label,state,flush=True)

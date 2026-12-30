@@ -21,7 +21,7 @@ final readonly class TmuxPermission implements PermissionTarget
         return $this->read();
     }
 
-    private function read(?array &$sample = null, ?int &$columns = null, ?int &$offset = null): ?array
+    private function read(?array &$sample = null, ?int &$columns = null, ?int &$offset = null, ?string &$turn = null): ?array
     {
         $editor = $this->log->editor;
         if (!$this->active() || !($frame = $editor->frame($columns))
@@ -39,7 +39,7 @@ final readonly class TmuxPermission implements PermissionTarget
     {
         $editor = $this->log->editor;
         try {
-            if (hrtime(true) >= $until || !($prompt = $this->read($sample, $columns, $offset))
+            if (hrtime(true) >= $until || !($prompt = $this->read($sample, $columns, $offset, $turn))
                 || !hash_equals($prompt['fingerprint'], $fingerprint)
                 || !in_array($choice, array_column($prompt['choices'], 'id'), true)) return 'failed';
             $allowed = fn () => $this->log->size() === $offset && $this->active();
@@ -48,16 +48,38 @@ final readonly class TmuxPermission implements PermissionTarget
         }
         $sent = $editor->choosePermission($sample, $columns, $choice, $until, $allowed, $trace);
         if ($sent !== true) return $sent === false ? 'failed' : 'unknown';
-        // Confirm only a return to the native editor on this binding. No second press, even if it is slow.
+        return $this->follow($sample[0], $offset, $turn, $until, $trace);
+    }
+
+    /** Compare visible content, independent of animation. Never use a single transient frame as a receipt. */
+    private function follow(array $original, int $offset, string $turn, int $until, ?PermissionTrace $trace): string
+    {
+        $editor = $this->log->editor;
+        $previous = null;
+        $state = 'unknown';
         for ($i = 0; $i < 10 && hrtime(true)+100_000_000 < $until && $this->active(); ++$i) {
             usleep(100_000);
-            if (!$editor->matches() && !$editor->matches(null, true)) continue;
+            $observation = null;
+            if ($frame = $editor->frame($columns)) {
+                $observation = NativePermission::snapshot($editor->client, $frame)[0] ?? null;
+                if (!$observation && ($editor->client->matches(...[...$frame,null,false,[],null,$columns])
+                    || $editor->client->matches(...[...$frame,null,true,[],null,$columns]))) $observation = 'editor';
+            }
+            $state = 'unknown';
+            if (!$observation || $observation !== $previous) {
+                $previous = $observation;
+                continue;
+            }
             $this->log->verify();
-            if ($this->active() && hrtime(true) < $until) {
+            if (!$this->active() || !$editor->current() || hrtime(true) >= $until) return 'unknown';
+            if ($observation === 'editor') {
                 $trace?->note(PermissionEvent::EditorObserved);
                 return 'answered';
             }
+            if ($observation !== $original) return 'different';
+            $state = 'identical';
         }
-        return 'unknown';
+        if ($state === 'identical' && $this->log->nextPermission($original['text'], $turn, $offset)) $state = 'successor';
+        return $this->active() && $editor->current() && hrtime(true) < $until ? $state : 'unknown';
     }
 }

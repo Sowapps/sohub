@@ -9,6 +9,9 @@ Read in file order. Timestamps are Unix milliseconds. Elapsed milliseconds refer
 
 | Observation | Evidence and limits |
 | --- | --- |
+| `different_menu` | Two observations show a menu with different text or options. |
+| `identical_menu` | A stable menu has the original appearance. Its identity remains uncertain. |
+| `successor_menu` | A matching native tool result followed by a distinct call ID for the same tool explains the identical display. This also happens after refusals. |
 | `offered` | Recognized locally. The phone may not have received it. |
 | `claimed` | The relay obtained the exact choice once. No key is implied. |
 | `key_attempt` | The terminal adapter selected the digit for its final checks. |
@@ -20,6 +23,8 @@ Read in file order. Timestamps are Unix milliseconds. Elapsed milliseconds refer
 | `same_observation` | The first subsequent read matched the claimed screen. An identical next menu can look the same. No key is repeated. |
 | `withdrawn` | The relay retired the local offer. It has no valid sample now. |
 | `withdrawal_acknowledged`, `withdrawal_lost`, `expired` | The hub replied with an empty decision, the result was uncertain, or the offer was outdated. None proves what the phone displays. |
+
+For an identical MCP menu the adapter examines at most 64 KiB on each side of the press in the same live turn. Ignore unrelated metadata. A missing result, a different tool, adjacent parallel calls or an unsupported format cannot establish succession. All three menu observations leave the effect uncertain. A poll loss or a visible menu after the decision prompts a fresh local inspection and a new offer. Never reuse an earlier ticket or answer.
 
 The journal also separates observation loss, changed or withdrawn menus, polling failures, expired prompts and invalid decisions. The writer replaces a private file with up to 128 recent events per contact. Discard history with the private ledger. This is bounded diagnostic evidence, not an archival record. A crash, unsafe destination or lost write can leave a gap. Repeated failed polls for one observation are coalesced. A write failure reports a generic warning and cannot cause an extra press. Prompt text, arbitrary keys, file paths, arguments, credentials, exception details, terminal contents and raw tickets are excluded. Never reconstruct a missing event from a later one.
 

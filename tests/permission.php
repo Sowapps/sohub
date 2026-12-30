@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Sowapps\SoHub\Link\{AgentClient, LinkOutdated, NativePermission, PermissionChannel, PermissionRelay, PermissionTarget};
 use Symfony\Component\Uid\Uuid;
+use Sowapps\SoHub\Link\PermissionTurnover;
 
 require_once dirname(__DIR__).'/vendor/autoload.php';
 
@@ -92,13 +93,14 @@ require_once dirname(__DIR__).'/vendor/autoload.php';
         public ?array $visible = null;
         public array $attempts = [];
         public bool $changed = false;
+        public string $state = 'answered';
         public function observe(): ?array { return $this->visible; }
         public function answer(string $fingerprint, int $choice, int $until, ?Sowapps\SoHub\Link\PermissionTrace $trace = null): string
         {
             if ($this->changed || $fingerprint !== $this->visible['fingerprint'] || hrtime(true) >= $until) return 'failed';
             $this->attempts[] = $choice;
             if ($choice === 4) throw new RuntimeException();
-            return 'answered';
+            return $this->state;
         }
     };
     $channel = new class implements PermissionChannel {
@@ -191,5 +193,32 @@ require_once dirname(__DIR__).'/vendor/autoload.php';
     foreach (['offered','invalid_decision','not_sent','report_lost','unconfirmed','poll_lost','expired'] as $required) {
         $check(in_array($required, array_column($events, 1), true), 'Missing evidence for '.$required);
     }
+    $target->visible = $mcp + ['fingerprint'=>'same'];
+    $channel->lost = true;
+    $channel->unavailable = $channel->retired = false;
+    $channel->decision = null;
+    $relay->beforeDelivery();
+    foreach (['different','identical','successor'] as $state) {
+        $target->state = $state;
+        $id = end($channel->polls)['id'];
+        $channel->decision = ['ticket'=>$ticket=(string) Uuid::v4(), 'prompt'=>$id, 'choice'=>1];
+        $count = count($target->attempts);
+        $check($relay->beforeDelivery() && $channel->receipts[$ticket] === $state
+            && !$relay->beforeDelivery() && end($channel->polls)['id'] !== $id
+            && count($target->attempts) === $count+1, 'New explicit decision even if receipt lost for '.$state);
+    }
+
+    $call = fn ($id) => json_encode(['type'=>'response_item','payload'=>['type'=>'function_call',
+        'name'=>'read','namespace'=>'mcp__test','call_id'=>$id]])."\n";
+    $out = json_encode(['type'=>'response_item','payload'=>['type'=>'function_call_output','call_id'=>'one']])."\n";
+    $successor = fn ($after, $before = null) => PermissionTurnover::confirmed(AgentClient::Codex,
+        'thread', 'Allow the test MCP server to run tool "read"?', $before ?? $call('one'), $after);
+    $check($successor($out.$call('two')), 'One unique completed tool followed by the same tool');
+    foreach ([$out, $call('two'), $out.$call('one'), $out.$call('two').$call('three'),
+        $out.str_replace('read','write',$call('two')), $out."{}\n".$call('two'), $out.trim($call('two')),
+        str_replace('one','other',$out).$call('two')] as $after) {
+        $check(!$successor($after), 'Ambiguity is never a successor');
+    }
+    $check(!$successor($out.$call('two'), $call('zero').$call('one')), 'No proof with concurrent calls');
     echo "Native permission layouts, scopes, stale decisions, substitute ports and uncertain results passed.\n";
 })();

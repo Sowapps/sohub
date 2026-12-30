@@ -23,6 +23,9 @@ enum PermissionEvent: string
     case SignalRefused = 'tmux_refused';
     case SignalUnknown = 'tmux_unknown';
     case EditorObserved = 'editor_observed';
+    case DifferentMenu = 'different_menu';
+    case IdenticalMenu = 'identical_menu';
+    case SuccessorMenu = 'successor_menu';
     case Unconfirmed = 'unconfirmed';
     case NotSent = 'not_sent';
     case Reported = 'reported';

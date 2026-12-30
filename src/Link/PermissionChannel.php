@@ -13,5 +13,6 @@ interface PermissionChannel
      */
     public function pollPermission(?array $prompt): ?array;
 
+    /** Menu observations carry no proof of acceptance and are sent with state unknown. */
     public function reportPermission(string $ticket, string $state): void;
 }

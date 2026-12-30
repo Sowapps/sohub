@@ -150,29 +150,35 @@ final readonly class TerminalPermission implements PermissionRequests
         return $item;
     }
 
-    public function report(string $host, string $ticket, string $link, string $state): void
+    public function report(string $host, string $ticket, string $link, string $state, ?string $observation = null): void
     {
-        if (!in_array($state, ['answered','failed','unknown'], true)) throw Fault::invalid();
-        $this->db->transaction(function () use ($host, $ticket, $link, $state) {
+        if (!in_array($observation, self::OBSERVATIONS[$state] ?? [], true)) throw Fault::invalid();
+        $this->db->transaction(function () use ($host, $ticket, $link, $state, $observation) {
             $this->receipt($ticket, $host, $link);
-            if (!$this->db->run("UPDATE terminal_permission SET state=?
-                WHERE ticket=? AND state='claimed' AND deadline>clock_timestamp()", [$state, $ticket])->rowCount()) {
+            $saved = $this->db->run("UPDATE terminal_permission SET state=?, observation=?
+                WHERE ticket=? AND state='claimed' AND deadline>clock_timestamp()", [$state, $observation, $ticket]);
+            if (!$saved->rowCount()) {
                 throw Fault::hidden();
             }
         });
     }
 
-    public function result(string $viewer, string $ticket): string
+    public function result(string $viewer, string $ticket): array
     {
         return $this->db->transaction(function () use ($viewer, $ticket) {
             $item = $this->receipt($ticket);
             if ($item['viewer_id'] !== $viewer) throw Fault::hidden();
-            return match ($item['state']) {
+            $state = match ($item['state']) {
                 'pending' => $item['fresh'] ? 'pending' : 'failed',
                 'retired' => 'failed',
                 'claimed' => $item['fresh'] ? 'pending' : 'unknown',
                 default => $item['state'],
             };
+            $result = ['state'=>$state];
+            if ($item['state'] === 'unknown' && $item['observation'] !== null) {
+                $result['observation'] = $item['observation'];
+            }
+            return $result;
         });
     }
 

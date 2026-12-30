@@ -90,9 +90,11 @@ final class HttpsDeliveryTransport implements DeliveryTransport, OriginalImageTr
 
     public function reportPermission(string $ticket, string $state): void
     {
-        if (!$this->link || strlen($ticket) !== 36 || !Uuid::isValid($ticket)
-            || !in_array($state, ['answered','failed','unknown'], true)) throw new InvalidArgumentException();
-        $body = json_encode(['link'=>$this->link, 'state'=>$state], JSON_THROW_ON_ERROR);
+        if (!$this->link || strlen($ticket) !== 36 || !Uuid::isValid($ticket)) throw new InvalidArgumentException();
+        $observed = PermissionMenu::tryFrom($state);
+        if (!$observed && !in_array($state, ['answered','failed','unknown'], true)) throw new InvalidArgumentException();
+        $body = json_encode(['link'=>$this->link] + ($observed
+            ? ['state'=>'unknown','observation'=>$observed->value] : ['state'=>$state]), JSON_THROW_ON_ERROR);
         $reply = Json::object($this->endpoint->request('/api/v1/terminal-permission/result/'.$ticket, $body,
             ['Accept: application/json']));
         if ((array)$reply !== ['ok'=>true]) throw new \UnexpectedValueException();

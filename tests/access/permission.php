@@ -33,9 +33,12 @@ use Symfony\Component\Uid\Uuid;
     $simple = new class implements PermissionRequests {
         public function inspect(string $viewer, string $contact): ?array { return null; }
         public function choose(string $viewer, string $contact, string $prompt, int $choice): string { throw Fault::hidden(); }
-        public function result(string $viewer, string $ticket): string { throw Fault::hidden(); }
+        public function result(string $viewer, string $ticket): array { throw Fault::hidden(); }
         public function poll(string $host, string $contact, string $link, ?PermissionPrompt $prompt): ?array { return null; }
-        public function report(string $host, string $ticket, string $link, string $state): void { throw Fault::hidden(); }
+        public function report(string $host, string $ticket, string $link, string $state, ?string $observation = null): void
+        {
+            throw Fault::hidden();
+        }
     };
     $substitute = new TerminalControls($f->registry, $f, 'web', $relay, permissions:$simple);
     $f->check($send($contact, port:$substitute) === ['prompt'=>null], 'Substitute has no prompt');
@@ -116,6 +119,37 @@ use Symfony\Component\Uid\Uuid;
     $ticket = $submit($p = $new());
     $announce(['choices'=>array_reverse($p['choices'])]+$p, 409);
     $f->check($result($ticket) === 'failed', 'Reordered options invalidate a selection');
+    foreach (['answered','failed','unknown'] as $state) {
+        $ticket = $submit($p = $new());
+        $f->check($announce($p)['ticket'] === $ticket, 'Claim for a state-only driver');
+        $report($ticket, $state);
+        $f->check($send('result/'.$ticket) === ['state'=>$state], 'Legacy receipt has exactly one field');
+    }
+    foreach (['different','identical','successor'] as $observation) {
+        $ticket = $submit($p = $new());
+        $path = 'result/'.$ticket;
+        $receipt = ['state'=>'unknown', 'observation'=>$observation];
+        $body = ['link'=>$link] + $receipt;
+        $send($path, $body, 404, 'host');
+        $f->check($announce($p)['ticket'] === $ticket, 'Claim before observation');
+        $send($path, ['link'=>$f->id('wrong')] + $receipt, 404, 'host');
+        foreach (['answered','failed','pending'] as $state) $send($path, ['state'=>$state]+$body, 400, 'host');
+        foreach ([null, false, 1, [], 'Identical', 'successor ', 'Enter'] as $bad) {
+            $send($path, ['observation'=>$bad]+$body, 400, 'host');
+        }
+        $send($path, ['key'=>'Enter']+$body, 400, 'host');
+        $send($path, $body, actor:'host');
+        $report($ticket, 'answered', 404);
+        $send($path, status:404, actor:'other');
+        $f->check($send($path) === $receipt, 'A menu observation preserves uncertainty for this viewer only');
+        $f->check($f->sql('SELECT content IS NULL AND choice IS NULL FROM terminal_permission WHERE ticket=?',
+            [$ticket])->fetchColumn(), 'No menu or choice retained with the receipt');
+    }
+    $f->sql("UPDATE terminal_permission SET deadline=now()-interval '61 seconds' WHERE ticket=?", [$ticket]);
+    $send($path, status:404);
+    $store->purge();
+    $f->check(!$f->sql('SELECT 1 FROM terminal_permission WHERE ticket=?', [$ticket])->fetchColumn(),
+        'The observation expires with its receipt');
     $old = $start($new());
     $announce($new());
     $send($contact, $old, 404);

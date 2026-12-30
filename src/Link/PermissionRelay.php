@@ -11,6 +11,7 @@ final class PermissionRelay
 {
     private ?array $visible = null;
     private ?string $prompt = null;
+    private bool $replace = false;
 
     private ?PermissionTrace $trace = null;
 
@@ -31,7 +32,8 @@ final class PermissionRelay
             return false;
         }
         try {
-            if ($this->visible !== $screen) {
+            if ($this->replace || $this->visible !== $screen) {
+                $this->replace = false;
                 $this->trace?->note(PermissionEvent::Replaced);
                 $this->prompt = (string) Uuid::v4();
                 $this->trace = new PermissionTrace($this->prompt, $this->record);
@@ -55,6 +57,8 @@ final class PermissionRelay
         } catch (\Throwable) {
             // A lost claim response grants no input. Leave unrelated delivery available.
             $this->trace?->note(PermissionEvent::PollLost);
+            // The server might already have consumed the claim. Use a new offer after re-observation.
+            $this->replace = true;
             return false;
         }
         if ($decision === null) return false;
@@ -75,11 +79,16 @@ final class PermissionRelay
         } catch (\Throwable) {
             $state = 'unknown';
         }
-        if ($state !== 'answered') {
+        $menu = PermissionMenu::tryFrom($state);
+        if ($menu) {
+            $this->trace->note($menu->event());
+            $this->replace = true;
+        } elseif ($state !== 'answered') {
             $this->trace->note($state === 'failed' ? PermissionEvent::NotSent : PermissionEvent::Unconfirmed);
+            if ($state === 'failed') $this->replace = true;
         }
         try {
-            $this->channel->reportPermission($ticket, in_array($state, ['answered','failed'], true) ? $state : 'unknown');
+            $this->channel->reportPermission($ticket, $menu || in_array($state, ['answered','failed'], true) ? $state : 'unknown');
             $this->trace->note(PermissionEvent::Reported);
         } catch (\Throwable) {
             $this->trace->note(PermissionEvent::ReportLost);

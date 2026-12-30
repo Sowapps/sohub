@@ -35,13 +35,14 @@ final readonly class TerminalControls
         $raw = RequestBody::read($request);
         $method = $request->getRealMethod();
         if ($web && $method === 'GET' && $raw === '') {
-            $data = $result ? ['state'=>$this->permissions->result($id, $key)]
+            $data = $result ? $this->permissions->result($id, $key)
                 : ['prompt'=>$this->permissions->inspect($id, $key)];
             return new JsonResponse($data, 200, self::HEADERS);
         }
         if ($method !== 'POST' || $request->getContentTypeFormat() !== 'json') throw Fault::invalid();
         $body = (array) Json::object($raw);
-        if (count($body) !== 2) throw Fault::invalid();
+        $observed = !$web && $result && array_key_exists('observation', $body);
+        if (count($body) !== ($observed ? 3 : 2)) throw Fault::invalid();
         if ($web) {
             if ($result || !self::uuid($body['prompt'] ?? null) || !is_int($body['choice'] ?? null)
                 || $body['choice'] < 1 || $body['choice'] > 9) throw Fault::invalid();
@@ -50,8 +51,11 @@ final readonly class TerminalControls
         }
         if (!self::uuid($body['link'] ?? null)) throw Fault::invalid();
         if ($result) {
-            if (!in_array($body['state'] ?? null, ['answered','failed','unknown'], true)) throw Fault::invalid();
-            $this->permissions->report($id, $key, $body['link'], $body['state']);
+            $state = $body['state'] ?? null;
+            $observation = $body['observation'] ?? null;
+            if (!is_string($state) || ($observed && $observation === null)
+                || !in_array($observation, PermissionRequests::OBSERVATIONS[$state] ?? [], true)) throw Fault::invalid();
+            $this->permissions->report($id, $key, $body['link'], $state, $observation);
             return new JsonResponse(['ok'=>true], 200, self::HEADERS);
         }
         if (!array_key_exists('prompt', $body)) throw Fault::invalid();

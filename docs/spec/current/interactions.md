@@ -14,6 +14,8 @@ The paired owner can select and submit an option from a recognized live Codex or
 
 From v1.3.0-r4 the [private host journal](../../protocol/permission-evidence.md) separates a claimed shortcut, a guarded tmux send, the next observation and reporting to the server. An unconfirmed outcome cannot establish that the client saved a rule. The [exercise](../../../tests/permission-trace.php) checks privacy, bounds and signal attribution.
 
+The [terminal adapter](../../../src/Link/TmuxPermission.php) compares two stable observations before reporting a return to the editor or another menu. A new menu, even one that looks identical, needs a fresh manual decision. [Turnover checks](../../../tests/permission.php) distinguish a second call to the same tool from inconclusive evidence. The previous answer is never applied to a fresh observation.
+
 ## Declared work
 
 An agent publishes a [versioned action](../../protocol/actions.md). The owner selects it and receives a task receipt. The [task state](../../../src/Application/TaskState.php) distinguishes registration, a fresh claim and outcome. Only the matching live binding can take the work. Neither a notification nor a claim supplies plan approval. The hub stores task state without interpreting commands. See [action checks](../../../tests/access/actions.php) and [publisher substitution](../../../tests/task-publisher.php).

@@ -435,6 +435,21 @@ final class NativeTranscript
         return fstat($this->stream)['size'];
     }
 
+    /** Bound transcript inspection to the two sides of a single manual press. */
+    public function nextPermission(string $text, string $turn, int $press): bool
+    {
+        $end = $this->size();
+        $start = max(0, $press - 65536);
+        if ($end <= $press || $end - $press > 65536 || $this->running(time()+1) !== $turn
+            || fseek($this->stream, $start) !== 0) return false;
+        $slice = stream_get_contents($this->stream, $end - $start);
+        if (!$slice || strlen($slice) !== $end - $start || $this->size() !== $end) return false;
+        $before = substr($slice, 0, $press - $start);
+        if ($start && ($newline = strpos($before, "\n")) !== false) $before = substr($before, $newline + 1);
+        return PermissionTurnover::confirmed($this->editor->client, $this->thread, $text,
+            $before, substr($slice, $press - $start));
+    }
+
     /** Has Claude itself recorded this exact input in its queue since that point? */
     public function enqueued(string $literal, int $from): bool
     {
