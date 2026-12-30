@@ -110,7 +110,7 @@ final readonly class ImageStore
         }
     }
 
-    public function authorized(Context $caller, string $id, ?string $attempt): array
+    public function authorized(Context $caller, string $id, ?string $attempt, ?string $original = null): array
     {
         $row = $this->db->run("SELECT i.* FROM message_image i JOIN message m ON m.id = i.message_id
             WHERE i.id = ? AND i.organization_id = ? AND jsonb_exists(m.content->'images', i.id::text) FOR SHARE",
@@ -118,7 +118,10 @@ final readonly class ImageStore
         if (!$row) {
             throw Fault::hidden();
         }
-        if ($attempt !== null) {
+        if ($original !== null) {
+            if ($attempt === null || $original !== $row['message_id']) throw Fault::hidden();
+            HostLink::authorizeOriginalImage($this->db, $caller, $attempt, $original);
+        } elseif ($attempt !== null) {
             HostLink::authorizeImage($this->db, $caller, $attempt, $row['message_id']);
         } else {
             if ($caller->source !== $row['source_id'] || !in_array(Operation::History, $caller->operations, true)) {

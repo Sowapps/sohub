@@ -73,12 +73,24 @@ final readonly class FormResources
                 return new JsonResponse(['offset'=>$offset],200,self::HEADERS);
             }
             if (!in_array($method,['GET','DELETE'],true)) throw Fault::denied();
-            $file=$this->db->transaction(fn () => $store->get($access->current($id),$key,$method==='DELETE'));
+            $answer=$headers->get('X-SoHub-Answer');
+            if ($answer !== null && ($web || count($headers->all('X-SoHub-Answer')) !== 1
+                || !Uuid::isValid($answer) || strlen($answer)!==36 || strtolower($answer)!==$answer)) throw Fault::invalid();
+            $file=$this->db->transaction(fn () => $store->get($access->current($id),$key,$method==='DELETE',$answer));
             if (!$file) return new Response('',204,self::HEADERS);
-            return new Response($file['bytes'],200,self::HEADERS+['Content-Type'=>'application/octet-stream',
+            $size=strlen($file['bytes']);
+            $offset=0;
+            if ($headers->has('X-SoHub-Offset')) {
+                $start=$headers->get('X-SoHub-Offset');
+                if ($web || count($headers->all('X-SoHub-Offset')) !== 1 || !preg_match('/^[1-9][0-9]{0,6}$/D',$start)
+                    || (int)$start >= $size || $headers->all('X-SoHub-Digest')!==[$file['digest']]) throw Fault::invalid();
+                $offset=(int)$start;
+            }
+            return new Response(substr($file['bytes'],$offset),200,self::HEADERS+['Content-Type'=>'application/octet-stream',
                 'Content-Disposition'=>'attachment; filename="attachment"; filename*=UTF-8\'\''.rawurlencode($file['name']),
                 'X-SoHub-Name'=>rawurlencode($file['name']), 'X-SoHub-Media'=>$file['media'],
-                'X-SoHub-Digest'=>hash('sha256',$file['bytes'])]);
+                'X-SoHub-Digest'=>$file['digest'], 'X-SoHub-Size'=>(string)$size, 'X-SoHub-Offset'=>(string)$offset]
+                + ($answer === null ? [] : ['X-SoHub-Answer'=>$answer]));
         } catch (Fault $error) {
             return new Response('', $error->status, self::HEADERS);
         }

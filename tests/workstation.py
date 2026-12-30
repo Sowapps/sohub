@@ -127,6 +127,22 @@ def fixture(root):
     check(events[-1]['text'].startswith('Color: "Blue"'))
     link.publish('reply', dict(reply=selection, message='Selection received'))
     check(not link.step(lambda event: events.append(event) is None) and len(events) == 2)
+    # Read again after restart and after a later turn. No receipt or dispatch is replayed.
+    channel = Channel(io.BytesIO(), link)
+    channel.ready.set()
+    def historical(mid):
+        answer = channel.call('sohub_message', dict(message_id=mid))
+        check(not answer['isError'])
+        record = json.loads(answer['content'][0]['text'])
+        check(record['id'] == mid and record['historical'] is True)
+        return record
+    recovered = historical(selection)
+    check(recovered['in_reply_to'] == question and recovered['answers'] == events[-1]['answers'])
+    check(historical(message)['images'] == events[0]['images'])
+    picture = channel.call('sohub_photo', dict(reply=message, image_id=events[0]['images'][0]))
+    check(base64.b64decode(picture['content'][0]['data'], validate=True) == (REMOTE.parents[1]/'web/icon-192.png').read_bytes())
+    check(channel.call('sohub_post', dict(reply=selection, message='Replay'))['isError'])
+    check(not channel.seen and not channel.sink.getvalue())
     check(json.loads(link.publish('peers', {}))['items'] == [])
     print(json.dumps(['grant']), flush=True)
     dialogue, peer, notice = json.loads(input())

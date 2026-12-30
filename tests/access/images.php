@@ -14,7 +14,8 @@ putenv('SOHUB_IMAGE_DIR='.$dir);
 putenv('SOHUB_AUDIT_KEY_FILE='.$dir.'/key');
 try {
     $run = $f->id('image.run');
-    $imageSession = $call(Operation::Register, ['images' => true, 'steering' => true, 'instance' => $run] + $registration, bearer:$key);
+    $imageSession = $call(Operation::Register, ['images'=>true, 'steering'=>true, 'instance'=>$run,
+        'sharing'=>true, 'outbound'=>true] + $registration, bearer:$key);
     $target = $imageSession['contact_point_id'];
     $guide = ['target' => ['kind' => 'contact_point', 'id' => $active['contact_point_id']],
         'content' => ['timing' => 'steer'] + $text('Follow up')];
@@ -92,6 +93,16 @@ try {
     $effect(Operation::Acknowledge, ['delivery_id' => $delivery['id'], 'attempt_id' => $dispatch['attempt_id'],
         'evidence' => 'transmitted'], $dispatch['revision'], $key);
     $get($hostHeaders, 404, $link, true);
+    $original = ['HTTP_X_SOHUB_ORIGINAL'=>$message['id']] + $hostHeaders;
+    $get($original, 403, $link, true);
+    $get(['HTTP_X_SOHUB_ORIGINAL'=>$guidance['id']] + $original, 404, '', true);
+    $get(['HTTP_X_SOHUB_ATTEMPT'=>$f->id('another.attempt')] + $original, 404, '', true);
+    $get(['HTTP_AUTHORIZATION'=>'Bearer '.$otherHost['credential']] + $original, 404, '', true);
+    $get(['HTTP_X_SOHUB_ORIGINAL'=>$message['id']] + $phone, 400, $ticket);
+    $recovery = '?ticket='.json_decode($get($original, 200, '', true)->getContent())->ticket;
+    $restored = $get($original, 200, $recovery, true)->headers->get('X-Accel-Redirect');
+    $f->check($restored === $uri && file_get_contents($dir.'/'.basename($restored)) === $photo,
+        'Only the original message and attempt recover the complete authorized image');
     $put($firstBytes, 200, [], $f->id('unfinished'));
     $f->sql("UPDATE message_image SET created_at = now() - interval '25 hours'");
     (new ImageStore($store, $files))->purge();
@@ -99,6 +110,7 @@ try {
     $f->sql("UPDATE message SET content = content - 'images' WHERE id = ?", [$message['id']]);
     $f->check(!$call(Operation::History, $media)['items'], 'Erased image leaves the gallery before storage cleanup');
     $get($phone, 404, $ticket);
+    $get($original, 404, $recovery, true);
     (new ImageStore($store, $files))->purge();
     $f->check(count(glob($dir.'/*')) === 1, 'Erased attachment purged');
     putenv('SOHUB_IMAGE_DIR');

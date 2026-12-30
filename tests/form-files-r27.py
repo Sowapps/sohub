@@ -45,10 +45,19 @@ class Endpoint(BaseHTTPRequestHandler):
     def do_GET(self):
         self.server.calls.append((self.path, self.headers.get('Authorization'), self.headers.get('Accept')))
         self.send_response(self.server.code)
-        for key, value in self.server.fields.items():
+        fields, body = self.server.fields, BODY
+        if self.server.interrupted:
+            offset = int(self.headers.get('X-SoHub-Offset', '0'))
+            self.server.resumes.append((offset, self.headers.get('X-SoHub-Digest')))
+            fields = dict(fields, **{'X-SoHub-Offset':str(offset), 'X-SoHub-Size':str(len(BODY)),
+                                     'Content-Length':str(len(BODY)-offset)})
+            body = BODY[:7] if not offset else BODY[offset:]
+            if offset:
+                fields.update(self.server.suffix)
+        for key, value in fields.items():
             self.send_header(key, value)
         self.end_headers()
-        self.wfile.write(BODY)
+        self.wfile.write(body)
 
 
 class FormFiles(unittest.TestCase):
@@ -71,6 +80,7 @@ class FormFiles(unittest.TestCase):
             ledger = root/'ledger'
             ledger.mkdir(mode=0o700)
             server.code, server.fields, server.calls = 200, HEADERS, []
+            server.interrupted, server.resumes, server.suffix = False, [], {}
             sp.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1','-keyout',root/'key',
                     '-out',root/'cert','-subj','/CN=localhost','-addext','subjectAltName=IP:127.0.0.1'],
                    check=True, stderr=sp.DEVNULL)
@@ -120,13 +130,138 @@ class FormFiles(unittest.TestCase):
                         server.code, server.fields = code, dict(HEADERS, **extra)
                         self.assertTrue(get()['isError'], (code,extra))
                     server.code, server.fields = 200, HEADERS
+                    server.interrupted = True
+                    for changes in [{'X-SoHub-Name':'renamed.pdf'}, {'X-SoHub-Offset':'8'},
+                                    {'X-SoHub-Digest':'f'*64}]:
+                        server.suffix = changes
+                        self.assertTrue(get()['isError'])
+                    server.suffix = {}
                     final = self.check_file(json.loads(get()['content'][0]['text']))
+                    self.assertEqual(server.resumes, [(0,None),(7,HEADERS['X-SoHub-Digest'])]*4)
                 finally:
                     relay.stdin.write('stop\n')
                     relay.stdin.flush()
                     relay.wait(timeout=5)
                     server.shutdown()
             self.assertFalse(final.exists())
+
+    @staticmethod
+    def response(data, fields):
+        reply = Mock(status=200)
+        reply.read.return_value = data
+        reply.getheader.side_effect = fields.get
+        return reply
+
+    def test_channel_resume(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            prepare(root)
+            (root/'forge').write_text('Basic dGVzdDprZXk=')
+            (root/'forge').chmod(0o600)
+            factory = Mock()
+            link = Workstation(root, Gateway(root,factory))
+            self.addCleanup(link.close)
+            link.refresh_at,link.exchange = time.time()+120,True
+            start = dict(HEADERS, **{'X-SoHub-Offset':'0', 'X-SoHub-Size':str(len(BODY))})
+            tail = dict(start, **{'X-SoHub-Offset':'7', 'Content-Length':str(len(BODY)-7)})
+            for fields, body in [(dict(tail, **{'X-SoHub-Name':'changed'}), BODY[7:]),
+                                 (dict(tail, **{'X-SoHub-Offset':'8'}), BODY[7:]),
+                                 (tail, BODY[7:-1]), (tail, BODY[7:-1]+b'x')]:
+                factory.return_value.getresponse.side_effect = [self.response(BODY[:7], start), self.response(body, fields)]
+                with self.assertRaises(ValueError):
+                    link.download(FILE)
+                self.assertFalse(link.downloads)
+            factory.return_value.getresponse.side_effect = [self.response(BODY[:7], start), self.response(BODY[7:], tail)]
+            self.check_file(link.download(FILE))
+            request = factory.return_value.request.call_args
+            self.assertEqual(request.args, ('GET',PATH))
+            self.assertEqual(request.kwargs['headers']['X-SoHub-Offset'], '7')
+            self.assertEqual(request.kwargs['headers']['X-SoHub-Digest'], HEADERS['X-SoHub-Digest'])
+
+    def test_historical_answer(self):
+        uid = lambda: str(uuid.uuid4())
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            prepare(root)
+            (root/'forge').write_text('Basic dGVzdDprZXk=')
+            (root/'forge').chmod(0o600)
+            factory = Mock()
+            gateway = Gateway(root,factory)
+            instance, recipient, question, attempt, image, other = (uid() for _ in range(6))
+            lease = dict(contact=CONTACT,instance=instance,recipient=recipient,until=int(time.time())+600,
+                         features=['paired-author','images'])
+            gateway.refresh = Mock(return_value=lease)
+            # Retain only the binding on disk, as after restarting the channel.
+            prior = Workstation(root,gateway)
+            prior.refresh()
+            prior.close()
+            link = Workstation(root,gateway)
+            self.addCleanup(link.close)
+            sink = io.BytesIO()
+            channel = CHANNEL(sink,link)
+            get = lambda mid=MESSAGE: channel.call('sohub_message',dict(message_id=mid))
+            self.assertTrue(get()['isError'])
+            channel.ready.set()
+            answers = [dict(id='colors',values=['blue','red']),dict(id='log',values=[FILE])]
+            row = dict(message_id=MESSAGE,attempt_id=attempt,channel='phone',reply_context=dict(id=question),
+                       content=dict(type='text',version=1,text='Mobile evidence',answers=answers))
+            page = dict(contact_point_id=CONTACT,instance=instance,recipient_id=recipient,messages=[row])
+            photo = (ROOT/'web/icon-192.png').read_bytes()
+            ticket = str(int(time.time())+60)+'.'+'1'*64
+            checked = []
+
+            def response():
+                request = factory.return_value.request.call_args
+                method, path = request.args
+                self.assertEqual(method,'GET')
+                headers = request.kwargs['headers']
+                if path == PATH:
+                    self.assertEqual(headers['X-SoHub-Answer'],MESSAGE)
+                    checked.append('file')
+                    return self.response(BODY,dict(HEADERS, **{'X-SoHub-Answer':MESSAGE}))
+                if path.startswith('/api/v1/images/'):
+                    self.assertEqual(headers['X-SoHub-Original'],other)
+                    self.assertEqual(headers['X-SoHub-Attempt'],attempt)
+                    checked.append('photo')
+                    if '?ticket=' in path:
+                        self.assertEqual(path,'/api/v1/images/'+image+'?ticket='+ticket)
+                        return self.response(photo,{'Content-Type':'application/octet-stream'})
+                    body = dict(type='image/png',ticket=ticket,digest=hashlib.sha256(photo).hexdigest())
+                else:
+                    self.assertTrue(path.startswith('/api/v1/deliveries.original.v1?contact_point_id='+CONTACT
+                                                    +'&instance='+instance+'&message_id='))
+                    body = dict(result=page)
+                return self.response(json.dumps(body).encode(),{'Content-Type':'application/json'})
+
+            factory.return_value.getresponse.side_effect = response
+            record = json.loads(get()['content'][0]['text'])
+            self.assertEqual(record,dict(id=MESSAGE,in_reply_to=question,answers=answers,historical=True,text='Mobile evidence'))
+            row.update(message_id=other,content=dict(type='text',version=1,text='Photo',images=[image]))
+            self.assertFalse(get(other)['isError'])
+            result = channel.call('sohub_photo',dict(reply=other,image_id=image))
+            self.assertFalse(result['isError'])
+            receipt = channel.call('sohub_file',dict(reply=MESSAGE,file_id=FILE))
+            self.check_file(json.loads(receipt['content'][0]['text']))
+            self.assertTrue(channel.call('sohub_file',dict(reply=other,file_id=FILE))['isError'])
+            self.assertEqual(checked,['photo','photo','file'])
+            row.update(message_id=MESSAGE,content=dict(type='text',version=1,text='Earlier decision',
+                       answers=[dict(id='decision',values=['GO'])]))
+            # A historical value cannot make a channel publication possible.
+            self.assertTrue(json.loads(get()['content'][0]['text'])['historical'])
+            self.assertTrue(channel.call('sohub_post',dict(reply=MESSAGE,message='Replay'))['isError'])
+            self.assertEqual(sink.getvalue(),b'')
+            self.assertFalse(channel.seen)
+            self.assertNotIn(FILE,(root/'receipts.json').read_text())
+            for key in ('recipient_id','instance','contact_point_id'):
+                with patch.dict(page,{key:uid()}):
+                    self.assertTrue(get()['isError'])
+            self.assertTrue(get(other)['isError'])
+            row['content']['answers']=[dict(id='sohub_read_once_0123456789abcdef',values=['Allow'])]
+            self.assertTrue(get()['isError'])
+            gateway.refresh.return_value = dict(lease,instance=uid())
+            self.assertTrue(get()['isError'])
+            self.assertTrue(channel.call('sohub_photo',dict(reply=other,image_id=image))['isError'])
+            self.assertEqual(checked,['photo','photo','file'])
 
     def test_channel(self):
         with tempfile.TemporaryDirectory() as work:

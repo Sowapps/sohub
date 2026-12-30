@@ -894,6 +894,29 @@ class Exchange:
               and envelope.get('request_id') == params.get('request_id'))
         return envelope['result']
 
+    def original(self, message):
+        """Read a single delivered channel message without reserving or emitting an event."""
+        message = identifier(message)
+        page = self._result('deliveries.original.v1', dict(contact_point_id=self.contact,
+                            instance=self.instance, message_id=message))
+        rows = page.get('messages')
+        check(page.get('contact_point_id') == self.contact and page.get('instance') == self.instance
+              and page.get('recipient_id') == self.recipient and isinstance(rows, list) and len(rows) == 1)
+        row = rows[0]
+        check(isinstance(row, dict) and row.get('message_id') == message)
+        event = incoming(row)
+        # A native permission response stays inside its original one-use flow.
+        check(not any(field['id'].startswith(READ_FIELD) for field in event.get('answers', [])))
+        data = dict(id=message, historical=True, text=row['content']['text'])
+        if 'reply_context' in row:
+            data['in_reply_to'] = event['quoted_message']
+            if 'excerpt' in row['reply_context']:
+                data['excerpt'] = row['reply_context']['excerpt']
+        for field in ('answers','images','dictation'):
+            if field in event:
+                data[field] = event[field]
+        return data, identifier(row.get('attempt_id')), tuple(event.get('answer_ids', ()))
+
     def _ack(self):
         pending = self.state['pending']
         ack = pending['ack']

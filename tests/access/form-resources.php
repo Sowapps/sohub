@@ -28,8 +28,8 @@ try {
     $browser('drafts/'.$previewCard['id'],'GET',409);
     $id=$f->id('test.upload');
     $filePath='files/'.$id;
-    $read = fn ($token) => $sessionFiles->handle(Request::create($origin.'/api/v1/form-files/'.$id,'GET',
-        server:['HTTP_AUTHORIZATION'=>'Bearer '.$token]));
+    $read = fn ($token, array $fields=[]) => $sessionFiles->handle(Request::create($origin.'/api/v1/form-files/'.$id,'GET',
+        server:['HTTP_AUTHORIZATION'=>'Bearer '.$token]+$fields));
     $bytes="Line 1\nLine 2\n";
     $headers=['CONTENT_TYPE'=>'application/octet-stream','HTTP_X_SOHUB_NAME'=>'Notes%20de%20test.log',
         'HTTP_X_SOHUB_MEDIA'=>'text/plain','HTTP_X_SOHUB_TARGET'=>$room,'HTTP_X_SOHUB_DIGEST'=>hash('sha256',$bytes),
@@ -157,6 +157,24 @@ try {
     $f->check($response->getStatusCode()===200 && $response->getContent()===$bytes
         && $response->headers->get('X-SoHub-Digest')===hash('sha256',$bytes),'Bound session reads submitted evidence');
     $f->check($read($shared['credential'])->getStatusCode()!==200,'Another session cannot read');
+    $resume=['HTTP_X_SOHUB_ANSWER'=>$recorded['id'],'HTTP_X_SOHUB_OFFSET'=>(string)strlen($head),
+        'HTTP_X_SOHUB_DIGEST'=>$response->headers->get('X-SoHub-Digest')];
+    $suffix=$read($enabled['credential'],$resume);
+    $f->check($suffix->getStatusCode()===200 && $head.$suffix->getContent()===$bytes
+        && $suffix->headers->get('X-SoHub-Answer')===$recorded['id']
+        && $suffix->headers->get('X-SoHub-Offset')===(string)strlen($head)
+        && $suffix->headers->get('X-SoHub-Size')===(string)strlen($bytes),
+        'Recover the exact answer suffix and complete binary after interruption');
+    foreach (['0','-1',(string)strlen($bytes),'1.5'] as $bad) {
+        $f->check($read($enabled['credential'],['HTTP_X_SOHUB_OFFSET'=>$bad]+$resume)->getStatusCode()===400,
+            'Invalid suffix rejected');
+    }
+    $f->check($read($enabled['credential'],['HTTP_X_SOHUB_DIGEST'=>str_repeat('0',64)]+$resume)->getStatusCode()===400
+        && $read($enabled['credential'],['HTTP_X_SOHUB_ANSWER'=>$askedFile['id']]+$resume)->getStatusCode()===404
+        && $read($shared['credential'],$resume)->getStatusCode()!==200, 'No changed bytes, parent or recipient');
+    $rebind($f->id('replacement.file.instance'));
+    $f->check($read($enabled['credential'],$resume)->getStatusCode()!==200,'A replacement instance cannot resume');
+    $rebind($instance);
     // A repeatable action uses the same controls and remains pinned to the reviewed revision.
     $actionFile=$f->id('action.upload');
     $browser('files/'.$actionFile,'POST',200,$bytes,$headers);
