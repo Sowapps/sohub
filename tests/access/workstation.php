@@ -108,10 +108,37 @@ use Symfony\Component\HttpFoundation\Request;
                 $notice=$f->registry->call($peer['id'],Operation::PeerSend,(object)[
                     'request_id'=>$f->id('channel.peer.message'),'expires_at'=>gmdate('Y-m-d\TH:i:s\Z',time()+120),
                     'input'=>(object)['dialogue_id'=>$dialogue,'text'=>'Peer data only']])->result['id'];
-                fwrite($pipes[0],json_encode([$dialogue,$notice])."\n");
+                fwrite($pipes[0],json_encode([$dialogue,$peer['contact_point_id'],$notice])."\n");
+                continue;
+            }
+            if ($frame===['sleep']) {
+                $f->sql("UPDATE agent_dialogue_message SET created_at=now()-interval '3 days' WHERE id=?",[$notice]);
+                $f->sql("UPDATE access_context SET expires_at=now()-interval '2 days' WHERE id IN (?,?)",[$host,$session]);
+                $f->check(!$identity->authenticate($request($keys['session']),'mcp'),'Expired before the first peer list');
+                fwrite($pipes[0],"true\n");
+                continue;
+            }
+            if ($frame===['awake']) {
+                $f->check($identity->authenticate($request($keys['session']),'mcp')===$session
+                    && $identity->authenticate($request($keys['host']),'api')===$host, 'Renewed the original pair');
+                $other=$call(Operation::Register, ['name'=>'Channel peer','valid_until'=>$enroll['valid_until'],
+                    'instance'=>$f->id('workstation.other'),'sharing'=>true,'outbound'=>true],bearer:$peerHost);
+                $query=(object)['dialogue_id'=>$dialogue,'receipts'=>true];
+                try {
+                    $f->registry->call($other['id'],Operation::Peers,$query);
+                    throw new RuntimeException('Another contact with the same label read the conversation');
+                } catch (Fault $error) {
+                    $f->check($error->reason==='not_found','Third contact refused');
+                }
+                $f->check(!$f->sql('SELECT requested_at FROM agent_dialogue_message WHERE id=?',[$notice])->fetchColumn(),
+                    'Notice, renewal, grant list, activity and refused request leave no receipt');
+                fwrite($pipes[0],"true\n");
                 continue;
             }
             if ($frame===['withdraw']) {
+                $sent=$f->registry->call($peer['id'],Operation::Peers,$query)->result['messages'];
+                $f->check($sent[0]['id']===$notice && isset($sent[0]['requested_at'])
+                    && $sent[1]['in_reply_to']===$notice,'Original sender sees request and linked answer after sleep');
                 $f->registry->dialogues($viewer->id,(object)['action'=>'revoke','dialogue_id'=>$dialogue]);
                 $history=$f->registry->dialogues($viewer->id,(object)['action'=>'read','dialogue_id'=>$dialogue]);
                 $f->check(count($history['messages'])===2 && $history['messages'][1]['in_reply_to']===$notice,

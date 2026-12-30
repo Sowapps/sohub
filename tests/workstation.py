@@ -18,7 +18,8 @@ REMOTE = Path(__file__).resolve().parents[1]/'scripts/remote'
 sys.path.insert(0, str(REMOTE))
 from workstation import Gateway, Workstation, Standby, prepare, keys, HUB, MCP, INTAKE, public_read
 from exchange import ReadPermissions, check, stamp
-Channel = runpy.run_path(str(REMOTE/'claude-channel.py'))['Channel']
+plugin = runpy.run_path(str(REMOTE/'claude-channel.py'))
+Channel = plugin['Channel']
 
 
 class Fixture:
@@ -128,12 +129,22 @@ def fixture(root):
     check(not link.step(lambda event: events.append(event) is None) and len(events) == 2)
     check(json.loads(link.publish('peers', {}))['items'] == [])
     print(json.dumps(['grant']), flush=True)
-    dialogue, notice = json.loads(input())
+    dialogue, peer, notice = json.loads(input())
     link.exchange.peer_after = 0
     check(link.step(lambda event: events.append(event) is None))
     check(events[-1]['kind'] == 'peer' and events[-1]['id'] == notice and 'text' not in events[-1])
+    # The server's clock has advanced past expiry while the local timer still looks current.
+    print(json.dumps(['sleep']), flush=True)
+    check(json.loads(input()) and link.refresh_at > time.time())
+    listing = json.loads(link.publish('peers', {}))
+    check(listing == dict(contact=link.contact, items=[dict(id=dialogue, peer_id=peer, name='Channel peer')],
+                          messages=[]))
+    check(not link.step(lambda event: events.append(event) is None) and len(events) == 3)
+    print(json.dumps(['awake']), flush=True)
+    check(json.loads(input()))
     query = dict(dialogue_id=dialogue)
-    check(json.loads(link.publish('peers', query))['messages'][0]['text'] == 'Peer data only')
+    entry, = json.loads(link.publish('peers', query))['messages']
+    check(entry['id'] == notice and entry['source_id'] == peer and entry['text'] == 'Peer data only')
     private = dict(query, in_reply_to=notice, text='Private answer')
     check(link.publish('peer-send', private) == link.publish('peer-send', private))
     print(json.dumps(['withdraw']), flush=True)
@@ -286,6 +297,56 @@ def reactions(root):
     finally:
         link.close()
     print('Bound workstation reactions, exact receipts, clear, mismatches and no replay passed.')
+
+
+def peer_resume(root):
+    """Only a rejected peer read can renew the original binding and run once more."""
+    factory = Mock()
+    gateway = Gateway(root, factory)
+    pin = {key: str(uuid.uuid4()) for key in ('contact', 'instance', 'recipient')}
+    lease = dict(pin, until=int(time.time()) + 86400)
+    gateway.refresh = Mock(return_value=lease)
+    link = Workstation(root, gateway)
+    channel = Channel(io.BytesIO(), link)
+    channel.ready.set()
+    grant = dict(id=str(uuid.uuid4()), peer_id=str(uuid.uuid4()), name='Peer')
+    query = dict(dialogue_id=grant['id'])
+    page = dict(items=[grant], messages=[])
+
+    def response(status, data=None):
+        reply = Mock(status=status)
+        reply.getheader.side_effect = lambda name, default=None: 'application/json' if name == 'Content-Type' else default
+        reply.read.return_value = json.dumps(data).encode()
+        return reply
+
+    def attempt(replies, renewals, kind='sohub_peers', args=query):
+        link.refresh()
+        gateway.refresh.reset_mock()
+        factory.reset_mock()
+        factory.return_value.getresponse.side_effect = replies
+        result = channel.call(kind, args)
+        check(gateway.refresh.call_count == renewals and factory.call_count == len(replies))
+        return result
+
+    try:
+        rejected = response(401)
+        allowed = response(200, dict(jsonrpc='2.0', id='list', result=dict(structuredContent=dict(result=page))))
+        recovered = attempt([rejected, allowed], 1)
+        check(not recovered['isError'] and json.loads(recovered['content'][0]['text'])
+              == dict(contact=pin['contact'], **page))
+        calls = factory.return_value.request.call_args_list
+        check(calls[0] == calls[1] and json.loads(calls[0].kwargs['body'])['params']['arguments']
+              == dict(query, receipts=True))
+        check(attempt([rejected, rejected], 1)['isError'])
+        check(attempt([response(403)], 0)['isError'])
+        check(attempt([TimeoutError()], 0)['isError'])
+        check(attempt([allowed, rejected], 0, 'sohub_peer_send', dict(query, text='Explicit'))['isError'])
+        for refusal in (PermissionError(), dict(lease, contact=str(uuid.uuid4()))):
+            gateway.refresh.side_effect = [lease, refusal]
+            check(attempt([rejected], 1)['isError'] and link.exchange is None)
+    finally:
+        link.close()
+    print('Peer renewal on first lookup, refusal, changed binding and no send replay passed.')
 
 
 def recovery(root):
@@ -537,12 +598,13 @@ def offline(root):
         reactions(Path(work))
     recovery(root)
     permission_channel(root)
-    with tempfile.TemporaryDirectory(dir=root) as work:
-        directory = Path(work)
-        prepare(directory)
-        (directory/'forge').write_text('Basic dGVzdDprZXk=\n')
-        (directory/'forge').chmod(0o600)
-        pictures(directory)
+    for exercise in (pictures, peer_resume):
+        with tempfile.TemporaryDirectory(dir=root) as work:
+            directory = Path(work)
+            prepare(directory)
+            (directory/'forge').write_text('Basic dGVzdDprZXk=\n')
+            (directory/'forge').chmod(0o600)
+            exercise(directory)
     (root/'keys.json').chmod(0o644)
     try:
         keys(root)
@@ -577,6 +639,20 @@ def offline(root):
                 params=dict(name='sohub_ready', arguments=args))) and not probe.started.is_set())
         check('result' in confirm(challenge) and probe.started.wait(1))
         check('error' in confirm(challenge))
+        # A responding channel can still have an older catalogue with no peer support.
+        tools = dict(jsonrpc='2.0', id=4, method='tools/list')
+        peers = {'sohub_peers', 'sohub_peer_send'}
+        check(peers <= {tool['name'] for tool in channel.handle(tools)['result']['tools']})
+        probe.publish = Mock()
+        with patch.dict(plugin['TOOLS']):
+            for name in peers:
+                del plugin['TOOLS'][name]
+            available = {tool['name'] for tool in channel.handle(tools)['result']['tools']}
+            check('sohub_post' in available and peers.isdisjoint(available))
+            for name in peers:
+                reply = channel.handle(dict(jsonrpc='2.0', id=5, method='tools/call', params=dict(name=name)))
+                check(reply['error'] == dict(code=-32602, message='Unknown tool'))
+            probe.publish.assert_not_called()
     finally:
         channel.stop.set()
         channel.listener.join(2)
