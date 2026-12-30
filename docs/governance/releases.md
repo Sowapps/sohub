@@ -1,5 +1,13 @@
 # Release scope and deferred work
 
+## v1.3.0-r3 · Contact reception
+
+30 December 2026 · A sixth journey adds [configurable reception](../spec/current/reception.md) to the original recovery path. The baseline changes from four of five (80%) to four of six (67%). With the additional journey implemented, five of six (83%) are implemented. The remaining journey needs separate visual approval of progress messages. No stable publication. The additive protocol and settings retain the minor target relative to v1.2.0.
+
+See the [contact settings study](../design/reception-r3.html), [adapter contract](../protocol/reception.md), [upgrade order](../install.md#upgrading-to-v130-r3) and [acceptance](acceptance.md#contact-reception). The Android package keeps the same native behavior. A workstation installation and its tool inventory must be checked separately.
+
+The [product map](../spec/README.md) tracks current behavior and remaining differences across releases. Retain [unread references and future representations](../spec/target/reception.md) without a version. Review [modular network practices](../spec/target/services.md#sv-004-voluntary-adoption-of-shared-practices) in the short term. Neither a shared guide nor a new delivery transport is activated by this work.
+
 ## v1.3.0-r2 · Original delivery recovery
 
 30 December 2026 · The operator added original retrieval across message types as a fifth journey. This changes the baseline from three of four (75%) to three of five (60%). The implementation target is four of five (80%). The separate visual approval of progress messages remains open. This candidate keeps the existing presentation for those messages and the v1.2.0 stable baseline.

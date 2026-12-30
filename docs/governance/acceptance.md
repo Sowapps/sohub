@@ -1,5 +1,18 @@
 # Acceptance cases
 
+## Contact reception
+
+| Requirement | Success | Counterexample |
+| --- | --- | --- |
+| [Recovery without private memory](../../tests/specs.py) | Find the source via [the map](../spec/README.md), split a request and deliver one clause | Reject a vanished successor and an unsupported promotion |
+| [Settings](../../tests/access/reception-ui.cjs) | Change a server default, reload and inherit again. Show the effective source for each key | A delayed response cannot restart polling in a closed panel |
+| [Access](../../tests/access/reception.php) | Overlay server, device and contact values in one poll | Wrong instance, revoked binding, stale save or invalid key |
+| [Adaptation](../../tests/reception.py) | Compare native and remote policies across the inclusive byte boundary. Inspect a private UTF-8 transfer | Refuse an unavailable representation or unsafe directory. Keep a replacement file intact |
+| [Terminal](../../tests/terminal-reception.php) | Preserve order and per-part choices. Recover original pages with both clients | No direct code leak from a forced file or complete receipt from a partial response |
+| [Direct channel](../../tests/workstation-exchange.py) | Choose on original text before quoting. Reopen through the original delivery | Stage failure before writing cannot prove delivery. Never automatically repeat an uncertain effect |
+
+Use the [recovery group](../../scripts/dev/README.md), release matrix and [operator guide](../agent.md) with an authenticated disposable contact. A simulated provider cannot attest to a running external workstation.
+
 ## Recovering an original delivery
 
 On 30 December 2026 the operator required complete delivery after a second input displaced an unread reference. This rule applies to every new or modified delivery path, across clients. It supersedes the assumption that a current terminal turn is the only permitted reading window. An adapter with narrower access must declare the limitation. A lost or ambiguous write never authorizes a second submission.

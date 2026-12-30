@@ -4,7 +4,7 @@
 
 ## Original message and order
 
-In r2 the [original delivery operation](../../protocol/batch.md) reopens a confirmed transmission after dispatch expiry or a later turn. The reader supplies the paired contact, instance and outer message ID. Only the head opens a group. The hub checks the original attempt, current binding and access to every member. A withdrawn member or lost pairing blocks the read. A quote identifies context and cannot replace the outer ID.
+Since r2 the [original delivery operation](../../protocol/batch.md) reopens a confirmed transmission after dispatch expiry or a later turn. The reader supplies the paired contact, instance and outer message ID. Only the head opens a group. The hub checks the original attempt, current binding and access to every member. A withdrawn member or lost pairing blocks the read. A quote identifies context and cannot replace the outer ID.
 
 The [terminal reader](../../../src/Link/IncomingMessageReader.php) supports Codex and Claude. A cue can direct it to `sohub_message`. Start at page one. [Pagination](../../../src/Link/IncomingPages.php) preserves order, repeated IDs on split items, image references, negotiated quotes and typed answers on the first fragment. The terminal format carries up to five pages of 4,096 UTF-8 bytes. Restart from page one if the cursor is lost. Code embedded in a message travels as text. The [workstation channel](../../../scripts/remote/exchange.py) reopens one delivered message with its original text and any structured answer.
 
@@ -14,7 +14,16 @@ Check [ordered groups](../../../tests/access/batch.php), [interrupted native rea
 
 The [agent instructions](../../agent.md) distinguish `sohub_photo` from `sohub_file`. A historical photo needs its message, image and attempt. A form upload needs the accepted answer and file reference. Workstation reads also use the outer message ID. The [form file port](../../../src/Link/FormFileReader.php) and [attachment contract](../../protocol/forms-r27.md) constrain access. Partial bytes, a mismatched digest, quoted text or a supplied path cannot prove a complete authorized transfer.
 
-The [terminal transfer directory](../../../src/Link/TransferDirectory.php) supports a local setting per contact and defaults to `/tmp` without configuration. In r2 it covers local copies of pictures and long cues. The [local file reader](../../../src/Link/LocalPublisher.php) uses the runtime temporary directory and the [workstation reader](../../../scripts/remote/workstation.py) uses a fixed temporary directory for form files. Direct MCP text can stay in memory. Check [pictures](../../../tests/access/images.php), [form files](../../../tests/form-files-r27.py) and [local transfer](../../../tests/transfer.php).
+## Contact reception in v1.3.0-r3
+
+- Delivered: RX-001
+- Delivered: RX-002
+
+The [reception decision](../../specification-sources.md#reception) applies to paired terminal readers and the direct workstation channel that negotiate the [contract](../../protocol/reception.md). A whole fenced source block has a separate class and inherits the effective text threshold until overridden. Each part uses an inclusive byte limit. A forced method that the reader cannot provide is refused. A typed answer keeps its structure. Quoted prose cannot change a code classification.
+
+Authorized users can edit server, device and contact overrides independently, inspect the source and restore inheritance in the [settings panel](../../design/reception-r3.html). The effective choice travels on a bound poll. Use `sohub_reception` for a dry run. Existing readers without negotiation keep their prior behavior. See [settings checks](../../../tests/access/reception.php), [browser](../../../tests/access/reception-ui.cjs) and [cross-adapter cases](../../../tests/reception.py).
+
+One local destination per contact covers temporary text, photos and form files within each adapter. See the [terminal](../../link.md#terminal-transfer-directory) and [workstation](../../workstation.md) instructions. The server cannot select a path. Explicit inline reads may avoid disk. Files expire locally and a crash can leave private copies. Check [pictures](../../../tests/access/images.php), [form files](../../../tests/form-files-r27.py) and [local transfer](../../../tests/transfer.php).
 
 ## What the receipt establishes
 

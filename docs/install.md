@@ -1,5 +1,11 @@
 # Isolated development installation
 
+## Upgrading to v1.3.0-r3
+
+Verify a database backup, then apply outstanding migrations through [073](../database/073_reception.sql). The new table holds per-field overrides with unique scopes, using PostgreSQL 15 or newer. An empty table selects the factory behavior. Keep the table during a compatible rollback. Stop on a failed migration and review recovery separately before any restore.
+
+Switch the server before terminal relays or [standalone channels](workstation.md). Wait for a fresh poll on the original binding. Refresh MCP inventories where needed and preview [reception](protocol/reception.md) with a small text and a larger code sample. Old readers do not negotiate these settings. Preferences are not access controls. Verify the actual reader before relying on them. The signed Android package advances the shared version only.
+
 ## Upgrading to v1.3.0-r2
 
 Back up the database, verify the backup and apply outstanding migrations through [072](../database/072_text_receipts.sql) before switching servers. This adds two optional timestamps and a delivery signal. Earlier receipts stay unknown. Stop a failed upgrade before replacing clients. Use a schema-compatible server for recovery. An older installation rejects an unknown migration. Restoring a backup is a separate recovery decision.

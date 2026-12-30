@@ -1,6 +1,6 @@
 # Resume here · 30 December 2026
 
-Start with the [documentation map](../../docs/README.md) and [source reconciliation](../../docs/specification-sources.md). The last stable release is v1.2.0. Candidate v1.3.0-r2 at 0f1d95a380 added original reads after interruption. Check the [release register](../../docs/governance/releases.md) and the version in the checkout for later changes. The visual presentation of progress remains subject to separate approval. An old plan never grants execution rights on a new checkout.
+Start with the [documentation map](../../docs/README.md) and [source reconciliation](../../docs/specification-sources.md). The last stable release is v1.2.0. Candidate v1.3.0-r2 at 0f1d95a380 added original reads after interruption. The v1.3.0-r3 candidate adds [reception choices](../../docs/protocol/reception.md). Review [current behavior](../../docs/spec/current/README.md) with [remaining needs](../../docs/spec/target/README.md). Check the [release register](../../docs/governance/releases.md) and the version in the checkout for later changes. The visual presentation of progress remains subject to separate approval. An old plan never grants execution rights on a new checkout.
 
 On a fresh machine compare the current contract with its remaining target before designing a change. Check the positive and refusal cases against the relevant revision. Recover private authority and live bindings separately using [recovery](../operations/recovery.md). Never recreate a grant from a name, an old receipt or a documentation example.
 

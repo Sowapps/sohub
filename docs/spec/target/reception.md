@@ -2,26 +2,6 @@
 
 [Outstanding differences](README.md) · [Current behavior](../current/reception.md)
 
-## RX-001 Recipient policy and temporary storage
-
-- Status: approved
-- Horizon: v1.3.0-r3
-- Source: [Reception brief](../../specification-sources.md#reception) · 30 December 2026, MEMORY132 lot 4
-- Evidence: [Recovery matrix](../../governance/acceptance.md#recovering-an-original-delivery)
-
-Apply one effective receiving choice per contact and content type on Codex and Claude terminal relays and the remote MCP channel. Cover text, code, images and form files. A mixed message can use different representations for its parts. Code inherits the text threshold unless explicitly overridden. Keep the local path private. Resolve inheritance and actual reader capabilities before delivering. Preserve the selected recipient's temporary directory wherever a local file can be written. Refuse an unavailable or unsafe destination without silently writing elsewhere.
-
-Demonstrate the selected mode and full recovery of original data after interruption on both routes. Distinguish availability, retrieval and observed reading. Deny a different recipient and revoked access. Never infer reading from a reference or replay an uncertain effect.
-
-## RX-002 Defaults, overrides and help
-
-- Status: approved
-- Horizon: v1.3.0-r3
-- Source: [Reception brief](../../specification-sources.md#reception) · 30 December 2026, MEMORY132 lot 5
-- Evidence: [preferences.cjs](../../../tests/access/preferences.cjs)
-
-After a rendered design, let authorized users change defaults and contact overrides in the app, see the inherited value and restore inheritance. Check persistence after reload and refusal for an unauthorized user. Expose explanations and a side-effect-free simulation to both MCP clients. Compare the integration guide and simulation with the choices actually applied by RX-001.
-
 ## RX-003 Unread references
 
 - Status: retained
