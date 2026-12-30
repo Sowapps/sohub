@@ -1,5 +1,15 @@
 # Release scope and deferred work
 
+## v1.2.0
+
+30 December 2026 · The operator selected the functionality of v1.2.0-r38 for the stable tag, including the [v1.1 work](v1.1.md) without a separate v1.1.0 release. Web, the [workstation connector](../workstation.md) and [Android](../android.md#product-and-source-versions) share this version. The APK advances the installation code with the same signing identity. No native behavior changes from r38. The shared [review rules](../../AGENTS.md#code-quality) also apply to maintenance work.
+
+Follow the [installation guide](../install.md) and apply migrations through 070 before switching services. From r38 there is no new migration. Refresh the installed channel and check its version at the next launch. Keep the r38 recovery precautions below. The operator approved a Git tag only. Production rollout and a GitHub Release are separate decisions.
+
+Retain all open cases below. Verify on a physical phone that a live terminal permission remains answerable while its menu is unchanged. An unavailable or replaced request must not send a key. Compare progress entries with the approved design on a resumed conversation. Simulated client checks cannot establish these handset results.
+
+After this freeze, start fixes at v1.2.1 and apply the [version rules](../../AGENTS.md#release-decisions) before choosing the next candidate. Historical approval statements below apply to their own dates.
+
 ## Mobile permissions · v1.2.0-r38 development candidate · 30 December 2026
 
 The paired owner can answer a recognized Codex or Claude terminal permission from a notification, chat history or the session menu. [The live request](../protocol/permission.md) shows the native choices and their actual scope. An explicit selection and submission are required. No prompt text is added to chat. A client without a terminal adapter cannot offer this control. Check [client differences and launch reads](../clients.md) and [acceptance cases](acceptance.md) before relying on the feature.
