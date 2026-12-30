@@ -108,7 +108,7 @@ exchange.state['replies']=[reply]
 for tool,kind,params in tools:
     assert not channel.call(tool,dict(params,reply=reply))['isError']
 assert [op for op,_ in calls]==list(remote['TASK_ROUTES'].values())
-assert channel.answer_ids=={reply:(file_id,)}
+assert channel.task_files=={reply:(file_id,)} and not channel.answer_ids
 assert channel.call('sohub_tasks',dict(reply=reply))['isError']
 assert channel.call('sohub_tasks',dict(reply=reply,action_id=uid()))['isError']
 assert channel.call('sohub_task_update',dict(reply=reply,**routes,**update,target=uid()))['isError']
