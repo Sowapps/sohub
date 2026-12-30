@@ -1,5 +1,13 @@
 # Release scope and deferred work
 
+## Mobile permissions · v1.2.0-r38 development candidate · 30 December 2026
+
+The paired owner can answer a recognized Codex or Claude terminal permission from a notification, chat history or the session menu. [The live request](../protocol/permission.md) shows the native choices and their actual scope. An explicit selection and submission are required. No prompt text is added to chat. A client without a terminal adapter cannot offer this control. Check [client differences and launch reads](../clients.md) and [acceptance cases](acceptance.md) before relying on the feature.
+
+Apply migration 070 before starting the server and worker, then reload the paired relays. The schema adds ephemeral requests and control identifiers. For rollback, stop new control requests and relays, let outstanding decisions expire and verify their disposal before returning to older binaries. Keep the additive schema. Never restore or replay pending decisions. Existing terminals retain their original startup settings. The release includes the Codex relay recovery fix for large transcript compactions. No stable release is authorized.
+
+Retained for follow-up after the operator's 30 December reports: investigate repeated taps on plan approval separately from permission delivery, preserve reply references in grouped messages, review transfer and terminal recovery, and resolve relative Markdown links within shared folders. Assess a viewer before editing. Review loading indicators, attachment boundaries and composer layout against shared UX rules before changing those screens.
+
 ## Night controls · v1.2.0-r37 development candidate · 30 December 2026
 
 [Tree messages](../protocol/trees.md) support optional icons, expansion and search. Refresh session tools before relying on the new field. The [navigation](../design/navigation-r37.md) and [compact editor](../protocol/editor.md) keep replies, Markdown, mentions and [dictated edits](../dictation.md) in the conversation. Spoken endings with echo still need work.

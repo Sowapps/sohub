@@ -1,5 +1,19 @@
 # Acceptance cases
 
+## Mobile permissions · v1.2.0-r38
+
+| Case | Expected | Counterexample |
+| --- | --- | --- |
+| [Supervisor startup](../../tests/mcp-policy.py) | Verified paired mobile reads are in the launch list | A prompt or denial in client settings wins |
+| [Prompt recognition](../../tests/permission.php) | The same live menu triggers an alert and supplies the displayed choices | A replacement or truncated rule cannot receive the earlier decision |
+| [Phone](../../tests/access/terminal-permission.cjs) | Alert, history and session details display the same request, including a late arrival | Neither selection alone nor a repeated tap sends another answer |
+| [Ownership](../../tests/access/permission.php) | Exactly one ticket for the current host and owner | Expiry, another user and a replaced link fail closed |
+| [Scope](../../tests/permission-scope.py) | A native one-time or remembered choice reaches the fixture as offered | A refusal invokes nothing and another tool still prompts |
+| [Recovery](../../tests/bridge.cjs) | The phone can decline the native request and the waiting message resumes | The fixture file remains absent and the adjacent pane stays empty |
+| [Transcript](../../tests/turn.php) | Large Codex compactions do not break delivery | An unrecognized event cannot stand in for a user turn |
+
+Use the [mobile mockup](../design/permission-r38.html#permission) for comparison. Record physical Android acceptance separately from the isolated browser and client runs.
+
 ## Night controls · v1.2.0-r37
 
 | Journey | Accept | Counterexample |
