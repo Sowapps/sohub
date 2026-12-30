@@ -646,6 +646,13 @@ class ExchangeTest(unittest.TestCase):
         first = self.calls[-1]
         self.exchange.publish('plan', dict(reply=self.message, plan=plan))
         self.assertEqual(self.calls[-1], first)
+        night = dict(plan, night_start='23:00')
+        self.exchange.publish('plan', dict(reply=self.message, plan=night))
+        delayed = self.calls[-1][1]['input']['content']
+        self.assertEqual(delayed['form'][0]['plan'], night)
+        self.assertEqual(delayed['form'][0]['options'], ['GO','GON'])
+        self.assertIn('GO Nuit', delayed['text'])
+        self.assertIn('23 h', delayed['text'])
         preview = dict(plan, preview='é'*240, schedule_unavailable=dict(time='06:30', reason='No wake'))
         self.exchange.publish('plan', dict(reply=self.message, plan=preview))
         notice = self.calls[-1][1]['input']['content']
@@ -660,7 +667,8 @@ class ExchangeTest(unittest.TestCase):
         for form in [[dict(question, plan=plan)], [dict(question, options=['GO'])], [question, question]]:
             with self.assertRaises(ValueError):
                 self.exchange.publish('question', dict(reply=self.message, message='Choix', form=form))
-        for invalid in [dict(plan, lots=[]), dict(plan, version=True), dict(plan, options=['GO', 'Cancel'])]:
+        for invalid in [dict(plan, lots=[]), dict(plan, version=True), dict(plan, options=['GO', 'Cancel']),
+                        dict(night,preview='Read'),dict(plan,night_start='22:00'),dict(plan,night_start=True)]:
             with self.assertRaises(ValueError):
                 self.exchange.publish('plan', dict(reply=self.message, plan=invalid))
 

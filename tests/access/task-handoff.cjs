@@ -17,7 +17,7 @@ module.exports=async function taskHandoff(context,base) {
         form:[{id:'decision',kind:'single',required:true,label:'Plan Read · version 1',options:['GO'],
             plan:{key:'Read',version:1,title:'Studio',preview:'Consultation',schedule_unavailable:{time:'06:30',reason:'No wake'},duration:'10 min',progress:'0 %',
                 lots:[{name:'Review',duration:'10 min',result:'Preview only'}]}}]};
-    let projection;
+    let projection, earlier;
     let withdrawn=false, otherVersion=false, forceConflict=false;
     const panel=page=>page.locator('#agentActions');
     async function setup(page,width) {
@@ -37,6 +37,7 @@ module.exports=async function taskHandoff(context,base) {
                 result.items=[task];
                 if(params.has('action_id')){
                     assert.equal(params.get('action_id'),entry.id);
+                    result.preview_task=earlier;
                     result.actions=[{...entry,form:[field]}];
                     if(otherVersion) result.items=[{...task,version:2}];
                 }
@@ -124,6 +125,19 @@ module.exports=async function taskHandoff(context,base) {
         await phone.evaluate(()=>window.dispatchEvent(new Event('focus')));
         await first.locator('.planCard').waitFor({state:'detached'});
         await first.getByText(t.actionRequest,{exact:true}).waitFor();
+        assert.equal(writes.length,1);
+        // A later failure must not relabel an earlier consultation or enable GO.
+        earlier={...task,id:projection.task_id};
+        task.state='failed';
+        await phone.evaluate(()=>window.dispatchEvent(new Event('focus')));
+        await first.locator('.taskLatest').filter({hasText:t.taskFailed}).waitFor();
+        await first.locator('.planCard .questionSend:disabled:not(.scheduleDisabled)').waitFor();
+        await first.getByText(new RegExp(t.taskPreview+' · ')).waitFor();
+        earlier.version--;
+        await phone.evaluate(()=>window.dispatchEvent(new Event('focus')));
+        await first.locator('.planCard').waitFor({state:'detached'});
+        earlier=undefined;
+        task.state='completed';
         assert.equal(writes.length,1);
         await first.locator('.taskLatest').click();
         await first.getByText('PDF disponible').waitFor();

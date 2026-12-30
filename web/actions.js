@@ -8,28 +8,62 @@ window.SoHubActions = (() => {
     const available = chat => !!chat && rights.includes('actions.list') && canWrite(chat.point)
         && Date.parse(chat.point.session_until) > Date.now() + clockOffset;
     const pending = new WeakMap();
-    // Cache one short-lived menu hint per open conversation. No form values or task bodies.
+    // Keep only presentation and selection keys for this view of the binding.
+    // A cached button is never a definition, form, task or authorization.
     const offers = new WeakMap();
     const discover = (contact,filter={}) => request('actions.list.v1?' + new URLSearchParams({contact_point_id:contact,...filter}));
+    function bindingOffer(chat) {
+        const offer = offers.get(chat);
+        if (offer && available(chat) && active===chat && !blocked && !lateRead(offer.epoch)
+            && offer.id===chat.point.id && offer.instance===chat.point.instance_id) return offer;
+    }
+    function snapshot(chat) {
+        const offer = bindingOffer(chat);
+        if (offer && (offer.visit===chat.visit || Date.now()<offer.until)) return offer.entries;
+    }
+    function shortcut(action) {
+        if (!action || typeof action.id!=='string' || !action.id
+            || !Number.isSafeInteger(action.version) || action.version<1
+            || !Number.isSafeInteger(action.revision) || action.revision<1
+            || typeof action.title!=='string' || !action.title.trim() || Array.from(action.title).length>80
+            || typeof action.description!=='string' || !action.description.trim()
+            || typeof action.key!=='string' || !/^[a-z][a-z0-9_-]{0,31}$/.test(action.key)
+            || (action.icon!==undefined && !messageTree.hasIcon(action.icon))
+            || (action.display!==undefined && !['icon','icon_text'].includes(action.display))
+            || (action.display==='icon' && !action.icon)) return null;
+        const {id,version,revision,title,icon='checklist',display='icon_text'} = action;
+        return {id,version,revision,title,icon,display};
+    }
     function menu(chat,refresh=false) {
-        if (!available(chat) || active!==chat || blocked || document.hidden || !navigator.onLine) return Promise.resolve(null);
-        const previous = offers.get(chat);
+        if (!available(chat) || active!==chat || blocked || document.hidden || !navigator.onLine) {
+            offers.delete(chat);
+            return Promise.resolve(null);
+        }
+        const previous = bindingOffer(chat);
         const id = chat.point.id, visit = chat.visit, epoch = startRead();
-        if (previous?.id===id && previous.visit===visit && !lateRead(previous.epoch)
-            && (previous.loading || (!refresh && Date.now()<previous.until))) return previous.result;
-        const offer = {id,visit,epoch,loading:true};
+        if (previous && previous.visit===visit && (previous.loading || (!refresh && Date.now()<previous.until))) {
+            return previous.result;
+        }
+        const offer = {id,visit,instance:chat.point.instance_id,epoch,loading:true,entries:snapshot(chat)};
         offers.set(chat,offer);
         offer.result = discover(id).then(page=>{
-            if (active!==chat || id!==chat.point.id || visit!==chat.visit || lateRead(epoch)
-                || blocked || !available(chat) || offers.get(chat)!==offer) return null;
-            if (page.actions?.length) return 'agentActions';
-            return page.items?.length || pending.has(chat) ? 'taskHistory' : null;
-        }).catch(()=>null).finally(()=>{
+            if (bindingOffer(chat)!==offer || chat.visit!==visit) return null;
+            const actions = page.actions.map(shortcut).filter(Boolean);
+            const history = !!page.items?.length || pending.has(chat);
+            offer.entries = actions.length || history ? {actions,history} : null;
+            return offer.entries;
+        }).catch(error=>{
+            // A transport failure cannot confirm availability. Preserve a lost
+            // receipt check while the local contact grant remains in force.
+            offer.entries = !refused(error) && pending.has(chat) ? {actions:[],history:true} : null;
+            return offer.entries;
+        }).finally(()=>{
             offer.loading=false;
             offer.until=Date.now()+15000;
         });
         return offer.result;
     }
+    const refused=error=>[401,403,404,410].includes(error.status);
     let current, timer, fields, sharing;
     const refreshVisibleTask = () => current?.refresh?.();
     document.addEventListener('visibilitychange',refreshVisibleTask);
@@ -68,13 +102,13 @@ window.SoHubActions = (() => {
     })[task.state] ?? t.taskUnknown;
     const summary = task => title(task) + '\n' + label(task);
 
-    function open(chat, notice, caller) {
+    function open(chat, notice, caller, direct) {
         if (active !== chat || !available(chat) || blocked) return;
         const contact = chat.point.id;
         const state = current = {};
         let epoch = 0, busy = false;
         const valid = n => !blocked && current === state && panel.open && epoch === n && active === chat
-            && chat.point.id === contact && available(chat);
+            && chat.visit === visit && chat.point.id === contact && available(chat);
         const date = new Intl.DateTimeFormat(document.documentElement.lang,{dateStyle:'medium',timeStyle:'short'});
         const status = task => date.format(new Date(task.created_at)) + ' · ' + label(task);
         const heading = element('div','','actionHeading');
@@ -101,7 +135,7 @@ window.SoHubActions = (() => {
         }
         function previous() {
             if (busy) return;
-            if (notice) {
+            if (notice || (direct && !origin)) {
                 panel.close();
                 restoreSource();
                 return;
@@ -202,8 +236,25 @@ window.SoHubActions = (() => {
                 || !Number.isFinite(Date.parse(preview.created_at))) return false;
             const card = questionBoard.preview(preview.form);
             if (!card) return false;
-            target.append(element('small',date.format(new Date(preview.created_at))),card);
+            target.append(element('small',t.taskPreview+' · '+date.format(new Date(preview.created_at))),card);
             return true;
+        }
+
+        function project(action,last,result,projection) {
+            const source = result?.preview_task ?? last;
+            if (source.action_id!==action.id || source.version!==action.version || !source.id
+                || (source!==last && (source.id===last.id || last.state==='completed'))) return false;
+            return displayPreview(source,result?.preview,projection);
+        }
+
+        function latestStatus(task) {
+            return status(task)+(task.state==='recorded'?' · '+t.taskAwaitingClaim:'');
+        }
+
+        function unavailable() {
+            offers.delete(chat);
+            controls();
+            failure(()=>list(),t.actionRefused);
         }
 
         async function select(item, restore) {
@@ -215,44 +266,48 @@ window.SoHubActions = (() => {
                 const action = result.actions[0];
                 // Executing consumes the selected revision. Back reads the current
                 // revision of that version, without replaying the old selection.
-                if (action?.id !== item.id || action.version !== item.version
-                    || !Number.isSafeInteger(action.revision)
+                if (!shortcut(action) || action.id !== item.id || action.version !== item.version
+                    || action.title !== item.title
                     || (restore ? action.revision < item.revision : action.revision !== item.revision)) {
-                    return failure(()=>list(),t.actionRefused);
+                    return unavailable();
                 }
                 note.textContent = '';
                 content.append(element('h3',title(action)),element('p',action.description));
                 const last=result.items?.[0];
                 const projection=element('div','');
-                let update = false;
+                let update = false, details;
                 if (last?.action_id===action.id && last.version===action.version && last.id) {
                     const prior=button('',()=>{
                         origin={action,top:panel.scrollTop};
                         track(last.id);
                     },'row taskLatest');
-                    prior.append(element('strong',t.taskLatest),element('small',status(last)));
+                    details=element('small',latestStatus(last));
+                    prior.append(element('strong',t.taskLatest),details);
                     content.append(prior);
-                    update = displayPreview(last,result.preview,projection);
-                    if (update) content.append(projection);
+                    update = project(action,last,result,projection);
+                    projection.hidden=!update;
+                    content.append(projection);
                 }
                 const submit=editor(action,false,update);
-                if (update) watchPreview(n,action,last,projection,submit);
+                if (details) watchPreview(n,action,last,details,projection,submit);
                 if (restore) {
                     content.querySelector('.taskLatest')?.focus({preventScroll:true});
                     panel.scrollTop = restore.top;
                 }
-            } catch {
-                if (valid(n)) failure(()=>list());
+            } catch (error) {
+                if (!valid(n)) return;
+                if (refused(error)) return unavailable();
+                failure(()=>select(item,restore));
             }
         }
 
         // Only refresh the projection. Refreshing the editor would lose the
         // current selection and could overwrite edits made during the read.
-        function watchPreview(n,action,last,projection,submit) {
+        function watchPreview(n,action,last,details,projection,submit) {
             let checking=false;
-            function replace(preview) {
+            function replace(result) {
                 projection.replaceChildren();
-                projection.hidden=!displayPreview(last,preview,projection);
+                projection.hidden=!project(action,last,result,projection);
                 submit.textContent=projection.hidden?t.actionRequest:t.actionUpdate;
             }
             async function check() {
@@ -264,13 +319,18 @@ window.SoHubActions = (() => {
                     if (!valid(n) || busy) return;
                     const fresh=result.actions[0], task=result.items?.[0];
                     if (fresh?.id!==action.id || fresh.version!==action.version
-                        || fresh.revision!==action.revision || task?.id!==last.id || task.state!==last.state) {
-                        return failure(()=>list(),t.actionRefused);
+                        || fresh.revision!==action.revision || task?.id!==last.id
+                        || task.action_id!==action.id || task.version!==action.version) {
+                        return unavailable();
                     }
-                    replace(result.preview);
+                    last=task;
+                    details.textContent=latestStatus(last);
+                    if (note.textContent===t.taskRetry) note.textContent='';
+                    replace(result);
                 } catch (error) {
                     if (!valid(n) || busy) return;
-                    if (refused(error)) return failure(()=>list(),t.actionRefused);
+                    if (refused(error)) return unavailable();
+                    note.textContent=t.taskRetry;
                     replace(null);
                 } finally {
                     checking=false;
@@ -338,6 +398,7 @@ window.SoHubActions = (() => {
             value.dataset.state = task.state;
             value.setAttribute('role','status');
             content.append(element('h3',title(task)),value);
+            if (task.state==='recorded') content.append(element('p',t.taskAwaitingClaim));
             const projected = displayPreview(task,task.preview);
             const texts=[[t.taskInput,task.input_text],[t.taskResponse,task.answer_text],
                 [null,task.detail],[t.taskResult,projected ? null : task.result]];
@@ -396,7 +457,6 @@ window.SoHubActions = (() => {
             else schedule();
         }
 
-        const refused=error=>[401,403,404].includes(error.status);
         async function getTask(id) {
             const result=await read({task_id:id});
             const task=result.items[0];
@@ -451,6 +511,7 @@ window.SoHubActions = (() => {
             };
             note.textContent = t.loading;
             pending.set(chat,intent.request_id);
+            offers.delete(chat);
             try {
                 const task = await request(respond ? 'tasks.respond.v1' : 'actions.execute.v1',intent);
                 if (!task.id || task.version !== entry.version || (respond ? task.id : task.action_id) !== entry.id) {
@@ -476,6 +537,8 @@ window.SoHubActions = (() => {
                     note.textContent = t.actionLost;
                     content.append(button(t.actionCheck,()=>verify(intent.request_id)));
                 }
+            } finally {
+                if (active===chat && chat.visit===visit) void menu(chat,true);
             }
         }
 
@@ -503,8 +566,15 @@ window.SoHubActions = (() => {
         back.hidden = true;
         panel.showModal();
         if (notice) track(notice.id);
+        else if (direct && pending.has(chat)) {
+            const missing=pending.get(chat);
+            reset();
+            note.textContent=t.actionLost;
+            content.append(button(t.actionCheck,()=>verify(missing)));
+        }
+        else if (direct) select(direct);
         else list();
     }
 
-    return {available,menu,open,summary,label,title};
+    return {available,menu,snapshot,open,summary,label,title};
 })();

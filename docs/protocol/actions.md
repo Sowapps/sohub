@@ -9,9 +9,15 @@ The [night preview case](../../tests/access/night-preview.php) demonstrates inde
 
 ## Contract
 
-[Agent example](../agent.md#declared-session-actions) · [Workshop](../design/actions-r27.html#actions) · [Wire schemas](../../src/Protocol/ActionContract.php)
+[Agent example](../agent.md#declared-session-actions) · [Workshop](../design/actions-r5.html#menu) · [Wire schemas](../../src/Protocol/ActionContract.php)
 
-A registered session may offer an action to the original owner of its live binding. The owner chooses an exact version from **+ → Actions**. The same panel opens from a linked event in the thread or Interactions. An action requests work from an agent. The hub stores the request and its status. It never interprets a command or launches an agent.
+A registered session may offer an action to the original owner of its live binding. The owner selects the action directly in **+**. A linked event in the thread or Interactions opens task tracking. An action requests work from an agent. The hub stores the request and its status. It never interprets a command or launches an agent.
+
+### Presentation
+
+A declaration accepts optional `icon` from the [shared catalogue](trees.md#icon-catalogue) and `display`, either `icon_text` (default) or `icon` (requires an explicit icon). Omitted icons use `checklist`. The required title provides the accessible name and the compact button's tooltip. Both reads return supplied fields. Existing declarations need no migration. A withdrawal has no presentation. Update the server before publishing these fields through the session tools.
+
+Entering a conversation starts discovery, including when attachments are available. The current view holds only shortcut labels, presentation, identifiers, versions, revisions and a history indicator. Opening **+** uses the snapshot immediately and refreshes it in the background. New offers appear on the next opening. Invalid offers are excluded. Without offers, history or standard options, the menu stays closed. Selecting an offer reads its exact definition again. A different version, consumed revision or lost right stops selection. Only a separate submission can request work.
 
 ## Authority and endpoints
 
@@ -50,6 +56,8 @@ a replacement or changing action version removes the projection. List pages
 and agent reads omit it. Clients must match the task ID, keep GO inert, show
 the reason and never execute a request while inspecting a preview. An explicit
 update consumes the current action revision like any new request.
+
+If a later request has yet to complete, selecting the action may also return `preview_task`, the summary of the last completed task of the same version. In this case match `preview.task_id` to that summary, verify its action and version and show the preview timestamp separately. The latest attempt stays in `items`. A task detail never borrows another task's preview. A removed or superseded result cannot uncover an older completion. A recorded task means the agent has yet to claim it. Follow the receipt to read a reported failure.
 
 The [form](../design/tasks-r29.html#request) separates that summary from the button for a new request.
 

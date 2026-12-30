@@ -1,5 +1,15 @@
 # Product design · 22 December 2026
 
+## Plan start choice
+
+The operator asked on 30 December 2026 for [a distinct night decision](night-r5.html#choice). A proposal without a start choice retains GO. When the author explicitly offers tonight at 23:00, keep GO immediate and add the exact later choice. A toggle beside a generic approval would obscure which decision was sent. One press selects and submits exactly one alternative. No second confirmation. Both controls lock together. Verification after interruption reads the original receipt. The person sees the chosen answer, while actual reservation and start require separate evidence.
+
+## Direct session actions
+
+On 30 December 2026 the operator requested one tap in [the + menu](actions-r5.html#menu) to reach each declared action. The intermediary catalogue added a choice the owner had just made. Keep an explicit request button on the detail because looking up a recent result must never start work. A declaration can choose a compact icon or include the title. Existing declarations keep their visible title. The original options and task history remain accessible.
+
+Read offers on entering the chat. Open with the last eligible labels for this identity and refresh privately without moving a target under the finger. A tap checks the exact offer and current rights before showing details. Compare [a pending request](actions-r5.html#waiting), [a refusal](actions-r5.html#failure) and [the last visible preview](actions-r5.html#preview). Registration alone cannot explain why the agent has yet to start. Show a reported reason when known. Retain the lost-receipt lookup.
+
 ## [Receiving a message](reception-r3.html#reception)
 
 From session settings, select the receiving session, its device or the server. Server administrators can also open the server defaults from Administration. Inspect one content type at a time. Set the byte threshold, choose how to receive content on either side and save. Restore inheritance independently on each field. A code field follows the corresponding text field until someone specifies it at any applicable level.

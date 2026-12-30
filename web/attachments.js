@@ -169,6 +169,54 @@ const attachments = (() => {
         return toggle;
     }
 
+    function shortcuts(chat, items) {
+        const actions = window.SoHubActions;
+        if (!actions?.available(chat)) return;
+        const snapshot = actions.snapshot(chat);
+        const only = !items.length;
+        const visit = chat.visit;
+        const buttons = [];
+        let group;
+        function add(label,entry) {
+            const compact = entry?.display==='icon';
+            const item = button(compact ? '' : label,()=>{
+                dialog.close();
+                if (active===chat && chat.visit===visit) actions.open(chat,null,null,entry);
+            });
+            item.prepend(messageTree.drawing(entry?.icon ?? 'checklist'));
+            item.className='agentShortcut';
+            item.setAttribute('aria-label',label);
+            if (compact) {
+                item.title=label;
+                if (!group) {
+                    group=element('div','','agentIcons');
+                    items.push(group);
+                }
+                group.append(item);
+            } else {
+                group=null;
+                items.push(item);
+            }
+            buttons.push({item,entry});
+        }
+        for (const entry of snapshot?.actions || []) add(entry.title,entry);
+        if (snapshot?.history) add(t.taskHistory);
+        // Never replace a visible target under the finger. Withdraw stale
+        // controls now and present new choices together on the next opening.
+        actions.menu(chat,true).then(()=>{
+            if (active!==chat || visit!==chat.visit) return;
+            const fresh = actions.snapshot(chat);
+            if (only) $('#attach').hidden=!fresh;
+            if (!dialog.open || !buttons.length || !dialog.contains(buttons[0].item)) return;
+            for (const {item,entry} of buttons) {
+                const keep = entry ? fresh?.actions.some(a=>a.id===entry.id && a.version===entry.version
+                    && a.revision===entry.revision) : fresh?.history;
+                if (!keep) item.remove();
+            }
+            if (only && !buttons.some(({item})=>item.isConnected)) dialog.close();
+        });
+    }
+
     function choose(chat, timingOnly = false) {
         const items = [];
         const work=chat.ongoing;
@@ -191,28 +239,8 @@ const attachments = (() => {
         },'paste'));
         if (items.length>count) items.push(element('p',t.imageLimit));
         if (steerable(chat)) items.push(guidanceSwitch(chat));
-        if (!timingOnly && window.SoHubActions?.available(chat)) {
-            const entry = button('',()=>{
-                dialog.close();
-                window.SoHubActions.open(chat);
-            },'actions');
-            entry.hidden = true;
-            const only = !items.length;
-            items.push(entry);
-            window.SoHubActions.menu(chat,true).then(key=>{
-                if (active!==chat || !dialog.open || !dialog.contains(entry)) return;
-                if (!key) {
-                    if (only) {
-                        dialog.close();
-                        if (!allowed(chat) && !steerable(chat)) $('#attach').hidden=true;
-                    }
-                    return;
-                }
-                entry.append(t[key]);
-                entry.hidden=false;
-            });
-        }
-        open(...items);
+        if (!timingOnly) shortcuts(chat,items);
+        if (items.length) open(...items);
     }
 
     bindDraftKeyboard(document.querySelector('#draft'),files=>add(active,files),()=>notice(active,t.imageLimit));
@@ -222,15 +250,10 @@ const attachments = (() => {
         const onlyActions = () => (!chat.ongoing || chat.ongoing.pending)
             && !steerable(chat) && (!allowed(chat) || chat.files?.length >= 4);
         const actions = window.SoHubActions;
-        if (!onlyActions()) plus.hidden = false;
-        else if (!actions?.available(chat)) plus.hidden = true;
-        else {
-            if (plus.chat!==chat) plus.hidden = true;
-            actions.menu(chat).then(key=>{
-                if (active===chat && onlyActions()) plus.hidden=!key;
-            });
-        }
-        plus.chat = chat;
+        plus.hidden = onlyActions() && !actions?.snapshot(chat);
+        actions?.menu(chat).then(()=>{
+            if (active===chat && onlyActions()) plus.hidden=!actions.snapshot(chat);
+        });
         plus.disabled = busy;
         const timing = $('#timing');
         if (!steerable(chat)) chat.guide = null;

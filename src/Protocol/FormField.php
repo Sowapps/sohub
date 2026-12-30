@@ -96,7 +96,7 @@ final class FormField
     {
         if (!array_is_list($values) || !$values || count(array_unique($values)) !== count($values)
             || (!in_array($field->kind, ['multiple','file'], true) && count($values) !== 1)
-            || (isset($field->plan) && $values !== ['GO'])) {
+            || (isset($field->plan) && !Plan::accepts($field, $values))) {
             throw Fault::invalid();
         }
         $kind = $field->kind;

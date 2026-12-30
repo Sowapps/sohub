@@ -59,6 +59,8 @@ const questionBoard = (() => {
             && q.label === 'Plan '+plan.key+' · version '+plan.version
             && line(plan.duration, 40) && line(plan.progress, 60) && (plan.objective === undefined || line(plan.objective, 300))
             && (plan.preview === undefined || line(plan.preview,240) && !!plan.preview.trim())
+            && (plan.night_start === undefined || plan.night_start === '23:00' && plan.preview === undefined
+                && q.options.length===2 && q.options[1]==='GON')
             && (disabled === undefined || plan.preview && disabled && line(disabled.time,5)
                 && /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(disabled.time)
                 && line(disabled.reason,160) && !!disabled.reason.trim())
@@ -80,7 +82,8 @@ const questionBoard = (() => {
             || (source.answeredBy && source.answeredBy !== item.id)
             || !validForm(source.form) || !question.options.includes(item.decision)
             || item.text !== question.label + ': ' + JSON.stringify(item.decision)) return null;
-        return item.decision + ' · ' + title(question.plan);
+        const label = question.plan.night_start && item.decision==='GON' ? copy('planNight') : item.decision;
+        return label + ' · ' + title(question.plan);
     }
 
     function decision(answers) {
@@ -191,6 +194,11 @@ const questionBoard = (() => {
         const foot = element('div', '', 'questionFoot');
         foot.append(state.meta, state.status);
         node.append(state.count, state.alert, state.send);
+        if (plan?.night_start) {
+            state.night = element('button', copy('planNight'), 'questionSend nightDecision');
+            state.night.type = 'button';
+            node.append(state.night);
+        }
         node.append(state.check, foot);
         showUnavailable(node,plan);
         state.draftStatus = element('small','','questionDraft');
@@ -261,10 +269,14 @@ const questionBoard = (() => {
     function wire(state) {
         const { node } = state;
         if (state.item.form[0].plan) {
-            touch.tap(state.send, () => {
-                if (active === state.chat && !document.hidden && state.send.isConnected
-                    && registry.get(active)?.get(state.id) === state) void submit(state);
-            });
+            function decisionTap(button, value) {
+                touch.tap(button, () => {
+                    if (active === state.chat && !document.hidden && button.isConnected
+                        && registry.get(active)?.get(state.id) === state) void submit(state,value);
+                });
+            }
+            decisionTap(state.send,'GO');
+            if (state.night) decisionTap(state.night,'GON');
         } else state.send.addEventListener('click', () => submit(state));
         state.check.addEventListener('click', () => verify(state));
         node.addEventListener('keydown', event => {
@@ -284,11 +296,11 @@ const questionBoard = (() => {
         });
     }
 
-    function collect(state) {
+    function collect(state,choice) {
         const [head] = state.item.form;
         const out = state.form?.payload() || {answers: [], text: ''};
         if (head.plan || head.action) {
-            const value = head.plan ? 'GO' : head.options[0];
+            const value = head.plan ? choice : head.options[0];
             out.answers.unshift({id: head.id, values: [value]});
             out.text = head.label + ': ' + JSON.stringify(value) + (out.text ? '\n' + out.text : '');
         }
@@ -303,9 +315,9 @@ const questionBoard = (() => {
         return used;
     }
 
-    function validate(state) {
+    function validate(state,choice) {
         if (state.form && !state.form.validate()) return null;
-        const out = collect(state);
+        const out = collect(state,choice);
         const used = bytes(out.text);
         state.alert.textContent = !out.answers.length ? copy('questionNone')
             : used > CAP ? fill(copy('questionTooLong'), used, CAP) : '';
@@ -318,7 +330,11 @@ const questionBoard = (() => {
     function text(state, m) {
         if (m === 'answered') {
             const answer = state.item.answeredBy || state.answeredId;
-            const known = typeof answer === 'string' && ((answer === state.answeredId && state.approved)
+            if (state.night && typeof answer==='string' && ((answer===state.answeredId && state.accepted==='GON')
+                || state.chat.history.some(row=>row.id===answer && row.replyTo===state.id && row.decision==='GON'))) {
+                return copy('planNightSent');
+            }
+            const known = typeof answer === 'string' && ((answer === state.answeredId && state.accepted==='GO')
                 || state.chat.history.some(row => row.id === answer && row.replyTo === state.id && row.approval));
             return copy(state.item.form[0].plan && known ? 'planApproved' : 'questionAnswered');
         }
@@ -329,7 +345,7 @@ const questionBoard = (() => {
         if (m === 'expired') return copy('questionExpired');
         if (m === 'unavailable') return copy('questionUnavailable');
         if (m === 'unconfirmed') return state.checking ? copy('pending') : state.notice || copy('questionUnconfirmed');
-        if (state.sending) return copy('pending');
+        if (state.sending) return copy(state.sendingNight ? 'planNightPending' : 'pending');
         return navigator.onLine ? state.notice : copy('offlineMessage');
     }
 
@@ -358,8 +374,13 @@ const questionBoard = (() => {
         const approving = !!state.item.form[0].plan && state.sending && !closed;
         if (state.send.disabled !== (closed || approving)) state.send.disabled = closed || approving;
         if (state.item.form[0].plan) {
-            const label = approving ? copy('pending') : 'GO';
+            const label = approving && !state.sendingNight ? copy('pending') : state.night ? copy('planNow') : 'GO';
             if (state.send.textContent !== label) state.send.textContent = label;
+            if (state.night) {
+                state.night.hidden = state.send.hidden;
+                state.night.disabled = state.send.disabled;
+                set(state.night, 'aria-disabled', String(locked || !navigator.onLine));
+            }
         }
         if (state.send.hidden || closed) state.jump?.remove();
         set(state.send, 'aria-disabled', String(locked || !navigator.onLine));
@@ -417,7 +438,7 @@ const questionBoard = (() => {
         if (chat.formPending === state) chat.formPending = null;
         queueMicrotask(()=>outbox.drain(chat));
         state.answeredId = result.id;
-        state.approved = content.answers[0]?.values[0] === 'GO';
+        state.accepted = decision(content.answers);
         state.intent = null;
         state.notice = '';
         apply(state);
@@ -465,13 +486,14 @@ const questionBoard = (() => {
         if (reread && active === state.chat) syncHistory(false, true);
     }
 
-    async function submit(state) {
+    async function submit(state,choice) {
         if (state.sending || state.checking || mode(state) !== 'open' || !navigator.onLine) return;
+        if (state.item.form[0].plan && choice!=='GO' && !(choice==='GON' && state.night)) return;
         if ((recovery.eligible() && !state.chat.initialized) || state.chat.queue.length || state.chat.formPending) {
             state.notice = copy('waitForMessages');
             return apply(state);
         }
-        const answer = validate(state);
+        const answer = validate(state,choice);
         if (!answer) return;
         const intent = {
             request_id: crypto.randomUUID(),
@@ -483,9 +505,11 @@ const questionBoard = (() => {
         };
         state.chat.formPending = state;
         state.sending = true;
+        state.sendingNight = choice==='GON';
         state.notice = '';
-        if (state.node.contains(document.activeElement) && document.activeElement !== state.send) {
-            state.send.focus({ preventScroll: true });
+        const target = state.sendingNight ? state.night : state.send;
+        if (state.node.contains(document.activeElement) && document.activeElement !== target) {
+            target.focus({ preventScroll: true });
         }
         apply(state);
         let result, failure;

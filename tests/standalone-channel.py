@@ -176,6 +176,8 @@ def exercise(child, directory):
     for name in ('sohub_post', 'sohub_question', 'sohub_plan', 'sohub_file'):
         assert 'reply' in tools[name]['inputSchema']['required']
     assert 'action' in tools['sohub_question']['inputSchema']['properties']['form']['items']['properties']
+    definition=tools['sohub_plan']['inputSchema']['properties']['plan']
+    assert definition['properties']['night_start']['enum']==['23:00'] and 'night_start' not in definition['required']
     send('tools/call', {'name': 'sohub_post', 'arguments': {'reply': PHONE, 'message': 'ignored'}}, key=None)
     send('tools/call', {'name': 'sohub_start'})
     assert read()['error']['code'] == -32602
@@ -193,6 +195,7 @@ def exercise(child, directory):
                  [dict(QUESTION, options=['one', 'one'])], [dict(QUESTION, options=[{}])]):
         assert call('sohub_question', message='Choose', form=form)['isError']
     for plan in (dict(PLAN, version=True), dict(PLAN, lots=[]), dict(PLAN, version=10000),
+                 dict(PLAN, night_start='23:01'), dict(PLAN, night_start='23:00', preview='Read'),
                  dict(PLAN, title='two\nlines'), dict(PLAN, options=['GO', 'Change']), dict(PLAN, preview=' ')):
         assert call('sohub_plan', plan=plan)['isError']
     args = {'reply': PHONE, 'message': 'Answer'}
@@ -221,6 +224,7 @@ def exercise(child, directory):
     for name, kind, extra in [('sohub_question', 'question', {'message': 'Choose', 'form': [QUESTION]}),
                               ('sohub_question', 'question', {'message': 'Example', 'form': [ACTION, QUESTION]}),
                               ('sohub_plan', 'plan', {'plan': PLAN}),
+                              ('sohub_plan', 'plan', {'plan': dict(PLAN, night_start='23:00')}),
                               ('sohub_plan', 'plan', {'plan': dict(PLAN, preview='Discussion only')}),
                               ('sohub_plan', 'plan', {'message': 'Report', 'plan': PLAN})]:
         receipt = call(name, reply=OTHER, **extra)

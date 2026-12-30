@@ -17,8 +17,9 @@ interface ActionStore
     public function declarations(array $binding, ?string $id = null, ?string $key = null): array;
     public function saveDeclaration(array $binding, array $action): void;
 
-    /** With an action, return only the newest task for that declaration's ID and version. */
-    public function tasks(array $binding, ?string $id = null, ?string $cursor = null, ?array $action = null): array;
+    /** With an action, return only the newest matching task for that declaration's ID and version. */
+    public function tasks(array $binding, ?string $id = null, ?string $cursor = null,
+        ?array $action = null, bool $completed = false): array;
     /** Latest delivered plan preview bound to a task notice in this session. */
     public function previewMessage(array $binding, string $task): ?string;
 

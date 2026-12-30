@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace Sowapps\SoHub\Protocol;
 
-// A described work plan attached to a single GO question. Data only: a GO is the person's
-// answer, never a permission granted by the hub. The agent still checks its own scope.
+// One answer to one proposal. The hub neither starts nor schedules work.
 final class Plan
 {
+    private const array NIGHT_OPTIONS = ['GO', 'GON'];
+
     public static function schema(): array
     {
         $line = static fn (int $max) => ['type' => 'string', 'minLength' => 1, 'maxLength' => $max];
@@ -17,6 +18,8 @@ final class Plan
             'title' => $line(120),
             'objective' => $line(300),
             'preview' => $line(240) + ['description' => 'Read-only plan. Give the reason why GO is unavailable.'],
+            'night_start' => ['type'=>'string','const'=>'23:00',
+                'description'=>'Offer GON for tonight at 23:00 separately from immediate GO. Active proposals only.'],
             'schedule_unavailable' => self::object([
                 'time' => $line(5), 'reason' => $line(160),
             ], ['time', 'reason']),
@@ -42,6 +45,9 @@ final class Plan
                 || $question->required !== true || ($question->options[0] ?? null) !== 'GO') {
                 throw Fault::invalid();
             }
+            if (isset($plan->night_start) && (isset($plan->preview) || $question->options !== self::NIGHT_OPTIONS)) {
+                throw Fault::invalid();
+            }
             foreach (['key', 'title', 'objective', 'preview', 'duration', 'progress'] as $field) {
                 if (isset($plan->$field)) {
                     $line($plan->$field);
@@ -58,6 +64,16 @@ final class Plan
                 array_map($line, [$lot->name, $lot->result, $lot->duration]);
             }
         }
+    }
+
+    // Legacy cards may have more labels after GO. Only an explicit offer
+    // on the stored parent gives the second value a meaning.
+    public static function accepts(\stdClass $field, array $values): bool
+    {
+        if (isset($field->plan->preview)) return false;
+        if (!isset($field->plan->night_start)) return $values === ['GO'];
+        return $field->plan->night_start === '23:00' && $field->options === self::NIGHT_OPTIONS
+            && ($values === ['GO'] || $values === ['GON']);
     }
 
     private static function object(array $properties, array $required): array

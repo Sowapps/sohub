@@ -87,7 +87,8 @@ final readonly class AgentActions implements ActionStore
                 isset($action['definition']) ? json_encode($action['definition'],JSON_THROW_ON_ERROR) : null]);
     }
 
-    public function tasks(array $binding, ?string $id = null, ?string $cursor = null, ?array $action = null): array
+    public function tasks(array $binding, ?string $id = null, ?string $cursor = null,
+        ?array $action = null, bool $completed = false): array
     {
         $params = array_values($binding);
         $where = '';
@@ -96,6 +97,7 @@ final readonly class AgentActions implements ActionStore
             $params[] = $id ?? $cursor;
         }
         $limit = 26;
+        if ($completed) $where .= " AND data->>'state'='completed'";
         if ($action !== null) {
             $where .= ' AND action_id=? AND version=?';
             $params[] = $action['id'];

@@ -1,5 +1,13 @@
 # Visual system · proposal
 
+## [Start choice](night-r5.html#choice)
+
+Use the existing full-width GO button followed by a full-width outlined night button. Keep at least 44 px of height per button. Give the primary button an explicit immediate label only when the second button is available. Use a single live status and one receipt lookup for both choices. Keep closed cards legible with disabled controls.
+
+## [Direct offers](actions-r5.html#menu)
+
+Use the existing media sheet and 48 px rows. Group adjacent icon-only offers into wrapping 48 px square buttons, with the same accent drawing as the labelled rows. Wrap long titles inside the available width. Keep task history on a separate row. Omit empty groups and place verification feedback in the action sheet's live status. Use muted timestamps for the last request and preview.
+
 ## [Reception settings](reception-r3.html#reception)
 
 Use one expandable section with the existing accent and disclosure marker. Stack the destination and content selectors. Pair each 44 px field with a text button for inheritance and show its source just below. Use the floor surface to group these three fields. Keep Save and Cancel together with a live result line. In Administration replace the destination selector with the server name.

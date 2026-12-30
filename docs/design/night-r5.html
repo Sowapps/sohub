@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoHub · Heure de démarrage</title>
+<style>
+:root{font:100%/1.45 system-ui,sans-serif;--surface:white;--floor:#edf5f8;--ink:#122f40;--accent:#075e93;--line:color-mix(in srgb,var(--ink) 18%,var(--surface));--muted:color-mix(in srgb,var(--ink) 75%,var(--surface));color:var(--ink);background:var(--floor)}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--floor:#0b1821;--surface:#142732;--ink:#eaf6ff;--accent:#7dceff}}
+*{box-sizing:border-box}body{max-width:420px;margin:0 auto;padding:12px}
+nav{display:flex;gap:12px;flex-wrap:wrap}a{display:inline-flex;align-items:center;color:var(--accent);min-height:44px}
+article{background:var(--surface);padding:16px;border-radius:20px;margin-block:16px;overflow-wrap:anywhere;border:1px solid var(--line)}
+h1,h2{font-size:1.125rem;margin:0}small,output{display:block;color:var(--muted);font-size:.875rem;margin:6px 0}
+button,article a{background:var(--accent);color:var(--surface);font:inherit;font-weight:600;display:flex;justify-content:center;align-items:center;border:1px solid var(--accent);border-radius:12px;min-height:44px;margin-top:8px;padding:8px;width:100%;text-decoration:none}
+article .later{background:var(--surface);color:var(--accent)}
+button:disabled{background:var(--floor);color:var(--muted);border-color:var(--line)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+</style>
+<header><h1>Atelier · Décision sur un plan</h1>
+<nav><a href="#choice">Choix</a><a href="#pending">Envoi</a><a href="#lost">Interruption</a><a href="#preview">Aperçu</a></nav></header>
+<article id="choice"><small>Plan</small><h2>Vérifier la reprise · Version 2</h2>
+<p>Retrouver chaque conversation après une coupure.</p><ol><li>Rouvrir les messages · 15 min</li><li>Contrôler la réponse · 10 min</li></ol><small>25 min · 60 % → 70 %</small>
+<a href="#now">GO · Maintenant</a><a class="later" href="#pending">GO Nuit · 23 h</a>
+<small>À valider avant le 30 déc. à 22:45</small></article>
+<article id="pending"><h2>Vérifier la reprise · Version 2</h2><button disabled>GO · Maintenant</button><button disabled>GO Nuit · 23 h</button>
+<output>Envoi du GO Nuit…</output><nav><a href="#sent">Reçu</a><a href="#lost">Coupure</a></nav></article>
+<article id="lost"><h2>Vérifier la reprise · Version 2</h2><output>Envoi incertain. Vérifie le reçu.</output><a class="later" href="#sent">Vérifier</a></article>
+<article id="sent"><h2>Vérifier la reprise · Version 2</h2><button disabled>GO · Maintenant</button><button disabled>GO Nuit · 23 h</button><output>GO Nuit envoyé pour 23 h. Réservation à confirmer.</output></article>
+<article id="now"><h2>Vérifier la reprise · Version 2</h2><button disabled>GO · Maintenant</button><button disabled>GO Nuit · 23 h</button><output>GO envoyé</output></article>
+<article id="preview"><small>Aperçu</small><h2>Vérifier la reprise · Version 1</h2><button disabled>GO</button><output>Consultation du programme du soir.</output></article></html>

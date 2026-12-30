@@ -14,7 +14,7 @@ import unicodedata
 import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from exchange import CHANNEL_PLAN, FILE_GUIDE, FORM, FORM_GUIDE, PLAN_GUIDE, PLAN_PREVIEW, PLAN_UNAVAILABLE, identifier, plan_receipt, proposal, questions
+from exchange import CHANNEL_PLAN, FILE_GUIDE, FORM, FORM_GUIDE, PLAN_GUIDE, PLAN_PREVIEW, PLAN_UNAVAILABLE, PLAN_NIGHT_START, identifier, plan_receipt, proposal, questions
 from exchange import INTERACTION_GUIDE, TASK_ROUTES, TASK_TITLES, task_schema, task_request
 from exchange import PEER_READ_FIELDS, PEER_READ_GUIDE, PEER_TOOLS, READ_FIELD, form_answer, peer_arguments
 from exchange import OPERATION, OPERATION_GUIDE, operation_report
@@ -64,10 +64,11 @@ PLAN = record({
     'key': line(32), 'version': {'type': 'integer', 'minimum': 1, 'maximum': 9999},
     'title': line(120), 'objective': line(300), 'duration': line(40), 'progress': line(60),
     'preview': PLAN_PREVIEW,
+    'night_start': PLAN_NIGHT_START,
     'schedule_unavailable': PLAN_UNAVAILABLE,
     'lots': items(record({'name': line(80), 'result': line(240), 'duration': line(40),
                            'style': {'type': 'string', 'enum': ['regular', 'opening']}}, ('style',)), 1, 12),
-}, ('objective', 'preview', 'schedule_unavailable'))
+}, ('objective', 'preview', 'schedule_unavailable', 'night_start'))
 REPLY = dict(line(36), description='Exact message UUID from the outer mobile channel tag.')
 MESSAGE = dict(line(16384), description='Text for the person, up to 16384 UTF-8 bytes.')
 DIALOGUE = PEER_READ_FIELDS['dialogue_id']

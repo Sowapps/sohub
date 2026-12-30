@@ -25,6 +25,7 @@ def uid():
 contact, reply, peer, task_id, file_id = (uid() for _ in range(5))
 deadline = remote['stamp'](time.time()+120)
 definition = dict(key='report',version=1,title='Report',description='Last month',cancellable=True,
+                  icon='sheet',display='icon',
                   form=[dict(id='period',label='Period',required=True,kind='text')])
 update = dict(task_id=task_id,state='running',expected_revision=1)
 read = dict(task_id=task_id)
@@ -50,6 +51,8 @@ def socket_exchange(ledger, target, raw, expected, task_call):
     kind, intent = task_call
     assert json.loads(raw)==dict(contact=contact,task=kind,arguments=intent)
     observed.append(kind)
+    if kind=='declare':
+        assert intent['input']==definition
     if kind=='task-update':
         assert intent['input']==dict(task_id=task_id,state='running') and intent['expected_revision']==1
     remote['task_receipt'](kind,intent,response(kind))
@@ -72,6 +75,9 @@ with patch.dict(bridge['call'].__globals__,run=run), patch.dict(agent['task'].__
     assert invoke('sohub_declare',**routes,**definition,command='ignored')['isError']
     assert invoke('sohub_declare',**routes,**definition,withdraw=True)['isError']
     assert invoke('sohub_declare',**routes,**dict(definition,version=True))['isError']
+    for changed in [dict(display='html'),dict(icon='<svg>'),dict(icon=None)]:
+        assert invoke('sohub_declare',**routes,**dict(definition,**changed))['isError']
+    assert invoke('sohub_declare',**routes,**{k:v for k,v in definition.items() if k!='icon'})['isError']
     assert invoke('sohub_tasks',**read,cursor=uid())['isError']
     assert invoke('sohub_task_update',**routes,**dict(update,state='completed'))['isError']
     assert invoke('sohub_task_update',**routes,**dict(update,state='question'))['isError']
@@ -87,6 +93,8 @@ calls = []
 def gateway(op,intent):
     calls.append((op,intent))
     kind, = [name for name,route in remote['TASK_ROUTES'].items() if route==op]
+    if kind=='declare':
+        assert intent['input']==definition
     if kind=='tasks':
         assert intent==dict(read,message_id=reply)
     if kind=='task-update':
@@ -113,6 +121,11 @@ assert channel.call('sohub_tasks',dict(reply=reply))['isError']
 assert channel.call('sohub_tasks',dict(reply=reply,action_id=uid()))['isError']
 assert channel.call('sohub_task_update',dict(reply=reply,**routes,**update,target=uid()))['isError']
 assert channel.call('sohub_declare',dict(reply=reply,**routes,**definition,withdraw=True))['isError']
+assert channel.call('sohub_declare',dict(reply=reply,**routes,**dict(definition,display='url')))['isError']
+for presentation in ({},{'icon':'moon','display':'icon_text'}):
+    legacy = {key:value for key,value in definition.items() if key not in ('icon','display')}
+    legacy.update(presentation)
+    assert remote['task_request']('declare',legacy,routes['request'],deadline)['input']==legacy
 
 # Neither a workstation timeout nor a changed response can authorize a second claim.
 class Lost:

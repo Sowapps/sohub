@@ -24,6 +24,11 @@ foreach ([
     'plan with a line break' => $decision($planOf('AB', 1, ['title' => "Two\nlines"])),
     'plan with an unknown field' => $decision($planOf('AB', 1, ['command' => 'deploy'])),
     'plan version zero' => $decision($planOf('AB', 0)),
+    'missing night choice' => $decision($planOf('AB',1,['night_start'=>'23:00'])),
+    'wrong night hour' => $decision($planOf('AB',1,['night_start'=>'22:00']),['options'=>['GO','GON']]),
+    'implicit night hour' => $decision($planOf('AB',1,['night_start'=>true]),['options'=>['GO','GON']]),
+    'extra night option' => $decision($planOf('AB',1,['night_start'=>'23:00']),['options'=>['GO','GON','Other']]),
+    'night on preview' => $decision($planOf('AB',1,['night_start'=>'23:00','preview'=>'Read']),['options'=>['GO','GON']]),
     'empty preview' => $decision($planOf('AB', 1, ['preview'=>''])),
     'disabled schedule on active GO' => $decision($planOf('AB',1,['schedule_unavailable'=>['time'=>'23:00','reason'=>'Unavailable']])),
     'invalid hour' => $decision($planOf('AB',1,['preview'=>'Read','schedule_unavailable'=>['time'=>'24:00','reason'=>'No']])),
@@ -136,3 +141,35 @@ $deliver();
 $call(Operation::Send,$go($previewCard,'READ',2),409);
 $call(Operation::Send,$go($nextCard,'READ',3),202);
 $call(Operation::Send,$go($nextCard,'READ',3),409);
+
+// A later start is one complete answer, separate from immediate approval.
+$nightValues = ['options'=>['GO','GON']];
+$nightReply = static fn ($card,$version) => $reply($card['id'],[['id'=>'decision','values'=>['GON']]],
+    'Plan NIGHT · version '.$version.': "GON"');
+$legacy = $ask('night.legacy',$decision($planOf('NIGHT',1),$nightValues));
+$deliver();
+$call(Operation::Send,$nightReply($legacy,1),400);
+$nightPlan = static fn ($version) => $decision($planOf('NIGHT',$version,['night_start'=>'23:00']),$nightValues);
+$oldOffer = $ask('night.old',$nightPlan(2));
+$deliver();
+$offer = $ask('night.offer',$nightPlan(3));
+$deliver();
+$call(Operation::Send,$nightReply($oldOffer,2),409);
+$call(Operation::Send,$nightReply($offer,2),400);
+$call(Operation::Send,$reply($offer['id'],[['id'=>'decision','values'=>['GO','GON']]],'Both'),400);
+$prior = $call(Operation::History,$interactions)['ongoing'] ?? null;
+$answer = $nightReply($offer,3);
+$laterReceipt = $call(Operation::Send,$answer,202,request:$f->id('night.answer'));
+$f->check($call(Operation::Send,$answer,200,request:$f->id('night.answer'))===$laterReceipt,
+    'A repeated night intent recovers its own receipt');
+$f->check($find($offer['id'])['answered_by']===$laterReceipt['id']
+    && $find($laterReceipt['id'])['content']['answers']===$answer['content']['answers']
+    && ($call(Operation::History,$interactions)['ongoing'] ?? null)===$prior,
+    'The exact deferred answer closes the proposal without opening an immediate operation');
+$call(Operation::Send,$go($offer,'NIGHT',3),409);
+$immediate = $ask('night.now',$nightPlan(4));
+$deliver();
+$goNow = $call(Operation::Send,$go($immediate,'NIGHT',4),202);
+$f->check($call(Operation::History,$interactions)['ongoing']['id']===$goNow['id'],
+    'GO on the same kind of offer remains immediate');
+$call(Operation::Send,$nightReply($immediate,4),409);
