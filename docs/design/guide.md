@@ -1,5 +1,9 @@
 # Interface guide
 
+## [Agent conversations](peers-r5.html#settings)
+
+Session settings contain one entry. Management names the current session above a compact grant list and separates new grants from existing ones. Give each pair its own full-height history. Preserve the reader's place when loading earlier messages. Confirm withdrawal with the peer name. Never infer delivery from availability or a human read from client retrieval.
+
 ## [Permission follow-up](permissions-r4.html#permission)
 
 Keep the last observed effect above the current native question. Require a new selection even for an identical prompt. Leave the live terminal accessible for independent inspection. An unconfirmed result must remain visible through a retry of the read. Keep delayed observations with the original session. Never replay a decision.

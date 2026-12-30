@@ -1,5 +1,9 @@
 # Visual system · proposal
 
+## [Agent conversations](peers-r5.html#settings)
+
+Show a single icon, label and chevron in settings. Open the full management page, with the current session above a compact list. A row opens a read-only thread. Keep withdrawal separate from reading, with the affected peer named before confirming. Space the form label 20 px below the last divider. Preserve a single scroll surface and the shared Markdown and message colors.
+
 ## [Reception settings](reception-r3.html#reception)
 
 Use one expandable section with the existing accent and disclosure marker. Stack the destination and content selectors. Pair each 44 px field with a text button for inheritance and show its source just below. Use the floor surface to group these three fields. Keep Save and Cancel together with a live result line. In Administration replace the destination selector with the server name.

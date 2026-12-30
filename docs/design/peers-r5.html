@@ -1,0 +1,80 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Agent conversations</title>
+<style>/* @author Florent HAZARD <f.hazard@sowapps.com> */
+:root {
+    /* Boréal. The theme preference resolves System before the first paint. */
+    color-scheme: light;
+    --floor: #edf5f8;
+    --surface: #ffffff;
+    --ink: #122f40;
+    --primary: #075e93;
+    --success: #066659;
+    --attention: #934800;
+    --critical: #b72152;
+    --terminal: #0b1821;
+    --on-terminal: #eaf6ff;
+    --scrim: rgb(11 24 33 / 45%);
+    --bg: var(--floor);
+    --card: var(--surface);
+    --brand: var(--primary);
+    --accent: var(--primary);
+    --muted: color-mix(in srgb,var(--ink) 75%,var(--surface));
+    --line: color-mix(in srgb,var(--ink) 15%,var(--surface));
+    --border: color-mix(in srgb,var(--ink) 61%,var(--surface));
+    --soft: color-mix(in srgb,var(--primary) 12%,var(--surface));
+    --quiet: color-mix(in srgb,var(--success) 10%,var(--surface));
+    --shade: color-mix(in srgb,var(--ink) 8%,transparent);
+    --band: linear-gradient(110deg,var(--primary),var(--success));
+    --caution: color-mix(in srgb,var(--attention) 8%,var(--surface));
+    --danger: color-mix(in srgb,var(--critical) 8%,var(--surface));
+    --hover: color-mix(in srgb,var(--primary) 6%,var(--surface));
+    --strong: color-mix(in srgb,var(--primary) 75%,var(--ink));
+    --thread: color-mix(in srgb,var(--floor) 75%,var(--surface));
+    accent-color: var(--accent);
+    font: 100% system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --width: 480px;
+    color: var(--ink);
+    background: var(--bg);
+    scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom));
+}
+@media (prefers-color-scheme:dark) { :root {
+    color-scheme: dark;
+    --floor: var(--terminal);
+    --surface: #142732;
+    --ink: var(--on-terminal);
+    --primary: #7dceff;
+    --success: #57debf;
+    --attention: #ffbe72;
+    --critical: #ff93ad;
+}
+}
+*{box-sizing:border-box}body{max-width:480px;margin:auto}section{display:none;background:var(--card);min-height:100dvh;padding:14px 18px}
+section:target,body:not(:has(:target)) #settings{display:block}
+header,a,.pair{display:flex;align-items:center;gap:12px}
+a,button,select{min-height:44px;font:inherit;color:var(--ink);text-decoration:none}a{flex:1}
+h1{font-size:1.12rem}h2{font-size:1rem}header a{flex:none;width:44px;justify-content:center}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8}
+.next{margin-left:auto;transform:rotate(-90deg)}
+.pair{border-bottom:1px solid var(--line);padding:8px 0}
+.pair span{margin-left:auto;color:var(--muted);font-size:.875rem}
+button,select{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:8px 12px}
+label,select{display:block;width:100%;margin-top:8px}label{margin-top:20px}button{color:var(--critical)}
+#thread{background:var(--thread)}article{max-width:94%;padding:12px;background:var(--card);border-radius:16px;margin-block:16px}
+article+article{margin-left:auto;background:var(--soft)}small{color:var(--muted)}p{line-height:1.45}
+</style>
+<body><section id="settings"><h1 data-fr="Paramètres de session">Session settings</h1>
+<a href="#manage"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="1"/><path d="m3 6 9 7 9-7"/></svg> <b data-fr="Échanges entre agents">Agent conversations</b><i class="next"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></i></a></section>
+<section id="manage"><header><a href="#settings" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></a><h1 data-fr="Échanges entre agents">Agent conversations</h1></header>
+<h2>Studio · Codex</h2>
+<div class="pair"><a href="#thread">Atlas · Claude<span data-fr="Disponible">Available</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></a><button aria-label="Revoke"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<div class="pair"><a href="#thread">Dune · Codex<span data-fr="Terminée">Ended</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></a><button aria-label="Revoke"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<label><strong data-fr="Autre session">Other session</strong><select><option data-fr="Choisir…">Choose…</option></select></label>
+</section>
+<section id="thread"><header><a href="#manage" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></a><h1>Studio · Codex / Atlas · Claude</h1></header>
+<article><b>Studio · Codex</b><p data-fr="La nouvelle version est-elle disponible ?">Is the new version available?</p><small data-fr="14:03 · Récupéré à 14:04">14:03 · Retrieved at 14:04</small></article>
+<article><b>Atlas · Claude</b><p data-fr="La mise à jour est terminée.">The upgrade is complete.</p><small data-fr="14:05 · Récupération non confirmée">14:05 · Retrieval unconfirmed</small></article></section>
+<script>
+if(navigator.language.startsWith('fr')){document.documentElement.lang='fr';for(const el of document.querySelectorAll('[data-fr]'))el.textContent=el.dataset.fr}
+</script></body></html>

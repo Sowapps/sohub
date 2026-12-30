@@ -144,17 +144,11 @@ declare(strict_types=1);
                         <span><strong></strong><small><?= $label('autoCancelHelp') ?></small></span>
                     </label>
                 </section>
-                <section id="peers" aria-labelledby="peersTitle" hidden>
-                    <h3 id="peersTitle"><?= $label('peerTitle') ?></h3>
-                    <p><?= $label('peerHelp') ?></p>
-                    <p id="peerStatus" role="status"></p>
-                    <div id="peerList"></div>
-                    <div id="peerForm" hidden>
-                        <label><?= $label('peerChoice') ?><select id="peerChoice"></select></label>
-                        <button id="allowPeer" type="button" disabled><?= $label('peerAllow') ?></button>
-                        <p id="peerNone" hidden><?= $label('peerNone') ?></p>
-                    </div>
-                </section>
+                <button id="openPeers" type="button" aria-haspopup="dialog" hidden>
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><?= $symbols['messages']['svg'] ?></svg>
+                    <?= $label('peerTitle') ?>
+                    <svg aria-hidden="true" viewBox="0 0 20 20"><?= $symbols['details']['svg'] ?></svg>
+                </button>
                 <details id="technical"><summary><?= $label('technical') ?></summary>
                 <p>SoHub · <?= $escape(self::VERSION) ?></p>
                 <p id="observation" hidden></p>
@@ -172,4 +166,29 @@ declare(strict_types=1);
                     </div>
                     <p id="sessionStatus" role="status"></p>
                 </div>
+            </dialog>
+            <dialog id="peers" class="peerPage" aria-labelledby="peersTitle">
+                <div class="peerBar">
+                    <button id="leavePeers" type="button" aria-label="<?= $label('formBack') ?>"><svg aria-hidden="true" viewBox="0 0 24 24"><?= $symbols['back']['svg'] ?></svg></button>
+                    <h2 id="peersTitle" tabindex="-1" autofocus><?= $label('peerTitle') ?></h2>
+                </div>
+                <div class="peerScroll">
+                    <strong id="peerOwner"></strong>
+                    <p id="peerStatus" role="status"></p>
+                    <div id="peerList"></div>
+                    <div id="peerForm" hidden>
+                        <label><?= $label('peerChoice') ?><select id="peerChoice"></select></label>
+                        <button id="allowPeer" type="button" disabled><?= $label('peerAllow') ?></button>
+                        <p id="peerNone" hidden><?= $label('peerNone') ?></p>
+                    </div>
+                    <p class="meta"><?= $label('peerHelp') ?></p>
+                </div>
+            </dialog>
+            <dialog id="peerThread" class="peerPage" aria-labelledby="peerHeading">
+                <div class="peerBar">
+                    <button id="leaveThread" type="button" aria-label="<?= $label('formBack') ?>"><svg aria-hidden="true" viewBox="0 0 24 24"><?= $symbols['back']['svg'] ?></svg></button>
+                    <h2 id="peerHeading" tabindex="-1" autofocus></h2>
+                </div>
+                <p id="peerWarning" role="status"></p>
+                <div class="peerScroll peerExchange" tabindex="0" role="log"></div>
             </dialog>

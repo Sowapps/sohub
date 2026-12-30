@@ -99,7 +99,7 @@ final readonly class AgentDialogues implements Peers
             null => $this->granted($owner),
             'allow' => $this->allow($owner, $input->first, $input->second),
             'revoke' => $this->revoke($owner, $input->dialogue_id),
-            'read' => $this->read($owner, $input->dialogue_id),
+            'read' => $this->read($owner, $input),
         };
     }
 
@@ -178,11 +178,11 @@ final readonly class AgentDialogues implements Peers
     }
 
     // The history stays the operator's own, after a revocation or the end of a session.
-    private function read(Context $owner, string $id): array
+    private function read(Context $owner, stdClass $query): array
     {
-        $row = $this->owned($owner, $id, 'FOR SHARE');
+        $row = $this->owned($owner, $query->dialogue_id, 'FOR SHARE');
         return ['items' => [['id' => $row['id'], 'first' => $row['first_id'], 'second' => $row['second_id']]]]
-            + $this->history($row['id']);
+            + $this->history($row['id'], null, $query);
     }
 
     private function owned(Context $owner, string $id, string $lock): array
@@ -267,7 +267,9 @@ final readonly class AgentDialogues implements Peers
             if ($paged || $exact) $row['text_bytes'] = strlen($row['text']);
             $incoming = $participant && $row['source_id'] !== $participant;
             $track = $incoming && !$row['requested_at'];
-            if (!$participant || $incoming) unset($row['requested_at']);
+            // The owner's paged view can inspect an existing request. Only a
+            // recipient can create it. Keep the legacy read representation.
+            if ((!$participant && !$paged) || $incoming) unset($row['requested_at']);
             $entry = array_filter($row, static fn ($value) => $value !== null);
             $remaining -= 1 + strlen(json_encode($entry, JSON_THROW_ON_ERROR));
             if ($remaining < 0) {
