@@ -48,6 +48,7 @@ module.exports=async(context,base)=>{
     const close=async()=>{await panel.evaluate(node=>node.close()); await panel.waitFor({state:'hidden'});};
     const open=async()=>{
         await page.evaluate(activity=>{active.point.activity=activity;showActivity();},sample());
+        await page.evaluate(()=>renderChat());
         await page.locator('#history > #operationStatus').tap();
     };
     const inspect=async()=>{
@@ -74,8 +75,12 @@ module.exports=async(context,base)=>{
         await close();
         assert.equal(writes.length,0,'Review and selection are read only');
 
+        prompt=null;
         await open();
+        await panel.locator('.drawerTerminal').waitFor();
+        prompt=offer();
         await inspect();
+        assert(await panel.locator('.drawerTerminal').isHidden());
         await choices.first().tap();
         prompt=offer();
         await send.tap();

@@ -350,6 +350,8 @@ document.addEventListener('DOMContentLoaded', () => {
     function age() {
         if (blocked) return;
         showActivity();
+        if (active && $('#threadDrawer')?.open && currentWorkState(active)==='permission')
+            document.dispatchEvent(new Event('sohub-permission-sample'));
         for (const node of document.querySelectorAll('#rows .sessionState')) updateLabel(node, node.point);
     }
     function stop() {

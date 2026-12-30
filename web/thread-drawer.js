@@ -41,7 +41,7 @@ const terminalPermission = (() => {
         return t.permissionUncertain;
     }
 
-    return (chat,root,current) => {
+    return (chat,root,current,background) => {
         const contact=chat.point.id, visit=chat.visit;
         const here=()=>current() && chat.point.id===contact && chat.visit===visit;
         const available=()=>here() && pendingRequest(chat) && canWrite(chat.point)
@@ -53,7 +53,7 @@ const terminalPermission = (() => {
         choices.hidden=submit.hidden=submit.disabled=true;
         const heading=element('strong',t.permissionTitle);
         root.replaceChildren(heading,choices,submit,status);
-        root.hidden=false;
+        root.hidden=background;
         let timer,locked=false,offer;
         function lock(message) {
             clearTimeout(timer);
@@ -117,6 +117,7 @@ const terminalPermission = (() => {
                 return false;
             }
             if (!supported(prompt)) return lock(offer ? t.permissionChanged : t.terminalOnly);
+            root.hidden=false;
             if (!offer) display(prompt);
             else if (JSON.stringify(offer)!==JSON.stringify(prompt)) return lock(t.permissionChanged);
             if (!locked) timer=setTimeout(read,3000);
@@ -541,6 +542,33 @@ const threadDrawer = (() => {
         return (start ? '…' : '')+text.slice(start,start+175)+(text.length>start+175 ? '…' : '');
     }
 
+    async function checkPermission(state,background=false) {
+        const {chat}=state;
+        state.permission ??= terminalPermission(chat,permission,()=>valid(state) && !closing,background);
+        const shown=await state.permission.ready;
+        if (shown===false) {
+            state.permission=null;
+            state.retryPermission=Date.now()+3000;
+            return false;
+        }
+        if (valid(state) && !permission.hidden) {
+            terminal.hidden=empty.hidden=true;
+            if (status.textContent===t.drawerNoInteractions) status.textContent='';
+        }
+        return true;
+    }
+
+    // A native request may arrive after an empty interactions page, with no
+    // change to the message list. Reuse the existing activity freshness tick.
+    document.addEventListener('sohub-permission-sample',()=>{
+        const state=current;
+        if (!state || !valid(state) || state.kind!=='interactions' || !state.first || state.permission
+            || state.loading || state.detail || closing || gesture || document.hidden || !navigator.onLine
+            || Date.now()<state.retryPermission || !canWrite(state.chat.point)
+            || (state.chat.historyScope && state.scope!==state.chat.historyScope)) return;
+        void checkPermission(state,true);
+    });
+
     // Reuse the authorized first interactions page. Never choose between
     // multiple live requests, or interpret the visible terminal text.
     async function resolvePage(state,page) {
@@ -552,8 +580,7 @@ const threadDrawer = (() => {
         if (page.archived_at || !pendingRequest(chat) || (chat.historyScope && page.history_scope!==chat.historyScope)) return;
         if (currentWorkState(chat)==='permission' && canWrite(chat.point)) {
             status.textContent='';
-            state.permission ??= terminalPermission(chat,permission,()=>valid(state) && !closing);
-            if (await state.permission.ready!==false || !valid(state) || state.detail || closing
+            if (await checkPermission(state) || !valid(state) || state.detail || closing
                 || !pendingRequest(chat) || currentWorkState(chat)!=='permission') return;
         }
         const candidates=historyRows(chat,page).filter(item=>questionBoard.pendingChoice(chat,item));
