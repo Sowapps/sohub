@@ -96,10 +96,20 @@ def exercise(client, root, server, adapter, check):
             if kind == 'single':
                 # The replacement has no pending entry or page cursor for the earlier turn.
                 assert read(message_id=interrupted, page=2)['isError']
-                for page in range(1, 5):
+                for page, marker in enumerate('wxyz', 1):
                     restored = read(message_id=interrupted, page=page)
-                    assert not restored['isError'] and json.loads(restored['content'][0]['text'])['id'] == interrupted
+                    assert not restored['isError']
+                    body = json.loads(restored['content'][0]['text'])
+                    assert body == dict(id=interrupted, page=page, pages=4,
+                                        messages=[dict(id=interrupted, text=marker*4096, images=[])])
+                    if page == 1:
+                        # Neither the newer message nor a skipped page completes this one.
+                        assert read(page=2)['isError']
+                        assert read(message_id=interrupted, page=3)['isError']
+                        assert not receipts()
+                        command('listen')
                 assert receipts() == dict(retrieved_message=interrupted)
+                assert not receipts()
                 check('incoming-status', 'absent')
                 command('listen')
             assert read(message_id=str(uuid.uuid4()))['isError']
@@ -107,7 +117,7 @@ def exercise(client, root, server, adapter, check):
             responses = iter([binding, binding, None])
             with patch.dict(agent.__globals__, resolve=lambda: next(responses)):
                 denied = read()
-                assert denied['isError'] and '/private' not in str(denied) and 'xxxxx' not in str(denied)
+                assert denied['isError'] and '/private' not in str(denied) and 'xxxxx' not in str(denied) and 'wwwww' not in str(denied)
             check('incoming-status', status)
             command('listen')
             assert read(page=2)['isError']
@@ -144,6 +154,7 @@ def exercise(client, root, server, adapter, check):
             assert answer['id'] == rows[0]['id'] == message_id and '/tmp/' not in str(answer)
             if kind == 'interrupted':
                 interrupted = message_id
+                assert rows[0]['text'] == 'w'*4096
                 assert not receipts()
                 server.release.set()
                 time.sleep(1.2)

@@ -28,7 +28,8 @@ switch (trim($line)) {
             file_put_contents($setting, $long);
             chmod($setting, 0600);
         }
-        $payload['result']['content']['text'] = $native
+        // Distinct pages make a wrong cursor or a replay of the current turn observable.
+        $payload['result']['content']['text'] = ($native || trim($line) === 'incoming-interrupted')
             ? implode(array_map(static fn ($letter) => str_repeat($letter, 4096), ['w','x','y','z'])) : str_repeat('x', 16384);
         if ($group) {
             $payload['result']['content']['text'] = "/private\n".str_repeat("é\t", 1362).'!';
