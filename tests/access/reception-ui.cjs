@@ -106,6 +106,10 @@ module.exports = async function(context,base) {
         await limit.fill('8388609');
         assert.ok(await button(t.receptionSave).isDisabled());
         await limit.fill('0');
+        // A second primary button used to capture the chat submit handler, even while hidden.
+        assert.equal(await page.locator('button.primary').count(),1);
+        assert.equal(await page.locator('button.primary').getAttribute('id'),'sendMessage');
+        assert.equal(await page.locator('#sendMessage').getAttribute('type'),'submit');
         await page.evaluate(()=>document.dispatchEvent(new Event('sohub-contact')));
         assert.equal(await limit.inputValue(),'0');
         await save(t.receptionSaved);

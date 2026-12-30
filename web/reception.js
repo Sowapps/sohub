@@ -49,7 +49,7 @@
     fields.className = 'receptionFields';
     actions.className = 'receptionActions';
     const discard = make('button',t.cancel), save = make('button',t.receptionSave);
-    save.className = 'primary';
+    save.className = 'receptionSave';
     const result = make('div'), reload = make('button',t.receptionReload);
     result.setAttribute('role','status');
     reload.hidden = editor.hidden = true;

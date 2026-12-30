@@ -34,7 +34,7 @@ const outbox = (() => {
     function submit(event) {
         event.preventDefault();
         const chat = active;
-        if (!chat || blocked || !canWrite(chat.point) || $('.primary').disabled || !canSubmit(chat)) return;
+        if (!chat || blocked || !canWrite(chat.point) || $('#sendMessage').disabled || !canSubmit(chat)) return;
         if (new TextEncoder().encode(chat.text).length > 16384) {
             chat.notice = t.invalid;
             return controls();

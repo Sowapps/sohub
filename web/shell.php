@@ -375,7 +375,7 @@ $connection = static function () use ($offers, $escape, $label) {
                     </div>
                     <textarea id="draft" rows="1" maxlength="16384" aria-label="<?= $label('message') ?>"
                               placeholder="<?= $label('placeholder') ?>" required></textarea>
-                    <button class="primary" type="submit" disabled aria-label="<?= $label('send') ?>">
+                    <button id="sendMessage" class="primary" type="submit" disabled aria-label="<?= $label('send') ?>">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><?= $symbols['send']['svg'] ?></svg>
                         <span><?= $label('send') ?></span>
                     </button>

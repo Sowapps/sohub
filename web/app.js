@@ -339,7 +339,7 @@ function controls() {
         cancelKeyboard();
         if (canWrite(chat.point)) requestKeyboard($('#draft'));
     }
-    const send = $('.primary'), hasText = !!chat.text.trim(), speaking = !!dictation?.owns(chat);
+    const send = $('#sendMessage'), hasText = !!chat.text.trim(), speaking = !!dictation?.owns(chat);
     const immediate = speaking && hasText;
     if (send.hasAttribute('data-now') !== immediate) {
         const label = immediate ? t.sendNow : t.send;
