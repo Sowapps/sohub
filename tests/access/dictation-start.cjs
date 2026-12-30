@@ -92,6 +92,7 @@ module.exports = async function earlyVoice(page) {
     await mic.tap();
     await page.waitForFunction(()=>document.querySelector('#dictate').dataset.state==='idle');
     assert.equal(await page.evaluate(()=>dictation.origin(active)),'mixed');
+    await field.focus();
     await field.evaluate(node=>node.setSelectionRange(3,12));
     await page.locator('#formatDraft').tap();
     await page.locator('[data-edit="bold"]').tap();

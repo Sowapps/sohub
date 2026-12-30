@@ -1,5 +1,9 @@
 # Visual system · proposal
 
+## [Two composer views](composer-r5.html#compact)
+
+Use circular 44 px controls, consistent tint, accessible names and no visual labels on camera and gallery. Compact keeps space for the draft and send icon. Expanded adds Aa directly after More and timing at the end when available. Put the full-width input and Send on separate rows. Reserve extra rows for narrow displays instead of horizontal clipping.
+
 ## [Reception settings](reception-r3.html#reception)
 
 Use one expandable section with the existing accent and disclosure marker. Stack the destination and content selectors. Pair each 44 px field with a text button for inheritance and show its source just below. Use the floor surface to group these three fields. Keep Save and Cancel together with a live result line. In Administration replace the destination selector with the server name.

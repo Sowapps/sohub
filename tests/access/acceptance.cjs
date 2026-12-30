@@ -91,6 +91,7 @@ module.exports = async function acceptance(context,base) {
             copy.replyWithheld);
         const saved=()=>page.waitForFunction(()=>active.initialized && !active.draftSaving && !active.draftFailed && active.savedDraft===active.text);
         await saved();
+        await draft.focus();
         await page.locator('#formatDraft').click();
         const mention=page.locator('[data-edit="mention"]');
         await mention.click();

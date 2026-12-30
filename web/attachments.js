@@ -244,8 +244,12 @@ const attachments = (() => {
         const tools = $('#shortcuts');
         tools.hidden = !allowed(chat) || chat.files?.length >= 4;
         if (!tools.children.length) {
-            tools.append(button(t.galleryShort,()=>pick(active,'#gallery'),'gallery'),
-                button(t.cameraShort,()=>pick(active,'#camera'),'camera'));
+            for (const [icon,label] of [['gallery',t.galleryShort],['camera',t.cameraShort]]) {
+                const shortcut = button('',()=>pick(active,'#'+icon),icon);
+                shortcut.setAttribute('aria-label',label);
+                shortcut.title = label;
+                tools.append(shortcut);
+            }
         }
         for (const button of tools.children) button.disabled = busy;
         const rail = $('#imageRail');

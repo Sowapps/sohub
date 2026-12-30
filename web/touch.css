@@ -110,11 +110,6 @@ dialog > .handle + :is(.actionHeading,.draftHeading,.messageTitle) :is(h2,time,s
         display: flex; justify-content: center; align-items: center; gap: 8px; width: 100%; border-radius: 14px;
     }
     #conversation .compose:has(#dictate:is([data-state=listening],[data-state=writing])) .primary span { display: inline }
-    #conversation .composeTools #shortcuts { min-width: 0; overflow-x: auto; scrollbar-width: none }
-    /* A steerable text-only contact hides shortcuts. Keep its extra actions from taking the stop button's space. */
-    #conversation .compose:has(#draft:focus) .composeTools:has(#shortcuts[hidden]):has(#dictate:not([hidden])) #attach {
-        width: 44px; border-radius: 50%;
-    }
 }
 @media (max-width:470px) {
     #conversation .compose:has(#dictate:is([data-state=listening],[data-state=writing])) #shortcuts { display: none }
@@ -135,7 +130,7 @@ dialog > .handle + :is(.actionHeading,.draftHeading,.messageTitle) :is(h2,time,s
 @media (max-width:859px) { #conversation #draft:not(:focus) { field-sizing: fixed; height: 44px !important; min-height: 44px; max-height: 44px; overflow: hidden } }
 
 /* On a phone the bolt only serves while writing. */
-@media (max-width:859px) { #conversation .compose:not(:has(#draft:focus)) #interrupt { display: none } }
+@media (max-width:859px) { #conversation .compose:not(:has(#draft:focus,#formatDraft[aria-expanded=true],.composeTools :focus-visible)) #interrupt { display: none } }
 
 /* A picture seen large stays clear of the button below it. */
 #mediaDialog:has(img) button:last-child { margin-top: 14px }

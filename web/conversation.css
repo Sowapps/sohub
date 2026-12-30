@@ -280,34 +280,39 @@
 #messageOptions dd { margin:2px 0 }
 @media (max-width:859px) {
     #sessionDetails { width:100%; max-width:none; margin:auto 0 0; border:0; border-radius:22px 22px 0 0; padding:0 20px max(12px,env(safe-area-inset-bottom)) }
-    #conversation .compose:has(#draft:focus) { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; margin-top:4px }
-    #conversation .compose:has(#draft:focus) .primary {
+    #conversation .compose:has(#draft:focus,#formatDraft[aria-expanded=true],.composeTools :focus-visible) { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; margin-top:4px }
+    #conversation .compose:has(#draft:focus,#formatDraft[aria-expanded=true],.composeTools :focus-visible) .primary {
         display:flex; align-items:center; justify-content:center; gap:8px;
         width:100%; min-height:44px; border-radius:14px; font-weight:650;
     }
-    #conversation .compose:has(#draft:focus) .primary span { display:inline }
-    #conversation:has(#draft:focus) > form { display:flex; flex-direction:column; min-height:0; flex:0 1 auto }
-    #conversation:has(#draft:focus) .draftContext { overflow-y:auto; min-height:0 }
-    #conversation .compose:has(#draft:focus) { flex:none }
-    #conversation:has(#draft:focus) #history { min-height:clamp(0px,100dvh - 340px,64px) }
+    #conversation .compose:has(#draft:focus,#formatDraft[aria-expanded=true],.composeTools :focus-visible) .primary span { display:inline }
+    #conversation:has(#draft:focus,#formatDraft[aria-expanded=true],.composeTools :focus-visible) > form { display:flex; flex-direction:column; min-height:0; flex:0 1 auto }
+    #conversation:has(#draft:focus,#formatDraft[aria-expanded=true],.composeTools :focus-visible) .draftContext { overflow-y:auto; min-height:0 }
+    #conversation .compose:has(#draft:focus,#formatDraft[aria-expanded=true],.composeTools :focus-visible) { flex:none }
+    #conversation:has(#draft:focus,#formatDraft[aria-expanded=true],.composeTools :focus-visible) #history { min-height:clamp(0px,100dvh - 340px,64px) }
     #conversation:has(#draftTools:not([hidden])) #history { min-height:0 }
     @media (max-height:480px) {
         #conversation #draft:focus { min-height:44px; max-height:clamp(44px,100dvh - 342px,68px) }
-        #conversation:has(#draft:focus) .imageRail { padding-block:2px }
-        #conversation:has(#draft:focus) .imageRail button:first-child { width:56px; height:48px }
-        #conversation:has(#draft:focus) #notice { max-height:44px; overflow:auto }
+        #conversation:has(#draft:focus,#formatDraft[aria-expanded=true],.composeTools :focus-visible) .imageRail { padding-block:2px }
+        #conversation:has(#draft:focus,#formatDraft[aria-expanded=true],.composeTools :focus-visible) .imageRail button:first-child { width:56px; height:48px }
+        #conversation:has(#draft:focus,#formatDraft[aria-expanded=true],.composeTools :focus-visible) #notice { max-height:44px; overflow:auto }
     }
-    .compose:has(#draft:focus) .composeTools { gap:8px; overflow-x:auto; scrollbar-width:none }
+    /* A tap on an editor tool must not collapse its row before the click. */
+    #conversation .compose:not(:has(#draft:focus,#formatDraft[aria-expanded=true],.composeTools :focus-visible)), #conversation .composeTools { gap:clamp(2px, 1vw - 1.2px, 4px) }
+    #conversation .composeTools { flex-wrap:wrap; align-items:center }
+    #conversation #shortcuts { display:contents }
+    #conversation .composeTools :is(#formatDraft,#shortcuts button) { color:var(--accent); background:var(--soft) }
+    #conversation #formatDraft[aria-expanded=true] { box-shadow:inset 0 0 0 2px currentColor }
+    #conversation .compose:not(:has(#draft:focus,#formatDraft[aria-expanded=true],.composeTools :focus-visible)) #formatDraft { display:none }
+    #conversation .compose:has(#draft:focus,#formatDraft[aria-expanded=true],.composeTools :focus-visible) .composeTools { justify-content:space-between }
+    @media (max-width:318px) {
+        #conversation .compose:not(:has(#draft:focus,#formatDraft[aria-expanded=true],.composeTools :focus-visible)) { flex-wrap:wrap }
+        #conversation #draft { min-width:64px }
+    }
     .composeTools:not(:has(button:not([hidden]))) { display:none }
-    .compose:has(#draft:focus) #shortcuts { display:flex; flex:1; align-items:center; gap:8px }
-    #conversation #shortcuts button { display:flex; flex:1 0 0; justify-content:center; min-width:max-content; width:auto; padding:6px 10px; gap:6px; align-items:center; border-radius:22px; background:var(--soft); color:var(--accent) }
-    #shortcuts svg { max-width:18px }
-    @media (max-width:359px) {
-        #conversation #shortcuts button { padding-inline:4px; gap:3px }
-    }
-    .shell:has(#draft:focus) .tabs { display:none }
+    .shell:has(#draft:focus,#formatDraft[aria-expanded=true],.composeTools :focus-visible) .tabs { display:none }
     @media (prefers-reduced-motion:no-preference) {
-        .compose:has(#draft:focus) :is(.composeTools,.primary) { animation:unfold .14s ease-out }
+        .compose:has(#draft:focus,#formatDraft[aria-expanded=true],.composeTools :focus-visible) :is(.composeTools,.primary) { animation:unfold .14s ease-out }
         #conversation #draft { transition:border-color .14s ease-out }
     }
 }

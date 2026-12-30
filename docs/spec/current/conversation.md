@@ -4,6 +4,8 @@
 
 ## Sending and replying
 
+The [mobile composer](../../design/composer-r5.html) shows icon-only Gallery and Camera shortcuts in both views when image reception is available and the four-image allowance has space. The round Aa formatting control and supported timing selector appear in the expanded row. Active dictation reserves room for Stop. Check [both layouts](../../../tests/access/session-sheet.cjs).
+
 The [outbox](../../../web/outbox.js) retains recoverable sends across interruption within their authorized context. The same send identity reconciles a lost response. Timing, guidance and forced dispatch remain subject to the target adapter. An earlier waiting message can travel before the forced item. A rightward swipe or message menu quotes a message. The sender can also continue an earlier message of their own.
 
 [Grouped delivery](../../protocol/batch.md) combines up to five eligible consecutive messages already waiting for one recipient when both ends opt in. A ready first item does not wait for a group. Quoted members require negotiated support. Each retains its identity and parent. The head owns native milestones and the correlated reply. Check [retries](../../../tests/access/retry.cjs), [forced delivery](../../../tests/access/force.cjs), [quotes](../../../tests/access/quote.php) and [group boundaries](../../../tests/terminal-batch.php).

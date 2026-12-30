@@ -512,11 +512,16 @@ module.exports = async function settings(context,base) {
             assert.equal(box.width,width-24);
             assert.equal(plus.x,box.x);
             assert.equal(plus.width,44);
-            assert.equal(format.x-right(plus),8);
-            assert.equal(format.width,44);
-            assert.equal(gallery.x-right(format),8);
-            assert.equal(camera.x-right(gallery),8);
-            assert.equal(camera.width,gallery.width);
+            assert(format.x>=right(plus)+4 && gallery.x>=right(format)+4 && camera.x>=right(gallery)+4);
+            for (const control of [plus,format,gallery,camera]) {
+                assert.equal(control.width,44);
+                assert.equal(control.height,44);
+                assert.equal(control.y,plus.y);
+            }
+            assert(await page.locator('#shortcuts button').evaluateAll(nodes=>nodes.length===2 &&
+                nodes.every(b=>b.getAttribute('aria-label') && !b.innerText && b.querySelector('svg').getBoundingClientRect().width>0)));
+            assert(await page.locator('#formatDraft').evaluate(b=>getComputedStyle(b).backgroundColor===
+                getComputedStyle(document.querySelector('#attach')).backgroundColor));
             assert.equal(right(camera),right(box));
             assert.equal(send.x,box.x);
             assert.equal(send.width,box.width);
@@ -532,7 +537,45 @@ module.exports = async function settings(context,base) {
         assert(await page.locator('#shortcuts').isHidden());
         await page.setViewportSize({width:393,height:487});
         await field.blur();
-        assert(await page.locator('#shortcuts').isHidden());
+        for (const width of [320,360,393]) {
+            await page.setViewportSize({width,height:487});
+            assert(await page.locator('#formatDraft').isHidden());
+            assert(await page.locator('#shortcuts button').first().isVisible());
+            assert(await page.locator('#shortcuts button').last().isVisible());
+            assert(await field.evaluate(node=>node.getBoundingClientRect().width>=64 &&
+                node.closest('.compose').scrollWidth<=node.closest('.compose').clientWidth));
+        }
+        // All six controls, even on a fixture which has no live microphone or timing grant.
+        await page.setViewportSize({width:320,height:560});
+        const mic=page.locator('#dictate'), timing=page.locator('#interrupt');
+        const hidden=await Promise.all([mic.isHidden(),timing.evaluate(el=>el.hidden)]);
+        await page.evaluate(()=>{for (const el of document.querySelectorAll('#interrupt,#dictate')) el.hidden=false;});
+        const format=page.locator('#formatDraft');
+        assert((await field.boundingBox()).width>=64);
+        await field.tap();
+        await page.waitForTimeout(170);
+        await format.tap();
+        await field.blur();
+        assert(await page.locator('#draftTools').isVisible());
+        assert.equal((await field.boundingBox()).width,296);
+        assert.equal((await timing.boundingBox()).width,44);
+        await format.tap();
+        await field.blur();
+        assert(await format.isHidden());
+        assert((await field.boundingBox()).width>=64);
+        await field.focus();
+        await page.keyboard.press('Shift+Tab');
+        assert(await format.isVisible());
+        await field.focus();
+        for (const [index,id] of [[0,'gallery'],[1,'camera']]) {
+            const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.locator('#shortcuts button').nth(index).tap()]);
+            assert.equal(await chooser.element().getAttribute('id'),id);
+            await chooser.setFiles([]);
+            await field.focus();
+        }
+        await page.evaluate(([mic,timing])=>{document.querySelector('#dictate').hidden=mic;document.querySelector('#interrupt').hidden=timing;},hidden);
+        await field.blur();
+        await page.setViewportSize({width:393,height:487});
         const compact=await field.boundingBox();
         assert(compact.width<393-24-44);
         await field.tap();

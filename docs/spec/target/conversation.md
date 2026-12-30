@@ -63,4 +63,4 @@ Exercise prolonged load, multiple windows, interrupted uploads, alert catch-up, 
 - Source: [Release register](../../governance/releases.md) · r31–r34 and r38
 - Evidence: [guide.md](../../design/guide.md)
 
-Review loading indicators, attachment boundaries and composer layout. Compare a three-state lightning outline, visible emoji categories, reaction controls and source labels. Assess client-specific filter choices without prescribing them. Keep code editing, slash commands, file references and a separate emoji shortcut outside the current editor scope.
+Review loading indicators and attachment boundaries. Compare a three-state lightning outline, visible emoji categories, reaction controls and source labels. Assess client-specific filter choices without prescribing them. Keep code editing, slash commands, file references and a separate emoji shortcut outside the current editor scope.

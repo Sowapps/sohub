@@ -54,11 +54,6 @@
 .preferenceFeedback { font-size:.875rem; margin-top:8px; overflow-wrap:anywhere; color:var(--muted) }
 .preferenceFeedback button { color:var(--accent); width:100%; margin-top:6px; border:1px solid var(--line) }
 #conversation #timing { width:auto; max-width:100%; min-height:44px; padding:6px 12px }
-@media (max-width:380px) {
-    #conversation .compose:has(.modeSwitch:not([hidden])) #shortcuts button { padding:5px 8px; gap:4px }
-    #conversation .compose:has(.modeSwitch:not([hidden])) #shortcuts svg { display:none }
-    #conversation .composeTools { gap:5px }
-}
 @media (forced-colors:active) {
     #interrupt { border:1px solid ButtonText }
     .modeSwitch i { border-color:ButtonText }

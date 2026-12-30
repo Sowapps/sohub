@@ -189,6 +189,10 @@ function bindDraftEditor(field) {
         replace(item,marker+label+marker,marker.length,label.length);
     }
 
+    // Keep the draft selection while opening the toolbar with a pointer.
+    form.querySelector('.composeTools').addEventListener('pointerdown', event=>{
+        if (document.activeElement===field && event.target.closest('button')) event.preventDefault();
+    });
     toggle.onclick = event=>{
         sync();
         if (!tools.hidden) return close();
