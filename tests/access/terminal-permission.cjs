@@ -1,0 +1,119 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+const assert=require('node:assert/strict');
+const t=require('../../web/locales/fr.json');
+
+module.exports=async(context,base)=>{
+    const page=await context.newPage(), errors=[], writes=[];
+    page.setDefaultTimeout(7500);
+    page.on('pageerror',error=>errors.push(error.message));
+    const id=crypto.randomUUID();
+    const point={id,name:'Sample session',session_until:new Date(Date.now()+3600000).toISOString(),
+        capabilities:['sync.session.v1','text.receive.v1']};
+    const sample=()=>({client:'Codex',state:'permission',observed_at:new Date().toISOString()});
+    const offer=()=>({id:crypto.randomUUID(),text:'Would you like to run this command?\n\n$ git status -- '+ 'z'.repeat(100)+' <b>literal</b>',
+        choices:[{id:2,label:'Allow once'},{id:4,label:'Allow this session'},
+            {id:6,label:'Always allow git status -- '+'x'.repeat(160)},{id:7,label:'Deny'}]});
+    let prompt=offer(), outcome='answered', ticket, pending;
+    await page.route(base+'/app/v1/**',async route=>{
+        const url=route.request().url();
+        let result={items:[]};
+        if (url.includes('contacts.list') && !url.includes('filed=true')) result={items:[{...point,activity:sample()}]};
+        if (url.includes('messages.list')) result={items:[],session_until:point.session_until,activity:sample()};
+        if (url.includes('sessions.preferences')) result={id,mode:'explicit',detail:'dialogue',catch_up:5,revision:1};
+        return route.fulfill({json:{result}});
+    });
+    await page.route(base+'/app/terminal-permission/**',async route=>{
+        const req=route.request();
+        assert(req.headers()['x-sohub-view']);
+        if (req.url().includes('/result/')) {
+            assert.equal(req.method(),'GET');
+            assert.equal(req.url(),base+'/app/terminal-permission/result/'+ticket);
+            const state=pending ? 'pending' : outcome;
+            pending=false;
+            return route.fulfill({json:{state}});
+        }
+        assert.equal(req.url(),base+'/app/terminal-permission/'+id);
+        if (req.method()==='GET') return route.fulfill({json:{prompt}});
+        assert.equal(req.method(),'POST');
+        writes.push(req.postDataJSON());
+        if (outcome==='replaced') return route.fulfill({status:404});
+        if (outcome==='lost') return route.abort();
+        ticket=crypto.randomUUID();
+        pending=outcome==='answered';
+        return route.fulfill({status:202,json:{ticket,state:'pending'}});
+    });
+    const panel=page.locator('#threadDrawer'), card=panel.locator('.drawerPermission');
+    const choices=card.getByRole('radio'), send=card.getByRole('button',{name:t.permissionSubmit});
+    const close=async()=>{await panel.evaluate(node=>node.close()); await panel.waitFor({state:'hidden'});};
+    const open=async()=>{
+        await page.evaluate(activity=>{active.point.activity=activity;showActivity();},sample());
+        await page.locator('#history > #operationStatus').tap();
+    };
+    const inspect=async()=>{
+        await send.waitFor();
+        assert.equal(await card.locator('pre').textContent(),prompt.text);
+        assert.equal(await card.locator('pre *').count(),0);
+        assert.deepEqual(await card.locator('label').allTextContents(),prompt.choices.map(item=>item.label));
+        assert.equal(await choices.count(),prompt.choices.length);
+        assert.equal(await card.locator(':checked').count(),0);
+        assert(await send.isDisabled());
+        assert(await card.evaluate(node=>node.scrollWidth<=node.clientWidth &&
+            [...node.querySelectorAll('label')].every(label=>label.getBoundingClientRect().height>=44)));
+    };
+    try {
+        await page.goto(base+'/app/',{timeout:15000});
+        const view=await page.evaluate(()=>scope);
+        await page.goto(base+'/app/#'+new URLSearchParams({view,contact:id,permission:'1'}));
+        await inspect();
+        await close();
+        await page.locator('#details').tap();
+        await page.locator('#reviewRequest').tap();
+        await inspect();
+        await choices.first().tap();
+        await close();
+        assert.equal(writes.length,0,'Review and selection are read only');
+
+        await open();
+        await inspect();
+        await choices.first().tap();
+        prompt=offer();
+        await send.tap();
+        await card.getByText(t.permissionChanged).waitFor();
+        assert.equal(writes.length,0,'A replacement cannot use the old selection');
+        await close();
+
+        for (const [result,index,label] of [['answered',3,t.permissionSent],['failed',1,t.permissionFailed],
+            ['unknown',0,t.permissionUncertain],['replaced',2,t.permissionChanged],['lost',3,t.permissionUncertain]]) {
+            prompt=offer();
+            outcome=result;
+            const before=writes.length;
+            await open();
+            await inspect();
+            await choices.nth(index).tap();
+            assert.equal(writes.length,before);
+            await send.evaluate(button=>{button.click();button.click();});
+            await card.getByText(label).waitFor();
+            assert.equal(writes.length,before+1);
+            assert.deepEqual(writes.at(-1),{prompt:prompt.id,choice:prompt.choices[index].id});
+            assert(await send.isDisabled());
+            assert(await choices.first().isDisabled());
+            await close();
+        }
+        await open();
+        await card.getByText(t.permissionUncertain).waitFor();
+        assert(await send.isDisabled(),'An uncertain effect cannot be replayed');
+        await close();
+
+        for (const invalid of [null,{...offer(),choices:[]},{...offer(),choices:[{id:1,label:'Yes'},{id:1,label:'No'}]}]) {
+            prompt=invalid;
+            await open();
+            await panel.getByText(t.terminalOnly).filter({visible:true}).waitFor();
+            assert.equal(await choices.count(),0);
+            assert.equal(await send.count(),0);
+            await close();
+        }
+        assert.equal(writes.length,5);
+        assert.deepEqual(errors,[]);
+    } finally {await page.close();}
+};

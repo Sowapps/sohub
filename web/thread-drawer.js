@@ -1,6 +1,130 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 
+// Bind the literal offer to this visit. A terminal choice is never a message,
+// a numbered keystroke, or a request that the outbox may replay.
+const terminalPermission = (() => {
+    const receipts = new WeakMap();
+    const exchange = (path,input) => terminalExchange('permission',path,input);
+    const uuid = value => typeof value==='string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
+    function supported(prompt) {
+        const {id,text,choices}=prompt || {};
+        return uuid(id) && typeof text==='string' && text.trim() && Array.isArray(choices)
+            && choices.length>=2 && choices.length<=9
+            && choices.every(item=>Number.isInteger(item?.id) && item.id>=1 && item.id<=9
+                && typeof item.label==='string' && item.label.trim() && !/[\r\n]/.test(item.label))
+            && new Set(choices.map(item=>item.id)).size===choices.length
+            && new Set(choices.map(item=>item.label.trim())).size===choices.length;
+    }
+
+    async function transmit(chat,receipt,choice) {
+        let queued=false;
+        try {
+            const result=await exchange(receipt.contact,{prompt:receipt.id,choice});
+            queued=true;
+            if (result.state!=='pending' || !uuid(result.ticket)) return t.permissionUncertain;
+            const until=Date.now()+15000;
+            let delay=400;
+            while (Date.now()<until) {
+                await new Promise(resolve=>setTimeout(resolve,delay));
+                if (active!==chat || blocked || chat.point.id!==receipt.contact || chat.visit!==receipt.visit)
+                    return t.permissionUncertain;
+                const {state}=await exchange('result/'+result.ticket);
+                if (state==='answered') return t.permissionSent;
+                if (state==='failed') return t.permissionFailed;
+                if (state!=='pending') return t.permissionUncertain;
+                delay=Math.min(1600,delay*2);
+            }
+        } catch (error) {
+            if (!queued && error.status===404) return t.permissionChanged;
+        }
+        return t.permissionUncertain;
+    }
+
+    return (chat,root,current) => {
+        const contact=chat.point.id, visit=chat.visit;
+        const here=()=>current() && chat.point.id===contact && chat.visit===visit;
+        const available=()=>here() && pendingRequest(chat) && canWrite(chat.point)
+            && currentWorkState(chat)==='permission' && !document.hidden;
+        const status=element('output',t.loading);
+        const choices=element('fieldset','');
+        const submit=element('button',t.permissionSubmit);
+        submit.type='button';
+        choices.hidden=submit.hidden=submit.disabled=true;
+        const heading=element('strong',t.permissionTitle);
+        root.replaceChildren(heading,choices,submit,status);
+        root.hidden=false;
+        let timer,locked=false,offer;
+        function lock(message) {
+            clearTimeout(timer);
+            locked=true;
+            choices.disabled=submit.disabled=true;
+            status.textContent=message;
+        }
+        function showReceipt(receipt) {
+            lock(t.permissionSending);
+            receipt.result.then(message=>{if (here()) status.textContent=message;});
+        }
+        async function confirm(choice) {
+            if (locked || submit.disabled || !here()) return;
+            lock(t.permissionChecking);
+            // Re-read before committing. A replacement needs its own review,
+            // even if the labels and the chosen number appear identical.
+            let latest;
+            if (available()) {
+                try { latest=(await exchange(contact)).prompt; } catch { /* No submission. */ }
+            }
+            if (!available() || JSON.stringify(latest)!==JSON.stringify(offer)) return lock(t.permissionChanged);
+            const receipt={contact,visit,id:offer.id};
+            receipts.set(chat,receipt);
+            receipt.result=transmit(chat,receipt,choice);
+            showReceipt(receipt);
+        }
+        function display(prompt) {
+            offer=prompt;
+            const text=element('pre',prompt.text);
+            heading.after(text);
+            choices.setAttribute('aria-label',t.permissionTitle);
+            for (const item of prompt.choices) {
+                const label=element('label','');
+                const radio=element('input','');
+                radio.type='radio';
+                radio.name='terminalPermission';
+                radio.value=String(item.id);
+                radio.autocomplete='off';
+                radio.onchange=()=>{
+                    if (locked || !radio.checked) return;
+                    status.textContent='';
+                    submit.disabled=false;
+                    submit.onclick=()=>{if (radio.checked) void confirm(item.id);};
+                };
+                label.append(radio,element('bdi',item.label));
+                choices.append(label);
+            }
+            choices.hidden=submit.hidden=false;
+            status.textContent=t.permissionChoose;
+            const previous=receipts.get(chat);
+            if (previous?.id===prompt.id) showReceipt(previous);
+        }
+        async function read() {
+            if (!available()) return lock(t.permissionChanged);
+            let prompt;
+            try { prompt=(await exchange(contact)).prompt; } catch { /* No verified request. */ }
+            if (!here() || locked) return;
+            if (!available()) return lock(t.permissionChanged);
+            if (!offer && prompt===null) {
+                root.hidden=true;
+                return false;
+            }
+            if (!supported(prompt)) return lock(offer ? t.permissionChanged : t.terminalOnly);
+            if (!offer) display(prompt);
+            else if (JSON.stringify(offer)!==JSON.stringify(prompt)) return lock(t.permissionChanged);
+            if (!locked) timer=setTimeout(read,3000);
+        }
+        return {ready:read(),close:()=>{locked=true;clearTimeout(timer);}};
+    };
+})();
+
 // One transient view of an authorized conversation. Both entry points borrow the original card.
 const threadDrawer = (() => {
     const opener = $('#openDrawer'), panel = $('#threadDrawer');
@@ -63,7 +187,9 @@ const threadDrawer = (() => {
         $('#details').click();
     },'drawerTerminal');
     terminal.hidden = true;
-    body.append(terminal,filter,rows,empty,status,more);
+    const permission = element('section','','drawerPermission');
+    permission.hidden = true;
+    body.append(permission,terminal,filter,rows,empty,status,more);
     // Each side can be visible during the drag. The neighboring shell uses
     // CSS placeholders only, so a tentative swipe cannot trigger a media read.
     const viewport = element('div','','drawerViewport');
@@ -241,6 +367,9 @@ const threadDrawer = (() => {
         clearTimeout(timer);
         clearTimeout(expiry);
         clearTimeout(current?.recheck);
+        current?.permission?.close();
+        permission.hidden=true;
+        permission.replaceChildren();
         if (current) delete current.chat.drawerImages;
         current = null;
         terminal.hidden = filter.hidden = empty.hidden = true;
@@ -379,7 +508,7 @@ const threadDrawer = (() => {
             row.toggleAttribute('hidden',hide);
             if (!hide) visible = true;
         }
-        empty.hidden = filter.hidden || visible;
+        empty.hidden = filter.hidden || visible || !permission.hidden;
     }
 
     function updateBadges(state) {
@@ -414,13 +543,19 @@ const threadDrawer = (() => {
 
     // Reuse the authorized first interactions page. Never choose between
     // multiple live requests, or interpret the visible terminal text.
-    function resolvePage(state,page) {
+    async function resolvePage(state,page) {
         if (state.kind!=='interactions' || state.cursor || state.detail || closing) return;
         const chat=state.chat;
         const resolve=state.resolve;
         delete state.resolve;
         terminal.hidden=true;
         if (page.archived_at || !pendingRequest(chat) || (chat.historyScope && page.history_scope!==chat.historyScope)) return;
+        if (currentWorkState(chat)==='permission' && canWrite(chat.point)) {
+            status.textContent='';
+            state.permission ??= terminalPermission(chat,permission,()=>valid(state) && !closing);
+            if (await state.permission.ready!==false || !valid(state) || state.detail || closing
+                || !pendingRequest(chat) || currentWorkState(chat)!=='permission') return;
+        }
         const candidates=historyRows(chat,page).filter(item=>questionBoard.pendingChoice(chat,item));
         const job=chat.ongoing;
         const clientWaiting=['permission','question'].includes(currentWorkState(chat));
@@ -540,7 +675,7 @@ const threadDrawer = (() => {
                 }
                 if (state.first === signature(page)) {
                     state.failures = 0;
-                    if (rows.childElementCount || state.cursor) status.textContent = '';
+                    if (rows.childElementCount || state.cursor || !permission.hidden) status.textContent = '';
                     else status.textContent = t.drawerNoInteractions;
                     return;
                 }
@@ -568,7 +703,8 @@ const threadDrawer = (() => {
                 });
             }
             updateBadges(state);
-            resolvePage(state,page);
+            await resolvePage(state,page);
+            if (!valid(state)) return;
             if (state.focus) {
                 Array.from(rows.children).find(row=>row.dataset.message===state.focus)?.focus({preventScroll:true});
                 state.focus = null;
@@ -576,7 +712,7 @@ const threadDrawer = (() => {
             state.failures = 0;
             state.cursor = page.next_cursor;
             more.hidden = !state.cursor;
-            status.textContent = rows.childElementCount || state.cursor ? '' :
+            status.textContent = rows.childElementCount || state.cursor || !permission.hidden ? '' :
                 state.query ? t.blank : state.kind === 'media' ? t.drawerNoMedia : t.drawerNoInteractions;
         } catch (error) {
             if (!valid(state)) return;

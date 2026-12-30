@@ -167,12 +167,14 @@ function decorateReport(bubble,item) {
     bubble.prepend(element('strong',label,'reportStage'));
 }
 
-function placeWorkControl(indicator,job) {
+function placeWorkControl(indicator,job,permission) {
     // Never infer identity from a snapshot's text, timestamp or percentage.
     const id=job?.report_id || (job?.state==='approved' && job.id);
     const row=id && Array.from($('#history').children).find(node=>node.workId===id);
     if (row && indicator.parentElement!==row) row.prepend(indicator);
-    else if (!row && indicator.closest('article')) $('#detailState').after(indicator);
+    else if (!row && permission) {
+        if (indicator.parentElement!==$('#history')) $('#history').append(indicator);
+    } else if (!row && $('#history').contains(indicator)) $('#detailState').after(indicator);
 }
 
 function currentWorkState(chat) {
@@ -199,8 +201,9 @@ document.addEventListener('sohub-permission-notice', () => {
 function showWork(chat) {
     const indicator = $('#operationStatus');
     const summary = workSummary(chat);
-    placeWorkControl(indicator,summary?.job);
     const resolve = pendingRequest(chat);
+    const permission = resolve && rights.includes('messages.list') && !summary?.job?.pending && currentWorkState(chat)==='permission';
+    placeWorkControl(indicator,summary?.job,permission);
     const shortcut = $('#reviewRequest');
     shortcut.hidden = !resolve || (!!summary?.job && indicator.closest('#sessionDetails') && !summary.job.pending);
     shortcut.onclick = resolve ? () => reviewRequest(chat) : null;
@@ -215,7 +218,7 @@ function showWork(chat) {
         indicator.onclick = null;
         return;
     }
-    const disabled = !job || (job.pending || !navigator.onLine || !canWrite(chat.point) || recovery.pending(chat));
+    const disabled = !permission && (!job || job.pending || !navigator.onLine || !canWrite(chat.point) || recovery.pending(chat));
     if (indicator.disabled !== disabled) indicator.disabled = disabled;
     if (indicator.dataset.state !== mode) indicator.dataset.state = mode;
     indicator.onclick = () => {
@@ -312,7 +315,7 @@ function showActivity() {
     const guiding = ['working','thinking'].includes(state) && active.point.capabilities.includes('turn.steer.v1');
     const action = {permission:t.localPermission,draft:t.localDraft,question:t.localQuestion,
         paused:t.localPaused,error:t.localError}[state] || '';
-    attention.hidden = !action;
+    attention.hidden = !action || (state==='permission' && $('#operationStatus').parentElement===$('#history'));
     const review = pendingRequest(active) && ['permission','question'].includes(state);
     if (attention.dataset.action !== state || !!attention.firstElementChild !== review) {
         attention.dataset.action = state;

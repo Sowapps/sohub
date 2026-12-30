@@ -1,5 +1,9 @@
 # Interface guide
 
+## [Answering a terminal permission](permission-r38.html#permission)
+
+Show the exact request and all native labels, including any scope or command prefix, before a response. Keep terminal text inert and separate from the controls. Open without a default. Only the explicit send action transmits the selected choice. Lock the choices on submission or a changed request. Distinguish a queued response, confirmed delivery, refusal and an uncertain result. Never resend automatically.
+
 ## [Correcting a dictation](voice-r37.html)
 
 Capture the selection when recording begins. Wait for actual words before replacing it. Keep typed corrections when clearing a take. Make undo and redo local to the current draft. Identify dictated or mixed text while editing and on the delivered message. A plausible ending such as “Thank you” can be intentional. Leave it available for review.

@@ -1,0 +1,47 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Autorisation du terminal</title>
+<style>
+:root{--surface:white;--floor:#edf5f8;--ink:#122f40;--primary:#075e93;--line:color-mix(in srgb,var(--ink) 15%,var(--surface));--muted:color-mix(in srgb,var(--ink) 75%,var(--surface));font:100%/1.45 system-ui,sans-serif;background:var(--floor);color:var(--ink);accent-color:var(--primary)}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--floor:#0b1821;--surface:#142732;--ink:#eaf6ff;--primary:#7dceff}}
+*{box-sizing:border-box}body{max-width:420px;min-height:100dvh;margin:0 auto;border-top:4px solid var(--primary);background:var(--surface);padding:0 14px 20px}
+header,nav,label{display:flex;align-items:center;gap:8px;min-height:44px}
+header{justify-content:space-between}h1{font-size:1.125rem;margin:0}
+input[type=search]{font:inherit;width:100%;border:1px solid var(--muted);background:var(--surface);border-radius:10px;padding:0 12px;min-height:44px;margin:10px 0}
+nav span{flex:1;text-align:center;padding:10px;font-weight:600}nav span:first-child{color:var(--primary);border-bottom:3px solid}
+section{padding:12px 4px;border-block:1px solid var(--line);overflow-wrap:anywhere}
+pre{font:0.9375rem/1.45 monospace;white-space:pre-wrap;background:var(--floor);padding:10px;border-radius:10px;margin:8px 0}
+label{padding:6px 4px;font-size:.9375rem}label input{flex:none;width:20px;height:20px;margin:0}
+button{font:inherit;min-height:44px;padding:8px 12px;margin:6px 0;width:100%;background:var(--primary);color:var(--surface);font-weight:600;border:0;border-radius:12px}
+button:disabled{background:var(--floor);color:var(--muted)}
+small,output{display:block;color:var(--muted);font-size:.875rem;min-height:1.45em}
+</style>
+<body id="permission">
+<header><h1>Atelier · Codex</h1><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M6 18L18 6"/></svg></header>
+<input type="search" aria-label="Rechercher un message" placeholder="Rechercher un message" disabled>
+<nav><span>Interactions</span><span>Médias</span></nav>
+<section>
+<strong>Autorisation du terminal</strong>
+<pre>Would you like to run the following command?
+
+$ git status --short</pre>
+<label><input name="answer" type="radio">Yes, proceed (y)</label>
+<label><input name="answer" type="radio">Yes, and don't ask again for commands that start with “git status” (p)</label>
+<label><input name="answer" type="radio">No, and tell Codex what to do differently (esc)</label>
+<button type="button" disabled>Envoyer ma réponse</button>
+<output>Choisis une réponse du terminal.</output>
+</section>
+<label><input type="checkbox" disabled>En attente de réponse</label>
+<small>Maquette interactive · Aucun envoi réel</small>
+<script>
+const send=document.querySelector('button'), result=document.querySelector('output');
+document.onchange=()=>{send.disabled=false;result.textContent='';};
+send.onclick=()=>{
+    send.disabled=true;
+    for(const input of document.querySelectorAll('input')) input.disabled=true;
+    result.textContent='Transmission au terminal…';
+    setTimeout(()=>{result.textContent='Réponse transmise au terminal.';},1400);
+};
+</script>
+</body></html>

@@ -1,5 +1,9 @@
 # Product design · 22 December 2026
 
+## [Terminal permission](permission-r38.html#permission)
+
+From a permission alert, the current chat status or session details, open the same native request in Interactions. Read the full command and the scope of each choice. Choose an option, then send it. Follow the receipt in place. If no verified native request is available, retain the usual interaction or terminal route.
+
 ## [First paint and foreground alerts](day-r35-alerts.html)
 
 Show the newest formatted message without moving the reader. A visible app uses one selected channel for new events outside the current thread. A reader who keeps a form open should not miss an unrelated request. Keep progress in the conversation.

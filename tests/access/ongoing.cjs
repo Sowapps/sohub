@@ -19,6 +19,7 @@ module.exports=async function ongoingTest(context,base) {
     items[0].id=job.id;
     items[0].direction='outgoing';
     items[0].content.answers=[{id:'decision',values:['GO']}];
+    await page.route(base+'/app/terminal-permission/**',route=>route.fulfill({json:{prompt:null}}));
     await page.route(base+'/app/v1/**',async route=>{
         const req=route.request(), url=new URL(req.url());
         const op=url.pathname.split('/').pop();
@@ -198,7 +199,8 @@ module.exports=async function ongoingTest(context,base) {
             await sample('permission',client);
             assert.equal(await status.innerText(),t.activityPermission);
             assert.equal(await status.getAttribute('data-state'),'waiting');
-            assert.equal(await page.locator('#history > #operationStatus').count(),0);
+            assert.equal(await page.locator('#history > #operationStatus').count(),1);
+            assert(await status.isEnabled());
             await sample('working',client);
             assert.equal(await status.getAttribute('data-state'),'running');
             await sample('idle',client);
