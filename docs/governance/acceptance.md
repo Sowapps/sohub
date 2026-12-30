@@ -8,7 +8,7 @@
 | [Menu](../../tests/permission.php) | A new tool call can reopen an identical menu | A changed fingerprint cannot inherit a choice |
 | [Phone](../../tests/access/terminal-permission.cjs) | Keep the prior result and return from terminal inspection | No second POST after a double tap or a stale visit |
 | [MCP policy](../../tests/mcp-launch.py) | A stored selection covers the expected tools on two launches | A different server still prompts and a denial remains effective |
-| [Preview](../../tests/access/night-preview.php) | Read the same preview after interruption | A lost claim or preview grants no execution |
+| [Preview](../../tests/access/night-preview.php) | Read a fresh independent preview twice after a lost claim | A lost claim or preview grants no execution |
 | [Diagnostic](../../tests/terminal-incoming.py) | Native clients can retrieve a masked decision through the local bridge | Reject a foreign caller or revoked pairing |
 | [Alerts](../../tests/access/alerts.php) | An identical successor gets an independent notice | A prior wake cannot consume it |
 | [Load](../../tests/permission-load.php) | Capture continues during slow reads | No key from cached evidence |

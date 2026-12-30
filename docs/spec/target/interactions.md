@@ -29,7 +29,7 @@ Verify sender adoption, client support for a native progress request and the dis
 
 On a physical handset investigate repeated plan approval taps separately from prompt delivery. After interruption verify a single resolution of the original request, unchanged native options and no key on a replaced menu. Recheck a real approval wait and refusal on both clients.
 
-For the next pair of real adjacent decisions, compare [the local record](../../protocol/permission-evidence.md) after restart with what the operator saw. Verify the retained receipt during terminal inspection and a new notification for the second request. Controlled [r4 cases](../../governance/acceptance.md#verifiable-permissions) cannot establish what an earlier client remembered.
+For the next pair of real adjacent decisions, compare [the local record](../../protocol/permission-evidence.md) after restart with what the operator saw. Verify the retained receipt during terminal inspection and a new notification for the second request. Separately verify any remembered grant on a fresh authorized instance of the same client. Keep unchanged menus, identical successors, unrelated tools and a lost reply open for handset comparison after restart. Controlled [r4 cases](../../governance/acceptance.md#verifiable-permissions) cannot establish what an earlier client remembered.
 
 ## IN-004 Other permission providers
 
