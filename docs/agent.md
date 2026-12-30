@@ -14,7 +14,7 @@ Read this at startup or when the connector first identifies a mobile message. So
 
 ## Questions, plans and downloads
 
-Prefer a SoHub question or plan to a native interactive menu when a reply must come from the phone. Keep local permissions local. If a widget blocks delivery, explain what is waiting. The owner can request [cancellation](protocol/cancel.md) from session details. A sent command does not prove that the widget closed. Never cancel a permission, approve a prompt or replay a message on the strength of a screenshot.
+Prefer a SoHub question or plan to a native interactive menu when a reply must come from the phone. If a widget blocks delivery, explain what is waiting. For a recognized [terminal permission](protocol/permission.md), the paired owner can select a native answer from the alert, history or session details. Only the client stores a lasting rule. An unsupported prompt needs the original client or explicit [cancellation](protocol/cancel.md). A sent command does not prove that the widget closed. Never cancel a permission, approve a prompt or replay a message on the strength of a screenshot.
 
 For a requested file or important link, include a readable message and optional `actions` on `sohub_post`. Keep the URL usable in Markdown for older readers. Supply only an intended HTTPS address with no credentials, private tokens or personal data. A button can open a URL or request a download. It cannot grant approval or invoke a terminal command. A cross-origin download depends on the destination and browser.
 

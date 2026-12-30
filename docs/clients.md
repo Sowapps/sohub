@@ -1,5 +1,11 @@
 # Client and host compatibility
 
+## Permission lifetime · 30 December 2026
+
+The [scope exercise](../tests/permission-scope.py) counts operations reaching an isolated MCP server. On Codex CLI 0.180.0 and Claude Code 2.1.358 a refusal produced no call. A one-time answer allowed exactly one call and the next needed a decision. A remembered grant survived a fresh client in the same project. A different tool on the same server still prompted. Codex also offered a session choice which expired at restart. Claude offered a project rule for this tool. Its file editor can instead offer a wider editing mode for the session. Read the actual scope on each prompt.
+
+In the Codex fixture, an incomplete server entry on disk allowed the CLI override to work during the session but prevented a lasting decision from being saved. A complete transport definition restored persistence. Investigate repeated prompts by checking the stored transport and the client’s diagnostics. The [mobile receipt](protocol/permission.md) only covers the current response. If another prompt immediately follows, the receipt can remain uncertain even when the previous call reached the tool. A missing receipt is never a reason to repeat a press.
+
 ## Permission dialogs and saved images · 29 December 2026
 
 Codex CLI 0.180.0 and Claude Code 2.1.358 displayed actual permission dialogs with loopback models. Their native prompt styles differ. The relay checks the live selected row and matching bottom choices together. Both clients dismissed a prompt on a single explicit mobile cancellation. A prompt-like line in a transcript is insufficient. Neither a permission notification nor an image authorizes a key. The truncated terminal input and MCP variants have synthetic layout coverage. No physical push delivery is inferred. See [the repeatable exercises](../scripts/dev/README.md#transfer-directory-for-a-paired-terminal).
@@ -63,7 +69,7 @@ With Codex CLI 0.180.0 and an isolated model, explicit guidance with images afte
 
 ## Managed tool access
 
-On 30 December 2026 the operator approved access to mobile content during a blocked turn. New [supervisor launches](../scripts/dev/adp.py) add three exact read tools to the original nine. `sohub_message` and `sohub_photo` require an active envelope and verified route. `sohub_captures` also requires the paired phone's album permission. This replaces the earlier launch list for both clients. File downloads, task tools and reactions retain ordinary client prompts. Never grant a server wildcard. Existing processes retain their startup options. The [contract check](../scripts/dev/mcp-policy.py) rejects redirected paths.
+On 30 December 2026 the operator approved access to mobile content during a blocked turn. New [supervisor launches](../scripts/dev/adp.py) add three exact read tools to the original nine. `sohub_message` and `sohub_photo` require an active envelope and verified route. `sohub_captures` requires the paired phone's album permission and the bound session. This replaces the earlier launch list for both clients. File downloads, task tools and reactions retain ordinary client prompts. Never grant a server wildcard. Existing processes retain their startup options. The [contract check](../scripts/dev/mcp-policy.py) rejects redirected paths.
 
 For the operator's requested access check before unattended work, the launcher starts a separate local bridge for up to three seconds, checks its identity and requires all 18 reviewed names exactly. It only initializes and lists tools. A failed check or unreadable settings suppress the extra permissions. Codex retains explicit prompts and filters. Claude excludes tools covered by local ask or deny rules from the launch allowance. [Offline tests](../tests/mcp-policy.py) check these options and refusals. Repeat the native launch exercise after changing the inventory. Earlier native observations on Codex CLI 0.180.0 and Claude Code 2.1.358 cover the previous nine-tool inventory.
 
